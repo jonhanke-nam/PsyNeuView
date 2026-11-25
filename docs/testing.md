@@ -91,6 +91,58 @@ dangling projection renders a phantom node; training reaches "Training
 complete"), and writes the screenshots the Markdown embeds. So the docs can't
 silently drift from the app. See [tutorials/README.md](tutorials/README.md).
 
+### Nothing hidden on the graph (a ratchet) {#nothing-hidden}
+
+Design principle 3 says nothing on the graph is hidden or confusing (#389).
+`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens five
+models, each on a freshly loaded page:
+
+- the basic Stroop reference;
+- EGO, in its nested, flattened and PyTorch views;
+- MontagueDayanSejnowski96;
+- Botvinick, for its pairs of opposite arrows;
+- `demos/nested_compositions.py`.
+
+Each view is measured in every layout it offers: Custom (where it has saved
+positions), Layered with the direction fixed at Bottom-Up, and Like
+show_graph. Each is fitted to the window and scored in flow units, so zoom
+doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
+`nothingHidden.test.ts`.
+
+| Check | Rule |
+|---|---|
+| Lines through nodes | A line inside the oval of a node it doesn't connect to, for 4 units or more. Composition frames don't count. **Must be 0.** |
+| Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
+| Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
+| Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
+| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
+
+The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
+`model | view | layout`. It also records how many nodes and lines each view
+drew, so a view that stops drawing can't pass by having nothing to overlap.
+
+**When a number improves**, the test passes and prints which numbers improved.
+Lower the baseline in the same pull request, so the gain is locked in:
+
+```
+cd frontend && npx vite build
+PNV_NH_UPDATE_BASELINE=1 PW_PROD_PORT=<port> PYTHONPATH=$PWD/../backend \
+  npx playwright test e2e/nothing-hidden.spec.ts
+```
+
+The same command raises the baseline. Do that only on purpose, and say why in
+the pull request: the diff of the JSON shows exactly what got worse.
+
+**Layout that changes between runs:** one measurement is held only to the
+must-be-0 rules, not to its baseline. That is EGO's PyTorch view in Layered:
+Layered orders that view's nodes differently from run to run. These
+measurements are listed in `UNSTEADY` in the spec, each with its reason.
+`PNV_NH_MODELS=a.py,b.py` narrows the models while you work on one. The
+models left out are then reported as not measured.
+
+The full study is in the #389 review notes: every reference model, the marked
+screenshots and the design options. This check is the part of it sized for CI.
+
 ## CI workflows
 
 Under `.github/workflows/`. All run on `ubuntu-latest` and install PsyNeuLink
