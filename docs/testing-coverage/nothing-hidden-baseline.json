@@ -1,8 +1,8 @@
 {
  "about": "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. Lines through nodes and nodes on nodes must be 0 whatever this says. Lower these in the pull request that improves them.",
  "regenerate": "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts",
- "measured": "2026-11-24",
- "commit": "bba81395db",
+ "measured": "2026-11-25",
+ "commit": "5191825751",
  "views": {
   "Botvinick_conflict_monitoring_model.py | the model | Custom": {
    "edges": 11,
@@ -33,7 +33,8 @@
    "edgeOverlapLen": 114,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 1
+   "showGraphOverlapPairs": 3,
+   "showGraphOverlapLen": 268
   },
   "Giallanza2024_ego_study2.py | EGO | Custom": {
    "edges": 10,
@@ -64,7 +65,8 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 0
+   "showGraphOverlapPairs": 1,
+   "showGraphOverlapLen": 36
   },
   "Giallanza2024_ego_study2.py | Flatten (all compositions) | Layered, Bottom-Up": {
    "edges": 31,
@@ -85,7 +87,8 @@
    "edgeOverlapLen": 2156,
    "wiggles": 1,
    "hooks": 0,
-   "showGraphOverlapPairs": 14
+   "showGraphOverlapPairs": 32,
+   "showGraphOverlapLen": 3968
   },
   "Giallanza2024_ego_study2.py | PyTorch view | Layered, Bottom-Up": {
    "edges": 31,
@@ -93,8 +96,8 @@
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
    "edgeOverlapPairs": 9,
-   "edgeOverlapLen": 1774,
-   "wiggles": 1,
+   "edgeOverlapLen": 1704,
+   "wiggles": 0,
    "hooks": 0
   },
   "Giallanza2024_ego_study2.py | PyTorch view | Like show_graph": {
@@ -106,7 +109,8 @@
    "edgeOverlapLen": 2164,
    "wiggles": 2,
    "hooks": 0,
-   "showGraphOverlapPairs": 14
+   "showGraphOverlapPairs": 32,
+   "showGraphOverlapLen": 3968
   },
   "MontagueDayanSejnowski96.py | the model | Custom": {
    "edges": 6,
@@ -137,7 +141,8 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 1
+   "showGraphOverlapPairs": 1,
+   "showGraphOverlapLen": 292
   },
   "nested_compositions.py | Flatten (all compositions) | Layered, Bottom-Up": {
    "edges": 3,
@@ -158,7 +163,8 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 0
+   "showGraphOverlapPairs": 0,
+   "showGraphOverlapLen": 0
   },
   "nested_compositions.py | outer_comp | Layered, Bottom-Up": {
    "edges": 2,
@@ -179,7 +185,8 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 0
+   "showGraphOverlapPairs": 0,
+   "showGraphOverlapLen": 0
   },
   "nested_compositions.py | ↳ inner_comp | Layered, Bottom-Up": {
    "edges": 1,
@@ -200,7 +207,8 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 0
+   "showGraphOverlapPairs": 0,
+   "showGraphOverlapLen": 0
   },
   "stroop_reference_basic.py | the model | Custom": {
    "edges": 7,
@@ -231,7 +239,8 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "showGraphOverlapPairs": 0
+   "showGraphOverlapPairs": 0,
+   "showGraphOverlapLen": 0
   }
  }
 }
