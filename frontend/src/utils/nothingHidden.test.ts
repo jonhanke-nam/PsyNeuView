@@ -2,7 +2,7 @@
  * The "nothing hidden" score and its CI ratchet (#389), on made-up geometry.
  */
 import { describe, expect, it } from "vitest";
-import { ratchet, resample, scoreGeometry, smoothness, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
+import { addedOverlaps, fitToCanvas, ratchet, resample, scoreGeometry, smoothness, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
 
 const line = (id: string, s: string, t: string, pts: P[]): NEdge => ({ id, s, t, pts: resample(pts) });
 const box = (id: string, x: number, y: number, w = 60, h = 30, frame = false): NBox => ({
@@ -17,6 +17,7 @@ describe("nothing-hidden score (#389)", () => {
     });
     expect(s.edgeOverlapPairs).toBe(1);
     expect(s.edgeOverlapLen).toBeGreaterThan(190);
+    expect(s.overlapPairs).toEqual(["A→B / B→A"]);
   });
 
   it("doesn't count lines that only cross, or run well apart", () => {
@@ -98,9 +99,19 @@ describe("the ratchet (#389)", () => {
     expect(ratchet({ k: bad }, { k: bad }).failures).toHaveLength(2);
   });
 
-  it("holds Like show_graph to show_graph's own overlaps", () => {
-    const m = { ...base, showGraphOverlapPairs: 2 };
-    expect(ratchet({ k: m }, { k: m }).failures[0]).toContain("more than show_graph's own 2");
+  it("fails Like show_graph on a pair of lines on lines that show_graph's own picture keeps apart", () => {
+    const m = { ...base, showGraphAdded: ["A→B / C→D"] };
+    expect(ratchet({ k: m }, { k: m }).failures[0]).toContain("show_graph's own picture keeps apart: A→B / C→D");
+  });
+
+  it("matches pairs by name, each once", () => {
+    expect(addedOverlaps(["A→B / B→A", "A→B / B→A", "C→D / E→F"], ["A→B / B→A"])).toEqual(["A→B / B→A", "C→D / E→F"]);
+  });
+
+  it("lets Like show_graph rise as far as show_graph's own overlaps, not beyond", () => {
+    const m = { ...base, showGraphOverlapPairs: 5, showGraphOverlapLen: 700 };
+    expect(ratchet({ k: { ...m, edgeOverlapPairs: 5, edgeOverlapLen: 700 } }, { k: base }).failures).toEqual([]);
+    expect(ratchet({ k: { ...m, edgeOverlapLen: 800 } }, { k: base }).failures).toHaveLength(1);
   });
 
   it("reports improvements, so the baseline can be lowered", () => {
@@ -109,8 +120,33 @@ describe("the ratchet (#389)", () => {
     expect(improvements).toHaveLength(3);
   });
 
+  it("holds an unsteady measurement to the absolute rules only", () => {
+    const worse = { ...base, edgeOverlapPairs: 9, wiggles: 5 };
+    expect(ratchet({ k: worse }, { k: base }, new Set(["k"])).failures).toEqual([]);
+    expect(ratchet({ k: { ...worse, throughNodePairs: 1 } }, { k: base }, new Set(["k"])).failures).toHaveLength(1);
+  });
+
   it("fails when a view is missing either side, or draws a different number of lines", () => {
     expect(ratchet({ a: base }, { b: base }).failures).toHaveLength(2);
     expect(ratchet({ k: { ...base, edges: 9 } }, { k: base }).failures).toHaveLength(1);
+  });
+});
+
+describe("show_graph's picture at the canvas's scale (#389)", () => {
+  it("maps points onto flow units, flipping an axis where the canvas does", () => {
+    const sg = {
+      nodes: [box("A", 0, 0), box("B", 100, 200)],
+      edges: [{ id: "1", s: "A", t: "B", pts: [{ x: 0, y: 0 }, { x: 100, y: 200 }] }],
+    };
+    const canvas = { nodes: [box("A", 10, 500), box("B", 160, 100)], edges: [] };
+    const e = fitToCanvas(sg, canvas).edges[0].pts;
+    expect(e[0]).toMatchObject({ x: expect.closeTo(10, 0), y: expect.closeTo(500, 0) });
+    // x scaled by 1.5, y by -2: each axis on its own.
+    expect(e[e.length - 1]).toMatchObject({ x: expect.closeTo(160, 0), y: expect.closeTo(100, 0) });
+  });
+
+  it("leaves the picture alone when too few nodes match", () => {
+    const sg = { nodes: [box("A", 0, 0)], edges: [] };
+    expect(fitToCanvas(sg, { nodes: [box("Z", 5, 5)], edges: [] })).toBe(sg);
   });
 });

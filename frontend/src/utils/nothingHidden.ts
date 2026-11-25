@@ -34,9 +34,14 @@ export interface GeoScore {
   edgeOverlapLen: number;
   throughNodePairs: number;
   nodeOverlapPairs: number;
+  /** Each pair of lines on lines, by their ends ("A→B / C→D", the two sorted). */
+  overlapPairs: string[];
   /** The worst findings, by name, for a failure message. */
   worst: string[];
 }
+
+/** A pair of lines named by their ends, the same whichever comes first. */
+export const pairName = (a: NEdge, b: NEdge) => [`${a.s}→${a.t}`, `${b.s}→${b.t}`].sort().join(" / ");
 
 /** A polyline resampled every `step` along its length. */
 export function resample(pts: P[], step = STEP): P[] {
@@ -93,6 +98,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
   };
 
   let edgeOverlapPairs = 0, edgeOverlapLen = 0;
+  const overlapPairs: string[] = [];
   for (let i = 0; i < edges.length; i++) {
     for (let j = i + 1; j < edges.length; j++) {
       const A = eb[i], B = eb[j];
@@ -101,6 +107,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
       if (len > substantive) {
         edgeOverlapPairs++;
         edgeOverlapLen += len;
+        overlapPairs.push(pairName(edges[i], edges[j]));
         worst.push({ what: `lines overlap for ${Math.round(len)}: ${edges[i].s}→${edges[i].t} / ${edges[j].s}→${edges[j].t}`, v: len });
       }
     }
@@ -141,6 +148,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
     edgeOverlapLen: Math.round(edgeOverlapLen),
     throughNodePairs,
     nodeOverlapPairs,
+    overlapPairs,
     worst: worst.slice(0, 6).map((w) => w.what),
   };
 }
@@ -218,6 +226,41 @@ export function smoothnessOf(edges: NEdge[]) {
   return { wiggles, hooks, maxInflections, worst: worst.slice(0, 6) };
 }
 
+/**
+ * Map show_graph's picture (points) onto the canvas's scale (flow units), by
+ * fitting each axis from the centres of the nodes both draw (least squares),
+ * so the two are scored in one unit: Like show_graph's canvas is show_graph's
+ * layout scaled, and an overlap's length, or a near-miss's gap, scales with it.
+ * Returns the picture unchanged when fewer than two nodes match on an axis.
+ */
+export function fitToCanvas(sg: Geometry, canvas: Geometry): Geometry {
+  const at = new Map(canvas.nodes.filter((n) => !n.frame).map((n) => [n.id, n]));
+  const pairs = sg.nodes.flatMap((n) => {
+    const c = at.get(n.id);
+    return c ? [[(n.x0 + n.x1) / 2, (n.y0 + n.y1) / 2, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2]] : [];
+  });
+  const fit = (u: number[], v: number[]) => {
+    const k = u.length, mu = u.reduce((a, b) => a + b, 0) / k, mv = v.reduce((a, b) => a + b, 0) / k;
+    let suv = 0, suu = 0;
+    for (let i = 0; i < k; i++) { suv += (u[i] - mu) * (v[i] - mv); suu += (u[i] - mu) ** 2; }
+    return suu > 1e-9 ? { a: suv / suu, b: mv - (suv / suu) * mu } : null;
+  };
+  const fx = fit(pairs.map((p) => p[0]), pairs.map((p) => p[2]));
+  const fy = fit(pairs.map((p) => p[1]), pairs.map((p) => p[3]));
+  if (pairs.length < 2 || !fx || !fy) return sg;
+  // Each axis on its own scale, as the canvas maps show_graph's layout.
+  const ax = fx.a, ay = fy.a, bx = fx.b, by = fy.b;
+  const X = (x: number) => ax * x + bx, Y = (y: number) => ay * y + by;
+  return {
+    nodes: sg.nodes.map((n) => ({
+      ...n,
+      x0: Math.min(X(n.x0), X(n.x1)), x1: Math.max(X(n.x0), X(n.x1)),
+      y0: Math.min(Y(n.y0), Y(n.y1)), y1: Math.max(Y(n.y0), Y(n.y1)),
+    })),
+    edges: sg.edges.map((e) => ({ ...e, pts: resample(e.pts.map((p) => ({ x: X(p.x), y: Y(p.y) }))) })),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // The CI ratchet (docs/testing-coverage/nothing-hidden-baseline.json)
 
@@ -232,8 +275,35 @@ export interface Measured {
   edgeOverlapLen: number;
   wiggles: number;
   hooks: number;
-  /** Like show_graph only: show_graph's own picture's line-on-line pairs. */
+  /**
+   * Like show_graph only: show_graph's own picture's lines on lines, scored at
+   * the canvas's scale (`fitToCanvas`) and twice the tolerance.
+   */
   showGraphOverlapPairs?: number;
+  showGraphOverlapLen?: number;
+  /**
+   * Like show_graph only: pairs of lines on lines that show_graph's own
+   * picture doesn't have, even at twice the tolerance (`addedOverlaps`).
+   * Must be 0: the canvas may inherit show_graph's overlaps, not add its own.
+   */
+  showGraphAdded?: string[];
+}
+
+/**
+ * The canvas's pairs of lines on lines that show_graph's own picture doesn't
+ * have. show_graph's are scored at twice the tolerance (pass
+ * `scoreGeometry(fitToCanvas(sg, canvas), 2 * TOL).overlapPairs`), so a pair
+ * that sits a pixel either side of the tolerance in the two pictures isn't
+ * counted as added. Pairs are matched by name, each used once.
+ */
+export function addedOverlaps(canvasPairs: string[], showGraphLoosePairs: string[]): string[] {
+  const left = [...showGraphLoosePairs];
+  return canvasPairs.filter((p) => {
+    const i = left.indexOf(p);
+    if (i < 0) return true;
+    left.splice(i, 1);
+    return false;
+  });
 }
 
 /**
@@ -249,16 +319,20 @@ export const LEN_SLACK = 12;
 export function ratchet(
   measured: Record<string, Measured>,
   baseline: Record<string, Measured>,
+  /**
+   * Measurements whose layout isn't the same from run to run: held to the
+   * rules that need no baseline (nothing through a node, no nodes on nodes,
+   * nothing show_graph keeps apart), but not to their baseline counts.
+   */
+  unsteady: ReadonlySet<string> = new Set(),
 ): { failures: string[]; improvements: string[] } {
   const failures: string[] = [];
   const improvements: string[] = [];
   for (const [key, m] of Object.entries(measured)) {
     if (m.throughNodePairs > 0) failures.push(`${key}: ${m.throughNodePairs} line(s) through a node (must be 0)`);
     if (m.nodeOverlapPairs > 0) failures.push(`${key}: ${m.nodeOverlapPairs} pair(s) of nodes on each other (must be 0)`);
-    if (m.showGraphOverlapPairs !== undefined && m.edgeOverlapPairs > m.showGraphOverlapPairs) {
-      failures.push(
-        `${key}: ${m.edgeOverlapPairs} pairs of lines on each other, more than show_graph's own ${m.showGraphOverlapPairs}`,
-      );
+    if (m.showGraphAdded?.length) {
+      failures.push(`${key}: lines on each other that show_graph's own picture keeps apart: ${m.showGraphAdded.join("; ")}`);
     }
     const b = baseline[key];
     if (!b) {
@@ -271,16 +345,23 @@ export function ratchet(
           "if the model changed on purpose, regenerate the baseline",
       );
     }
-    const counts: [keyof Measured, string, number][] = [
-      ["edgeOverlapPairs", "pairs of lines on each other", 0],
-      ["edgeOverlapLen", "length of lines on each other", LEN_SLACK],
-      ["wiggles", "wiggles", 0],
-      ["hooks", "hooks", 0],
+    if (unsteady.has(key)) continue;
+    // In Like show_graph, drawing show_graph's own overlaps is never a
+    // regression: whether to separate them is a decision still open (#389).
+    const counts: [keyof Measured, string, number, number | undefined][] = [
+      ["edgeOverlapPairs", "pairs of lines on each other", 0, m.showGraphOverlapPairs],
+      ["edgeOverlapLen", "length of lines on each other", LEN_SLACK, m.showGraphOverlapLen],
+      ["wiggles", "wiggles", 0, undefined],
+      ["hooks", "hooks", 0, undefined],
     ];
-    for (const [k, what, slack] of counts) {
+    for (const [k, what, slack, showGraphs] of counts) {
       const now = m[k] as number, was = b[k] as number;
-      if (now > was + slack) failures.push(`${key}: ${what} went up from ${was} to ${now}`);
-      else if (now < was - slack) improvements.push(`${key}: ${what} ${was} → ${now}`);
+      const allowed = Math.max(was, showGraphs ?? 0);
+      if (now > allowed + slack) {
+        failures.push(
+          `${key}: ${what} went up from ${was} to ${now}` + (showGraphs !== undefined ? ` (show_graph's own: ${showGraphs})` : ""),
+        );
+      } else if (now < was - slack) improvements.push(`${key}: ${what} ${was} → ${now}`);
     }
   }
   for (const key of Object.keys(baseline)) {
