@@ -8,9 +8,11 @@
  *   - lines through nodes and nodes on nodes: must be 0;
  *   - lines on lines (pairs, and their length), wiggles and hooks (#416):
  *     may not go up from docs/testing-coverage/nothing-hidden-baseline.json;
- *   - in Like show_graph, pairs of lines on lines may not exceed show_graph's
- *     own picture's (laid out by the same Graphviz from the description the
- *     app fetched).
+ *   - in Like show_graph, the canvas may draw show_graph's own overlaps but
+ *     add none: show_graph's picture (laid out by the same Graphviz from the
+ *     description the app fetched, mapped to the canvas's scale, at twice the
+ *     tolerance) must have every pair of lines on lines the canvas has, and
+ *     lines on lines may rise above the baseline only as far as show_graph's.
  * When something improves, the test says so and how to lower the baseline:
  *
  *   PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts
@@ -25,7 +27,7 @@ import { execSync } from "child_process";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { ratchet, scoreGeometry, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
+import { addedOverlaps, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
 import { readGeometry, showGraphGeometry } from "./nothingHiddenRead";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -44,6 +46,16 @@ const MODELS = [
   "reference_models/Botvinick_conflict_monitoring_model.py",
   "demos/nested_compositions.py",
 ];
+
+// Measurements whose layout changes from run to run, so their counts can't be
+// held to a baseline: still measured, and still held to the rules that need
+// none (nothing through a node, no nodes on nodes).
+const UNSTEADY: Record<string, string> = {
+  // Layered places the PyTorch view's nodes in a different order from run to
+  // run (the EM frame's width and the CONTEXT row's order change), so its
+  // overlap length moves between about 1700 and 1780 and a wiggle comes and goes.
+  "Giallanza2024_ego_study2.py | PyTorch view | Layered, Bottom-Up": "Layered layout of EGO's PyTorch view varies between runs",
+};
 
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
@@ -72,6 +84,9 @@ async function settled(page: Page) {
       .locator(".react-flow__node, path.react-flow__edge-path")
       .evaluateAll((els) =>
         els.map((el) => {
+          // A line's whole course, not just its box: the router can redraw a
+          // line within the same box after the nodes have stopped moving.
+          if (el.tagName === "path") return el.getAttribute("d") ?? "";
           const r = el.getBoundingClientRect();
           return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(",");
         }),
@@ -113,11 +128,11 @@ async function views(page: Page): Promise<{ value: string; label: string }[]> {
 /** Lay the view out afresh in `style`; Layered runs Bottom-Up, as show_graph does. */
 async function setLayout(page: Page, style: "layered" | "showgraph") {
   const sel = layoutSelect(page);
-  if ((await sel.inputValue()) === style) {
-    // Re-apply, so the positions are this engine's and not left from a switch.
-    await sel.selectOption(style === "layered" ? "showgraph" : "layered");
-    await settled(page);
-  }
+  // Always arrive from the other layout, so every measurement starts from the
+  // same state whatever was open before it (Layered draws a few routed lines
+  // slightly differently otherwise, and a borderline wiggle comes and goes).
+  if (style === "layered" && (await sel.inputValue()) !== "showgraph") await setLayout(page, "showgraph");
+  if (style === "showgraph" && (await sel.inputValue()) !== "layered") await setLayout(page, "layered");
   if (style === "showgraph") {
     // show_graph's description is fetched, then the relayout lands. A view
     // drawing the same graph as the last reuses the layout and fetches nothing,
@@ -164,7 +179,16 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
       const g = showGraphGeometry(dots.gv, dot, names);
       if (!best || g.hits > best.hits) best = g;
     }
-    if (best) m.showGraphOverlapPairs = scoreGeometry(best.geo).edgeOverlapPairs;
+    if (best) {
+      // show_graph's own picture at the canvas's scale, at twice the
+      // tolerance: a pair a pixel either side of the line in the two pictures
+      // is show_graph's, not the canvas's.
+      const own = scoreGeometry(fitToCanvas(best.geo, geo), 2 * TOL);
+      m.showGraphOverlapPairs = own.edgeOverlapPairs;
+      m.showGraphOverlapLen = own.edgeOverlapLen;
+      m.showGraphAdded = addedOverlaps(s.overlapPairs, own.overlapPairs);
+      m.worst.push(...own.worst.map((w) => `show_graph's own: ${w}`));
+    }
   }
   return m;
 }
@@ -186,7 +210,15 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
     console.log(`${key} (${took} s): ${JSON.stringify(counts)}${worst.length ? `\n    ${worst.join("\n    ")}` : ""}`);
   };
 
-  for (const model of MODELS) {
+  // PNV_NH_MODELS=a.py,b.py narrows the models while working on one (the
+  // ratchet then reports the rest as not measured).
+  const only = process.env.PNV_NH_MODELS?.split(",").filter(Boolean);
+  for (const model of MODELS.filter((m) => !only?.length || only.some((o) => m.endsWith(o)))) {
+    // Each model on a freshly loaded page, so what was open before can't
+    // change how it is laid out (Layered places EGO's PyTorch view
+    // differently after another model has been open).
+    await page.goto("/");
+    await closePalette(page);
     await openModel(page, model);
     for (const view of await views(page)) {
       const key = (layout: string) => `${path.basename(model)} | ${view.label} | ${layout}`;
@@ -216,7 +248,15 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
 
   if (UPDATE) {
     const commit = (() => { try { return execSync("git rev-parse --short=10 HEAD").toString().trim(); } catch { return ""; } })();
-    const sorted = Object.fromEntries(Object.keys(results).sort().map((k) => [k, results[k]]));
+    // Counts only: a pair show_graph keeps apart is a failure whatever the baseline says.
+    const sorted = Object.fromEntries(
+      Object.keys(results)
+        .sort()
+        .map((k) => {
+          const { showGraphAdded: _added, ...counts } = results[k];
+          return [k, counts];
+        }),
+    );
     writeFileSync(
       BASELINE,
       JSON.stringify(
@@ -239,7 +279,7 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
 
   expect(existsSync(BASELINE), `${BASELINE} exists (make it with: ${UPDATE_COMMAND})`).toBe(true);
   const baseline = JSON.parse(readFileSync(BASELINE, "utf8")).views as Record<string, Measured>;
-  const { failures, improvements } = ratchet(results, baseline);
+  const { failures, improvements } = ratchet(results, baseline, new Set(Object.keys(UNSTEADY)));
   if (improvements.length && !UPDATE) {
     console.log(
       `\nNothing hidden: ${improvements.length} measurement(s) improved:\n  ${improvements.join("\n  ")}\n` +
