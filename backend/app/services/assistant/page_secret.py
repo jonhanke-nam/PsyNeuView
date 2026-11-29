@@ -57,7 +57,8 @@ _source: str | None = None
 def _pop_env(name: str) -> str | None:
     """Read ``PSYNEUVIEW_<name>`` (or the old spelling) and remove both."""
     value = None
-    for prefix in ("PSYNEUVIEW_", "PSYNEWVIEW_"):
+    from app.services.env_names import NEW_PREFIX, OLD_PREFIX
+    for prefix in (NEW_PREFIX, OLD_PREFIX):
         found = os.environ.pop(prefix + name, None)
         if value is None and found is not None:
             value = found

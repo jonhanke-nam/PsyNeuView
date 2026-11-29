@@ -217,8 +217,10 @@ def test_the_review_packets_reproduction_is_refused_at_every_step(page, tmp_path
 @pytest.fixture
 def fresh(monkeypatch):
     """Forget the run's fixed secret for one test, and put it back after."""
-    for name in ("PSYNEUVIEW_PAGE_SECRET", "PSYNEUVIEW_PAGE_SECRET_FILE", "PSYNEWVIEW_PAGE_SECRET", "PSYNEWVIEW_PAGE_SECRET_FILE"):
-        monkeypatch.delenv(name, raising=False)
+    from app.services.env_names import NEW_PREFIX, OLD_PREFIX
+    for prefix in (NEW_PREFIX, OLD_PREFIX):
+        for name in ("PAGE_SECRET", "PAGE_SECRET_FILE"):
+            monkeypatch.delenv(prefix + name, raising=False)
     page_secret.use_for_tests(None)
     yield monkeypatch
     page_secret.use_for_tests(PAGE_SECRET)
