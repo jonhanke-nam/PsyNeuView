@@ -580,7 +580,16 @@ def _write_model_file(path: str, text: str, *, base_hash: str | None) -> Path:
                 raise PathRefused(path, "cannot_record",
                                   f"The review state couldn't be saved ({e}), so {name} wasn't written.")
             try:
-                os.rename(tmp, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+                # Through write_model_source like every model write (#450):
+                # the active PsyNeuLink's files stay protected, and the file
+                # watcher hears this as the app's own write, not an outside edit.
+                from app.services.file_writer import write_model_source
+                from app.services.pnl_source_guard import PsyNeuLinkFileIsProtected
+                try:
+                    write_model_source(real, text, write=lambda: os.rename(
+                        tmp, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd))
+                except PsyNeuLinkFileIsProtected as e:
+                    raise PathRefused(path, "protected", str(e))
             except BaseException:
                 # Not written after all: the file is as it was, and so is its entry.
                 try:

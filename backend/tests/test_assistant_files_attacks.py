@@ -66,6 +66,36 @@ def test_write_keeps_previous_and_marks_unreviewed(folders):
     assert not any(n.startswith(".") for n in os.listdir(folders["rw"]))  # no temp file left
 
 
+def test_write_goes_through_write_model_source(folders, monkeypatch):
+    """The watcher hears the assistant's write as the app's own (#450), with
+    the text that landed, told before the file changes."""
+    from app.services.watcher import file_watcher
+    p = folders["rw"] / "model.py"
+    new = MODEL + "# changed\n"
+    told = []
+    monkeypatch.setattr(file_watcher, "note_internal_write",
+                        lambda path, source: told.append((path, source, p.read_text())))
+    files.write_model_file(str(p), new, base_hash=sha(MODEL))
+    assert told == [(str(p), new, MODEL)]
+
+
+def test_write_to_a_protected_psyneulink_file_is_refused(folders, monkeypatch):
+    """The active PsyNeuLink's protected files stay protected from the
+    assistant too (write_model_source's guard); nothing is written or tracked."""
+    from app.services import pnl_source_guard
+    p = folders["rw"] / "model.py"
+
+    def refuse(path):
+        raise pnl_source_guard.PsyNeuLinkFileIsProtected(str(path), {"message": "protected"})
+
+    monkeypatch.setattr(pnl_source_guard, "guard_write", refuse)
+    with pytest.raises(PathRefused) as e:
+        files.write_model_file(str(p), MODEL + "# x\n", base_hash=sha(MODEL))
+    assert e.value.reason == "protected"
+    assert p.read_text() == MODEL
+    assert not any(n.startswith(".") for n in os.listdir(folders["rw"]))
+
+
 # --- Refusals ---
 
 def test_dot_dot_refused(folders):
