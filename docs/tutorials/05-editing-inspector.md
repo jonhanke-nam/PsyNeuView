@@ -11,7 +11,11 @@ How to change a model by selecting parts of it and editing their properties.
 
 Click a node on the canvas. The **Inspector** (bottom panel) shows its details:
 its **function** and that function's parameters, the **mechanism parameters**,
-and its **ports**.
+and its **ports**. A node whose model gives it PsyNeuLink labels
+(`params={pnl.INPUT_LABELS_DICT: ...}` or `pnl.OUTPUT_LABELS_DICT`) also shows
+**Input labels** and **Output labels**: for each port, the names it accepts in
+place of a whole value, such as `red = [1, 0, 0]`. These are read from the
+model and are view-only for now.
 
 ![The inspector for a selected node, showing its function parameters](assets/inspector/01-inspector-selected.png)
 
