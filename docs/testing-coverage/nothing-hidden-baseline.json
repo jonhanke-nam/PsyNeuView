@@ -1,11 +1,11 @@
 {
  "about": "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. Lines through nodes and nodes on nodes must be 0 whatever this says. Lower these in the pull request that improves them.",
  "regenerate": "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts",
- "measured": "2026-11-25",
- "commit": "5191825751",
+ "measured": "2026-11-29",
+ "commit": "4cf16d00af",
  "views": {
   "Botvinick_conflict_monitoring_model.py | the model | Custom": {
-   "edges": 11,
+   "edges": 15,
    "nodes": 7,
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
@@ -15,26 +15,26 @@
    "hooks": 0
   },
   "Botvinick_conflict_monitoring_model.py | the model | Layered, Bottom-Up": {
-   "edges": 11,
-   "nodes": 7,
-   "throughNodePairs": 0,
-   "nodeOverlapPairs": 0,
-   "edgeOverlapPairs": 5,
-   "edgeOverlapLen": 658,
-   "wiggles": 0,
-   "hooks": 0
-  },
-  "Botvinick_conflict_monitoring_model.py | the model | Like show_graph": {
-   "edges": 11,
+   "edges": 15,
    "nodes": 7,
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
    "edgeOverlapPairs": 1,
-   "edgeOverlapLen": 114,
+   "edgeOverlapLen": 38,
+   "wiggles": 0,
+   "hooks": 0
+  },
+  "Botvinick_conflict_monitoring_model.py | the model | Like show_graph": {
+   "edges": 15,
+   "nodes": 7,
+   "throughNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 1,
+   "edgeOverlapLen": 42,
    "wiggles": 0,
    "hooks": 0,
    "showGraphOverlapPairs": 3,
-   "showGraphOverlapLen": 268
+   "showGraphOverlapLen": 266
   },
   "Giallanza2024_ego_study2.py | EGO | Custom": {
    "edges": 10,
@@ -52,8 +52,8 @@
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
    "edgeOverlapPairs": 1,
-   "edgeOverlapLen": 260,
-   "wiggles": 2,
+   "edgeOverlapLen": 244,
+   "wiggles": 0,
    "hooks": 0
   },
   "Giallanza2024_ego_study2.py | EGO | Like show_graph": {
@@ -73,30 +73,30 @@
    "nodes": 21,
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
-   "edgeOverlapPairs": 10,
-   "edgeOverlapLen": 3220,
+   "edgeOverlapPairs": 6,
+   "edgeOverlapLen": 344,
    "wiggles": 0,
-   "hooks": 2
+   "hooks": 0
   },
   "Giallanza2024_ego_study2.py | Flatten (all compositions) | Like show_graph": {
    "edges": 31,
    "nodes": 21,
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
-   "edgeOverlapPairs": 14,
-   "edgeOverlapLen": 2156,
-   "wiggles": 1,
+   "edgeOverlapPairs": 13,
+   "edgeOverlapLen": 2070,
+   "wiggles": 0,
    "hooks": 0,
    "showGraphOverlapPairs": 32,
-   "showGraphOverlapLen": 3968
+   "showGraphOverlapLen": 4000
   },
   "Giallanza2024_ego_study2.py | PyTorch view | Layered, Bottom-Up": {
    "edges": 31,
    "nodes": 21,
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
-   "edgeOverlapPairs": 9,
-   "edgeOverlapLen": 1704,
+   "edgeOverlapPairs": 2,
+   "edgeOverlapLen": 190,
    "wiggles": 0,
    "hooks": 0
   },
@@ -105,12 +105,12 @@
    "nodes": 21,
    "throughNodePairs": 0,
    "nodeOverlapPairs": 0,
-   "edgeOverlapPairs": 14,
-   "edgeOverlapLen": 2164,
-   "wiggles": 2,
+   "edgeOverlapPairs": 13,
+   "edgeOverlapLen": 2000,
+   "wiggles": 0,
    "hooks": 0,
    "showGraphOverlapPairs": 32,
-   "showGraphOverlapLen": 3968
+   "showGraphOverlapLen": 3946
   },
   "MontagueDayanSejnowski96.py | the model | Custom": {
    "edges": 6,
@@ -129,7 +129,7 @@
    "nodeOverlapPairs": 0,
    "edgeOverlapPairs": 0,
    "edgeOverlapLen": 0,
-   "wiggles": 1,
+   "wiggles": 0,
    "hooks": 0
   },
   "MontagueDayanSejnowski96.py | the model | Like show_graph": {
@@ -142,7 +142,7 @@
    "wiggles": 0,
    "hooks": 0,
    "showGraphOverlapPairs": 1,
-   "showGraphOverlapLen": 292
+   "showGraphOverlapLen": 276
   },
   "nested_compositions.py | Flatten (all compositions) | Layered, Bottom-Up": {
    "edges": 3,
