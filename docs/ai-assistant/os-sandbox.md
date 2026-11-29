@@ -132,13 +132,15 @@ child per task), the pool (workers started ahead, one task each) and
 one-shot processes (Learn jobs, the cold fallback).
 
 **While the sandbox is in use, every task goes to the fork server (or the
-pool where forking isn't usable), never the warm worker.** Each task then
+pool where forking isn't usable, macOS included, #458), never the warm worker.** Each task then
 runs in its own process, which applies its own policy before running
 anything:
 
 - **Fork server child:** the child reads its task, applies the policy the
   task carries, then runs it. The parent has imported PsyNeuLink, runs no
-  model code, and is not itself sandboxed (see below).
+  model code, and is not itself sandboxed (see below). On macOS the child
+  is a new interpreter the parent started (`posix_spawn`), which imports
+  PsyNeuLink, then does the same (#458); the parent doesn't import PsyNeuLink.
 - **Pool worker, Learn job, cold fallback:** started with the policy in
   `PSYNEUVIEW_OS_SANDBOX_POLICY` and applying it first thing, before
   PsyNeuLink is imported and before any thread starts. A pool worker kept

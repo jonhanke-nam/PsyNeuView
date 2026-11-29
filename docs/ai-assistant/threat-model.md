@@ -415,12 +415,24 @@ only refuse more: there, `HX.py` is still taken for `hx.py`.
    milliseconds, so this is
    as fast as the warm worker (faster, since a fresh child has nothing
    cached to purge). Where forking isn't usable (no `fork` in the os
-   module, as on native Windows, which PsyNeuView doesn't support; or a
-   fork server that can't start a child), the server uses a **pool** of
+   module, as on native Windows, which PsyNeuView doesn't support; macOS,
+   #458; or a fork server that can't start a child), the server uses a **pool** of
    workers started ahead instead (two by default,
    `PSYNEUVIEW_WORKER_POOL_SIZE`), each used for one task and then ended
    with its process group: the same guarantee, at the cost of a worker's
    start when tasks come faster than the pool refills.
+   macOS doesn't support library code in a forked child that hasn't
+   started a new program: the Objective-C runtime aborts a forked copy of
+   a process that has imported PyTorch when a model's first backward pass
+   asks for the MPS device ("Python quit unexpectedly", #458). So on macOS
+   the pool is the default, and a fork server asked for by name starts
+   each child as a new interpreter (`posix_spawn`, no fork), which imports
+   PsyNeuLink itself: the same protocol and guarantees, about 1.7 s slower
+   per task. Measured on macOS (Apple silicon, median of 3 to 5 runs, per
+   run): Stroop 0.34 s in the pool (0.27 s in the warm worker), a small
+   AutodiffComposition 1.16 s run and 1.17 s Learn (0.91 s), EGO 2.86 s
+   (2.6 s); a task that finds no ready pool worker waits up to its start,
+   about 1.7 s.
    `PSYNEUVIEW_WORKER_ISOLATION=fork|pool` forces either (CI runs the
    guard's tests under both), and the mode in use is logged. With nothing
    tracked the warm worker runs task after task as before. The server
