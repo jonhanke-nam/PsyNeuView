@@ -5170,7 +5170,9 @@ def _run_fork_server():
     import os
     import signal
 
-    import psyneulink as pnl  # noqa: F401  (the expensive part, once)
+    fresh = _children_start_fresh()
+    if not fresh:
+        import psyneulink as pnl  # noqa: F401  (the expensive part, once)
     import shutil
     import time as _time
 
@@ -5198,11 +5200,19 @@ def _run_fork_server():
         token = parts[1] if len(parts) > 1 and parts[1].isalnum() else ""
         read_end, write_end = os.pipe()
         started = _time.time()
-        pid = os.fork()
-        if pid == 0:
-            os.close(read_end)
-            os.close(control)  # the child never holds the control pipe
-            _run_forked_child(stdin_fd, write_end, token)
+        if fresh:
+            try:
+                pid = _spawn_fresh_child(write_end, read_end, control, token)
+            except OSError as e:
+                # The server sees this parent end, and counts a failure.
+                sys.stderr.write(f"[fork server] couldn't start a fresh child: {e}\n")
+                os._exit(3)
+        else:
+            pid = os.fork()
+            if pid == 0:
+                os.close(read_end)
+                os.close(control)  # the child never holds the control pipe
+                _run_forked_child(stdin_fd, write_end, token)
         os.close(write_end)
         try:
             os.setpgid(pid, pid)
@@ -5285,13 +5295,57 @@ def _relay_child_output(pid: int, read_end: int) -> int:
     return status
 
 
-def _run_forked_child(stdin_fd: int, write_end: int, token: str):
+def _children_start_fresh() -> bool:
+    """Whether the fork server starts each child as a new interpreter
+    rather than a copy of itself (#458).
+
+    macOS doesn't support running library code in a forked child that
+    hasn't started a new program: the Objective-C runtime aborts a child
+    that sets up a class the parent hadn't (PyTorch's MPS device does, on
+    a model's first backward pass), and libomp's fork handler can abort
+    too. A parent that has imported PsyNeuLink has loaded both, and some
+    of its imports (grpc) start threads, after which macOS treats every
+    fork child as unsafe. The crash shows as "Python quit unexpectedly".
+    So on macOS each child is a new interpreter, started by
+    ``posix_spawn`` (no fork runs at all), that imports PsyNeuLink itself:
+    slower per task, which is why the server uses the pool of fresh workers
+    on macOS unless the fork server is asked for by name. Linux forks.
+    """
+    return sys.platform == "darwin"
+
+
+def _spawn_fresh_child(write_end: int, read_end: int, control: int, token: str) -> int:
+    """A new interpreter for one task (#458): its output is ``write_end``,
+    its input the parent's (where its task comes next), it leads its own
+    process group and holds neither the control pipe nor the reading end.
+    It inherits the parent's environment, the allow-listed one (#179 B2)."""
+    import os
+    actions = [(os.POSIX_SPAWN_DUP2, write_end, sys.stdout.fileno()),
+               (os.POSIX_SPAWN_CLOSE, read_end),
+               (os.POSIX_SPAWN_CLOSE, control)]
+    return os.posix_spawn(sys.executable, [sys.executable, os.path.abspath(__file__), "--fork-child", token],
+                          dict(os.environ), file_actions=actions, setpgroup=0)
+
+
+def _run_fresh_child(token: str):
+    """A child the fork server started as a new interpreter (#458): import
+    PsyNeuLink, as a forked child has it already, then run the task as one
+    does. Its output is already its own pipe, and it leads its own group."""
+    try:
+        import psyneulink  # noqa: F401
+    except Exception:
+        pass  # the task reports it
+    _run_forked_child(sys.stdin.fileno(), None, token)
+
+
+def _run_forked_child(stdin_fd: int, write_end: int | None, token: str):
     import os
     try:
-        os.setpgrp()
-        # This child's output is its own pipe, never the server's.
-        os.dup2(write_end, sys.stdout.fileno())
-        os.close(write_end)
+        if write_end is not None:
+            os.setpgrp()
+            # This child's output is its own pipe, never the server's.
+            os.dup2(write_end, sys.stdout.fileno())
+            os.close(write_end)
         payload = _apply_task_sandbox(_read_line_unbuffered(stdin_fd) or "")
         # After the sandbox, so the watchdog's thread is inside it too.
         _install_orphan_watchdog(use_signal_timer=False)
@@ -5344,15 +5398,18 @@ def _run_oneshot():
 if __name__ == "__main__":
     persistent = "--persistent" in sys.argv
     fork_server = "--fork-server" in sys.argv
+    fresh_child = "--fork-child" in sys.argv
     # Die if orphaned (#864) — installed before any task work so even a spin
     # during the first task can't outlive the parent. The SIGALRM half is armed
     # only for the persistent introspection worker (where pure-Python `while
     # True` spins are the concern); one-shot job workers run long training that a
     # stray SIGALRM would kill (#870), and the daemon-thread watch covers them.
-    # The fork server's parent starts no thread, so forking it is safe; it
-    # notices the server has gone when its input ends, and each child
-    # watches for its own parent.
-    if not fork_server:
+    # The fork server's parent starts no thread of its own (on Linux, where
+    # it forks, #458); it notices the server has gone when its input ends,
+    # and each child watches for its own parent.
+    # A fresh child of the fork server (#458) installs its own, inside its
+    # sandbox, as a forked child does.
+    if not fork_server and not fresh_child:
         _install_orphan_watchdog(use_signal_timer=persistent)
     # Running as the worker, where model code runs: a tracked, unapproved
     # file is also refused when it is opened, compiled, executed, handed to a
@@ -5365,6 +5422,9 @@ if __name__ == "__main__":
     sys.dont_write_bytecode = True
     if fork_server:
         _run_fork_server()
+    elif fresh_child:
+        _token_at = sys.argv.index("--fork-child") + 1
+        _run_fresh_child(sys.argv[_token_at] if _token_at < len(sys.argv) else "")
     elif persistent:
         _run_persistent()
     else:

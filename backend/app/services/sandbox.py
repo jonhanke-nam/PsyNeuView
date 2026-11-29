@@ -903,12 +903,20 @@ def _discard_launch_scratch(proc: subprocess.Popen | None) -> None:
 
 
 def fork_is_usable() -> bool:
-    """Whether the fork server can be used here: the os module has ``fork`` (not on
-    native Windows) and the platform forks a process that has imported
-    PsyNeuLink safely (Linux, WSL2, containers, macOS, checked in #187). The
-    fork server's first child is the real check: if it can't start one,
-    the pool is used from then on."""
-    return hasattr(os, "fork") and sys.platform != "win32"
+    """Whether the fork server is the default here: the os module has
+    ``fork`` (not on native Windows) and the platform forks a process that
+    has imported PsyNeuLink safely (Linux, WSL2, containers). The fork
+    server's first child is the real check: if it can't start one, the pool
+    is used from then on.
+
+    Not macOS (#458): a forked copy of a process that has imported
+    PyTorch is aborted by the Objective-C runtime when a model first uses
+    the MPS device ("Python quit unexpectedly"). There, the fork server
+    starts each child as a new interpreter, which pays PsyNeuLink's import
+    on every task; the pool's workers are new interpreters started ahead,
+    so they are used instead. ``PSYNEUVIEW_WORKER_ISOLATION=fork`` still
+    selects the fork server (the tests run both)."""
+    return hasattr(os, "fork") and sys.platform not in ("win32", "darwin")
 
 
 def isolation_mode() -> str:
