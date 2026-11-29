@@ -58,6 +58,14 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/sidecar_index.py", "duplicate_variant", "write_text"): "layout or labels variant",
     ("services/sidecar_index.py", "rename_variant", "write_text"): "layout or labels variant",
     ("services/working_copies.py", "adopt_renamed_working_copy", "write_text"): "sidecar index",
+    # Renames a working copy kept under a reference model's old name to its
+    # new name, only when nothing has the new name yet: a new path that no
+    # window is watching, and the same content (#422).
+    ("services/working_copies.py", "adopt_renamed_working_copy", "Path.rename"): "rename to a new, unwatched path",
+    ("services/sidecar_placement.py", "migrate", "Path.replace"): "moves a model's sidecars, never the model",
+    # Scratch files the app reads back once and deletes.
+    ("api/routes.py", "import_mdf", "tempfile.NamedTemporaryFile"): "uploaded MDF, read back and deleted",
+    ("services/file_types.py", "classify_upload", "tempfile.NamedTemporaryFile"): "uploaded file, classified and deleted",
     # A preview is a scratch copy the sandbox runs; no window watches it.
     ("services/preview.py", "write_preview", "write_text"): "scratch preview, never watched",
     ("services/preview.py", "sync_preview", "write_text"): "scratch preview, never watched",
@@ -72,20 +80,28 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/activity_log.py", "remove_kinds", "write_text"): "activity log",
     ("services/activity_log.py", "remove_kinds", "os.replace"): "activity log",
     ("services/app_settings.py", "_write_config_atomic", "open"): "settings file",
+    ("services/app_settings.py", "_write_config_atomic", "tempfile.mkstemp"): "settings file",
+    ("services/app_config.py", "migrate_legacy_config", "Path.rename"): "settings file, renamed once",
+    ("services/app_config.py", "migrate_legacy_config", "Path.symlink_to"): "settings file, renamed once",
     ("services/app_settings.py", "_write_config_atomic", "os.replace"): "settings file",
     ("services/checkout_updates.py", "_write_config_atomic", "open"): "settings file",
+    ("services/checkout_updates.py", "_write_config_atomic", "tempfile.mkstemp"): "settings file",
     ("services/checkout_updates.py", "_write_config_atomic", "os.replace"): "settings file",
     ("services/file_history.py", "_write_config_atomic", "open"): "settings file",
+    ("services/file_history.py", "_write_config_atomic", "tempfile.mkstemp"): "settings file",
     ("services/file_history.py", "_write_config_atomic", "os.replace"): "settings file",
     ("services/source_history.py", "_write_config_atomic", "open"): "settings file",
+    ("services/source_history.py", "_write_config_atomic", "tempfile.mkstemp"): "settings file",
     ("services/source_history.py", "_write_config_atomic", "os.replace"): "settings file",
     ("services/pnl_updates.py", "_write_config_atomic", "open"): "settings file",
+    ("services/pnl_updates.py", "_write_config_atomic", "tempfile.mkstemp"): "settings file",
     ("services/pnl_updates.py", "_write_config_atomic", "os.replace"): "settings file",
     ("services/examples_status.py", "_write_entries", "write_text"): "examples status cache",
     ("services/examples_status.py", "_write_entries", "os.replace"): "examples status cache",
     ("services/pnl_releases.py", "_write_disk_copy", "write_text"): "release list cache",
     ("services/clone_manager.py", "mark_installed", "write_text"): "install marker",
     ("services/install_manager.py", "_mark_local_installed", "write_text"): "install marker",
+    ("services/install_manager.py", "_move_download_into_place", "Path.rename"): "a PsyNeuLink download",
     # A developer command-line tool, run by hand, not by the app.
     ("services/test_extractor.py", "_cli", "write_text"): "developer command-line tool",
 }
@@ -99,10 +115,19 @@ def _write_kind(call: ast.Call) -> str | None:
         if func.attr in ("write_text", "write_bytes"):
             return func.attr
         owner = func.value.id if isinstance(func.value, ast.Name) else None
-        if owner == "shutil" and func.attr in ("copy", "copy2", "copyfile", "move"):
+        if owner == "shutil" and func.attr in ("copy", "copy2", "copyfile", "copytree", "move"):
             return f"shutil.{func.attr}"
         if owner == "os" and func.attr in ("replace", "rename"):
             return f"os.{func.attr}"
+        if owner == "tempfile" and func.attr in ("NamedTemporaryFile", "mkstemp"):
+            return f"tempfile.{func.attr}"
+        # Path methods that put a file at a path. ``str.replace`` takes two
+        # arguments, so a one-argument ``.replace(dest)`` is a Path's.
+        if owner not in ("os", "shutil") and len(call.args) + len(call.keywords) == 1:
+            if func.attr in ("rename", "replace", "symlink_to", "hardlink_to"):
+                return f"Path.{func.attr}"
+        if func.attr == "touch" and owner not in ("os", "shutil"):
+            return "Path.touch"
         if not (owner == "os" and func.attr == "fdopen"):
             return None
     elif not (isinstance(func, ast.Name) and func.id == "open"):
