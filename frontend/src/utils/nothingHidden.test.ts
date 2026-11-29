@@ -1,8 +1,9 @@
 /**
  * The "nothing hidden" score and its CI ratchet (#389), on made-up geometry.
+ * Wiggles and hooks are curveSmoothness.ts's, tested in curveSmoothness.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { addedOverlaps, fitToCanvas, ratchet, resample, scoreGeometry, smoothness, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
+import { addedOverlaps, fitToCanvas, ratchet, resample, scoreGeometry, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
 
 const line = (id: string, s: string, t: string, pts: P[]): NEdge => ({ id, s, t, pts: resample(pts) });
 const box = (id: string, x: number, y: number, w = 60, h = 30, frame = false): NBox => ({
@@ -50,28 +51,6 @@ describe("nothing-hidden score (#389)", () => {
       edges: [],
     });
     expect(s.nodeOverlapPairs).toBe(1);
-  });
-});
-
-describe("smoothness (#416)", () => {
-  it("finds no wiggles or hooks on a straight line or one smooth bend", () => {
-    expect(smoothness(resample([{ x: 0, y: 0 }, { x: 400, y: 0 }]))).toMatchObject({ wiggles: 0, hooks: 0, inflections: 0 });
-    const arc = Array.from({ length: 41 }, (_, i) => ({ x: 300 * Math.cos((i * Math.PI) / 80), y: 300 * Math.sin((i * Math.PI) / 80) }));
-    expect(smoothness(resample(arc))).toMatchObject({ wiggles: 0, hooks: 0, inflections: 0 });
-  });
-
-  it("finds wiggles on a rippled line", () => {
-    const ripple = Array.from({ length: 401 }, (_, i) => ({ x: i, y: 4 * Math.sin((i * 2 * Math.PI) / 50) }));
-    expect(smoothness(resample(ripple)).wiggles).toBeGreaterThan(0);
-  });
-
-  it("finds a hook where a line loops back on itself", () => {
-    const loop = [
-      { x: 0, y: 0 }, { x: 200, y: 0 },
-      ...Array.from({ length: 31 }, (_, i) => ({ x: 200 + 20 * Math.sin((i * Math.PI) / 15), y: 20 - 20 * Math.cos((i * Math.PI) / 15) })),
-      { x: 0, y: 40 },
-    ];
-    expect(smoothness(resample(loop)).hooks).toBe(1);
   });
 });
 

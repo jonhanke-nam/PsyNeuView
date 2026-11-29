@@ -14,8 +14,12 @@
  *   - lines on lines: pairs of lines running within TOL of each other for
  *     longer than SUBSTANTIVE (a short crossing doesn't count);
  *   - wiggles (ripples) and hooks (a line turning back on itself), from
- *     `smoothness` (#416).
+ *     `smoothness` in curveSmoothness.ts (#416).
  */
+
+import { resample, smoothness } from "./curveSmoothness";
+
+export { resample };
 
 export type P = { x: number; y: number };
 export interface NBox { id: string; x0: number; y0: number; x1: number; y1: number; frame?: boolean }
@@ -42,25 +46,6 @@ export interface GeoScore {
 
 /** A pair of lines named by their ends, the same whichever comes first. */
 export const pairName = (a: NEdge, b: NEdge) => [`${a.s}→${a.t}`, `${b.s}→${b.t}`].sort().join(" / ");
-
-/** A polyline resampled every `step` along its length. */
-export function resample(pts: P[], step = STEP): P[] {
-  if (pts.length < 2) return pts.slice();
-  const out: P[] = [pts[0]];
-  let carry = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i];
-    const L = Math.hypot(b.x - a.x, b.y - a.y);
-    let d = step - carry;
-    while (d <= L) {
-      out.push({ x: a.x + ((b.x - a.x) * d) / L, y: a.y + ((b.y - a.y) * d) / L });
-      d += step;
-    }
-    carry = L - (d - step);
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
 
 function segDist(p: P, a: P, b: P): number {
   const dx = b.x - a.x, dy = b.y - a.y;
@@ -153,71 +138,13 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
   };
 }
 
-/**
- * Smoothness of one line (#416). Turning is measured over a window of `win`
- * units either side of each sample, so pixel noise doesn't count; a stretch
- * turning one way counts once it has turned `minRunDeg` in all.
- *  - inflections: changes of the way the line turns (0: straight or one bend;
- *    1: an S). Reported, not held to a limit.
- *  - wiggles: bumps between two changes of direction shorter than
- *    `wiggleLen` units (ripples, as opposed to a long detour round a node).
- *  - ripple: the tallest such bump, in units.
- *  - hooks: one stretch turning back on itself by more than 150° within 150
- *    units (a loop or hairpin).
- */
-export interface Smooth { inflections: number; wiggles: number; ripple: number; hooks: number }
-export function smoothness(pts: P[], win = 8, minRunDeg = 3, trimEnds = 6, wiggleLen = 80): Smooth {
-  const w = Math.max(1, Math.round(win / STEP));
-  const t = Math.round(trimEnds / STEP);
-  const ang = (a: P, b: P) => Math.atan2(b.y - a.y, b.x - a.x);
-  const turns: number[] = [];
-  for (let k = w + t; k < pts.length - w - t; k++) {
-    let d = ang(pts[k], pts[k + w]) - ang(pts[k - w], pts[k]);
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    turns.push(d);
-  }
-  type Run = { sign: number; from: number; to: number; turn: number };
-  const runs: Run[] = [];
-  const eps = (0.15 * Math.PI) / 180;
-  turns.forEach((d, i) => {
-    const sign = d > eps ? 1 : d < -eps ? -1 : 0;
-    if (!sign) return;
-    const last = runs[runs.length - 1];
-    if (last && last.sign === sign) { last.to = i; last.turn += Math.abs(d) / w; }
-    else runs.push({ sign, from: i, to: i, turn: Math.abs(d) / w });
-  });
-  const counted = runs.filter((r) => (r.turn * 180) / Math.PI >= minRunDeg);
-  const merged: Run[] = [];
-  for (const r of counted) {
-    const last = merged[merged.length - 1];
-    if (last && last.sign === r.sign) { last.to = r.to; last.turn += r.turn; }
-    else merged.push({ ...r });
-  }
-  const inflections = Math.max(0, merged.length - 1);
-  const hooks = merged.filter((r) => (r.turn * 180) / Math.PI > 150 && (r.to - r.from) * STEP < 150).length;
-  let ripple = 0, wiggles = 0;
-  for (const r of merged.slice(1, -1)) {
-    if ((r.to - r.from) * STEP >= wiggleLen) continue;
-    const a = pts[r.from + w + t], b = pts[r.to + w + t];
-    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    let bulge = 0;
-    for (let k = r.from + w + t; k <= r.to + w + t; k++) {
-      const p = pts[k];
-      bulge = Math.max(bulge, Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / L);
-    }
-    if (bulge > 0.5) { wiggles++; ripple = Math.max(ripple, bulge); }
-  }
-  return { inflections, wiggles, ripple: Math.round(ripple * 10) / 10, hooks };
-}
-
 /** Smoothness over all lines: total wiggles, hooked lines, and the worst by name. */
 export function smoothnessOf(edges: NEdge[]) {
   let wiggles = 0, hooks = 0, maxInflections = 0;
   const worst: string[] = [];
   for (const e of edges) {
     const s = smoothness(e.pts);
-    maxInflections = Math.max(maxInflections, s.inflections);
+    maxInflections = Math.max(maxInflections, s.changes);
     wiggles += s.wiggles;
     hooks += s.hooks;
     if (s.hooks) worst.push(`${e.s}→${e.t} hooks back on itself`);
