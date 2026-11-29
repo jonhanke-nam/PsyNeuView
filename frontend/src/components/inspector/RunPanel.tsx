@@ -4,7 +4,7 @@
  */
 
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
-import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import {
   defaultPortText,
@@ -2339,6 +2339,35 @@ function TrialOutputs({
     card.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [activeTrialIdx]);
 
+  // #413: the cards' "Trial N" buttons are one tab stop (roving tabindex):
+  // Tab lands on the last one focused, else the current trial's, else the
+  // first; the arrow keys, Home and End move between them; Enter or Space
+  // jumps the trace there, as a click on the card does.
+  const jumpRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [rovingIdx, setRovingIdx] = useState<number | null>(null);
+  const trialCount = results.results.length;
+  const tabStop = Math.min(rovingIdx ?? activeTrialIdx ?? 0, Math.max(trialCount - 1, 0));
+  const onJumpKey = useCallback(
+    (e: ReactKeyboardEvent<HTMLButtonElement>, pos: number) => {
+      const jumpable = (i: number) => boundaries[i] !== undefined && i >= 0 && i < trialCount;
+      let to: number | null = null;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+        for (let i = pos + 1; i < trialCount && to === null; i++) if (jumpable(i)) to = i;
+      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+        for (let i = pos - 1; i >= 0 && to === null; i--) if (jumpable(i)) to = i;
+      } else if (e.key === "Home") {
+        for (let i = 0; i < trialCount && to === null; i++) if (jumpable(i)) to = i;
+      } else if (e.key === "End") {
+        for (let i = trialCount - 1; i >= 0 && to === null; i--) if (jumpable(i)) to = i;
+      } else return;
+      e.preventDefault();
+      if (to === null || to === pos) return;
+      setRovingIdx(to);
+      jumpRefs.current[to]?.focus();
+    },
+    [boundaries, trialCount],
+  );
+
   // Input nodes already get a labeled IN row from the frozen `submitted`
   // snapshot, so we drop them from the OUT list to avoid showing each input
   // twice (#463 review note). Match on every name form the log key might take.
@@ -2465,7 +2494,7 @@ function TrialOutputs({
           row forced each card narrow (maxWidth 320), which wrapped the labeled
           element values awkwardly; a single column lets them breathe and keeps
           all trials visible for cross-trial comparison. */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div role="list" aria-label="Trials" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {results.results.map((r, trialPos) => {
           const active = activeTrialIdx === trialPos;
           const stepTarget = boundaries[trialPos];
@@ -2480,6 +2509,8 @@ function TrialOutputs({
             <div
               key={r.trial}
               ref={active ? activeCardRef : undefined}
+              role="listitem"
+              className="pnv-trial-card"
               data-testid={`run-trial-card-${trialPos + 1}`}
               data-active={active ? "true" : "false"}
               aria-current={active ? "true" : undefined}
@@ -2510,11 +2541,34 @@ function TrialOutputs({
                   justifyContent: "space-between",
                 }}
               >
-                <span data-testid="run-trial-header">
-                  Trial {r.trial + 1}
-                  {results.trial_seconds?.[trialPos] !== undefined &&
-                    ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
-                </span>
+                {clickable ? (
+                  // #413: the trial number is the card's keyboard handle. A
+                  // button inside the card, not the card itself, so the
+                  // card's own controls aren't nested in a button. Its click
+                  // bubbles to the card's, so mouse and keyboard jump alike.
+                  <button
+                    type="button"
+                    ref={(el) => {
+                      jumpRefs.current[trialPos] = el;
+                    }}
+                    className="pnv-trial-jump"
+                    data-testid="run-trial-header"
+                    tabIndex={trialPos === tabStop ? 0 : -1}
+                    aria-label={`Trial ${r.trial + 1}: jump the trace to step ${stepTarget + 1}`}
+                    onFocus={() => setRovingIdx(trialPos)}
+                    onKeyDown={(e) => onJumpKey(e, trialPos)}
+                  >
+                    Trial {r.trial + 1}
+                    {results.trial_seconds?.[trialPos] !== undefined &&
+                      ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
+                  </button>
+                ) : (
+                  <span data-testid="run-trial-header">
+                    Trial {r.trial + 1}
+                    {results.trial_seconds?.[trialPos] !== undefined &&
+                      ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
+                  </span>
+                )}
                 {active && (
                   <span style={{ color: "var(--pnv-selection-text)", fontSize: "var(--pnv-fs-10)" }}>● stepping</span>
                 )}
