@@ -24,7 +24,7 @@ import {
 } from "@xyflow/react";
 import { routeAroundObstacles, renderStyledPathSafe, routeWaypoints, expandedCorners, type Rect } from "@/utils/edgeRouter";
 import { useShowGraphCurves, curveFits } from "@/stores/showGraphCurvesStore";
-import { curvePath, curveBends, pointAlong } from "@/utils/showGraphLayout";
+import { piecesPath, curveBends, pointAlong } from "@/utils/showGraphLayout";
 import {
   ovalOf, ovalBoundaryPoint, ellipsePoint, fanAttachPoint, laneOffsetFor, offsetAttach,
 } from "@/utils/edgeLanes";
@@ -42,8 +42,13 @@ import {
   SOFT_TENSION, anchorHandles, handlePath, handleTip, hasPinnedHandles, pinFromDrag, type Anchor,
 } from "@/utils/curveHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
+import { selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import type { Arrowhead } from "@/utils/projectionLook";
+import { optionKeyName } from "@/shortcuts/keyLabels";
 
-const FAN_SPACING_PX = 18;
+// #388: the room each arrow between the same two nodes gets, at its ends
+// and again at its middle, so a pair is ~2x this apart along its length.
+const PAIR_SPACING_PX = 9;
 // Label width estimate: monospace 10px font ≈ 6px per char, plus ~12px
 // of horizontal padding from the label badge background.
 const LABEL_CHAR_PX = 6;
@@ -59,17 +64,14 @@ const ARROW_SHIFT_MAX_FRAC = 0.4;
 // instead of locking onto a 1px corner tangent. See #290.
 const ARROW_TANGENT_SPAN_PX = 10;
 
-// Bow a cubic bezier perpendicular to the source→target line so multiple
-// edges sharing a port endpoint converge to one pixel but follow visibly
-// distinct paths. The bow magnitude is the edge's signed index within its
-// bundle (centered on 0). See #278 — "overlap only at a point."
+// Bow a cubic bezier perpendicular to the source→target line by `o` px
+// (signed, in the edge's own sideways direction, (-dy, dx)), so arrows
+// between the same two nodes follow visibly distinct paths (#278, #388).
 function fannedBezierPath(
   sx: number, sy: number,
   tx: number, ty: number,
-  bundleIndex: number,
-  bundleSize: number,
+  o: number,
 ): string {
-  const o = (bundleIndex - (bundleSize - 1) / 2) * FAN_SPACING_PX;
   const dx = tx - sx;
   const dy = ty - sy;
   const len = Math.hypot(dx, dy) || 1;
@@ -167,7 +169,11 @@ export function ProjectionEdge({
   const nodeLookup = useStore((s) => s.nodeLookup);
   // All edges — needed to find the siblings that share this edge's hub so a
   // fan-out can spread its attachment points (lever 2). Reactive to node moves.
-  const rfEdges = useStore((s) => s.edges);
+  const allEdges = useStore((s) => s.edges);
+  // #425: a node's projection to itself is drawn as a loop on the node, apart
+  // from the lanes and fans the other arrows share.
+  const selfLoop = source === target;
+  const rfEdges = allEdges.filter((e) => e.source !== e.target);
   // #282: manual per-port placement overrides (Alt-dragged). When present for
   // this edge's source/target port, they win over auto attachment.
   const portOverrides = usePortLayout((s) => s.overrides);
@@ -219,22 +225,38 @@ export function ProjectionEdge({
   const showLabel = isSelected || hovered || alwaysVisible || isCursorHighlighted;
 
   const labelOffset = (data as any)?.labelOffset ?? 0.5;
-  // Only TRUE duplicate projections (same source AND same target) get fanned
+  // Arrows joining the same two nodes (any ports, either direction) get drawn
   // apart — those overlap along their whole length, so straight lines would
-  // collapse onto one another (#278). Edges that merely share a single port
+  // collapse onto one another (#278, #388). Edges that merely share a single port
   // (fan-in / fan-out from different nodes) follow the routing preference: as
   // straight lines they already form distinct tree branches that meet only at
   // the shared port pixel (#317).
   const bundleIndex = (data as any)?.pairBundleIndex ?? 0;
   const bundleSize = (data as any)?.pairBundleSize ?? 1;
+  // #388: this arrow's sideways offset within the arrows joining the same two
+  // nodes, either way round. The slot is counted from the alphabetically
+  // first node and flipped for an arrow running the other way, so in this
+  // arrow's own sideways direction an arrow and its reverse land on opposite
+  // sides instead of on one line.
+  const pairSign = (data as any)?.pairBundleSign ?? 1;
+  const pairOffset = bundleSize > 1
+    ? (bundleIndex - (bundleSize - 1) / 2) * pairSign * 2 * PAIR_SPACING_PX
+    : 0;
 
   // #944/#946: lateral lane for near-parallel edges sharing a hub. `offset` !=0
   // ⇒ this edge is in a lane group; the router bows its node-safe path apart
   // (#944) AND its shared-hub attachment is spread so lane-mates don't converge
   // at the node (#946). `hub` says which end is the shared one.
-  const lane = bundleEdges && bundleSize <= 1
-    ? laneOffsetFor(id, source, sourceHandleId, target, targetHandleId, rfEdges as any, nodeLookup as any, edgeLaneGap)
-    : { hubOffset: 0, hub: null as "source" | "target" | null, bowOffset: 0 };
+  // An arrow sharing its two nodes with another takes its pair offset as its
+  // bow (#388), on top of attaching apart from it below.
+  // A self-loop keeps out of the lanes (#425).
+  const lane = selfLoop
+    ? { hubOffset: 0, hub: null as "source" | "target" | null, bowOffset: 0 }
+    : bundleSize > 1
+    ? { hubOffset: 0, hub: null as "source" | "target" | null, bowOffset: pairOffset }
+    : bundleEdges
+      ? laneOffsetFor(id, source, sourceHandleId, target, targetHandleId, rfEdges as any, nodeLookup as any, edgeLaneGap)
+      : { hubOffset: 0, hub: null as "source" | "target" | null, bowOffset: 0 };
   // #965: the bow (mid-length bend) is driven purely by real proximity — so a
   // divergent fan-out gets a hub spread but no spurious kink, while a genuinely
   // parallel pair still gets bowed apart.
@@ -245,7 +267,24 @@ export function ProjectionEdge({
   // handle coords React Flow provides. Falls back to handles if a node box
   // isn't measured yet.
   let sx = sourceX, sy = sourceY, tx = targetX, ty = targetY;
-  if (floatingPorts) {
+  // #425: a self-loop leaves the node at one point and comes back at
+  // another, on the side the node's other arrows leave free.
+  const loopOval = selfLoop ? ovalOf(nodeLookup.get(source) as any) : null;
+  const loop = loopOval
+    ? (() => {
+        const others: { x: number; y: number }[] = [];
+        for (const e of rfEdges) {
+          if (e.source !== source && e.target !== source) continue;
+          const o = ovalOf(nodeLookup.get(e.source === source ? e.target : e.source) as any);
+          if (o) others.push({ x: o.cx, y: o.cy });
+        }
+        const shape = nodeShapeFor(nodeLookup.get(source)?.data as any);
+        return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), (p) => onShapeBoundary(loopOval, shape, p));
+      })()
+    : null;
+  if (loop) {
+    sx = loop.start.x; sy = loop.start.y; tx = loop.end.x; ty = loop.end.y;
+  } else if (floatingPorts) {
     const sOval = ovalOf(nodeLookup.get(source) as any);
     const tOval = ovalOf(nodeLookup.get(target) as any);
     if (sOval && tOval) {
@@ -272,8 +311,13 @@ export function ProjectionEdge({
         ? offsetAttach(sOval, tOval.cx, tOval.cy, lane.hubOffset) : null;
       const tHub = lane.hub === "target" && tOv == null
         ? offsetAttach(tOval, sOval.cx, sOval.cy, lane.hubOffset) : null;
-      const spOval = sOv != null ? ellipsePoint(sOval, sOv) : (sHub ?? sFan ?? ovalBoundaryPoint(sOval, tOval.cx, tOval.cy));
-      const tpOval = tOv != null ? ellipsePoint(tOval, tOv) : (tHub ?? tFan ?? ovalBoundaryPoint(tOval, sOval.cx, sOval.cy));
+      // #388: arrows between the same two nodes attach at different points on
+      // each, shifted to the arrow's own side: rotating the source's facing
+      // direction forward and the target's back both move toward (-dy, dx).
+      const sPair = pairOffset && sOv == null ? offsetAttach(sOval, tOval.cx, tOval.cy, pairOffset) : null;
+      const tPair = pairOffset && tOv == null ? offsetAttach(tOval, sOval.cx, sOval.cy, -pairOffset) : null;
+      const spOval = sOv != null ? ellipsePoint(sOval, sOv) : (sPair ?? sHub ?? sFan ?? ovalBoundaryPoint(sOval, tOval.cx, tOval.cy));
+      const tpOval = tOv != null ? ellipsePoint(tOval, tOv) : (tPair ?? tHub ?? tFan ?? ovalBoundaryPoint(tOval, sOval.cx, sOval.cy));
       // #192/#193: a node drawn as an octagon or a rectangle has its outline
       // outside the oval; the edge ends on the outline, along the same ray.
       const sp = onShapeBoundary(sOval, nodeShapeFor(nodeLookup.get(source)?.data as any), spOval);
@@ -298,8 +342,9 @@ export function ProjectionEdge({
   };
 
   // #39: a pinned handle shapes the curve, as a bend does.
-  const pinned = hasPinnedHandles(waypoints, endHandles);
-  const manual = !!(waypoints && waypoints.length > 0) || pinned;
+  // A self-loop keeps its own shape (#425).
+  const pinned = !selfLoop && hasPinnedHandles(waypoints, endHandles);
+  const manual = !selfLoop && (!!(waypoints && waypoints.length > 0) || pinned);
   // Handles shape a Smooth curve; the other styles draw corners, which have none.
   const handleCurve = pinned && edgeRouting === "spline";
   // #23: in the "Like show_graph" layout, follow show_graph's own course for
@@ -324,8 +369,11 @@ export function ProjectionEdge({
       ? curveBends(curve.points)
       : routeWaypoints({ x: sx, y: sy }, { x: tx, y: ty }, collectObstacles(), { lateralOffset: bowOffset, margin: edgeNodeClearance });
   let edgePath: string;
-  if (curve) {
-    edgePath = curvePath(curve.points);
+  if (loop) {
+    edgePath = loop.path;
+  } else if (curve) {
+    // #416: show_graph's own Bézier pieces, exactly.
+    edgePath = piecesPath(curve.pieces);
   } else if (handleCurve) {
     // #39: a curve shaped with handles is drawn exactly as shaped, through
     // the user's bends with the user's tangents.
@@ -340,10 +388,7 @@ export function ProjectionEdge({
       edgeTension,
     );
   } else if (bundleSize > 1) {
-    edgePath = fannedBezierPath(
-      sx, sy, tx, ty,
-      bundleIndex, bundleSize,
-    );
+    edgePath = fannedBezierPath(sx, sy, tx, ty, pairOffset);
   } else if (edgeRouting === "straight") {
     edgePath = `M ${sx} ${sy} L ${tx} ${ty}`;
   } else if (edgeRouting === "spline") {
@@ -365,7 +410,7 @@ export function ProjectionEdge({
     //
     // Curves that have a reason are unaffected: a lane bow and a node detour
     // both come from routeAroundObstacles below, which overrides this path.
-    edgePath = fannedBezierPath(sx, sy, tx, ty, 0, 1);
+    edgePath = fannedBezierPath(sx, sy, tx, ty, 0);
   } else {
     // #963: node-aware smooth-step. React Flow's getSmoothStepPath draws a
     // port-based orthogonal L that ignores obstacles, so a clear straight line
@@ -378,11 +423,11 @@ export function ProjectionEdge({
   }
 
   // #914: route around EVERY node the edge would otherwise cross (visibility
-  // graph, not just the single worst obstacle). Only true-duplicate bundles keep
-  // their fannedBezierPath; fan-out lanes (1a) route through here so their
-  // de-crowded launch points still avoid every node (1c — never pass behind a
-  // node). Returns null when the straight line is already clear.
-  if (avoidNodes && bundleSize <= 1 && !manual && !curve) {
+  // graph, not just the single worst obstacle). Fan-out lanes (1a) and arrows
+  // sharing their two nodes (#388) route through here too, bowed by their
+  // offset, so their separate courses still avoid every node (1c — never pass
+  // behind a node). Returns null when the straight line is clear and unbowed.
+  if (avoidNodes && !manual && !curve && !loop) {
     const obstacles: Rect[] = [];
     nodeLookup.forEach((n, nid) => {
       if (nid === source || nid === target) return;
@@ -412,9 +457,13 @@ export function ProjectionEdge({
   // Label sits at the staggered offset along the straight source→target
   // line (matches existing behavior; not strictly on-curve, but close
   // enough for the bow magnitudes in play).
-  const onCurve = curve ? pointAlong(curve.points, labelOffset) : null;
-  const labelX = onCurve ? onCurve.x : sx + (tx - sx) * labelOffset;
-  const labelY = onCurve ? onCurve.y : sy + (ty - sy) * labelOffset;
+  const onCurve = loop ? loop.apex : curve ? pointAlong(curve.points, labelOffset) : null;
+  // #388: an arrow bowed sideways (a pair, or a lane) carries its label out
+  // with it, by the same tapered amount, so each of a pair keeps its own.
+  const bowAt = !onCurve && bowOffset ? bowOffset * Math.sin(Math.PI * labelOffset) : 0;
+  const sideLen = Math.hypot(tx - sx, ty - sy) || 1;
+  const labelX = onCurve ? onCurve.x : sx + (tx - sx) * labelOffset - ((ty - sy) / sideLen) * bowAt;
+  const labelY = onCurve ? onCurve.y : sy + (ty - sy) * labelOffset + ((tx - sx) / sideLen) * bowAt;
 
   const tooltip = (data as any)?.tooltip as string | undefined;
 
@@ -507,6 +556,12 @@ export function ProjectionEdge({
   const startDotDrag = (end: EdgeEnd) => (e: React.PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    // A self-loop's ends are placed with the loop (#425); a click still
+    // selects the node.
+    if (selfLoop) {
+      dotDragged.current = false;
+      return;
+    }
     const alt = e.altKey;
     const nodeId = end === "s" ? source : target;
     const handleId = end === "s" ? sourceHandleId : targetHandleId;
@@ -552,6 +607,11 @@ export function ProjectionEdge({
   const startEdgeShape = (e: React.PointerEvent) => {
     if (e.altKey) return;
     e.stopPropagation();
+    // A self-loop isn't bent: a press selects it (#425).
+    if (selfLoop) {
+      setSelectedEdgeId(id);
+      return;
+    }
     const startX = e.clientX, startY = e.clientY;
     let idx = -1;
     const move = (ev: PointerEvent) => {
@@ -564,7 +624,7 @@ export function ProjectionEdge({
         // auto-routed around nodes, materialize those auto corners as editable
         // waypoints first — preserving the shape and making every corner behave
         // the same as a user bend.
-        if (wps.length === 0 && (curve || (avoidNodes && bundleSize <= 1))) {
+        if (wps.length === 0 && (curve || avoidNodes)) {
           const auto = autoBends();
           if (auto.length) {
             useEdgeAttach.getState().setWaypoints(id, auto);
@@ -632,7 +692,9 @@ export function ProjectionEdge({
   // are freely editable (forced: false); geometry-driven bends (node detour,
   // lane bow) are "forced" — shown as a distinct dot that promotes to a user
   // waypoint on grab, so every bend has a dot and its origin is legible.
-  const cornerPts: { x: number; y: number; forced: boolean }[] = handleCurve
+  const cornerPts: { x: number; y: number; forced: boolean }[] = selfLoop
+    ? []
+    : handleCurve
     // #39: a handle-shaped curve goes through the user's bends and nothing else.
     ? (waypoints ?? []).map((p) => ({ x: p.x, y: p.y, forced: false }))
     : manual
@@ -647,7 +709,7 @@ export function ProjectionEdge({
         [{ x: sx, y: sy }, ...(waypoints ?? []), { x: tx, y: ty }],
         collectObstacles(),
       )
-    : (handlesActive && (curve || (avoidNodes && bundleSize <= 1))
+    : (handlesActive && (curve || avoidNodes)
         ? autoBends().map((p) => ({ x: p.x, y: p.y, forced: true }))
         : []);
 
@@ -656,7 +718,7 @@ export function ProjectionEdge({
   // is a control point of the curve. Dragging one pins it (the bends the curve
   // goes through become the user's own first, so the shape holds); dragging an
   // anchor moves it, handles and all.
-  const curveAnchors: Anchor[] = isSelected && edgeRouting === "spline"
+  const curveAnchors: Anchor[] = isSelected && edgeRouting === "spline" && !selfLoop
     ? [
         { x: sx, y: sy },
         ...(handleCurve ? (waypoints ?? []) : cornerPts.map((p) => ({ x: p.x, y: p.y }))),
@@ -714,7 +776,8 @@ export function ProjectionEdge({
   );
 
   const effectiveStroke = isSelected
-    ? "var(--pnv-primary)"
+    ? "var(--pnv-selection-border)" // #335: the one selection blue
+
     : isCursorHighlighted
     ? "var(--pnv-cursor-highlight)"
     : hovered
@@ -732,6 +795,11 @@ export function ProjectionEdge({
   // The arrowhead grows and shrinks with the line (#107); at the default
   // width it is the size chosen in the Style tab.
   const headSize = arrowheadSize * edgeArrowheadScale(lineWidth);
+  // #425: what the line ends in, as show_graph draws it: an arrow, or a
+  // small box for a control projection.
+  const arrowhead: Arrowhead = (data as { arrowhead?: Arrowhead } | undefined)?.arrowhead ?? "normal";
+  const lineStyle = (data as { lineStyle?: string } | undefined)?.lineStyle ?? "solid";
+  const boxSide = headSize * 1.2;
   return (
     <>
       {/* #253: an arrow a learning mechanism could train: a pulsing teal
@@ -755,6 +823,11 @@ export function ProjectionEdge({
         // The nodes the edge is drawn between (#209): a member inside an open
         // frame, where the projection goes through the frame's interface.
         data-ends={`${source}\u0000${target}`}
+        // #425: how it is drawn, for the show_graph agreement check.
+        data-projection-type={(data as { type?: string } | undefined)?.type}
+        data-arrowhead={arrowhead}
+        data-line-style={lineStyle}
+        data-self-loop={selfLoop ? "true" : undefined}
         interactionWidth={0}
         style={{
           // Spread per-type style first (color, dasharray, base width), then
@@ -791,6 +864,7 @@ export function ProjectionEdge({
         // (#975 explains why stopPropagation alone does not stop d3-zoom).
         className="projection-edge-hit nopan"
         data-layout={autoLayout ? "auto" : "custom"}
+        data-selected={isSelected ? "true" : undefined}
         data-connect-target={dropStatus ?? undefined}
         style={{ pointerEvents: "stroke" }}
       >
@@ -812,10 +886,13 @@ export function ProjectionEdge({
           style={{ pointerEvents: "none" }}
         />
       ))}
-      {showArrowheads && arrow && (
+      {showArrowheads && arrow && arrowhead !== "none" && (
         <polygon
-          points={`0,0 ${-2 * headSize},${-headSize * 0.6} ${-2 * headSize},${headSize * 0.6}`}
+          points={arrowhead === "box"
+            ? `0,${-boxSide / 2} 0,${boxSide / 2} ${-boxSide},${boxSide / 2} ${-boxSide},${-boxSide / 2}`
+            : `0,0 ${-2 * headSize},${-headSize * 0.6} ${-2 * headSize},${headSize * 0.6}`}
           data-testid="edge-arrowhead"
+          data-arrowhead-kind={arrowhead}
           data-head-size={headSize}
           fill={effectiveStroke}
           transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}
@@ -846,7 +923,7 @@ export function ProjectionEdge({
                   // (index.css); it has nothing to say under Auto, so it is
                   // left as it is there.
                   className="nodrag nopan graph-control-point"
-                  title={`${d.label}\ndrag: move this edge · Option-drag: move the whole port${autoLayout ? "\n(the layout becomes Custom)" : ""}`}
+                  title={`${d.label}\ndrag: move this edge · ${optionKeyName()}-drag: move the whole port${autoLayout ? "\n(the layout becomes Custom)" : ""}`}
                   onPointerDown={startDotDrag(d.end)}
                   // #250: the dot sits on the node's rim, above it, so a click
                   // on it is a click on the node: hand it on, and stop it here.
@@ -1010,14 +1087,14 @@ export function ProjectionEdge({
               // line, so it needs the pointer only while it's showing.
               pointerEvents: showLabel ? "all" : "none",
               fontSize: 10,
-              color: isSelected ? "var(--pnv-primary)" : isCursorHighlighted ? "var(--pnv-cursor-highlight)" : "var(--pnv-text-secondary)",
+              color: isSelected ? "var(--pnv-selection-border)" : isCursorHighlighted ? "var(--pnv-cursor-highlight)" : "var(--pnv-text-secondary)",
               fontFamily: "monospace",
               fontWeight: isSelected || isCursorHighlighted ? 600 : 400,
               background: "var(--pnv-edge-label-bg)",
               padding: "2px 6px",
               borderRadius: 4,
               border: isSelected
-                ? "1px solid var(--pnv-primary)"
+                ? "1px solid var(--pnv-selection-border)"
                 : isCursorHighlighted
                 ? "1px solid var(--pnv-cursor-highlight)"
                 : "1px solid var(--pnv-border-light)",

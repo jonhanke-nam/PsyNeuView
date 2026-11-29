@@ -1,7 +1,8 @@
 /**
  * Settings ▸ General: the everyday settings. (#1290)
  *
- * In the Mac app, the two switches the app acts on; everywhere, which
+ * In the Mac app, the two switches the app acts on and Updates
+ * (PsyNeuView-MacApp#79); everywhere, which
  * PsyNeuLink version to use (the simple view of Developer's full form,
  * #1295), autosave (#1347), and where new models' layout files go. The
  * narration voice is in Tutorials and Voice. My Project
@@ -17,12 +18,13 @@ import {
   useBusyStore,
 } from "@/stores/busyStore";
 import { useNotificationStore } from "@/stores/notificationStore";
+import { useUIStore } from "@/stores/uiStore";
 import { actionLoggingOn, onActionLoggingChanged, setActionLogging } from "@/utils/activityLog";
 import { AUTOSAVE_MAX_SECONDS, AUTOSAVE_MIN_SECONDS, clampAutosaveSeconds } from "@/utils/autosave";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
 import type { PsyNeuLinkInfo } from "@/utils/pnlSources";
 import { getPlacementDefault, setPlacementDefault } from "@/utils/sidecarApi";
-import { MacAppLaunchToggles } from "../MacAppSettingsSection";
+import { MacAppLaunchToggles, MacAppUpdates } from "../MacAppSettingsSection";
 import { PnlUpdateStatus } from "./PnlUpdateStatus";
 import { PnlVersionChoice } from "./PnlVersionChoice";
 import { Group, SettingLabel, errorStyle, mutedStyle } from "./shared";
@@ -46,6 +48,8 @@ export function GeneralSection({
           <MacAppLaunchToggles />
         </Group>
       )}
+      {/* Install updates automatically (PsyNeuView-MacApp#79); hidden in a browser. */}
+      {hasSettingsBridge() && <MacAppUpdates />}
       <Group id="pnl-version" title="PsyNeuLink version">
         {loadError && <div style={errorStyle}>Failed to load: {loadError}</div>}
         {!loadError && !(info && capabilities) && <div style={mutedStyle}>Loading…</div>}
@@ -60,6 +64,9 @@ export function GeneralSection({
         <LivePreviewRow />
         <SidecarPlacementDefaultRow />
         <div style={{ ...mutedStyle, marginTop: 10 }}>Where models are saved, and every other folder: Folders.</div>
+      </Group>
+      <Group id="run-inputs" title="Run inputs">
+        <InputCellGridRow />
       </Group>
       <Group id="busy-indicator" title="Busy indicator">
         <BusyThresholdRow />
@@ -97,6 +104,37 @@ function ActionLoggingRow() {
             or anything you type. Recorded either way, on or off: errors, messages shown, how long each wait took,
             and runs, learning and walkthroughs with how they ended. Turning this off clears the actions recorded
             so far, including the copy kept on this computer; it all stays here until you send a report.
+          </span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
+/**
+ * How the Run tab's trial inputs are edited (#330). Off, the default: each
+ * trial's input is one field in bracket notation, `[0, 1]`, as passed to
+ * `Composition.run`. On: each element has its own box, as before.
+ */
+function InputCellGridRow() {
+  const on = useUIStore((s) => s.inputCellGrid);
+  const setOn = useUIStore((s) => s.setInputCellGrid);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          data-testid="setting-run-input-cell-grid"
+          checked={on}
+          onChange={(e) => setOn(e.target.checked)}
+          style={{ marginTop: 2 }}
+        />
+        <span>
+          <span style={{ fontWeight: 500 }}>Edit each element in its own box</span>
+          <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
+            Off, each trial's input in the Run tab is one field written as an array, such as [0, 1], the way
+            PsyNeuLink's Composition.run takes it. On, each element of the array has its own labelled box instead.
+            What runs is the same either way.
           </span>
         </span>
       </label>

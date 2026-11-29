@@ -350,6 +350,20 @@ export function isProjectionType(type: string): boolean {
   return PROJECTION_TYPES.has(type);
 }
 
+// Type names under the top-level "functions" category. A Function is not a
+// node: it belongs to a mechanism, as its `function=`. Picking one up in the
+// panel puts it onto a mechanism, never on the canvas by itself (#348, #349).
+export const FUNCTION_TYPES: Set<string> = new Set(
+  collectAllDefs(PNL_TAXONOMY_TREE.filter((n) => n.id === "functions")).map(
+    (d) => d.type,
+  ),
+);
+
+/** True if `type` is a function class (Linear, Logistic, …). */
+export function isFunctionType(type: string): boolean {
+  return FUNCTION_TYPES.has(type);
+}
+
 // Type -> accent colour (MechanismNode when nodes are coloured by type, and
 // the palette's dot). Each is a palette token, --pnv-type-*, defined in
 // styles/palette.css beside the rest of the colours (#1302).
@@ -389,9 +403,39 @@ export const ROLE_TOKENS: Record<string, `--pnv-${string}`> = Object.fromEntries
   Object.entries(ROLE_COLORS).map(([role, v]) => [role, v.slice(4, -1) as `--pnv-${string}`]),
 );
 
-// Role priority -- higher priority roles determine the color
+// Role priority -- higher priority roles determine the color. Input, probe,
+// output, then control, in show_graph's order (#425): a node that is both
+// input and probe is green, and CONTROL (a ControlMechanism that is a node,
+// not the controller) is blue only when it is none of those.
 export const ROLE_PRIORITY: string[] = [
-  "CONTROLLER", "CONTROLLER_OBJECTIVE", "CONTROL", "LEARNING",
-  "PROBE", "OUTPUT", "INPUT", "FEEDBACK_SENDER", "CYCLE", "INTERNAL",
+  "CONTROLLER", "CONTROLLER_OBJECTIVE", "LEARNING",
+  "INPUT", "PROBE", "OUTPUT", "CONTROL", "FEEDBACK_SENDER", "CYCLE", "INTERNAL",
 ];
 
+/** A node's role colour, as the graph draws its outline: INPUT+OUTPUT is the
+ *  singleton brown, otherwise the highest-priority role's colour. `custom` is
+ *  the user's Graph ▸ Style colours, when set. Shared by the graph's nodes and
+ *  Per-trial values' node bands (#335). */
+export function roleColorFor(roles: string[] | undefined, custom?: Record<string, string> | null): string {
+  const colors = custom || ROLE_COLORS;
+  if (!roles || roles.length === 0) return colors.INTERNAL || "var(--pnv-role-internal)";
+  if (roles.includes("INPUT") && roles.includes("OUTPUT")) {
+    return colors.SINGLETON || ROLE_COLORS.SINGLETON;
+  }
+  for (const role of ROLE_PRIORITY) {
+    if (roles.includes(role)) return colors[role] || ROLE_COLORS[role] || "var(--pnv-role-internal)";
+  }
+  return colors.INTERNAL || "var(--pnv-role-internal)";
+}
+
+
+/** The role whose colour roleColorFor picks, in plain words ("input",
+    "output", "input and output", "internal", ...), for a legend (#365). */
+export function roleNameFor(roles: string[] | undefined): string {
+  if (!roles || roles.length === 0) return "internal";
+  if (roles.includes("INPUT") && roles.includes("OUTPUT")) return "input and output";
+  for (const role of ROLE_PRIORITY) {
+    if (roles.includes(role)) return role.toLowerCase().replace(/_/g, " ");
+  }
+  return "internal";
+}

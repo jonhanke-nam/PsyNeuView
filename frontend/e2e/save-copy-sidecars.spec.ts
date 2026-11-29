@@ -76,7 +76,7 @@ async function saveCopyAs(page: Page, name: string) {
 
 const lockTag = (page: Page) => page.getByTestId("edit-mode-badge");
 
-test("the copy gets the layout and labels, named to match, and starts unlocked (#1244)", async ({ page }) => {
+test("the copy gets the layout and labels, named to match, and starts unlocked (#1244)", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   const original = originalModel();
   await openModel(page, original);
@@ -126,7 +126,7 @@ test("the copy gets the layout and labels, named to match, and starts unlocked (
   expect(readFileSync(sidecarOf(original, ".pnlview.json")!, "utf8")).toBe(originalBytes);
 });
 
-test("a layout file already at the destination gets the same overwrite question as the .py (#1244)", async ({ page }) => {
+test("a layout file already at the destination gets the same overwrite question as the .py (#1244)", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   const original = originalModel();
   await openModel(page, original);

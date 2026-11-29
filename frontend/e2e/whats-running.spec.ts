@@ -17,7 +17,7 @@ async function openAbout(page: Page) {
   await expect(page.getByTestId("settings-content-about")).toBeVisible();
 }
 
-test.describe("Settings ▸ About: what's running", () => {
+test.describe("Settings ▸ About: what's running", { tag: "@ci" }, () => {
   test("names the version, the checkout it runs from, its branch and commit, and the page's build", async ({ page, request }) => {
     const running = await (await request.get("/api/settings/running")).json();
     expect(running.kind).toBe("checkout");

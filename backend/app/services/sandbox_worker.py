@@ -94,6 +94,37 @@ _guard = importlib.util.module_from_spec(_guard_spec)
 _guard_spec.loader.exec_module(_guard)
 _guard.install()
 
+
+def trial_array(value):
+    """One trial's input for one node, as numbers for ``Composition.run``.
+
+    A node with one input port takes one array (``[1, 0]``). A node with
+    several takes one array per port (``[[1, 0], [0]]``), and when the ports
+    differ in size those arrays can't form one numpy array: numpy refuses a
+    ragged list. Each port's array is converted on its own instead, the list
+    of arrays PsyNeuLink takes for a multi-port node (#332).
+    """
+    try:
+        return np.array(value, dtype=float)
+    except ValueError:
+        if isinstance(value, (list, tuple)):
+            return [trial_array(v) for v in value]
+        raise
+
+
+
+def input_port_shapes(node):
+    """Each input port of ``node`` as ``{"name", "shape"}``, in order (#358).
+
+    ``/api/model/input-nodes`` reported only the first port's shape; a node
+    with several input ports takes one array per port, so callers need them all.
+    """
+    return [
+        {"name": p.name, "shape": list(np.asarray(p.defaults.value).shape)}
+        for p in node.input_ports
+    ]
+
+
 RESULT_MARKER = "###PSYNEUVIEW_RESULT###"
 
 # Emitted on stdout *before* RESULT_MARKER by streaming-capable tasks
@@ -1216,6 +1247,27 @@ def task_introspect(params):
             )
         except Exception:  # an extra; never let it break loading the model
             pass
+    if compositions and not developer_mode:
+        # #385: the shape show_graph draws each node in, so the canvas draws
+        # the same one (a circle where show_graph draws a circle); #425: and
+        # how it draws each projection.
+        try:
+            t_shapes = time.time()
+            shapes, edges, asked = _show_graph_looks(module, compositions, pnl, result.get("showGraph"))
+            _sys.stderr.write(f"[perf] show_graph shapes: {time.time() - t_shapes:.3f}s "
+                              f"({'asked' if asked else 'reused'})\n")
+            if shapes:
+                result["showGraphShapes"] = shapes
+            if edges:
+                # #425: each projection's arrowhead, line and colour, as
+                # show_graph draws it.
+                result["showGraphEdges"] = edges
+            if asked:
+                # Kept like the layout's answers, so "Like show_graph" with
+                # these options needn't ask again.
+                result.setdefault("showGraph", []).append(asked)
+        except Exception:  # an extra; never let it break loading the model
+            pass
     try:
         input_sets = _find_input_sets(module, all_comps)
     except Exception:  # never let an optional extra break loading the model
@@ -1291,6 +1343,145 @@ def task_introspect(params):
 _SHOW_GRAPH_MAX_COMPOSITIONS = 2
 
 
+def _outermost_composition(compositions):
+    """The page's rule (modelStore): the first composition whose name isn't a
+    node inside another composition."""
+    def clean(n):
+        return re.sub(r'-\d+$', '', n) if n else n
+
+    nested = set()
+    for c in compositions:
+        for node in c.get("nodes") or []:
+            if node.get("kind") == "composition":
+                n = node.get("varName") or node.get("name")
+                nested.update({n, clean(n)})
+    names = [c["varName"] for c in compositions if c.get("varName")]
+    return next((n for n in names if n not in nested and clean(n) not in nested),
+                names[0] if names else None)
+
+
+# A node statement in show_graph's Graphviz source: its name, then its
+# attributes. An edge ("a" -> "b" [...]) has an arrow after the name, so it
+# doesn't match.
+_DOT_NODE = re.compile(r'^\s*("(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*)\s*\[(.*)\]\s*;?\s*$')
+_DOT_SHAPE = re.compile(r'(?:^|[\s,])shape="?(\w+)"?')
+
+
+def show_graph_node_shapes(dot):
+    """The Graphviz shape show_graph gives each node, by node name (#385).
+
+    Read from show_graph's own description, so the canvas draws what show_graph
+    draws: ``doublecircle`` for a node on a cycle, ``octagon`` for a feedback
+    sender, and so on, including any shape a model sets on show_graph itself.
+    The ``node [...]`` default line and nodes with no shape of their own are
+    skipped. A label comes before ``shape`` in Graphviz's sorted attributes,
+    so the last ``shape=`` on the line is the node's own.
+    """
+    shapes = {}
+    for line in (dot or "").splitlines():
+        m = _DOT_NODE.match(line)
+        if not m:
+            continue
+        name = m.group(1)
+        if name.startswith('"'):
+            name = re.sub(r'\\(.)', r'\1', name[1:-1])
+        if name in ("node", "edge", "graph"):
+            continue
+        found = _DOT_SHAPE.findall(m.group(2))
+        if found:
+            shapes[name] = found[-1]
+    return shapes
+
+
+# An edge statement: its two ends (each a name, maybe with a :port), then its
+# attributes.
+_DOT_NAME = r'(?:"(?:[^"\\]|\\.)*"|[A-Za-z_][\w.]*)'
+_DOT_EDGE = re.compile(
+    rf'^\s*({_DOT_NAME})(?::{_DOT_NAME})*\s*->\s*({_DOT_NAME})(?::{_DOT_NAME})*\s*\[(.*)\]\s*;?\s*$'
+)
+_DOT_ATTR = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|[^\s\]]+)')
+
+
+def _dot_unquote(text):
+    if text.startswith('"'):
+        return re.sub(r'\\(.)', r'\1', text[1:-1])
+    return text
+
+
+def show_graph_edge_looks(dot):
+    """How show_graph draws each projection, from its own description (#425).
+
+    One entry per drawn edge, in show_graph's order: the two nodes it joins
+    (by name) and the edge's ``arrowhead`` (``normal``, or ``box`` for a
+    control projection), ``color``, ``style`` and ``penwidth`` as show_graph
+    gave them. The invisible edges show_graph adds to rank its nodes are
+    left out, and so are attributes it didn't set.
+    """
+    looks = []
+    for line in (dot or "").splitlines():
+        m = _DOT_EDGE.match(line)
+        if not m:
+            continue
+        attrs = {k: _dot_unquote(v) for k, v in _DOT_ATTR.findall(m.group(3))}
+        if attrs.get("style") == "invis":
+            continue
+        look = {"sender": _dot_unquote(m.group(1)), "receiver": _dot_unquote(m.group(2))}
+        for key in ("arrowhead", "color", "style", "penwidth"):
+            if attrs.get(key):
+                look[key] = attrs[key]
+        looks.append(look)
+    return looks
+
+
+def _show_graph_looks(module, compositions, pnl, answers=None):
+    """show_graph's shape for each node of the model (#385), and how it draws
+    each projection (#425).
+
+    Uses show_graph's description of the outermost composition with nested
+    compositions open, which names every node. An answer this load already
+    has (the "Like show_graph" layout's) is reused; otherwise show_graph is
+    asked once, about 0.04-0.09 s. Returns the shapes, the edges (see
+    show_graph_edge_looks) and, when it asked, the answer, for the route to
+    keep.
+    """
+    outer = _outermost_composition(compositions)
+    if not outer:
+        return {}, [], None
+    shapes = {}
+    edges = None
+    # The plain picture first; one with learning shown only adds its learning
+    # nodes, and draws a projection that learns as a node of its own, so its
+    # edges aren't used. A PyTorch picture (an answer with a note, #72) draws
+    # the model differently, so it isn't used.
+    usable = [a for a in answers or []
+              if a.get("composition") == outer
+              and (a.get("options") or {}).get("show_nested") == "nested"
+              and "dot" in (a.get("answer") or {})
+              and not (a.get("answer") or {}).get("note")]
+    for a in sorted(usable, key=lambda a: bool(a["options"].get("show_learning"))):
+        for name, shape in show_graph_node_shapes(a["answer"]["dot"]).items():
+            shapes.setdefault(name, shape)
+        if edges is None and not a["options"].get("show_learning"):
+            edges = show_graph_edge_looks(a["answer"]["dot"])
+    if shapes and edges is not None:
+        return shapes, edges, None
+    comp = _resolve_composition(module, outer)
+    if comp is None or not isinstance(comp, pnl.Composition):
+        return shapes, edges or [], None
+    options = {
+        "show_controller": True,
+        "show_learning": False,
+        "show_cim": False,
+        "show_nested": "nested",
+    }
+    answer = _show_graph_source(pnl, comp, options)
+    if "dot" not in answer:
+        return shapes, edges or [], None
+    for name, shape in show_graph_node_shapes(answer["dot"]).items():
+        shapes.setdefault(name, shape)
+    return shapes, show_graph_edge_looks(answer["dot"]), {"composition": outer, "options": options, "answer": answer}
+
+
 def _show_graph_while_loaded(module, compositions, request, pnl):
     """Ask show_graph about the model this load just built (#27).
 
@@ -1311,20 +1502,8 @@ def _show_graph_while_loaded(module, compositions, request, pnl):
     Never fails the load: a failure is recorded as show_graph's own refusal,
     which is what asking separately would have returned.
     """
-    # The page's rule (modelStore): the outermost composition is the first
-    # whose name isn't a node inside another composition.
-    def clean(n):
-        return re.sub(r'-\d+$', '', n) if n else n
-
-    nested = set()
-    for c in compositions:
-        for node in c.get("nodes") or []:
-            if node.get("kind") == "composition":
-                n = node.get("varName") or node.get("name")
-                nested.update({n, clean(n)})
     names = [c["varName"] for c in compositions if c.get("varName")]
-    outermost = next((n for n in names if n not in nested and clean(n) not in nested),
-                     names[0] if names else None)
+    outermost = _outermost_composition(compositions)
     wanted = []
     for name in (outermost, request.get("composition")):
         if name and name in names and name not in wanted:
@@ -1457,7 +1636,7 @@ def task_run(params):
         mech = _resolve_input_node(comp, module, var_name)
         if mech is None:
             return {"error": f"Input mechanism '{var_name}' not found"}
-        pnl_inputs[mech] = [np.array(v, dtype=float) for v in values]
+        pnl_inputs[mech] = [trial_array(v) for v in values]
 
     # AutodiffComposition (e.g. the Giallanza EGO model) only behaves correctly
     # under .learn() in PyTorch mode; plain .run() fails inside the nested EM
@@ -1546,9 +1725,15 @@ def task_run(params):
     # displayed source and the executed call cannot disagree.
     run_kwargs = {"inputs": pnl_inputs, "execution_mode": exec_mode}
     pnl_call = format_pnl_call("run", comp.name, run_kwargs)
+    # #334: time each trial inside the run (added after pnl_call so the shown
+    # call stays the user's own).
+    trial_seconds = add_trial_timing(
+        run_kwargs,
+        on_trial=_emit_trial_progress if params.get("stream_progress") else None,
+    )
 
     debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
-        comp, pnl_inputs, execution_mode=exec_mode
+        comp, pnl_inputs, run_kwargs=run_kwargs
     )
 
     # Collect results
@@ -1589,6 +1774,12 @@ def task_run(params):
 
     return {
         "results": trial_results,
+        # #334: seconds per trial, aligned with `results`. Empty when the mode
+        # runs trials in compiled code (no per-trial hooks) or counts disagree.
+        "trial_seconds": (
+            [round(t, 6) for t in trial_seconds]
+            if len(trial_seconds) == len(trial_results) else []
+        ),
         "executionMode": effective_mode,
         "executionModeReason": mode_reason,
         "pnlCall": pnl_call,
@@ -1625,7 +1816,7 @@ def task_run(params):
 def task_learn(params):
     """Train a learning-capable composition (#534 L1; non-autodiff #997)."""
     import psyneulink as pnl
-    from app.services.pathway_learning import METRICS
+    from app.services.pathway_learning import METRICS, mean_trial_seconds
 
     file_path = params["file_path"]
     comp_name = params["composition_name"]
@@ -1675,7 +1866,7 @@ def task_learn(params):
         mech = _resolve_input_node(comp, module, var_name)
         if mech is None:
             return {"error": f"Input mechanism '{var_name}' not found"}
-        pnl_inputs[mech] = [np.array(v, dtype=float) for v in values]
+        pnl_inputs[mech] = [trial_array(v) for v in values]
 
     pnl_targets = {}
     for var_name, values in targets.items():
@@ -1716,6 +1907,9 @@ def task_learn(params):
             **learn_base,
         },
     )
+    # #357: per-trial times for the Learn panel, added after pnl_call so the
+    # shown call stays the user's own.
+    learn_trial_seconds = add_trial_timing(learn_base)
 
     if params.get("stream_progress"):
         # Job mode (#535): drive learn() one epoch at a time — weights and
@@ -1778,6 +1972,8 @@ def task_learn(params):
         # #997: name what epochLosses measure, so the UI labels it honestly.
         "learningKind": "autodiff",
         "metric": METRICS["loss"],
+        # #357: each trial's mean time over the epochs, aligned with `results`.
+        "trial_seconds": mean_trial_seconds(learn_trial_seconds, num_trials, epochs),
     }
 
 
@@ -1822,7 +2018,64 @@ def _debugger_hook_available() -> bool:
     return True
 
 
-def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None):
+def _emit_trial_progress(count, seconds):
+    """One progress line per finished trial, for the parent to relay (#357).
+
+    Written to the real stdout: a model's own prints are routed to stderr
+    while it loads (#865), and this line is for the parent, not the model.
+    """
+    out = sys.__stdout__
+    out.write(PROGRESS_MARKER + json.dumps({"trial": count, "seconds": round(seconds, 6)}) + "\n")
+    out.flush()
+
+
+def add_trial_timing(run_kwargs, on_trial=None):
+    """Time each trial of a ``Composition.run`` call (#334).
+
+    ``on_trial(count, seconds)``, when given, is called after each trial with
+    how many trials have finished and how long the last one took: the live
+    "Trial 3 of 10" progress (#357).
+
+    Wraps ``call_before_trial`` / ``call_after_trial`` in ``run_kwargs`` (in
+    place), chaining any callbacks already there, and returns the list that
+    fills with one duration in seconds per trial as the run proceeds. The
+    timing sits where the work happens, so it excludes worker start-up, model
+    load and response building.
+
+    Compiled execution modes run the trial loop outside Python and never call
+    the hooks; the list then stays empty and the UI shows no per-trial time.
+    """
+    import time
+    from psyneulink.core.globals.utilities import call_with_pruned_args
+
+    seconds = []
+    started = [None]
+    before = run_kwargs.get("call_before_trial")
+    after = run_kwargs.get("call_after_trial")
+
+    def _before(context=None):
+        if before is not None:
+            call_with_pruned_args(before, context=context)
+        started[0] = time.perf_counter()
+
+    def _after(context=None):
+        if started[0] is not None:
+            seconds.append(time.perf_counter() - started[0])
+            started[0] = None
+            if on_trial is not None:
+                try:
+                    on_trial(len(seconds), seconds[-1])
+                except Exception:
+                    pass  # progress is a courtesy; it must never fail a run
+        if after is not None:
+            call_with_pruned_args(after, context=context)
+
+    run_kwargs["call_before_trial"] = _before
+    run_kwargs["call_after_trial"] = _after
+    return seconds
+
+
+def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None):
     """Run ``comp`` with a ``_debugger`` listener attached.
 
     Returns ``(snapshots, trial_boundaries)`` where ``trial_boundaries`` is a
@@ -1837,9 +2090,10 @@ def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None):
     closure variable because ``EXECUTION_SET`` / ``NODE_EXECUTION`` don't carry
     it in their locals (only ``BEGINNING_OF_TRIAL`` / ``END_OF_TRIAL`` do).
     """
-    run_kwargs = {"inputs": pnl_inputs}
-    if execution_mode is not None:
-        run_kwargs["execution_mode"] = execution_mode
+    if run_kwargs is None:
+        run_kwargs = {"inputs": pnl_inputs}
+        if execution_mode is not None:
+            run_kwargs["execution_mode"] = execution_mode
 
     # #768: both caps below drop snapshots silently. Count what they discard so
     # the response can say the trace is truncated rather than letting a partial
@@ -2676,7 +2930,9 @@ def task_get_input_nodes(params):
         input_nodes.append({
             "name": node.name,
             "varName": var_name or node.name,
-            "shape": shape,
+            "shape": shape,  # the first port's, as before
+            # Every input port's name and shape, in order (#358).
+            "ports": input_port_shapes(node),
         })
 
     return {"inputNodes": input_nodes}
@@ -3020,12 +3276,28 @@ def _resolve_cim(mech, comp, direction):
 
 
 def _get_node_roles(comp, node):
-    """Get the set of role names for a node in a composition."""
+    """Get the set of role names for a node in a composition.
+
+    Adds ``CONTROL`` for a ControlMechanism that is one of the composition's
+    nodes rather than its controller (an LCControlMechanism, #425):
+    show_graph draws such a node in its ``control_color``, and PsyNeuLink has
+    no node role that says so. The composition's controller is drawn apart,
+    as ``CONTROLLER``.
+    """
     try:
         roles = comp.get_roles_by_node(node)
-        return sorted(r.name for r in roles) if roles else []
+        names = sorted(r.name for r in roles) if roles else []
     except Exception:
-        return []
+        names = []
+    try:
+        import psyneulink as pnl
+        if (isinstance(node, pnl.ControlMechanism)
+                and node is not getattr(comp, "controller", None)
+                and "CONTROL" not in names):
+            names = sorted(names + ["CONTROL"])
+    except Exception:
+        pass
+    return names
 
 
 def _ensure_graph_analyzed(comp):
@@ -3612,7 +3884,11 @@ def _flatten_graph(comp, line_map, proj_name_lookup, name_to_var):
             # show_graph draws both; the same projection reached twice
             # through the interfaces is still one edge.
             edge_key = (id(start.sender), id(proj.receiver))
-            if edge_key in seen_edges or id(sender) == id(receiver):
+            if edge_key in seen_edges:
+                continue
+            # A node's own recurrent projection is a self-loop show_graph
+            # draws (#425); one that only comes back through an interface is not.
+            if id(sender) == id(receiver) and len(chain) > 1:
                 continue
             seen_edges.add(edge_key)
             flat_projections.append(
@@ -3685,8 +3961,10 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
             if mech is not None:
                 rank[id(mech)] = i
 
-    # Provenance: the nested-composition path each mechanism was inlined from.
+    # Provenance: the nested-composition path each mechanism was inlined from,
+    # and where it is declared, walking the compositions in their node order.
     comp_path = {}
+    declared = {}
 
     def walk_paths(c, path):
         for node in c.nodes:
@@ -3694,12 +3972,21 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
                 walk_paths(node, path + [node.name])
             elif not is_cim(node):
                 comp_path[id(node)] = path
+                declared.setdefault(id(node), len(declared))
 
     walk_paths(comp, [])
 
+    # #432: the wrapper fills nodes_map from a set of the composition's nodes,
+    # so its order follows memory addresses and changes from one run to the
+    # next. The layered layout places nodes by the order it is given them, so
+    # the same model came out laid out differently each time it was opened.
+    # Give the nodes, and the edges below, in the order the model declares them.
+    def node_order(mech):
+        return (declared.get(id(mech), len(declared)), getattr(mech, "name", ""))
+
     node_ids = set(id(m) for m in nodes_map.keys())
     nodes = []
-    for mech, wrapper in nodes_map.items():
+    for mech, wrapper in sorted(nodes_map.items(), key=lambda kv: node_order(kv[0])):
         node_data = serialize_mechanism(mech)
         node_data["kind"] = "mechanism"
         node_data["roles"] = _get_node_roles(comp, mech)
@@ -3765,11 +4052,16 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
         if edge_key in seen_edges or id(sender) == id(receiver):
             continue
         seen_edges.add(edge_key)
-        projections.append(
-            _serialize_flat_projection(sender, receiver, [proj], proj_name_lookup, via_cim=via_cim)
-        )
+        projections.append((
+            (node_order(sender), node_order(receiver),
+             getattr(s_port, "name", ""), getattr(r_port, "name", "")),
+            _serialize_flat_projection(sender, receiver, [proj], proj_name_lookup, via_cim=via_cim),
+        ))
 
-    return nodes, projections
+    # In declared order too (#432): nested projections are added in the
+    # wrapper's set order.
+    projections.sort(key=lambda kp: kp[0])
+    return nodes, [p for _, p in projections]
 
 
 def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_to_var=None, flat=False, pytorch=False):
@@ -3833,8 +4125,11 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
         if sender_name not in visible_names or receiver_name not in visible_names:
             continue
 
-        # Skip self-loops (can happen with CIM resolution)
-        if sender_name == receiver_name:
+        # A projection from a node to itself (a RecurrentTransferMechanism's
+        # or an LCA's recurrent projection) is a self-loop show_graph draws
+        # (#425). Two different ends that resolve to one name (a nested
+        # composition's own interfaces) are not, and are skipped.
+        if sender_name == receiver_name and sender_mech is not receiver_mech:
             continue
 
         # Deduplicate (multiple CIM projections can resolve to the same edge),

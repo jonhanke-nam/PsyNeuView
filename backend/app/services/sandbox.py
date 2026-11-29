@@ -45,6 +45,9 @@ RUN_TIMEOUT = 300  # 5 minutes for execution runs
 WORKER_PATH = str(Path(__file__).parent / "sandbox_worker.py")
 
 RESULT_MARKER = "###PSYNEUVIEW_RESULT###"
+# A task's progress lines (sandbox_worker.PROGRESS_MARKER): the warm worker
+# relays them to the caller's ``on_progress`` while the task runs (#357).
+PROGRESS_MARKER = "###PSYNEUVIEW_PROGRESS###"
 
 
 class WarmWorker:
@@ -225,8 +228,17 @@ class WarmWorker:
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
-    def send_task(self, task: str, params: dict, timeout: int) -> dict:
+    def send_task(
+        self,
+        task: str,
+        params: dict,
+        timeout: int,
+        on_progress: Optional[Callable[[dict], None]] = None,
+    ) -> dict:
         """Send a task to the warm worker and wait for the result.
+
+        ``on_progress`` receives each progress line the task emits, parsed
+        (#357); without it they are collected like any other output.
 
         While anything the assistant wrote is tracked (or the review state
         can't be read), the task goes to the fork server instead, so it runs
@@ -235,13 +247,13 @@ class WarmWorker:
         # Under the operating-system sandbox too (#311): each task applies
         # its own policy, which a process can do only once.
         if assistant_review.worker_must_be_fresh() or os_sandbox.active():
-            return _isolated_worker().send_task(task, params, timeout)
+            return _isolated_worker().send_task(task, params, timeout, on_progress=on_progress)
         with self._lock:
             if not self.is_alive():
                 self._restart()
             if not self.is_alive():
                 return {"error": f"{self.NAME} failed to start"}
-            return self._send(task, params, timeout)
+            return self._send(task, params, timeout, on_progress)
 
     def _before_payload(self, deadline: float) -> dict | None:
         """A step before the task is written; an error dict stops the task."""
@@ -278,17 +290,17 @@ class WarmWorker:
         except OSError:
             pass
 
-    def _send(self, task: str, params: dict, timeout: int) -> dict:
+    def _send(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         """Send one task, watched against the run's limits (#179, B3): a run
         stopped by one answers with a plain-English reason."""
         watch = run_limits.Watch(self._task_pid, self._end_task)
         try:
-            result = self._send_unwatched(task, params, timeout)
+            result = self._send_unwatched(task, params, timeout, on_progress)
         finally:
             reason = watch.stop()
         return run_limits.explain(result, reason)
 
-    def _send_unwatched(self, task: str, params: dict, timeout: int) -> dict:
+    def _send_unwatched(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         """Send one task to the current process. Caller holds `self._lock`."""
         payload = json.dumps({"task": task, "params": params, **assistant_review.worker_payload_extras(),
                               **self._sandbox_extras(), **run_limits.payload(self.ONE_TASK)})
@@ -329,6 +341,8 @@ class WarmWorker:
                         self._restart()
                         return {"error": "Worker process died during execution"}
                     continue
+                if _relay_progress(on_progress, line):
+                    continue
                 if self._is_result_marker(line):
                     try:
                         result_line = lines.next(deadline)
@@ -360,6 +374,18 @@ class WarmWorker:
 #: The longest line read from a worker; an answer is one line of JSON.
 _MAX_LINE = 64 * 1024 * 1024
 
+
+def _relay_progress(on_progress, line: str) -> bool:
+    """Pass a progress line to ``on_progress`` (#357); True if it was one.
+    Without a caller that wants progress, it is kept like other output. A
+    garbled progress line never fails the task."""
+    if on_progress is None or not line.startswith(PROGRESS_MARKER):
+        return False
+    try:
+        on_progress(json.loads(line[len(PROGRESS_MARKER):]))
+    except Exception:
+        pass
+    return True
 
 class _Lines:
     """Lines read from a raw fd without blocking past a deadline (no text
@@ -490,7 +516,7 @@ class ForkServer(WarmWorker):
         self._close_channels()
         self._start()
 
-    def send_task(self, task: str, params: dict, timeout: int) -> dict:
+    def send_task(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         with self._lock:
             if not self.is_alive():
                 self._restart()
@@ -501,7 +527,7 @@ class ForkServer(WarmWorker):
             # model (#311): the unapproved files as they are now, its own folder.
             self._task_policy = os_sandbox.policy(model_path=params.get("file_path")) if os_sandbox.active() else None
             try:
-                result = os_sandbox.check_applied(self._send(task, params, timeout), self._task_policy)
+                result = os_sandbox.check_applied(self._send(task, params, timeout, on_progress), self._task_policy)
                 _note_model_folder(result, self._task_policy)
             finally:
                 self._child_pid = None
@@ -525,7 +551,7 @@ class ForkServer(WarmWorker):
     def _end_task(self, pid: int) -> None:
         _end_group(pid)
 
-    def _send_unwatched(self, task: str, params: dict, timeout: int) -> dict:
+    def _send_unwatched(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         import secrets
         payload = json.dumps({"task": task, "params": params, **assistant_review.worker_payload_extras(),
                               **self._sandbox_extras(), **run_limits.payload(self.ONE_TASK)})
@@ -557,6 +583,8 @@ class ForkServer(WarmWorker):
                 if line is None:
                     if time.time() >= deadline:
                         return self._timed_out(timeout)
+                    continue
+                if _relay_progress(on_progress, line):
                     continue
                 if result is None and line == expected:
                     answer = self._out.next(deadline)
@@ -762,7 +790,7 @@ class WorkerPool:
                 self._cond.wait(timeout=0.5)
         return _spawn_worker_process(None)
 
-    def send_task(self, task: str, params: dict, timeout: int) -> dict:
+    def send_task(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         with self._lock:
             self._model_path = params.get("file_path")
             proc = self._take()
@@ -775,7 +803,7 @@ class WorkerPool:
             member._task_policy = task_policy
             try:
                 with member._lock:
-                    return os_sandbox.check_applied(member._send(task, params, timeout),
+                    return os_sandbox.check_applied(member._send(task, params, timeout, on_progress),
                                                     task_policy or getattr(proc, "_os_sandbox_policy", None))
             finally:
                 _PoolMember._kill(member._proc if member._proc is not None else proc)
@@ -905,7 +933,7 @@ class _IsolatedFallback:
     """Sends to the fork server, and falls back to the pool for good if the
     fork server can't start a child."""
 
-    def send_task(self, task: str, params: dict, timeout: int) -> dict:
+    def send_task(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         global _fork_failed, _mode_logged
         mode = isolation_mode()
         if mode != _mode_logged:
@@ -913,7 +941,7 @@ class _IsolatedFallback:
             _mode_logged = mode
         if mode == "fork":
             forks = _get_fork_server()
-            result = forks.send_task(task, params, timeout)
+            result = forks.send_task(task, params, timeout, on_progress)
             if forks.failures >= ForkServer.MAX_FAILURES and not os.environ.get("PSYNEUVIEW_WORKER_ISOLATION"):
                 logger.warning("The fork server keeps failing here; using a pool of fresh workers instead")
                 _fork_failed = True
@@ -921,9 +949,9 @@ class _IsolatedFallback:
                                        f"{ForkServer.NAME} failed to start") and not os.environ.get("PSYNEUVIEW_WORKER_ISOLATION"):
                 logger.warning("The fork server couldn't start a task here; using a pool of fresh workers instead")
                 _fork_failed = True
-                return _get_pool().send_task(task, params, timeout)
+                return _get_pool().send_task(task, params, timeout, on_progress)
             return result
-        return _get_pool().send_task(task, params, timeout)
+        return _get_pool().send_task(task, params, timeout, on_progress)
 
 
 def _isolated_worker() -> _IsolatedFallback:
@@ -1035,10 +1063,16 @@ def _user_task():
             _user_tasks_cond.notify_all()
 
 
-def run_in_sandbox(task: str, params: dict, timeout: int | None = None) -> dict:
+def run_in_sandbox(
+    task: str,
+    params: dict,
+    timeout: int | None = None,
+    on_progress: Optional[Callable[[dict], None]] = None,
+) -> dict:
     """Run a task using the warm worker process.
 
-    Falls back to cold-start subprocess if the warm worker fails.
+    Falls back to cold-start subprocess if the warm worker fails (which
+    reports no progress: it only reads the output once the task is done).
     """
     # Every task that executes a model file names it here. Assistant-written
     # content runs only once reviewed (#179); a user's own file costs one lookup.
@@ -1058,14 +1092,16 @@ def run_in_sandbox(task: str, params: dict, timeout: int | None = None) -> dict:
         else:
             timeout = INTROSPECT_TIMEOUT
 
+    # Only a caller that wants progress passes it on.
+    extra = {"on_progress": on_progress} if on_progress is not None else {}
     if gives_way():
         wait_for_user_tasks()
         worker = _get_warm_worker()
-        result = worker.send_task(task, params, timeout)
+        result = worker.send_task(task, params, timeout, **extra)
     else:
         with _user_task():
             worker = _get_warm_worker()
-            result = worker.send_task(task, params, timeout)
+            result = worker.send_task(task, params, timeout, **extra)
 
     # If the warm worker failed, try a cold-start fallback
     # Not when a limit stopped it (#179, B3): the same model would only be run again.

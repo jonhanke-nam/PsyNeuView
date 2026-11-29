@@ -3,7 +3,7 @@
  * Supports role-based coloring (show_graph parity) and execution trace highlighting.
  */
 
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Handle, Position, useConnection, type NodeProps } from "@xyflow/react";
 import { CONNECT_HANDLE, NODE_TARGET_HANDLE } from "./connectHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
@@ -12,10 +12,12 @@ import { usePortLayout } from "@/stores/portLayoutStore";
 import type { MechanismData } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { useModelStore, NODE_HEIGHT, NODE_WIDTH } from "@/stores/modelStore";
-import { outlineThickness, ovalBoxFor } from "@/utils/nodeBox";
-import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY } from "@/constants/pnlTypes";
-import { toggleCompositionCollapse } from "@/utils/nodeActions";
+import { expandedBoxFor, outlineThickness, shapedBoxFor } from "@/utils/nodeBox";
+import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor, isFunctionType } from "@/constants/pnlTypes";
+import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
+import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
+import { ranAtStep } from "@/utils/stepHighlight";
 import { ValueGrid, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { useValueViews, valueViewFor } from "@/stores/valueViewStore";
 import { NODE_OUTLINE_EMPHASIS_EXTRA, NODE_OUTLINE_SELECTED_EXTRA, useNodeOutlineWidth } from "@/stores/nodeOutlineStore";
@@ -25,8 +27,12 @@ import {
   formatLabeledValue,
   labeledValueLines,
 } from "@/utils/labels";
-import { boundaryDir, boundaryInward, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
+import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
+import { optionKeyName } from "@/shortcuts/keyLabels";
+
+/** #409: Option-drag on a Mac, Alt-drag elsewhere — the same key (`altKey`). */
+const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node`;
 
 /** A collapsed composition's Expand button: the frame buttons' 28 px (#194), and its gap from the edge. */
 const EXPAND_BUTTON_WIDTH = 28;
@@ -110,19 +116,7 @@ function arcsForDirection(dir: GraphDirection): { input: EllipseArc; output: Ell
 }
 
 function getRoleColor(roles: string[], custom: Record<string, string> | null): string {
-  const colors = custom || ROLE_COLORS;
-  if (!roles || roles.length === 0) return colors.INTERNAL || "var(--pnv-role-internal)";
-
-  // Check for INPUT+OUTPUT singleton
-  if (roles.includes("INPUT") && roles.includes("OUTPUT")) {
-    return colors.SINGLETON || ROLE_COLORS.SINGLETON;
-  }
-
-  // Find highest priority role
-  for (const role of ROLE_PRIORITY) {
-    if (roles.includes(role)) return colors[role] || ROLE_COLORS[role] || "var(--pnv-role-internal)";
-  }
-  return colors.INTERNAL || "var(--pnv-role-internal)";
+  return roleColorFor(roles, custom);
 }
 
 // The role's colour as text or behind white text: darker than the outline
@@ -139,6 +133,29 @@ function getRoleBorderWidth(roles: string[], regular: number, emphasis: number):
   if (!roles || roles.length === 0) return regular;
   const boldRoles = ["INPUT", "OUTPUT", "PROBE", "CONTROL", "CONTROLLER", "CONTROLLER_OBJECTIVE"];
   return roles.some((r) => boldRoles.includes(r)) ? emphasis : regular;
+}
+
+/** A child of the node laid out with its text, not pinned at an edge (badges, ports, outline). */
+function inFlow(child: Element): boolean {
+  return child instanceof HTMLElement && getComputedStyle(child).position !== "absolute";
+}
+
+/**
+ * The box round the node's text (#333): the union of its children that are
+ * laid out in the column, in the node's own pixels, so the canvas's zoom
+ * doesn't enter into it. Null when there is none.
+ */
+function textExtent(el: HTMLElement): { width: number; height: number } | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const child of Array.from(el.children)) {
+    if (!inFlow(child)) continue;
+    const c = child as HTMLElement;
+    x0 = Math.min(x0, c.offsetLeft);
+    y0 = Math.min(y0, c.offsetTop);
+    x1 = Math.max(x1, c.offsetLeft + c.offsetWidth);
+    y1 = Math.max(y1, c.offsetTop + c.offsetHeight);
+  }
+  return x1 > x0 && y1 > y0 ? { width: x1 - x0, height: y1 - y0 } : null;
 }
 
 export const MechanismNode = memo(function MechanismNode({
@@ -181,7 +198,17 @@ export const MechanismNode = memo(function MechanismNode({
   const pointerOnHere = useConnection((c) => c.inProgress && c.toNode?.id === id);
   const connectReason = useConnectTargets((s) => (s.targets ? s.targets[d.varName || ""] : undefined));
   const connectStatus = useConnectTargets((s) => targetStatus(s.targets, d.varName));
-  const dropStatus = connecting && !dragFromHere ? connectStatus : null;
+  // #348: a function picked up in the Components panel goes onto a
+  // mechanism. Those that can take it glow like a connection's drop targets
+  // (#253); one that can't shows a not-allowed pointer and says why. The
+  // same while one is dragged from the panel (#354).
+  const armedFunction = usePaletteStore((s) =>
+    s.armed && isFunctionType(s.armed.type) ? s.armed.type : s.draggingFunction,
+  );
+  const functionReason = armedFunction ? functionRefusal(d, armedFunction) : null;
+  const dropStatus = connecting && !dragFromHere
+    ? connectStatus
+    : armedFunction ? (functionReason ? "invalid" : "valid") : null;
   const nodeBorderWidthEmphasis = nodeBorderWidth + NODE_OUTLINE_EMPHASIS_EXTRA;
   const expanded = useGraphSettings((s) => s.expandedNodes.has(d.label || ""));
 
@@ -241,10 +268,13 @@ export const MechanismNode = memo(function MechanismNode({
   );
   // show_graph's shape for this node (#192, #193): an oval, or an octagon
   // for a feedback sender, a double octagon for a controller, a double
-  // outline for a node on a cycle, a rectangle for a collapsed composition.
-  // The oval and the rectangle are CSS borders; the rest are drawn.
+  // outline for a node on a cycle, a rectangle for a collapsed composition;
+  // where the backend asked show_graph, the shape show_graph itself gives it
+  // (#385). The oval, circle and rectangle are CSS borders; the rest are drawn.
   const shape = nodeShapeFor(d);
   const drawnOutline = isDrawnOutline(shape);
+  // #385: show_graph's circles are circles, as wide as they are tall.
+  const circle = isCircle(shape);
 
   const portStyle = (arc: EllipseArc, pct: number, portKey: string): React.CSSProperties => {
     const ov = portOverrides?.[portKey];
@@ -256,7 +286,7 @@ export const MechanismNode = memo(function MechanismNode({
   const onDoubleClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     if (isCollapsedComposition) {
-      void toggleCompositionCollapse(d.label || "");
+      void toggleCompositionCollapse(d.label || "", "open");
     } else {
       useGraphSettings.getState().toggleExpandedNode(d.label || "");
     }
@@ -264,7 +294,7 @@ export const MechanismNode = memo(function MechanismNode({
 
   const onExpandComposition = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    void toggleCompositionCollapse(d.label || "");
+    void toggleCompositionCollapse(d.label || "", "open");
   }, [d.label]);
 
   // Check if this node is view-only (not in lineMap, so params can't be edited)
@@ -322,9 +352,9 @@ export const MechanismNode = memo(function MechanismNode({
     }
   }
 
-  const isActiveStep = traceStep !== null
-    && executionTrace[traceStep]
-    && (executionTrace[traceStep].includes(d.varName) || executionTrace[traceStep].includes(d.label));
+  // #365: the same test the current trial card uses, so the two agree.
+  // A collapsed composition is active when any node inside it runs.
+  const isActiveStep = ranAtStep(executionTrace, traceStep, [d.varName, d.label, ...(d.memberNames ?? [])]);
 
   // #312: while stepping, show the value this node produced at the active
   // step. Joined from debugger snapshots (which carry per-node output) by
@@ -404,7 +434,9 @@ export const MechanismNode = memo(function MechanismNode({
   // #318: one uniform border on all four sides. The previous code forced the
   // top border to min 3px (and a different color), which read as a thicker
   // top/bottom edge on the oval — a user flagged it as a rendering bug.
-  const ovalBorderColor = isActiveStep ? "var(--pnv-trace-active)" : selected ? accentColor : (colorByRole ? accentColor : "var(--pnv-node-border)");
+  // #365: a node active at the current step keeps its role outline; the step
+  // shows as the selection-blue fill, ring and glow instead (never green).
+  const ovalBorderColor = selected ? accentColor : (colorByRole ? accentColor : "var(--pnv-node-border)");
   // Heavier than its own outline at any width, so selection always shows (#42).
   const ovalBorderWidth = isActiveStep || selected ? borderWidth + NODE_OUTLINE_SELECTED_EXTRA : borderWidth;
   const ovalBorderStyle = isActiveStep || selected ? "solid" : borderStyle;
@@ -414,42 +446,82 @@ export const MechanismNode = memo(function MechanismNode({
   // shape in the border's colour and width with the ring and shadow the oval
   // would have. The cut corners of an octagon, and the second line of a
   // double outline, need more room round the name.
-  const background = isActiveStep ? "var(--pnv-trace-tint)" : "var(--pnv-surface)";
+  const background = isActiveStep ? "var(--pnv-step-active-fill)" : "var(--pnv-surface)";
   const ring = isActiveStep
-    ? undefined
+    ? "var(--pnv-step-active-ring)"
     : selected
-    ? `color-mix(in srgb, ${accentColor} 20%, transparent)`
+    // #335: the ring is the one selection blue, the same as a selected edge
+    // and the current trial; the outline itself keeps the node's role colour.
+    ? "color-mix(in srgb, var(--pnv-selection-border) 40%, transparent)"
     : isCursorHighlighted
     ? "var(--pnv-cursor-highlight)"
     : undefined;
-  // #210: a node showing just its name is the size show_graph() draws it, by
-  // Graphviz's rule (utils/nodeBox.ts), so its text has show_graph's proportion
-  // and the Like show_graph layout needs hardly any enlarging. Its outline is
+  // #210, #385: a node showing just its name has show_graph's shape and
+  // proportions, by Graphviz's rule (utils/nodeBox.ts shapedBoxFor), at
+  // PsyNeuView's scale: the name fits inside the outline. Its outline is
   // inside the box, so the box allows for it at its heaviest, selected, and so
-  // doesn't change size when selected. With
-  // the type and role tags on, it is the roomier slot of #122.
+  // doesn't change size when selected. With the type and role tags on, it is
+  // the roomier slot of #122.
   const double = shape === "doublecircle" || shape === "doubleoctagon";
   const outline = outlineThickness(double, borderWidth + NODE_OUTLINE_SELECTED_EXTRA);
-  const nameBox = useMemo(
-    () => ovalBoxFor(d.label || "", shape === "oval" || shape === "doublecircle" ? outline : 0),
-    [d.label, shape, outline],
-  );
-  const minBox = showNodeElements ? { width: NODE_WIDTH, height: NODE_HEIGHT } : nameBox;
-  // An octagon's cut corners, and a heavy or double line, need room round the
-  // name that an oval's own rule has already given it.
-  const [padY, padX] =
-    shape === "doubleoctagon"
-      ? [Math.max(16, outline + 4), 37 + outline]
-      : shape === "octagon"
-      ? [Math.max(12, outline + 4), 36 + outline]
-      : showNodeElements
-      ? shape === "doublecircle" ? [14, 30] : [10, 24]
-      : [4, 8];
   // #211: a collapsed composition's Expand button sits at the node's right
   // edge, out of its middle, so a click on the node selects it rather than
   // opening it. The same room on the left keeps the name centred.
   const expandRoom = isCollapsedComposition ? EXPAND_BUTTON_ROOM : 0;
+  const nameBox = useMemo(
+    () => shapedBoxFor(d.label || "", shape, outline, 2 * expandRoom),
+    [d.label, shape, outline, expandRoom],
+  );
+  // A circle with the tags on is sized by its text, measured below (#385);
+  // the roomy slot is wider than tall.
+  const minBox = showNodeElements && !circle ? { width: NODE_WIDTH, height: NODE_HEIGHT } : nameBox;
+  // Just the name: the box already rings it with room. Otherwise an octagon's
+  // cut corners, and a heavy or double line, need room round the text.
+  const [padY, padX] =
+    circle || (!showNodeElements && !expanded)
+      ? [0, 0]
+      : shape === "doubleoctagon"
+      ? [Math.max(16, outline + 4), 37 + outline]
+      : shape === "octagon"
+      ? [Math.max(12, outline + 4), 36 + outline]
+      : showNodeElements
+      ? [10, 24]
+      : [4, 8];
   const padding = `${padY}px ${padX + expandRoom}px`;
+
+  // #333: an expanded node is as big as its shape needs to be to hold its
+  // text. The text's box, measured once it is laid out, is enlarged to the
+  // shape that holds it (utils/nodeBox.ts). Measured before paint, so the
+  // node never shows at the smaller size; and again when the text's size
+  // changes on its own (a font arriving). A collapsed node is untouched.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [expandedFit, setExpandedFit] = useState<{ width: number; height: number } | null>(null);
+  const fitExpanded = useCallback(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const content = textExtent(el);
+    const box = content ? expandedBoxFor(content, shape, outline) : null;
+    setExpandedFit((was) =>
+      was && box && Math.abs(was.width - box.width) < 1 && Math.abs(was.height - box.height) < 1 ? was : box,
+    );
+  }, [shape, outline]);
+  // #385: a circle is fitted to its text this way too, collapsed or not, so
+  // the tags (or a long function name) never stretch it into an oval.
+  const fitted = expanded || circle;
+  useLayoutEffect(() => {
+    if (fitted) fitExpanded();
+    else if (expandedFit) setExpandedFit(null);
+  });
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!fitted || !el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => fitExpanded());
+    for (const child of Array.from(el.children)) if (inFlow(child)) ro.observe(child);
+    return () => ro.disconnect();
+  }, [fitted, fitExpanded]);
+  const fit = fitted ? expandedFit : null;
+  // A circle's box is square: the larger of what its name and its text need.
+  const side = circle ? Math.max(minBox.width, minBox.height, fit?.width ?? 0, fit?.height ?? 0) : 0;
 
   return (
     <>
@@ -481,14 +553,28 @@ export const MechanismNode = memo(function MechanismNode({
           </div>
         )}
     <div
-      onDoubleClick={onDoubleClick}
+      ref={bodyRef}
+      // #333: caught on the way down, not on the way back up. Where nodes
+      // can't be dragged (an automatic layout), React Flow's double-click zoom
+      // on the pane stops the event before React's own handler sees it, so
+      // the node zoomed the canvas instead of expanding.
+      onDoubleClickCapture={onDoubleClick}
       data-node-shape={shape}
       data-connect-target={dropStatus ?? undefined}
+      data-function-target={armedFunction ? (functionReason ? "invalid" : "valid") : undefined}
       // #253: a valid drop target pulses a teal halo (index.css), held steady
       // under the pointer; a halo, so it doesn't read as the selection ring,
       // and nothing moves or resizes.
-      className={dropStatus === "valid" ? `pnv-connect-target${pointerOnHere ? " pnv-connect-locked" : ""}` : undefined}
-      title={nodeTooltip}
+      className={
+        [
+          dropStatus === "valid" ? `pnv-connect-target${pointerOnHere ? " pnv-connect-locked" : ""}` : "",
+          isActiveStep ? "pnv-step-active" : "",
+        ].filter(Boolean).join(" ") || undefined
+      }
+      data-step-active={isActiveStep ? "true" : undefined}
+      data-testid="mechanism-node-body"
+      // #348: with a function picked up, the pointer says why it can't go here.
+      title={functionReason ?? nodeTooltip}
       style={{
         opacity: dropStatus === "invalid" ? 0.4 : undefined,
         padding,
@@ -498,15 +584,15 @@ export const MechanismNode = memo(function MechanismNode({
         boxShadow: drawnOutline
           ? "none"
           : isActiveStep
-          ? "var(--pnv-trace-glow), var(--pnv-shadow-node-raised)"
+          ? "0 0 0 2px var(--pnv-step-active-ring), var(--pnv-step-active-glow), var(--pnv-shadow-node-raised)"
           : selected
-          ? `0 0 0 2px color-mix(in srgb, ${accentColor} 20%, transparent), var(--pnv-shadow-node-raised)`
+          ? "0 0 0 2px color-mix(in srgb, var(--pnv-selection-border) 40%, transparent), var(--pnv-shadow-node-raised)"
           : isCursorHighlighted
           ? "0 0 0 2px var(--pnv-cursor-highlight), var(--pnv-cursor-glow)"
           : "var(--pnv-shadow-node)",
         boxSizing: "border-box",
-        minWidth: minBox.width,
-        minHeight: minBox.height,
+        minWidth: circle ? side : fit ? Math.max(minBox.width, fit.width) : minBox.width,
+        minHeight: circle ? side : fit ? Math.max(minBox.height, fit.height) : minBox.height,
         textAlign: "center" as const,
         display: "flex",
         flexDirection: "column" as const,
@@ -525,7 +611,7 @@ export const MechanismNode = memo(function MechanismNode({
           ring={ring}
           shadow={
             isActiveStep
-              ? "drop-shadow(var(--pnv-trace-glow))"
+              ? "drop-shadow(var(--pnv-step-active-glow))"
               : selected
               ? "drop-shadow(var(--pnv-shadow-node-raised))"
               : isCursorHighlighted
@@ -579,7 +665,7 @@ export const MechanismNode = memo(function MechanismNode({
             position: "absolute",
             top: -8,
             right: -8,
-            background: isActiveStep ? "var(--pnv-trace-active)" : "var(--pnv-count-badge)",
+            background: isActiveStep ? "var(--pnv-step-active-ring)" : "var(--pnv-count-badge)",
             color: "var(--pnv-on-primary)",
             fontSize: 10,
             fontWeight: 700,
@@ -696,6 +782,9 @@ export const MechanismNode = memo(function MechanismNode({
           onClick={onExpandComposition}
           title="Expand this composition to show its contents"
           aria-label={`Expand composition ${d.label}`}
+          // #418: + stays its own symbol, but says the composition is collapsed.
+          aria-expanded={false}
+          data-testid="composition-expand"
           // The size of the frame's buttons (#194), so Expand is as easy
           // to find and press as the Collapse it undoes.
           style={{
@@ -762,9 +851,9 @@ export const MechanismNode = memo(function MechanismNode({
             style={{
               fontSize: 10,
               fontFamily: "monospace",
-              color: "var(--pnv-trace-value)",
-              background: "var(--pnv-trace-pill)",
-              border: "1px solid var(--pnv-trace-border)",
+              color: "var(--pnv-step-active-text)",
+              background: "var(--pnv-step-active-fill)",
+              border: "1px solid var(--pnv-step-active-ring)",
               borderRadius: 3,
               padding: "1px 6px",
               maxWidth: 180,
@@ -958,7 +1047,7 @@ export const MechanismNode = memo(function MechanismNode({
                   type="target"
                   position={inputPos}
                   id={port.name}
-                  title="Alt-drag to move this port around the node"
+                  title={PORT_DRAG_TIP}
                   onPointerDownCapture={startPortDrag(port.name)}
                   onMouseEnter={() => setHoveredPort({ name: port.name, role: "input", shape: port.shape })}
                   onMouseLeave={() => setHoveredPort(null)}
@@ -990,7 +1079,7 @@ export const MechanismNode = memo(function MechanismNode({
                   type="source"
                   position={outputPos}
                   id={port.name}
-                  title="Alt-drag to move this port around the node"
+                  title={PORT_DRAG_TIP}
                   onPointerDownCapture={startPortDrag(port.name)}
                   onMouseEnter={() => setHoveredPort({ name: port.name, role: "output", shape: port.shape })}
                   onMouseLeave={() => setHoveredPort(null)}
@@ -1029,7 +1118,7 @@ export const MechanismNode = memo(function MechanismNode({
                   type="target"
                   position={paramPos}
                   id={port.name}
-                  title="Alt-drag to move this port around the node"
+                  title={PORT_DRAG_TIP}
                   onPointerDownCapture={startPortDrag(port.name)}
                   onMouseEnter={() => setHoveredPort({ name: port.name, role: "parameter", shape: port.shape })}
                   onMouseLeave={() => setHoveredPort(null)}

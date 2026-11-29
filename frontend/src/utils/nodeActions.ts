@@ -4,7 +4,8 @@
  */
 
 import { visibleCentre } from "@/utils/graphViewport";
-import { useModelStore, usesFlatPositions } from "@/stores/modelStore";
+import { keepAutoLayoutAcrossFold, NODE_HEIGHT, NODE_WIDTH, useModelStore, usesFlatPositions } from "@/stores/modelStore";
+import { shapedBoxFor } from "@/utils/nodeBox";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { recordAction } from "@/utils/history";
@@ -12,6 +13,7 @@ import { generateDefaultVarName } from "@/utils/defaultNaming";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { withBusy } from "@/stores/busyStore";
+import { blameGraphEdit } from "@/utils/graphEditBlame";
 import {
   applyView,
   captureView,
@@ -53,8 +55,10 @@ async function changeCompositionView(what: string, done: string, apply: () => vo
 // The flattened and PyTorch views draw every composition as a frame of its
 // own, so there is nothing there to fold; folding one shows the model nested,
 // with that composition as a single node. The view menu says so.
+// An automatic layout stays automatic across that switch (#323).
 function leaveFlattenedViews() {
   const gs = useGraphSettings.getState();
+  if (gs.flat || gs.pytorch) keepAutoLayoutAcrossFold(true);
   if (gs.flat) gs.setFlat(false);
   if (gs.pytorch) gs.setPytorch(false);
 }
@@ -62,23 +66,32 @@ function leaveFlattenedViews() {
 /**
  * Fold a composition to a single node, or open a folded one (#395).
  *
- * In a flattened view the frame is open whatever the setting says (the nested
- * view folds compositions on first sight, #395, and that can already be on
- * record), so a press there always folds.
+ * `want` is what the pressed control does, read from what is drawn: Collapse
+ * on a frame folds, Expand on a folded node opens (#428). Without it, the
+ * settings decide: in a flattened view the frame is open whatever the setting
+ * says (the nested view folds compositions on first sight, #395, and that can
+ * already be on record), so a press there folds. Deciding from the settings
+ * alone turned Expand into a second fold whenever a folded node was drawn
+ * under a flattened view.
  */
-export async function toggleCompositionCollapse(label: string) {
+export async function toggleCompositionCollapse(label: string, want?: "fold" | "open") {
   const gs = useGraphSettings.getState();
-  const folding = gs.flat || gs.pytorch || !gs.collapsedCompositions.has(label);
-  await changeCompositionView(
-    folding ? `Collapsing ${label}` : `Expanding ${label}`,
-    folding ? `Collapsed ${label}` : `Expanded ${label}`,
-    () => {
-      if (folding) leaveFlattenedViews();
-      if (folding === !useGraphSettings.getState().collapsedCompositions.has(label)) {
-        useGraphSettings.getState().toggleCollapsedComposition(label);
-      }
-    },
-  );
+  const folding = want ? want === "fold" : gs.flat || gs.pytorch || !gs.collapsedCompositions.has(label);
+  try {
+    await changeCompositionView(
+      folding ? `Collapsing ${label}` : `Expanding ${label}`,
+      folding ? `Collapsed ${label}` : `Expanded ${label}`,
+      () => {
+        if (folding) leaveFlattenedViews();
+        if (folding === !useGraphSettings.getState().collapsedCompositions.has(label)) {
+          useGraphSettings.getState().toggleCollapsedComposition(label);
+        }
+      },
+    );
+  } finally {
+    // Only for this fold's own build, even when it failed before building.
+    keepAutoLayoutAcrossFold(false);
+  }
 }
 
 // #427 INSET mode: render a nested composition as a framed inset (internals
@@ -209,6 +222,7 @@ async function renameDeclaration(
         new_name: trimmed,
         existing_names: existing,
         current_name: currentName,
+        ...modelViewOptions(), // #431: the model sent back is in the view shown
       }),
     });
     const text = await resp.text();
@@ -270,6 +284,12 @@ export async function addNodeToModel(
   // (a menu, a shortcut, the assistant), it goes in the middle of the graph
   // as it is showing, not wherever the layout would put it.
   dropPosition = dropPosition ?? visibleCentre() ?? undefined;
+  // #346: the point chosen is where the node's centre goes. A node's position
+  // is its top-left corner, so step back by half the size it is expected to
+  // be drawn at; once drawn, centreOnceDrawn corrects for its measured size.
+  const centre = dropPosition;
+  const expected = expectedNodeSize(varName);
+  if (dropPosition) dropPosition = { x: dropPosition.x - expected.width / 2, y: dropPosition.y - expected.height / 2 };
 
   // #252: putting a node down where you chose, like dragging one, makes the
   // layout Custom where it stands. In Auto, the reload would lay everything
@@ -327,10 +347,14 @@ export async function addNodeToModel(
       ? { ...(data.layout ?? {}), [key]: { ...(data.layout?.[key] ?? {}), [varName]: dropPosition } }
       : data.layout;
 
+    // #353: if what this wrote doesn't run, the warning names this add.
+    useModelStore.getState().noteGraphEdit("add", varName);
     setSource(data.source);
     loadModel(data.model, layout);
+    if (centre && dropPosition) centreOnceDrawn(filePath, varName, dropPosition, expected);
     recordAction(`Added ${mechType} "${varName}"`);
-    addNotification("success", `Added ${mechType} "${varName}"`);
+    // A model it broke says so instead (#353).
+    if (!editBroke(data.model)) addNotification("success", `Added ${mechType} "${varName}"`);
   } catch (e) {
     addNotification("error", `Failed to add node: ${e}`);
   } finally {
@@ -349,6 +373,49 @@ export async function addNodeToModel(
  * "where does this go", and discarding it because a view setting happens to be
  * on would lose it silently the moment they switch to custom.
  */
+/**
+ * The size a new node is expected to be drawn at (#346): the roomy slot with
+ * the type and role tags on, otherwise the oval its name needs (#210).
+ */
+export function expectedNodeSize(varName: string): { width: number; height: number } {
+  if (useGraphSettings.getState().showNodeElements) return { width: NODE_WIDTH, height: NODE_HEIGHT };
+  return shapedBoxFor(varName, "oval");
+}
+
+/** How many frames to wait for a new node to be drawn. */
+const DRAW_FRAMES = 60;
+
+/**
+ * Once the new node is drawn, put its centre exactly on the point chosen
+ * (#346): its outline can make it a little bigger than expected. Moves it by
+ * half the difference, in the store and in the saved layout.
+ */
+function centreOnceDrawn(
+  filePath: string,
+  varName: string,
+  placed: { x: number; y: number },
+  expected: { width: number; height: number },
+) {
+  if (typeof requestAnimationFrame === "undefined" || typeof document === "undefined") return;
+  let frames = 0;
+  const check = () => {
+    const { nodes, setNodes } = useModelStore.getState();
+    const node = nodes.find((n) => (n.data as { varName?: string } | undefined)?.varName === varName || n.id === varName);
+    const el = node ? document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(node.id)}"]`) : null;
+    if (!node || !el || el.offsetWidth === 0) {
+      if (++frames < DRAW_FRAMES) requestAnimationFrame(check);
+      return;
+    }
+    const dx = (expected.width - el.offsetWidth) / 2;
+    const dy = (expected.height - el.offsetHeight) / 2;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    const at = { x: placed.x + dx, y: placed.y + dy };
+    setNodes(nodes.map((n) => (n.id === node.id ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n)));
+    void saveDroppedPosition(filePath, varName, at);
+  };
+  requestAnimationFrame(check);
+}
+
 async function saveDroppedPosition(
   filePath: string,
   varName: string,
@@ -379,3 +446,69 @@ async function saveDroppedPosition(
   }
 }
 
+
+/**
+ * #353: whether the graph edit just loaded broke the model on a line it
+ * wrote, in which case its warning says so and "done" would contradict it.
+ * A model that already failed elsewhere doesn't count.
+ */
+function editBroke(model: { error?: string; errorLine?: number } | undefined): boolean {
+  if (!model?.error) return false;
+  const { lastGraphEdit, source } = useModelStore.getState();
+  return blameGraphEdit(lastGraphEdit, source, model.errorLine) !== null;
+}
+
+/** #348: clicking empty canvas (or a non-mechanism) while a function is picked up. */
+export const FUNCTION_NEEDS_MECHANISM =
+  "A function belongs to a mechanism. Click one of the highlighted mechanisms, or press Esc.";
+
+/**
+ * #348: may this mechanism take function `fnType`? Answers PsyNeuLink's own
+ * list (the Inspector's function dropdown, `_valid_function_types`). Returns
+ * null when it may, or the reason it may not, in plain words.
+ */
+export function functionRefusal(
+  data: { label?: string; varName?: string; function?: { type: string; validTypes?: string[] } | null } | undefined,
+  fnType: string,
+): string | null {
+  const name = data?.label || data?.varName || "This node";
+  const fn = data?.function;
+  if (!fn) return `${name} has no function to replace.`;
+  const valid = fn.validTypes ?? [];
+  if (valid.includes(fnType)) return null;
+  return `${name} can't use ${fnType}: its function must be one of ${valid.length ? valid.join(", ") : fn.type}.`;
+}
+
+/**
+ * #348: give a mechanism a new function, the same change as the Inspector's
+ * function dropdown (/model/update-function-type), so it is one Undo step.
+ */
+export async function setMechanismFunction(
+  filePath: string,
+  varName: string,
+  label: string,
+  fnType: string,
+  setSource: (s: string) => void,
+  loadModel: (m: any, l?: any) => void,
+  addNotification: (type: any, msg: string) => void,
+) {
+  recordAction(`Changed function of ${varName} to ${fnType}`);
+  // Unsaved editor text must reach the file first (#1029).
+  await useModelStore.getState().flushBuffer();
+  try {
+    const resp = await fetch("/api/model/update-function-type", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_path: filePath, var_name: varName, new_function_class: fnType, ...modelViewOptions() }), // #431
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.detail || "Function change failed");
+    // #353: if what this wrote doesn't run, the warning names this change.
+    if (data.source) useModelStore.getState().noteGraphEdit("function", `${label}'s function to ${fnType}`);
+    if (data.source) setSource(data.source);
+    if (data.model) loadModel(data.model, data.layout);
+    if (!editBroke(data.model)) addNotification("success", `${label} now uses ${fnType}`);
+  } catch (e: any) {
+    addNotification("error", `Function change failed: ${e.message ?? e}`);
+  }
+}

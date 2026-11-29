@@ -14,8 +14,9 @@
 import { useModelStore } from "@/stores/modelStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { modelLoadOptions } from "@/utils/showGraphLoadRequest";
+import { appendModelView, modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { guardOpen } from "@/utils/tutorialGuard";
+import { beginModelOpen, isNewestModelOpen } from "@/utils/modelOpenSequence";
 
 /** Extensions the importer understands — also the file picker's `accept`. */
 export const IMPORTABLE_EXTENSIONS = [".py", ".pnlproject"] as const;
@@ -35,9 +36,11 @@ export function isImporting(): boolean {
 async function importProject(file: File): Promise<void> {
   const store = useModelStore.getState();
   const notify = useNotificationStore.getState();
+  const ticket = beginModelOpen(); // #386: the newest open wins
   try {
     const formData = new FormData();
     formData.append("file", file);
+    appendModelView(formData); // #428
     const resp = await fetch("/api/model/import-project", {
       method: "POST",
       body: formData,
@@ -48,6 +51,7 @@ async function importProject(file: File): Promise<void> {
       return;
     }
     const data = await resp.json();
+    if (!isNewestModelOpen(ticket)) return;
     store.setFilePath(data.file_path);
     store.setSource(data.source);
     store.markFreshOpen(); // #906: re-pick layout mode from the sidecar
@@ -69,6 +73,7 @@ async function importPython(file: File): Promise<void> {
   // the server may be a different machine entirely.
   const source = await file.text();
   const fileName = file.name;
+  const ticket = beginModelOpen(); // #386: the newest open wins
 
   try {
     const dirsResp = await fetch("/api/models/dirs");
@@ -81,7 +86,7 @@ async function importPython(file: File): Promise<void> {
     const saveResp = await fetch("/api/model/save-source", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: fullPath, source }),
+      body: JSON.stringify({ file_path: fullPath, source, ...modelViewOptions() }), // #431
     });
     if (saveResp.status === 404) {
       // A new name: save-source only writes files that exist, so create it
@@ -116,6 +121,7 @@ async function importPython(file: File): Promise<void> {
       return;
     }
     const data = await loadResp.json();
+    if (!isNewestModelOpen(ticket)) return;
     store.setFilePath(fullPath);
     store.setSource(data.source);
     store.markFreshOpen(); // #906: re-pick layout mode from the sidecar

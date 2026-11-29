@@ -9,6 +9,11 @@ repo_name: jonhanke-nam/PsyNeuView
 docs_dir: docs
 site_dir: site
 
+# The What's tested pages (testing-coverage*.md) are built from the test files
+# on every build, not committed (#380).
+hooks:
+  - scripts/mkdocs_hooks.py
+
 theme:
   name: material
   features:
@@ -77,12 +82,15 @@ nav:
       - Guided walkthroughs (PsyNeuLink Tutorials): tutorials/17-psyneulink-tutorials.md
   - Developer:
       - Testing: testing.md
+      - What's tested: testing-coverage.md
+      - What's tested (every test): testing-coverage-tests.md
       - Writing a guided walkthrough: guided-walkthroughs.md
       - File conventions: file-conventions.md
       - File handling: file-handling.md
       - Python conventions (PEPs): python-code-conventions-peps.md
       - Python conventions (survey): python-code-conventions-survey.md
       - Icon ontology: icon-ontology.md
+      - Design principles: design-principles.md
       - UI interaction conventions: ui-interaction-conventions.md
       - Settings and the Mac app: settings-and-mac-app.md
       - Keyboard shortcuts (the standard set): keyboard-shortcuts.md

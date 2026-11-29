@@ -4,8 +4,8 @@
  * Items can be dragged onto the canvas or clicked to add.
  */
 
-import { isProjectionType } from "@/constants/pnlTypes";
-import { type DragEvent, useEffect, useMemo, useRef } from "react";
+import { isFunctionType, isProjectionType } from "@/constants/pnlTypes";
+import { type DragEvent, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { usePaletteStore } from "@/stores/paletteStore";
@@ -21,6 +21,12 @@ import { addNodeToModel } from "@/utils/nodeActions";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
+import { Button } from "@/components/common/Button";
+import { PanelHandle } from "@/components/common/PanelHandle";
+import { DisclosureArrow } from "@/components/common/Disclosure";
+
+/** #354: the drag is over, dropped or not. */
+const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
 
 
 function findNode(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE): TaxonomyNode | null {
@@ -58,6 +64,8 @@ export function PaletteSidebar() {
   const favorites = usePaletteStore((s) => s.favorites);
   const recentlyUsed = usePaletteStore((s) => s.recentlyUsed);
   const compactFlyoutNodeId = usePaletteStore((s) => s.compactFlyoutNodeId);
+  const showStripShortcuts = usePaletteStore((s) => s.showStripShortcuts);
+  const showStripHeadings = usePaletteStore((s) => s.showStripHeadings);
 
   const filteredItems = useMemo(() => {
     if (!searchQuery.trim()) return null;
@@ -82,6 +90,15 @@ export function PaletteSidebar() {
     [recentlyUsed],
   );
 
+  // #372: the icon strip's shortcuts, favourites first, then recents, once each.
+  const stripShortcuts = useMemo(() => {
+    const favTypes = new Set(favoriteItems.map((i) => i.type));
+    return [
+      ...favoriteItems.map((item) => ({ item, kind: "favourite" as const })),
+      ...recentItems.filter((i) => !favTypes.has(i.type)).map((item) => ({ item, kind: "recent" as const })),
+    ];
+  }, [favoriteItems, recentItems]);
+
   // Show ports (#112): the Ports section is there only while ports are shown.
   const showPorts = useGraphSettings((st) => st.showPortDots);
   const taxonomy = useMemo(
@@ -91,7 +108,7 @@ export function PaletteSidebar() {
 
   if (!isOpen) return null;
 
-  const handleAdd = (item: PnlObjectDef) => {
+  const handleAdd = (item: PnlObjectDef, viaKeyboard = false) => {
     if (!filePath) return;
     // A projection connects two nodes, so it has no place to be put: it
     // keeps its own route (drop it on the receiver, then click the sender).
@@ -103,7 +120,26 @@ export function PaletteSidebar() {
     // #252: pick it up; the next click on the graph says where it goes.
     // Clicking it again puts it back; another component swaps.
     const { armed, setArmed } = usePaletteStore.getState();
-    setArmed(armed?.type === item.type ? null : { type: item.type, defaults: item.defaults, label: item.label || item.type });
+    if (armed?.type === item.type) {
+      setArmed(null);
+      return;
+    }
+    const pick = { type: item.type, defaults: item.defaults, label: item.label || item.type };
+    if (!viaKeyboard) {
+      setArmed(pick);
+      return;
+    }
+    // #411: picked up from the keyboard, the graph takes focus to place it.
+    // Focus comes back afterwards to the row, or, for a row in a strip menu
+    // (which closes now, as a click on the graph closes it), to the menu's
+    // category icon.
+    const active = document.activeElement as HTMLElement | null;
+    const inMenu = active?.closest('[data-testid="palette-compact-flyout"]');
+    const returnFocus = inMenu
+      ? document.querySelector<HTMLElement>('[data-testid="palette-category"][aria-expanded="true"]')
+      : active;
+    usePaletteStore.getState().closeCompactFlyout();
+    setArmed({ ...pick, viaKeyboard: true, returnFocus });
   };
 
   const handleDragStart = (e: DragEvent, item: PnlObjectDef) => {
@@ -112,6 +148,8 @@ export function PaletteSidebar() {
       JSON.stringify({ type: item.type, defaults: item.defaults }),
     );
     e.dataTransfer.effectAllowed = "move";
+    // #354: a function dragged goes onto a mechanism; light up those that can take it.
+    if (isFunctionType(item.type)) usePaletteStore.getState().setDraggingFunction(item.type);
   };
 
   const width = isCompact ? 48 : 260;
@@ -133,38 +171,53 @@ export function PaletteSidebar() {
         transition: "width 0.15s ease",
       }}
     >
-      {/* Header */}
-      <div
-        style={{
-          padding: isCompact ? "8px 4px" : "8px 12px",
-          borderBottom: "1px solid var(--pnv-border-faint)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: isCompact ? "center" : "space-between",
-          gap: 4,
-          flexShrink: 0,
-        }}
-      >
-        {!isCompact && (
+      {/* #418: the fold between the full panel and the icon strip is the
+          panel-edge handle on the right edge, its tab at the top: › in the
+          strip shows the full panel, ‹ folds it back. It replaced the strip's
+          small bordered chevron (#414), which sat in the palette buttons'
+          column and read as one of them. The panel is not resizable, so only
+          the tab acts. */}
+      <PanelHandle
+        orientation="vertical"
+        foldToward="left"
+        expanded={!isCompact}
+        onToggle={() => usePaletteStore.getState().toggleCompact()}
+        controls="pnv-palette-body"
+        collapseLabel="Fold the Components panel to the icon strip"
+        expandLabel="Show the full Components panel"
+        testId="palette-handle"
+        tabTestId={isCompact ? "palette-strip-expand" : "palette-fold"}
+        tabOffset={6}
+        // Inside the panel, in the strip's 7px right margin, never over the canvas (#418).
+        tabSide="before"
+        tabCross={7}
+        // Over the panel's own border, so the line and the border are one.
+        style={{ left: "calc(100% - 1px)" }}
+      />
+      {/* Header: the full panel only; the strip has none (#418). */}
+      {!isCompact && (
+        <div
+          style={{
+            padding: "8px 12px",
+            borderBottom: "1px solid var(--pnv-border-faint)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 4,
+            flexShrink: 0,
+          }}
+        >
           <span style={{ fontSize: "var(--pnv-fs-12)", fontWeight: 600, color: "var(--pnv-text-body)" }}>Components</span>
-        )}
-        <div style={{ display: "flex", gap: 2 }}>
-          <IconButton
-            title={isCompact ? "Expand palette" : "Compact mode"}
-            onClick={() => usePaletteStore.getState().toggleCompact()}
-          >
-            {isCompact ? "\u25B6" : "\u25C0"}
-          </IconButton>
-          {!isCompact && (
+          <div style={{ display: "flex", gap: 2 }}>
             <IconButton
               title="Close palette"
               onClick={() => usePaletteStore.getState().setOpen(false)}
             >
               {"\u2715"}
             </IconButton>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Search bar */}
       {!isCompact && (
@@ -189,7 +242,7 @@ export function PaletteSidebar() {
       )}
 
       {/* Scrollable content */}
-      <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: isCompact ? 4 : 0 }}>
+      <div id="pnv-palette-body" style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: isCompact ? 4 : 0 }}>
         {/* Search results mode */}
         {filteredItems !== null ? (
           <div style={{ padding: isCompact ? 0 : 8 }}>
@@ -217,15 +270,15 @@ export function PaletteSidebar() {
         ) : (
           <>
             {/* Favorites */}
-            {favoriteItems.length > 0 && (
-              <div style={{ padding: isCompact ? 0 : 8 }}>
-                {!isCompact && <SectionHeader label="Favorites" icon={"\u2605"} />}
-                {isCompact && <CompactDivider color="var(--pnv-favorite)" />}
+            {/* #372: the strip shows these at the bottom, behind a setting. */}
+            {!isCompact && favoriteItems.length > 0 && (
+              <div style={{ padding: 8 }}>
+                <SectionHeader label="Favorites" icon={"\u2605"} />
                 {favoriteItems.map((item) => (
                   <PaletteLeaf
                     key={`fav-${item.type}`}
                     item={item}
-                    compact={isCompact}
+                    compact={false}
                     depth={0}
                     isFavorite={true}
                     onAdd={handleAdd}
@@ -237,15 +290,14 @@ export function PaletteSidebar() {
             )}
 
             {/* Recently Used */}
-            {recentItems.length > 0 && (
-              <div style={{ padding: isCompact ? 0 : 8 }}>
-                {!isCompact && <SectionHeader label="Recently Used" icon={"\u29D6"} />}
-                {isCompact && <CompactDivider color="var(--pnv-primary)" />}
+            {!isCompact && recentItems.length > 0 && (
+              <div style={{ padding: 8 }}>
+                <SectionHeader label="Recently Used" icon={"\u29D6"} />
                 {recentItems.map((item) => (
                   <PaletteLeaf
                     key={`recent-${item.type}`}
                     item={item}
-                    compact={isCompact}
+                    compact={false}
                     depth={0}
                     isFavorite={favorites.includes(item.type)}
                     onAdd={handleAdd}
@@ -260,8 +312,8 @@ export function PaletteSidebar() {
             <div style={{ padding: isCompact ? 0 : "4px 0" }}>
               {isCompact ? (
                 <>
-                  {(favoriteItems.length > 0 || recentItems.length > 0) && (
-                    <CompactDivider color="var(--pnv-text-hint)" />
+                  {showStripHeadings && (
+                    <StripHeading testId="palette-strip-heading-components" label="All components" text="Components" />
                   )}
                   {taxonomy.map((node) => (
                     <CompactCategoryIcon
@@ -272,6 +324,28 @@ export function PaletteSidebar() {
                          compactFlyoutNodeId.startsWith(node.id + "."))}
                     />
                   ))}
+                  {showStripShortcuts && stripShortcuts.length > 0 && (
+                    <div data-testid="palette-strip-shortcuts" style={{ marginTop: 6 }}>
+                      {showStripHeadings ? (
+                        <StripHeading testId="palette-strip-heading-shortcuts" label="Recent and favourite components" text="Recent" />
+                      ) : (
+                        <StripDivider />
+                      )}
+                      {stripShortcuts.map(({ item, kind }) => (
+                        <PaletteLeaf
+                          key={`strip-${item.type}`}
+                          item={item}
+                          compact={true}
+                          depth={0}
+                          isFavorite={kind === "favourite"}
+                          shortcut={kind}
+                          onAdd={handleAdd}
+                          onDragStart={handleDragStart}
+                          onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(item.type)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </>
               ) : (
                 taxonomy.map((node) => (
@@ -312,7 +386,7 @@ function TreeNode({
   node: TaxonomyNode;
   depth: number;
   favorites: string[];
-  onAdd: (item: PnlObjectDef) => void;
+  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
   const expandedNodes = usePaletteStore((s) => s.expandedNodes);
@@ -398,6 +472,8 @@ function TreeNode({
     <div>
       <button
         onClick={() => usePaletteStore.getState().toggleNode(node.id)}
+        aria-expanded={isExpanded}
+        className="pnv-disclosure-toggle"
         style={{
           display: "flex",
           alignItems: "center",
@@ -416,19 +492,9 @@ function TreeNode({
           letterSpacing: isTopLevel ? "0.05em" : "normal",
         }}
       >
-        <span
-          style={{
-            display: "inline-block",
-            transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)",
-            transition: "transform 0.15s ease",
-            // 8px read as a speck rather than a control, which matters more now
-            // that it is the thing you click to open every category.
-            fontSize: "var(--pnv-fs-11)",
-            flexShrink: 0,
-          }}
-        >
-          {"\u25B6"}
-        </span>
+        {/* #418: the standard row arrow, turned; the row says whether it is open. */}
+        {/* line: the 15px line the old ▶ glyph gave the row, so rows keep their height. */}
+        <DisclosureArrow open={isExpanded} small line={15} />
         {node.label}
         {!isTopLevel && node.children && (
           <span style={{ fontSize: "var(--pnv-fs-9)", color: "var(--pnv-text-faint)", marginLeft: 4 }}>
@@ -455,6 +521,7 @@ function PaletteLeaf({
   depth,
   isFavorite,
   isDefault = false,
+  shortcut,
   onAdd,
   onDragStart,
   onToggleFavorite,
@@ -464,35 +531,51 @@ function PaletteLeaf({
   depth: number;
   isFavorite: boolean;
   isDefault?: boolean;
-  onAdd: (item: PnlObjectDef) => void;
+  /** #372: a shortcut in the icon strip, which the tooltip names. */
+  shortcut?: "favourite" | "recent";
+  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
   onToggleFavorite: () => void;
 }) {
   // #252: picked up and waiting to be put on the graph.
+  // #387: shaded and outlined in the selection colours (index.css, keyed
+  // on data-armed), like the open category's strip icon.
   const armed = usePaletteStore((s) => s.armed?.type === item.type);
-  const armedStyle = armed ? { background: "var(--pnv-primary-tint)", outline: "2px solid var(--pnv-primary)", outlineOffset: -2 } : {};
   // #283: the component's icon, in its type colour. The text glyph is only a
   // fallback; componentIcons.test.ts checks every item has an icon.
   const icon = iconForType(item.type);
   if (compact) {
+    const name = item.label || item.type;
+    const title =
+      shortcut === "favourite"
+        ? `Favourite: ${name}. Click, then click the graph to place it`
+        : shortcut === "recent"
+          ? `Recently used: ${name}. Click, then click the graph to place it`
+          : `${item.type} \u2014 drag onto the graph, or click it and then click where it goes`;
     return (
       <div
         draggable
         onDragStart={(e) => onDragStart(e, item)}
+        onDragEnd={endDrag}
         onClick={() => onAdd(item)}
+        // A strip icon is a button to the keyboard too: Tab reaches it, and
+        // Enter or Space picks it up as a click does.
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => activateOnKey(e, () => onAdd(item, true))}
+        aria-label={title}
         data-testid="palette-item"
         data-type={item.type}
+        data-shortcut={shortcut}
         data-armed={armed ? "true" : undefined}
         aria-pressed={armed}
-        title={`${item.type} \u2014 drag onto the graph, or click it and then click where it goes`}
+        title={title}
+        className="pnv-palette-tile"
         style={{
-          ...armedStyle,
           width: 32,
           height: 32,
           margin: "2px auto",
           borderRadius: 4,
-          border: "1px solid var(--pnv-border)",
-          background: "var(--pnv-surface)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -512,13 +595,13 @@ function PaletteLeaf({
     <div
       draggable
       onDragStart={(e) => onDragStart(e, item)}
+      onDragEnd={endDrag}
       onClick={() => onAdd(item)}
       data-testid="palette-item"
       data-type={item.type}
       data-armed={armed ? "true" : undefined}
-      aria-pressed={armed}
+      className="pnv-palette-row"
       style={{
-        ...armedStyle,
         display: "flex",
         alignItems: "center",
         gap: 8,
@@ -528,12 +611,6 @@ function PaletteLeaf({
         userSelect: "none",
         borderRadius: 4,
         fontSize: "var(--pnv-fs-12)",
-      }}
-      onMouseEnter={(e) => {
-        (e.currentTarget as HTMLElement).style.background = "var(--pnv-primary-tint)";
-      }}
-      onMouseLeave={(e) => {
-        (e.currentTarget as HTMLElement).style.background = armed ? "var(--pnv-primary-tint)" : "transparent";
       }}
       title={`${item.type} \u2014 drag onto the graph, or click it and then click where it goes`}
     >
@@ -552,8 +629,20 @@ function PaletteLeaf({
           }}
         />
       )}
-      {/* Label */}
-      <span style={{ flex: 1, color: "var(--pnv-text-body)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+      {/* Label. #411: the name is what the keyboard picks up: Tab reaches it,
+          Enter or Space picks it up (as a click on the row does), and the
+          arrows move between the names in a strip menu. Not a <button>: the
+          star beside it is one, and a button can't hold a button; a span
+          also leaves the row's drag and hover exactly as they were. */}
+      <span
+        role="button"
+        tabIndex={0}
+        aria-pressed={armed}
+        data-testid="palette-item-pick"
+        data-flyout-item=""
+        onKeyDown={(e) => activateOnKey(e, () => onAdd(item, true))}
+        style={{ flex: 1, color: "var(--pnv-text-body)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+      >
         {isDefault ? item.type : item.label}
         {isDefault && (
           <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 6, fontWeight: 400 }}>
@@ -561,23 +650,33 @@ function PaletteLeaf({
           </span>
         )}
       </span>
-      {/* Favorite star */}
-      <span
+      {/* Favourite star (#372): the empty star shows on hover or keyboard
+          focus only (index.css .pnv-fav-star); a starred row keeps a small
+          filled star. */}
+      <Button
+        kind="link"
+        className="pnv-fav-star"
+        data-testid="palette-fav-star"
+        data-starred={isFavorite ? "true" : "false"}
+        aria-label={isFavorite ? `Remove ${item.label || item.type} from favorites` : `Add ${item.label || item.type} to favorites`}
+        aria-pressed={isFavorite}
+        title={isFavorite ? "Remove from favorites" : "Add to favorites"}
+        draggable={false}
         onClick={(e) => {
           e.stopPropagation();
           onToggleFavorite();
         }}
         style={{
-          fontSize: "var(--pnv-fs-13)",
+          fontSize: isFavorite ? "var(--pnv-fs-11)" : "var(--pnv-fs-13)",
           color: isFavorite ? "var(--pnv-favorite)" : "var(--pnv-text-faint)",
-          cursor: "pointer",
+          textDecoration: "none",
           lineHeight: 1,
+          padding: 0,
           flexShrink: 0,
         }}
-        title={isFavorite ? "Remove from favorites" : "Add to favorites"}
       >
         {isFavorite ? "\u2605" : "\u2606"}
-      </span>
+      </Button>
     </div>
   );
 }
@@ -603,16 +702,125 @@ function SectionHeader({ label, icon }: { label: string; icon?: string }) {
   );
 }
 
-function CompactDivider({ color }: { color: string }) {
+/** Smallest size a strip heading shrinks to, so it stays legible. */
+const STRIP_HEADING_MIN_PX = 5;
+
+/**
+ * Every word the icon strip uses as a heading (#395). Each heading is sized to
+ * fit the widest of these on one line, so "Components" and "Recent" come out
+ * the same tiny size rather than "Recent" looking larger.
+ */
+const STRIP_HEADING_WORDS = ["Components", "Recent"] as const;
+type StripHeadingWord = (typeof STRIP_HEADING_WORDS)[number];
+
+/**
+ * A tiny heading in the icon strip (#372), shown only when the strip's
+ * headings are on (#395). The word always sits on one line within the strip.
+ * It starts at the smallest text size; if the widest heading word
+ * ("Components") is still too wide at that size, the font shrinks until that
+ * word fits, and every heading takes that same size so they match. Hidden
+ * copies of each word are measured, so a change of Text size or font refits
+ * them.
+ */
+function StripHeading({ text, testId, label }: { text: StripHeadingWord; testId: string; label: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  // Each heading word at the full smallest-text size, and at the fitted size.
+  const measureRef = useRef<HTMLSpanElement>(null);
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [fitPx, setFitPx] = useState<number | null>(null);
+
+  const widest = (holder: HTMLElement | null) =>
+    holder ? Math.max(0, ...Array.from(holder.children, (c) => c.getBoundingClientRect().width)) : 0;
+
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const measure = measureRef.current;
+    if (!box || !measure) return;
+    const fit = () => {
+      const natural = widest(measure);
+      const fullPx = parseFloat(getComputedStyle(measure).fontSize);
+      // The strip's width inside its padding, less a pixel of air.
+      const room = box.clientWidth - 1;
+      if (!natural || !fullPx || room <= 0 || natural <= room) {
+        setFitPx(null);
+        return;
+      }
+      // Round down to a tenth of a pixel so it never lands a hair too wide.
+      setFitPx(Math.max(STRIP_HEADING_MIN_PX, Math.floor(((fullPx * room) / natural) * 10) / 10));
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fit);
+    // The word copies, not their zero-size holder, change size with the text.
+    for (const word of Array.from(measure.children)) ro.observe(word);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+
+  // Small text doesn't scale exactly (glyphs snap to pixels), so check the
+  // widest word as drawn at the fitted size and step down a tenth of a pixel
+  // while it is too wide. Every heading checks the same words, so they all
+  // settle on the same size.
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (fitPx === null || !box || fitPx <= STRIP_HEADING_MIN_PX) return;
+    if (widest(probeRef.current) > box.clientWidth - 1) {
+      setFitPx(Math.max(STRIP_HEADING_MIN_PX, Math.round((fitPx - 0.1) * 10) / 10));
+    }
+  }, [fitPx]);
+
+  const font = { fontWeight: 600, whiteSpace: "nowrap" } as const;
+  const size = fitPx === null ? "var(--pnv-fs-9)" : `${fitPx}px`;
+  const hidden = { position: "absolute", left: 0, top: 0, visibility: "hidden", pointerEvents: "none" } as const;
   return (
     <div
+      ref={boxRef}
+      data-testid={testId}
+      role="heading"
+      aria-level={3}
+      aria-label={label}
       style={{
-        height: 2,
-        background: color,
-        margin: "4px 8px",
-        borderRadius: 1,
-        opacity: 0.4,
+        position: "relative",
+        // The secondary text, not the hint grey: words this small need the
+        // stronger contrast (the hint grey was 3.4:1, under WCAG AA).
+        color: "var(--pnv-text-secondary)",
+        textAlign: "center",
+        lineHeight: 1.15,
+        // Inside the strip's 4px padding, as the icons are: the panel's
+        // resize handle lies over the strip's left 4px and would hide the
+        // first letter of a word that ran into it.
+        padding: "4px 0 2px",
+        overflow: "hidden",
       }}
+    >
+      <span data-testid={`${testId}-text`} style={{ ...font, fontSize: size }}>
+        {text}
+      </span>
+      <span ref={measureRef} aria-hidden style={{ ...hidden, fontSize: "var(--pnv-fs-9)" }}>
+        {STRIP_HEADING_WORDS.map((w) => (
+          <span key={w} style={{ ...font, position: "absolute", left: 0, top: 0 }}>{w}</span>
+        ))}
+      </span>
+      <span ref={probeRef} aria-hidden style={{ ...hidden, fontSize: size }}>
+        {STRIP_HEADING_WORDS.map((w) => (
+          <span key={w} style={{ ...font, position: "absolute", left: 0, top: 0 }}>{w}</span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * With the strip's headings off (#395), a thin line keeps the shortcuts apart
+ * from the category menus, in the room a heading would take.
+ */
+function StripDivider() {
+  return (
+    <div
+      data-testid="palette-strip-divider"
+      role="separator"
+      aria-label="Recent and favourite components"
+      style={{ margin: "2px 4px 4px", borderTop: "1px solid var(--pnv-border)" }}
     />
   );
 }
@@ -630,6 +838,7 @@ function IconButton({
     <button
       onClick={onClick}
       title={title}
+      aria-label={title}
       style={{
         width: 22,
         height: 22,
@@ -651,6 +860,14 @@ function IconButton({
   );
 }
 
+/** Enter or Space on a strip icon or a component's name does what a click does. */
+function activateOnKey(e: KeyboardEvent, act: () => void) {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  e.stopPropagation();
+  act();
+}
+
 function CompactCategoryIcon({
   node,
   isActive,
@@ -659,24 +876,35 @@ function CompactCategoryIcon({
   isActive: boolean;
 }) {
   const icon = iconForCategory(node.id);
+  const toggle = (fromKeyboard = false) => {
+    const store = usePaletteStore.getState();
+    if (store.compactFlyoutNodeId === node.id) store.closeCompactFlyout();
+    else store.openCompactFlyout(node.id, fromKeyboard);
+  };
   return (
     <div
       onClick={(e) => {
         e.stopPropagation();
-        const store = usePaletteStore.getState();
-        if (store.compactFlyoutNodeId === node.id) store.closeCompactFlyout();
-        else store.openCompactFlyout(node.id);
+        toggle(false);
       }}
+      // Keyboard: Tab reaches it, Enter or Space opens or closes its menu.
+      role="button"
+      tabIndex={0}
+      // #411: opened from the keyboard, the menu takes focus.
+      onKeyDown={(e) => activateOnKey(e, () => toggle(true))}
+      aria-label={node.label}
+      aria-expanded={isActive}
       title={node.label}
       data-testid="palette-category"
       data-category={node.id}
+      // #387: the open category is shaded as well as outlined (index.css).
+      data-active={isActive ? "true" : undefined}
+      className="pnv-palette-tile"
       style={{
         width: 32,
         height: 32,
         margin: "2px auto",
         borderRadius: 4,
-        border: `1px solid ${isActive ? "var(--pnv-primary)" : "var(--pnv-border)"}`,
-        background: isActive ? "var(--pnv-primary-tint)" : "var(--pnv-surface)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -704,7 +932,7 @@ function CompactFlyout({
 }: {
   nodeId: string;
   favorites: string[];
-  onAdd: (item: PnlObjectDef) => void;
+  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
   const node = findNode(nodeId);
@@ -723,8 +951,38 @@ function CompactFlyout({
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
-  // Escape closes the flyout through the shared stack (#1289).
-  useDismiss(true, () => usePaletteStore.getState().closeCompactFlyout());
+  // #411: opened from the keyboard (or a sub-menu entered with Enter), focus
+  // goes to the menu's first row, so Tab and the arrows start there rather
+  // than after the graph's controls. Opened with the mouse, focus stays put.
+  const fromKeyboard = usePaletteStore((s) => s.compactFlyoutFromKeyboard);
+  useEffect(() => {
+    if (!fromKeyboard) return;
+    ref.current?.querySelector<HTMLElement>("[data-flyout-item]")?.focus();
+  }, [nodeId, fromKeyboard]);
+  // The menu's category icon in the strip, where focus goes back to.
+  const categoryIcon = () =>
+    ref.current?.parentElement?.querySelector<HTMLElement>('[data-testid="palette-category"][aria-expanded="true"]') ?? null;
+  // Escape closes the flyout through the shared stack (#1289); from inside
+  // it, focus goes back to its icon in the strip (#411).
+  useDismiss(true, () => {
+    const back = ref.current?.contains(document.activeElement) ? categoryIcon() : null;
+    usePaletteStore.getState().closeCompactFlyout();
+    back?.focus();
+  });
+  // #411: the arrows move between the menu's rows; Home and End go to the ends.
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-flyout-item]"));
+    if (items.length === 0) return;
+    e.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next =
+      e.key === "Home" ? 0
+      : e.key === "End" ? items.length - 1
+      : e.key === "ArrowDown" ? (at + 1) % items.length
+      : (at <= 0 ? items.length : at) - 1;
+    items[next].focus();
+  };
 
   if (!node) return null;
 
@@ -773,7 +1031,7 @@ function CompactFlyout({
             <span key={seg.id}>
               {i > 0 && <span style={{ color: "var(--pnv-text-faint)", margin: "0 4px" }}>{"▸"}</span>}
               <button
-                onClick={() => usePaletteStore.getState().openCompactFlyout(seg.id)}
+                onClick={(e) => usePaletteStore.getState().openCompactFlyout(seg.id, e.detail === 0)}
                 disabled={i === path.length - 1}
                 style={{
                   border: "none",
@@ -808,7 +1066,13 @@ function CompactFlyout({
       </div>
 
       {/* Body */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}>
+      <div
+        role="group"
+        aria-label={node.label}
+        data-testid="palette-flyout-body"
+        onKeyDown={onMenuKey}
+        style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}
+      >
         {orderedChildren.map((child) => {
           // Default base leaf — render with isDefault, like in expanded mode.
           if (defaultChild && child.id === defaultChild.id && child.def) {
@@ -866,7 +1130,14 @@ function CompactFlyout({
           return (
             <button
               key={child.id}
-              onClick={() => usePaletteStore.getState().openCompactFlyout(child.id)}
+              // A click from the keyboard (Enter, Space) has no click count:
+              // the sub-menu then takes focus too (#411).
+              onClick={(e) => usePaletteStore.getState().openCompactFlyout(child.id, e.detail === 0)}
+              data-flyout-item=""
+              // #387: hover tints like a component row, lighter than the
+              // picked-up one (index.css).
+              className="pnv-palette-row"
+              data-testid="palette-flyout-branch"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -874,17 +1145,10 @@ function CompactFlyout({
                 width: "100%",
                 padding: "6px 12px",
                 border: "none",
-                background: "none",
                 cursor: "pointer",
                 fontSize: "var(--pnv-fs-12)",
                 color: "var(--pnv-text-body)",
                 textAlign: "left",
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLElement).style.background = "var(--pnv-primary-tint)";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLElement).style.background = "transparent";
               }}
             >
               <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

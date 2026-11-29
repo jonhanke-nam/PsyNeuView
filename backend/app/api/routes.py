@@ -11,7 +11,8 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request, UploadFile, File
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -46,6 +47,7 @@ def _attach_dangling(model: dict, source: str) -> dict:
     return model
 from app.services.executor import run_model, get_input_nodes, learn_model
 from app.services.jobs import job_manager, build_provenance
+from app.services import run_progress
 from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
 from app.services.labels import load_labels, save_labels, labels_path
 from app.services.sidecar_index import (
@@ -747,6 +749,23 @@ def pull_checkout_now(payload: CheckoutPathRequest):
     return {"result": checkout_updates.pull(payload.path), "checkouts": checkout_updates.list_checkouts()}
 
 
+class ModelViewRequest(BaseModel):
+    """The view a model is opened in, for every request that opens one (#428).
+
+    The page opens models flattened by default while the backend's default is
+    nested, so an open that left these out came back nested under a view menu
+    reading "Flatten (all compositions)": EGO's EM showed folded, and Expand
+    could not open it. Every route that opens a model takes them, and so does
+    every route that edits one and sends it back re-read (#431): a parameter, a
+    port, a node name, saving typed code, converting the file.
+    """
+    # Flat view (#658): inline every nested composition into one graph.
+    flat: bool = False
+    # PyTorch view (#230): the autodiff-flattened graph (AutodiffComposition
+    # only). Takes precedence over `flat` when applicable.
+    pytorch: bool = False
+
+
 class LoadModelRequest(BaseModel):
     file_path: str
     # Developer mode (#273 / #249): when True, don't patch
@@ -800,6 +819,9 @@ class LoadModelResponse(BaseModel):
     # consistent end-to-end breakdown instead of guessing where the seconds go.
     # {introspect_ms, total_ms, misc_ms?}. None on paths that don't measure.
     timings: dict | None = None
+    # #422: which model this is, as the menus name it — label, file, source.
+    # Set by every route that opens a model, so the toolbar never guesses.
+    identity: dict | None = None
 
 
 class GetSidecarRequest(BaseModel):
@@ -881,7 +903,7 @@ class ActivityRemoveRequest(BaseModel):
     kinds: list[str]
 
 
-class UpdateParamRequest(BaseModel):
+class UpdateParamRequest(ModelViewRequest):
     file_path: str
     var_name: str
     param_name: str
@@ -907,14 +929,14 @@ class SaveLabelsRequest(BaseModel):
     variant: str | None = None
 
 
-class UpdateFunctionTypeRequest(BaseModel):
+class UpdateFunctionTypeRequest(ModelViewRequest):
     file_path: str
     var_name: str
     new_function_class: str
     skip_introspect: bool = False
 
 
-class RenamePortRequest(BaseModel):
+class RenamePortRequest(ModelViewRequest):
     file_path: str
     var_name: str
     port_kind: Literal["input", "output"]
@@ -923,7 +945,7 @@ class RenamePortRequest(BaseModel):
     new_name: str
 
 
-class RenameNodeRequest(BaseModel):
+class RenameNodeRequest(ModelViewRequest):
     file_path: str
     var_name: str
     new_name: str
@@ -932,7 +954,7 @@ class RenameNodeRequest(BaseModel):
     current_name: str | None = None
 
 
-class AddPortRequest(BaseModel):
+class AddPortRequest(ModelViewRequest):
     file_path: str
     var_name: str
     port_kind: Literal["input", "output"]
@@ -940,7 +962,7 @@ class AddPortRequest(BaseModel):
     new_name: str
 
 
-class RemovePortRequest(BaseModel):
+class RemovePortRequest(ModelViewRequest):
     file_path: str
     var_name: str
     port_kind: Literal["input", "output"]
@@ -948,7 +970,7 @@ class RemovePortRequest(BaseModel):
     port_name: str
 
 
-class SaveSourceRequest(BaseModel):
+class SaveSourceRequest(ModelViewRequest):
     file_path: str
     source: str
     #: What the client believes is currently on disk — the text it last loaded
@@ -1153,6 +1175,10 @@ def load_model(request: LoadModelRequest):
     t0 = time.time()
     path = Path(request.file_path)
     if not path.exists():
+        # #422: a Recent entry for a working copy from before working copies
+        # had a folder per source opens the copy where it is now.
+        path = working_copies.relocated(path) or path
+    if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
     classification = classify_file(path)
@@ -1218,6 +1244,8 @@ def load_model(request: LoadModelRequest):
         formatIssues=issues,
         starImportConverted=star_converted,
         timings=_load_timings((t2 - t1) * 1000, t0, misc_ms=(t3 - t2) * 1000),
+        file_path=str(path),
+        identity=model_identity(path).model_dump(),
     )
 
 
@@ -1479,7 +1507,7 @@ def update_param(request: UpdateParamRequest):
     if request.skip_introspect:
         return {"source": updated_source}
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
@@ -1508,7 +1536,7 @@ def update_function_type(request: UpdateFunctionTypeRequest):
     if request.skip_introspect:
         return {"source": updated_source}
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
@@ -1532,7 +1560,7 @@ def rename_port(request: RenamePortRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
@@ -1560,7 +1588,7 @@ def rename_node(request: RenameNodeRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
@@ -1583,7 +1611,7 @@ def add_port(request: AddPortRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
@@ -1612,7 +1640,7 @@ def remove_port(request: RemovePortRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
@@ -1726,7 +1754,7 @@ def save_source_endpoint(request: SaveSourceRequest):
             # route instead of handing the text over as ``disk_source``.
             require_runnable(str(path))
             try:
-                disk_model = load_and_introspect(str(path))
+                disk_model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
             except Exception as e:
                 disk_model = {"compositions": [], "lineMap": {}, "error": str(e)}
             raise HTTPException(
@@ -1753,7 +1781,7 @@ def save_source_endpoint(request: SaveSourceRequest):
     sync_preview(request.file_path, request.source)
 
     try:
-        model = load_and_introspect(request.file_path)
+        model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     except UnreviewedAssistantCode:
         # Saved, but not executed: the page gets the 409 and the approve route (#179).
         raise
@@ -1779,6 +1807,9 @@ class RunModelRequest(BaseModel):
     inputs: dict  # {var_name: [[trial1_values], [trial2_values], ...]}
     execution_mode: str | None = None  # Python | PyTorch | LLVM (#764); None → default
     log_nodes: list[str] | None = None  # #768: value-log only these nodes; None → all
+    # #357: names this run, so GET /model/run/progress/{id} can report its
+    # trials as they finish. Omitted: no progress is kept.
+    progress_id: str | None = None
 
 
 class InputNodesRequest(BaseModel):
@@ -1799,6 +1830,16 @@ async def input_nodes(request: InputNodesRequest):
     return result
 
 
+@router.get("/model/run/progress/{progress_id}")
+async def run_progress_endpoint(progress_id: str):
+    """How far a run in flight has got (#357): trials finished of the total,
+    and how long the last one took. 404 once the run is over (or unknown)."""
+    entry = run_progress.get(progress_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="No run in progress with that id")
+    return {"trial": entry["trial"], "total": entry["total"], "seconds": entry["seconds"]}
+
+
 @router.post("/model/run")
 async def run_model_endpoint(request: RunModelRequest):
     """Run a composition with provided inputs and return results."""
@@ -1807,13 +1848,27 @@ async def run_model_endpoint(request: RunModelRequest):
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
     t0 = time.time()
-    result = run_model(
-        request.file_path,
-        request.composition_name,
-        request.inputs,
-        execution_mode=request.execution_mode,
-        log_nodes=request.log_nodes,
-    )
+    progress_id = request.progress_id
+    on_progress = None
+    if progress_id:
+        counts = [len(v) for v in request.inputs.values() if isinstance(v, list)]
+        run_progress.start(progress_id, max(counts) if counts else 0)
+        on_progress = lambda ev: run_progress.update(progress_id, ev)  # noqa: E731
+    try:
+        # #357: off the event loop, so the progress endpoint (and everything
+        # else) still answers while the run is going.
+        result = await run_in_threadpool(
+            run_model,
+            request.file_path,
+            request.composition_name,
+            request.inputs,
+            execution_mode=request.execution_mode,
+            log_nodes=request.log_nodes,
+            on_progress=on_progress,
+        )
+    finally:
+        if progress_id:
+            run_progress.finish(progress_id)
     if "error" in result:
         # #1101: when the worker also emitted warnings, carry them next to the
         # error instead of folding them into the message. detail stays a plain
@@ -2039,7 +2094,7 @@ def undo_star_convert(request: LoadModelRequest):
     shutil.copy2(backup, path)
     backup.unlink()
     source = path.read_text()
-    model = load_and_introspect(str(path))
+    model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(str(path))
     return LoadModelResponse(model=_attach_dangling(model, source), source=source, layout=layout)
 
@@ -2347,7 +2402,9 @@ def _bundle_model_name(name: object) -> str:
 
 
 @router.post("/model/import-project")
-async def import_project(file: UploadFile = File(...)):
+async def import_project(
+    file: UploadFile = File(...), flat: bool = Form(False), pytorch: bool = Form(False),
+):
     """Import a .pnlproject bundle.
 
     Extracts the model source and layout, saves to the models directory,
@@ -2411,7 +2468,7 @@ async def import_project(file: UploadFile = File(...)):
         save_layout(str(target), layout_data.get("positions", {}), layout_data.get("viewport"))
 
     # Introspect the saved file
-    model = load_and_introspect(str(target))
+    model = load_and_introspect(str(target), flat=flat, pytorch=pytorch)
     layout = load_layout(str(target))
 
     return {
@@ -2424,7 +2481,7 @@ async def import_project(file: UploadFile = File(...)):
     }
 
 
-class OpenProjectRequest(BaseModel):
+class OpenProjectRequest(ModelViewRequest):
     bundle_path: str
 
 
@@ -2459,7 +2516,7 @@ def open_project(request: OpenProjectRequest):
     # The bundle may carry assistant-written content nobody approved (#179):
     # extracted, tracked under its working path, and not executed until approved.
     assistant_review.refuse_unreviewed_text(working_py, extracted["source"])
-    model = load_and_introspect(working_py)
+    model = load_and_introspect(working_py, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(working_py)
 
     return {
@@ -2473,7 +2530,7 @@ def open_project(request: OpenProjectRequest):
     }
 
 
-class SaveProjectRequest(BaseModel):
+class SaveProjectRequest(ModelViewRequest):
     file_path: str  # the working .py extracted from the bundle
     source: str
     bundle_path: str  # the origin .pnlproject to re-zip into
@@ -2513,7 +2570,7 @@ def save_project(request: SaveProjectRequest):
     (working.parent / "manifest.json").write_text(json_mod.dumps(new_manifest, indent=2))
 
     try:
-        model = load_and_introspect(request.file_path)
+        model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     except Exception as e:
         return {
             "model": _attach_dangling(
@@ -2536,7 +2593,9 @@ def save_project(request: SaveProjectRequest):
 
 
 @router.post("/model/import-mdf")
-async def import_mdf(file: UploadFile = File(...)):
+async def import_mdf(
+    file: UploadFile = File(...), flat: bool = Form(False), pytorch: bool = Form(False),
+):
     """Import an MDF (ModECI Model Description Format) file.
 
     Accepts ``.mdf.json`` / ``.mdf.yaml`` / ``.mdf.yml`` (canonical) or bare
@@ -2709,7 +2768,7 @@ async def import_mdf(file: UploadFile = File(...)):
     )
 
     try:
-        model = load_and_introspect(str(target))
+        model = load_and_introspect(str(target), flat=flat, pytorch=pytorch)
     except Exception as e:
         raise HTTPException(
             status_code=400,
@@ -2748,13 +2807,11 @@ async def import_mdf(file: UploadFile = File(...)):
     }
 
 
-class StructuralChangeRequest(BaseModel):
+class StructuralChangeRequest(ModelViewRequest):
+    # The view the page shows (ModelViewRequest): the model sent back is
+    # re-read in it, or a flattened view turns nested after every change (#252).
     file_path: str
     changes: dict  # {action, var_name, type?, params?, sender?, receiver?, composition?}
-    # The view the page shows (as LoadModelRequest): the model sent back is
-    # re-read in it, or a flattened view turns nested after every change (#252).
-    flat: bool = False
-    pytorch: bool = False
 
 
 @router.post("/model/structural-change", response_model=LoadModelResponse)
@@ -2797,7 +2854,7 @@ def structural_change(request: StructuralChangeRequest):
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
-class ConvertRequest(BaseModel):
+class ConvertRequest(ModelViewRequest):
     file_path: str
     backup: bool = True
 
@@ -2824,7 +2881,7 @@ def convert_model(request: ConvertRequest):
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
-    model = load_and_introspect(request.file_path)
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(
         model=_attach_dangling(model, new_source),
@@ -2848,6 +2905,10 @@ def _demo_working_dir() -> Path:
     — a per-user folder outside every install, so edits survive an app
     update. It used to be ``backend/`` itself; working copies left there are
     moved on startup (``working_copies.migrate_legacy_working_copies``).
+
+    Since #422 each source has its own folder inside it (reference-models/,
+    demos/, psyneulink-examples/<source>/, tutorials/<id>/); this is the
+    folder that holds them.
     """
     return working_copies.working_copies_dir()
 
@@ -2890,7 +2951,7 @@ async def list_demos():
     return {"demos": demos}
 
 
-class ResetDemoRequest(BaseModel):
+class ResetDemoRequest(ModelViewRequest):
     demo_name: str
     # #172: open it as this tutorial's own fresh copy, not the shared one.
     tutorial: Optional[str] = None
@@ -2905,7 +2966,7 @@ def reset_demo(request: ResetDemoRequest):
 
     # Working copy lives in the configured working dir (default: backend/),
     # or a tutorial's own folder (#172).
-    folder = _tutorial_working_dir(request.tutorial) if request.tutorial else _demo_working_dir()
+    folder = _tutorial_working_dir(request.tutorial) if request.tutorial else working_copies.demo_copies_dir()
     working = folder / f"{request.demo_name}.py"
     shutil.copy2(pristine, working)
 
@@ -2916,7 +2977,7 @@ def reset_demo(request: ResetDemoRequest):
 
     source = working.read_text()
     t0 = time.time()
-    model = load_and_introspect(str(working))
+    model = load_and_introspect(str(working), flat=request.flat, pytorch=request.pytorch)
     introspect_ms = (time.time() - t0) * 1000
     layout = load_layout(str(working))
     return LoadModelResponse(
@@ -2925,6 +2986,7 @@ def reset_demo(request: ResetDemoRequest):
         layout=layout,
         file_path=str(working),
         timings=_load_timings(introspect_ms, t0),
+        identity=model_identity(working).model_dump(),
     )
 
 
@@ -2958,18 +3020,32 @@ async def demo_pristine_source(name: str):
 REFERENCE_DIR = Path(__file__).resolve().parent.parent.parent / "reference_models"
 
 # Curated, ordered. `name` is the bundled filename stem; `label` is shown.
+# `library` declares that the model is the PsyNeuLink Library model of that
+# name (a pinned copy of it): the one case two models may share a file name,
+# and the Library then shows the same label (#422). A shared name that is not
+# declared fails test_model_names.py.
 REFERENCE_MODELS = [
-    {"name": "Giallanza2024_ego_study2", "label": "EGO — Giallanza et al. 2024 (Study 2)"},
+    {"name": "Giallanza2024_ego_study2", "label": "EGO — Giallanza et al. 2024 (Study 2)", "library": "Giallanza2024_EGO_Study2"},
     {"name": "stroop_reference_basic", "label": "Stroop — Basic"},
     {"name": "stroop_reference_with_lc", "label": "Stroop — with Locus Coeruleus (LC)"},
-    {"name": "Cohen_Huston1994", "label": "Stroop — Bidirectional (Cohen & Huston 1994)"},
-    {"name": "Cohen_Huston1994_horse_race", "label": "Stroop — Horse Race (Cohen & Huston 1994)"},
-    {"name": "Kalanthroff_PCTC_2018", "label": "Stroop — PCTC (Kalanthroff, Davelaar & Usher 2018)"},
-    {"name": "GilzenratModel", "label": "Locus Coeruleus — gain model (Gilzenrat et al.)"},
-    {"name": "Nieuwenhuis2005Model", "label": "Locus Coeruleus / P300 (Nieuwenhuis et al. 2005)"},
-    {"name": "MontagueDayanSejnowski96", "label": "TD Learning / dopamine (Montague, Dayan & Sejnowski 1996)"},
-    {"name": "Botvinick_conflict_monitoring_model", "label": "Conflict Monitoring — Stroop (Botvinick et al. 2001)"},
+    {"name": "Cohen_Huston1994", "label": "Stroop — Bidirectional (Cohen & Huston 1994)", "library": "Cohen_Huston1994"},
+    {"name": "Cohen_Huston1994_horse_race", "label": "Stroop — Horse Race (Cohen & Huston 1994)", "library": "Cohen_Huston1994_horse_race"},
+    {"name": "Kalanthroff_PCTC_2018", "label": "Stroop — PCTC (Kalanthroff, Davelaar & Usher 2018)", "library": "Kalanthroff_PCTC_2018"},
+    {"name": "GilzenratModel", "label": "Locus Coeruleus — gain model (Gilzenrat et al.)", "library": "GilzenratModel"},
+    {"name": "Nieuwenhuis2005Model", "label": "Locus Coeruleus / P300 (Nieuwenhuis et al. 2005)", "library": "Nieuwenhuis2005Model"},
+    {"name": "MontagueDayanSejnowski96", "label": "TD Learning / dopamine (Montague, Dayan & Sejnowski 1996)", "library": "MontagueDayanSejnowski96"},
+    {"name": "Botvinick_conflict_monitoring_model", "label": "Conflict Monitoring — Stroop (Botvinick et al. 2001)", "library": "Botvinick_conflict_monitoring_model"},
 ]
+
+
+def library_label(name: str) -> str:
+    """The Library's name for a model: the Reference Model's label when it is
+    declared as the same model (``library`` in REFERENCE_MODELS), so one model
+    has one name everywhere (#422); otherwise made from the file name."""
+    for entry in REFERENCE_MODELS:
+        if entry.get("library", "").lower() == name.lower():
+            return entry["label"]
+    return _format_label(name)
 
 
 @router.get("/reference-models")
@@ -2987,7 +3063,7 @@ async def list_reference_models():
     return {"models": models}
 
 
-class LoadReferenceRequest(BaseModel):
+class LoadReferenceRequest(ModelViewRequest):
     name: str
     # #1010: opt in to discarding working-copy edits and reloading the bundled
     # source. Reopening never does this on its own — losing work has to be
@@ -3020,8 +3096,11 @@ def load_reference_model(request: LoadReferenceRequest):
     if request.tutorial:
         working = _tutorial_working_dir(request.tutorial) / f"{request.name}.py"
     else:
-        working_copies.adopt_renamed_working_copy(request.name, _demo_working_dir())
-        working = _demo_working_dir() / f"{request.name}.py"
+        # #422: each source has its own folder; a copy an older version left in
+        # the shared folder moves there first, edits and all.
+        working_copies.separate_by_source()
+        working_copies.adopt_renamed_working_copy(request.name, working_copies.reference_copies_dir())
+        working = working_copies.reference_copies_dir() / f"{request.name}.py"
     pristine_text = pristine.read_text()
     had_edits = working.exists() and working.read_text() != pristine_text
     restored = bool(had_edits and request.restore_pristine)
@@ -3059,7 +3138,7 @@ def load_reference_model(request: LoadReferenceRequest):
 
     source = working.read_text()
     t0 = time.time()
-    model = load_and_introspect(str(working))
+    model = load_and_introspect(str(working), flat=request.flat, pytorch=request.pytorch)
     introspect_ms = (time.time() - t0) * 1000
     # Open in the active layout/settings variant the index designates (mirrors
     # /model/load); with no index the active names resolve to "Default".
@@ -3089,6 +3168,7 @@ def load_reference_model(request: LoadReferenceRequest):
         },
         file_path=str(working),
         timings=_load_timings(introspect_ms, t0),
+        identity=model_identity(working).model_dump(),
     )
 
 
@@ -3196,8 +3276,11 @@ def psyneulink_examples_status():
     return {"status": status, "available": True, "cached": False, "complete": complete}
 
 
-class LoadPnlExampleRequest(BaseModel):
+class LoadPnlExampleRequest(ModelViewRequest):
     name: str
+    # #422/#1010: opt in to discarding working-copy edits and copying the
+    # example afresh. Reopening keeps the edits; restoring has to be asked for.
+    restore_pristine: bool = False
 
 
 @router.post("/psyneulink-examples/load", response_model=LoadModelResponse)
@@ -3218,14 +3301,25 @@ def load_psyneulink_example(request: LoadPnlExampleRequest):
     if not src.resolve().is_relative_to(d.resolve()) or not src.exists():
         raise HTTPException(status_code=404, detail=f"Unknown PsyNeuLink example: {request.name}")
 
+    working_copy = None
     if pnl_source_guard.active_kind() == "local":
         working = src
     else:
-        working = _demo_working_dir() / src.name
-        shutil.copy2(src, working)
+        # #422: in the active source's own folder, so the same example from
+        # two PsyNeuLink sources never shares a file.
+        working = working_copies.example_copies_dir() / src.name
+        # #1010 applies here too: reopening is a re-read. Copy only when there
+        # is nothing to lose; otherwise keep the edits and say so, and copy
+        # afresh only when asked (restore_pristine).
+        pristine_text = src.read_text()
+        had_edits = working.exists() and working.read_text() != pristine_text
+        restored = bool(had_edits and request.restore_pristine)
+        if not had_edits or restored:
+            shutil.copy2(src, working)
+        working_copy = {"diverged": bool(had_edits and not restored), "restored": restored}
     source = working.read_text()
     t0 = time.time()
-    model = load_and_introspect(str(working))
+    model = load_and_introspect(str(working), flat=request.flat, pytorch=request.pytorch)
     introspect_ms = (time.time() - t0) * 1000
 
     # Synthesize lineage (#835/#843): a raw upstream file carries no vendored-
@@ -3244,8 +3338,10 @@ def load_psyneulink_example(request: LoadPnlExampleRequest):
         labels=labels,
         bundle=[{"kind": "source", "name": working.name}],
         sidecars=sidecars,
+        workingCopy=working_copy,
         file_path=str(working),
         timings=_load_timings(introspect_ms, t0),
+        identity=model_identity(working).model_dump(),
     )
 
 
@@ -3267,12 +3363,114 @@ LIBRARY_MODEL_NAMES = [
 ]
 
 
+class ModelIdentity(BaseModel):
+    """Which model is open, as the menus name it (#422).
+
+    Worked out on the server from the file's path, the one place that knows
+    every catalog, so the toolbar never has to guess. ``source`` says where
+    the model came from: ``reference`` (the bundled Reference Models),
+    ``library`` (the PsyNeuLink Library), ``example`` (PsyNeuLink's own
+    examples), ``demo`` (the bundled demos) or ``user`` (the user's own file).
+    ``label`` is the name the menu shows; None for a user's file, whose file
+    name is its name. ``file`` is the file name, always shown beside the
+    label. ``path`` is the full path of the file that is open, and
+    ``original`` the catalog file it was copied from, when it is a working
+    copy.
+    """
+
+    source: Literal["reference", "library", "example", "demo", "user"]
+    label: str | None = None
+    file: str
+    path: str
+    original: str | None = None
+    workingCopy: bool = False
+
+
+def _within(path: Path, folder: Path | None) -> bool:
+    if folder is None:
+        return False
+    try:
+        path.resolve().relative_to(folder.resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def model_identity(file_path: str | Path) -> ModelIdentity:
+    """The menu label and source of the model at ``file_path`` (#422).
+
+    Matched by where the file is: in a catalog's own folder, or in the
+    working-copies folder (including a tutorial's copy) under a catalog
+    model's file name. Anything else is the user's own file.
+    """
+    path = Path(file_path)
+    stem, name = path.stem, path.name
+    references = {e["name"]: e["label"] for e in REFERENCE_MODELS}
+    working = _within(path, _demo_working_dir())
+    in_examples = _within(path, _demo_working_dir() / working_copies.EXAMPLES_SUBDIR)
+
+    if stem in references and not in_examples and (working or _within(path, REFERENCE_DIR)):
+        return ModelIdentity(
+            source="reference", label=references[stem], file=name, path=str(path),
+            original=str(REFERENCE_DIR / name), workingCopy=working,
+        )
+    if not in_examples and (working or _within(path, DEMOS_DIR)) and (DEMOS_DIR / name).exists():
+        return ModelIdentity(
+            source="demo", label=_format_label(stem), file=name, path=str(path),
+            original=str(DEMOS_DIR / name), workingCopy=working,
+        )
+    lib = _library_models_dir()
+    if _within(path, lib):
+        known = {n.lower(): n for n in LIBRARY_MODEL_NAMES}
+        return ModelIdentity(
+            source="library", label=library_label(known.get(stem.lower(), stem)), file=name, path=str(path),
+        )
+    scripts = _pnl_scripts_dir()
+    if _within(path, scripts) or (working and scripts is not None and (scripts / name).exists()):
+        return ModelIdentity(
+            source="example", label=_format_label(stem), file=name, path=str(path),
+            original=str(scripts / name) if scripts else None, workingCopy=working,
+        )
+    return ModelIdentity(source="user", label=None, file=name, path=str(path))
+
+
+@router.get("/model/identity", response_model=ModelIdentity)
+def get_model_identity(file_path: str):
+    """The menu label and source of a model file (#422), for a model opened
+    without one of the load routes below (a Recent entry, a saved copy)."""
+    return model_identity(file_path)
+
+
 def _library_models_dir() -> Path | None:
     pkg = active_psyneulink_package_dir()
     if pkg is None:
         return None
     d = pkg / "library" / "models"
     return d if d.is_dir() else None
+
+
+@router.get("/psyneulink/name-clashes")
+def psyneulink_name_clashes():
+    """Model files that share a name in the active PsyNeuLink (#422).
+
+    The page asks after a source switch, and at start: when there are any, it
+    shows a one-time notice naming them and records them in the activity log.
+    ``key`` names the source and commit, so the notice is shown once per
+    source rather than on every start. Sync: it reads the file tree.
+    """
+    from app.services import model_names
+
+    pkg = active_psyneulink_package_dir()
+    if pkg is None:
+        return {"clashes": [], "key": None, "message": None}
+    clashes = model_names.find_clashes(pkg.parent, REFERENCE_MODELS)
+    info = get_psyneulink_info() or {}
+    key = f"{info.get('source')}:{info.get('repo') or info.get('path') or ''}:{info.get('commit') or info.get('version') or ''}"
+    return {
+        "clashes": clashes,
+        "key": key,
+        "message": model_names.describe(clashes) if clashes else None,
+    }
 
 
 @router.get("/library-models")
@@ -3285,7 +3483,7 @@ async def list_library_models():
     for name, path in library_model_files(models_dir):
         models.append({
             "name": name,
-            "label": _format_label(name),
+            "label": library_label(name),
             "path": str(path),
         })
     return {"models": models}
@@ -3526,7 +3724,7 @@ def set_project_folder(request: ProjectFolderRequest):
     return {"path": _catalog_call(catalogs.set_project_folder, request.path)}
 
 
-class SaveAsRequest(BaseModel):
+class SaveAsRequest(ModelViewRequest):
     source: str
     file_name: str
     directory: str | None = None  # defaults to first model dir
@@ -3615,7 +3813,9 @@ def save_as(request: SaveAsRequest):
     layout, labels, bundle, sidecars = _sidecar_payload(target)
 
     try:
-        model = load_and_introspect(str(target), developer_mode=request.developer_mode)
+        model = load_and_introspect(
+            str(target), developer_mode=request.developer_mode, flat=request.flat, pytorch=request.pytorch,
+        )
     except Exception as e:
         model = {"compositions": [], "lineMap": {}, "error": str(e)}
 

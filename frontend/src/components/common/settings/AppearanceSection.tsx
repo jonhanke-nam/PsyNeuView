@@ -14,7 +14,7 @@
  * (stores/nodeOutlineStore.ts), that the heavier outlines follow. And
  * whether scheduling-condition arrows are drawn (#53): hidden by default (#123).
  * And how the Components panel opens (#113): the word list by default, or
- * the icon strip; the panel's own ◀/▶ only changes it for the session.
+ * the icon strip; the panel's own ◀/› only changes it for the session.
  * And the app's text size (#111): Small, Default or Large, remembered per
  * browser (stores/textSizeStore.ts). And whether a node shows its "view
  * only" tag (#211): hidden by default, as show_graph draws no such tag
@@ -94,6 +94,8 @@ import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSiz
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
+import { windowZoomKeys } from "@/shortcuts/keyLabels";
 
 export function AppearanceSection() {
   return (
@@ -142,6 +144,12 @@ export function AppearanceSection() {
       </Group>
       <Group id="components-panel" title="Components panel">
         <ComponentsStartRow />
+        <div style={{ marginTop: 14 }}>
+          <StripShortcutsRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <StripHeadingsRow />
+        </div>
       </Group>
       <Group id="panels" title="Panels">
         <AllowBlankScreenRow />
@@ -324,8 +332,8 @@ function ComponentsStartRow() {
       <SettingLabel title="How the panel opens" htmlFor="setting-components-start">
         The Components panel on the left of the graph view. Open, it shows the
         search box and the list of sections; as the icon strip, it is a narrow
-        column of icons. Either way, the panel's own ◀ and ▶ button switches
-        it until you next open PsyNeuView.
+        column of icons. Either way, the arrow tab on the panel's right edge
+        (‹ when open, › in the strip) switches it until you next open PsyNeuView.
       </SettingLabel>
       <select
         id="setting-components-start"
@@ -347,6 +355,58 @@ function ComponentsStartRow() {
         ))}
       </select>
     </div>
+  );
+}
+
+// #372: favourites and recents in the icon strip, off by default.
+function StripShortcutsRow() {
+  const show = usePaletteStore((s) => s.showStripShortcuts);
+  const setShow = usePaletteStore((s) => s.setShowStripShortcuts);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-components-strip-shortcuts"
+        checked={show}
+        onChange={(e) => setShow(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show favourite and recently used components in the icon strip
+        <span style={{ ...mutedStyle, display: "block" }}>
+          They sit at the bottom of the strip, under the category menus, set
+          apart by a thin line (or a small "Recent" heading, when the strip's
+          headings are shown). Off, the strip shows just the four category
+          menus.
+        </span>
+      </span>
+    </label>
+  );
+}
+
+// #395: the icon strip's tiny headings, off by default.
+function StripHeadingsRow() {
+  const show = usePaletteStore((s) => s.showStripHeadings);
+  const setShow = usePaletteStore((s) => s.setShowStripHeadings);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-components-strip-headings"
+        checked={show}
+        onChange={(e) => setShow(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show headings in the icon strip
+        <span style={{ ...mutedStyle, display: "block" }}>
+          A tiny "Components" over the category menus and "Recent" over the
+          favourite and recent shortcuts, each sized to fit the strip on one
+          line. Off, there are no words; a thin line separates the shortcuts
+          when they are shown.
+        </span>
+      </span>
+    </label>
   );
 }
 
@@ -495,12 +555,14 @@ function ViewOnlyTagsRow() {
 
 function FitButtonStyleRow() {
   const style = useFitButtonStyleStore((s) => s.style);
+  // #409: this platform's keys, as rebound (⌘9 or ⇧1 on a Mac).
+  const fitKeys = useShortcutKeys("view.fitGraph", "view.fitGraphShift");
   const setStyle = useFitButtonStyleStore((s) => s.setStyle);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Fit button" htmlFor="setting-graph-fit-button-style">
         The button under + and − that fits the whole graph into the window
-        (also ⌘9 or ⇧1). The icon needs no translation; the word is easier to
+        (also {fitKeys}). The icon needs no translation; the word is easier to
         spot. Same size either way.
       </SettingLabel>
       <select
@@ -569,7 +631,7 @@ function PointerSizeRow() {
       <SettingLabel title="Pointer size" htmlFor="setting-graph-pointer-size">
         The size of the pointer in the graph view — the arrow, the hand, the
         crosshair or the circle, and the grabbing hand while you drag. Window
-        zoom (⌘+ / ⌘−) doesn't change it; this does.
+        zoom ({windowZoomKeys()}) doesn't change it; this does.
       </SettingLabel>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
         <select

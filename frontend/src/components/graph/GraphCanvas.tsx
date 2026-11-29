@@ -26,12 +26,14 @@ import {
   type OnNodeDrag,
   type Connection,
   type NodeChange,
+  type Node,
   addEdge,
 } from "@xyflow/react";
 import { useFitGraph } from "@/hooks/useFitGraph";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
-import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions } from "@/stores/modelStore";
+import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
+import { overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
@@ -45,6 +47,7 @@ import { DanglingNode } from "./DanglingNode";
 import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
+import { FailedOpenBanner, useFailedOpenShowing } from "./FailedOpenBanner";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { TraceControls } from "./TraceControls";
 import { ValidationPanel } from "./ValidationPanel";
@@ -54,11 +57,14 @@ import { PaletteSidebar } from "./PaletteSidebar";
 import { NodeContextMenu } from "./NodeContextMenu";
 import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
 import { TourOverlay } from "./TourOverlay";
-import { addNodeToModel, deleteProjection, deleteSchedulingCondition, renameProjection } from "@/utils/nodeActions";
+import { KeyboardPlacer } from "./KeyboardPlacer";
+import { addNodeToModel, deleteProjection, deleteSchedulingCondition, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
+import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
 import { inNodeLayer } from "./canvasLayers";
 import { registerCommand } from "@/shortcuts/commands";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
+import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useFitButtonStyleStore } from "@/stores/fitButtonStyleStore";
 import { LastGoodDiff } from "./LastGoodDiff";
 import { serializeRoutes, type RoutableEdge } from "@/utils/edgeRoutes";
@@ -71,6 +77,10 @@ import { graphCursorVars, graphPointerClass } from "@/utils/graphCursor";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
 import { ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
+import { noteLayoutMove } from "@/utils/layoutMoves";
+
+/** How long after a model opens (or the view switches) the graph may still settle and be re-fitted (#346). */
+const FIT_SETTLE_MS = 1500;
 
 /** A Mac, judged as the graph library judges it (by the user agent). */
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -100,7 +110,13 @@ const edgeTypes = {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** #420: the overlap nudges already reported this session, by model and nodes moved. */
+const overlapNoticesShown = new Set<string>();
+
 function saveLayoutDebounced(filePath: string, nodes: any[]) {
+  // Every move the user makes is saved through here: count it, so a layout
+  // reload already on its way doesn't put the nodes back (#444).
+  noteLayoutMove();
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     // #697/#713: cluster frames are never saved; CIMs by a stable key.
@@ -198,6 +214,8 @@ async function createProjectionOnServer(
     });
     if (!resp.ok) return;
     const data = await resp.json();
+    // #353: if what this wrote doesn't run, the warning names this connection.
+    useModelStore.getState().noteGraphEdit("connect", `${changes.sender} to ${changes.receiver}`);
     setSource(data.source);
     loadModel(data.model, data.layout);
   } catch {
@@ -368,13 +386,16 @@ export function GraphCanvas() {
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
 
-  // Re-fit the graph when panes are shown/hidden (#226). The canvas resizes
+  // Re-fit the graph when panes are shown/hidden (#226), or the failed-open strip (#401). The canvas resizes
   // as the layout reflows, so without this the graph stays cramped or
   // off-center in its new footprint. Skip the first render — the initial fit
   // is handled by the load effect / ReactFlow's fitView prop.
   const codeVisible = useLayoutStore((s) => s.codeVisible);
   const graphVisible = useLayoutStore((s) => s.graphVisible);
   const bottomVisible = useLayoutStore((s) => s.bottomVisible);
+  // #401: the failed-open strip takes its height from the canvas, so the
+  // graph is fitted again when it comes and goes, and no node is cut off.
+  const failedOpenShowing = useFailedOpenShowing();
   const didMountRef = useRef(false);
   useEffect(() => {
     if (!didMountRef.current) {
@@ -382,10 +403,10 @@ export function GraphCanvas() {
       return;
     }
     if (!graphVisible) return;
-    // Wait for the Allotment reflow to settle before measuring.
+    // Wait for the panel layout reflow to settle before measuring.
     const t = setTimeout(fitGraph, 120);
     return () => clearTimeout(t);
-  }, [codeVisible, graphVisible, bottomVisible, fitGraph]);
+  }, [codeVisible, graphVisible, bottomVisible, failedOpenShowing, fitGraph]);
 
   // Per-node shift table for the current view state (refs #288). The
   // table is rebuilt whenever the node set or a label-affecting toggle
@@ -464,8 +485,84 @@ export function GraphCanvas() {
       };
     });
     setEdges(displayEdges);
+  }, [storeNodes, storeEdges, setNodes, setEdges, showProjectionLabels, showDimensions, schedulingArrows]);
+
+  // #420: nodes never overlap (#389, principle 3). When saved positions have
+  // just been applied, wait until the nodes are drawn (their sizes depend on
+  // the name, the tags shown and the outline), then nudge apart any two the
+  // saved positions put on top of each other. Only the store's nodes change:
+  // the layout file keeps what it says until the next layout change saves
+  // the positions on screen, as a drag does. Said once per nudge.
+  const savedLayoutSeq = useModelStore((s) => s.savedLayoutSeq);
+  useEffect(() => {
+    if (!savedLayoutSeq) return;
+    let frame = 0;
+    let frames = 0;
+    const settle = () => {
+      const onScreen = nodesRef.current;
+      const sized = (n: Node) => {
+        const m = getInternalNode(n.id)?.measured;
+        return m?.width && m?.height ? { w: m.width, h: m.height } : null;
+      };
+      const unsized = onScreen.some(
+        (n) => !n.hidden && (n.type === "mechanismNode" || n.type === "compositionNode") && !sized(n),
+      );
+      // Two frames for React Flow to measure what was just drawn; more only
+      // while some node still has no size.
+      if (++frames < 2 || (unsized && frames < 30)) {
+        frame = requestAnimationFrame(settle);
+        return;
+      }
+      const copies = onScreen.map((n) => ({ ...n }));
+      const moved = separateOverlappingNodes(copies, (n) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT });
+      if (moved.length === 0) return;
+      const at = new Map(copies.filter((n) => moved.includes(n.id)).map((n) => [n.id, n.position]));
+      const store = useModelStore.getState();
+      useModelStore.setState({
+        nodes: store.nodes.map((n) => (at.has(n.id) ? { ...n, position: at.get(n.id)! } : n)),
+      });
+      const labels = moved.map((id) => {
+        const n = copies.find((c) => c.id === id);
+        return String((n?.data as { label?: string } | undefined)?.label || id);
+      });
+      const key = `${store.filePath}|${moved.join(",")}`;
+      if (!overlapNoticesShown.has(key)) {
+        overlapNoticesShown.add(key);
+        useNotificationStore.getState().addNotification("info", overlapNotice(labels), {
+          key: "node-overlap-nudge",
+          durationMs: 8000,
+        });
+      }
+    };
+    frame = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(frame);
+  }, [savedLayoutSeq, getInternalNode]);
+
+  // #346: fit the graph in view only when what is shown changes: a model
+  // opened, a switch of view (nested or not, the composition shown or
+  // focused), or a new layout. Adding, moving or deleting a node never moves
+  // the view; Fit (the button, ⌘9 / ⌘0) stays a separate action. This used to
+  // fit after every change to the nodes, so an added node seemed to land in
+  // the wrong place as the whole graph zoomed and shifted under it.
+  const graphFitSeq = useModelStore((s) => s.graphFitSeq);
+  const activeComposition = useModelStore((s) => s.activeComposition);
+  const focusedComposition = useModelStore((s) => s.focusedComposition);
+  const fitKey = `${graphFitSeq}|${activeComposition}|${focusedComposition}|${layoutStyle}|${direction}`;
+  // A newly shown graph can settle over the next moments (the Layered layout
+  // runs again once boxes are measured, #72), so changes just after keep
+  // fitting; later ones are edits and leave the view alone.
+  const fittedRef = useRef<{ key: string; at: number } | null>(null);
+  useEffect(() => {
+    if (storeNodes.length === 0) return;
+    const now = Date.now();
+    const last = fittedRef.current;
+    if (last && last.key === fitKey) {
+      if (now - last.at > FIT_SETTLE_MS) return;
+    } else {
+      fittedRef.current = { key: fitKey, at: now };
+    }
     setTimeout(fitGraph, 50);
-  }, [storeNodes, storeEdges, setNodes, setEdges, fitGraph, showProjectionLabels, showDimensions, schedulingArrows]);
+  }, [fitKey, storeNodes, fitGraph]);
 
   // When user draws a connection between nodes → create a projection
   // #253: a connection dragged from a node's connector to anywhere on
@@ -608,9 +705,38 @@ export function GraphCanvas() {
 
   // #252: a component picked up in the panel goes where the graph is clicked.
   const armed = usePaletteStore((s) => s.armed);
-  const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string }): boolean => {
+  // #348/#349: a function isn't a node. It goes onto a mechanism, as its
+  // function=, and is never written into the code by itself. Picked up and
+  // clicked, or dragged and dropped (#354): the same checks, the same change.
+  // True when the function was put on the mechanism.
+  const putFunctionOn = useCallback((fnType: string, onNode?: { id: string; type?: string; data?: any }): boolean => {
+    if (!filePath) return false;
+    if (onNode?.type !== "mechanismNode") {
+      addNotification("warning", FUNCTION_NEEDS_MECHANISM);
+      return false;
+    }
+    const d = onNode.data;
+    const refusal = functionRefusal(d, fnType);
+    if (refusal) {
+      addNotification("warning", refusal);
+      return false;
+    }
+    void setMechanismFunction(
+      filePath, d?.varName || onNode.id, d?.label || d?.varName || onNode.id, fnType,
+      setSource, loadModelFromServer, addNotification,
+    );
+    usePaletteStore.getState().addRecentlyUsed(fnType);
+    return true;
+  }, [filePath, setSource, loadModelFromServer, addNotification]);
+
+  const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string; data?: any }): boolean => {
     const pick = usePaletteStore.getState().armed;
     if (!pick || !filePath) return false;
+    if (isFunctionType(pick.type)) {
+      // Refused, the pick stays; put on, it is put down unless Option is held.
+      if (putFunctionOn(pick.type, onNode) && !e.altKey) usePaletteStore.getState().setArmed(null);
+      return true;
+    }
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     // Inside a composition, it goes into that composition: the frame of the
     // node clicked, or else the innermost open frame around the point. (Open
@@ -646,7 +772,24 @@ export function GraphCanvas() {
     // Option (Alt) keeps it picked up, for putting down several.
     if (!e.altKey) usePaletteStore.getState().setArmed(null);
     return true;
-  }, [filePath, setSource, loadModelFromServer, addNotification, screenToFlowPosition, getInternalNode]);
+  }, [filePath, setSource, loadModelFromServer, addNotification, screenToFlowPosition, getInternalNode, putFunctionOn]);
+  // #411: picked up from the keyboard, KeyboardPlacer puts it down: at a
+  // point it chose (a component, top level), or on the mechanism it chose (a
+  // function). The same changes a click makes.
+  const placeFromKeyboard = useCallback((at: { x: number; y: number }, keep: boolean) => {
+    const pick = usePaletteStore.getState().armed;
+    if (!pick || !filePath) return;
+    addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, at);
+    usePaletteStore.getState().addRecentlyUsed(pick.type);
+    if (!keep) usePaletteStore.getState().setArmed(null);
+  }, [filePath, setSource, loadModelFromServer, addNotification]);
+  const giveFunctionFromKeyboard = useCallback((node: { id: string; type?: string; data?: any }, keep: boolean) => {
+    const pick = usePaletteStore.getState().armed;
+    if (!pick) return;
+    if (putFunctionOn(pick.type, node) && !keep) usePaletteStore.getState().setArmed(null);
+  }, [putFunctionOn]);
+  // What the placing hint says while placing from the keyboard.
+  const [keyboardNote, setKeyboardNote] = useState("");
   useEffect(() => {
     if (!armed) return;
     const onKey = (e: KeyboardEvent) => {
@@ -853,8 +996,10 @@ export function GraphCanvas() {
     setPendingProjectionGesture(null);
   }, [placeArmed, setSelectedNodeId, setSelectedEdgeId, setPendingConditionGesture, setPendingProjectionGesture]);
 
-  // Resize group nodes after drag completes (not during — that blocks dragging)
-  const onNodeDrag: OnNodeDrag = useCallback(() => {}, []);
+  // Resize group nodes after drag completes (not during — that blocks dragging).
+  // Counted while it moves, not only when dropped: a layout reload landing
+  // mid-drag would otherwise snap the node back under the pointer (#444).
+  const onNodeDrag: OnNodeDrag = useCallback(() => noteLayoutMove(), []);
 
   const onNodeDragStop: OnNodeDrag = useCallback(
     (_, node, dragged) => {
@@ -997,6 +1142,17 @@ export function GraphCanvas() {
       const data = e.dataTransfer.getData("application/psyneuview-node");
       if (!data || !filePath) return;
       const { type: mechType, defaults } = JSON.parse(data);
+      usePaletteStore.getState().setDraggingFunction(null);
+
+      // #354: a function dropped goes onto the mechanism it is dropped on,
+      // as when it is picked up and the mechanism clicked (#348).
+      if (isFunctionType(mechType)) {
+        const id = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)
+          ?.closest(".react-flow__node")
+          ?.getAttribute("data-id");
+        putFunctionOn(mechType, id ? nodesRef.current.find((n) => n.id === id) : undefined);
+        return;
+      }
 
       // #311: a projection isn't a node — it connects two. Drop it onto the
       // intended receiver and arm a one-click gesture to pick the sender,
@@ -1040,11 +1196,11 @@ export function GraphCanvas() {
       );
       usePaletteStore.getState().addRecentlyUsed(mechType);
     },
-    [filePath, setSource, loadModelFromServer, addNotification, setPendingProjectionGesture, screenToFlowPosition]
+    [filePath, setSource, loadModelFromServer, addNotification, setPendingProjectionGesture, screenToFlowPosition, putFunctionOn]
   );
 
   // Defer rendering ReactFlow until the container has non-zero dimensions.
-  // Allotment assigns dimensions asynchronously, so on first render the
+  // The panes settle their dimensions after mount, so on first render the
   // container is 0×0, which triggers React Flow's "parent needs width/height" warning.
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -1076,6 +1232,8 @@ export function GraphCanvas() {
       tabIndex={0}
     >
       <GraphToolbar />
+      {/* #401: a strip above the canvas, never a layer over the graph. */}
+      <FailedOpenBanner />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <PaletteSidebar />
         <div
@@ -1128,6 +1286,8 @@ export function GraphCanvas() {
           {armed && (
             <div
               data-testid="place-component-hint"
+              id="place-component-hint"
+              role="status"
               style={{
                 position: "absolute",
                 top: 12,
@@ -1143,8 +1303,21 @@ export function GraphCanvas() {
                 pointerEvents: "none",
               }}
             >
-              Click where the new <b>{armed.label}</b> should go.{" "}
-              <span style={{ opacity: 0.8 }}>Option-click to put down several. Esc to cancel.</span>
+              {armed.viaKeyboard && keyboardNote ? (
+                // #411: placing from the keyboard: each step, said as it happens.
+                keyboardNote
+              ) : isFunctionType(armed.type) ? (
+                <>
+                  Click a mechanism to give it this function (<b>{armed.label}</b>).{" "}
+                  {/* Full white: at 0.8 it fell below WCAG AA on the blue. */}
+                  <span>Esc to cancel.</span>
+                </>
+              ) : (
+                <>
+                  Click where the new <b>{armed.label}</b> should go.{" "}
+                  <span>{optionKeyName()}-click to put down several. Esc to cancel.</span>
+                </>
+              )}
             </div>
           )}
           {portChooser && (
@@ -1220,6 +1393,17 @@ export function GraphCanvas() {
               proOptions={{ hideAttribution: true }}
             >
               <Background />
+              {armed?.viaKeyboard && (
+                <KeyboardPlacer
+                  // A new pick starts afresh.
+                  key={armed.type}
+                  pick={armed}
+                  nodes={nodes}
+                  place={placeFromKeyboard}
+                  giveFunction={giveFunctionFromKeyboard}
+                  announce={setKeyboardNote}
+                />
+              )}
               {/* #52: our own Fit, framing edges too. The built-in one queues a
                   node-only fit that would land after ours, so it is hidden;
                   CSS keeps this button in its place above the lock. */}

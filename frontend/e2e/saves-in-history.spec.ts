@@ -88,7 +88,7 @@ async function setAutosave(page: Page, setting: { enabled?: boolean; seconds?: n
   expect(r.ok()).toBe(true);
 }
 
-test.describe("Saves in History (#1349)", () => {
+test.describe("Saves in History (#1349)", { tag: "@ci" }, () => {
   test("two saves, undo past the latest, revert to the earlier one", async ({ page }) => {
     test.setTimeout(240_000);
     const model = scratchModel();

@@ -4,6 +4,15 @@ How PsyNeuView is tested — what suites exist, what each validates, what runs i
 CI, and how to run them locally. Keep this current when a suite or workflow is
 added or changed (call it out in the PR, like the [catches ledger](ci/catches.md)).
 
+For what the tests cover, feature by feature, with coverage numbers, the
+show_graph agreement scores and the known gaps, see
+[What's tested](testing-coverage.md). That page is built by
+`scripts/test_map.py` from the test files every time the docs site is built,
+and is not committed (#380), so no pull request has to update it. To read it
+without the site, run `python3 scripts/test_map.py` (it writes
+`build/test-map/`), or download the `whats-tested-<run id>` artifact from a
+Frontend workflow run.
+
 ## Test suites
 
 | Suite | Location | What it validates | How |
@@ -11,8 +20,9 @@ added or changed (call it out in the PR, like the [catches ledger](ci/catches.md
 | **Backend pytest** | `backend/tests/` (~57 files, ~695 tests) | Backend behavior end-to-end: introspector, executor, MDF round-trips, file/sidecar handling, debugger snapshots, and **reference-model equivalence**; one source guard reaches into the frontend (`test_show_graph_palette.py`: the INPUT and OUTPUT role colours in `palette.css` are show_graph's, read from PsyNeuLink and resolved as Graphviz draws them, #190). The 3.13 job also runs `test_assistant_runner_guard.py` again with `PSYNEUVIEW_WORKER_ISOLATION=pool`, so both ways of giving a task a fresh process (the fork server and the worker pool, #187) are tested | In-process Python assertions against PsyNeuLink |
 | **Tutorials (e2e)** | `frontend/e2e/tutorials/*.tutorial.spec.ts` | The user-facing workflows in the [tutorials](tutorials/README.md) | Drives the real app in headless Chromium, asserts the workflow, and regenerates the doc screenshots |
 | **Broader e2e** | `frontend/e2e/*.spec.ts` | App smoke + feature surfaces, incl. the **reference-model runnability gate** (`reference-models-runnable.spec.ts`): loads + runs *every* bundled reference model and fails on a white screen / uncaught error | Same Playwright engine as tutorials |
+| **Performance** | `frontend/e2e/_measure-perf-baseline.spec.ts` (local), `frontend/e2e/perf-smoke.spec.ts` (@ci) | How long opening, switching, running, stepping, dragging, typing and folding take for each reference model; CI holds a few key timings to generous budgets | Same Playwright engine; see [performance.md](performance.md) |
 | **Typecheck** | `frontend` (`tsc -b`) | TypeScript type correctness | Compile-time; no runtime |
-| **Frontend unit tests** | `frontend/src/**/*.test.ts` (vitest) | Pure logic (stores, utils, shortcuts), plus two source guards: the settings inventory (`settingsInventory.test.ts`, one control per setting) the dialog inventory (`dialogInventory.test.ts`, every overlay uses the shared `useDismiss`/`DialogHeader` and is listed in [dialog-inventory.md](dialog-inventory.md)) the CI e2e list (`ciSpecs.test.ts`: the specs tagged `@ci` are the files in `e2e/ci-specs.txt`) and the style conventions (`styleConventions.test.ts`: no file writes a colour by hand, bar the listed exceptions, and buttons keep to the `Button` kinds, per [ui-style-conventions.md](ui-style-conventions.md); the same workflow runs `node scripts/style-report.mjs --check`) | Node; no browser. The dialogs' behaviour in a browser is `e2e/dialog-sweep.spec.ts`; their computed styles, `e2e/style-conventions.spec.ts`; the heights of the swept areas' buttons and rows against their pre-sweep sizes, `e2e/style-sizes.spec.ts` |
+| **Frontend unit tests** | `frontend/src/**/*.test.ts` (vitest) | Pure logic (stores, utils, shortcuts), plus two source guards: the settings inventory (`settingsInventory.test.ts`, one control per setting) the dialog inventory (`dialogInventory.test.ts`, every overlay uses the shared `useDismiss`/`DialogHeader` and is listed in [dialog-inventory.md](dialog-inventory.md)) the CI e2e set (`ciSpecs.test.ts`: every browser spec is tagged `@ci` or has a `Not in CI:` line in its header saying why) and the style conventions (`styleConventions.test.ts`: no file writes a colour by hand, bar the listed exceptions, and buttons keep to the `Button` kinds, per [ui-style-conventions.md](ui-style-conventions.md); the same workflow runs `node scripts/style-report.mjs --check`) | Node; no browser. The dialogs' behaviour in a browser is `e2e/dialog-sweep.spec.ts`; their computed styles, `e2e/style-conventions.spec.ts`; the heights of the swept areas' buttons and rows against their pre-sweep sizes, `e2e/style-sizes.spec.ts` |
 
 ### Reference-model equivalence (the "does PsyNeuView match PsyNeuLink?" check)
 
@@ -31,6 +41,46 @@ which exists to learn, is also trained both ways (the Learn path vs
 learning gap (#363) closes. EGO's `.learn()` tests are
 currently `xfail`, blocked on the upstream **PsyNeuLink#30** bug (standalone
 repro in `upstream_repros/psyneulink-30-em-pytorch-learn/`; watcher #793).
+
+### show_graph is the gold standard (colours, shapes and projections)
+
+PsyNeuLink's `show_graph()` decides how a node and a projection look;
+PsyNeuView matches it, and CI holds it to that:
+
+- **Colours:** `backend/tests/test_show_graph_palette.py` (pytest). The role
+  colours in `palette.css` are show_graph's, read from PsyNeuLink and resolved
+  as Graphviz draws them (#190), and so are the control, controller and
+  learning projection colours (#425).
+- **Colours, projections, self-loops and line weight:**
+  `frontend/e2e/show-graph-edges.spec.ts` (`@ci`, about a minute). Opens every
+  reference model, and Gilzenrat from PsyNeuLink's Library, in every view but
+  the PyTorch one, asks show_graph for its own description, and checks the
+  canvas as drawn: each node's outline colour is show_graph's (a control
+  mechanism node, such as Gilzenrat's LC, in show_graph's control blue); each
+  projection ends as show_graph's does (a box for a control projection, an
+  arrow otherwise), solid where show_graph's is, in show_graph's colour
+  exactly (X11 values); every self-loop show_graph draws is
+  there, with two attachment points, and a click selects it; and an ordinary
+  line's weight against an input or output node's outline is show_graph's
+  1 pt against 3 pt, within 0.08 (#425). On a mismatch it attaches a table
+  (`show-graph-edge-mismatches.md`). The backend side, that self-loops, the
+  CONTROL role and show_graph's edges reach the page, is
+  `backend/tests/test_show_graph_edges.py`.
+- **Shapes:** `frontend/e2e/show-graph-shapes.spec.ts` (`@ci`, about 3 minutes).
+  Opens every reference model in every view it has (each composition,
+  flattened, PyTorch) and with CIMs shown, asks show_graph for its own picture,
+  and checks every node: its shape kind is show_graph's (oval, circle, double
+  circle, octagon, double octagon, box; double outlines included), and its
+  width-to-height ratio is within 5% of show_graph's. Sizes may differ
+  (PsyNeuView's text is bigger); proportions may not (#385). On a mismatch it
+  attaches to the run's results a side-by-side sheet (`shape-mismatches.png`:
+  PsyNeuView's node next to show_graph's drawing of it) and a table
+  (`shape-mismatches.md`: model, view, node, expected shape and ratio, actual).
+  The backend side, that show_graph's shapes reach the page, is
+  `backend/tests/test_show_graph_shapes.py`.
+- **Layout:** `frontend/e2e/show-graph-agreement.spec.ts` compares the Like
+  show_graph layout with show_graph's picture (rows, order, edge courses, and a
+  shape score per view); its `@ci` test holds representative models.
 
 ### Executable tutorials
 
@@ -166,6 +216,13 @@ shard doesn't stop the others.
   `npx playwright merge-reports` into the **`playwright-results-<run id>`**
   artifact: the HTML report plus `results.json`, kept 14 days after a failure
   and 3 after a pass. Open it with `npx playwright show-report <folder>`.
+- **Passed only on retry.** CI retries a failed test once. Every attempt
+  records a trace, kept only when that attempt failed (`trace:
+  "retain-on-failure"`, #359), so a test that failed and then passed still has
+  its failed attempt's trace and screenshot in the merged report, under the
+  test's "Retry #0" tab. The `e2e` job lists such tests in its job summary
+  under **Passed only on retry** (`frontend/scripts/retry-summary.mjs`, run on
+  the merged `results.json`).
 - **Balance.** Playwright splits by test count, not time. Measured against a
   full `@ci` run (2026-11-18: about 65 minutes of tests in all) and today's
   127 files, that gives about 21, 21 and 24 minutes of tests per shard, plus
@@ -190,6 +247,19 @@ another copy; three filled the quota and evicted the browser cache, which was
 then re-downloaded on about 40% of runs. Before adding a cache, check
 `gh api repos/OWNER/PsyNeuView/actions/cache/usage` and keep the total well
 under 10 GB.
+
+### Automatic code review (CodeRabbit)
+
+Every PR to `devel` gets a review from CodeRabbit, a GitHub App, within minutes (#246). It isn't a required check: its comments are advice, and the gate stays CI. Its instructions are our house rules, in `.coderabbit.yaml` at the repo root:
+- no other people's names;
+- plain English;
+- installs use uv;
+- the palette and `<button>` rules;
+- one control per setting;
+- show_graph's conventions;
+- a regression test with every fix.
+
+When a reviewer, human or CodeRabbit, keeps catching the same thing, add it there, and add it as a check to the standing code scan (#243). Ask CodeRabbit follow-up questions by mentioning `@coderabbitai` in a PR comment.
 
 ## Running locally
 
@@ -229,13 +299,40 @@ npx playwright show-report /tmp/pw-report
   would catch the bug. Don't close a bug without one (or a note on why not).
 - **User-facing changes must keep the tutorial specs green** and update the
   matching `docs/tutorials/*.md` in the same change.
-- **To add a spec to the CI e2e run, tag it `@ci`** (and add its file to
-  `frontend/e2e/ci-specs.txt`, sorted, one per line). `npm run test:e2e:ci`
-  runs `playwright test --grep "@ci\b"`; tag the file's top-level
+- **To add a spec to the CI e2e run, tag it `@ci`.** `npm run test:e2e:ci`
+  runs `playwright test --grep "@ci\b"`, and that tag is the only thing that
+  decides; there is no list of files to update. Tag the file's top-level
   `test.describe("…", { tag: "@ci" }, …)`, or each top-level test when there
-  is no describe. A vitest (`ciSpecs.test.ts`) fails if the tagged files and
-  the list differ, so a dropped tag can't take a spec out of CI unnoticed.
-  Tutorial specs are never tagged `@ci` — they run in `tutorials.yml`.
+  is no describe. A spec CI shouldn't run says why in a header line,
+  `Not in CI: <slow | needs a network | superseded | broken | measurement |
+  pictures only | local only | should be added>: <detail>`, inside the file's
+  leading comment block (imports may come before it); one further down
+  doesn't count (#392). A vitest
+  (`ciSpecs.test.ts`) fails on a spec with neither, so a dropped tag can't
+  take a spec out of CI unnoticed; `python3 scripts/test_map.py --check` in
+  the Frontend workflow and the docs build check the same. Tutorial specs are
+  never tagged `@ci` — they run in `tutorials.yml`.
+- **Nothing shared to update (#380).** There used to be a checked-in list of
+  CI specs (`frontend/e2e/ci-specs.txt`) and committed What's tested pages
+  (`docs/testing-coverage.md`, `docs/testing-coverage-tests.md`) that CI
+  required to be current. Nearly every pull request edited them, so every pull
+  request conflicted with every other one. Both are gone: the tag is the list,
+  and the pages are built by the docs build (`scripts/mkdocs_hooks.py`) and
+  kept as the Frontend workflow's `whats-tested-<run id>` artifact. The
+  hand-kept inputs in `docs/testing-coverage/` (the coverage and agreement
+  snapshots, `gaps.md`) are still committed; they change rarely.
+- **Shortcuts: press `ControlOrMeta`, never `Control+` or `Meta+`.** The test
+  browser reports the platform it really runs on (#402): a Mac reports macOS and
+  the app listens for ⌘, Linux CI reports Linux and the app listens for Ctrl.
+  Playwright's `ControlOrMeta` follows the same machine, so `ControlOrMeta+s`
+  saves on both. (Playwright's "Desktop Chrome" profile used to tell the page it
+  was on Windows, so on a Mac the app ignored ⌘ and specs passed or failed
+  differently locally and on CI.) Where a spec checks the key the app shows,
+  use `modLabel("1")` from `frontend/e2e/hostPlatform.ts` ("⌘1" on a Mac,
+  "Ctrl+1" elsewhere). A spec about one platform's behaviour sets that platform
+  itself, with `test.use({ userAgent })` or an init script, as
+  `graph-click-conventions.spec.ts` and `narration-voice-setting.spec.ts` do.
+  `host-platform.spec.ts` fails if the mismatch comes back.
 - **Log what CI catches** — when a CI failure turns out to be a real bug, add a
   row to [ci/catches.md](ci/catches.md) in the fixing PR and apply the
   `ci-caught` label (`gh issue list --label ci-caught`).

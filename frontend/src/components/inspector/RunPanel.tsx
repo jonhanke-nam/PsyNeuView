@@ -3,13 +3,34 @@
  * Shows input fields for each input node, a Run button, and Plotly charts.
  */
 
+import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
 import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
-import { cellsFromSet, preloadable, setsFor } from "@/utils/inputSets";
+import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
+import {
+  defaultPortText,
+  formatTensor,
+  isNumberCell,
+  joinElements,
+  parsePortInput,
+  pastedPortRows,
+  portShape,
+  portValues,
+  splitElements,
+  trialValue,
+  zeros,
+  wholeTrialText,
+  type ParseResult,
+  type Tensor,
+} from "@/utils/tensorInput";
 import { realInputNodes } from "@/utils/learnPlan";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
+import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "@/utils/runProgress";
 import { useRunResults } from "@/stores/runResultsStore";
+import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
+import { cachedSourceHash } from "@/utils/sourceHash";
+import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
 import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
@@ -20,6 +41,7 @@ import {
   formatLabeledValue,
   formatDelta,
   expandMultiPort,
+  portElementLabels,
 } from "@/utils/labels";
 import { formatTraceValue } from "@/utils/traceValues";
 import { echoesSubmitted } from "@/utils/runEcho";
@@ -29,6 +51,9 @@ import { PnlCallLine } from "./PnlCallLine";
 import { Button } from "@/components/common/Button";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
+import { roleColorFor, roleNameFor } from "@/constants/pnlTypes";
+import { classifyStepRow, type StepStatus } from "@/utils/stepHighlight";
+import { useGraphSettings } from "@/stores/graphSettingsStore";
 
 interface InputPortInfo {
   name: string;
@@ -74,12 +99,31 @@ function toOutputVectors(output: unknown): number[][] {
   return [output as number[]];
 }
 
-// A cell is valid iff it parses to a finite number. Empty / NaN are flagged
-// at edit time rather than silently coerced to 0 (the old parseFloat||0 trap).
-function isValidCell(s: string): boolean {
-  const t = s.trim();
-  if (t === "") return false;
-  return Number.isFinite(Number(t));
+/**
+ * The shapes of the input ports a node's trial input is written for: one
+ * array per port (#330). A node with several input ports (#332) gets one
+ * field per port, and a trial sends one array per port.
+ */
+function inputPortShapes(node: InputNodeInfo): number[][] {
+  if (node.inputPorts.length > 1) return node.inputPorts.map((p) => p.shape || []);
+  return [node.shape];
+}
+
+/** Each trial's one-hot default input, one text per port. */
+function defaultTexts(nodes: InputNodeInfo[], numTrials: number): Record<string, string[][]> {
+  const out: Record<string, string[][]> = {};
+  for (const node of nodes) {
+    out[node.varName] = Array.from({ length: numTrials }, (_, t) =>
+      inputPortShapes(node).map((sh) => defaultPortText(sh, t)),
+    );
+  }
+  return out;
+}
+
+/** A trial of zeros for a node, one text per port. */
+function zeroTexts(node: InputNodeInfo | undefined): string[] {
+  if (!node) return ["[0]"];
+  return inputPortShapes(node).map((sh) => formatTensor(zeros(portShape(sh))));
 }
 
 interface TrialResult {
@@ -93,15 +137,22 @@ interface RunResults {
   outputLabels?: string[];
   logs: Record<string, { trials: number[]; values: number[][][] }>;
   numTrials: number;
+  // #337: the version of the model this run ran (see runResultsStore).
+  sourceHash?: string;
+  compositionName?: string;
+  // #334: seconds each trial took, aligned with `results`; absent on older
+  // saved runs and empty when a compiled mode skips the per-trial hooks.
+  trial_seconds?: number[];
 }
 
 // Snapshot of the inputs that actually produced a run's results, taken at
 // submit time so later textarea edits don't retroactively change the per-trial
-// cards (#463). `trials[t]` is the 1-D vector submitted for trial t.
+// cards (#463). `trials[t]` is the value submitted for trial t: `[0, 1]`, or
+// one array per port for a node with several (#330).
 interface SubmittedInput {
   name: string;
   varName: string;
-  trials: number[][];
+  trials: Tensor[];
 }
 
 export function RunPanel() {
@@ -130,11 +181,14 @@ export function RunPanel() {
   const setInputGrouping = useUIStore((s) => s.setInputGrouping);
   const [inputNodes, setInputNodes] = useState<InputNodeInfo[]>([]);
   const [numTrials, setNumTrials] = useState(5);
-  // Structured input cells: varName -> trials[] -> elements[] of raw strings.
-  // Strings (not numbers) so partial / invalid edits survive without being
-  // coerced to 0, and per-cell validation can flag them (#461). All nodes
-  // share the trial count (numTrials), matching PsyNeuLink's single input dict.
+  // Trial inputs as text (#330): varName -> trials[] -> one text per input
+  // port, in bracket notation (`[0, 1]`). Text, not numbers, so partial or
+  // invalid edits survive and validation can flag them (#461); the
+  // per-element grid (a setting) edits the same text a cell at a time. All
+  // nodes share the trial count (numTrials), matching PsyNeuLink's single
+  // input dict.
   const [inputCells, setInputCells] = useState<Record<string, string[][]>>({});
+  const inputCellGrid = useUIStore((s) => s.inputCellGrid);
   // Undo stack for trial deletion (#528): each ✕ pushes the removed trial's
   // index + per-node values so a mis-click can be reversed. Cleared whenever
   // the grid is rebuilt wholesale (model change, CSV paste).
@@ -142,11 +196,16 @@ export function RunPanel() {
     Array<{ trial: number; values: Record<string, string[]> }>
   >([]);
   const [results, setResults] = useState<RunResults | null>(null);
+  // #337: the results ran an earlier version of the open model.
+  const resultsStale = useRunResults((s) => s.stale);
+  useEffect(() => {
+    watchRunStaleness();
+  }, []);
   const [submitted, setSubmitted] = useState<SubmittedInput[] | null>(null);
   const [running, setRunning] = useState(false);
   // #764: execution backend for the forward run. Mirrors the Learn panel's
   // selector, but gates on `available` only — every available backend can
-  // execute a forward graph; `learnable` is a training-only constraint.
+  // execute a forward pass; `learnable` is a training-only constraint.
   const [installModes, setInstallModes] = useState<ExecutionModeInfo[]>([]);
   const [executionMode, setExecutionMode] = useState("Python");
   const [error, setError] = useState<string | null>(null);
@@ -211,6 +270,21 @@ export function RunPanel() {
   }, [running]);
   const runElapsedS =
     running && runStartedAt ? Math.max(0, (runTick - runStartedAt) / 1000) : 0;
+  // #357: the sticky Run row's height, which grows when its controls wrap,
+  // kept as the panel's scroll padding so nothing scrolls in under it.
+  const [stickyRowHeight, setStickyRowHeight] = useState(0);
+  const stickyRowObserver = useRef<ResizeObserver | null>(null);
+  const stickyRowRef = useCallback((el: HTMLDivElement | null) => {
+    stickyRowObserver.current?.disconnect();
+    stickyRowObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setStickyRowHeight(el.getBoundingClientRect().height));
+    ro.observe(el);
+    stickyRowObserver.current = ro;
+  }, []);
+  // #357: how far the run in flight has got — trials finished of the total and
+  // how long the last one took — polled from the backend while it runs.
+  const [runProgress, setRunProgress] = useState<RunProgress | null>(null);
   // #894: the last completed run's timing, for the "· ran in X.Xs" record.
   const lastRunTiming = useRunTimingStore((s) => s.last);
 
@@ -297,13 +371,7 @@ export function RunPanel() {
     }
 
     setInputNodes(inputs);
-    const defaults: Record<string, string[][]> = {};
-    for (const node of inputs) {
-      const size = node.shape[0] || 1;
-      defaults[node.varName] = Array.from({ length: numTrials }, (_, t) =>
-        Array.from({ length: size }, (_, i) => (i === t % size ? "1" : "0")),
-      );
-    }
+    const defaults = defaultTexts(inputs, numTrials);
     // #1216: a model that declares its own run inputs opens with the first of
     // them, rather than the synthesized 1-per-trial defaults, unless that set is
     // a whole experiment (then it's in the picker, not preloaded).
@@ -320,9 +388,11 @@ export function RunPanel() {
       ? sets.find((s) => s.name === inputSetNameRef.current)
       : undefined;
     const declared = kept ?? preloadable(sets);
-    const fromSet = declared ? cellsFromSet(declared.inputs, inputs) : null;
+    const fromSet = declared
+      ? textsFromSet(declared.inputs, inputs, (n) => inputPortShapes(n as InputNodeInfo).length)
+      : null;
     if (declared && fromSet) {
-      setInputCells(fromSet.cells);
+      setInputCells(fromSet.texts);
       setNumTrials(fromSet.trials);
       setInputSetName(declared.name);
     } else {
@@ -341,20 +411,15 @@ export function RunPanel() {
   const applyInputSet = useCallback(
     (name: string) => {
       const chosen = runSets.find((s) => s.name === name);
-      const fromSet = chosen ? cellsFromSet(chosen.inputs, inputNodes) : null;
+      const fromSet = chosen
+        ? textsFromSet(chosen.inputs, inputNodes, (n) => inputPortShapes(n as InputNodeInfo).length)
+        : null;
       if (fromSet) {
-        setInputCells(fromSet.cells);
+        setInputCells(fromSet.texts);
         setNumTrials(fromSet.trials);
         setInputSetName(name);
       } else {
-        const defaults: Record<string, string[][]> = {};
-        for (const node of inputNodes) {
-          const size = node.shape[0] || 1;
-          defaults[node.varName] = Array.from({ length: numTrials }, (_, t) =>
-            Array.from({ length: size }, (_, i) => (i === t % size ? "1" : "0")),
-          );
-        }
-        setInputCells(defaults);
+        setInputCells(defaultTexts(inputNodes, numTrials));
         setInputSetName("");
       }
       setRemovedTrials([]);
@@ -366,7 +431,7 @@ export function RunPanel() {
   // out from handleRun so a saved run record can be re-submitted with its own
   // frozen inputs (one-click re-run, #468) without going through the live form.
   const executeRun = useCallback(
-    async (inputs: Record<string, number[][]>) => {
+    async (inputs: Record<string, Tensor[]>) => {
       if (!filePath || !compositionName) return;
       const { setStatus, clearStatus } = useStatusStore.getState();
       setRunning(true);
@@ -376,6 +441,13 @@ export function RunPanel() {
       setResults(null);
       setSubmitted(null);
       setStatus("Running model (this may take a few seconds)…");
+      // #337: tag the run with the source it runs, hashed once, here.
+      const sourceHash = cachedSourceHash(useModelStore.getState().source);
+
+      // #357: name the run so its progress can be asked for while it goes.
+      const progressId = newRunId();
+      setRunProgress(null);
+      const stopPolling = pollRunProgress(progressId, setRunProgress);
 
       const t0 = performance.now();
       // For the activity log (#1287): started now, finished in `finally` with
@@ -392,6 +464,7 @@ export function RunPanel() {
             composition_name: compositionName,
             inputs,
             execution_mode: executionMode,
+            progress_id: progressId,
           }),
         });
 
@@ -419,6 +492,9 @@ export function RunPanel() {
         }
 
         const data = await resp.json();
+        data.sourceHash = sourceHash;
+        data.compositionName = compositionName;
+        data.chosenComposition = useModelStore.getState().activeComposition;
         outcome = "ok";
         setResults(data);
         setModelWarnings(data.model_warnings ?? null);
@@ -435,6 +511,8 @@ export function RunPanel() {
         // Trajectory card (#465) and any future cross-panel views can read them
         // without prop-drilling through the panel tree.
         useRunResults.getState().setResults(data);
+        // An edit made while the run was in flight already makes it stale.
+        recheckRunStaleness();
         // Freeze the inputs that produced this run so later textarea edits don't
         // retroactively rewrite the per-trial cards (#463).
         const frozen = inputNodes.map((n) => ({
@@ -492,6 +570,7 @@ export function RunPanel() {
           runMs, // #894: preserve this run's duration in its record
           serverRunMs,
           pnlVersion: useModelStore.getState().diagnostics?.pnlVersion,
+          sourceHash,
           executionTrace: data.executionTrace || [],
           debuggerSnapshots: data.debuggerSnapshots || [],
         };
@@ -506,6 +585,8 @@ export function RunPanel() {
           durationMs: Math.round(performance.now() - t0),
           ...(reason ? { reason: String(reason).slice(0, 300) } : {}),
         });
+        stopPolling();
+        setRunProgress(null);
         setRunning(false);
         clearStatus();
       }
@@ -513,37 +594,55 @@ export function RunPanel() {
     [filePath, compositionName, inputNodes, modelLabels, executionMode],
   );
 
-  const handleRun = useCallback(() => {
-    // Read the structured cells into numeric trial vectors. Cells are validated
-    // at edit time and Run is disabled while any is invalid, so every cell
-    // parses to a finite number here.
-    const inputs: Record<string, number[][]> = {};
+  // Every trial's text checked against its port's shape (#330): what Run
+  // sends, and what the editors highlight. varName -> trial -> port.
+  const parsedInputs = useMemo(() => {
+    const out: Record<string, ParseResult[][]> = {};
     for (const node of inputNodes) {
-      const cells = inputCells[node.varName] || [];
-      inputs[node.varName] = cells.map((trial) => trial.map((c) => Number(c.trim())));
+      const shapes = inputPortShapes(node);
+      out[node.varName] = (inputCells[node.varName] || []).map((trial) =>
+        shapes.map((sh, p) => parsePortInput(trial[p] ?? "", sh)),
+      );
+    }
+    return out;
+  }, [inputNodes, inputCells]);
+
+  const handleRun = useCallback(() => {
+    // Run is disabled while any input is invalid, so every trial parses here.
+    const inputs: Record<string, Tensor[]> = {};
+    for (const node of inputNodes) {
+      inputs[node.varName] = (parsedInputs[node.varName] || []).map((ports) =>
+        trialValue(ports.map((r) => (r.ok ? r.value : 0))),
+      );
     }
     void executeRun(inputs);
-  }, [inputNodes, inputCells, executeRun]);
+  }, [inputNodes, parsedInputs, executeRun]);
 
   // Load a record's frozen inputs back into the live form (so the editor
   // reflects them) without running. Shared by re-run and file import (#468).
+  // Each saved trial is written back as bracket text, one per port (#330);
+  // records saved before #330 hold the same 1-D vectors, so they load as is.
   const loadRecordIntoForm = useCallback((record: RunRecord) => {
     const cells: Record<string, string[][]> = {};
     for (const inp of record.inputs) {
-      cells[inp.varName] = inp.trials.map((row) => row.map((v) => String(v)));
+      const node = inputNodes.find((n) => n.varName === inp.varName);
+      const nPorts = node ? inputPortShapes(node).length : 1;
+      cells[inp.varName] = inp.trials.map((value) =>
+        portValues(value, nPorts).map((v) => formatTensor(v)),
+      );
     }
     setInputCells(cells);
     setNumTrials(record.numTrials || record.inputs[0]?.trials.length || 1);
-  }, []);
+  }, [inputNodes]);
 
   // Re-run a saved record: reflect its inputs in the form and submit them
   // as-is, so the result is reproduced from the frozen inputs (#468).
   const rerunRecord = useCallback(
     (record: RunRecord) => {
       loadRecordIntoForm(record);
-      const inputs: Record<string, number[][]> = {};
+      const inputs: Record<string, Tensor[]> = {};
       for (const inp of record.inputs) {
-        inputs[inp.varName] = inp.trials.map((row) => row.slice());
+        inputs[inp.varName] = inp.trials.slice();
       }
       void executeRun(inputs);
     },
@@ -567,13 +666,15 @@ export function RunPanel() {
     [loadRecordIntoForm],
   );
 
+  // One port's text for one trial: the bracket field, or the grid's cells
+  // joined back into it.
   const setCell = useCallback(
-    (varName: string, trial: number, elem: number, value: string) => {
+    (varName: string, trial: number, port: number, value: string) => {
       setInputCells((prev) => {
         const node = prev[varName];
         if (!node) return prev;
         const next = node.map((row) => row.slice());
-        next[trial][elem] = value;
+        next[trial][port] = value;
         return { ...prev, [varName]: next };
       });
     },
@@ -586,13 +687,13 @@ export function RunPanel() {
     setInputCells((prev) => {
       const next: Record<string, string[][]> = {};
       for (const [varName, rows] of Object.entries(prev)) {
-        const width = rows[0]?.length || 1;
-        next[varName] = [...rows.map((r) => r.slice()), Array(width).fill("0")];
+        const node = inputNodes.find((n) => n.varName === varName);
+        next[varName] = [...rows.map((r) => r.slice()), zeroTexts(node)];
       }
       return next;
     });
     setNumTrials((n) => n + 1);
-  }, []);
+  }, [inputNodes]);
 
   const removeTrial = useCallback(
     (trial: number) => {
@@ -624,8 +725,8 @@ export function RunPanel() {
     setInputCells((prev) => {
       const next: Record<string, string[][]> = {};
       for (const [varName, rows] of Object.entries(prev)) {
-        const width = rows[0]?.length || last.values[varName]?.length || 1;
-        const restored = (last.values[varName] ?? Array(width).fill("0")).slice();
+        const node = inputNodes.find((n) => n.varName === varName);
+        const restored = (last.values[varName] ?? zeroTexts(node)).slice();
         const at = Math.min(last.trial, rows.length);
         next[varName] = [
           ...rows.slice(0, at).map((r) => r.slice()),
@@ -637,24 +738,20 @@ export function RunPanel() {
     });
     setNumTrials(restoredLength);
     setRemovedTrials((stack) => stack.slice(0, -1));
-  }, [removedTrials, inputCells]);
+  }, [removedTrials, inputCells, inputNodes]);
 
-  // CSV escape hatch: parse a pasted block (newline = trial, comma = element)
-  // into the structured cells for one node. Rows are padded/truncated to the
-  // node's element width so the grid stays rectangular. The pasted row count
+  // CSV escape hatch: parse a pasted block (newline = trial, comma = element,
+  // or one array per line in bracket notation, #330) into one node's trials.
+  // Comma rows are padded/truncated to the node's element width. The pasted row count
   // becomes the shared trial count, so every other node is padded (zero-filled)
   // or truncated to match — otherwise the input dict would carry mismatched
   // lengths and PsyNeuLink rejects the run.
   const applyCsv = useCallback(
     (varName: string, text: string, width: number) => {
-      const rows = text
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0)
-        .map((line) => {
-          const cells = line.split(",").map((v) => v.trim());
-          return Array.from({ length: width }, (_, i) => cells[i] ?? "0");
-        });
+      const node = inputNodes.find((n) => n.varName === varName);
+      const shapes = node ? inputPortShapes(node) : [[width]];
+      const widths = shapes.length > 1 ? shapes.map((sh) => portShape(sh)[0]) : [width];
+      const rows = pastedPortRows(text, widths);
       if (rows.length === 0) return;
       const trials = rows.length;
       setInputCells((prev) => {
@@ -664,9 +761,9 @@ export function RunPanel() {
             next[k] = rows;
             continue;
           }
-          const w = prevRows[0]?.length || 1;
+          const node = inputNodes.find((n) => n.varName === k);
           next[k] = Array.from({ length: trials }, (_, t) =>
-            prevRows[t] ? prevRows[t].slice() : Array(w).fill("0"),
+            prevRows[t] ? prevRows[t].slice() : zeroTexts(node),
           );
         }
         return next;
@@ -676,16 +773,13 @@ export function RunPanel() {
       // the paste would restore rows that no longer fit.
       setRemovedTrials([]);
     },
-    [],
+    [inputNodes],
   );
 
-  // Any non-numeric / empty cell blocks the run and surfaces inline.
+  // Any input that doesn't fit its port blocks the run and surfaces inline.
   const hasInvalid = useMemo(
-    () =>
-      Object.values(inputCells).some((rows) =>
-        rows.some((row) => row.some((c) => !isValidCell(c))),
-      ),
-    [inputCells],
+    () => Object.values(parsedInputs).some((rows) => rows.some((ports) => ports.some((r) => !r.ok))),
+    [parsedInputs],
   );
 
   if (!filePath) {
@@ -711,12 +805,21 @@ export function RunPanel() {
       }}
     >
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", padding: "12px 0" }}>
-        {/* Input configuration */}
-        <div style={{ minWidth: 250 }}>
+        {/* Input configuration. #357: anything in it scrolled into view — a
+            node's header, a focused trial input — stops below the sticky Run
+            row, not under it. Only this column: the row is sticky inside it,
+            so it never covers the results, and a trial card scrolled into
+            view while stepping should not stop short of it. */}
+        <div
+          className="pnv-run-inputs"
+          style={{ minWidth: 250, ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
+        >
           {/* Header + Run Model button live in a sticky strip at the top of
               the Run panel so the button is always reachable without scrolling
               past a tall list of input textareas. */}
           <div
+            ref={stickyRowRef}
+            data-testid="run-sticky-row"
             style={{
               position: "sticky",
               top: 0,
@@ -775,10 +878,10 @@ export function RunPanel() {
                     style={{ ...RUN_ROW_LABEL }}
                     title={
                       executionModes.find((m) => m.id === executionMode)?.reason ??
-                      "Execution backend used for this run"
+                      "Execution mode used for this run"
                     }
                   >
-                    Backend
+                    Execution mode
                     <select
                       value={executionMode}
                       onChange={(e) => setExecutionMode(e.target.value)}
@@ -812,17 +915,38 @@ export function RunPanel() {
                   kind="primary" size="compact"
                   onClick={handleRun}
                   disabled={running || hasInvalid}
-                  title={hasInvalid ? "Fix the highlighted input cells first" : undefined}
+                  title={hasInvalid ? "Fix the highlighted inputs first" : undefined}
                   style={{ whiteSpace: "nowrap" }}
                 >
                   {running
                     ? `Running… ${runElapsedS.toFixed(1)}s`
                     : "Run Model"}
                 </Button>
+                {/* #357: live trial progress beside the running counter. */}
+                {running && runProgress && runProgress.trial > 0 && (
+                  <span
+                    data-testid="run-trial-progress"
+                    title={`Trial ${runProgress.trial} of ${runProgress.total} finished${
+                      runProgress.seconds != null ? ` in ${runProgress.seconds.toFixed(2)} s` : ""
+                    }`}
+                    style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap" }}
+                  >
+                    {formatRunProgress(runProgress)}
+                  </span>
+                )}
+                {/* Screen readers hear the trial count as it changes (the
+                    visible text above is not a live region: it comes and
+                    goes, and its seconds change too often to read out). */}
+                <span role="status" data-testid="run-trial-progress-live" className="pnv-sr-only">
+                  {running && runProgress && runProgress.trial > 0
+                    ? `Trial ${runProgress.trial} of ${runProgress.total} finished`
+                    : ""}
+                </span>
               </div>
             </div>
             {error && (
               <div
+                role="alert"
                 style={{
                   padding: 8,
                   background: "var(--pnv-danger-tint)",
@@ -845,7 +969,7 @@ export function RunPanel() {
                     border: "1px solid var(--pnv-warning-border)",
                     borderRadius: 3,
                     background: "var(--pnv-warning-tint)",
-                    color: "var(--pnv-warning)",
+                    color: "var(--pnv-warning-text)",
                     cursor: "pointer",
                   }}
                 >
@@ -861,7 +985,7 @@ export function RunPanel() {
                       border: "1px solid var(--pnv-warning-border)",
                       borderRadius: 4,
                       fontSize: "var(--pnv-fs-11)",
-                      color: "var(--pnv-warning)",
+                      color: "var(--pnv-warning-text)",
                       maxHeight: 220,
                       overflow: "auto",
                       whiteSpace: "pre-wrap",
@@ -885,7 +1009,7 @@ export function RunPanel() {
                       border: "1px solid var(--pnv-warning-border)",
                       borderRadius: 3,
                       fontSize: "var(--pnv-fs-11)",
-                      color: "var(--pnv-warning)",
+                      color: "var(--pnv-warning-text)",
                       lineHeight: 1.45,
                     }}
                   >
@@ -917,7 +1041,7 @@ export function RunPanel() {
             )}
             {hasInvalid && !error && (
               <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-danger)", marginTop: 2 }}>
-                Some input cells aren't numbers — fix the highlighted slots to run.
+                Some inputs don't fit their node: fix the highlighted ones to run.
               </div>
             )}
             {removedTrials.length > 0 && (
@@ -958,9 +1082,12 @@ export function RunPanel() {
                 node={node}
                 labels={inputElementLabels(node, modelLabels)}
                 cells={inputCells[node.varName] || []}
+                parsed={parsedInputs[node.varName] || []}
+                cellGrid={inputCellGrid}
                 onCell={setCell}
                 onRemoveTrial={removeTrial}
                 onApplyCsv={applyCsv}
+                stickyTop={stickyRowHeight}
               />
             ))
           ) : (
@@ -970,6 +1097,8 @@ export function RunPanel() {
                 inputNodes.map((n) => [n.varName, inputElementLabels(n, modelLabels)]),
               )}
               cells={inputCells}
+              parsed={parsedInputs}
+              cellGrid={inputCellGrid}
               onCell={setCell}
               onRemoveTrial={removeTrial}
             />
@@ -1016,6 +1145,16 @@ export function RunPanel() {
               )}
             </div>
 
+            {/* #337: the model was edited since this run. The results stay,
+                dimmed, until a re-run (or Undo back to the source that ran). */}
+            {resultsStale && (
+              <StaleResultsNote onRunAgain={handleRun} disabled={running || hasInvalid} />
+            )}
+            <div
+              data-testid="run-results-body"
+              data-stale={resultsStale ? "true" : "false"}
+              style={resultsStale ? STALE_STYLE : undefined}
+            >
             {/* #766: the concrete PsyNeuLink call this run made. */}
             <PnlCallLine
               call={(results as { pnlCall?: string }).pnlCall}
@@ -1047,32 +1186,31 @@ export function RunPanel() {
                 #465 per-node trajectories) land, the line charts remain
                 reachable behind this collapsed section so existing users
                 aren't cut off. */}
-            <details style={{ marginTop: 12 }}>
-              <summary
-                style={{
-                  fontSize: "var(--pnv-fs-12)",
-                  color: "var(--pnv-text-muted)",
-                  cursor: "pointer",
-                  fontWeight: 500,
-                }}
-              >
-                Trial-by-trial line charts
-              </summary>
+            <DisclosureDetails
+              style={{ marginTop: 12 }}
+              summaryStyle={{
+                fontSize: "var(--pnv-fs-12)",
+                color: "var(--pnv-text-muted)",
+                cursor: "pointer",
+                fontWeight: 500,
+              }}
+              summary="Trial-by-trial line charts"
+            >
               <ResultsChart results={results} />
-            </details>
+            </DisclosureDetails>
 
             {/* Live debugger snapshots (Phase 2B of #247). Visible only when
                 the run actually captured any — keeps the UI clean for older
                 PsyNeuLink builds that don't ship the `_debugger` hook. */}
             <DebuggerSnapshotTable />
 
-            {/* Collapsible raw data table */}
-            <details style={{ marginTop: 12 }}>
-              <summary
-                style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", cursor: "pointer" }}
-              >
-                Raw data
-              </summary>
+            {/* Collapsible table of the results (#335: was "Raw data", then "Results") */}
+            <DisclosureDetails
+              style={{ marginTop: 12 }}
+              summaryTestId="run-results-table-toggle"
+              summaryStyle={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", cursor: "pointer" }}
+              summary="Results table"
+            >
               <table
                 style={{
                   fontSize: "var(--pnv-fs-11)",
@@ -1111,7 +1249,7 @@ export function RunPanel() {
                             <span style={{ color: "var(--pnv-text-hint)" }}>
                               {results.outputLabels?.[i] ?? `output[${i}]`}:
                             </span>{" "}
-                            {JSON.stringify(row.map((v) => Math.round(v * 10000) / 10000))}
+                            {formatTensor(row, 4)}
                           </div>
                         ))}
                       </td>
@@ -1119,12 +1257,48 @@ export function RunPanel() {
                   ))}
                 </tbody>
               </table>
-            </details>
+            </DisclosureDetails>
+            </div>
           </div>
         )}
       </div>
 
       <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} />
+    </div>
+  );
+}
+
+/** #337: the results ran an earlier version of the open model, or another composition in it. */
+function StaleResultsNote({ onRunAgain, disabled }: { onRunAgain: () => void; disabled: boolean }) {
+  // Which kind of stale: another composition chosen, or the code edited.
+  const activeComposition = useModelStore((s) => s.activeComposition);
+  const ran = useRunResults((s) => s.results?.chosenComposition);
+  const ranComposition = ran && activeComposition && ran !== activeComposition ? ran : null;
+  return (
+    <div
+      data-testid="stale-results-warning"
+      role="status"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        margin: "4px 0 8px",
+        padding: "6px 8px",
+        border: "1px solid var(--pnv-warning-border)",
+        borderRadius: 4,
+        background: "var(--pnv-warning-tint)",
+        color: "var(--pnv-warning-text-on-tint)",
+        fontSize: "var(--pnv-fs-12)",
+      }}
+    >
+      <span style={{ flex: 1 }}>
+        {ranComposition
+          ? `These results are from the composition ${ranComposition}. Run again to run the one now chosen.`
+          : "These results are from an earlier version of the model. Run again to update them."}
+      </span>
+      <Button kind="small" onClick={onRunAgain} disabled={disabled} data-testid="stale-results-run-again">
+        Run again
+      </Button>
     </div>
   );
 }
@@ -1166,7 +1340,7 @@ function CaptureNote({ capture }: { capture: CaptureInfo }) {
         padding: "6px 9px",
         fontSize: "var(--pnv-fs-11)",
         lineHeight: 1.4,
-        color: "var(--pnv-warning)",
+        color: "var(--pnv-warning-text)",
         background: "var(--pnv-warning-tint)",
         border: "1px solid var(--pnv-warning-border)",
         borderRadius: 4,
@@ -1216,7 +1390,7 @@ function SteppingSupportNote({ level, reason }: { level: string; reason: string 
         padding: "6px 9px",
         fontSize: "var(--pnv-fs-11)",
         lineHeight: 1.4,
-        color: degraded ? "var(--pnv-warning)" : "var(--pnv-primary-text-on-tint)",
+        color: degraded ? "var(--pnv-warning-text)" : "var(--pnv-primary-text-on-tint)",
         background: degraded ? "var(--pnv-warning-tint)" : "var(--pnv-primary-tint)",
         border: `1px solid ${degraded ? "var(--pnv-warning-border)" : "var(--pnv-primary-tint-border)"}`,
         borderRadius: 4,
@@ -1236,7 +1410,7 @@ function HookSupportNote() {
         padding: "6px 9px",
         fontSize: "var(--pnv-fs-11)",
         lineHeight: 1.4,
-        color: "var(--pnv-warning)",
+        color: "var(--pnv-warning-text)",
         background: "var(--pnv-warning-tint)",
         border: "1px solid var(--pnv-warning-border)",
         borderRadius: 4,
@@ -1318,6 +1492,57 @@ function parseRunFile(text: string): RunRecord {
 // Recent-runs history (#468). Each completed run is pinned here with its frozen
 // inputs; rows re-run (reproduce from those inputs), export a JSON sidecar, or
 // drop off. An Import affordance loads a shared run file's inputs into the form.
+/**
+ * The open model's source hash, recomputed only after edits pause (#357), and
+ * not at all while there are no saved runs to compare with: typing must not
+ * pay for it (the #337 rule).
+ */
+function useOpenSourceHash(enabled: boolean): string | null {
+  const source = useModelStore((s) => s.source);
+  const [hash, setHash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setTimeout(() => setHash(cachedSourceHash(source)), CHECK_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [enabled, source]);
+  return enabled ? hash : null;
+}
+
+/** One saved run's line saying whether it ran the model as it is now (#357). */
+function RecordVersionNote({
+  record,
+  openPath,
+  openSourceHash,
+}: {
+  record: RunRecord;
+  openPath: string | null;
+  openSourceHash: string | null;
+}) {
+  const v = recordVersion(record, openPath, openSourceHash);
+  if (!v) return null;
+  const text =
+    v === "matches" ? "Matches the open file"
+      : v === "earlier" ? "From an earlier version"
+        : "From another file";
+  const title =
+    v === "matches" ? "This run ran the model exactly as it is open now"
+      : v === "earlier" ? "The model has been edited since this run; re-running uses the current version"
+        : `This run ran ${record.modelPath}`;
+  return (
+    <div
+      data-testid="run-record-version"
+      data-version={v}
+      title={title}
+      style={{
+        fontSize: "var(--pnv-fs-10)",
+        color: v === "matches" ? "var(--pnv-text-faint)" : "var(--pnv-warning-text)",
+      }}
+    >
+      {text}
+    </div>
+  );
+}
+
 function RecentRunsList({
   onRerun,
   onImport,
@@ -1330,6 +1555,8 @@ function RecentRunsList({
   const records = useRunRecords((s) => s.records);
   const removeRecord = useRunRecords((s) => s.removeRecord);
   const clearRecords = useRunRecords((s) => s.clear);
+  const openSourceHash = useOpenSourceHash(records.length > 0);
+  const openPath = useModelStore((s) => s.filePath);
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -1429,6 +1656,11 @@ function RecentRunsList({
                   >
                     {when.toLocaleTimeString()} · {inputSummary}
                   </div>
+                  <RecordVersionNote
+                    record={r}
+                    openPath={openPath}
+                    openSourceHash={openSourceHash}
+                  />
                 </div>
                 <Button
                   kind="small" size="tall"
@@ -1503,35 +1735,63 @@ function RecentRunsList({
   );
 }
 
-// Element-labeled, per-trial input editor for one input node (#461). Replaces
-// the free-form CSV textarea: each trial is a row of numeric cells headed by
-// the element name (red_ink / green_ink), with edit-time validation and a
-// CSV-paste escape hatch. Add-trial lives in the parent (shared trial count).
+// Per-trial input editor for one input node (#461, #330): each trial is a
+// row holding the trial's input in bracket notation, `[0, 1]`, one field per
+// input port, validated against the port's shape. With the per-element grid
+// setting on, each element has its own labelled box instead, as before #330.
+// Paste CSV fills every trial at once. Add-trial lives in the parent (shared
+// trial count).
 function InputNodeEditor({
   node,
   labels,
   cells,
+  parsed,
+  cellGrid,
   onCell,
   onRemoveTrial,
   onApplyCsv,
+  stickyTop,
 }: {
   node: InputNodeInfo;
   labels: string[];
   cells: string[][];
-  onCell: (varName: string, trial: number, elem: number, value: string) => void;
+  parsed: ParseResult[][];
+  cellGrid: boolean;
+  onCell: (varName: string, trial: number, port: number, value: string) => void;
   onRemoveTrial: (trial: number) => void;
   onApplyCsv: (varName: string, text: string, width: number) => void;
+  /** The sticky Run row's height: the header pins just below it (#363). */
+  stickyTop: number;
 }) {
   const [csvText, setCsvText] = useState("");
   const width = labels.length;
   return (
     <div style={{ marginBottom: 12 }} data-testid={`run-input-${node.name}`}>
+      {/* #363: the header sticks just below the sticky Run row while this
+          node's trials scroll past; it stays inside this node's box, so the
+          next node's header pushes it up. A solid background keeps rows from
+          showing through, and padding (not margin) below it keeps the
+          layout the same while covering the gap under the text. */}
       <label
-        style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-secondary)", display: "block", marginBottom: 3 }}
+        data-testid={`run-input-header-${node.name}`}
+        style={{
+          fontSize: "var(--pnv-fs-12)",
+          color: "var(--pnv-text-secondary)",
+          display: "block",
+          paddingBottom: 3,
+          position: "sticky",
+          top: stickyTop,
+          background: "var(--pnv-surface)",
+          zIndex: 1,
+        }}
       >
         {node.name}{" "}
         <span style={{ color: "var(--pnv-text-faint)" }}>
-          [{width} element{width === 1 ? "" : "s"}]
+          {node.inputPorts.length > 1
+            ? `[${node.inputPorts.length} ports: ${node.inputPorts
+                .map((p) => `${p.name} ${portShape(p.shape).join("×")}`)
+                .join(", ")}]`
+            : `[${width} element${width === 1 ? "" : "s"}${elementNames(labels, cellGrid)}]`}
         </span>
       </label>
       {cells.map((row, t) => (
@@ -1542,36 +1802,42 @@ function InputNodeEditor({
           <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", minWidth: 42 }}>
             Trial {t + 1}
           </span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: 1 }}>
-            {row.map((val, e) => (
-              <InputCell
-                key={e}
-                label={labels[e] ?? `[${e}]`}
-                value={val}
-                onChange={(v) => onCell(node.varName, t, e, v)}
-              />
-            ))}
-          </div>
+          <TrialPorts
+            node={node}
+            trial={t}
+            labels={labels}
+            texts={row}
+            parsed={parsed[t] || []}
+            cellGrid={cellGrid}
+            onCell={onCell}
+          />
           <Button
             kind="small" size="icon"
             className="pnv-remove-x"
             onClick={() => onRemoveTrial(t)}
             disabled={cells.length <= 1}
             title="Remove this trial"
+            aria-label={`Remove trial ${t + 1}`}
           >
             ✕
           </Button>
         </div>
       ))}
-      <details style={{ marginTop: 2 }}>
-        <summary style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-hint)", cursor: "pointer" }}>
-          Paste CSV
-        </summary>
+      <DisclosureDetails
+        style={{ marginTop: 2 }}
+        summaryStyle={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-hint)", cursor: "pointer" }}
+        summary="Paste CSV"
+      >
         <textarea
           value={csvText}
           onChange={(e) => setCsvText(e.target.value)}
           rows={3}
-          placeholder={"1, 0\n0, 1"}
+          placeholder={node.inputPorts.length > 1 ? "1, 0, 1\n[[0, 1], [0]]" : "1, 0\n[0, 1]"}
+          title={
+            node.inputPorts.length > 1
+              ? "One trial per line: the trial's whole input in bracket notation, one array per port, or comma-separated numbers dealt out across the ports in order"
+              : "One trial per line: comma-separated numbers, or an array in bracket notation"
+          }
           style={{
             width: "100%",
             fontFamily: "var(--pnv-font-mono)",
@@ -1594,23 +1860,181 @@ function InputNodeEditor({
         >
           Apply to cells
         </Button>
-      </details>
+      </DisclosureDetails>
     </div>
   );
 }
 
-// One labeled numeric cell, shared by the by-node and by-trial layouts so
-// validation/edit behaviour can't drift between the two groupings (#570).
+/**
+ * ": red_ink, green_ink" after a node's element count, when the model names
+ * its elements: in bracket notation the names aren't on the boxes, so the
+ * header says which position is which. Positional names ([0], [1]) add
+ * nothing and are left out, as is the grid, which labels every box.
+ */
+function elementNames(labels: string[], cellGrid: boolean): string {
+  if (cellGrid || labels.length === 0 || labels.every((l, i) => l === `[${i}]`)) return "";
+  return `: ${labels.join(", ")}`;
+}
+
+/** `[_, _]`: the shape a port expects, as a placeholder (#330, #332). */
+function shapePlaceholder(shape: number[]): string {
+  const sh = portShape(shape);
+  const build = (dims: number[]): string =>
+    dims.length === 0 ? "_" : `[${Array.from({ length: dims[0] }, () => build(dims.slice(1))).join(", ")}]`;
+  return build(sh);
+}
+
+// One trial's input for one node: a bracket field per input port, or, with
+// the per-element grid setting on, a labelled box per element. Shared by the
+// by-node and by-trial layouts so editing and validation can't drift
+// between them (#570).
+function TrialPorts({
+  node,
+  trial,
+  labels,
+  texts,
+  parsed,
+  cellGrid,
+  onCell,
+}: {
+  node: InputNodeInfo;
+  trial: number;
+  labels: string[];
+  texts: string[];
+  parsed: ParseResult[];
+  cellGrid: boolean;
+  onCell: (varName: string, trial: number, port: number, value: string) => void;
+}) {
+  const shapes = inputPortShapes(node);
+  // Several input ports (#332): one labelled field per port, stacked, and
+  // under them the node's whole input as Composition.run takes it.
+  const multi = shapes.length > 1;
+  const portName = (p: number) => node.inputPorts[p]?.name ?? `port ${p}`;
+  // The grid labels a multi-port node's boxes by element name, per port (#358).
+  const modelLabels = useModelStore((s) => s.modelLabels);
+  const portLabels = multi ? portElementLabels(modelLabels, node.name, node.inputPorts, "input") : null;
+  const fields = shapes.map((shape, p) => {
+        const text = texts[p] ?? "";
+        const check = parsed[p];
+        const error = check && !check.ok ? check.error : null;
+        const id = multi ? `${node.name}-${trial + 1}-${portName(p)}` : `${node.name}-${trial + 1}`;
+        const what = multi ? `${node.name} ${portName(p)}` : node.name;
+        // The error message's element id: no spaces, so aria-describedby reads it as one id.
+        const errorId = `run-trial-input-error-${id}`.replace(/\s+/g, "_");
+        // The grid edits one element per box, so it serves a 1-D port; a
+        // deeper one keeps its bracket field even with the setting on.
+        if (cellGrid && portShape(shape).length === 1) {
+          const width = portShape(shape)[0];
+          const elems = splitElements(text);
+          const shown = Array.from({ length: Math.max(width, elems.length) }, (_, i) => elems[i] ?? "");
+          return (
+            <div key={p} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {shown.map((val, e) => (
+                <InputCell
+                  key={e}
+                  label={(multi ? portLabels?.[p]?.[e] : labels[e]) ?? `[${e}]`}
+                  value={val}
+                  extra={e >= width}
+                  onChange={(v) => {
+                    const next = shown.slice();
+                    next[e] = v;
+                    onCell(node.varName, trial, p, joinElements(next));
+                  }}
+                />
+              ))}
+            </div>
+          );
+        }
+        const placeholder = shapePlaceholder(shape);
+        return (
+          <span key={p} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            <input
+              value={text}
+              data-testid={`run-trial-input-${id}`}
+              aria-label={`${what}, trial ${trial + 1}`}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+              placeholder={placeholder}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(ev) => onCell(node.varName, trial, p, ev.target.value)}
+              title={error ?? `${what}, trial ${trial + 1}: ${placeholder.replace(/_/g, "number")}`}
+              style={{
+                // Sized to its text in the monospace font, so a short vector
+                // stays compact and a long one isn't cut off.
+                width: `${Math.max(text.length, placeholder.length, 6) + 2}ch`,
+                maxWidth: "100%",
+                fontFamily: "var(--pnv-font-mono)",
+                fontSize: "var(--pnv-fs-11)",
+                padding: "2px 4px",
+                border: `1px solid ${error ? "var(--pnv-danger)" : "var(--pnv-border-light)"}`,
+                background: error ? "var(--pnv-danger-tint)" : "var(--pnv-surface)",
+                borderRadius: 3,
+              }}
+            />
+            {error && (
+              <span
+                data-testid={`run-trial-input-error-${id}`}
+                id={errorId}
+                style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-danger)", whiteSpace: "nowrap" }}
+              >
+                {error}
+              </span>
+            )}
+          </span>
+        );
+  });
+  if (!multi) {
+    return (
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, flex: 1, minWidth: 0 }}>
+        {fields}
+      </div>
+    );
+  }
+  const nameWidth = `${Math.max(...shapes.map((_, p) => portName(p).length)) + 1}ch`;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 3, flex: 1, minWidth: 0 }}>
+      {fields.map((field, p) => (
+        <div key={p} style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+          <span
+            style={{
+              fontFamily: "var(--pnv-font-mono)",
+              fontSize: "var(--pnv-fs-10)",
+              color: "var(--pnv-text-muted)",
+              minWidth: nameWidth,
+            }}
+          >
+            {portName(p)}
+          </span>
+          {field}
+        </div>
+      ))}
+      <span
+        data-testid={`run-trial-whole-${node.name}-${trial + 1}`}
+        title="The node's whole input for this trial, one array per port, as Composition.run takes it"
+        style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)" }}
+      >
+        = {wholeTrialText(texts, parsed)}
+      </span>
+    </div>
+  );
+}
+
+// One labeled numeric cell of the per-element grid (Settings ▸ General ▸
+// Run inputs). `extra` marks a box beyond the port's length: there to be
+// cleared, flagged like any other wrong entry.
 function InputCell({
   label,
   value,
+  extra,
   onChange,
 }: {
   label: string;
   value: string;
+  extra?: boolean;
   onChange: (value: string) => void;
 }) {
-  const invalid = !isValidCell(value);
+  const invalid = extra || !isNumberCell(value);
   return (
     <label
       style={{ display: "flex", alignItems: "center", gap: 3, fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)" }}
@@ -1619,8 +2043,9 @@ function InputCell({
       <input
         value={value}
         inputMode="decimal"
+        aria-invalid={invalid ? true : undefined}
         onChange={(ev) => onChange(ev.target.value)}
-        title={invalid ? "Not a number" : undefined}
+        title={extra ? "More elements than the node takes" : invalid ? "Not a number" : undefined}
         style={{
           width: 48,
           fontFamily: "var(--pnv-font-mono)",
@@ -1635,7 +2060,6 @@ function InputCell({
   );
 }
 
-// Segmented control to pick which dimension is outermost in the input grid (#570).
 /**
  * The Run row's labelled selects (Backend, From), #109: the label beside its
  * select, both as tall as Reset and Run Model (the row's compact buttons),
@@ -1659,6 +2083,8 @@ const RUN_ROW_SELECT: CSSProperties = {
   color: "var(--pnv-text-body)",
 };
 
+// Segmented control choosing how the inputs are arranged (#570): by trial,
+// the default (#331), or by node. A view switch only: what runs is the same.
 function GroupingToggle({
   value,
   onChange,
@@ -1667,13 +2093,19 @@ function GroupingToggle({
   onChange: (grouping: InputGrouping) => void;
 }) {
   const options: Array<{ key: InputGrouping; label: string }> = [
-    { key: "byNode", label: "Node" },
-    { key: "byTrial", label: "Trial" },
+    { key: "byTrial", label: "By trial" },
+    { key: "byNode", label: "By node" },
   ];
   return (
     <div
-      title="Group input cells by node (each node's trials together) or by trial (each trial's nodes together)"
+      title={
+        "By trial: each trial's inputs together, one line per input node. " +
+        "By node: each node's inputs across all trials, as in PsyNeuLink's inputs dictionary. " +
+        "Only the view changes; the run is the same."
+      }
       data-testid="run-grouping"
+      role="group"
+      aria-label="Arrange inputs"
       style={{
         display: "inline-flex",
         // #109: as tall as Reset and Run Model beside it; the segments
@@ -1685,11 +2117,12 @@ function GroupingToggle({
         overflow: "hidden",
       }}
     >
-      <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", padding: "2px 6px", display: "flex", alignItems: "center" }}>Group by</span>
+      <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", padding: "2px 6px", display: "flex", alignItems: "center" }}>Arrange inputs:</span>
       {options.map((o) => (
         <button
           key={o.key}
           onClick={() => onChange(o.key)}
+          aria-pressed={value === o.key}
           style={{
             fontSize: "var(--pnv-fs-11)",
             padding: "2px 8px",
@@ -1708,20 +2141,24 @@ function GroupingToggle({
 }
 
 // By-trial layout: outer group is the trial, inner rows are the nodes (#570).
-// Reads the same `cells[varName][trial][elem]` grid as the by-node editor —
+// Reads the same `cells[varName][trial][port]` texts as the by-node editor —
 // purely a render inversion, no separate data path. Trial count is the max
 // across nodes (add/remove keep them aligned, but max is defensive).
 function TrialGroupedEditor({
   nodes,
   labelsByVar,
   cells,
+  parsed,
+  cellGrid,
   onCell,
   onRemoveTrial,
 }: {
   nodes: InputNodeInfo[];
   labelsByVar: Record<string, string[]>;
   cells: Record<string, string[][]>;
-  onCell: (varName: string, trial: number, elem: number, value: string) => void;
+  parsed: Record<string, ParseResult[][]>;
+  cellGrid: boolean;
+  onCell: (varName: string, trial: number, port: number, value: string) => void;
   onRemoveTrial: (trial: number) => void;
 }) {
   const trialCount = Math.max(0, ...nodes.map((n) => (cells[n.varName] || []).length));
@@ -1731,6 +2168,7 @@ function TrialGroupedEditor({
       {Array.from({ length: trialCount }, (_, t) => (
         <div
           key={t}
+          data-testid={`run-trial-group-${t + 1}`}
           style={{
             marginBottom: 10,
             border: "1px solid var(--pnv-border-faint)",
@@ -1755,31 +2193,34 @@ function TrialGroupedEditor({
               onClick={() => onRemoveTrial(t)}
               disabled={trialCount <= 1}
               title="Remove this trial"
+              aria-label={`Remove trial ${t + 1}`}
             >
               ✕
             </Button>
           </div>
           {nodes.map((node) => {
-            const row = (cells[node.varName] || [])[t] || [];
             const labels = labelsByVar[node.varName] || [];
+            const names = elementNames(labels, cellGrid);
             return (
               <div
                 key={node.varName}
                 style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}
               >
-                <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", minWidth: 70 }}>
+                <span
+                  style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", minWidth: 70 }}
+                  title={names ? `${node.name}${names}` : undefined}
+                >
                   {node.name}
                 </span>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, flex: 1 }}>
-                  {row.map((val, e) => (
-                    <InputCell
-                      key={e}
-                      label={labels[e] ?? `[${e}]`}
-                      value={val}
-                      onChange={(v) => onCell(node.varName, t, e, v)}
-                    />
-                  ))}
-                </div>
+                <TrialPorts
+                  node={node}
+                  trial={t}
+                  labels={labels}
+                  texts={(cells[node.varName] || [])[t] || []}
+                  parsed={(parsed[node.varName] || [])[t] || []}
+                  cellGrid={cellGrid}
+                  onCell={onCell}
+                />
               </div>
             );
           })}
@@ -1806,9 +2247,18 @@ function TrialOutputs({
   const traceStep = useModelStore((s) => s.traceStep);
   const setTraceStep = useModelStore((s) => s.setTraceStep);
   const traceStepValues = useModelStore((s) => s.traceStepValues);
+  // #365: the trace step's active nodes, the one source of truth the graph
+  // also reads, so the card's highlighted rows match the graph's step ring.
+  const executionTrace = useModelStore((s) => s.executionTrace);
   // #786: trial-to-trial Δ diff is opt-in (off by default).
   const showTrialDeltas = useUIStore((s) => s.showTrialDeltas);
   const toggleTrialDeltas = useUIStore((s) => s.toggleTrialDeltas);
+  // #335: each node's rows carry its role colour, as the graph draws it.
+  const customRoleColors = useGraphSettings((s) => s.customRoleColors);
+  // (Called while rendering the cards, after nodeMeta below is set.)
+  const bandFor = (name: string) => roleColorFor(nodeMeta.get(name)?.roles, customRoleColors);
+  // #365: the band is the role colour, never the step: its tooltip says so.
+  const bandRole = (name: string) => roleNameFor(nodeMeta.get(name)?.roles);
 
   // #524: group the debugger-captured per-step values by trial and node so a
   // card can show how a node's value evolved *within* its trial. Empty on
@@ -1872,9 +2322,21 @@ function TrialOutputs({
   // #497: keep the live card in view as the trace steps across trial
   // boundaries (the column can run taller than the panel on long runs).
   const activeCardRef = useRef<HTMLDivElement | null>(null);
+  // A card that is already wholly in view stays put; otherwise its top comes
+  // to the top of the panel, so the card's header is what shows (#418: with
+  // the panes now resizing in the same frame, "nearest" could leave a card
+  // bottom-aligned a few px under the tab bar instead).
   useEffect(() => {
     if (activeTrialIdx === null) return;
-    activeCardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const card = activeCardRef.current;
+    if (!card) return;
+    const panel = card.closest('[data-testid="run-panel"]');
+    if (panel) {
+      const c = card.getBoundingClientRect();
+      const p = panel.getBoundingClientRect();
+      if (c.top >= p.top && c.bottom <= p.bottom) return;
+    }
+    card.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [activeTrialIdx]);
 
   // Input nodes already get a labeled IN row from the frozen `submitted`
@@ -1971,12 +2433,15 @@ function TrialOutputs({
             fontWeight: 500,
             cursor: "pointer",
             borderRadius: 4,
-            border: showTrialDeltas ? "1px solid var(--pnv-warning-border)" : "1px solid var(--pnv-border-light)",
-            background: showTrialDeltas ? "var(--pnv-warning-tint)" : "var(--pnv-surface)",
-            color: showTrialDeltas ? "var(--pnv-warning)" : "var(--pnv-text-hint)",
+            border: showTrialDeltas ? "1px solid var(--pnv-selection-border)" : "1px solid var(--pnv-border-light)",
+            background: showTrialDeltas ? "var(--pnv-selection-fill)" : "var(--pnv-surface)",
+            // Off: the secondary text, which reads at WCAG AA on white (the
+            // hint grey did not).
+            color: showTrialDeltas ? "var(--pnv-selection-text)" : "var(--pnv-text-secondary)",
           }}
+          aria-pressed={showTrialDeltas}
         >
-          Δ diff {showTrialDeltas ? "on" : "off"}
+          Show Δ
         </button>
       </div>
       {gridNodes.length > 0 && (
@@ -2004,11 +2469,20 @@ function TrialOutputs({
         {results.results.map((r, trialPos) => {
           const active = activeTrialIdx === trialPos;
           const stepTarget = boundaries[trialPos];
+          // #365: within the current trial card only, each node's rows say
+          // where it stands at the step: active (blue), done, or pending (dim).
+          const stepOf = (...names: (string | undefined)[]): StepStatus | undefined =>
+            active && traceStep !== null
+              ? classifyStepRow(executionTrace, traceStep, stepTarget ?? 0, names)
+              : undefined;
           const clickable = stepTarget !== undefined;
           return (
             <div
               key={r.trial}
               ref={active ? activeCardRef : undefined}
+              data-testid={`run-trial-card-${trialPos + 1}`}
+              data-active={active ? "true" : "false"}
+              aria-current={active ? "true" : undefined}
               onClick={clickable ? () => setTraceStep(stepTarget) : undefined}
               title={
                 clickable
@@ -2016,9 +2490,11 @@ function TrialOutputs({
                   : `trial_num=${r.trial}`
               }
               style={{
-                border: `1px solid ${active ? "var(--pnv-trace-border)" : "var(--pnv-border-faint)"}`,
+                // #335: the current trial is the one selection blue, not the
+                // trace green (which read as an input node's green).
+                border: `1px solid ${active ? "var(--pnv-selection-border)" : "var(--pnv-border-faint)"}`,
                 borderRadius: 6,
-                background: active ? "var(--pnv-trace-tint)" : "var(--pnv-surface-muted)",
+                background: active ? "var(--pnv-selection-fill)" : "var(--pnv-surface-muted)",
                 padding: "8px 10px",
                 cursor: clickable ? "pointer" : "default",
                 fontSize: "var(--pnv-fs-11)",
@@ -2034,9 +2510,13 @@ function TrialOutputs({
                   justifyContent: "space-between",
                 }}
               >
-                <span>Trial {r.trial + 1}</span>
+                <span data-testid="run-trial-header">
+                  Trial {r.trial + 1}
+                  {results.trial_seconds?.[trialPos] !== undefined &&
+                    ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
+                </span>
                 {active && (
-                  <span style={{ color: "var(--pnv-trace-value)", fontSize: "var(--pnv-fs-10)" }}>● stepping</span>
+                  <span style={{ color: "var(--pnv-selection-text)", fontSize: "var(--pnv-fs-10)" }}>● stepping</span>
                 )}
               </div>
 
@@ -2052,8 +2532,8 @@ function TrialOutputs({
                       ? resolveInputLabels(modelLabels, s.name, portName, meta?.inputPorts)
                       : null;
                     return (
+                      <NodeBand key={`in-${s.varName}`} color={bandFor(s.name)} role={bandRole(s.name)} node={s.name} step={stepOf(s.name, s.varName, meta?.label, meta?.varName)}>
                       <ValueRow
-                        key={`in-${s.varName}`}
                         kind="in"
                         node={s.name}
                         text={formatLabeledValue(value, labels, { maxLen: 1000 })}
@@ -2068,6 +2548,7 @@ function TrialOutputs({
                           />
                         }
                       />
+                      </NodeBand>
                     );
                   })}
                 </div>
@@ -2101,7 +2582,7 @@ function TrialOutputs({
                     ? expandMultiPort(prevValue, meta?.outputPorts, nodeName, modelLabels)
                     : null;
                   return (
-                    <div key={`out-${nodeName}`} style={{ marginBottom: 2 }}>
+                    <NodeBand key={`out-${nodeName}`} color={bandFor(nodeName)} role={bandRole(nodeName)} node={nodeName} step={stepOf(nodeName, meta?.label, meta?.varName)} style={{ marginBottom: 2 }}>
                       <div style={{ color: "var(--pnv-text-hint)", fontFamily: "var(--pnv-font-mono)" }}>
                         {nodeName.replace(/-\d+$/, "")}
                       </div>
@@ -2116,12 +2597,12 @@ function TrialOutputs({
                         />
                       ))}
                       {detail}
-                    </div>
+                    </NodeBand>
                   );
                 }
                 const labels = resolveOutputLabels(modelLabels, nodeName, undefined, meta?.outputPorts);
                 return (
-                  <div key={`out-${nodeName}`}>
+                  <NodeBand key={`out-${nodeName}`} color={bandFor(nodeName)} role={bandRole(nodeName)} node={nodeName} step={stepOf(nodeName, meta?.label, meta?.varName)}>
                     <ValueRow
                       kind="out"
                       node={nodeName.replace(/-\d+$/, "")}
@@ -2139,7 +2620,7 @@ function TrialOutputs({
                       }
                     />
                     {detail}
-                  </div>
+                  </NodeBand>
                 );
               })}
             </div>
@@ -2226,7 +2707,7 @@ function WithinTrialSteps({
           fontFamily: "var(--pnv-font-mono)",
         }}
       >
-        {open ? "▾" : "▸"} ×{series.length} steps
+        <DisclosureArrow open={open} small />×{series.length} steps
       </button>
       {scalars && <Sparkline values={scalars} />}
       {open && (
@@ -2318,6 +2799,59 @@ function ValueText({ text }: { text: string }) {
 // inputs and outputs read apart at a glance. `delta` (#466), when present,
 // renders a small amber "Δ …" line naming the elements that moved since the
 // previous trial; converged values pass null and show nothing.
+// #335: a node's rows in a Per-trial values card, with a left band in the
+// node's role colour so it can be followed from trial to trial. The band sits
+// in the card's padding (negative margin), so the rows don't move.
+// #365: in the current trial card, `step` says where the node stands at the
+// trace step: "active" rows get the selection-blue highlight the graph's step
+// ring uses, "pending" rows (not reached yet this trial) are in a grey that still
+// reads at AA (.pnv-step-pending, #412), "done"
+// rows read normally. The highlight is a background and an inset ring, so the
+// rows don't move. The band itself stays the role colour, and says so.
+function NodeBand({
+  color,
+  role,
+  node,
+  step,
+  style,
+  children,
+}: {
+  color: string;
+  role: string;
+  node: string;
+  step?: StepStatus;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-testid="run-trial-node-band"
+      data-node={node.replace(/-\d+$/, "")}
+      data-step={step}
+      // The active row is told apart by more than its blue: the inset ring
+      // marks it on screen, and aria-current names it to assistive tech.
+      aria-current={step === "active" ? "step" : undefined}
+      className={step === "active" ? "pnv-step-active" : step === "pending" ? "pnv-step-pending" : undefined}
+      title={`Band: role colour (${role}), as on the graph. The current step is shown in blue.`}
+      style={{
+        ...style,
+        borderLeft: `3px solid ${color}`,
+        marginLeft: -7,
+        paddingLeft: 4,
+        ...(step === "active"
+          ? {
+              background: "var(--pnv-step-active-row)",
+              boxShadow: "inset 0 0 0 1px var(--pnv-step-active-ring)",
+              borderRadius: "0 3px 3px 0",
+            }
+          : {}),
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 function ValueRow({
   kind,
   node,
@@ -2340,7 +2874,7 @@ function ValueRow({
       <div style={{ display: "flex", gap: 6, lineHeight: 1.5 }}>
         <span
           style={{
-            color: kind === "in" ? "var(--pnv-primary)" : "var(--pnv-trace-value)",
+            color: kind === "in" ? "var(--pnv-primary-text)" : "var(--pnv-trace-value)",
             fontFamily: "var(--pnv-font-mono)",
             flexShrink: 0,
           }}
@@ -2352,7 +2886,7 @@ function ValueRow({
       {delta && (
         <div
           style={{
-            color: "var(--pnv-warning)",
+            color: "var(--pnv-warning-text)",
             fontFamily: "var(--pnv-font-mono)",
             fontSize: "var(--pnv-fs-10)",
             lineHeight: 1.4,
@@ -2465,14 +2999,19 @@ function DebuggerSnapshotTable() {
   }, [traceStep, snapshotToStep]);
 
   return (
-    <details style={{ marginTop: 12 }}>
-      <summary style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", cursor: "pointer" }}>
-        Debugger snapshots {snapshots.length > 0 && (
-          <span style={{ color: "var(--pnv-text-faint)" }}>
-            ({filterActive ? `${visibleCount} of ${snapshots.length} shown` : snapshots.length})
-          </span>
-        )}
-      </summary>
+    <DisclosureDetails
+      style={{ marginTop: 12 }}
+      summaryStyle={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", cursor: "pointer" }}
+      summary={
+        <>
+          Debugger snapshots {snapshots.length > 0 && (
+            <span style={{ color: "var(--pnv-text-faint)" }}>
+              ({filterActive ? `${visibleCount} of ${snapshots.length} shown` : snapshots.length})
+            </span>
+          )}
+        </>
+      }
+    >
       {snapshots.length === 0 ? (
         <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", padding: "6px 0" }}>
           No snapshots captured. The PsyNeuLink build in use does not include
@@ -2644,7 +3183,7 @@ function DebuggerSnapshotTable() {
         </div>
         </>
       )}
-    </details>
+    </DisclosureDetails>
   );
 }
 

@@ -6,9 +6,10 @@ name: E2E
 # Per the #168 activation plan, this auto-runs a *curated set of currently-green*
 # specs (`npm run test:e2e:ci`) on PRs to devel — the first increment. Specs not
 # yet green are excluded from the gate and tracked for fixing. A spec joins the
-# set by carrying the Playwright tag `@ci` (and its file is listed in
-# frontend/e2e/ci-specs.txt, which a vitest checks). The full / smoke sets remain
-# available via manual "Run workflow".
+# set by carrying the Playwright tag `@ci`; a spec without it must say why in a
+# `Not in CI:` line, which a vitest checks (ciSpecs.test.ts; #380 dropped the
+# checked-in file list). The full / smoke sets remain available via manual
+# "Run workflow".
 #
 # #295: the suite runs as 3 parallel shards (Playwright `--shard=N/3`), each on
 # its own runner with its own build and servers. The final job, named `e2e`,
@@ -212,14 +213,16 @@ jobs:
       # #59: the packages install-deps downloads are kept between runs, so a
       # slow Ubuntu mirror costs nothing on a cache hit. apt writes them to a
       # folder the cache action can read (the default is root-only).
+      # Graphviz's packages are kept with them (#433), hence "-graphviz" in
+      # the key: a cache saved before had none.
       - name: Restore apt package cache
         id: apt-cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/apt-archives
-          key: apt-archives-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          key: apt-archives-${{ runner.os }}-${{ steps.pw.outputs.version }}-graphviz
 
-      - name: Install Playwright system deps (bounded, retried)
+      - name: Install Playwright system deps and Graphviz (bounded, retried)
         working-directory: frontend
         timeout-minutes: 12
         run: |
@@ -229,8 +232,13 @@ jobs:
           printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\nDPkg::Lock::Timeout "60";\nDir::Cache::Archives "%s/.cache/apt-archives/";\n' "$HOME" \
             | sudo tee /etc/apt/apt.conf.d/99-ci-network-timeouts
           for attempt in 1 2; do
-            timeout --kill-after=15 300 npx playwright install-deps chromium && exit 0
-            echo "::warning::Playwright install-deps attempt $attempt failed or timed out"
+            # #433: Graphviz's `dot` too, so the backend can draw the show_graph
+            # tab's picture; tests that need it skip without it. install-deps
+            # has just refreshed apt's package lists.
+            timeout --kill-after=15 300 npx playwright install-deps chromium \
+              && timeout --kill-after=15 180 sudo apt-get install -y --no-install-recommends graphviz \
+              && exit 0
+            echo "::warning::Playwright install-deps or Graphviz attempt $attempt failed or timed out"
             # #59: timeout stops npx, but the apt-get it started under sudo
             # keeps running and holds the dpkg lock, so the retry could never
             # install. Stop it before retrying.
@@ -252,7 +260,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ~/.cache/apt-archives
-          key: apt-archives-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          key: apt-archives-${{ runner.os }}-${{ steps.pw.outputs.version }}-graphviz
 
       - name: Download Playwright browsers (bounded, retried)
         if: steps.pw-cache.outputs.cache-hit != 'true'
@@ -379,6 +387,14 @@ jobs:
           ls -l all-blob-reports
           npx playwright merge-reports --reporter=html,json ./all-blob-reports
           mv results.json playwright-report/results.json
+
+      # #359: a test that failed and then passed on retry leaves the run green,
+      # so list it where it will be seen. Its failed attempt's trace and
+      # screenshot are in the merged report (retain-on-failure).
+      - name: List tests that passed only on retry
+        if: steps.merge.outcome == 'success'
+        working-directory: frontend
+        run: node scripts/retry-summary.mjs playwright-report/results.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload merged Playwright report
         if: steps.merge.outcome == 'success'

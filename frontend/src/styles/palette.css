@@ -22,8 +22,15 @@
   --pnv-text-body: #333;       /* running text */
   --pnv-text-secondary: #555;  /* labels, a secondary button's text */
   --pnv-text-muted: #666;      /* help text under a setting, the × */
-  --pnv-text-hint: #888;       /* hints, counts, a disabled button's text */
-  --pnv-text-faint: #999;      /* placeholders, line numbers, "No history" */
+  /* Hint and faint are the lightest greys that still read at WCAG AA
+     (4.5:1) where they are drawn (#412). Faint: on the panel
+     (--pnv-surface-muted), a card or toolbar (--pnv-surface-sunken), the
+     canvas and a dialog (--pnv-surface), and the warning and trace tints.
+     Hint, one step darker so the order holds: also on a selected row
+     (--pnv-selection-fill) and a menu's heading band (--pnv-surface-band).
+     textContrast.test.ts checks both. */
+  --pnv-text-hint: #6b6b6b;    /* hints, counts, a disabled button's text */
+  --pnv-text-faint: #707070;   /* placeholders, line numbers, "No history" */
   --pnv-on-primary: #fff;      /* text on a filled primary button, or on a filled badge */
 
   /* Surfaces and borders. */
@@ -43,7 +50,37 @@
   --pnv-primary-tint: #e8f0fe; /* the selected sidebar item, the chosen option, a numbered badge */
   --pnv-primary-tint-border: #c9ddf3;
   --pnv-primary-text-on-tint: #1c4f8a; /* a note in a blue box */
+  /* The primary blue as text (#421): an input's name in the Run panel's
+     trial cards, the chosen half of the trace bar's run/trial switch, the
+     open inspector tab. The primary blue itself is 3.9:1 on the selection
+     fill and 4.3:1 on the panel; this is the lightest shade of the same hue
+     that reads at WCAG AA (4.5:1) on the panel (--pnv-surface-muted), a card
+     or toolbar (--pnv-surface-sunken), the selection fill and the active
+     step's row (--pnv-step-active-row). Text only: the buttons, rings and
+     selection stay the primary blue. textContrast.test.ts checks it. */
+  --pnv-primary-text: #165fc1;
   --pnv-primary-ring: rgba(26, 115, 232, 0.2); /* the glow round a focused field */
+
+  /* Selection (#335): one pale blue for whatever is selected or current: a
+     selected node's ring and a selected edge on the graph, the current
+     trial's card and its inputs in Per-trial values, the "Show Δ" toggle
+     when on. Built on the primary tint; the border is the primary blue a
+     selected edge has always been drawn in. Kept a set distance from every
+     role colour (selectionColours.test.ts), so the current trial never reads
+     as an input's green or a learning orange. */
+  --pnv-selection-fill: #e8f0fe;
+  --pnv-selection-border: #1a73e8;
+  --pnv-selection-text: #1c4f8a;
+  /* Pointing at something that could be selected (#387): half the selection
+     fill on the surface, so hover is always lighter than the active item and
+     the two never look the same. */
+  --pnv-selection-hover: color-mix(in srgb, var(--pnv-selection-fill) 50%, var(--pnv-surface));
+  /* One shade deeper than the selection fill (#387): the active item in a
+     list or strip that also shows a hover, such as the Components panel's open
+     strip icon and a picked-up component, so the levels are plain, hover
+     (pale) and active (deeper). Defined from the selection tokens, so it
+     follows them in the dark set too. */
+  --pnv-selection-fill-strong: color-mix(in srgb, var(--pnv-selection-border) 14%, var(--pnv-selection-fill));
 
   /* Status. Each has a text colour and a tint for a box behind it. */
   --pnv-success: #2e7d32;
@@ -56,6 +93,16 @@
   --pnv-warning-tint: #fff8e1;
   --pnv-warning-border: #ffe082;
   --pnv-warning-text-on-tint: #5a3e00; /* a note in an amber box, where the amber is too light to read */
+  /* The amber as text (#421): "Trace truncated" and the other amber notes
+     and Δ lines in the Run panel. The amber itself is 4.0:1 on its tint and
+     4.2:1 on white; this is the lightest shade of the same hue that reads at
+     WCAG AA (4.5:1) on the amber tint, the canvas or a dialog, the panel, a
+     card, the selection fill and the active step's row. */
+  --pnv-warning-text: #8e5400;
+  /* The amber behind white text (#421): the warning count badge beside the
+     model's summary, the scheduling-mode button when not STANDARD. The
+     lightest shade of the amber that white reads on at AA (it was 4.2:1). */
+  --pnv-warning-badge: #ac6600;
   /* An amber tag: "view only", "protected", "read only" beside the model
      name, and Reset to Original. Darker than the box's border, so a tag a
      few pixels high still has an edge. */
@@ -83,12 +130,26 @@
   --pnv-trace-value: #1b5e20;
   --pnv-trace-tint: #f0fff0;
   --pnv-trace-border: #b6e0b6;
-  /* The node firing at the current trace step, on the canvas: its outline,
-     its execution-count badge and the glow round it; and the value pill on
-     it, a shade deeper than the node's own tint so it reads on it. */
-  --pnv-trace-active: #4caf50;
-  --pnv-trace-glow: 0 0 12px rgba(76, 175, 80, 0.4);
-  --pnv-trace-pill: #e6f4e6;
+  /* The nodes active at the current trace step (#365): the selection-blue
+     family, never a role colour, so a firing node can't be read as an input
+     (show_graph's green). On the canvas: a pale-blue fill, a blue ring
+     outside the role outline (which keeps show_graph's colour), a soft blue
+     glow, the execution-count badge and the value pill. In the current trial
+     card and Run State: the active rows and chips. Defined from the
+     selection tokens, so they follow them in every theme. */
+  --pnv-step-active-fill: var(--pnv-selection-fill);
+  --pnv-step-active-ring: var(--pnv-selection-border);
+  --pnv-step-active-text: var(--pnv-selection-text);
+  --pnv-step-active-glow: 0 0 10px color-mix(in srgb, var(--pnv-selection-border) 45%, transparent);
+  /* An active node's rows in the current trial card, a shade deeper than the
+     card's own selection fill so they read on it. */
+  --pnv-step-active-row: var(--pnv-selection-fill-strong);
+  /* A row in the current trial card for a node not reached yet this trial
+     (#412): all its text in one grey, so it reads as secondary beside the
+     coloured names and dark values of the rows already reached, yet still
+     clears WCAG AA (4.5:1) on the card's selection fill. A colour, not an
+     opacity: half opacity left the text at 1.7-2.7:1. */
+  --pnv-step-pending-text: #6b6b6b;
 
   /* A layer's values drawn as a grid of shaded cells (#1387): in the Run
      panel's results, Run State and the value pill. Low is light, high is
@@ -245,10 +306,17 @@
      writing var(). Inactive is a projection the composition does not use
      (shown under More ▸ Inactive); dangling is one whose sender or receiver
      is missing from the file. */
-  --pnv-projection-mapping: #555;
-  --pnv-projection-control: #1565c0;
-  --pnv-projection-learning: #e65100;
-  --pnv-projection-autoassociative: #7b1fa2;
+  /* #425: show_graph's own colours, exactly, as for the node roles: an
+     ordinary (mapping) projection in default_node_color black, a control
+     projection in control_color blue, the controller's in controller_color
+     purple, a learning projection in learning_color orange. A node's
+     projection to itself (an AutoAssociativeProjection) is an ordinary
+     projection to show_graph, drawn like a mapping one. */
+  --pnv-projection-mapping: #000000;     /* default_node_color black */
+  --pnv-projection-control: #0000ff;     /* control_color blue */
+  --pnv-projection-controller: #a020f0;  /* controller_color purple */
+  --pnv-projection-learning: #ffa500;    /* learning_color orange */
+  --pnv-projection-autoassociative: #000000;
   --pnv-projection-inactive: #ff0000; /* show_graph's inactive_projection_color red, exactly (#306) */
   --pnv-projection-cim: #888;
   --pnv-projection-dangling: #c62828;
@@ -438,4 +506,18 @@
    `var(--pnv-font-mono)`, never "monospace" (styleConventions.test.ts). */
 :root {
   --pnv-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Selection in a dark theme (#335). The app has no dark theme yet (see the
+   header), so this block only takes effect on a page that opts in with
+   data-pnv-theme="dark"; it is here so the selection set is defined for both
+   and its distance from the role colours is tested in both. */
+@media (prefers-color-scheme: dark) {
+  :root[data-pnv-theme="dark"] {
+    --pnv-selection-fill: #1c2b45;
+    --pnv-selection-border: #6ea8fe;
+    --pnv-selection-text: #c6dafc;
+    /* The dimmest grey that reads at 4.5:1 on the dark selection fill. */
+    --pnv-step-pending-text: #929292;
+  }
 }

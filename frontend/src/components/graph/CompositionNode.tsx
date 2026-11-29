@@ -88,7 +88,7 @@ export const CompositionNode = memo(function CompositionNode({
 
   const onCollapse = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
-    void toggleCompositionCollapse(d.label);
+    void toggleCompositionCollapse(d.label, "fold");
   }, [d.label]);
 
   const onFocus = useCallback((e: React.MouseEvent) => {
@@ -103,7 +103,7 @@ export const CompositionNode = memo(function CompositionNode({
 
   // INSET frames use a solid border + brighter fill to read as a
   // self-contained framed sub-graph; NESTED stays dashed/translucent (#427).
-  const borderColor = selected ? "var(--pnv-primary)" : d.inset ? "var(--pnv-composition-inset)" : "var(--pnv-composition-border)";
+  const borderColor = selected ? "var(--pnv-selection-border)" : d.inset ? "var(--pnv-composition-inset)" : "var(--pnv-composition-border)";
   return (
     <div
       style={{
@@ -284,6 +284,9 @@ export const CompositionNode = memo(function CompositionNode({
                 ? "Collapse this composition to a single node (shows the model nested, not flattened)"
                 : "Collapse this composition to a single node"}
               aria-label={`Collapse composition ${d.label}`}
+              // #418: − stays its own symbol (a graph operation), but says the composition is open.
+              aria-expanded={true}
+              data-testid="composition-collapse"
               style={controlStyle}
             >
               −

@@ -45,7 +45,7 @@ async function replaceBuffer(page: Page, text: string) {
   await page.keyboard.insertText(text);
 }
 
-test.describe("Changes since save (#1348)", () => {
+test.describe("Changes since save (#1348)", { tag: "@ci" }, () => {
   test("edit, then the orange dot shows the change and its counts", async ({ page }) => {
     test.setTimeout(180_000);
     expect(BASE).toContain("function=pnl.Logistic()");

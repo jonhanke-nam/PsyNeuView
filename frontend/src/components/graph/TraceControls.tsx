@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
+import { AUTO_PLAY_TOOLTIP, autoPlayButtonLabel } from "./traceAutoPlay";
 
 export function TraceControls() {
   const executionTrace = useModelStore((s) => s.executionTrace);
@@ -117,7 +118,7 @@ export function TraceControls() {
 
   // When the user changes speed mid-playback, restart the interval at the
   // new rate. If autoplay isn't running, just stash the new speed for the
-  // next press of ⏵⏵.
+  // next press of Auto-play.
   useEffect(() => {
     if (!isPlaying) return;
     if (autoPlayRef.current) clearInterval(autoPlayRef.current);
@@ -252,6 +253,7 @@ export function TraceControls() {
           disabled={currentTrial === null || currentTrial <= 0}
           style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
           title="Previous trial at the same step offset"
+          aria-label="Previous trial"
         >⏮</button>
       )}
 
@@ -259,6 +261,7 @@ export function TraceControls() {
         data-testid="trace-prev-step"
         style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
         title="Previous step"
+        aria-label="Previous step"
       >◀</button>
 
       {/* Fixed width (not minWidth) so the bar doesn't reflow when the step
@@ -283,6 +286,7 @@ export function TraceControls() {
           <input
             type="number"
             value={editValue}
+            aria-label={`Jump to step (1 to ${displayTotal})`}
             autoFocus
             onChange={(e) => setEditValue(e.target.value)}
             onKeyDown={(e) => {
@@ -310,6 +314,19 @@ export function TraceControls() {
         ) : (
           <span
             onClick={startEdit}
+            // Keyboard: Tab reaches the step number, Enter or Space edits it.
+            role={displayStep !== null ? "button" : undefined}
+            tabIndex={displayStep !== null ? 0 : undefined}
+            aria-label={
+              displayStep !== null
+                ? `Step ${displayStep + 1} of ${displayTotal}. Press Enter to jump to a step`
+                : undefined
+            }
+            onKeyDown={(e) => {
+              if (displayStep === null || (e.key !== "Enter" && e.key !== " ")) return;
+              e.preventDefault();
+              startEdit();
+            }}
             style={{
               cursor: displayStep !== null ? "pointer" : "default",
               textDecoration: displayStep !== null ? "underline dotted var(--pnv-node-text-dim)" : "none",
@@ -333,6 +350,7 @@ export function TraceControls() {
         data-testid="trace-next-step"
         style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
         title="Next step"
+        aria-label="Next step"
       >▶</button>
 
       {hasTrialNav && (
@@ -340,6 +358,7 @@ export function TraceControls() {
           disabled={currentTrial === null || currentTrial >= trialBoundaries.length - 1}
           style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
           title="Next trial at the same step offset"
+          aria-label="Next trial"
         >⏭</button>
       )}
 
@@ -358,11 +377,12 @@ export function TraceControls() {
         <span style={{ display: "inline-flex", border: "1px solid var(--pnv-border)", borderRadius: 4, overflow: "hidden", fontSize: "var(--pnv-fs-10)", fontFamily: "var(--pnv-font-mono)" }}>
           <button
             onClick={() => setViewMode("run")}
+            aria-pressed={effectiveMode === "run"}
             style={{
               padding: "2px 6px",
               border: "none",
               background: effectiveMode === "run" ? "var(--pnv-primary-tint)" : "var(--pnv-surface-muted)",
-              color: effectiveMode === "run" ? "var(--pnv-primary)" : "var(--pnv-node-text-detail)",
+              color: effectiveMode === "run" ? "var(--pnv-primary-text)" : "var(--pnv-text-hint)",
               fontWeight: effectiveMode === "run" ? 700 : 400,
               cursor: "pointer",
             }}
@@ -372,12 +392,13 @@ export function TraceControls() {
           </button>
           <button
             onClick={() => setViewMode("trial")}
+            aria-pressed={effectiveMode === "trial"}
             style={{
               padding: "2px 6px",
               border: "none",
               borderLeft: "1px solid var(--pnv-border)",
               background: effectiveMode === "trial" ? "var(--pnv-primary-tint)" : "var(--pnv-surface-muted)",
-              color: effectiveMode === "trial" ? "var(--pnv-primary)" : "var(--pnv-node-text-detail)",
+              color: effectiveMode === "trial" ? "var(--pnv-primary-text)" : "var(--pnv-text-hint)",
               fontWeight: effectiveMode === "trial" ? 700 : 400,
               cursor: "pointer",
             }}
@@ -388,29 +409,43 @@ export function TraceControls() {
         </span>
       )}
 
+      {/* #338: says Auto-play in words (it was a bare ⏵⏵, which read like
+          fast-forward), and Pause while playing. A minimum width keeps the
+          bar from shifting when the word changes. */}
       <button onClick={toggleAutoPlay}
+        data-testid="trace-autoplay"
+        // No aria-pressed: the label itself changes (Auto-play / Pause), and
+        // a pressed "Pause" would read as the opposite of what it does.
         style={{
           fontSize: "var(--pnv-fs-11)",
           padding: "2px 8px",
+          minWidth: 76,
+          whiteSpace: "nowrap",
           border: "1px solid var(--pnv-border)",
           borderRadius: 4,
           // Highlight while playing so the button doubles as a status
           // indicator (#378). Clicking again pauses.
           background: isPlaying ? "var(--pnv-primary-tint)" : "var(--pnv-surface-muted)",
-          color: isPlaying ? "var(--pnv-primary)" : "var(--pnv-text-body)",
+          color: isPlaying ? "var(--pnv-primary-text)" : "var(--pnv-text-body)",
           fontWeight: isPlaying ? 700 : 400,
           cursor: "pointer",
         }}
-        title={isPlaying ? "Pause autoplay" : "Auto-play"}
-      >{isPlaying ? "⏸" : "⏵⏵"}</button>
+        title={AUTO_PLAY_TOOLTIP}
+      >{autoPlayButtonLabel(isPlaying)}</button>
 
       {/* #378: playback speed multiplier. 1× is the default 400 ms/step;
           higher speeds shorten the interval (and lower speeds lengthen).
-          Restarts the interval mid-playback via the useEffect above. */}
+          Restarts the interval mid-playback via the useEffect above.
+          #338: labelled Speed, right beside Auto-play. */}
+      <label
+        style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-muted)", whiteSpace: "nowrap" }}
+      >
+        Speed
       <select
+        data-testid="trace-autoplay-speed"
         value={playbackSpeed}
         onChange={(e) => setPlaybackSpeed(parseFloat(e.target.value))}
-        title="Autoplay speed (relative to 400 ms/step)"
+        title="Auto-play speed (relative to 400 ms/step)"
         style={{
           fontSize: "var(--pnv-fs-11)",
           fontFamily: "var(--pnv-font-mono)",
@@ -428,6 +463,7 @@ export function TraceControls() {
         <option value="2">2×</option>
         <option value="4">4×</option>
       </select>
+      </label>
 
       {/* #336 gap 3: the active-nodes list used to live here as
           `word_hidden, color_hi…` — but the canvas green highlight already
@@ -438,6 +474,7 @@ export function TraceControls() {
       <button onClick={() => { record("step", "Trace cleared"); clearTrace(); }}
         style={{ fontSize: "var(--pnv-fs-11)", padding: "2px 6px", border: "1px solid var(--pnv-border-light)", borderRadius: 4, background: "var(--pnv-surface)", cursor: "pointer", color: "var(--pnv-text-faint)" }}
         title="Clear trace"
+        aria-label="Clear trace"
       >✕</button>
     </div>
   );

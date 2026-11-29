@@ -112,8 +112,12 @@ def run_model(
     use_sandbox: bool = True,
     execution_mode: str | None = None,
     log_nodes: list[str] | None = None,
+    on_progress=None,
 ) -> dict:
     """Execute a composition from a .py file with the given inputs.
+
+    ``on_progress({"trial": k, "seconds": s})`` is called as each trial
+    finishes, on the sandboxed path (#357).
 
     Args:
         file_path: Path to the .py model file.
@@ -134,7 +138,8 @@ def run_model(
             "inputs": inputs,
             "execution_mode": execution_mode,
             "log_nodes": log_nodes,
-        })
+            "stream_progress": on_progress is not None,
+        }, on_progress=on_progress)
     with assistant_review.guard_imports():
         return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
 
@@ -202,12 +207,14 @@ def _run_model_inprocess(
             return {"error": f"Composition '{composition_name}' not found in {file_path}"}
 
         # Resolve input mechanism names to actual mechanism objects
+        from app.services.sandbox_worker import trial_array
+
         pnl_inputs = {}
         for var_name, values in inputs.items():
             mech = _resolve_input_node(comp, module, var_name)
             if mech is None:
                 return {"error": f"Input mechanism '{var_name}' not found"}
-            pnl_inputs[mech] = [np.array(v, dtype=float) for v in values]
+            pnl_inputs[mech] = [trial_array(v) for v in values]
 
         # AutodiffComposition (e.g. the Giallanza EGO model) runs as a compiled
         # PyTorch module via .learn() — plain .run() fails inside the nested EM
@@ -224,7 +231,11 @@ def _run_model_inprocess(
             if hasattr(node, "log"):
                 node.log.set_log_conditions("value")
         mode, effective_mode, mode_reason = _resolve_run_execution_mode(pnl, execution_mode)
-        comp.run(inputs=pnl_inputs, execution_mode=mode)
+        from app.services.sandbox_worker import add_trial_timing
+
+        run_kwargs = {"inputs": pnl_inputs, "execution_mode": mode}
+        trial_seconds = add_trial_timing(run_kwargs)  # #334
+        comp.run(**run_kwargs)
         raw_results = list(comp.results)
 
         # Collect per-trial results
@@ -257,6 +268,10 @@ def _run_model_inprocess(
 
         return {
             "results": trial_results,
+            "trial_seconds": (
+                [round(t, 6) for t in trial_seconds]
+                if len(trial_seconds) == len(trial_results) else []
+            ),
             "executionMode": effective_mode,
             "executionModeReason": mode_reason,
             "outputLabels": _output_labels(comp),
@@ -484,12 +499,14 @@ def _learn_model_inprocess(
         if epochs < 1:
             return {"error": "epochs must be >= 1"}
 
+        from app.services.sandbox_worker import trial_array
+
         pnl_inputs = {}
         for var_name, values in inputs.items():
             mech = _resolve_input_node(comp, module, var_name)
             if mech is None:
                 return {"error": f"Input mechanism '{var_name}' not found"}
-            pnl_inputs[mech] = [np.array(v, dtype=float) for v in values]
+            pnl_inputs[mech] = [trial_array(v) for v in values]
 
         pnl_targets = {}
         for var_name, values in targets.items():
@@ -616,6 +633,7 @@ def _get_input_nodes_inprocess(file_path: str, composition_name: str) -> dict:
         # learning machinery (e.g. dropped STATE and surfaced [BIAS] on the
         # Giallanza EGO model, #363).
         from app.services.pathway_learning import is_generated_learning_node
+        from app.services.sandbox_worker import input_port_shapes
 
         input_nodes = []
         for node in comp.get_nodes_by_role(pnl.NodeRole.INPUT):
@@ -634,7 +652,9 @@ def _get_input_nodes_inprocess(file_path: str, composition_name: str) -> dict:
             input_nodes.append({
                 "name": node.name,
                 "varName": var_name or node.name,
-                "shape": shape,
+                "shape": shape,  # the first port's, as before
+                # Every input port's name and shape, in order (#358).
+                "ports": input_port_shapes(node),
             })
 
         return {"inputNodes": input_nodes}

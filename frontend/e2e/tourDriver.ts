@@ -374,6 +374,10 @@ async function act(page: Page, step: TourStep): Promise<void> {
     // node's rows sets the shared trial count and zero-pads the others, so
     // filling the nodes in turn gives the right grid.
     await page.getByTestId("tab-run").click();
+    // Paste CSV is on each node's card, which the by-node arrangement shows
+    // (#331 made by trial the default).
+    const byNode = page.getByTestId("run-grouping").getByRole("button", { name: "By node" });
+    if ((await byNode.getAttribute("aria-pressed")) !== "true") await byNode.click();
     for (const [node, trials] of Object.entries(step.act.setTrialInputs)) {
       // The card's id carries the node's model name; a long session can add
       // a "-<n>" suffix, matched the same way the canvas helpers do.
@@ -408,6 +412,20 @@ async function act(page: Page, step: TourStep): Promise<void> {
 }
 
 /**
+ * What the bar shows for an instruction. A `{key:<shortcut id>}` in it reads
+ * as that shortcut's key, this platform's way (#409): ⌘Z on a Mac, Ctrl+Z on
+ * Linux CI. The driver does not import the app's registry (see the top of
+ * this file), so a key there matches any key name; which key it names is
+ * checked by src/shortcuts/keyLabels.test.ts.
+ */
+export function shownInstruction(instruct: string): string | RegExp {
+  if (!/\{key:[\w.]+\}/.test(instruct)) return instruct;
+  const parts = instruct.split(/\s+/).join(" ").split(/\{key:[\w.]+\}/);
+  const literal = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${parts.map(literal).join("\\S+")}$`);
+}
+
+/**
  * Click a canvas node by name, or a projection's arrow when no node has that
  * name (#45): a lesson about a weight matrix selects the projection. Returns
  * whether it was a projection.
@@ -439,7 +457,7 @@ export async function runWalkthrough(
     const instruction = page.getByTestId("tour-instruction");
 
     await expect(instruction, `step "${step.id}" should be showing its instruction`).toHaveText(
-      step.instruct,
+      shownInstruction(step.instruct),
       { timeout: 15_000 },
     );
     // When the step's node is off-screen the app offers to fit the graph, and
@@ -473,11 +491,16 @@ export async function runWalkthrough(
     } else {
       // The last step's "✓ Done." shows for 0.9 s, then the walkthrough ends
       // and its bar goes away. That is completion too.
+      //
+      // Read the text with allInnerTexts(), which never waits. innerText()
+      // waits for the element, so when the bar went away between the count
+      // and the read (a slow CI runner), the check hung until the poll timed
+      // out on a walkthrough that had finished.
       await expect
         .poll(
           async () =>
             (await page.getByTestId("tour-bar").count()) === 0 ||
-            ((await instruction.count()) > 0 && (await instruction.innerText()).trim() === "✓ Done."),
+            (await instruction.allInnerTexts()).some((t) => t.trim() === "✓ Done."),
           { message: `step "${step.id}" should complete after its action`, timeout: 10_000 },
         )
         .toBe(true);

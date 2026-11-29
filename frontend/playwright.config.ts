@@ -5,6 +5,7 @@ import { tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { staleDistReason } from "./e2e/distFreshness";
+import { userAgentForHost } from "./e2e/hostPlatform";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -164,7 +165,13 @@ export default defineConfig({
   timeout: 120_000,
   use: {
     baseURL,
-    trace: "on-first-retry",
+    // #359: record a trace on every attempt and keep it only when that attempt
+    // failed. "on-first-retry" traced the retry, so a test that failed and then
+    // passed on retry left only the passing attempt's trace: nothing to
+    // diagnose. Now the failed attempt's trace (and its screenshot, below) is
+    // kept, a test that fails twice keeps both, and a passing test keeps none,
+    // so artifacts for a green run don't grow.
+    trace: "retain-on-failure",
     video: "on-first-retry",
     screenshot: "only-on-failure",
     // 10s was too tight for backend POSTs (model load / test reset) when the CI
@@ -176,7 +183,13 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      // The page is told the platform it really runs on, not the profile's
+      // Windows, so the app's ⌘/Ctrl agrees with ControlOrMeta on every host
+      // (#402; see e2e/hostPlatform.ts).
+      use: {
+        ...devices["Desktop Chrome"],
+        userAgent: userAgentForHost(devices["Desktop Chrome"].userAgent),
+      },
     },
   ],
   webServer: isDev ? devWebServers : prodWebServer,

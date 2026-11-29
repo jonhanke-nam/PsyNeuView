@@ -12,6 +12,7 @@ import { retargetFrameEdges } from "@/utils/frameEdges";
 import { makeRoomForFrames } from "@/utils/frameRoom";
 import { useHistoryStore } from "./historyStore";
 import { recordAction } from "@/utils/history";
+import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useValueViews } from "@/stores/valueViewStore";
 import { useGraphSettings } from "./graphSettingsStore";
@@ -37,7 +38,10 @@ import { useEdgeAttach } from "./edgeAttachStore";
 import { hydrateRoutes, serializeRoutes, type EdgeRouteMap, type RoutableEdge } from "@/utils/edgeRoutes";
 import { positionsOnScreen } from "@/utils/positionsOnScreen";
 import { record } from "@/utils/activityLog";
+import { useNotificationStore } from "./notificationStore";
+import { blameGraphEdit, GRAPH_EDIT_BROKE_KEY, type GraphEdit, type GraphEditKind } from "@/utils/graphEditBlame";
 import { paletteColor } from "@/utils/paletteColor";
+import { LINE_DASH, lookFromShowGraph, projectionLookFor, showGraphEdgesByPair, type ShowGraphEdge } from "@/utils/projectionLook";
 
 // #407: shape of an entry in the model's sidecar bundle list. Kind is a
 // well-known identifier the backend understands for /api/model/sidecar
@@ -60,13 +64,40 @@ const PROJECTION_TOKENS: Record<string, `--pnv-${string}`> = {
 
 const EDGE_STYLES: Record<string, React.CSSProperties> = {
   MappingProjection: { stroke: "var(--pnv-projection-mapping)", strokeWidth: 2 },
-  ControlProjection: { stroke: "var(--pnv-projection-control)", strokeWidth: 2, strokeDasharray: "6 3" },
+  // #425: solid, as show_graph draws it; a box at the end says it controls.
+  ControlProjection: { stroke: "var(--pnv-projection-control)", strokeWidth: 2 },
   LearningProjection: { stroke: "var(--pnv-projection-learning)", strokeWidth: 2 },
   AutoAssociativeProjection: { stroke: "var(--pnv-projection-autoassociative)", strokeWidth: 2 },
   InactiveProjection: { stroke: "var(--pnv-projection-inactive)", strokeWidth: 1.5, strokeDasharray: "4 4" },
   CIMProjection: { stroke: "var(--pnv-projection-cim)", strokeWidth: 1.5, strokeDasharray: "3 3" },
   DanglingProjection: { stroke: "var(--pnv-projection-dangling)", strokeWidth: 2.5, strokeDasharray: "8 4" },
 };
+
+/** Projections PsyNeuView draws that show_graph doesn't: they keep their own look. */
+const OWN_LOOK_TYPES = new Set(["InactiveProjection", "CIMProjection", "DanglingProjection", "BrokenProjection"]);
+
+/**
+ * Set each projection's arrowhead, line and colour as show_graph draws them
+ * (#425): from show_graph's own edges (`showGraphEdges`) between the same two
+ * nodes, handed out in order, else by show_graph's rule (projectionLookFor).
+ */
+export function applyProjectionLooks(nodes: Node[], edges: Edge[], showGraphEdges?: ShowGraphEdge[] | null): void {
+  const byPair = showGraphEdgesByPair(showGraphEdges);
+  const roles = new Map(nodes.map((n) => [n.id, ((n.data as { roles?: string[] } | undefined)?.roles) ?? []]));
+  for (const e of edges) {
+    if (e.type !== "projectionEdge") continue;
+    const d = (e.data ?? {}) as { type?: string; fromController?: boolean };
+    if (OWN_LOOK_TYPES.has(d.type ?? "")) continue;
+    const base = projectionLookFor(d.type, {
+      fromController: d.fromController,
+      fromControl: (roles.get(e.source) ?? []).includes("CONTROL"),
+    });
+    const look = lookFromShowGraph(base, byPair.get(`${e.source}\u0000${e.target}`)?.shift());
+    e.data = { ...e.data, arrowhead: look.arrowhead, lineStyle: look.line };
+    const { strokeDasharray: _old, ...style } = (e.style ?? {}) as React.CSSProperties;
+    e.style = { ...style, stroke: look.color, ...(LINE_DASH[look.line] ? { strokeDasharray: LINE_DASH[look.line] } : {}) };
+  }
+}
 
 /** Arrowhead size by projection type; the colour comes from the type's token. */
 const EDGE_MARKER_SIZES: Record<string, number> = {
@@ -125,21 +156,27 @@ function compositionInterfacePorts(nodeData: any): {
 }
 
 // Annotate each edge with how many edges share its source port, its target
-// port, and — most importantly — its exact source+target pair. The custom
-// edge component fans only TRUE duplicate projections (same pair) into bowed
-// curves: those overlap along their whole length, so straight lines would
-// collapse onto each other. Edges that merely share one endpoint (fan-in /
-// fan-out from different nodes) stay straight — they already render as
-// distinct tree branches that only meet at the shared port pixel.
+// port, and — most importantly — the two NODES it joins. The custom edge
+// component draws apart every arrow between the same two nodes, whichever
+// ports they use and whichever way they point (#278, #388): those overlap
+// along their whole length otherwise. Edges that merely share one endpoint
+// (fan-in / fan-out from different nodes) stay straight — they already render
+// as distinct tree branches that only meet at the shared port pixel.
+//
+// `pairBundleSign` says which way the edge runs between the pair: +1 from the
+// alphabetically first node, -1 the other way. The edge component offsets
+// each arrow by its slot times this sign, in its own sideways direction, so
+// an arrow and its reverse land on opposite sides rather than on one line.
 function annotateEdgeBundles(edges: Edge[]) {
   const key = (n: string, h: string | null | undefined) => `${n}|${h ?? ""}`;
+  const pairKey = (a: string, b: string) => (a <= b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
   const targetBuckets = new Map<string, string[]>();
   const sourceBuckets = new Map<string, string[]>();
   const pairBuckets = new Map<string, string[]>();
   for (const e of edges) {
     const tk = key(e.target, e.targetHandle);
     const sk = key(e.source, e.sourceHandle);
-    const pk = `${sk}->${tk}`;
+    const pk = pairKey(e.source, e.target);
     if (!targetBuckets.has(tk)) targetBuckets.set(tk, []);
     if (!sourceBuckets.has(sk)) sourceBuckets.set(sk, []);
     if (!pairBuckets.has(pk)) pairBuckets.set(pk, []);
@@ -152,7 +189,7 @@ function annotateEdgeBundles(edges: Edge[]) {
     const sk = key(e.source, e.sourceHandle);
     const tBucket = targetBuckets.get(tk)!;
     const sBucket = sourceBuckets.get(sk)!;
-    const pBucket = pairBuckets.get(`${sk}->${tk}`)!;
+    const pBucket = pairBuckets.get(pairKey(e.source, e.target))!;
     const data = (e.data || {}) as Record<string, unknown>;
     data.targetBundleIndex = tBucket.indexOf(e.id);
     data.targetBundleSize = tBucket.length;
@@ -160,6 +197,7 @@ function annotateEdgeBundles(edges: Edge[]) {
     data.sourceBundleSize = sBucket.length;
     data.pairBundleIndex = pBucket.indexOf(e.id);
     data.pairBundleSize = pBucket.length;
+    data.pairBundleSign = e.source <= e.target ? 1 : -1;
     e.data = data;
   }
 }
@@ -324,6 +362,12 @@ export interface MechanismData {
   // #230: PyTorch view only — the node runs but is excluded from the gradient
   // calculation (e.g. an EM STORE node).
   excludeFromGradientCalc?: boolean;
+  // #365: a collapsed composition only — the names of every node inside it
+  // (at any depth), so it shows the step highlight when one of them runs.
+  memberNames?: string[];
+  // #385: the Graphviz shape show_graph draws this node in (doublecircle,
+  // octagon, ...), where the backend could ask show_graph.
+  showGraphShape?: string;
 }
 
 interface ModelState {
@@ -492,6 +536,12 @@ interface ModelState {
    * skipped, such as a library model's driver line (#1367).
    */
   shownSkippedErrors: string[];
+  /**
+   * The last edit made on the graph (#353): its kind, what it was done to,
+   * and the code before it. When the next load fails on a line it wrote, the
+   * warning names the edit and offers to undo it. Cleared when a load builds.
+   */
+  lastGraphEdit: GraphEdit | null;
   /// Bumped each time the user asks to be taken to the model error. (#1103)
   /// A counter rather than a boolean so repeated clicks each re-trigger the
   /// jump — the editor scrolls on the value changing, and a flag would only
@@ -552,6 +602,15 @@ interface ModelState {
   // #659: the positions map from the last loaded layout sidecar, kept so saves
   // can merge over it and preserve positions for not-currently-rendered nodes.
   lastLayoutPositions: Record<string, { x: number; y: number }>;
+  // #346: bumped when a load should fit the graph in view: a model opened, or
+  // a switch between the nested and the other view. A reload after an edit
+  // (add, move, delete, a code change) leaves it alone, so the view stays put.
+  graphFitSeq: number;
+  // #420: bumped when saved positions are applied to the graph (a Custom
+  // layout built, a layout variant switched, a step undone). The canvas then
+  // nudges apart any nodes the saved positions put on top of one another,
+  // once their drawn sizes are known (utils/nodeOverlap.ts).
+  savedLayoutSeq: number;
 
   // WebSocket
   ws: WebSocket | null;
@@ -618,6 +677,13 @@ interface ModelState {
   setYamlScrollIntent: (intent: ModelState["yamlScrollIntent"]) => void;
   /// Ask the editor to scroll to, select, and focus the model error line.
   revealModelError: () => void;
+  /**
+   * #353: an edit made on the graph is about to replace the code. Call it
+   * just before the new code is set, so the code now is the code before.
+   */
+  noteGraphEdit: (kind: GraphEditKind, label: string) => void;
+  /** #353: put back the code from before the last graph edit, in the file too. */
+  undoLastGraphEdit: () => Promise<boolean>;
   loadModelFromServer: (
     modelData: any,
     layout?: any,
@@ -667,6 +733,22 @@ let pendingFreshOpenLayout = false;
 // like a fresh open: a view with nothing saved has no custom layout to keep,
 // and staying in Custom there would hide the automatic layout (#33).
 let lastPositionsView: "nested" | "flat" | null = null;
+// #346: the file the last load fitted, so a model opened by any route fits.
+let lastFittedFile: string | null | undefined = undefined;
+// #386: the file the graph on screen was built from. A model that fails to
+// build holds the last good graph only when that graph is the same file's.
+let graphBuiltFor: string | null | undefined = undefined;
+// #323: set while a fold in the flattened or PyTorch view rebuilds the graph.
+// That fold shows the model nested, so the build reads the nested view's
+// positions, but it is a fold, not a switch of view: an automatic layout stays
+// automatic rather than opening the nested view's saved Custom layout, which
+// would leave Like show_graph unapplied after the fold.
+let keepAutoLayoutForFold = false;
+
+/** Keep an automatic layout automatic across the next build, for a fold that leaves a flattened view (#323). */
+export function keepAutoLayoutAcrossFold(on: boolean): void {
+  keepAutoLayoutForFold = on;
+}
 // #48: whether the loaded model nests a composition. Flattening a model that
 // doesn't changes nothing, so it keeps the nested view's saved positions.
 let loadedModelHasNesting = false;
@@ -737,6 +819,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   lastGoodSource: null,
   lastGoodAt: null,
   shownSkippedErrors: [],
+  lastGraphEdit: null,
   errorRevealNonce: 0,
   partialExecution: false,
   diagnostics: null,
@@ -754,6 +837,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
   activeParamLine: null,
   autoLayout: true,
   lastLayoutPositions: {},
+  graphFitSeq: 0,
+  savedLayoutSeq: 0,
   ws: null,
 
   // Clears bundleOrigin: every fresh load routes through setFilePath, and
@@ -810,11 +895,14 @@ export const useModelStore = create<ModelState>((set, get) => ({
         // write over a change made elsewhere since (#1). Inspector and canvas
         // edits flush typed code first; without it, an outside edit was
         // overwritten with no prompt.
-        body: JSON.stringify(
-          bundleOrigin
+        // The view shown (#431): the model sent back is re-read in it.
+        body: JSON.stringify({
+          ...(bundleOrigin
             ? { file_path: filePath, source, bundle_path: bundleOrigin }
-            : { file_path: filePath, source, base_source: savedSource },
-        ),
+            : { file_path: filePath, source, base_source: savedSource }),
+          flat: useGraphSettings.getState().flat,
+          pytorch: useGraphSettings.getState().pytorch,
+        }),
       });
       if (resp.status === 409) {
         // Changed on disk: ask, exactly as Save does, instead of writing.
@@ -843,6 +931,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
       }
       const data = await resp.json();
       record("model", `Saved ${filePath}`, { path: filePath, ...(bundleOrigin ? { bundle: bundleOrigin } : {}) });
+      // Another model opened while this save was out (#386): the save landed,
+      // but its graph is the old model's and must not replace the new one.
+      if (get().filePath !== filePath) return true;
       // Authoritative: reconciles savedSource and drops the preview.
       get().loadModelFromServer(data.model, data.layout);
       return true;
@@ -941,7 +1032,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
       const p = positions[vn] ?? positions[n.id];
       return p ? { ...n, position: { x: p.x, y: p.y } } : n;
     });
-    set({ nodes });
+    set({ nodes, savedLayoutSeq: get().savedLayoutSeq + 1 });
   },
   switchVariant: async (kind, name) => {
     const filePath = get().filePath;
@@ -978,6 +1069,19 @@ export const useModelStore = create<ModelState>((set, get) => ({
   setYamlScrollIntent: (intent) => set({ yamlScrollIntent: intent }),
   revealModelError: () =>
     set((state) => ({ errorRevealNonce: state.errorRevealNonce + 1 })),
+  noteGraphEdit: (kind, label) => set({ lastGraphEdit: { kind, label, before: get().source } }),
+  undoLastGraphEdit: async () => {
+    const edit = get().lastGraphEdit;
+    if (!edit) return false;
+    useNotificationStore.getState().dismissKey(GRAPH_EDIT_BROKE_KEY);
+    set({ source: edit.before, lastGraphEdit: null });
+    // The edit was written to the file, so putting it back writes the file
+    // too, and the model is rebuilt from it.
+    const ok = await get().flushBuffer();
+    if (ok) recordAction(`Undid: ${edit.label}`);
+    else useNotificationStore.getState().addNotification("error", "The code from before the edit couldn't be written back.");
+    return ok;
+  },
   clearTrace: () => set({ executionTrace: [], executionCounts: {}, traceStep: null, executionTrialBoundaries: [], debuggerSnapshots: [], traceStepValues: new Map(), debuggerHookAvailable: null, steppingSupport: null }),
   setWebSocket: (ws) => set({ ws }),
 
@@ -1005,6 +1109,29 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // Only when there *is* something to hold: a broken file opened cold has no
     // previous graph, and showing an empty canvas is then the honest answer.
     const brokenModel = Boolean(modelData?.error);
+    // #353: a load that fails on a line the last graph edit wrote names that
+    // edit, with Undo; one that builds means the edit is no longer in doubt.
+    const lastEdit = get().lastGraphEdit;
+    if (lastEdit) {
+      const notices = useNotificationStore.getState();
+      if (!brokenModel) {
+        set({ lastGraphEdit: null });
+        notices.dismissKey(GRAPH_EDIT_BROKE_KEY);
+      } else {
+        const blame = blameGraphEdit(lastEdit, get().source, modelData.errorLine);
+        if (blame) {
+          notices.addNotification("warning", blame, {
+            key: GRAPH_EDIT_BROKE_KEY,
+            action: {
+              label: "Undo",
+              title: "Put the code back as it was before this edit",
+              testId: "graph-edit-undo",
+              onClick: () => void get().undoLastGraphEdit(),
+            },
+          });
+        }
+      }
+    }
     // Shown to the user in the diagnostics bar, so it goes in the activity
     // log (#1287) — the message only, never the source; once per distinct error.
     if (brokenModel && modelData.error !== lastRecordedModelError) {
@@ -1013,7 +1140,13 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }
     const builtNothing = !modelData?.compositions?.length;
     const haveAGraph = get().nodes.length > 0;
-    if (brokenModel && builtNothing && haveAGraph) {
+    // #386: hold only for the same file being edited or reloaded. A different
+    // model that fails to build must not leave the previous model's graph, title
+    // and Inspector up looking current: that model is no longer the one open.
+    // The build below then shows an empty canvas with the error, as for a broken
+    // file opened cold.
+    const switchedModel = pendingFreshOpenLayout || graphBuiltFor !== get().filePath;
+    if (brokenModel && builtNothing && haveAGraph && !switchedModel) {
       set({
         modelError: modelData.error,
         modelErrorLine: modelData.errorLine || null,
@@ -1071,7 +1204,12 @@ export const useModelStore = create<ModelState>((set, get) => ({
     const screenNodes = get().nodes;
     const screenEdges = get().edges;
     const isReload = !pendingFreshOpenLayout && !viewChanged && screenNodes.length > 0;
-    if (pendingFreshOpenLayout || viewChanged) {
+    // #346: fit the graph in view only for a model opened or a view switch.
+    const fitAfterLoad = pendingFreshOpenLayout || viewChanged || lastFittedFile !== get().filePath;
+    lastFittedFile = get().filePath;
+    const keepAuto = keepAutoLayoutForFold && viewChanged && !pendingFreshOpenLayout && get().autoLayout;
+    keepAutoLayoutForFold = false;
+    if ((pendingFreshOpenLayout || viewChanged) && !keepAuto) {
       pendingFreshOpenLayout = false;
       set({ autoLayout: Object.keys(savedPositions).length === 0 });
     }
@@ -1306,6 +1444,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
                 params: {},
                 function: null,
                 line: lineMap[findVarName(name)],
+                memberNames: compositionMemberNames(nodeData),
               },
             });
             if (isNested) { cursorY += 140; } else { cursorX += 220; }
@@ -1473,14 +1612,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
           target: targetId,
           sourceHandle: proj.sender?.port || undefined,
           targetHandle: proj.receiver?.port || undefined,
-          type: "smoothstep",
+          // #425: drawn like any projection, in show_graph's controller colour.
+          type: "projectionEdge",
           animated: false,
-          style: { strokeWidth: 2 },
+          style: getEdgeStyle("ControlProjection"),
           data: {
             label: cleanName(proj.name),
             type: proj.type || "ControlProjection",
             sender: proj.sender,
             receiver: proj.receiver,
+            fromController: true,
           },
         });
       }
@@ -1496,14 +1637,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
             target: ctrl.objectiveMechanism.name,
             sourceHandle: proj.sender?.port || undefined,
             targetHandle: proj.receiver?.port || undefined,
-            type: "smoothstep",
+            type: "projectionEdge",
             animated: false,
-            style: { strokeWidth: 2 },
+            style: getEdgeStyle("MappingProjection"),
             data: {
               label: cleanName(proj.name),
               type: proj.type || "MappingProjection",
               sender: proj.sender,
               receiver: proj.receiver,
+              // show_graph draws the controller's inputs in its colour too.
+              fromController: true,
             },
           });
         }
@@ -1513,12 +1656,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
           id: `${ctrl.objectiveMechanism.name}_to_${ctrlMech.name}`,
           source: ctrl.objectiveMechanism.name,
           target: ctrlMech.name,
-          type: "smoothstep",
+          type: "projectionEdge",
           animated: false,
-          style: { strokeWidth: 2 },
+          style: getEdgeStyle("MappingProjection"),
           data: {
             label: "objective → controller",
-            type: "ControlProjection",
+            // A MappingProjection in PsyNeuLink; show_graph draws it as an
+            // arrow in the controller's colour (#425).
+            type: "MappingProjection",
+            fromController: true,
           },
         });
       }
@@ -1568,7 +1714,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
           target: targetId,
           sourceHandle: proj.sender?.port || undefined,
           targetHandle: proj.receiver?.port || undefined,
-          type: "smoothstep",
+          type: "projectionEdge",
           animated: false,
           style: getEdgeStyle(proj.type || "LearningProjection"),
           markerEnd: getEdgeMarker(proj.type || "LearningProjection"),
@@ -1911,6 +2057,22 @@ export const useModelStore = create<ModelState>((set, get) => ({
       : savedPositions;
     const hasPlaced = Object.keys(placed).length > 0;
 
+    // #385: the shape show_graph draws each node in, as the backend read it
+    // from show_graph's own description; nodeShapeFor prefers it to the role
+    // rule. Set before the layout, which sizes an undrawn circle as a circle.
+    const showGraphShapes: Record<string, string> = modelData.showGraphShapes || {};
+    for (const n of nodes) {
+      if (n.type !== "mechanismNode") continue;
+      const sgShape = showGraphShapes[n.id];
+      if (sgShape) n.data = { ...n.data, showGraphShape: sgShape };
+    }
+
+    // #425: each projection drawn as show_graph draws it: its arrowhead (a
+    // box for a control projection), line and colour, from show_graph's own
+    // edges where the backend read them, else by show_graph's rule for its
+    // type and sender.
+    applyProjectionLooks(nodes, edges, modelData.showGraphEdges);
+
     let layoutNodes: Node[];
     if (autoLayout) {
       // Auto layout: compute positions via the active layout engine (#415).
@@ -2116,6 +2278,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // ProjectionEdge can fan curves apart at shared endpoints (#278).
     annotateEdgeBundles(edges);
 
+    graphBuiltFor = get().filePath;
     set({
       ...(markSaved ? { savedSource: get().source, previewPath: null } : {}),
       nodes: layoutNodes, edges, lineMap,
@@ -2136,7 +2299,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
       // with no previous graph to hold, and recording that as "the last
       // version that built" would be exactly backwards.
       ...(modelData.error
-        ? {}
+        ? // A different model's last good version is not this one's (#386).
+          switchedModel ? { lastGoodSource: null, lastGoodAt: null } : {}
         : { lastGoodSource: get().source, lastGoodAt: Date.now() }),
       shownSkippedErrors: ((modelData.skippedStatements || []) as SkippedStatement[]).map((st) => st.error),
       partialExecution: modelData.partialExecution || false,
@@ -2169,6 +2333,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
       // nested), so flat↔nested round-trips don't clobber each other.
       // A load that brings no layout leaves what is saved as it was (#164).
       lastLayoutPositions: layout === undefined && isReload ? get().lastLayoutPositions : savedPositions,
+      ...(fitAfterLoad ? { graphFitSeq: get().graphFitSeq + 1 } : {}),
+      ...(!autoLayout && hasPlaced ? { savedLayoutSeq: get().savedLayoutSeq + 1 } : {}),
     });
     // #282: hydrate dragged-port overrides from the sidecar. Persisted keyed by
     // varName (like positions); remap to the runtime node ids the graph uses.

@@ -94,7 +94,7 @@ const hitPath = (page: Page) =>
  */
 const drawnPath = (page: Page) => page.locator(".react-flow__edge path").first();
 
-test.describe("edge shaping does not pan the canvas (#975)", () => {
+test.describe("edge shaping does not pan the canvas (#975)", { tag: "@ci" }, () => {
   test("dragging an unselected edge bends it and leaves the viewport put", async ({ page }) => {
     await openStroop(page);
     const edge = hitPath(page);

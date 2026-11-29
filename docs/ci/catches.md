@@ -21,6 +21,66 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## Two bundled layouts drew nodes over each other on Linux (2026-11-26)
+
+**Caught by:** `e2e` → `saved-layouts-no-overlap.spec.ts`, "every reference
+model's saved layout: no two nodes overlap", both variants, on the 0.6.16-rc1
+batch ([#456](https://github.com/jonhanke-nam/PsyNeuView/pull/456)), on CI's
+Linux runner only
+
+With #423's show_graph proportions a mechanism drawn as a circle is as tall as
+its name is wide, so its height follows the font. Kalanthroff's RESPONSE_LAYER
+(176 px tall on a Mac) sat 4 px above COLOR_LAYER, and Nieuwenhuis's RESPONSE
+LAYER 11 px above DECISION LAYER. Linux's wider font metrics made the circles
+taller, and they overlapped by 1 and 2 px: an outline running into the next
+node, on screen for anyone on Linux. It passed on a Mac, where the same layouts
+just fit. Fixed in the layout data, not the test: each bundled layout now
+leaves room for nodes 10% bigger than a Mac draws them, with the type and role
+tags on (Kalanthroff's rows moved apart and its inputs spread out; Nieuwenhuis's
+RESPONSE LAYER moved up), so no node is nudged on any platform.
+
+## Stepping a run stopped the trial card short, under a row that wasn't there (2026-11-24)
+
+**Caught by:** `e2e` → `tour-ring-clear-of-text.spec.ts`, "no step's ring
+crosses text (pnl-simple-configurations)", on both attempts on the rc2 batch
+([#373](https://github.com/jonhanke-nam/PsyNeuView/pull/373))
+
+#357 gave the whole Run panel a top scroll padding the height of the sticky
+Run row, so that a node's header or a focused trial input scrolled into view
+would stop below the row. But the row is sticky only inside the inputs column,
+and never covers the results. When stepping a run scrolled the current trial
+card into view, it stopped about 50 px short, leaving the results' "Input 5
+values, as list grid" row cut off at the panel's top edge. The walkthrough
+ring for the Run panel, which sits astride the panel's edge when the tab bar
+above has no room, then had text under it and was drawn inside the panel,
+through that row. Fixed by moving the offset from the panel to the inputs
+column's own elements (`scroll-margin-top`), so the card scrolls flush again
+and the inputs still stop below the row (`run-followups.spec.ts` and
+`run-sticky-node-headers.spec.ts` still pass).
+
+## Undo right after a code edit said "Nothing to undo" (2026-11-24)
+
+**Caught by:** `e2e` → `stale-run-results.spec.ts`, "Undo makes the results
+current", failing on both attempts on the 0.6.17 batch's run (#355) and passing
+on a Mac (#366)
+
+A code edit becomes a History step only when its live preview has rebuilt the
+model: the 1.5 s pause after typing, then the build. The kept trace showed all
+three Undo presses landing within 1.4 s of the edit, before the preview was
+sent, and each said "Nothing to undo". The edit stayed in the editor, so the
+run's results stayed marked as from an earlier version. Anyone pressing Undo
+just after typing got the same. It passed on a Mac only because the test
+browser reports Windows (Playwright's Desktop Chrome), so the app's Undo is
+Ctrl+Z there; the test's Cmd+Z went to the code editor's own text undo
+instead, and never used PsyNeuView's Undo. The two hash inputs, now attached
+by the test on failure, differed only at the edit (`gain=1.1` against
+`gain=1.7`), with the same length and the same composition: not line endings,
+a trailing newline or a reload's rewrite. Fixed by taking the edit as a step
+when Undo is pressed, and by dropping a preview sent before an Undo or Redo so
+its graph can't land under the restored code. The test presses Ctrl+Z, once,
+right after the edit, on every machine, then Redo
+([#366](https://github.com/jonhanke-nam/PsyNeuView/issues/366)).
+
 ## The sandbox's sweep killed a Learn job that started during it (2026-11-23)
 
 **Caught by:** `Backend tests` → `backend pytest` (Python 3.13),
@@ -349,3 +409,5 @@ kept here so the cost/value of standing up CI is visible too.
 | 2026-10-29 | Backend pytest | `test_an_outside_save_to_an_open_library_model_updates_the_app_once_and_quickly` budgets 10s from an outside save to `file_changed`, which includes re-reading EGO. Locally that step is about 3s once the rest of the suite has run (2.4s alone; PsyNeuLink's in-process registries grow), and a CI runner is about 3.5x slower: the test took 18-22s overall on devel's runs, the step itself at the edge. Three lesson PRs failed it at 10.3-10.7s in one job each. Running only devel's demo tests first, or all the new lessons' too, moved the local step by 0.04s, so the lessons weren't the cause: the budget had no headroom on CI. | CI gets 20s; the 10s promise still holds on a laptop ([#154](https://github.com/jonhanke-nam/PsyNeuView/pull/154)) |
 | 2026-11-23 | E2E | `graph-hit-areas.spec.ts`, "the sweep, at three zooms with interface nodes: stroop_reference_with_lc.py", failed on both attempts on [#316](https://github.com/jonhanke-nam/PsyNeuView/pull/316): 172 points inside the input nodes at the zoomed-out step hit the pane. The trace showed why: turning on Interface nodes reloads the model (`POST /api/model/load`, about 3.2 s on the runner, still in flight), and the spec waited only 800 ms before sweeping. The reload landed between the fitted and zoomed-out sweeps, React Flow remounted the nodes hidden until measured, and every point fell through to the pane. A race with no margin, not a product bug: devel had passed it by tens of milliseconds, and #316's changes (labels, the diagnostics bar, the Inspector legend) didn't touch the reload; a 6× CPU-throttled local timing of the toggle was the same on both. | The spec waits for that reload's response, for the interface nodes to show and for the busy wheel to clear before sweeping ([#316](https://github.com/jonhanke-nam/PsyNeuView/pull/316)) |
 | 2026-11-23 | E2E | On [#316](https://github.com/jonhanke-nam/PsyNeuView/pull/316), after the curve-handles PR (#302) merged into devel, `edge-curve-handles.spec.ts` waited 20 s for a button named "Open from path..." on both attempts: #302's new spec was written against the old three-dot label, and #316 had renamed every label to "…". Each branch was green alone; the merge was not. | The spec selects "Open from path…", and `styleConventions.test.ts` now fails, in seconds and in vitest, on any e2e spec that selects a "..." label ([#316](https://github.com/jonhanke-nam/PsyNeuView/pull/316)) |
+| 2026-11-24 | E2E | `run-trial-seconds.spec.ts` waited for the first OK response whose URL contained `/api/model/run`. Since #357 the Run panel polls `/api/model/run/progress/{id}` every 300 ms while a run goes, and on the slower CI runner a poll answered (with `{trial, total, seconds}`) before the run did, so `data.results` was undefined. Per-trial times still showed; only the spec's reading was wrong. Two other specs had the same loose match. | The three specs match the run's URL exactly ([#373](https://github.com/jonhanke-nam/PsyNeuView/pull/373)) |
+| 2026-11-25 | E2E | `edge-routing-no-crossings.spec.ts`, "an edge routes around a node moved onto it", failed about 1 run in 10, on devel too (#444). It looked like the model reloading after a save, but the failed run's network log had no write to the model file. Switching Layout: Auto to Custom reloads the model (about 0.5 s here), and the spec's drags landed before the reply did, which rebuilt the graph from the old positions. A user dragging straight after the switch lost the drag the same way. | The switch drops its reply if the user moved anything while it was out; a new `@ci` test holds the reload until a node is dragged ([#448](https://github.com/jonhanke-nam/PsyNeuView/pull/448)) |

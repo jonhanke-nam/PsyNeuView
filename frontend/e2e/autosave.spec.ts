@@ -87,7 +87,7 @@ async function holdsFor(page: Page, ms: number, check: () => void) {
 
 const status = (page: Page) => page.getByTestId("autosave-status");
 
-test.describe("autosave (#1347)", () => {
+test.describe("autosave (#1347)", { tag: "@ci" }, () => {
   test.afterEach(async ({ page }) => {
     await setAutosave(page, { enabled: false, seconds: 10 });
   });

@@ -7,7 +7,7 @@
 
 import { useLivePreviewStore } from "@/stores/livePreviewStore";
 import { BACKGROUND_HEADER } from "@/stores/busyStore";
-import { modelLoadOptions } from "@/utils/showGraphLoadRequest";
+import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useEffect, useRef, useCallback, useMemo, useState, type CSSProperties } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
@@ -27,6 +27,7 @@ import { useUIStore } from "@/stores/uiStore";
 import { useTextScale } from "@/stores/textSizeStore";
 import type { MechanismData } from "@/stores/modelStore";
 import { recordAction, recordSave } from "@/utils/history";
+import { historyMoveCount } from "@/hooks/useUndoRedo";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { parseYamlMapping, findEntryAtLine, findLineFor } from "@/utils/yamlMapping";
@@ -432,6 +433,7 @@ export function CodeEditor() {
     const savedAtSend = useModelStore.getState().savedSource;
     if (currentSource === savedAtSend) return;
     if (useExternalChangeStore.getState().pending) return;
+    const movesAtSend = historyMoveCount();
 
     if (previewAbortRef.current) previewAbortRef.current.abort();
     previewAbortRef.current = new AbortController();
@@ -457,7 +459,9 @@ export function CodeEditor() {
       // out. Its answer describes the buffer we had then; adopting it would put
       // the old graph under the new file's source.
       const now = useModelStore.getState();
-      if (now.filePath !== filePath || now.savedSource !== savedAtSend) {
+      // An Undo or Redo since (#366) put other code in the editor: the graph
+      // built from this text would sit under it, and Run would run it.
+      if (now.filePath !== filePath || now.savedSource !== savedAtSend || historyMoveCount() !== movesAtSend) {
         setSyncStatusWithClear("idle");
         return;
       }
@@ -518,9 +522,10 @@ export function CodeEditor() {
     // change that landed after we loaded (#926). savedSource is exactly that:
     // the text we last loaded or wrote.
     const baseSource = useModelStore.getState().savedSource;
+    // The view shown goes too (#431): the model sent back is re-read in it.
     const body = bundleOrigin
-      ? { file_path: filePath, source: currentSource, bundle_path: bundleOrigin }
-      : { file_path: filePath, source: currentSource, base_source: baseSource };
+      ? { file_path: filePath, source: currentSource, bundle_path: bundleOrigin, ...modelViewOptions() }
+      : { file_path: filePath, source: currentSource, base_source: baseSource, ...modelViewOptions() };
     // Counted so autosave never starts a second save over this one (#1347).
     const endSave = useAutosaveStore.getState().beginSave();
     try {

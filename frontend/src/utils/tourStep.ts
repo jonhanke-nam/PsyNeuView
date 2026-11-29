@@ -73,9 +73,10 @@ export interface TourState {
   nodeParams: Record<string, Record<string, string>>;
   /**
    * The inputs the most recent run actually submitted, by node name: one
-   * vector per trial. Null until the model has run.
+   * value per trial, a vector or one array per port (#330). Null until the
+   * model has run.
    */
-  lastRunInputs: Record<string, number[][]> | null;
+  lastRunInputs: Record<string, unknown[]> | null;
   /** Each node's function class ("Linear", "Logistic"), by node name. */
   nodeFunctions: Record<string, string>;
   /** The most recent completed training, or null if nothing has trained. */
@@ -327,6 +328,12 @@ export interface TourStep {
 /** `opens: new model`: the step teaches Open ▸ New Model…. */
 export const OPENS_NEW_MODEL = "new model";
 
+/** The graph view a walkthrough was written for (#428): what the view menu shows. */
+export const WALKTHROUGH_VIEWS = ["nested", "flattened", "pytorch"] as const;
+export type WalkthroughView = (typeof WALKTHROUGH_VIEWS)[number];
+/** How a walkthrough wants one of its model's compositions drawn in the nested view. */
+export type WalkthroughFold = "folded" | "open";
+
 export interface Walkthrough {
   id: string;
   title: string;
@@ -364,6 +371,17 @@ export interface Walkthrough {
   developerMode?: boolean;
   /** About how long it takes, in minutes, for the menu (#1310). */
   minutes?: number;
+  /**
+   * The view the walkthrough was written for (#428). Starting it switches the
+   * graph to this view before step 1, and the learner's own comes back after.
+   * Every shipped walkthrough declares one (a unit test checks).
+   */
+  view?: WalkthroughView;
+  /**
+   * Compositions to fold or open, by name, when the steps need one a certain
+   * way in the nested view (#428). Others keep the nested view's default (#395).
+   */
+  compositions?: Record<string, WalkthroughFold>;
   steps: TourStep[];
 }
 
@@ -503,7 +521,12 @@ export function watchesDom(condition: TourCondition): boolean {
  * Whether per-trial values match what was actually submitted, node by node.
  * An empty spec never matches: a typo must not auto-advance.
  */
-function sameTrials(wanted: TrialInputs, actual: Record<string, number[][]>): boolean {
+/** Every number in a trial's value, in order: `[[0, 1], [1]]` gives [0, 1, 1]. */
+function flatTrial(value: unknown): unknown[] {
+  return Array.isArray(value) ? value.flatMap(flatTrial) : [value];
+}
+
+function sameTrials(wanted: TrialInputs, actual: Record<string, unknown[]>): boolean {
   const entries = Object.entries(wanted);
   if (entries.length === 0) return false;
   return entries.every(([node, trials]) => {
@@ -513,7 +536,7 @@ function sameTrials(wanted: TrialInputs, actual: Record<string, number[][]>): bo
     if (got.length !== trials.length) return false;
     return trials.every((trial, t) => {
       const want = asVector(trial);
-      const row = got[t] ?? [];
+      const row = got[t] === undefined ? [] : flatTrial(got[t]);
       return want.length === row.length && want.every((v, i) => v === row[i]);
     });
   });
@@ -523,7 +546,7 @@ function sameTrials(wanted: TrialInputs, actual: Record<string, number[][]>): bo
 export function parseWalkthrough(text: string): Walkthrough {
   const raw = yaml.load(text) as Partial<Walkthrough> | undefined;
   if (!raw || typeof raw !== "object") throw new Error("walkthrough: not a mapping");
-  const { id, title, model, course, orientation, psyneulink, docs, developerMode, minutes, steps } = raw;
+  const { id, title, model, course, orientation, psyneulink, docs, developerMode, minutes, view, compositions, steps } = raw;
   if (!id || !title) throw new Error("walkthrough: needs id and title");
   if (!Array.isArray(steps) || steps.length === 0) throw new Error("walkthrough: needs steps");
   steps.forEach((step, i) => {
@@ -538,6 +561,16 @@ export function parseWalkthrough(text: string): Walkthrough {
     }
     if (step.say !== undefined && typeof step.say !== "string") {
       throw new Error(`walkthrough: step "${step.id}" say must be text`);
+    }
+    // #409: a key is named as {key:<shortcut id>} in the instruction only.
+    // Narration reads fixed, recorded lines, so the caption is written out and
+    // must exist: without one, narration would read the instruction, token
+    // and all.
+    if (/\{key:/.test(step.instruct) && step.say === undefined) {
+      throw new Error(`walkthrough: step "${step.id}" names a {key:…} in its instruction, so needs its own say`);
+    }
+    if (step.say !== undefined && /\{key:/.test(step.say)) {
+      throw new Error(`walkthrough: step "${step.id}" say can't name a {key:…}; narration reads it as written`);
     }
     if (step.say_phonemes !== undefined && (typeof step.say_phonemes !== "string" || step.say === undefined)) {
       throw new Error(`walkthrough: step "${step.id}" say_phonemes must be text, and needs a say`);
@@ -575,6 +608,22 @@ export function parseWalkthrough(text: string): Walkthrough {
   if (minutes !== undefined && (typeof minutes !== "number" || minutes <= 0)) {
     throw new Error(`walkthrough "${id}": minutes must be a number`);
   }
+  if (view !== undefined && !(WALKTHROUGH_VIEWS as readonly unknown[]).includes(view)) {
+    throw new Error(`walkthrough "${id}": view must be one of ${WALKTHROUGH_VIEWS.join(", ")}, got ${JSON.stringify(view)}`);
+  }
+  if (compositions !== undefined) {
+    if (!compositions || typeof compositions !== "object" || Array.isArray(compositions)) {
+      throw new Error(`walkthrough "${id}": compositions must map a composition's name to folded or open`);
+    }
+    for (const [name, fold] of Object.entries(compositions)) {
+      if (fold !== "folded" && fold !== "open") {
+        throw new Error(`walkthrough "${id}": composition "${name}" must be folded or open, got ${JSON.stringify(fold)}`);
+      }
+    }
+    if (view !== "nested") {
+      throw new Error(`walkthrough "${id}": compositions fold only in the nested view, so it needs view: nested`);
+    }
+  }
   return {
     id,
     title,
@@ -585,6 +634,8 @@ export function parseWalkthrough(text: string): Walkthrough {
     docs: docList,
     developerMode,
     minutes,
+    view,
+    compositions,
     steps,
   };
 }
