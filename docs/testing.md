@@ -133,10 +133,11 @@ PNV_NH_UPDATE_BASELINE=1 PW_PROD_PORT=<port> PYTHONPATH=$PWD/../backend \
 The same command raises the baseline. Do that only on purpose, and say why in
 the pull request: the diff of the JSON shows exactly what got worse.
 
-**Layout that changes between runs:** one measurement is held only to the
-must-be-0 rules, not to its baseline. That is EGO's PyTorch view in Layered:
-Layered orders that view's nodes differently from run to run. These
-measurements are listed in `UNSTEADY` in the spec, each with its reason.
+**Layout that changes between runs:** a measurement listed in `UNSTEADY` in
+the spec, with its reason, is held only to the must-be-0 rules, not to its
+baseline. The list is empty: EGO's PyTorch view in Layered was on it until
+#441 made that layout the same from run to run.
+
 `PNV_NH_MODELS=a.py,b.py` narrows the models while you work on one. The
 models left out are then reported as not measured.
 

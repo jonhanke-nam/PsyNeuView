@@ -50,12 +50,9 @@ const MODELS = [
 // Measurements whose layout changes from run to run, so their counts can't be
 // held to a baseline: still measured, and still held to the rules that need
 // none (nothing through a node, no nodes on nodes).
-const UNSTEADY: Record<string, string> = {
-  // Layered places the PyTorch view's nodes in a different order from run to
-  // run (the EM frame's width and the CONTEXT row's order change), so its
-  // overlap length moves between about 1700 and 1780 and a wiggle comes and goes.
-  "Giallanza2024_ego_study2.py | PyTorch view | Layered, Bottom-Up": "Layered layout of EGO's PyTorch view varies between runs",
-};
+// Keyed like the baseline, each with its reason. Empty since #441 made the
+// Layered layout of EGO's PyTorch view the same from run to run.
+const UNSTEADY: Record<string, string> = {};
 
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
