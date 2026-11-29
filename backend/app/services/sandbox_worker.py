@@ -95,6 +95,7 @@ _SKIP_MECH_PARAMS = {
     "has_initializers", "input_ports", "output_ports", "function",
     "integrator_function", "integrator_function_value",
     "initial_value", "termination_measure", "termination_measure_value",
+    # Shown in their own per-port form as "labelsDicts" (#459), not as params.
     "input_labels_dict", "output_labels_dict",
 }
 
@@ -4841,7 +4842,7 @@ def serialize_mechanism(mech):
             "validTypes": _valid_function_types(mech, func),
         }
 
-    return {
+    result = {
         "name": mech.name,
         "type": mech_type,
         "inputPorts": input_ports,
@@ -4850,6 +4851,24 @@ def serialize_mechanism(mech):
         "params": params,
         "function": func_info,
     }
+    _add_labels_dicts(mech, result)
+    return result
+
+
+def _add_labels_dicts(mech, result):
+    """Add PsyNeuLink's input/output labels, per port, when the node has any (#459).
+
+    ``input_labels_dict`` / ``output_labels_dict`` stay out of ``params``: they
+    are shown in their own Inspector sections, in the per-port form built by
+    ``app.services.value_labels``.
+    """
+    try:
+        from app.services.value_labels import labels_dicts
+    except Exception:
+        return
+    found = labels_dicts(mech)
+    if found:
+        result["labelsDicts"] = found
 
 
 def _handle_one_task(payload_str: str) -> str:
