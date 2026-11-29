@@ -138,11 +138,17 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
   };
 }
 
-/** Smoothness over all lines: total wiggles, hooked lines, and the worst by name. */
+/**
+ * Smoothness over all lines: total wiggles, hooked lines, and the worst by
+ * name. Self-loops are left out: they turn back on themselves by design (#425),
+ * as edge-smoothness.spec.ts leaves them out too. They still count for lines on
+ * lines and lines through nodes.
+ */
 export function smoothnessOf(edges: NEdge[]) {
   let wiggles = 0, hooks = 0, maxInflections = 0;
   const worst: string[] = [];
   for (const e of edges) {
+    if (e.s && e.s === e.t) continue;
     const s = smoothness(e.pts);
     maxInflections = Math.max(maxInflections, s.changes);
     wiggles += s.wiggles;

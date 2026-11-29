@@ -3,7 +3,7 @@
  * Wiggles and hooks are curveSmoothness.ts's, tested in curveSmoothness.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { addedOverlaps, fitToCanvas, ratchet, resample, scoreGeometry, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
+import { addedOverlaps, fitToCanvas, ratchet, resample, scoreGeometry, smoothnessOf, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
 
 const line = (id: string, s: string, t: string, pts: P[]): NEdge => ({ id, s, t, pts: resample(pts) });
 const box = (id: string, x: number, y: number, w = 60, h = 30, frame = false): NBox => ({
@@ -51,6 +51,19 @@ describe("nothing-hidden score (#389)", () => {
       edges: [],
     });
     expect(s.nodeOverlapPairs).toBe(1);
+  });
+});
+
+describe("smoothness over all lines (#389)", () => {
+  it("leaves out self-loops, which turn back by design", () => {
+    // In along a straight, round a tight loop, and back out.
+    const loop = [
+      { x: -100, y: 0 },
+      ...Array.from({ length: 41 }, (_, i) => ({ x: 15 * Math.sin((i * 2 * Math.PI) / 40), y: 15 - 15 * Math.cos((i * 2 * Math.PI) / 40) })),
+      { x: 100, y: 0 },
+    ];
+    expect(smoothnessOf([line("1", "A", "A", loop)]).hooks).toBe(0);
+    expect(smoothnessOf([line("1", "A", "B", loop)]).hooks).toBeGreaterThan(0);
   });
 });
 
