@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import WebSocket
 
-from app.services.assistant.review import UnreviewedAssistantCode
+from app.services.assistant.review import UnreviewedAssistantCode, require_runnable
 from app.services.introspector import load_and_introspect
 from app.services.file_writer import apply_parameter_change, apply_structural_change
 from app.services.watcher import WatchUnavailable, file_watcher
@@ -63,6 +63,10 @@ def _on_file_changed(file_path: str) -> None:
     """
     try:
         source = Path(file_path).read_text()
+        # The page re-reads the model itself now (#442), and that read would
+        # be refused; say so here, as before, so it offers the review instead
+        # of a reload that fails (#179). Nothing is executed either way.
+        require_runnable(file_path)
         message = {
             "type": "file_changed",
             "filePath": file_path,
