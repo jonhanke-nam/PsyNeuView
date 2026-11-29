@@ -18,7 +18,7 @@ import { useValueViews } from "@/stores/valueViewStore";
 import { useGraphSettings } from "./graphSettingsStore";
 import { useExternalChangeStore } from "./externalChangeStore";
 import { useLayoutStore } from "./layoutStore";
-import type { GSCInfo, BasicConditionEntry, ConditionInfo, SchedulerConfig, DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile } from "@/types/model";
+import type { GSCInfo, BasicConditionEntry, ConditionInfo, SchedulerConfig, DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile, LabelsDicts } from "@/types/model";
 import { buildStepNodeValues, type StepNodeValues } from "@/utils/traceValues";
 import { deriveTrialBoundaries } from "@/utils/trialBoundaries";
 import { newlyBrokenStatement, type SkippedStatement } from "@/utils/previewBreak";
@@ -368,6 +368,8 @@ export interface MechanismData {
   // #385: the Graphviz shape show_graph draws this node in (doublecircle,
   // octagon, ...), where the backend could ask show_graph.
   showGraphShape?: string;
+  // #459: PsyNeuLink's input/output labels per port, when the node has any.
+  labelsDicts?: LabelsDicts;
 }
 
 interface ModelState {
@@ -1496,6 +1498,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
               // that composition lived in the saved (nested) layout.
               compPath: nodeData.compPath,
               excludeFromGradientCalc: nodeData.excludeFromGradientCalc,
+              labelsDicts: nodeData.labelsDicts,
             },
           };
           if (parentId) nodeConfig.parentId = parentId;
