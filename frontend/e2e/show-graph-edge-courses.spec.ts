@@ -1,4 +1,11 @@
 import { mutatingTest as test, expect } from "./test-base";
+import path from "path";
+import { fileURLToPath } from "url";
+import type { Page } from "@playwright/test";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// A demo with no saved layout: it opens in Auto.
+const DEMO = path.resolve(__dirname, "../../backend/demos/feedforward_network.py");
 
 /**
  * #23: in the "Like show_graph" layout, edges follow show_graph's own courses
@@ -145,6 +152,11 @@ test("a slow show_graph answer still shows the whole graph @ci", async ({ page }
   await expect(curved).toHaveCount(total, { timeout: 30000 });
 
   // Every node ends up inside the canvas.
+  await expectAllNodesInView(page);
+});
+
+/** Every node is drawn inside the canvas. */
+async function expectAllNodesInView(page: Page) {
   const pane = (await page.locator(".react-flow").boundingBox())!;
   await expect
     .poll(async () => {
@@ -156,4 +168,75 @@ test("a slow show_graph answer still shows the whole graph @ci", async ({ page }
       ).length;
     }, { timeout: 10000 })
     .toBe(0);
+}
+
+/** Open the demo in Auto, Like show_graph, with show_graph's answer held until `release`. */
+async function openInAutoWithShowGraphHeld(page: Page) {
+  // No saved choice of layout: models open Like show_graph (#24).
+  await page.addInitScript(() => localStorage.removeItem("psyneuview.graph.layoutDefault"));
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let answered!: () => void;
+  const ready = new Promise<void>((r) => (answered = r));
+  await page.route("**/api/model/show-graph", async (route) => {
+    const response = await route.fetch();
+    answered();
+    await held;
+    await route.fulfill({ response });
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
+  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByRole("button", { name: "Open from path…" }).click();
+  const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
+  await prompt.fill(DEMO);
+  await prompt.press("Enter");
+  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('select:has(option[value="showgraph"])')).toHaveValue("showgraph");
+  await expect(page.getByRole("button", { name: "Layout: Auto" })).toBeVisible();
+  await ready;
+  return release;
+}
+
+const viewport = (page: Page) =>
+  page.locator(".react-flow__viewport").evaluate((el) => (el as HTMLElement).style.transform);
+
+/**
+ * #501: the same for a model opened in Auto. Its show_graph layout landing
+ * after the view stopped fitting the newly opened graph fits the view, so
+ * nothing is left off-screen...
+ */
+test("a slow show_graph answer after an open in Auto still shows the whole graph @ci", async ({ page }) => {
+  const release = await openInAutoWithShowGraphHeld(page);
+  // Longer than the view keeps fitting a newly opened graph (1.5 s).
+  await page.waitForTimeout(2500);
+  release();
+  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30000 });
+  await expectAllNodesInView(page);
+});
+
+/** ...unless the user has panned or zoomed since the open: the view is theirs. */
+test("a slow show_graph answer leaves a view the user moved alone @ci", async ({ page }) => {
+  const release = await openInAutoWithShowGraphHeld(page);
+  await page.waitForTimeout(2500);
+  // Zoom out a little with the wheel, over the canvas.
+  const pane = (await page.locator(".react-flow").boundingBox())!;
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => viewport(page)).not.toBe("");
+  let before = "";
+  await expect
+    .poll(async () => {
+      const now = await viewport(page);
+      const settled = now === before;
+      before = now;
+      return settled;
+    }, { intervals: [300] })
+    .toBe(true);
+
+  release();
+  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30000 });
+  // Long enough for a fit to have happened (it runs 50 ms after the layout).
+  await page.waitForTimeout(1000);
+  expect(await viewport(page)).toBe(before);
 });
