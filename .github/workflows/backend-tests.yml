@@ -165,7 +165,63 @@ jobs:
         # In parallel across the runner's cores (-n auto, 4 on ubuntu-latest),
         # and list the 30 slowest tests so where the time goes is visible in
         # every run (#1250). Serial, the suite ran 25-29 min against a 30-min
-        # limit.
+        # limit. The experimental AI assistant is off here, as for users
+        # (#200); tests/test_assistant_experimental.py proves it is absent.
+        # The job below runs the suite with it on.
+        env:
+          PSYNEUVIEW_ASSISTANT_EXPERIMENTAL: "0"
+        run: .venv/bin/python -m pytest tests -q -ra -n auto --durations=30
+
+
+  # The experimental AI assistant ON (#179, #200): the whole suite again, then
+  # its security suites under the worker pool and the OS sandbox. A check of
+  # its own, not required on devel yet, so the required checks keep their names.
+  backend-tests-assistant-on:
+    name: backend pytest (assistant on)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      PSYNEUVIEW_ASSISTANT_EXPERIMENTAL: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Free up runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends graphviz
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.11"
+          enable-cache: false
+
+      - name: Install backend from the lock
+        working-directory: backend
+        run: |
+          uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
+          uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+
+      - name: Run backend tests with the assistant on
+        working-directory: backend
         run: .venv/bin/python -m pytest tests -q -ra -n auto --durations=30
 
       # The run above uses the fork server where it can (it can here). While
@@ -194,6 +250,55 @@ jobs:
         run: |
           .venv/bin/python -m pytest tests/test_assistant_runner_guard.py tests/test_os_sandbox.py tests/test_os_sandbox_routes.py -q -ra -n auto
           PSYNEUVIEW_WORKER_ISOLATION=pool .venv/bin/python -m pytest tests/test_os_sandbox_routes.py -q -ra -n auto
+
+
+  # #458: no tester or user may ever hit the macOS PyTorch fork crash ("Python
+  # quit unexpectedly"). A PyTorch Learn, an autodiff run and EGO, in every way
+  # a task can run, with the assistant off and on; each must succeed with no
+  # new crash report. Plus the static no-fork guard.
+  macos-torch-runs:
+    name: macOS PyTorch runs (#458)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.11"
+          enable-cache: false
+
+      - name: Install backend from the lock
+        working-directory: backend
+        run: |
+          uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
+          uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+
+      - name: PyTorch runs with the assistant off
+        working-directory: backend
+        env:
+          PSYNEUVIEW_ASSISTANT_EXPERIMENTAL: "0"
+        run: .venv/bin/python -m pytest tests/test_torch_runs_macos.py tests/test_no_fork_on_darwin.py -q -ra
+
+      - name: PyTorch runs with the assistant on
+        working-directory: backend
+        env:
+          PSYNEUVIEW_ASSISTANT_EXPERIMENTAL: "1"
+        run: |
+          .venv/bin/python -m pytest tests/test_torch_runs_macos.py tests/test_no_fork_on_darwin.py -q -ra
+          PSYNEUVIEW_OS_SANDBOX=on .venv/bin/python -m pytest tests/test_torch_runs_macos.py -q -ra
 
   # 3.14 run (#979). Kept as its own job rather than a matrix on backend-tests:
   # a matrix would rename that check to "backend pytest (3.13)" and the
