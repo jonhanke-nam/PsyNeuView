@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Node } from "@xyflow/react";
+import { clampIoDrag } from "./ioRows";
 import { boxesOverlap, clearDroppedNodes, dropOverlapNotice, FRAME_GAP, overlapNotice, separateOverlappingNodes, NUDGE_GAP } from "./nodeOverlap";
 
 const mech = (id: string, x: number, y: number, parentId?: string): Node => ({
@@ -208,5 +209,55 @@ describe("a dropped node gives way (#503)", () => {
     const nodes = [b, c, f, mech("A", 2000, 2000)];
     expect(clearDroppedNodes(nodes, new Set(["B", "C", "F"]), sizeOf)).toEqual([]);
     expect([b.position, c.position, f.position]).toEqual([{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 1000, y: 1000 }]);
+  });
+});
+
+describe("a dropped node gives way within its role's rows (#503, #219)", () => {
+  // 100×40 nodes with roles, as clampIoDrag sees them.
+  const role = (id: string, x: number, y: number, roles: string[] = []): Node => ({
+    id,
+    type: "mechanismNode",
+    position: { x, y },
+    measured: { width: 100, height: 40 },
+    data: { label: id, roles },
+  });
+  const size = () => ({ w: 100, h: 40 });
+  const withinRows = (nodes: Node[]) => (n: Node, at: { x: number; y: number }) =>
+    Math.abs(clampIoDrag(n, at, nodes).y - at.y) < 0.5;
+  const scene = () => {
+    const out = role("out", 0, 0, ["OUTPUT"]);
+    const below = role("below", 0, 45);
+    const input = role("in", 0, 300, ["INPUT"]);
+    const mid = role("mid", 20, 0); // dropped on the outputs' row, onto out
+    return { out, below, input, mid, nodes: [out, below, input, mid] };
+  };
+
+  it("never goes above the outputs' row, even when up is the least move", () => {
+    // Without the rows: up (40 + gap) is least; down runs into `below`.
+    const free = scene();
+    clearDroppedNodes(free.nodes, new Set(["mid"]), size);
+    expect(free.mid.position.y).toBeLessThan(free.out.position.y);
+    // With them: the least move they allow, sideways along the row.
+    const kept = scene();
+    expect(clearDroppedNodes(kept.nodes, new Set(["mid"]), size, { allowed: withinRows(kept.nodes) })).toEqual(["mid"]);
+    expect(kept.mid.position).toEqual({ x: 100 + NUDGE_GAP, y: 0 });
+    for (const o of [kept.out, kept.below, kept.input])
+      expect(boxesOverlap({ ...o.position, ...size() }, { ...kept.mid.position, ...size() })).toBe(false);
+  });
+
+  it("an input or an output gives way only sideways, along its row", () => {
+    const input = role("in", 0, 300, ["INPUT"]);
+    const other = role("x", 40, 310);
+    const nodes = [role("out", 0, 0, ["OUTPUT"]), other, input];
+    // Up (30 + gap) would be least; left (60 + gap) is the least along the row.
+    clearDroppedNodes(nodes, new Set(["in"]), size, { allowed: withinRows(nodes) });
+    expect(input.position).toEqual({ x: 40 - 100 - NUDGE_GAP, y: 300 });
+    expect(other.position).toEqual({ x: 40, y: 310 });
+  });
+
+  it("stays put when no way is allowed", () => {
+    const { nodes, mid } = scene();
+    expect(clearDroppedNodes(nodes, new Set(["mid"]), size, { allowed: () => false })).toEqual([]);
+    expect(mid.position).toEqual({ x: 20, y: 0 });
   });
 });

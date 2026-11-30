@@ -181,12 +181,18 @@ export const FRAME_GAP = 12;
  * that order. A dropped frame is left to frameRoom.ts, which keeps it put and
  * moves what it covers. Dropped nodes are not obstacles to one another: they
  * were moved together. Edits positions in place; returns the ids moved.
+ *
+ * `allowed`, when given, says where a node may go: a way whose clear place it
+ * refuses is not taken, so the least move is the least of those it allows.
+ * With inputs and outputs kept on their rows while dragging (#219), an input
+ * or output gives way only sideways, and any other node never goes above the
+ * outputs' row or below the inputs' row. If no way is allowed the node stays.
  */
 export function clearDroppedNodes(
   nodes: Node[],
   dropped: ReadonlySet<string>,
   sizeOf: (n: Node) => { w: number; h: number },
-  options: OverlapOptions = {},
+  options: OverlapOptions & { allowed?: (n: Node, at: { x: number; y: number }) => boolean } = {},
 ): string[] {
   const tolerance = options.tolerance ?? OVERLAP_TOLERANCE;
   const gap = options.gap ?? NUDGE_GAP;
@@ -220,7 +226,8 @@ export function clearDroppedNodes(
         at = shift(at, w, need);
         by += need;
       }
-      if (hits(at).length === 0 && (!best || by < best.by)) best = { at, by };
+      if (hits(at).length !== 0 || (options.allowed && !options.allowed(d, at))) continue;
+      if (!best || by < best.by) best = { at, by };
     }
     if (!best) continue;
     d.position = best.at;
