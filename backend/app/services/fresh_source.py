@@ -40,7 +40,7 @@ import sys
 import sysconfig
 import threading
 
-__all__ = ["FreshSourceLoader", "module_spec", "install", "forget_changed"]
+__all__ = ["FreshSourceLoader", "forget_changed", "install", "module_spec"]
 
 
 class FreshSourceLoader(importlib.machinery.SourceFileLoader):
@@ -129,7 +129,7 @@ def _installed_roots() -> list[str]:
         import site
         roots.update(site.getsitepackages())
         roots.add(site.getusersitepackages())
-    except Exception:
+    except (AttributeError, OSError):  # a stripped-down site module
         pass
     roots.add(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # backend/app
     # sys.path as it was before any model ran, which is where editable
