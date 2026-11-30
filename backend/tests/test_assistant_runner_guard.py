@@ -196,6 +196,7 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/assistant/keys.py": (3, 0),    # the Keychain's `security` tool
         "services/checkout_updates.py": (1, 0),  # git
         "services/clone_manager.py": (3, 0),     # git
+        "services/assistant/review.py": (1, 0),  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)
         "services/fresh_source.py": (0, 1),      # module_spec (#481): the model's own spec, loaded by its callers after require_runnable/check_model_path; FreshSourceLoader.get_code asks the guard's vet (#179)
         "services/converter.py": (0, 1),         # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
         "services/executor.py": (0, 5),          # in-process run, learn, input nodes (fresh_source.module_spec + exec_module each, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter

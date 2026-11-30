@@ -35,9 +35,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import importlib.machinery
 import os
 import re
+import sys
 import threading
 from pathlib import Path
 
@@ -461,12 +461,17 @@ def settings_files() -> list[str]:
 
 
 # The server's own importers go through the same finder as the worker's,
-# fed from this module's view of the state. Not where a guard is installed
-# already: the sandbox worker has its own (loaded by path) and imports this
-# module only through a helper (executor's, for a run). A second guard
-# installed there replaced the worker's loader wrapper, the worker took that
-# for a model tampering with it and restarted after every run, and the
-# built-model cache (#468) was never reused.
-if "vet" not in importlib.machinery.SourceFileLoader.get_code.__dict__:
+# fed from this module's view of the state. Not inside the sandbox worker:
+# it has its own guard (loaded by path) and imports this module only through
+# a helper (executor's, for a run). A second guard installed there replaced
+# the worker's loader wrapper, the worker took that for a model tampering
+# with it and restarted after every run, and the built-model cache (#468)
+# was never reused.
+def _in_sandbox_worker() -> bool:
+    main_file = getattr(sys.modules.get("__main__"), "__file__", None) or ""
+    return os.path.basename(main_file) == "sandbox_worker.py"
+
+
+if not _in_sandbox_worker():
     import_guard.install(provider=lambda: (_load()["files"], _broken))
     import_guard.install_audit_hook()
