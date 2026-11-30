@@ -1173,6 +1173,35 @@ def task_introspect(params):
     # function-scoped nodes get stable editable handles (#422).
     name_to_var = _build_name_index(source, vars(module))
 
+    # Folding a composition shows the model nested (#467). Built in the
+    # flattened or PyTorch view, the model is described nested as well, from
+    # the same build, so the page can fold without loading the model again.
+    # Only for a model that nests a composition: otherwise the views agree.
+    #
+    # Nested first. Describing a model changes it a little: PsyNeuLink adds a
+    # projection between a nested composition's output and its parent's each
+    # time the parent's roles are worked out, and those show among the nested
+    # composition's interface projections. Described first, the nested view
+    # is described from the model as a nested load would find it; the other
+    # view only inlines nested compositions, so it does not show them.
+    # tests/test_fold_without_reload.py holds both to a load of their own.
+    nested_view = None
+    if (flat or pytorch) and params.get("also_nested") and not developer_mode \
+            and any(isinstance(n, pnl.Composition) for c in all_comps.values() for n in c.nodes):
+        try:
+            t_nested = time.time()
+            nested = [
+                serialize_composition(name, obj, line_map, proj_name_lookup, name_to_var)
+                for name, obj in all_comps.items()
+            ]
+            nested_view = {
+                "compositions": nested,
+                "diagnostics": _compute_diagnostics(module, nested, line_map, pnl),
+            }
+            timings["nested_view"] = time.time() - t_nested
+        except Exception:  # an extra; never let it break loading the model
+            nested_view = None
+
     compositions = []
     for name, obj in all_comps.items():
         compositions.append(serialize_composition(name, obj, line_map, proj_name_lookup, name_to_var, flat=flat, pytorch=pytorch))
@@ -1191,26 +1220,8 @@ def task_introspect(params):
 
     result = {"compositions": compositions, "lineMap": line_map, "header": header, "diagnostics": diagnostics}
 
-    # Folding a composition shows the model nested (#467). Built in the
-    # flattened or PyTorch view, the model is described nested as well, from
-    # the same build, so the page can fold without loading the model again.
-    # Only for a model that nests a composition: otherwise the views agree.
-    if (flat or pytorch) and params.get("also_nested") and not developer_mode \
-            and any(c.get("childCompositions") for c in compositions):
-        try:
-            t_nested = time.time()
-            nested = [
-                serialize_composition(name, obj, line_map, proj_name_lookup, name_to_var)
-                for name, obj in all_comps.items()
-            ]
-            result["nestedView"] = {
-                "compositions": nested,
-                "diagnostics": _compute_diagnostics(module, nested, line_map, pnl),
-            }
-            timings["nested_view"] = time.time() - t_nested
-            _sys.stderr.write(f"[perf] nested view: {timings['nested_view']:.3f}s\n")
-        except Exception:  # an extra; never let it break loading the model
-            pass
+    if nested_view is not None:
+        result["nestedView"] = nested_view
     if params.get("show_graph") and compositions and not developer_mode:
         try:
             result["showGraph"] = _show_graph_while_loaded(
@@ -1326,6 +1337,12 @@ def _outermost_composition(compositions):
             if node.get("kind") == "composition":
                 n = node.get("varName") or node.get("name")
                 nested.update({n, clean(n)})
+        # The flattened view inlines nested compositions out of `nodes` and
+        # names them here (#48), as the page reads them. Without this the
+        # flattened view took a nested composition for the outermost one, and
+        # asked show_graph about it (#467).
+        for n in c.get("childCompositions") or []:
+            nested.update({n, clean(n)})
     names = [c["varName"] for c in compositions if c.get("varName")]
     return next((n for n in names if n not in nested and clean(n) not in nested),
                 names[0] if names else None)
