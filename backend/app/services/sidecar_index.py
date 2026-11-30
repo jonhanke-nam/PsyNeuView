@@ -1,9 +1,11 @@
 """Index + convention discovery for a model's named layouts / settings (479a).
 
 A model's GUI sidecars are per-file modular (#479): besides the single
-``<stem>.pnlview.json`` layout and ``<stem>.labels.yaml`` settings file, a
-model may carry named variants ``<stem>.<name>.pnlview.json`` /
-``<stem>.<name>.labels.yaml``. This module exposes the *merged* view a caller
+``<stem>.pnlview.json`` layout and ``<stem>.elements.yaml`` element-names
+file, a model may carry named variants ``<stem>.<name>.pnlview.json`` /
+``<stem>.<name>.elements.yaml``. The element-names file was called
+``<stem>.labels.yaml`` before #459; that name is still read, for good (see
+``SETTINGS_SUFFIXES``). This module exposes the *merged* view a caller
 needs: every variant present on disk, in a deliberate order, with one marked
 active.
 
@@ -42,7 +44,15 @@ from app.services.sidecar_placement import (
 )
 
 LAYOUT_SUFFIX = ".pnlview.json"
-SETTINGS_SUFFIX = ".labels.yaml"
+# The element-names file (#459). PsyNeuLink's labels (``input_labels_dict``)
+# own the word "labels", so the file that names the elements of a value is
+# ``.elements.yaml``. The old ``.labels.yaml`` is still read, for good: a
+# variant present under both names is the new file's, and an existing old
+# file keeps being the one written (PsyNeuView never renames a user's file on
+# its own). Only a file that doesn't exist yet gets the new name.
+SETTINGS_SUFFIX = ".elements.yaml"
+LEGACY_SETTINGS_SUFFIX = ".labels.yaml"
+SETTINGS_SUFFIXES = (SETTINGS_SUFFIX, LEGACY_SETTINGS_SUFFIX)
 INDEX_SUFFIX = ".psyneuview.json"
 INDEX_VERSION = 1
 
@@ -169,13 +179,54 @@ def list_layouts(model_path: str) -> list[dict]:
 
 
 def list_settings(model_path: str) -> list[dict]:
-    """Merged, ordered list of the model's settings variants (one active)."""
+    """Merged, ordered list of the model's settings variants (one active).
+
+    Discovers both element-names suffixes (#459): a variant found under the
+    new ``.elements.yaml`` name hides the same variant under the old
+    ``.labels.yaml`` name."""
     idx = load_index(model_path)
     return _disambiguate(_merge(
         _indexed(idx, "settings"),
-        _discover(model_path, SETTINGS_SUFFIX, embedded_names=False),
+        _discover_settings(model_path),
         _active(idx, "activeSetting"),
     ))
+
+
+def _discover_settings(model_path: str) -> dict:
+    found = _discover(model_path, SETTINGS_SUFFIX, embedded_names=False)
+    names = {e["name"] for e in found.values()}
+    for file, entry in _discover(model_path, LEGACY_SETTINGS_SUFFIX, embedded_names=False).items():
+        if entry["name"] not in names:
+            found[file] = entry
+    return found
+
+
+def other_settings_name(filename: str) -> str | None:
+    """The same element-names file under its other name (#459):
+    ``m.alt.elements.yaml`` ↔ ``m.alt.labels.yaml``; None for any other file."""
+    for this, other in ((SETTINGS_SUFFIX, LEGACY_SETTINGS_SUFFIX), (LEGACY_SETTINGS_SUFFIX, SETTINGS_SUFFIX)):
+        if filename.endswith(this):
+            return filename[: -len(this)] + other
+    return None
+
+
+def settings_path(model_path: str, variant: str | None = None) -> Path:
+    """The element-names file for one variant of ``model_path`` (#459).
+
+    The new ``<stem>[.<variant>].elements.yaml`` when it exists; otherwise the
+    old ``<stem>[.<variant>].labels.yaml`` when that exists, so a model's
+    existing file keeps being read and written where it is; otherwise the new
+    name, for a file about to be created. Resolved through placement like
+    every sidecar (lateral first, then the dot-folder; out of tree for a
+    managed clone)."""
+    if variant == DEFAULT_NAME:
+        variant = None
+    stem = Path(model_path).stem
+    new = resolve_path(model_path, variant_filename(stem, SETTINGS_SUFFIX, variant))
+    if new.exists():
+        return new
+    old = resolve_path(model_path, variant_filename(stem, LEGACY_SETTINGS_SUFFIX, variant))
+    return old if old.exists() else new
 
 
 def list_sidecars(model_path: str) -> dict:
@@ -253,7 +304,7 @@ def _embedded_name(path: Path) -> str | None:
 
 def _fallback_name(file: str) -> str:
     """Display name for an index entry whose file is missing from disk."""
-    for suf in (LAYOUT_SUFFIX, SETTINGS_SUFFIX, INDEX_SUFFIX):
+    for suf in (LAYOUT_SUFFIX, *SETTINGS_SUFFIXES, INDEX_SUFFIX):
         if file.endswith(suf):
             base = file[: -len(suf)]
             return base.split(".")[-1] if "." in base else DEFAULT_NAME
@@ -401,6 +452,8 @@ def _find(entries: list[dict], name: str, *, present_only: bool = True) -> dict 
 def _variant_path(model_path: str, kind: str, name: str) -> Path:
     p = Path(model_path)
     variant = None if name == DEFAULT_NAME else name
+    if kind == SETTINGS_KIND:
+        return settings_path(model_path, variant)
     return resolve_path(model_path, variant_filename(p.stem, _suffix(kind), variant))
 
 
@@ -514,6 +567,10 @@ def rename_variant(model_path: str, kind: str, name: str, new_name: str) -> dict
     active = _active_file_for(model_path, kind)
     src = _resolved_path(model_path, match["file"])
     dest = _variant_path(model_path, kind, new_name)
+    if kind == SETTINGS_KIND and src.name.endswith(LEGACY_SETTINGS_SUFFIX) and not dest.exists():
+        # #459: a rename keeps the file's own suffix; it never also moves an
+        # old-named element-names file to the new name.
+        dest = dest.with_name(variant_filename(Path(model_path).stem, LEGACY_SETTINGS_SUFFIX, new_name))
     if dest.exists() and dest != src:
         raise VariantError(f"{kind} file already exists: {dest.name!r}")
     content = src.read_text()
