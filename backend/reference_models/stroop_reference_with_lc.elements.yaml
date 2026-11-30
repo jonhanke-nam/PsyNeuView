@@ -39,8 +39,8 @@ decision:
 task_input:
   element_names: [color_task, word_task]
 
-# ── Run-panel value labels (#564) ────────────────────────────────────
-# `value_labels` names each component of a node's `value` by position, as
+# ── Run-panel value element names (#564) ────────────────────────────────────
+# `value_element_names` names each component of a node's `value` by position, as
 # rendered in the Run / Run State panels. This is the "Run panel" meaning
 # of an output port (one row per value component), which is distinct from
 # the "graph" meaning (one node port per real PsyNeuLink OutputPort). The
@@ -57,7 +57,7 @@ task_input:
 #   green (index 1).
 # value[1] = response time: steps to threshold.
 response:
-  value_labels: [evidence_red_vs_green, decision_time]
+  value_element_names: [evidence_red_vs_green, decision_time]
 
 # Locus Coeruleus (LCControlMechanism, FitzHugh-Nagumo).
 # value[0] = gain g(t) = k·w + G, modulating color_hidden / word_hidden.
@@ -65,4 +65,4 @@ response:
 # value[2] = w, the FHN slow recovery variable (gain is derived from this).
 # value[3] = time, the integrator's internal elapsed-time accumulator.
 LC:
-  value_labels: [lc_gain, lc_activation_v, lc_recovery_w, integration_time]
+  value_element_names: [lc_gain, lc_activation_v, lc_recovery_w, integration_time]
