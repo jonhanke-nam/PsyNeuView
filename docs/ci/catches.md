@@ -21,6 +21,18 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A learning diamond "still showing" was the test reading too soon (2026-11-30)
+
+**Caught by:** `e2e` → `show-graph-shapes.spec.ts`, "with learning shown",
+both attempts, on [#515](https://github.com/jonhanke-nam/PsyNeuView/pull/515)
+
+With learning hidden again, Montague's learned projection was still drawn as a
+diamond. The trace showed why: the test's toggle waited for any model load's
+answer, and the load started by the step before (back to Auto) answered just
+after the click. The click's own reload was still running (the busy spinner is
+in both screenshots), so the test read the old graph. No fault in the
+diamonds; the toggle now waits for the load its own click sends.
+
 ## A dropped node gave way above the outputs' row (2026-11-30)
 
 **Caught by:** `e2e` → `io-role-rows.spec.ts`, "while dragging, inputs and
