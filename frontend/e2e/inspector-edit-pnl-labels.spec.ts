@@ -149,8 +149,11 @@ test("rename and remove a PsyNeuLink label, written back each time", { tag: "@ci
   await expect(page.getByTestId("labels-output-section")).toHaveCount(0);
   await expect(page.getByTestId("labels-output-start")).toBeVisible();
   const source = readFileSync(model, "utf8");
-  expect(source).not.toContain("OUTPUT_LABELS_DICT: {\n            'red'");
-  expect(source).toContain("pnl.INPUT_LABELS_DICT: {\n            'red': [1, 0, 0],");
+  // color_input's own definition only: colour_name keeps its output labels
+  // (the fixture gained them for the results-by-label test, #505).
+  const colorInput = source.slice(source.indexOf("color_input = "), source.indexOf("\n)\n", source.indexOf("color_input = ")));
+  expect(colorInput).not.toContain("OUTPUT_LABELS_DICT");
+  expect(colorInput).toContain("pnl.INPUT_LABELS_DICT: {\n            'red': [1, 0, 0],");
 });
 
 test("Undo of a parameter edit treats the file the same way (#1349)", { tag: "@ci" }, async ({ page }) => {
