@@ -28,7 +28,7 @@ Where new models are saved, and the first section of the Open menu.
 | Linux, a container, the hosted service | `models/` inside the PsyNeuView checkout |
 | Set by hand | Settings ▸ Folders ▸ My Project Folder ▸ **Change…** points PsyNeuView at any folder (nothing is moved) |
 
-Beside each model `.py` go its layout and label files, or a hidden
+Beside each model `.py` go its layout and element-names files, or a hidden
 `.psyneuview/` folder holding them ([file conventions](file-conventions.md)).
 They are part of the folder and move with it.
 
@@ -207,7 +207,7 @@ with Show in Finder. What it means for your edits:
   … your changes were kept"), with the choice to restore the included
   version. Restoring is something you ask for; it never happens on its own.
 - A Demo starts fresh every time it is opened.
-- Layout and label files belong to the working copy and sit in the same
+- Layout and element-names files belong to the working copy and sit in the same
   folder (beside it, or in its hidden `.psyneuview/` folder).
 - Because the folder is outside the app, an app update doesn't lose them.
 
@@ -223,7 +223,7 @@ app install, in the `backend/` of the other `psyneuview-<version>` installs
 beside it — and moves them to the working-copies folder, under the same
 rules as [Moving your folder](#moving-your-folder):
 
-- only files with the names of included models and their layout, label and
+- only files with the names of included models and their layout, element-names and
   index files are touched, never anything else, never a file git tracks;
 - copy, check byte for byte, and only then remove the original; if anything
   fails, the original stays where it was and the failure is recorded;
@@ -267,7 +267,7 @@ So:
   PsyNeuLink files**, with Show in Finder.
 
 Your own checkout is different: its files are yours to edit, and their layout
-and label files go beside them like any file of yours.
+and element-names files go beside them like any file of yours.
 
 **Before #1321** only the managed GitHub copies had their layouts kept out of
 the tree (under `~/.psyneuview/sources/.state/artifacts`); for a `git+`
@@ -279,7 +279,7 @@ the layouts folder, under the same rules as
 
 - inside the install, only files PsyNeuView added are touched — anything the
   install's own `RECORD` lists stays, and so does anything that isn't a
-  layout, label, index or backup file;
+  layout, element-names, index or backup file;
 - copy, check byte for byte, and only then remove the original; if anything
   fails, the original stays where it was and the failure is recorded;
 - a file already in the layouts folder is never overwritten: identical, the
@@ -299,7 +299,7 @@ PsyNeuView, which may not be the one you're looking at).
 
 What a move promises:
 
-- the models and their layout and label files move together, including the
+- the models and their layout and element-names files move together, including the
   hidden `.psyneuview/` folders;
 - nothing is deleted until the copy is complete and checked file by file.
   If anything fails partway, the old folder is left as it was and the
@@ -383,14 +383,14 @@ source again clones it afresh. The copy in use can't be removed.
         PsyNeuLink-jonhanke-nam/          another
         .state/
             <copy>.json       which pyproject.toml the venv was last installed against
-    layouts/                  layout, label and index files for models inside a read-only
+    layouts/                  layout, element-names and index files for models inside a read-only
         PsyNeuLink-PrincetonUniversity/   PsyNeuLink (a managed copy, a git+ install, a
         PsyNeuLink-PyPI/                  release), keyed by source so a reinstall keeps
                               them (#1321; before that, sources/.state/artifacts for
                               copies only, and site-packages itself otherwise)
     working-copies/           working copies of included models (Reference Models, Demos,
                               PsyNeuLink Examples from a managed PsyNeuLink), with their
-                              layout, label and index files (#1319)
+                              layout, element-names and index files (#1319)
     cache/                    answers kept only to save time, safe to delete
         examples-status.json  whether each PsyNeuLink example loads, for the marks on
                               the Open menu, keyed by the source's commit and the

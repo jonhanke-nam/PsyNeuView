@@ -298,10 +298,16 @@ settings:
 
   - id: sidecar-placement-default
     label: General ▸ Model files ▸ Sidecar files (new models)
+    keywords: ["sidecar", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
     home: settings
     section: general
     storage: backend
     control: setting-sidecar-placement
+    notes: >-
+      Where a new model's layout (.pnlview.json) and element-names
+      (.elements.yaml) files go: beside the .py or in a hidden .psyneuview
+      folder. The element-names file was .labels.yaml before #459; that name
+      is still read, and an existing one is never renamed (#459).
 
   - id: run-input-cell-grid
     label: General ▸ Run inputs ▸ Edit each element in its own box

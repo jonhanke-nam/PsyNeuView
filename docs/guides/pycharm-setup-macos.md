@@ -246,15 +246,16 @@ sees code you meant to finish.
 
 ## Step 5: Hide the files you don't edit by hand
 
-PsyNeuView keeps layout and labels in companion files beside your `.py`
-(`model.pnlview.json`, `model.labels.yaml`, `model.psyneuview.json`). They're
+PsyNeuView keeps layout and element names in companion files beside your `.py`
+(`model.pnlview.json`, `model.elements.yaml`, `model.psyneuview.json`; older
+models may have `model.labels.yaml`, the same file's name before #459). They're
 managed for you — you never open them directly — so they're just noise in
 PyCharm's project tree.
 
 **Settings ▸ Editor ▸ File Types ▸ Ignored Files and Folders**, add:
 
 ```
-*.pnlview.json;*.labels.yaml;*.psyneuview.json;*.py~;
+*.pnlview.json;*.elements.yaml;*.labels.yaml;*.psyneuview.json;*.py~;
 ```
 
 `*.py~` is PyCharm's own backup file, which it creates briefly whenever it saves
