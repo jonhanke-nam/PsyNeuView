@@ -21,19 +21,20 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
-## A drag made before show_graph answered was lost (2026-11-30)
+## A drag made before show_graph's layout settled missed its node (2026-11-30)
 
 **Caught by:** `e2e` → `show-graph-edge-courses.spec.ts`, both attempts, on
-[#485](https://github.com/jonhanke-nam/PsyNeuView/pull/485)
+[#485](https://github.com/jonhanke-nam/PsyNeuView/pull/485) and then on
+[#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473) once #495 merged
 
-Choosing the Like show_graph layout asks show_graph about the model, and its
-answer redraws the graph. The test dragged a node as soon as the edges had
-their show_graph courses, which the open's answers already give; on the CI
-runner show_graph's own answer (1.6 s) came back mid-drag, the redraw
-dropped the drag, and all seven edges kept their courses. #485 keeps the
-build show_graph makes, which moved its answer a little later. The test now
-waits for show_graph's answer before dragging. That a redraw can swallow a
-drag in progress is the page's, and is left as a finding.
+Choosing the Like show_graph layout asks show_graph about the model; its
+answer redraws the graph and moves the nodes to show_graph's places. The test
+dragged as soon as the edges had their show_graph courses, which the open's
+answers already give. On the CI runner the press landed where color_input had
+been before the redraw moved it, so the drag missed the node and all seven
+edges kept their courses (the trace shows no move recorded). Faster backend
+answers shifted when the redraw came. The test now waits for show_graph's
+answer and for the node to stand still before dragging.
 
 ## Faster model loads lost a frame button's step from History (2026-11-30)
 
