@@ -306,6 +306,18 @@ jobs:
             *)     npm run test:e2e:ci -- $SHARD_ARGS ;;
           esac
 
+      # A test run must leave the committed docs alone (#477): pictures go to
+      # frontend/test-results/ unless PNV_DOCS_SHOTS=1, which CI never sets.
+      - name: Check the run left docs/ untouched
+        if: ${{ !cancelled() }}
+        run: |
+          changed="$(git status --porcelain -- docs/)"
+          if [ -n "$changed" ]; then
+            echo "::error::The test run changed files under docs/ (see docs/testing.md, Retaking docs pictures):"
+            echo "$changed"
+            exit 1
+          fi
+
       # The blob report carries results, traces, videos and screenshots; the
       # `e2e` job merges the three. Kept briefly: the merged report is the one
       # to download.
