@@ -15,6 +15,13 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 
 import numpy as np
 
+# Runs as a package module (in-process) and as a script in the sandbox
+# subprocess, where `app` may not resolve; same pattern as lineage below.
+try:
+    from app.services import model_folder
+except ModuleNotFoundError:
+    import model_folder  # script context: sibling module
+
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
 # ``EMComposition.assign_ShowGraph`` override that imports
@@ -297,6 +304,10 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         except Exception:
             pass
 
+    # Helper files next to the model import, as with `python model.py`; the
+    # previous model's folder and its helpers are dropped first.
+    model_folder.switch_to(file_path)
+
     spec = importlib.util.spec_from_file_location("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
@@ -364,6 +375,8 @@ def load_module_resilient(file_path, run_user_code=False):
 
     with open(file_path) as f:
         source = f.read()
+
+    model_folder.switch_to(file_path)  # as in load_module
 
     spec = importlib.util.spec_from_file_location("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
@@ -4895,6 +4908,10 @@ def _handle_one_task(payload_str: str) -> str:
                 result = handler(params)
             except Exception as e:
                 result = {"error": exception_text(e, params.get("file_path"))}
+            finally:
+                # The model's folder is on the import path for its own task
+                # only; the next task's model must not find its helpers.
+                model_folder.leave_current()
 
         if isinstance(result, dict) and caught:
             # Serialise only. Deciding which of these are worth showing needs
