@@ -560,16 +560,18 @@ class BuiltModel:
     # matched, so the numbers drawn while building don't reach the state.
     drift_safe: bool = False
 
-    @staticmethod
-    def pristine_id(comp) -> str:
-        return f"psyneuview-pristine-{id(comp)}"
+    # For each Composition, where each of its stateful values starts a run:
+    # ``id(comp) -> {id(param): (param, value, history)}``, taken from
+    # ``as_built`` (no further copy).
+    start: dict[int, dict] = field(default_factory=dict)
 
     def snapshot(self) -> None:
         """Keep the state every Composition has the moment it is built.
 
         A fresh build's first run starts from the Composition's own context
-        where the build left values there, and from the defaults elsewhere;
-        the pristine copy is the same mix, made before anything runs.
+        where the build left values there, and from the defaults elsewhere
+        (PsyNeuLink's ``_initialize_from_context``); ``start`` is the same
+        mix, made before anything runs.
         """
         import psyneulink as pnl
         from psyneulink.core.globals.context import Context
@@ -590,12 +592,21 @@ class BuiltModel:
         # run's context is then copied from. Putting these back before each
         # run undoes whatever an earlier run wrote outside its own context.
         self.as_built = _state_as_built(self.compositions.values())
+        by_param: dict[int, dict] = {}
+        for param, eid, value, history in self.as_built:
+            by_param.setdefault(id(param), {})[eid] = (param, value, history)
         for comp in self.compositions.values():
-            pristine = Context(execution_id=self.pristine_id(comp))
-            comp._initialize_from_context(pristine, Context(execution_id=None), override=True)
-            comp._initialize_from_context(
-                pristine, Context(execution_id=comp.default_execution_id), override=True
-            )
+            own = comp.default_execution_id
+            start = {}
+            for c in _components(comp).values():
+                for param in _parameters(c):
+                    held = by_param.get(id(param))
+                    if not held:
+                        continue
+                    chosen = held.get(own) or held.get(None)
+                    if chosen is not None:
+                        start[id(param)] = chosen
+            self.start[id(comp)] = start
 
     def _note_draws(self, c, comp) -> None:
         params = getattr(c, "parameters", None)
@@ -637,14 +648,14 @@ class BuiltModel:
         delta = (start - rec.seed_start) % _SEED_MODULUS
         components = _components(comp)
         reseed = []
-        pristine = self.pristine_id(comp)
+        start_values = self.start[id(comp)]
         if delta and rec.drifting_seeds:
             for c in components.values():
                 params = getattr(c, "parameters", None)
                 if params is None or "seed" not in params or "random_state" not in params:
                     continue
                 try:
-                    seed = int(params.seed.values.get(pristine))
+                    seed = int(start_values[id(params.seed)][1])
                 except Exception:
                     continue
                 if seed not in rec.drifting_seeds:
@@ -680,7 +691,12 @@ class BuiltModel:
         self.runs += 1
         run_id = f"psyneuview-{task}-{self.runs}"
         context = Context(execution_id=run_id)
-        comp._initialize_from_context(context, Context(execution_id=pristine), override=True)
+        from psyneulink.core.globals.parameters import copy_parameter_value
+
+        for param, value, history in start_values.values():
+            param.values[run_id] = copy_parameter_value(value)
+            if history is not None:
+                param.history[run_id] = copy.copy(history)
         for c, seed, draws in reseed:
             # The generator a fresh build would have: the next seed from the
             # counter, moved on by the same draws this build made from its own.
