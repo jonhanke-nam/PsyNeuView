@@ -120,9 +120,17 @@ def _user_process_count() -> int | None:
         return n
 
 
+def active() -> bool:
+    """Whether model runs get these limits: only with the experimental AI
+    assistant on (#200). Off, a run is as it was before the assistant: a
+    legitimate long or large run is never stopped by a limit it didn't ask for."""
+    from app.services import experimental
+    return experimental.live()
+
+
 def payload(one_task: bool) -> dict:
     """What a task carries for the worker to apply before the model runs."""
-    if not hasattr(os, "getuid"):
+    if not hasattr(os, "getuid") or not active():
         return {}
     lim = dict(limits())
     lim["hard"] = bool(one_task)
@@ -169,6 +177,9 @@ def explain(result, reason: str | None = None) -> dict:
     ``reason`` from the server's watch, or what the worker's own limits left
     in the error. Marked ``run_limit`` so it is never retried elsewhere."""
     if not isinstance(result, dict):
+        return result
+    if reason is None and not active():
+        # No limits were set, so an error is the model's own (#200).
         return result
     if reason is None:
         # The error, or a notice: a load whose module-level code failed can
@@ -249,6 +260,8 @@ class Watch:
         self._end = end
         self._lim = lim or limits()
         self._stop = threading.Event()
+        if not active():
+            return  # no limits while the assistant is off (#200)
         try:
             import psutil  # noqa: F401
         except Exception:  # noqa: BLE001 - the worker's own limits still hold

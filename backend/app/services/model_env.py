@@ -8,7 +8,8 @@ everything else the user exported before starting PsyNeuView (a
 ``GITHUB_TOKEN``, cloud credentials, an ``ANTHROPIC_API_KEY`` of their own,
 the page secret's variables) stays in the server.
 
-Two rules, in this order:
+Two rules, in this order (the second only while the experimental AI
+assistant is on, #200; the first always):
 
 1. A name that looks like a secret is dropped, whatever its prefix: any
    part (split on ``_``) is ``TOKEN``, ``KEY``, ``SECRET``, ``PASSWORD`` and
@@ -93,7 +94,19 @@ def is_kept(name: str) -> bool:
     return upper in KEEP or upper.startswith(KEEP_PREFIXES)
 
 
-def model_env(source: Mapping[str, str] | None = None) -> dict[str, str]:
-    """The allow-listed environment for a process that runs model code."""
+def model_env(source: Mapping[str, str] | None = None, *, strict: bool | None = None) -> dict[str, str]:
+    """The environment for a process that runs model code.
+
+    Rule 1 (no secrets) always applies: a model never needs the user's
+    credentials, and the page secret must never reach model code. Rule 2
+    (the allow-list) applies when ``strict``, which defaults to whether the
+    experimental AI assistant is on (#200). With it off, everything else is
+    passed on as before, so a proxy, a certificate bundle or a PyTorch
+    setting the user exported still reaches their model."""
     src = os.environ if source is None else source
-    return {k: v for k, v in src.items() if is_kept(k)}
+    if strict is None:
+        from app.services import experimental
+        strict = experimental.live()
+    if strict:
+        return {k: v for k, v in src.items() if is_kept(k)}
+    return {k: v for k, v in src.items() if not is_secret_name(k)}
