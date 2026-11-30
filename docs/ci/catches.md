@@ -21,6 +21,21 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A dropped node gave way above the outputs' row (2026-11-30)
+
+**Caught by:** `e2e` → `io-role-rows.spec.ts`, "while dragging, inputs and
+outputs keep their rows, and the rest stays between", both attempts, on the
+0.6.17-rc2 batch ([#516](https://github.com/jonhanke-nam/PsyNeuView/pull/516))
+
+With inputs and outputs kept on their rows while dragging (#219), the test
+drags a middle node far up; the drag stops it on the outputs' row, on top of
+an output. #504 (#503) then moved the dropped node just clear the least way,
+which was up: the trace shows "moved color_hidden just clear", 102 px above
+the outputs. Each PR passed on its own; only together did they meet. Fixed in
+the batch: while the rows hold, a dropped node gives way only where dragging
+could have put it, an input or output sideways, any other node between the
+two rows.
+
 ## A slow show_graph answer left the graph off-screen (2026-11-30)
 
 **Caught by:** `e2e` → `show-graph-edge-courses.spec.ts`, both attempts, on
