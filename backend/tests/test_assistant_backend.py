@@ -114,11 +114,13 @@ def test_capability_off_in_container_and_hosted(client, monkeypatch):
     assert not deployment_mode.capabilities(deployment_mode.CONTAINER).assistant
     assert not deployment_mode.capabilities(deployment_mode.HOSTED).assistant
     monkeypatch.setenv("PSYNEUVIEW_DEPLOYMENT_MODE", "container")
-    assert client.get("/api/assistant/settings").json()["available"] is False
+    # The experimental feature is never live there (#200): every assistant
+    # route answers 404, as if it had never been registered.
+    assert client.get("/api/assistant/settings").status_code == 404
     r = client.put("/api/assistant/settings", json={"enabled": True, "confirm_raise": True})
-    assert r.status_code == 403 and r.json()["detail"]["reason"] == "unavailable"
-    assert client.post("/api/assistant/sessions").status_code == 403
-    assert client.put("/api/assistant/key", json={"key": SECRET}).status_code == 403
+    assert r.status_code == 404
+    assert client.post("/api/assistant/sessions").status_code == 404
+    assert client.put("/api/assistant/key", json={"key": SECRET}).status_code == 404
 
 
 # ── settings ─────────────────────────────────────────────────────────────

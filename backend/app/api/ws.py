@@ -129,6 +129,13 @@ def _on_psyneulink_changed(changed: list[str]) -> None:
             return
         # Each open model, to those who have it open (#272).
         for file_path in paths:
+            try:
+                # The page re-reads it through /api/model/load (#451), which
+                # would be refused: say so here, so it offers the review (#179).
+                require_runnable(file_path)
+            except UnreviewedAssistantCode as e:
+                _tell_blocked(file_path, e)
+                continue
             message = {
                 "type": "psyneulink_changed", "changedFiles": changed, "filePath": file_path,
                 "source": Path(file_path).read_text(),
