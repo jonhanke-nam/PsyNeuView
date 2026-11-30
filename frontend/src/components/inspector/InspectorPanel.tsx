@@ -35,6 +35,7 @@ import type { GSCInfo, BasicConditionEntry, ConditionInfo } from "@/types/model"
 import { edgeOrigin, nodeOrigin, originHint, originLabel, type LayoutOrigin } from "@/utils/layoutOrigin";
 import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
+import { LabelsDictsSection } from "./LabelsDictsSection";
 
 /**
  * Scroll the code editor to the line where a parameter is defined.
@@ -1657,6 +1658,9 @@ export function InspectorPanel() {
             handleParamChange(varName, "input_shapes", newShape, "mechanism", undefined)
           }
         />
+
+        {/* #459: PsyNeuLink's input/output labels, read-only, per port */}
+        <LabelsDictsSection labelsDicts={data.labelsDicts} fontScale={fontScale} />
 
         {/* Scheduling Conditions */}
         <SchedulingSection
