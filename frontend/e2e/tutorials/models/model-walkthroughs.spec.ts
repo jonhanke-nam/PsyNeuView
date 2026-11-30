@@ -16,14 +16,11 @@
  * Read-only w.r.t. backend reset.
  */
 import { readOnlyTest as test, expect } from "../../test-base";
+import { docsShot } from "../../docsShots";
 import { fileURLToPath } from "url";
 import path from "path";
-import { mkdirSync, existsSync } from "fs";
+import { existsSync } from "fs";
 
-const ASSETS_ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../../docs/reference-models/assets",
-);
 
 // key ↔ the doc filename / asset dir; label ↔ the Open-menu entry.
 const MODELS = [
@@ -88,9 +85,7 @@ test.describe("Reference model walkthroughs", () => {
   for (const { key, label } of MODELS) {
     test(`${key}: loads, renders, runs — captures walkthrough screenshots`, async ({ page }) => {
       test.setTimeout(120_000);
-      const dir = path.join(ASSETS_ROOT, key);
-      mkdirSync(dir, { recursive: true });
-      const shot = (name: string) => path.join(dir, name);
+      const shot = docsShot(`reference-models/assets/${key}`);
 
       const pageErrors: string[] = [];
       page.on("pageerror", (e) => pageErrors.push(e.stack || String(e)));

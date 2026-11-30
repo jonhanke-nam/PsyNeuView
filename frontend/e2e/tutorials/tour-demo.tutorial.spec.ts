@@ -16,17 +16,10 @@
 // (8 mechanisms, a custom layout). On some machines that layout left
 // color_hidden off-screen, so the Stroop walkthrough had nothing to ring.
 import { mutatingTest as test, expect } from "../test-base";
+import { docsShot } from "../docsShots";
 import { loadWalkthrough, runWalkthrough } from "../tourDriver";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/tour",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/tour");
 
 const walkthrough = loadWalkthrough("demo");
 const buildWalkthrough = loadWalkthrough("build");
