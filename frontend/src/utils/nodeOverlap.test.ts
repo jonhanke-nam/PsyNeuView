@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Node } from "@xyflow/react";
-import { boxesOverlap, overlapNotice, separateOverlappingNodes, NUDGE_GAP } from "./nodeOverlap";
+import { boxesOverlap, dropOverlapNotice, overlapNotice, separateOverlappingNodes, NUDGE_GAP } from "./nodeOverlap";
 
 const mech = (id: string, x: number, y: number, parentId?: string): Node => ({
   id,
@@ -134,5 +134,10 @@ describe("nudging overlapping nodes apart (#389)", () => {
     expect(overlapNotice(["BIAS"])).toMatch(/^Two nodes overlapped in the saved layout; moved BIAS slightly/);
     expect(overlapNotice(["A", "B", "C", "D", "E"])).toMatch(/moved A, B, C and 2 more slightly/);
     expect(overlapNotice(["BIAS"])).toMatch(/unchanged until you next move a node/);
+  });
+
+  it("says, on a drop, which nodes moved, without the saved-layout caveat (#503)", () => {
+    expect(dropOverlapNotice(["PREDICTION"])).toBe("Nodes never overlap: moved PREDICTION just clear, so every node is visible.");
+    expect(dropOverlapNotice(["A", "B", "C", "D"])).toMatch(/moved A, B, C and 1 more just clear/);
   });
 });

@@ -33,7 +33,7 @@ import { useFitGraph } from "@/hooks/useFitGraph";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
-import { overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
+import { dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
@@ -497,6 +497,14 @@ export function GraphCanvas() {
   // the layout file keeps what it says until the next layout change saves
   // the positions on screen, as a drag does. Said once per nudge.
   const savedLayoutSeq = useModelStore((s) => s.savedLayoutSeq);
+  /** A node's size as drawn, else the size a node is assumed to be. */
+  const drawnSize = useCallback(
+    (n: Node) => {
+      const m = getInternalNode(n.id)?.measured;
+      return m?.width && m?.height ? { w: m.width, h: m.height } : { w: NODE_WIDTH, h: NODE_HEIGHT };
+    },
+    [getInternalNode],
+  );
   useEffect(() => {
     if (!savedLayoutSeq) return;
     let frame = 0;
@@ -517,7 +525,7 @@ export function GraphCanvas() {
         return;
       }
       const copies = onScreen.map((n) => ({ ...n }));
-      const sizeOf = (n: Node) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT };
+      const sizeOf = drawnSize;
       const moved = separateOverlappingNodes(copies, sizeOf);
       // #469: a learned projection's diamond isn't saved; it goes between its
       // ends as they now are, clear of every node, at its drawn size.
@@ -548,7 +556,7 @@ export function GraphCanvas() {
     };
     frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
-  }, [savedLayoutSeq, getInternalNode]);
+  }, [savedLayoutSeq, getInternalNode, drawnSize]);
 
   // #346: fit the graph in view only when what is shown changes: a model
   // opened, a switch of view (nested or not, the composition shown or
@@ -1039,10 +1047,27 @@ export function GraphCanvas() {
     (_, node, dragged) => {
       // Final resize + save layout. Copies, so React Flow draws what moves below.
       const currentNodes = nodesRef.current.map((n) => ({ ...n }));
+      // #503: a node dropped on another doesn't stay on it. Opening a saved
+      // layout nudges overlapping nodes apart (#420); left overlapping here,
+      // the drop was saved where the next open would not draw it. Nudged now,
+      // by the same rule and at the drawn sizes, and saved below.
+      const nudged = separateOverlappingNodes(currentNodes, drawnSize);
       // #208: an open frame never covers an outer node, whichever of them was
       // dragged. Moved now and saved below, or the next rebuild would do it.
+      // After the nudge, which takes no account of frames: making room pushes
+      // along whatever it moves into, so no two nodes overlap after it either.
       if (usesFlatPositions()) autoSizeGroups(currentNodes);
       else fitFramesAndMakeRoom(currentNodes, new Set(dragged.map((n) => n.id)));
+      if (nudged.length) {
+        const labels = nudged.map((id) => {
+          const n = currentNodes.find((c) => c.id === id);
+          return String((n?.data as { label?: string } | undefined)?.label || id);
+        });
+        useNotificationStore.getState().addNotification("info", dropOverlapNotice(labels), {
+          key: "node-overlap-nudge",
+          durationMs: 6000,
+        });
+      }
       setNodes(currentNodes);
 
       // Record position change for undo
@@ -1053,7 +1078,7 @@ export function GraphCanvas() {
         saveLayoutDebounced(filePath, currentNodes);
       }
     },
-    [filePath, setNodes]
+    [filePath, setNodes, drawnSize]
   );
 
   // #164: an arrow bent, an end moved, a route reset. One History step, and

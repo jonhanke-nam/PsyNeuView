@@ -19,6 +19,10 @@
  *   way, so a row packed too tight opens up in one direction instead of
  *   scattering.
  *
+ * A drop on the canvas is settled by the same rule as it lands (#503), and
+ * saved settled: otherwise the next open would draw the dropped node away
+ * from where the layout file puts it.
+ *
  * Siblings are compared within their own parent (positions inside a frame are
  * relative to it). Open composition frames are left out: their room among
  * their neighbours is utils/frameRoom.ts's.
@@ -159,4 +163,12 @@ export function overlapNotice(movedLabels: string[]): string {
     `${count} overlapped in the saved layout; moved ${names} slightly so all are visible. ` +
     "The layout file is unchanged until you next move a node or save the layout."
   );
+}
+
+/** "Nodes never overlap: moved PREDICTION just clear…" Said when a drop overlapped (#503). */
+export function dropOverlapNotice(movedLabels: string[]): string {
+  const names = movedLabels.length <= 3
+    ? movedLabels.join(", ")
+    : `${movedLabels.slice(0, 3).join(", ")} and ${movedLabels.length - 3} more`;
+  return `Nodes never overlap: moved ${names} just clear, so every node is visible.`;
 }
