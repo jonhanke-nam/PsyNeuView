@@ -324,3 +324,54 @@ def test_the_routes_take_fresh_as_a_field_or_a_header(tmp_path):
         headed = client.post("/api/model/run", json=body, headers={"X-PsyNeuView-Fresh": "1"})
         assert headed.json()["build"]["cache"] == "fresh"
         assert client.post("/api/model/run", json=body).json()["build"]["cache"] == "hit"
+
+# ── The model's own folder (#494) ──────────────────────────────────────
+
+LAZY = """\
+import psyneulink as pnl
+import pnv_folder_helper_468 as h
+
+
+def scaled(variable):
+    # Imported again while the model runs, as a function of a model may.
+    import pnv_folder_helper_468
+    return variable * pnv_folder_helper_468.SLOPE
+
+
+a = pnl.ProcessingMechanism(name="A", function=pnl.UserDefinedFunction(custom_function=scaled))
+comp = pnl.Composition(name="comp", pathways=[a])
+"""
+
+
+def _folder_model(folder, slope):
+    folder.mkdir()
+    (folder / "pnv_folder_helper_468.py").write_text(f"SLOPE = {slope}\n")
+    (folder / "model.py").write_text(LAZY)
+    return folder / "model.py"
+
+
+def _value(path):
+    return _run(path, {"a": [[1.0]]})["results"][0]["output"][0][0]
+
+
+def test_a_kept_build_runs_with_its_own_folders_helpers(tmp_path):
+    """Two models with a helper of the same name in different folders: a
+    kept build of the first, run after the second, still finds its own."""
+    a = _folder_model(tmp_path / "a", 2.0)
+    b = _folder_model(tmp_path / "b", 7.0)
+    assert _value(a) == 2.0
+    assert _value(b) == 7.0
+    again = _run(a, {"a": [[1.0]]})
+    assert again["build"]["cache"] == "hit"
+    assert again["results"][0]["output"][0][0] == 2.0
+    assert _run(b, {"a": [[1.0]]})["results"][0]["output"][0][0] == 7.0
+
+
+def test_editing_a_helper_in_the_models_folder_rebuilds(tmp_path):
+    a = _folder_model(tmp_path / "a", 2.0)
+    assert _value(a) == 2.0
+    assert _run(a, {"a": [[1.0]]})["build"]["cache"] == "hit"
+    (tmp_path / "a" / "pnv_folder_helper_468.py").write_text("SLOPE = 3.5  # edited\n")
+    reply = _run(a, {"a": [[1.0]]})
+    assert reply["build"]["cache"] == "miss"
+    assert reply["results"][0]["output"][0][0] == 3.5
