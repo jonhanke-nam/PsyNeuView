@@ -152,3 +152,17 @@ def test_a_fresh_reference_working_copy_gets_the_new_file():
     finally:
         for p in working.parent.glob(f"{name}.*"):
             p.unlink(missing_ok=True)
+
+
+def test_moving_sidecars_takes_an_old_named_file_along(tmp_path):
+    """Changing where a model's sidecars live (#933) moves an old
+    ``.labels.yaml`` with the rest, under its own name, and it is still read."""
+    from app.services import sidecar_placement
+
+    m = _model(tmp_path)
+    _write(tmp_path / "m.labels.yaml", OLD)
+    result = sidecar_placement.migrate(str(m), sidecar_placement.DOTFOLDER)
+    assert "m.labels.yaml" in result["moved"]
+    assert (tmp_path / ".psyneuview" / "m.labels.yaml").exists()
+    assert not (tmp_path / "m.labels.yaml").exists()
+    assert load_labels(str(m)) == OLD

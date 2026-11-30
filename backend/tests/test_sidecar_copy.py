@@ -306,13 +306,13 @@ def test_save_copy_as_py_carries_the_sidecars_too(original, tmp_path):
     assert not edit_lock.is_view_only(str(copy))
 
     # And the same refusal when a sidecar is already there.
-    (dest / "d.labels.yaml").write_text("nodes: {}\n")
+    (dest / "d.elements.yaml").write_text("nodes: {}\n")
     resp = client.post("/api/model/save-copy", json={
         "file_path": str(original), "fmt": "py", "file_name": "d",
         "directory": str(dest), "source": MODEL,
     })
     assert resp.status_code == 409
-    assert resp.json()["detail"] == "File already exists: d.labels.yaml"
+    assert resp.json()["detail"] == "File already exists: d.elements.yaml"
     assert not (dest / "d.py").exists()
 
 
