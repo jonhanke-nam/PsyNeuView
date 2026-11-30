@@ -15,6 +15,7 @@ import { record } from "@/utils/activityLog";
 import { applyAppEdit } from "@/utils/assistantApply";
 import { contextFor, setProposalState, sha256Hex, withProposal } from "@/utils/assistantProposals";
 import { assistantFetch, pageSecretRefusal } from "@/utils/pageSecret";
+import { useExperimentalStore } from "./experimentalStore";
 import { modelLoadOptions } from "@/utils/showGraphLoadRequest";
 import { useModelStore } from "./modelStore";
 import {
@@ -198,6 +199,13 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
   },
 
   load: async () => {
+    // An experimental feature, off by default (#200): while it isn't on, no
+    // assistant route is asked (none exists) and nothing of it is shown.
+    const feature = await useExperimentalStore.getState().load();
+    if (!feature?.active) {
+      set({ available: false, loadError: null });
+      return;
+    }
     try {
       const resp = await assistantFetch("/api/assistant/settings");
       if (resp.status === 403) {

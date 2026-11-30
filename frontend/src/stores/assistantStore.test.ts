@@ -31,6 +31,10 @@ beforeEach(() => {
     calls.push({ url, init });
     const key = `${(init?.method ?? "GET").toUpperCase()} ${url.split("?")[0]}`;
     const answer = answers[key];
+    if (!answer && key === "GET /api/settings/experimental") {
+      // The experimental feature is on in these tests (#200), unless one says otherwise.
+      return json({ assistant: { enabled: true, active: true, started_on: true, restart_needed: false, available: true, forced: false }, warning: "" });
+    }
     return answer ? answer(init) : json({ detail: "not stubbed" }, 404);
   }));
 });
@@ -38,6 +42,21 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("assistantStore (#179)", () => {
+  it("asks no assistant route while the experimental feature is off (#200)", async () => {
+    answers["GET /api/settings/experimental"] = () =>
+      json({ assistant: { enabled: false, active: false, started_on: false, restart_needed: false, available: true, forced: false }, warning: "w" });
+    await useAssistantStore.getState().load();
+    expect(useAssistantStore.getState().available).toBe(false);
+    expect(calls.map((c) => c.url)).toEqual(["/api/settings/experimental"]);
+  });
+
+  it("asks no assistant route when the backend predates the switch (#200)", async () => {
+    answers["GET /api/settings/experimental"] = () => json({ detail: "Not Found" }, 404);
+    await useAssistantStore.getState().load();
+    expect(useAssistantStore.getState().available).toBe(false);
+    expect(calls.every((c) => !c.url.startsWith("/api/assistant"))).toBe(true);
+  });
+
   it("fetches the model list, and keeps the last one when a refresh fails (#370)", async () => {
     useAssistantStore.setState({ settings: { ...DEFAULT_ASSISTANT_SETTINGS, agent: { type: "anthropic", model: "", base_url: "" } } });
     const list = [{ id: "claude-opus-5-5", display_name: "Claude Opus 5.5" }];

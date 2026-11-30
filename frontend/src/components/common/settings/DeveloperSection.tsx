@@ -17,6 +17,7 @@ import { DeveloperBadge } from "../DeveloperBadge";
 import { MacAppInstallSwitcher, MacAppReleaseCandidates } from "../MacAppSettingsSection";
 import { AssistantModelIdSetting } from "./AssistantSection";
 import { CheckoutUpdates } from "./CheckoutUpdates";
+import { ExperimentalAssistantSetting } from "./ExperimentalAssistantSetting";
 import { InstallControls } from "./InstallControls";
 import { PnlDetails } from "./PnlDetails";
 import { InstallLocations, ManagedCopiesAndCheckouts, useLocations, useMacAppInstall } from "./WhereThingsLive";
@@ -45,6 +46,8 @@ export function DeveloperSection({
     <>
       {/* Most useful first, the esoteric last (#95). */}
       {hasSettingsBridge() && <MacAppReleaseCandidates />}
+      {/* Beside release candidates: the experimental AI assistant, off by default (#179, #200). */}
+      <ExperimentalAssistantSetting />
       {hasSettingsBridge() && <MacAppInstallSwitcher />}
 
       <Group id="pnl-install" title="Which PsyNeuLink is installed" badge={<DeveloperBadge audience="developers" />}>
