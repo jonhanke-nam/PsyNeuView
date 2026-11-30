@@ -645,7 +645,7 @@ export function InspectorPanel() {
   // #409: scroll-intent setter — Inspector tells the editor to jump
   // to the line for a port we just edited.
   const setYamlScrollIntent = useModelStore((s) => s.setYamlScrollIntent);
-  const handlePortDisplayLabel = useCallback(
+  const handlePortDisplayName = useCallback(
     async (varName: string, portKind: PortKind, portName: string, newLabel: string) => {
       if (!filePath) return;
       const current = useModelStore.getState().modelLabels ?? {};
@@ -685,7 +685,7 @@ export function InspectorPanel() {
           const err = await resp.json().catch(() => ({}));
           addNotification(
             "error",
-            `Failed to save display label: ${err.detail ?? resp.statusText}`,
+            `Failed to save display name: ${err.detail ?? resp.statusText}`,
           );
           return;
         }
@@ -698,7 +698,7 @@ export function InspectorPanel() {
         // re-firing when the same (node, port) is edited twice in a row.
         setYamlScrollIntent({ node: varName, port: portName, kind: portKind, ts: Date.now() });
       } catch (e: any) {
-        addNotification("error", `Failed to save display label: ${e.message}`);
+        addNotification("error", `Failed to save display name: ${e.message}`);
       }
     },
     [filePath, setModelLabels, setYamlScrollIntent, addNotification],
@@ -1652,7 +1652,7 @@ export function InspectorPanel() {
           onRename={handlePortRename}
           onAdd={handlePortAdd}
           onRemove={handlePortRemove}
-          onSetDisplayLabel={handlePortDisplayLabel}
+          onSetDisplayName={handlePortDisplayName}
           onInputShapeChange={(varName, newShape) =>
             handleParamChange(varName, "input_shapes", newShape, "mechanism", undefined)
           }
@@ -1940,7 +1940,7 @@ function PortsSection({
   onRename,
   onAdd,
   onRemove,
-  onSetDisplayLabel,
+  onSetDisplayName,
   onInputShapeChange,
 }: {
   varName: string;
@@ -1959,7 +1959,7 @@ function PortsSection({
   onRename: (varName: string, kind: PortKind, names: string[], oldName: string, newName: string) => void;
   onAdd: (varName: string, kind: PortKind, names: string[], newName: string) => void;
   onRemove: (varName: string, kind: PortKind, names: string[], portName: string) => void;
-  onSetDisplayLabel: (varName: string, kind: PortKind, portName: string, newLabel: string) => void;
+  onSetDisplayName: (varName: string, kind: PortKind, portName: string, newLabel: string) => void;
   onInputShapeChange: (varName: string, newShape: string) => void;
 }) {
   const s = (base: number) => Math.round(base * fontScale);
@@ -2033,7 +2033,7 @@ function PortsSection({
               ? resolveInputLabels(modelLabels, varName, p.name, ports)
               : resolveOutputLabels(modelLabels, varName, p.name, ports)
           }
-          onSetDisplayLabel={(newLabel) => onSetDisplayLabel(varName, kind, p.name, newLabel)}
+          onSetDisplayName={(newLabel) => onSetDisplayName(varName, kind, p.name, newLabel)}
           // #409: light up this row when the YAML cursor is parked on it.
           // Reading the store at render is fine since cursor changes are
           // throttled by CodeMirror's update batching.
@@ -2126,7 +2126,7 @@ function PortRow({
   onRename,
   onRemove,
   onShapeChange,
-  onSetDisplayLabel,
+  onSetDisplayName,
   isYamlCursorTarget,
 }: {
   name: string;
@@ -2146,9 +2146,9 @@ function PortRow({
   onRename: (newName: string) => void;
   onRemove: () => void;
   onShapeChange: (newShape: string) => void;
-  // #404: write-back path for the display label. Undefined for kinds
+  // #404: write-back path for the display name. Undefined for kinds
   // we don't expose this affordance on (parameter ports).
-  onSetDisplayLabel?: (newLabel: string) => void;
+  onSetDisplayName?: (newLabel: string) => void;
   // #409: when true, the YAML editor's cursor is parked on this port's
   // entry. Render a subtle outline so the user can see the bidirectional
   // sync working as they navigate.
@@ -2199,7 +2199,7 @@ function PortRow({
     onShapeChange(trimmed);
   };
 
-  // #404: separate draft state for the sidecar display label. Sync with
+  // #404: separate draft state for the sidecar display name. Sync with
   // upstream `displayName` whenever it changes externally (e.g., after
   // /api/model/save-labels returns).
   const [labelDraft, setLabelDraft] = useState(displayName ?? "");
@@ -2212,7 +2212,7 @@ function PortRow({
     const trimmed = labelDraft.trim();
     const current = displayName ?? "";
     if (trimmed === current) return;
-    onSetDisplayLabel?.(trimmed);
+    onSetDisplayName?.(trimmed);
   };
 
   const shapeTitle = shapeEditable
@@ -2359,14 +2359,16 @@ function PortRow({
         ))}
       </div>
     )}
-    {/* #404: optional display-label input. Sidecar-only — saves to
+    {/* #404: optional display-name input (called "label:" before #459). Sidecar-only — saves to
         `<model>.labels.yaml`, never touches model.py. Empty clears the
         override. Hidden for parameter ports (no save-back wired). */}
-    {onSetDisplayLabel && (
+    {onSetDisplayName && (
       <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 1, marginLeft: 8 }}>
-        <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>label:</span>
+        <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>display name:</span>
         <input
           type="text"
+          data-testid={`port-display-name-${name}`}
+          aria-label={`Display name for port ${name}`}
           value={labelDraft}
           placeholder="(none)"
           onChange={(e) => { setLabelDraft(e.target.value); setLabelEditing(true); }}
@@ -2380,7 +2382,7 @@ function PortRow({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          title="Display label for this port (sidecar override). Empty = use PsyNeuLink's port.name."
+          title="Display name for this port, kept in the sidecar file beside the model, never in the code. Empty uses PsyNeuLink's port name."
           style={{
             fontSize: s(11), fontFamily: "inherit", color: "var(--pnv-primary)",
             padding: "1px 4px", border: "1px solid transparent",
