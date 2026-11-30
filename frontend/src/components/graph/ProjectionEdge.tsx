@@ -820,6 +820,7 @@ export function ProjectionEdge({
         className={curve ? "pnv-edge-showgraph" : undefined}
         // show_graph's edge it follows, by its ends' names (#73).
         data-showgraph-ends={curve?.ends?.join("\u0000")}
+        data-separated={curve?.separated ? "true" : undefined}
         // The nodes the edge is drawn between (#209): a member inside an open
         // frame, where the projection goes through the frame's interface.
         data-ends={`${source}\u0000${target}`}
