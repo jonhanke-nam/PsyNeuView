@@ -41,7 +41,7 @@ import { record } from "@/utils/activityLog";
 import { useNotificationStore } from "./notificationStore";
 import { blameGraphEdit, GRAPH_EDIT_BROKE_KEY, type GraphEdit, type GraphEditKind } from "@/utils/graphEditBlame";
 import { paletteColor } from "@/utils/paletteColor";
-import { learnedProjectionsFor, placeLearnedProjections, splitLearnedProjections, type ShowGraphLearning } from "@/utils/learnedProjections";
+import { LEARNED_PROJECTION_NODE, learnedProjectionsFor, placeLearnedProjections, splitLearnedProjections, type ShowGraphLearning } from "@/utils/learnedProjections";
 import { LINE_DASH, lookFromShowGraph, projectionLookFor, showGraphEdgesByPair, type ShowGraphEdge } from "@/utils/projectionLook";
 
 // #407: shape of an entry in the model's sidecar bundle list. Kind is a
@@ -1714,13 +1714,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
         const sourceId = proj.sender?.mechanism;
         const targetId = proj.receiver?.mechanism;
         if (!sourceId || !targetId) continue;
-        if (!nodes.find((n) => n.id === sourceId) || !nodes.find((n) => n.id === targetId)) continue;
+        const targetNode = nodes.find((n) => n.id === targetId);
+        if (!nodes.find((n) => n.id === sourceId) || !targetNode) continue;
         edges.push({
           id: proj.name,
           source: sourceId,
           target: targetId,
           sourceHandle: proj.sender?.port || undefined,
-          targetHandle: proj.receiver?.port || undefined,
+          // #469: a learning projection ends on its projection's diamond,
+          // which has no port of its own for the matrix it changes.
+          targetHandle: targetNode.type === LEARNED_PROJECTION_NODE ? undefined : proj.receiver?.port || undefined,
           type: "projectionEdge",
           animated: false,
           style: getEdgeStyle(proj.type || "LearningProjection"),

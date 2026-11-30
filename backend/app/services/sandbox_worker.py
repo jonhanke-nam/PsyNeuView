@@ -4429,6 +4429,31 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
                             "receiver": {"mechanism": receiver_name, "port": lcomp.receiver.name if lcomp.receiver else None},
                         })
 
+            # #469: the learning projections themselves. Each ends on the
+            # matrix of the projection it changes, not on a node, so the
+            # composition doesn't list it; show_graph, with learning shown,
+            # draws it from its learning mechanism to that projection's diamond.
+            seen = {p["name"] for p in learning_projections}
+            for proj in getattr(comp, "projections", []) or []:
+                try:
+                    matrix = proj.parameter_ports["matrix"]
+                except Exception:
+                    continue
+                for lp in getattr(matrix, "mod_afferents", None) or []:
+                    if not isinstance(lp, pnl.LearningProjection) or lp.name in seen:
+                        continue
+                    sender = getattr(lp, "sender", None)
+                    owner = getattr(sender, "owner", None)
+                    if owner is None:
+                        continue
+                    seen.add(lp.name)
+                    learning_projections.append({
+                        "name": lp.name,
+                        "type": type(lp).__name__,
+                        "sender": {"mechanism": owner.name, "port": sender.name},
+                        "receiver": {"mechanism": proj.name, "port": matrix.name},
+                    })
+
             if learning_mechs or learning_projections:
                 learning_info = {
                     "mechanisms": learning_mechs,

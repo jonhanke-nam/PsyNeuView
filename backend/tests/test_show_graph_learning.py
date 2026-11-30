@@ -113,3 +113,19 @@ def test_a_model_that_learns_comes_with_show_graphs_diamonds(tmp_path, rel):
 def test_a_model_that_doesnt_learn_isnt_asked_with_learning_shown(tmp_path):
     model = load(tmp_path, "reference_models/stroop_reference_basic.py")
     assert "showGraphLearning" not in model
+
+
+@pytest.mark.parametrize("rel", sorted(LEARNED))
+def test_each_learning_projection_comes_with_the_model_ending_on_its_projection(tmp_path, rel):
+    """A learning projection ends on the matrix of the projection it changes,
+    not on a node, so the composition doesn't list it; the load does, so the
+    canvas can draw it to that projection's diamond."""
+    model = load(tmp_path, rel)
+    ends = {
+        (p["sender"]["mechanism"], p["receiver"]["mechanism"])
+        for c in model["compositions"]
+        for p in (c.get("learning") or {}).get("projections", [])
+        if p["type"] == "LearningProjection"
+    }
+    want = {(f"Learning Mechanism for {name}", name) for name in LEARNED[rel]}
+    assert ends == want
