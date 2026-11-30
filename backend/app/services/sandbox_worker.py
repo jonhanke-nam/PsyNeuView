@@ -15,6 +15,16 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 
 import numpy as np
 
+# Load the user's model, and the user's own modules, from their current text,
+# never from a compiled copy in __pycache__ that a same-second, same-size edit
+# leaves looking current (#481). Imported both as a package module and, in the
+# sandbox subprocess, as a sibling script module.
+try:
+    from app.services import fresh_source
+except ModuleNotFoundError:
+    import fresh_source  # script context: sibling module
+fresh_source.install()
+
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
 # ``EMComposition.assign_ShowGraph`` override that imports
@@ -297,7 +307,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         except Exception:
             pass
 
-    spec = importlib.util.spec_from_file_location("user_model", file_path)
+    spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 
@@ -365,7 +375,7 @@ def load_module_resilient(file_path, run_user_code=False):
     with open(file_path) as f:
         source = f.read()
 
-    spec = importlib.util.spec_from_file_location("user_model", file_path)
+    spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 

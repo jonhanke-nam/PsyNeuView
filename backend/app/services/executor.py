@@ -13,6 +13,8 @@ import sys
 import numpy as np
 from pathlib import Path
 
+from app.services.fresh_source import module_spec
+
 from app.services.sandbox import run_in_sandbox
 from app.services.show_graph_guard import suppress_show_graph
 
@@ -172,7 +174,7 @@ def _run_model_inprocess(
 
     try:
         # Load and execute the script
-        spec = importlib.util.spec_from_file_location("user_model_run", file_path)
+        spec = module_spec("user_model_run", file_path)  # from source, never a stale .pyc (#481)
         module = importlib.util.module_from_spec(spec)
         sys.modules["user_model_run"] = module
         # Neutralize sys.argv so a library model's ``argparse.parse_args()`` at
@@ -466,7 +468,7 @@ def _learn_model_inprocess(
     from app.services.pathway_learning import METRICS
 
     try:
-        spec = importlib.util.spec_from_file_location("user_model_learn", file_path)
+        spec = module_spec("user_model_learn", file_path)  # from source, never a stale .pyc (#481)
         module = importlib.util.module_from_spec(spec)
         sys.modules["user_model_learn"] = module
         before_ids = _snapshot_composition_ids()
@@ -583,7 +585,7 @@ def _get_input_nodes_inprocess(file_path: str, composition_name: str) -> dict:
     import psyneulink as pnl
 
     try:
-        spec = importlib.util.spec_from_file_location("user_model_info", file_path)
+        spec = module_spec("user_model_info", file_path)  # from source, never a stale .pyc (#481)
         module = importlib.util.module_from_spec(spec)
         sys.modules["user_model_info"] = module
         # Neutralize sys.argv so a library model's module-level argparse uses its
