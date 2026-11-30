@@ -1234,6 +1234,38 @@ def load_model(request: LoadModelRequest):
     )
 
 
+class RedrawCheckRequest(BaseModel):
+    file_path: str
+
+
+@router.post("/model/redraw-check")
+def redraw_check(request: RedrawCheckRequest):
+    """What a fold needs to redraw the graph without loading the model (#467).
+
+    Folding or unfolding a composition changes only how the graph is drawn,
+    not the model, so the page redraws it from the description a load sent.
+    It asks here first: ``fingerprint`` says whether that description would
+    still come out the same (the file, its folder's ``.py`` files and the
+    model runner unchanged; see ``build_fingerprint``), and the layout,
+    labels and sidecars are read fresh, as ``/model/load`` returns them, so
+    positions saved since that load are drawn where they were saved.
+    Milliseconds, where a load is seconds.
+    """
+    from app.services import build_fingerprint
+
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    layout, labels, bundle, sidecars = _sidecar_payload(path)
+    return {
+        "fingerprint": build_fingerprint.fingerprint(str(path)),
+        "layout": layout,
+        "labels": labels,
+        "bundle": bundle,
+        "sidecars": sidecars,
+    }
+
+
 @router.post("/model/sidecar")
 async def get_sidecar(request: GetSidecarRequest):
     """Return the raw contents + suggested language for a sidecar (#408).
