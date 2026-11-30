@@ -153,6 +153,11 @@ def to_json(val):
     if isinstance(val, np.floating):
         return float(val)
     if isinstance(val, np.ndarray):
+        # A ragged value (output ports of different lengths) is an object
+        # array whose tolist() leaves the inner arrays as they are; those
+        # reached the Run panel as text such as "[1. 0.]" (#459).
+        if val.dtype == object:
+            return [to_json(v) for v in val]
         return val.tolist()
     if isinstance(val, (list, tuple)):
         return [to_json(v) for v in val]

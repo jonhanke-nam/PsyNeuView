@@ -757,6 +757,8 @@ def _optimizations_per_minibatch(comp) -> int:
 def _to_list(val):
     """Convert numpy arrays to nested lists for JSON serialization."""
     if isinstance(val, np.ndarray):
+        if val.dtype == object:  # ragged: tolist() would keep the inner arrays (#459)
+            return [_to_list(v) for v in val]
         return val.tolist()
     if isinstance(val, (list, tuple)):
         return [_to_list(v) for v in val]
