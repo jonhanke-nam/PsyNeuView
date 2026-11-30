@@ -2,15 +2,26 @@
  * Status bar — shows a thin animated bar when async operations are in progress.
  * Appears below the notification bar with a pulsing message. It has no spinner
  * of its own: the busy wheel is the one spinner (#222 follow-up).
+ *
+ * A model being opened that is still building after STILL_BUILDING_AFTER_S
+ * says so, and offers Cancel, which stops the build (#509): on a slow or busy
+ * computer an open can take a while, and the person can wait or give up.
  */
 
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/common/Button";
 import { useStatusStore } from "@/stores/statusStore";
+import { cancelModelOpen } from "@/utils/modelOpenSequence";
+
+/** After this long, an open that is still building says so and offers Cancel (#509). */
+export const STILL_BUILDING_AFTER_S = 10;
+export const STILL_BUILDING_MESSAGE = "Still building the model (it can take a while on a busy machine)…";
 
 export function StatusBar() {
   const message = useStatusStore((s) => s.message);
   const startedAt = useStatusStore((s) => s.startedAt);
+  const opening = useStatusStore((s) => s.opening);
 
   // Live elapsed counter (#874): a slow load reads as *working*, not frozen.
   // Ticks ~4x/second so whole seconds update promptly; shown once the op has
@@ -26,6 +37,7 @@ export function StatusBar() {
   if (!message) return null;
 
   const elapsedS = startedAt != null ? (now - startedAt) / 1000 : 0;
+  const stillBuilding = opening && elapsedS >= STILL_BUILDING_AFTER_S;
 
   return (
     <div
@@ -42,7 +54,19 @@ export function StatusBar() {
         animation: "statusPulse 1.5s ease-in-out infinite",
       }}
     >
-      <span>{message}</span>
+      <span data-testid="status-message" title={stillBuilding ? message : undefined}>
+        {stillBuilding ? STILL_BUILDING_MESSAGE : message}
+      </span>
+      {stillBuilding && (
+        // A text button, so the bar keeps its height when it appears.
+        <Button
+          kind="link"
+          data-testid="status-cancel-open"
+          style={{ textDecoration: "underline" }}
+          onClick={() => void cancelModelOpen()}>
+          Cancel
+        </Button>
+      )}
       {elapsedS >= 0.8 && (
         <span style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums", opacity: 0.8 }}>
           {elapsedS.toFixed(elapsedS < 10 ? 1 : 0)}s

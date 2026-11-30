@@ -15,6 +15,8 @@
 
 import { useFailedOpenStore } from "@/stores/failedOpenStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { useStatusStore } from "@/stores/statusStore";
 import { record } from "@/utils/activityLog";
 
 let newest = 0;
@@ -66,4 +68,26 @@ export function reportFailedOpen(attempted: string, reason: unknown, retry: () =
   const why = String(reason).replace(/[.\s]+$/, "") || "unknown error";
   record("notification", withStillShowing(`Couldn't open ${attempted}: ${why}`), { type: "error" });
   useFailedOpenStore.getState().setFailed({ attempted, reason: why, shownPath: shownModelPath(), retry });
+}
+
+/**
+ * Cancel the model being opened (#509): the status bar's Cancel on a slow
+ * open. Its answer, whenever it comes, is dropped (the open is no longer the
+ * newest), the status goes, and the server is asked to stop the build, so the
+ * model runner is free for the next open rather than finishing this one.
+ * Nothing new was opened, and the notice says which model is still open.
+ */
+export async function cancelModelOpen(): Promise<void> {
+  beginModelOpen();
+  useStatusStore.getState().clearStatus();
+  useNotificationStore.getState().addNotification("info", withStillShowing("Opening cancelled"));
+  try {
+    await fetch("/api/model/cancel-open", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+  } catch {
+    // The open's answer is already dropped; at worst the build runs to its end.
+  }
 }
