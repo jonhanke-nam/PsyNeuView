@@ -4,6 +4,7 @@ Reads a JSON task from stdin, executes it, and prints the result to stdout.
 This script is invoked by sandbox.py and should not be imported directly.
 """
 
+import contextlib
 import json
 import sys
 import importlib.util
@@ -2701,10 +2702,7 @@ def _options_into_composition(pnl, module, sender, comp, out):
     holder = _composition_holding(pnl, module, sender, comp)
     if holder is None:
         return {"refused": f"{sender.name} and {comp.name} aren't in the same composition."}
-    try:
-        comp._analyze_graph()
-    except Exception:
-        pass
+    _ensure_graph_analyzed(comp)
     from app.services.pathway_learning import is_generated_learning_node
 
     already = set()
@@ -2855,10 +2853,7 @@ def task_get_input_nodes(params):
         return missing_composition_error(module, comp_name)
 
     # Node roles are computed lazily, so analyze the graph before querying.
-    try:
-        comp._analyze_graph()
-    except Exception:
-        pass
+    _ensure_graph_analyzed(comp)
 
     from app.services.pathway_learning import is_generated_learning_node
 
@@ -2888,6 +2883,43 @@ def task_get_input_nodes(params):
     return {"inputNodes": input_nodes}
 
 
+@contextlib.contextmanager
+def _no_dead_projections_left(pnl, comp):
+    """Take back the dead projections show_graph leaves in the model (#489).
+
+    show_graph analyses the composition's graph whatever its state, and each
+    analysis leaves one more dead interface projection in a nested
+    composition's list (see ``_ensure_graph_analyzed``). Asking show_graph
+    must not change the model, so the projections it added that are no
+    longer connected are removed from the lists again; nothing else is
+    touched.
+    """
+    def tree(c, seen):
+        if id(c) in seen:
+            return
+        seen.add(id(c))
+        yield c
+        for node in c.nodes:
+            if isinstance(node, pnl.Composition):
+                yield from tree(node, seen)
+
+    try:
+        before = {id(c): (c, {id(p) for p in c.projections}) for c in tree(comp, set())}
+    except Exception:
+        before = {}
+    try:
+        yield
+    finally:
+        for c, ids in before.values():
+            try:
+                attached = {id(p) for p in _attached_projections(c)}
+                for proj in [p for p in c.projections
+                             if id(p) not in ids and id(p) not in attached]:
+                    c.projections.remove(proj)
+            except Exception:
+                pass
+
+
 def _show_graph_source(pnl, comp, options):
     """show_graph's description of ``comp``, as ``{"dot"}`` or ``{"error"}``.
 
@@ -2897,14 +2929,16 @@ def _show_graph_source(pnl, comp, options):
     answer says so in ``note``.
     """
     try:
-        return {"dot": comp.show_graph(output_fmt='source', **options)}
+        with _no_dead_projections_left(pnl, comp):
+            return {"dot": comp.show_graph(output_fmt='source', **options)}
     except Exception as e:
         refusal = e
     if (options.get("show_learning") and not options.get("show_pytorch")
             and isinstance(comp, pnl.AutodiffComposition)
             and "show_pytorch=True" in str(refusal)):
         try:
-            dot = comp.show_graph(output_fmt='source', **{**options, "show_pytorch": True})
+            with _no_dead_projections_left(pnl, comp):
+                dot = comp.show_graph(output_fmt='source', **{**options, "show_pytorch": True})
         except Exception:
             pass
         else:
@@ -3251,11 +3285,41 @@ def _get_node_roles(comp, node):
 
 
 def _ensure_graph_analyzed(comp):
-    """Ensure composition graph has been analyzed so roles are populated."""
+    """Ensure composition graph has been analyzed so roles are populated.
+
+    Only when PsyNeuLink says the graph has changed since it was last
+    analysed (#489). Each analysis rebuilds the interface (CIM) ports, and
+    for a nested composition whose output also feeds a node of its parent
+    (EGO's EM) it makes the parent's output interface port and projection
+    again and then removes them, leaving the dead projection in the nested
+    composition's list. Analysing on every description made the model grow by
+    one projection each time.
+    """
+    if getattr(comp, "needs_update_graph", True) is False:
+        return
     try:
         comp._analyze_graph()
     except Exception:
         pass
+
+
+def _attached_projections(comp):
+    """``comp.projections`` without the ones no longer connected (#489).
+
+    A projection whose sender port no longer lists it among its efferents was
+    removed by PsyNeuLink (its receiving interface port was deleted) but left
+    in a nested composition's list; it carries nothing and isn't part of the
+    model. Projections with no sender yet are passed through for the caller's
+    own checks.
+    """
+    out = []
+    for proj in comp.projections:
+        sender = getattr(proj, "sender", None)
+        efferents = getattr(sender, "efferents", None) if sender is not None else None
+        if efferents is not None and proj not in efferents:
+            continue
+        out.append(proj)
+    return out
 
 
 def _is_autodiff(comp) -> bool:
@@ -3783,7 +3847,7 @@ def _flatten_graph(comp, line_map, proj_name_lookup, name_to_var):
     all_projs = {}
 
     def walk_projs(c):
-        for proj in c.projections:
+        for proj in _attached_projections(c):
             all_projs[id(proj)] = proj
         for node in c.nodes:
             if isinstance(node, pnl.Composition):
@@ -4057,7 +4121,8 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
 
     projections = []
     seen_edges = set()  # deduplicate resolved edges
-    for proj in comp.projections:
+    attached = _attached_projections(comp)
+    for proj in attached:
         # Tolerate projections whose .sender/.receiver hasn't been resolved
         # — same defensive pattern as the module-scope lookup above (#165).
         proj_sender = getattr(proj, "sender", None)
@@ -4136,7 +4201,7 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
     # Collect inactive projections (exist on nodes but not in composition)
     inactive_projections = []
     try:
-        active_proj_ids = set(id(p) for p in comp.projections)
+        active_proj_ids = set(id(p) for p in attached)
         seen_inactive = set()
         for node in comp.nodes:
             if isinstance(node, pnl.Composition):
@@ -4178,7 +4243,7 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             cim_nodes.append(cim_data)
 
         # CIM projections: all projections that involve a CIM
-        for proj in comp.projections:
+        for proj in attached:
             sender_mech = proj.sender.owner if proj.sender else None
             receiver_mech = proj.receiver.owner if proj.receiver else None
             if sender_mech is None or receiver_mech is None:
