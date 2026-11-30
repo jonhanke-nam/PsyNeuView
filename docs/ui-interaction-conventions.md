@@ -194,7 +194,11 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
 `components/common/Disclosure.tsx`).
 
 - **`▸` closed, `▾` open:** the same chevron, turned 90° over 0.12s, in a box
-  at the start of the row (16px wide; 12px in a tight list).
+  at the start of the row (16px wide; 12px in a tight list). The open state
+  picks the chevron's direction and `index.css` (`.pnv-chevron`) turns it from
+  `data-direction`, the one place; nothing sets an inline transform on the
+  arrow, which would override it (#463, guarded by
+  `disclosureConventions.test.ts` and `e2e/fold-arrow-direction.spec.ts`).
 - **The whole row is the target**, and it is a real `<button>` (or a
   `<summary>`) with `aria-expanded`. Hover tints it `--pnv-selection-hover`;
   focus gets the 2px primary ring.
