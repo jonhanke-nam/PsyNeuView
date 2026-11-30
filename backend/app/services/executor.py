@@ -232,6 +232,9 @@ def _run_model_inprocess(
         from app.services.sandbox_worker import add_trial_timing
 
         run_kwargs = {"inputs": pnl_inputs, "execution_mode": mode}
+        from app.services.output_labels import attach_output_labels, watch_output_labels
+
+        label_recorder = watch_output_labels(comp, run_kwargs)  # #459
         trial_seconds = add_trial_timing(run_kwargs)  # #334
         comp.run(**run_kwargs)
         raw_results = list(comp.results)
@@ -243,6 +246,7 @@ def _run_model_inprocess(
                 "trial": i,
                 "output": _to_list(r),
             })
+        output_labels = attach_output_labels(comp, trial_results, label_recorder, raw_results)
 
         # Collect per-node logs
         node_logs = {}
@@ -273,6 +277,7 @@ def _run_model_inprocess(
             "executionMode": effective_mode,
             "executionModeReason": mode_reason,
             "outputNames": _output_names(comp),
+            **output_labels,
             "logs": node_logs,
             "numTrials": len(trial_results),
         }
