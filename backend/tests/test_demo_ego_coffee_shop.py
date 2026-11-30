@@ -125,7 +125,7 @@ def test_the_walkthrough_names_what_the_app_draws(loaded):
 
 
 def test_the_outputs_are_labelled(runs):
-    assert runs["blocked"]["outputLabels"] == [
+    assert runs["blocked"]["outputNames"] == [
         "EM: PREVIOUS STATE [RETRIEVED]",
         "EM: CONTEXT [RETRIEVED]",
         "PREDICTION",

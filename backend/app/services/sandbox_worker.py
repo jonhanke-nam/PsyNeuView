@@ -1752,7 +1752,7 @@ def task_run(params):
                 "global": _MAX_DEBUGGER_SNAPSHOTS,
             },
         },
-        "outputLabels": _output_labels(comp),
+        "outputNames": _output_names(comp),
         "logs": node_logs,
         "numTrials": len(trial_results),
         "executionTrace": execution_trace,
@@ -2310,8 +2310,8 @@ def _safe_node_value(node, context):
     return to_json(val)
 
 
-def _output_labels(comp):
-    """Friendly label for each composition output vector (#632).
+def _output_names(comp):
+    """Friendly name for each composition output vector (#632; was ``outputLabels``, renamed for #459).
 
     Each row of ``comp.results`` is the ``output_CIM`` port values in port order;
     this returns a parallel list naming each vector by its source node, prefixed
@@ -3340,11 +3340,11 @@ def _autodiff_observability(comp, pnl_inputs):
         for i, r in enumerate(list(comp.results)[::stride])
     ]
     num_trials = len(trial_results)
-    output_labels = _output_labels(comp)
+    output_names = _output_names(comp)
 
     results_only = {
         "results": trial_results,
-        "outputLabels": output_labels,
+        "outputNames": output_names,
         "logs": {},
         "numTrials": num_trials,
         "executionTrace": [],
@@ -3446,7 +3446,7 @@ def _autodiff_observability(comp, pnl_inputs):
 
     return {
         "results": trial_results,
-        "outputLabels": output_labels,
+        "outputNames": output_names,
         "logs": logs,
         "numTrials": num_trials,
         "executionTrace": execution_trace,
