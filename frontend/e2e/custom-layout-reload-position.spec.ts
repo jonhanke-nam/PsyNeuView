@@ -8,8 +8,8 @@
  *
  * It used to open 25 px away: a drop that left two nodes overlapping was
  * saved overlapping, and opening a saved layout nudges overlapping nodes
- * apart (#420). Now the drop is nudged the same way as it lands, and saved
- * as drawn.
+ * apart (#420). Now the dropped node moves just clear as it lands, the node
+ * it landed on stays where it was, and the drop is saved as drawn.
  */
 import { mutatingTest as test, expect, closePalette, fitGraph } from "./test-base";
 import type { Page } from "@playwright/test";
@@ -110,6 +110,8 @@ test.describe("a Custom layout opens each node where it was saved (#503)", { tag
     const box = (await prediction(page).boundingBox())!;
     const under = (await other.boundingBox())!;
     const [dx, dy] = [under.x + under.width / 3 - box.x, under.y + under.height / 2 - box.y];
+    const otherAt = () => other.evaluate((n) => (n as HTMLElement).style.transform);
+    const otherBefore = await otherAt();
     const [gx, gy] = [box.x + box.width / 2, box.y + box.height / 2];
     await page.mouse.move(gx, gy);
     await page.mouse.down();
@@ -121,6 +123,8 @@ test.describe("a Custom layout opens each node where it was saved (#503)", { tag
     const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
     const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
     expect(overlapX <= 4 || overlapY <= 4, `PREDICTION left on CONTEXT [NORMALIZED]: ${overlapX} x ${overlapY}`).toBe(true);
+    // PREDICTION gave way: the node it landed on, which the user didn't touch, stayed.
+    expect(await otherAt(), "CONTEXT [NORMALIZED] did not move").toBe(otherBefore);
 
     // Wait for the saved layout to stop changing.
     const layoutNow = () => (existsSync(ego.layout) ? readFileSync(ego.layout, "utf8") : "");
