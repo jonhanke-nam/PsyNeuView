@@ -74,12 +74,24 @@ test("add a PsyNeuLink label in the Inspector, then use it in Run", { tag: "@ci"
   );
   if (SHOTS) await section.screenshot({ path: path.join(SHOTS, "edit-02-added.png") });
 
-  // One Undo takes the label back out of the model; Redo puts it back.
+  // One Undo takes the label back out of the model. As for every Inspector
+  // edit, Undo doesn't write the file (#1349): the model is marked unsaved,
+  // the file keeps the label until a save, and Run runs what is shown, so
+  // "cyan" is no longer a label there.
   await page.getByTestId("undo-button").click();
   await expect(section.getByTestId("labels-input-row")).toHaveCount(3);
+  await expect(page.getByTestId("unsaved-dot")).toBeVisible();
+  expect(readFileSync(model, "utf8")).toContain("'cyan': [0, 1, 1],");
+  await page.getByTestId("tab-run").click();
+  const runPanel = page.getByTestId("run-panel");
+  await runPanel.getByTestId("run-trial-input-color_input-1").fill("cyan");
+  await expect(runPanel.getByTestId("run-trial-input-error-color_input-1")).toContainText("isn't a label of this port");
+  await runPanel.getByTestId("run-trial-input-color_input-1").fill("[0, 0, 0]");
+  await page.getByTestId("tab-inspector").click();
+  // Redo puts it back, and the model matches the file again.
   await page.getByTestId("redo-button").click();
   await expect(section.getByTestId("labels-input-row")).toHaveCount(4);
-  expect(readFileSync(model, "utf8")).toContain("'cyan': [0, 1, 1],");
+  await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
 
   // Opened again, the label is still there.
   await open(page, model);
@@ -139,4 +151,23 @@ test("rename and remove a PsyNeuLink label, written back each time", { tag: "@ci
   const source = readFileSync(model, "utf8");
   expect(source).not.toContain("OUTPUT_LABELS_DICT: {\n            'red'");
   expect(source).toContain("pnl.INPUT_LABELS_DICT: {\n            'red': [1, 0, 0],");
+});
+
+test("Undo of a parameter edit treats the file the same way (#1349)", { tag: "@ci" }, async ({ page }) => {
+  // The comparison for the label edits above: an ordinary parameter edit
+  // writes the file, and Undo restores the model without writing it.
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), "labels459-edit-"));
+  const model = path.join(dir, "value_labels.py");
+  copyFileSync(FIXTURE, model);
+  await open(page, model);
+  await page.locator('.react-flow__node[data-id="color_input"]').click();
+  const slope = page.getByTestId("param-slope").first();
+  await slope.fill("2");
+  await slope.press("Enter");
+  await expect.poll(() => readFileSync(model, "utf8"), { timeout: 30_000 }).toContain("slope=2");
+  await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
+  await page.getByTestId("undo-button").click();
+  await expect(page.getByTestId("param-slope").first()).toHaveValue("1");
+  await expect(page.getByTestId("unsaved-dot")).toBeVisible();
+  expect(readFileSync(model, "utf8")).toContain("slope=2");
 });
