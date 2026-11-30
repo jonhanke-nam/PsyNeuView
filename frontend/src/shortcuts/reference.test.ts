@@ -8,15 +8,25 @@ import {
   referenceRows,
   rowMatches,
 } from "./reference";
-import { SHORTCUTS, defaultBindingFor, resolveShortcuts } from "./registry";
+import { SHORTCUTS, defaultBindingFor, resolveShortcuts, setAssistantShortcutsShown } from "./registry";
 
 describe("the reference's rows (#292)", () => {
   it("lists every shortcut, none changed, on the defaults", () => {
     const { resolved } = resolveShortcuts({}, SHORTCUTS, "mac");
     const rows = referenceRows(resolved, {}, true);
-    expect(rows.map((r) => r.id)).toEqual(SHORTCUTS.map((s) => s.id));
+    expect(rows.map((r) => r.id)).toEqual(SHORTCUTS.filter((s) => !s.needsAssistant).map((s) => s.id));
     expect(rows.some((r) => r.changed)).toBe(false);
     expect(changedSummary(rows)).toBeNull();
+  });
+
+  it("lists the assistant's shortcut only while the experimental assistant is on (#200)", () => {
+    expect(resolveShortcuts({}, SHORTCUTS, "mac").resolved.some((s) => s.id === "assistant.stop")).toBe(false);
+    setAssistantShortcutsShown(true);
+    try {
+      expect(resolveShortcuts({}, SHORTCUTS, "mac").resolved.some((s) => s.id === "assistant.stop")).toBe(true);
+    } finally {
+      setAssistantShortcutsShown(false);
+    }
   });
 
   it("marks a rebound shortcut with its default, the platform's way", () => {

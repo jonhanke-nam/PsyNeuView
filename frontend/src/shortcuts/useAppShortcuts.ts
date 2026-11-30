@@ -16,6 +16,7 @@ import { runCommand } from "./commands";
 import { openShortcutsReference } from "./reference";
 import { togglePanelOrExplain } from "./lastPanel";
 import { OVERRIDES_CHANGED, loadOverrides } from "./storage";
+import { useExperimentalStore } from "@/stores/experimentalStore";
 import { resolveShortcuts, type ResolvedShortcut } from "./registry";
 import { useShortcuts } from "./useShortcuts";
 
@@ -99,7 +100,10 @@ export function useResolvedShortcuts(): ResolvedShortcut[] {
     return () => window.removeEventListener(OVERRIDES_CHANGED, refresh);
   }, []);
 
+  // The assistant's shortcut comes and goes with the experimental feature (#200).
+  const assistantOn = useExperimentalStore((s) => Boolean(s.assistant?.active));
   return useMemo(() => {
+    void assistantOn;
     const { resolved, errors } = resolveShortcuts(overrides);
     if (errors.length) {
       // Loud enough to find, quiet enough not to block startup: a bad override
@@ -107,7 +111,7 @@ export function useResolvedShortcuts(): ResolvedShortcut[] {
       console.warn("[shortcuts] ignoring unusable bindings:", errors);
     }
     return resolved;
-  }, [overrides]);
+  }, [overrides, assistantOn]);
 }
 
 /**
