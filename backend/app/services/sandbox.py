@@ -306,8 +306,10 @@ def restart_warm_worker() -> bool:
     """
     # A restart is how a different PsyNeuLink takes effect, and show_graph's
     # answers may differ under it (#22).
-    from app.services import show_graph_cache
+    from app.services import build_fingerprint, show_graph_cache
     show_graph_cache.clear()
+    # And the graph descriptions the page keeps for folding (#467).
+    build_fingerprint.bump_generation()
 
     with _warm_worker_lock:
         worker = _warm_worker

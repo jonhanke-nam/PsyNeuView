@@ -13,6 +13,7 @@ import sys
 import numpy as np
 from pathlib import Path
 
+from app.services import build_fingerprint
 from app.services.sandbox import run_in_sandbox
 from app.services.show_graph_guard import suppress_show_graph
 from app.services.execution_modes import composition_execution_modes
@@ -49,11 +50,20 @@ def load_and_introspect(
     Returns a JSON-serializable dict describing the full model graph.
     """
     if use_sandbox:
+        # #467: what the description depends on, read before the build; kept
+        # only if nothing changed while the model was built.
+        before = None if developer_mode else build_fingerprint.fingerprint(file_path)
         result = run_in_sandbox(
             "introspect",
             {"file_path": file_path, "developer_mode": developer_mode, "flat": flat, "pytorch": pytorch,
-             "show_graph": show_graph},
+             "show_graph": show_graph,
+             # #467: built flattened or PyTorch, describe it nested too, so a
+             # fold needn't load the model again.
+             "also_nested": flat or pytorch},
         )
+        if before is not None and isinstance(result, dict) and not result.get("error") \
+                and build_fingerprint.fingerprint(file_path) == before:
+            result["buildFingerprint"] = before
         # Return the full result even if it contains an error — the error
         # message, diagnostics, and any partial data are all useful to the
         # frontend. Only raise if the result has no compositions key at all

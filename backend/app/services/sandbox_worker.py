@@ -1190,6 +1190,27 @@ def task_introspect(params):
     diagnostics = _compute_diagnostics(module, compositions, line_map, pnl)
 
     result = {"compositions": compositions, "lineMap": line_map, "header": header, "diagnostics": diagnostics}
+
+    # Folding a composition shows the model nested (#467). Built in the
+    # flattened or PyTorch view, the model is described nested as well, from
+    # the same build, so the page can fold without loading the model again.
+    # Only for a model that nests a composition: otherwise the views agree.
+    if (flat or pytorch) and params.get("also_nested") and not developer_mode \
+            and any(c.get("childCompositions") for c in compositions):
+        try:
+            t_nested = time.time()
+            nested = [
+                serialize_composition(name, obj, line_map, proj_name_lookup, name_to_var)
+                for name, obj in all_comps.items()
+            ]
+            result["nestedView"] = {
+                "compositions": nested,
+                "diagnostics": _compute_diagnostics(module, nested, line_map, pnl),
+            }
+            timings["nested_view"] = time.time() - t_nested
+            _sys.stderr.write(f"[perf] nested view: {timings['nested_view']:.3f}s\n")
+        except Exception:  # an extra; never let it break loading the model
+            pass
     if params.get("show_graph") and compositions and not developer_mode:
         try:
             result["showGraph"] = _show_graph_while_loaded(
