@@ -111,14 +111,20 @@ export async function toggleOption(page: Page, label: string) {
   await settledBoxes(page);
 }
 
-/** Each canvas node's shape kind and the size of the shape's own box (#385). */
+/** The bundled models that learn, for the checks with learning shown (#469): TD learning and backpropagation. */
+export const LEARNING_MODELS = ["reference_models/MontagueDayanSejnowski96.py", "demos/xor_learning.py"];
+
+/**
+ * Each canvas node's shape kind and the size of the shape's own box (#385),
+ * a learned projection's diamond (#469) among them.
+ */
 export async function drawnShapes(page: Page): Promise<Map<string, ShapedBox>> {
   const read = await page
     .getByTestId("graph-canvas")
-    .locator(".react-flow__node-mechanismNode")
+    .locator(".react-flow__node-mechanismNode, .react-flow__node-learnedProjectionNode")
     .evaluateAll((els) =>
       els.flatMap((el) => {
-        const body = el.querySelector<HTMLElement>('[data-testid="mechanism-node-body"]');
+        const body = el.querySelector<HTMLElement>('[data-testid="mechanism-node-body"], [data-testid="learned-projection-body"]');
         if (!body) return [];
         const r = body.getBoundingClientRect();
         return [[el.getAttribute("data-id") ?? "", { shape: body.dataset.nodeShape ?? "", w: r.width, h: r.height }] as const];

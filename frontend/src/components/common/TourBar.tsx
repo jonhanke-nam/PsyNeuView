@@ -395,6 +395,9 @@ export function TourBar() {
       ref={setBarEl}
       data-testid="tour-bar"
       data-paused={paused ? "true" : "false"}
+      // Which step the bar is on, for the e2e driver (#487): "✓ Done." reads
+      // the same on every step, so the text alone can't say whose it is.
+      data-step={finished ? "complete" : String(stepIndex + 1)}
       style={{
         flexShrink: 0,
         display: "flex",

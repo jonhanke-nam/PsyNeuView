@@ -71,10 +71,10 @@ export const EDGE_ROUTING_OPTIONS: { value: EdgeRouting; label: string; hint: st
 interface GraphSettings {
   colorByRole: boolean;
   showDimensions: boolean;
-  showProjectionLabels: boolean;
+  showProjectionNames: boolean;
   showArrowheads: boolean;
   // Granular name visibility (#320). Projection/arrow names are covered by
-  // showProjectionLabels above; these add structure and element names.
+  // showProjectionNames above; these add structure and element names.
   showNodeNames: boolean;      // structure names (mechanism / composition labels)
   showNodeElements: boolean;   // per-node element names: type/role badges, function name
   edgeRouting: EdgeRouting;
@@ -134,7 +134,7 @@ interface GraphSettings {
 
   setColorByRole: (v: boolean) => void;
   setShowDimensions: (v: boolean) => void;
-  setShowProjectionLabels: (v: boolean) => void;
+  setShowProjectionNames: (v: boolean) => void;
   setShowArrowheads: (v: boolean) => void;
   setShowNodeNames: (v: boolean) => void;
   setShowNodeElements: (v: boolean) => void;
@@ -175,7 +175,7 @@ interface GraphSettings {
 export const useGraphSettings = create<GraphSettings>((set, get) => ({
   colorByRole: true,
   showDimensions: false,
-  showProjectionLabels: false,
+  showProjectionNames: false,
   showArrowheads: true,
   showNodeNames: true,
   showNodeElements: loadShowNodeElements(),
@@ -216,7 +216,7 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
 
   setColorByRole: (v) => set({ colorByRole: v }),
   setShowDimensions: (v) => set({ showDimensions: v }),
-  setShowProjectionLabels: (v) => set({ showProjectionLabels: v }),
+  setShowProjectionNames: (v) => set({ showProjectionNames: v }),
   setShowArrowheads: (v) => set({ showArrowheads: v }),
   setShowNodeNames: (v) => set({ showNodeNames: v }),
   setShowNodeElements: (v) => {

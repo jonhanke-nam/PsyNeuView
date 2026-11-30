@@ -12,6 +12,11 @@
  *   - its width over height is within 5% of show_graph's.
  * Sizes differ (PsyNeuView's text is bigger); proportions mustn't.
  *
+ * With learning shown (#469), the models that learn (Montague's TD learning,
+ * the XOR demo's backpropagation) are checked the same way in each layout,
+ * Auto, Like show_graph and Custom, and each projection show_graph draws as
+ * a diamond must be one on the canvas, at show_graph's proportions.
+ *
  * On a mismatch it attaches, to the test's results, a sheet with each
  * mismatched node beside show_graph's drawing of it, and a table of them
  * (model, view, node, expected shape and ratio, actual), then fails.
@@ -26,6 +31,7 @@ import { measureShapes, ASPECT_TOLERANCE, type ShapeMismatch } from "../src/util
 import { shapeFromShowGraph } from "../src/utils/nodeShape";
 import {
   BACKEND_DIR,
+  LEARNING_MODELS,
   REFERENCE_MODELS,
   drawnShapes,
   enterView,
@@ -224,4 +230,84 @@ test("every reference model, every view: each node has show_graph's shape and pr
     await attachSheet(page, gv, found, testInfo);
   }
   expect(found.length, `nodes not in show_graph's shape:\n${table(found)}`).toBe(0);
+});
+
+/** Pick a layout from the toolbar's layout menu, and wait for the graph to settle. */
+async function chooseLayout(page: Page, mode: "Auto" | "Like show_graph" | "Custom") {
+  if (mode === "Custom") {
+    const auto = page.getByRole("button", { name: /^Layout: Auto$/ });
+    if (await auto.isVisible().catch(() => false)) await auto.click();
+  } else {
+    const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+    if (await custom.isVisible().catch(() => false)) await custom.click();
+    const style = page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+    await style.selectOption(mode === "Auto" ? "layered" : "showgraph");
+  }
+  await page.waitForTimeout(800);
+  await drawnShapes(page);
+}
+
+test("with learning shown: each projection that learns is show_graph's diamond, at its proportions, in every layout", { tag: "@ci" }, async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/");
+  await closePalette(page);
+  const gv = await Graphviz.load();
+  let lastModel: Parameters<typeof outermost>[0] = {};
+  page.on("response", (r) => {
+    if (r.url().includes("/api/model/load") && r.ok()) r.json().then((b) => (lastModel = b.model ?? {})).catch(() => {});
+  });
+
+  const off: string[] = [];
+  let diamonds = 0;
+  for (const model of LEARNING_MODELS) {
+    const name = path.basename(model);
+    await openModel(page, model);
+    const composition = outermost(lastModel);
+    expect(composition, `${name}: its outermost composition`).toBeTruthy();
+    const resp = await page.request.post("/api/model/show-graph", {
+      data: {
+        file_path: path.join(BACKEND_DIR, model),
+        composition_name: composition,
+        options: { show_controller: true, show_learning: true, show_cim: false, show_nested: "nested" },
+        format: "dot",
+      },
+    });
+    expect(resp.ok(), `${name}: show_graph with learning shown`).toBe(true);
+    const { dot } = (await resp.json()) as { dot: string };
+    const placed = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
+    const theirs = [...placed.nodes].filter(([, n]) => n.shape === "diamond").map(([n]) => n);
+    expect(theirs.length, `${name}: show_graph draws a diamond`).toBeGreaterThan(0);
+
+    await toggleOption(page, "Learning");
+    for (const mode of ["Auto", "Like show_graph", "Custom"] as const) {
+      await chooseLayout(page, mode);
+      const drawn = await drawnShapes(page);
+      for (const d of theirs) {
+        if (!drawn.has(d)) off.push(`${name} (${mode}): ${d} not drawn`);
+      }
+      const score = measureShapes(drawn, placed.nodes, shapeFromShowGraph);
+      off.push(...score.off.map((o) => `${name} (${mode}): ${o}`));
+      diamonds += [...drawn.values()].filter((d) => d.shape === "diamond").length;
+      // Nothing hidden (#389): no two of the boxes overlap.
+      const boxes = await page.getByTestId("graph-canvas").locator(".react-flow__node-mechanismNode, .react-flow__node-learnedProjectionNode")
+        .evaluateAll((els) => els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { id: el.getAttribute("data-id") ?? "", x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+        }));
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], b = boxes[j];
+          if (a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1) off.push(`${name} (${mode}): ${a.id} overlaps ${b.id}`);
+        }
+      }
+    }
+    await chooseLayout(page, "Auto");
+    await toggleOption(page, "Learning");
+    // Learning hidden again: no diamonds.
+    expect([...(await drawnShapes(page)).values()].filter((d) => d.shape === "diamond"), `${name}: learning hidden`).toEqual([]);
+  }
+  console.log(`diamonds compared: ${diamonds}`);
+  expect(off, "not as show_graph draws it with learning shown").toEqual([]);
+  expect(diamonds, "diamonds compared").toBeGreaterThanOrEqual(3 * 3);
 });

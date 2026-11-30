@@ -17,7 +17,7 @@ import pytest
 
 from app.services.executor import run_model
 from app.services.introspector import load_and_introspect
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "simple_configurations.py"
 PRIMER_INPUT = [[1, 4.7, 3.2, 6, 2]]
@@ -34,7 +34,7 @@ def _run(path, rows):
 
 def test_the_menu_calls_it_simple_configurations():
     # The walkthrough opens it by this label.
-    assert _format_label(DEMO.stem) == "Simple Configurations"
+    assert _format_title(DEMO.stem) == "Simple Configurations"
 
 
 def test_no_projection_is_written_in_the_file():

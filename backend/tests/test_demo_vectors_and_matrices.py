@@ -17,7 +17,7 @@ import pytest
 
 from app.services.executor import run_model
 from app.services.file_writer import apply_parameter_change
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "vectors_and_matrices.py"
 IDENTITY = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
@@ -31,7 +31,7 @@ def _outputs(path, rows):
 
 def test_the_menu_calls_it_vectors_and_matrices():
     # The walkthrough opens it by this label.
-    assert _format_label(DEMO.stem) == "Vectors and Matrices"
+    assert _format_title(DEMO.stem) == "Vectors and Matrices"
 
 
 def test_a_times_b_is_50_and_122():

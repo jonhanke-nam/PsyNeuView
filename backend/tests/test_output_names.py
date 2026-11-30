@@ -1,7 +1,7 @@
 """Run responses carry a friendly label per output vector (#632).
 
 Each row of ``comp.results`` is the ``output_CIM`` port values in port order;
-``outputLabels`` names each one by its source node (prefixed with the containing
+``outputNames`` names each one by its source node (prefixed with the containing
 composition when nested). Covers the normal scheduler path, the autodiff path,
 and the nested-composition case (EGO's EM retrievals).
 """
@@ -27,7 +27,7 @@ def test_labels_parallel_output_vectors_normal_path():
         use_sandbox=False,
     )
     assert "error" not in r, r
-    labels = r["outputLabels"]
+    labels = r["outputNames"]
     # One label per output vector, named by the single OUTPUT node.
     assert labels == ["response"]
     assert len(labels) == len(r["results"][0]["output"])
@@ -39,7 +39,7 @@ def test_labels_autodiff_single_output():
         FEEDFORWARD, "autodiff_comp", {"input_layer": [[1.0, 0.0], [0.0, 1.0]]}, use_sandbox=False
     )
     assert "error" not in r, r
-    assert r["outputLabels"] == ["output_layer"]
+    assert r["outputNames"] == ["output_layer"]
 
 
 def test_labels_nested_composition_ego():
@@ -53,7 +53,7 @@ def test_labels_nested_composition_ego():
     ]
     r = run_model(EGO, "EGO_comp", {"state_input_layer": states}, use_sandbox=False)
     assert "error" not in r, r
-    labels = r["outputLabels"]
+    labels = r["outputNames"]
     assert labels == [
         "EM: PREVIOUS STATE [RETRIEVED]",
         "EM: CONTEXT [RETRIEVED]",

@@ -16,7 +16,7 @@ import pytest
 
 from app.services.executor import learn_model
 from app.services.introspector import load_and_introspect
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "xor_learning.py"
 X = [[0, 0], [0, 1], [1, 0], [1, 1]]
@@ -32,7 +32,7 @@ def _learn(path, epochs):
 
 
 def test_the_menu_calls_it_xor_learning():
-    assert _format_label(DEMO.stem) == "XOR Learning"
+    assert _format_title(DEMO.stem) == "XOR Learning"
 
 
 def test_the_call_adds_the_learning_components():

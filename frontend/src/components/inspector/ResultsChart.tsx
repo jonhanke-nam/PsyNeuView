@@ -14,7 +14,7 @@ interface NodeLog {
 
 interface RunResults {
   results: { trial: number; output: number[][] }[];
-  outputLabels?: string[]; // one label per output vector (#632)
+  outputNames?: string[]; // one name per output vector (#632)
   logs: Record<string, NodeLog>;
   numTrials: number;
 }
@@ -73,7 +73,7 @@ export function ResultsChart({ results }: { results: RunResults }) {
     const numDims = results.results[0].output[0]?.length ?? 1;
     const outTraces: any[] = [];
     // The chart plots the first output vector; name it by its source (#632).
-    const outLabel = results.outputLabels?.[0] ?? "output";
+    const outLabel = results.outputNames?.[0] ?? "output";
 
     for (let dim = 0; dim < numDims; dim++) {
       outTraces.push({

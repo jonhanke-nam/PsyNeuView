@@ -12,7 +12,7 @@ import { record } from "@/utils/activityLog";
 
 export interface CatalogModel {
   name: string;
-  label: string;
+  title: string;
   path: string;
   relative: string;
   folder: string | null;

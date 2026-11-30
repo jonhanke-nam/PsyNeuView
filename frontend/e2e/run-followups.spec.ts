@@ -76,7 +76,7 @@ test.describe("Run and Learn follow-ups (#357)", { tag: "@ci" }, () => {
   test("a saved run says whether it matches the open file", async ({ page }) => {
     test.setTimeout(180_000);
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
-    const rm = models.find((m: { label: string }) => m.label === STROOP);
+    const rm = models.find((m: { title: string }) => m.title === STROOP);
     const loaded = await (await page.request.post("/api/reference-models/load", { data: { name: rm.name } })).json();
     const original = loaded.source as string;
     const panel = await openStroop(page);

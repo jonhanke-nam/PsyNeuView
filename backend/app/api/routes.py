@@ -31,6 +31,7 @@ from app.services.file_writer import (
     apply_structural_change,
     guard_edit,
     save_source,
+    write_model_source,
 )
 
 
@@ -68,7 +69,7 @@ from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migra
 from app.services import sidecar_copy
 from app.services.converter import is_standardized_format, detect_format_issues, convert_to_standard_format, convert_star_imports
 from app.services.file_types import FileType, classify_file, classify_upload
-from app.services.model_dirs import list_models, browse_directory, get_default_save_dir, _format_label
+from app.services.model_dirs import list_models, browse_directory, get_default_save_dir, _format_title
 from app.services.model_warnings import (
     classify as classify_model_warnings,
     split as split_model_warnings,
@@ -813,7 +814,7 @@ class LoadModelResponse(BaseModel):
     # consistent end-to-end breakdown instead of guessing where the seconds go.
     # {introspect_ms, total_ms, misc_ms?}. None on paths that don't measure.
     timings: dict | None = None
-    # #422: which model this is, as the menus name it — label, file, source.
+    # #422: which model this is, as the menus name it — title, file, source.
     # Set by every route that opens a model, so the toolbar never guesses.
     identity: dict | None = None
 
@@ -1202,7 +1203,9 @@ def load_model(request: LoadModelRequest):
         backup_path = artifact_path(path.with_suffix(".star_import_original.py"))
         if not backup_path.exists():
             shutil.copy2(path, backup_path)
-        path.write_text(converted_source)
+        # Through write_model_source, so a window already watching this file
+        # doesn't hear the app's own rewrite as an outside change (#450).
+        write_model_source(path, converted_source)
         source = converted_source
         logger.info(f"[star-import] Converted 'from psyneulink import *' in {path.name} (backup: {backup_path.name})")
 
@@ -2058,7 +2061,7 @@ def undo_star_convert(request: LoadModelRequest):
     backup = artifact_path(path.with_suffix(".star_import_original.py"))
     if not backup.exists():
         raise HTTPException(status_code=404, detail="No star import backup found")
-    shutil.copy2(backup, path)
+    write_model_source(path, backup.read_text())
     backup.unlink()
     source = path.read_text()
     model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
@@ -2328,7 +2331,7 @@ def save_copy(request: SaveCopyRequest):
             raise HTTPException(status_code=400, detail="Saving .py requires `source`.")
         # A copy starts unprotected (#1346): a "# PsyNeuView: protected" line
         # is about the original, not a copy made to work on.
-        target.write_text(protection_line.strip_from_source(request.source))
+        write_model_source(target, protection_line.strip_from_source(request.source))
         sidecar_copy.apply(copies, path, target)
     elif request.fmt == "pnlproject":
         mdf_text, _ = _try_mdf_mirror(str(path))
@@ -2414,7 +2417,7 @@ async def import_project(
         target = save_dir / f"{model_name}_{counter}.py"
         counter += 1
 
-    target.write_text(source)
+    write_model_source(target, source)
 
     # Save layout if present
     if layout_data:
@@ -2676,7 +2679,7 @@ async def import_mdf(
     while target.exists():
         target = save_dir / f"{model_name}_{counter}.py"
         counter += 1
-    target.write_text(script_source)
+    write_model_source(target, script_source)
 
     # Auto-apply Standard format on MDF import (#94 task 1). The Python that
     # ``generate_script_from_mdf`` produces is functionally correct but
@@ -2879,7 +2882,7 @@ async def list_demos():
     for f in sorted(DEMOS_DIR.glob("*.py")):
         demos.append({
             "name": f.stem,
-            "label": _format_label(f.stem),
+            "title": _format_title(f.stem),
             "pristine_path": str(f),
         })
     return {"demos": demos}
@@ -2902,7 +2905,7 @@ def reset_demo(request: ResetDemoRequest):
     # or a tutorial's own folder (#172).
     folder = _tutorial_working_dir(request.tutorial) if request.tutorial else working_copies.demo_copies_dir()
     working = folder / f"{request.demo_name}.py"
-    shutil.copy2(pristine, working)
+    write_model_source(working, pristine.read_text())
 
     # Stamp the sidecar with demo_origin so the "Reset to Demo" affordance
     # survives close-and-reopen of the working file (issue #40). This also
@@ -2953,33 +2956,33 @@ async def demo_pristine_source(name: str):
 
 REFERENCE_DIR = Path(__file__).resolve().parent.parent.parent / "reference_models"
 
-# Curated, ordered. `name` is the bundled filename stem; `label` is shown.
+# Curated, ordered. `name` is the bundled filename stem; `title` is shown.
 # `library` declares that the model is the PsyNeuLink Library model of that
 # name (a pinned copy of it): the one case two models may share a file name,
-# and the Library then shows the same label (#422). A shared name that is not
+# and the Library then shows the same title (#422). A shared name that is not
 # declared fails test_model_names.py.
 REFERENCE_MODELS = [
-    {"name": "Giallanza2024_ego_study2", "label": "EGO — Giallanza et al. 2024 (Study 2)", "library": "Giallanza2024_EGO_Study2"},
-    {"name": "stroop_reference_basic", "label": "Stroop — Basic"},
-    {"name": "stroop_reference_with_lc", "label": "Stroop — with Locus Coeruleus (LC)"},
-    {"name": "Cohen_Huston1994", "label": "Stroop — Bidirectional (Cohen & Huston 1994)", "library": "Cohen_Huston1994"},
-    {"name": "Cohen_Huston1994_horse_race", "label": "Stroop — Horse Race (Cohen & Huston 1994)", "library": "Cohen_Huston1994_horse_race"},
-    {"name": "Kalanthroff_PCTC_2018", "label": "Stroop — PCTC (Kalanthroff, Davelaar & Usher 2018)", "library": "Kalanthroff_PCTC_2018"},
-    {"name": "GilzenratModel", "label": "Locus Coeruleus — gain model (Gilzenrat et al.)", "library": "GilzenratModel"},
-    {"name": "Nieuwenhuis2005Model", "label": "Locus Coeruleus / P300 (Nieuwenhuis et al. 2005)", "library": "Nieuwenhuis2005Model"},
-    {"name": "MontagueDayanSejnowski96", "label": "TD Learning / dopamine (Montague, Dayan & Sejnowski 1996)", "library": "MontagueDayanSejnowski96"},
-    {"name": "Botvinick_conflict_monitoring_model", "label": "Conflict Monitoring — Stroop (Botvinick et al. 2001)", "library": "Botvinick_conflict_monitoring_model"},
+    {"name": "Giallanza2024_ego_study2", "title": "EGO — Giallanza et al. 2024 (Study 2)", "library": "Giallanza2024_EGO_Study2"},
+    {"name": "stroop_reference_basic", "title": "Stroop — Basic"},
+    {"name": "stroop_reference_with_lc", "title": "Stroop — with Locus Coeruleus (LC)"},
+    {"name": "Cohen_Huston1994", "title": "Stroop — Bidirectional (Cohen & Huston 1994)", "library": "Cohen_Huston1994"},
+    {"name": "Cohen_Huston1994_horse_race", "title": "Stroop — Horse Race (Cohen & Huston 1994)", "library": "Cohen_Huston1994_horse_race"},
+    {"name": "Kalanthroff_PCTC_2018", "title": "Stroop — PCTC (Kalanthroff, Davelaar & Usher 2018)", "library": "Kalanthroff_PCTC_2018"},
+    {"name": "GilzenratModel", "title": "Locus Coeruleus — gain model (Gilzenrat et al.)", "library": "GilzenratModel"},
+    {"name": "Nieuwenhuis2005Model", "title": "Locus Coeruleus / P300 (Nieuwenhuis et al. 2005)", "library": "Nieuwenhuis2005Model"},
+    {"name": "MontagueDayanSejnowski96", "title": "TD Learning / dopamine (Montague, Dayan & Sejnowski 1996)", "library": "MontagueDayanSejnowski96"},
+    {"name": "Botvinick_conflict_monitoring_model", "title": "Conflict Monitoring — Stroop (Botvinick et al. 2001)", "library": "Botvinick_conflict_monitoring_model"},
 ]
 
 
-def library_label(name: str) -> str:
-    """The Library's name for a model: the Reference Model's label when it is
+def library_title(name: str) -> str:
+    """The Library's name for a model: the Reference Model's title when it is
     declared as the same model (``library`` in REFERENCE_MODELS), so one model
     has one name everywhere (#422); otherwise made from the file name."""
     for entry in REFERENCE_MODELS:
         if entry.get("library", "").lower() == name.lower():
-            return entry["label"]
-    return _format_label(name)
+            return entry["title"]
+    return _format_title(name)
 
 
 @router.get("/reference-models")
@@ -2991,7 +2994,7 @@ async def list_reference_models():
         if path.exists():
             models.append({
                 "name": entry["name"],
-                "label": entry["label"],
+                "title": entry["title"],
                 "pristine_path": str(path),
             })
     return {"models": models}
@@ -3039,7 +3042,7 @@ def load_reference_model(request: LoadReferenceRequest):
     had_edits = working.exists() and working.read_text() != pristine_text
     restored = bool(had_edits and request.restore_pristine)
     if not had_edits or restored:
-        shutil.copy2(pristine, working)
+        write_model_source(working, pristine_text)
 
     # Seed the sidecar bundle — labels/layout plus any named variants and the
     # layout index (.psyneuview.json) — so the working copy reproduces the
@@ -3172,7 +3175,7 @@ async def list_psyneulink_examples():
     if d is None:
         return {"models": [], "available": False}
     models = [
-        {"name": path.stem, "label": _format_label(path.stem), "path": str(path)}
+        {"name": path.stem, "title": _format_title(path.stem), "path": str(path)}
         for path in sorted(d.glob("*.py"))
         if not path.stem.startswith("__")
     ]
@@ -3249,7 +3252,7 @@ def load_psyneulink_example(request: LoadPnlExampleRequest):
         had_edits = working.exists() and working.read_text() != pristine_text
         restored = bool(had_edits and request.restore_pristine)
         if not had_edits or restored:
-            shutil.copy2(src, working)
+            write_model_source(working, pristine_text)
         working_copy = {"diverged": bool(had_edits and not restored), "restored": restored}
     source = working.read_text()
     t0 = time.time()
@@ -3305,15 +3308,15 @@ class ModelIdentity(BaseModel):
     the model came from: ``reference`` (the bundled Reference Models),
     ``library`` (the PsyNeuLink Library), ``example`` (PsyNeuLink's own
     examples), ``demo`` (the bundled demos) or ``user`` (the user's own file).
-    ``label`` is the name the menu shows; None for a user's file, whose file
-    name is its name. ``file`` is the file name, always shown beside the
-    label. ``path`` is the full path of the file that is open, and
+    ``title`` is the name the menu shows; None for a user's file, whose file
+    name is its name (called ``label`` before #459). ``file`` is the file name,
+    always shown beside the title. ``path`` is the full path of the file that is open, and
     ``original`` the catalog file it was copied from, when it is a working
     copy.
     """
 
     source: Literal["reference", "library", "example", "demo", "user"]
-    label: str | None = None
+    title: str | None = None
     file: str
     path: str
     original: str | None = None
@@ -3331,7 +3334,7 @@ def _within(path: Path, folder: Path | None) -> bool:
 
 
 def model_identity(file_path: str | Path) -> ModelIdentity:
-    """The menu label and source of the model at ``file_path`` (#422).
+    """The menu title and source of the model at ``file_path`` (#422).
 
     Matched by where the file is: in a catalog's own folder, or in the
     working-copies folder (including a tutorial's copy) under a catalog
@@ -3339,38 +3342,38 @@ def model_identity(file_path: str | Path) -> ModelIdentity:
     """
     path = Path(file_path)
     stem, name = path.stem, path.name
-    references = {e["name"]: e["label"] for e in REFERENCE_MODELS}
+    references = {e["name"]: e["title"] for e in REFERENCE_MODELS}
     working = _within(path, _demo_working_dir())
     in_examples = _within(path, _demo_working_dir() / working_copies.EXAMPLES_SUBDIR)
 
     if stem in references and not in_examples and (working or _within(path, REFERENCE_DIR)):
         return ModelIdentity(
-            source="reference", label=references[stem], file=name, path=str(path),
+            source="reference", title=references[stem], file=name, path=str(path),
             original=str(REFERENCE_DIR / name), workingCopy=working,
         )
     if not in_examples and (working or _within(path, DEMOS_DIR)) and (DEMOS_DIR / name).exists():
         return ModelIdentity(
-            source="demo", label=_format_label(stem), file=name, path=str(path),
+            source="demo", title=_format_title(stem), file=name, path=str(path),
             original=str(DEMOS_DIR / name), workingCopy=working,
         )
     lib = _library_models_dir()
     if _within(path, lib):
         known = {n.lower(): n for n in LIBRARY_MODEL_NAMES}
         return ModelIdentity(
-            source="library", label=library_label(known.get(stem.lower(), stem)), file=name, path=str(path),
+            source="library", title=library_title(known.get(stem.lower(), stem)), file=name, path=str(path),
         )
     scripts = _pnl_scripts_dir()
     if _within(path, scripts) or (working and scripts is not None and (scripts / name).exists()):
         return ModelIdentity(
-            source="example", label=_format_label(stem), file=name, path=str(path),
+            source="example", title=_format_title(stem), file=name, path=str(path),
             original=str(scripts / name) if scripts else None, workingCopy=working,
         )
-    return ModelIdentity(source="user", label=None, file=name, path=str(path))
+    return ModelIdentity(source="user", title=None, file=name, path=str(path))
 
 
 @router.get("/model/identity", response_model=ModelIdentity)
 def get_model_identity(file_path: str):
-    """The menu label and source of a model file (#422), for a model opened
+    """The menu title and source of a model file (#422), for a model opened
     without one of the load routes below (a Recent entry, a saved copy)."""
     return model_identity(file_path)
 
@@ -3417,7 +3420,7 @@ async def list_library_models():
     for name, path in library_model_files(models_dir):
         models.append({
             "name": name,
-            "label": library_label(name),
+            "title": library_title(name),
             "path": str(path),
         })
     return {"models": models}
@@ -3740,7 +3743,7 @@ def save_as(request: SaveAsRequest):
     # "# PsyNeuView: protected" line is about the original. A brand-new file
     # (no source_path) is written exactly as given.
     source = protection_line.strip_from_source(request.source) if request.source_path else request.source
-    target.write_text(source)
+    write_model_source(target, source)
     sidecar_copy.apply(copies, request.source_path or target, target)
     layout, labels, bundle, sidecars = _sidecar_payload(target)
 

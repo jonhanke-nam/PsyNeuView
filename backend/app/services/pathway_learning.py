@@ -403,6 +403,8 @@ def learn_pathway_composition(
     import psyneulink as pnl
     from app.services.executor import _resolve_learn_execution_mode, format_pnl_call
 
+    from app.services.sandbox_worker import trial_array
+
     profile = learning_profile(comp, is_autodiff=False)
     if profile["kind"] == "none":
         return {
@@ -417,7 +419,9 @@ def learn_pathway_composition(
         node = resolve_node(comp, module, key)
         if node is None:
             return {"error": f"Input mechanism '{key}' not found"}
-        pnl_inputs[node] = [np.array(v, dtype=float) for v in values]
+        # A port's PsyNeuLink label goes through as text (#459); numbers as
+        # arrays, one per port for a node with several (#332).
+        pnl_inputs[node] = [trial_array(v) for v in values]
 
     target_names = profile["targetNodes"] or []
     pnl_targets = {}

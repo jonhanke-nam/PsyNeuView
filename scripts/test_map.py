@@ -99,7 +99,7 @@ AREAS: list[tuple[str, str, str]] = [
         r"linediff|pnl_call_rendering|declaration|definition|quick_check|star_import|one_name|node-name|"
         r"reference-model-editing|syncstate|write_guard|inspector|optimisticupdate|code_watcher|"
         r"stale_save|apply-only|inline_node|edit_lock|model-lock|lock-in|reference_edit|working_cop|"
-        r"converter|introspector|edge_route_persistence|labels|output_labels|value-grid|valuegrid",
+        r"converter|introspector|edge_route_persistence|labels|output_names|value-grid|valuegrid",
     ),
     (
         "equivalence",

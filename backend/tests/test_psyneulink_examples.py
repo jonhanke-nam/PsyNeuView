@@ -22,7 +22,7 @@ def test_list_returns_available_flag_and_shape():
     # When a source with Scripts/ is present, each entry is well-formed.
     if data["available"]:
         for m in data["models"]:
-            assert m["name"] and m["label"] and m["path"]
+            assert m["name"] and m["title"] and m["path"]
             assert m["path"].endswith(".py")
 
 

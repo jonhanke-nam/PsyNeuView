@@ -17,7 +17,7 @@ import pytest
 
 from app.services.executor import run_model
 from app.services.introspector import load_and_introspect
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "elaborate_configurations.py"
 RED, GREEN = [1, 0], [0, 1]
@@ -37,7 +37,7 @@ def _decisions(color, word, task):
 
 def test_the_menu_calls_it_elaborate_configurations():
     # The walkthrough opens it by this label.
-    assert _format_label(DEMO.stem) == "Elaborate Configurations"
+    assert _format_title(DEMO.stem) == "Elaborate Configurations"
 
 
 def test_the_pathways_write_the_primers_matrices():

@@ -3,14 +3,14 @@ import { fitTitle, shortFolder, shortenLabel, titleParts, windowTitle, type Mode
 
 const CH: ModelIdentity = {
   source: "reference",
-  label: "Stroop — Bidirectional (Cohen & Huston 1994)",
+  title: "Stroop — Bidirectional (Cohen & Huston 1994)",
   file: "Cohen_Huston1994.py",
   path: "/Users/someone/.psyneuview/working-copies/Cohen_Huston1994.py",
   workingCopy: true,
 };
 const MINE: ModelIdentity = {
   source: "user",
-  label: null,
+  title: null,
   file: "my_stroop.py",
   path: "/Users/someone/Documents/research/2026/projects/stroop/my_stroop.py",
 };
@@ -26,7 +26,7 @@ const full = (id: ModelIdentity) => {
 
 describe("model title parts (#422)", () => {
   it("a reference model shows its menu label, its file and its source", () => {
-    expect(titleParts(CH)).toEqual({ label: CH.label, file: "Cohen_Huston1994.py", tag: "Reference", folder: null });
+    expect(titleParts(CH)).toEqual({ label: CH.title, file: "Cohen_Huston1994.py", tag: "Reference", folder: null });
   });
 
   it("the user's own file is named by its file, with its folder", () => {
@@ -55,7 +55,7 @@ describe("shortening the label (#422)", () => {
   });
 
   it("keeps the start and the author/year end", () => {
-    const s = shortenLabel(CH.label!, 30);
+    const s = shortenLabel(CH.title!, 30);
     expect(s.length).toBeLessThanOrEqual(30);
     expect(s.startsWith("Stroop")).toBe(true);
     expect(s.endsWith("(Cohen & Huston 1994)")).toBe(true);
@@ -70,8 +70,8 @@ describe("shortening the label (#422)", () => {
   });
 
   it("is never empty", () => {
-    expect(shortenLabel(CH.label!, 1).length).toBeGreaterThan(0);
-    expect(shortenLabel(CH.label!, 0).length).toBeGreaterThan(0);
+    expect(shortenLabel(CH.title!, 1).length).toBeGreaterThan(0);
+    expect(shortenLabel(CH.title!, 0).length).toBeGreaterThan(0);
   });
 });
 
@@ -89,9 +89,9 @@ describe("fitting the title to the room (#422)", () => {
     const r = titleParts(CH);
     const w = full(CH);
     const noTag = fitTitle(r, w - 1, measure, 0);
-    expect(noTag).toMatchObject({ tag: null, file: "Cohen_Huston1994.py", label: CH.label });
-    const labelOnly = fitTitle(r, measure(CH.label!, "label"), measure, 0);
-    expect(labelOnly).toMatchObject({ tag: null, file: null, label: CH.label });
+    expect(noTag).toMatchObject({ tag: null, file: "Cohen_Huston1994.py", label: CH.title });
+    const labelOnly = fitTitle(r, measure(CH.title!, "label"), measure, 0);
+    expect(labelOnly).toMatchObject({ tag: null, file: null, label: CH.title });
   });
 
   it("then shortens the label, keeping its author/year end, never hiding it", () => {

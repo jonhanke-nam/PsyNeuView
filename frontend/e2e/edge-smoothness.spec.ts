@@ -5,7 +5,8 @@
  *   - a hook: a turn of more than 150° within 150 units (a loop or hairpin);
  * and, Like show_graph, no line drawn on show_graph's course changes direction
  * more often than show_graph's own curve for it (laid out here by the same
- * Graphviz, from the description the app fetched).
+ * Graphviz, from the description the app fetched), or once more for a line
+ * nudged apart from another it ran on top of (#389, `data-separated`).
  *
  * Measured in flow units (zoom-independent), each line sampled every 2 units
  * along the drawn SVG path. See `smoothness` in utils/curveSmoothness.ts.
@@ -112,12 +113,12 @@ async function setLayout(page: Page, style: "layered" | "showgraph") {
   await settled(page);
 }
 
-interface Line { id: string; self: boolean; ends: string; pts: { x: number; y: number }[] }
+interface Line { id: string; self: boolean; ends: string; separated: boolean; pts: { x: number; y: number }[] }
 
 /** Every visible line, sampled every STEP flow units along its drawn path. */
 async function readLines(page: Page): Promise<Line[]> {
   return page.getByTestId("graph-canvas").locator(".react-flow__edge").evaluateAll((gs, STEP) => {
-    const out: { id: string; self: boolean; ends: string; pts: { x: number; y: number }[] }[] = [];
+    const out: { id: string; self: boolean; ends: string; separated: boolean; pts: { x: number; y: number }[] }[] = [];
     for (const g of gs) {
       const path = g.querySelector("path.react-flow__edge-path") as SVGPathElement | null;
       if (!path) continue;
@@ -134,6 +135,7 @@ async function readLines(page: Page): Promise<Line[]> {
         id: (g.getAttribute("aria-label") ?? g.getAttribute("data-id") ?? "").replace(/^Edge from /, ""),
         self: /^Edge from (.+) to \1$/.test(g.getAttribute("aria-label") ?? ""),
         ends: path.classList.contains("pnv-edge-showgraph") ? (path.getAttribute("data-showgraph-ends") ?? "") : "",
+        separated: path.getAttribute("data-separated") === "true",
         pts,
       });
     }
@@ -217,8 +219,10 @@ test("lines are smooth in every reference model, Layered and Like show_graph (#4
           const own = reference && line.ends ? reference.get(line.ends) : undefined;
           if (own !== undefined) {
             onCourse++;
-            if (s.changes > own) {
-              problems.push(`${where}: ${line.id} changes direction ${s.changes} times, show_graph's curve ${own}`);
+            // A line nudged apart from another (#389) may change direction once more.
+            const allowed = own + (line.separated ? 1 : 0);
+            if (s.changes > allowed) {
+              problems.push(`${where}: ${line.id} changes direction ${s.changes} times, show_graph's curve ${own}${line.separated ? " (nudged apart, so 1 more allowed)" : ""}`);
             }
           }
         }

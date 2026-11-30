@@ -4,6 +4,7 @@ Reads a JSON task from stdin, executes it, and prints the result to stdout.
 This script is invoked by sandbox.py and should not be imported directly.
 """
 
+import contextlib
 import json
 import sys
 import importlib.util
@@ -15,8 +16,18 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 
 import numpy as np
 
-# Runs as a package module (in-process) and as a script in the sandbox
-# subprocess, where `app` may not resolve; same pattern as lineage below.
+# Load the user's model, and the user's own modules, from their current text,
+# never from a compiled copy in __pycache__ that a same-second, same-size edit
+# leaves looking current (#481). Imported both as a package module and, in the
+# sandbox subprocess, as a sibling script module.
+try:
+    from app.services import fresh_source
+except ModuleNotFoundError:
+    import fresh_source  # script context: sibling module
+fresh_source.install()
+# A model's own folder goes first on the import path for its task (#494).
+# Imported after fresh_source.install(), which notes sys.path as it was
+# before any model ran, so a model's folder always counts as the user's.
 try:
     from app.services import model_folder
 except ModuleNotFoundError:
@@ -66,7 +77,14 @@ def trial_array(value):
     differ in size those arrays can't form one numpy array: numpy refuses a
     ragged list. Each port's array is converted on its own instead, the list
     of arrays PsyNeuLink takes for a multi-port node (#332).
+
+    A string is one of the port's PsyNeuLink labels (#459): it stands for
+    the port's whole value and is passed through as is, so
+    ``Composition.run`` swaps it for the value itself (``_parse_labels``).
+    ``"red"`` for a one-port node, ``["left", [1]]`` for a node with two.
     """
+    if isinstance(value, str):
+        return value
     try:
         return np.array(value, dtype=float)
     except ValueError:
@@ -102,6 +120,7 @@ _SKIP_MECH_PARAMS = {
     "has_initializers", "input_ports", "output_ports", "function",
     "integrator_function", "integrator_function_value",
     "initial_value", "termination_measure", "termination_measure_value",
+    # Shown in their own per-port form as "labelsDicts" (#459), not as params.
     "input_labels_dict", "output_labels_dict",
 }
 
@@ -305,10 +324,10 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
             pass
 
     # Helper files next to the model import, as with `python model.py`; the
-    # previous model's folder and its helpers are dropped first.
+    # previous model's folder and its helpers are dropped first (#494).
     model_folder.switch_to(file_path)
 
-    spec = importlib.util.spec_from_file_location("user_model", file_path)
+    spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 
@@ -376,9 +395,9 @@ def load_module_resilient(file_path, run_user_code=False):
     with open(file_path) as f:
         source = f.read()
 
-    model_folder.switch_to(file_path)  # as in load_module
+    model_folder.switch_to(file_path)  # as in load_module (#494)
 
-    spec = importlib.util.spec_from_file_location("user_model", file_path)
+    spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 
@@ -1229,6 +1248,16 @@ def task_introspect(params):
                 # Kept like the layout's answers, so "Like show_graph" with
                 # these options needn't ask again.
                 result.setdefault("showGraph", []).append(asked)
+            # #469: with learning shown, show_graph draws each projection that
+            # learns as a diamond of its own; the canvas draws the same.
+            t_learning = time.time()
+            learning, asked = _show_graph_learning_look(module, compositions, pnl, result.get("showGraph"))
+            if learning:
+                _sys.stderr.write(f"[perf] show_graph learning: {time.time() - t_learning:.3f}s "
+                                  f"({'asked' if asked else 'reused'})\n")
+                result["showGraphLearning"] = learning
+            if asked:
+                result.setdefault("showGraph", []).append(asked)
         except Exception:  # an extra; never let it break loading the model
             pass
     try:
@@ -1318,6 +1347,12 @@ def _outermost_composition(compositions):
             if node.get("kind") == "composition":
                 n = node.get("varName") or node.get("name")
                 nested.update({n, clean(n)})
+        # The flattened view inlines nested compositions out of `nodes` and
+        # names them here (#48), as the page reads them. Without this the
+        # flattened view took a nested composition for the outermost one, and
+        # asked show_graph about it (#482).
+        for n in c.get("childCompositions") or []:
+            nested.update({n, clean(n)})
     names = [c["varName"] for c in compositions if c.get("varName")]
     return next((n for n in names if n not in nested and clean(n) not in nested),
                 names[0] if names else None)
@@ -1394,6 +1429,106 @@ def show_graph_edge_looks(dot):
                 look[key] = attrs[key]
         looks.append(look)
     return looks
+
+
+def show_graph_learned_projections(dot):
+    """The projections show_graph draws as nodes of their own, with learning
+    shown (#469).
+
+    show_graph (``_render_projection_as_node``) draws each projection that
+    has a learning projection as a node in ``learning_projection_shape``, a
+    diamond by default, named after the projection, between its two ends: a
+    line with no arrowhead from the sender to it, an arrow from it to the
+    receiver, and the learning projection from its learning mechanism to it.
+    One entry per such node, in show_graph's order: its name, its ``shape``,
+    ``color`` and ``penwidth`` as show_graph gave them, its ``sender`` and
+    ``receiver``, and the nodes whose ``learning`` projections reach it.
+    """
+    nodes = {}
+    order = []
+    for line in (dot or "").splitlines():
+        m = _DOT_NODE.match(line)
+        if not m:
+            continue
+        name = _dot_unquote(m.group(1))
+        if name in ("node", "edge", "graph"):
+            continue
+        attrs = {k: _dot_unquote(v) for k, v in _DOT_ATTR.findall(m.group(2))}
+        if attrs.get("shape") in _PROJECTION_NODE_SHAPES:
+            if name not in nodes:
+                order.append(name)
+            nodes[name] = attrs
+    if not nodes:
+        return []
+    found = {name: {"name": name, "shape": nodes[name]["shape"], "sender": None,
+                    "receiver": None, "learning": []} for name in order}
+    for name in order:
+        for key in ("color", "penwidth"):
+            if nodes[name].get(key):
+                found[name][key] = nodes[name][key]
+    for e in show_graph_edge_looks(dot):
+        if e["receiver"] in found and e["sender"] not in found:
+            entry = found[e["receiver"]]
+            if e.get("arrowhead") == "none" and entry["sender"] is None:
+                entry["sender"] = e["sender"]
+            else:
+                entry["learning"].append(e["sender"])
+        elif e["sender"] in found and found[e["sender"]]["receiver"] is None:
+            found[e["sender"]]["receiver"] = e["receiver"]
+    return [found[name] for name in order]
+
+
+# The shapes show_graph's learning_projection_shape can take for a projection
+# drawn as a node: its default, and the polygons a model might set instead.
+_PROJECTION_NODE_SHAPES = {"diamond", "Mdiamond"}
+
+
+def _show_graph_learning_look(module, compositions, pnl, answers=None):
+    """show_graph's picture with learning shown (#469), for a model that learns.
+
+    Its node shapes, its edges and the projections it draws as diamonds
+    (show_graph_learned_projections), for the canvas to draw when Learning is
+    shown. An answer this load already has with learning shown is reused;
+    otherwise show_graph is asked once, only for a model with learning. A
+    PyTorch picture (#72) draws the model differently, so it isn't used.
+    Returns the look, or None, and the answer when it asked.
+    """
+    outer = _outermost_composition(compositions)
+    if not outer:
+        return None, None
+    if not any(c.get("hasLearning") for c in compositions):
+        return None, None
+    answer = next((a["answer"] for a in answers or []
+                   if a.get("composition") == outer
+                   and (a.get("options") or {}).get("show_nested") == "nested"
+                   and (a.get("options") or {}).get("show_learning")
+                   and not (a.get("options") or {}).get("show_cim")
+                   and "dot" in (a.get("answer") or {})
+                   and not (a.get("answer") or {}).get("note")), None)
+    asked = None
+    if answer is None:
+        comp = _resolve_composition(module, outer)
+        if comp is None or not isinstance(comp, pnl.Composition):
+            return None, None
+        options = {
+            "show_controller": True,
+            "show_learning": True,
+            "show_cim": False,
+            "show_nested": "nested",
+        }
+        answer = _show_graph_source(pnl, comp, options)
+        if "dot" not in answer:
+            return None, None
+        asked = {"composition": outer, "options": options, "answer": answer}
+        if answer.get("note"):
+            return None, asked
+    dot = answer["dot"]
+    look = {
+        "shapes": show_graph_node_shapes(dot),
+        "edges": show_graph_edge_looks(dot),
+        "projections": show_graph_learned_projections(dot),
+    }
+    return look, asked
 
 
 def _show_graph_looks(module, compositions, pnl, answers=None):
@@ -1765,7 +1900,7 @@ def task_run(params):
                 "global": _MAX_DEBUGGER_SNAPSHOTS,
             },
         },
-        "outputLabels": _output_labels(comp),
+        "outputNames": _output_names(comp),
         "logs": node_logs,
         "numTrials": len(trial_results),
         "executionTrace": execution_trace,
@@ -2323,8 +2458,8 @@ def _safe_node_value(node, context):
     return to_json(val)
 
 
-def _output_labels(comp):
-    """Friendly label for each composition output vector (#632).
+def _output_names(comp):
+    """Friendly name for each composition output vector (#632; was ``outputLabels``, renamed for #459).
 
     Each row of ``comp.results`` is the ``output_CIM`` port values in port order;
     this returns a parallel list naming each vector by its source node, prefixed
@@ -2714,10 +2849,7 @@ def _options_into_composition(pnl, module, sender, comp, out):
     holder = _composition_holding(pnl, module, sender, comp)
     if holder is None:
         return {"refused": f"{sender.name} and {comp.name} aren't in the same composition."}
-    try:
-        comp._analyze_graph()
-    except Exception:
-        pass
+    _ensure_graph_analyzed(comp)
     from app.services.pathway_learning import is_generated_learning_node
 
     already = set()
@@ -2868,10 +3000,7 @@ def task_get_input_nodes(params):
         return missing_composition_error(module, comp_name)
 
     # Node roles are computed lazily, so analyze the graph before querying.
-    try:
-        comp._analyze_graph()
-    except Exception:
-        pass
+    _ensure_graph_analyzed(comp)
 
     from app.services.pathway_learning import is_generated_learning_node
 
@@ -2901,6 +3030,43 @@ def task_get_input_nodes(params):
     return {"inputNodes": input_nodes}
 
 
+@contextlib.contextmanager
+def _no_dead_projections_left(pnl, comp):
+    """Take back the dead projections show_graph leaves in the model (#489).
+
+    show_graph analyses the composition's graph whatever its state, and each
+    analysis leaves one more dead interface projection in a nested
+    composition's list (see ``_ensure_graph_analyzed``). Asking show_graph
+    must not change the model, so the projections it added that are no
+    longer connected are removed from the lists again; nothing else is
+    touched.
+    """
+    def tree(c, seen):
+        if id(c) in seen:
+            return
+        seen.add(id(c))
+        yield c
+        for node in c.nodes:
+            if isinstance(node, pnl.Composition):
+                yield from tree(node, seen)
+
+    try:
+        before = {id(c): (c, {id(p) for p in c.projections}) for c in tree(comp, set())}
+    except Exception:
+        before = {}
+    try:
+        yield
+    finally:
+        for c, ids in before.values():
+            try:
+                attached = {id(p) for p in _attached_projections(c)}
+                for proj in [p for p in c.projections
+                             if id(p) not in ids and id(p) not in attached]:
+                    c.projections.remove(proj)
+            except Exception:
+                pass
+
+
 def _show_graph_source(pnl, comp, options):
     """show_graph's description of ``comp``, as ``{"dot"}`` or ``{"error"}``.
 
@@ -2910,14 +3076,16 @@ def _show_graph_source(pnl, comp, options):
     answer says so in ``note``.
     """
     try:
-        return {"dot": comp.show_graph(output_fmt='source', **options)}
+        with _no_dead_projections_left(pnl, comp):
+            return {"dot": comp.show_graph(output_fmt='source', **options)}
     except Exception as e:
         refusal = e
     if (options.get("show_learning") and not options.get("show_pytorch")
             and isinstance(comp, pnl.AutodiffComposition)
             and "show_pytorch=True" in str(refusal)):
         try:
-            dot = comp.show_graph(output_fmt='source', **{**options, "show_pytorch": True})
+            with _no_dead_projections_left(pnl, comp):
+                dot = comp.show_graph(output_fmt='source', **{**options, "show_pytorch": True})
         except Exception:
             pass
         else:
@@ -3264,11 +3432,41 @@ def _get_node_roles(comp, node):
 
 
 def _ensure_graph_analyzed(comp):
-    """Ensure composition graph has been analyzed so roles are populated."""
+    """Ensure composition graph has been analyzed so roles are populated.
+
+    Only when PsyNeuLink says the graph has changed since it was last
+    analysed (#489). Each analysis rebuilds the interface (CIM) ports, and
+    for a nested composition whose output also feeds a node of its parent
+    (EGO's EM) it makes the parent's output interface port and projection
+    again and then removes them, leaving the dead projection in the nested
+    composition's list. Analysing on every description made the model grow by
+    one projection each time.
+    """
+    if getattr(comp, "needs_update_graph", True) is False:
+        return
     try:
         comp._analyze_graph()
     except Exception:
         pass
+
+
+def _attached_projections(comp):
+    """``comp.projections`` without the ones no longer connected (#489).
+
+    A projection whose sender port no longer lists it among its efferents was
+    removed by PsyNeuLink (its receiving interface port was deleted) but left
+    in a nested composition's list; it carries nothing and isn't part of the
+    model. Projections with no sender yet are passed through for the caller's
+    own checks.
+    """
+    out = []
+    for proj in comp.projections:
+        sender = getattr(proj, "sender", None)
+        efferents = getattr(sender, "efferents", None) if sender is not None else None
+        if efferents is not None and proj not in efferents:
+            continue
+        out.append(proj)
+    return out
 
 
 def _is_autodiff(comp) -> bool:
@@ -3353,11 +3551,11 @@ def _autodiff_observability(comp, pnl_inputs):
         for i, r in enumerate(list(comp.results)[::stride])
     ]
     num_trials = len(trial_results)
-    output_labels = _output_labels(comp)
+    output_names = _output_names(comp)
 
     results_only = {
         "results": trial_results,
-        "outputLabels": output_labels,
+        "outputNames": output_names,
         "logs": {},
         "numTrials": num_trials,
         "executionTrace": [],
@@ -3459,7 +3657,7 @@ def _autodiff_observability(comp, pnl_inputs):
 
     return {
         "results": trial_results,
-        "outputLabels": output_labels,
+        "outputNames": output_names,
         "logs": logs,
         "numTrials": num_trials,
         "executionTrace": execution_trace,
@@ -3796,7 +3994,7 @@ def _flatten_graph(comp, line_map, proj_name_lookup, name_to_var):
     all_projs = {}
 
     def walk_projs(c):
-        for proj in c.projections:
+        for proj in _attached_projections(c):
             all_projs[id(proj)] = proj
         for node in c.nodes:
             if isinstance(node, pnl.Composition):
@@ -4070,7 +4268,8 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
 
     projections = []
     seen_edges = set()  # deduplicate resolved edges
-    for proj in comp.projections:
+    attached = _attached_projections(comp)
+    for proj in attached:
         # Tolerate projections whose .sender/.receiver hasn't been resolved
         # — same defensive pattern as the module-scope lookup above (#165).
         proj_sender = getattr(proj, "sender", None)
@@ -4149,7 +4348,7 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
     # Collect inactive projections (exist on nodes but not in composition)
     inactive_projections = []
     try:
-        active_proj_ids = set(id(p) for p in comp.projections)
+        active_proj_ids = set(id(p) for p in attached)
         seen_inactive = set()
         for node in comp.nodes:
             if isinstance(node, pnl.Composition):
@@ -4191,7 +4390,7 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             cim_nodes.append(cim_data)
 
         # CIM projections: all projections that involve a CIM
-        for proj in comp.projections:
+        for proj in attached:
             sender_mech = proj.sender.owner if proj.sender else None
             receiver_mech = proj.receiver.owner if proj.receiver else None
             if sender_mech is None or receiver_mech is None:
@@ -4331,6 +4530,31 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
                             "sender": {"mechanism": sender_name, "port": lcomp.sender.name if lcomp.sender else None},
                             "receiver": {"mechanism": receiver_name, "port": lcomp.receiver.name if lcomp.receiver else None},
                         })
+
+            # #469: the learning projections themselves. Each ends on the
+            # matrix of the projection it changes, not on a node, so the
+            # composition doesn't list it; show_graph, with learning shown,
+            # draws it from its learning mechanism to that projection's diamond.
+            seen = {p["name"] for p in learning_projections}
+            for proj in getattr(comp, "projections", []) or []:
+                try:
+                    matrix = proj.parameter_ports["matrix"]
+                except Exception:
+                    continue
+                for lp in getattr(matrix, "mod_afferents", None) or []:
+                    if not isinstance(lp, pnl.LearningProjection) or lp.name in seen:
+                        continue
+                    sender = getattr(lp, "sender", None)
+                    owner = getattr(sender, "owner", None)
+                    if owner is None:
+                        continue
+                    seen.add(lp.name)
+                    learning_projections.append({
+                        "name": lp.name,
+                        "type": type(lp).__name__,
+                        "sender": {"mechanism": owner.name, "port": sender.name},
+                        "receiver": {"mechanism": proj.name, "port": matrix.name},
+                    })
 
             if learning_mechs or learning_projections:
                 learning_info = {
@@ -4854,7 +5078,7 @@ def serialize_mechanism(mech):
             "validTypes": _valid_function_types(mech, func),
         }
 
-    return {
+    result = {
         "name": mech.name,
         "type": mech_type,
         "inputPorts": input_ports,
@@ -4863,6 +5087,24 @@ def serialize_mechanism(mech):
         "params": params,
         "function": func_info,
     }
+    _add_labels_dicts(mech, result)
+    return result
+
+
+def _add_labels_dicts(mech, result):
+    """Add PsyNeuLink's input/output labels, per port, when the node has any (#459).
+
+    ``input_labels_dict`` / ``output_labels_dict`` stay out of ``params``: they
+    are shown in their own Inspector sections, in the per-port form built by
+    ``app.services.value_labels``.
+    """
+    try:
+        from app.services.value_labels import labels_dicts
+    except Exception:
+        return
+    found = labels_dicts(mech)
+    if found:
+        result["labelsDicts"] = found
 
 
 def _handle_one_task(payload_str: str) -> str:
@@ -4910,7 +5152,7 @@ def _handle_one_task(payload_str: str) -> str:
                 result = {"error": exception_text(e, params.get("file_path"))}
             finally:
                 # The model's folder is on the import path for its own task
-                # only; the next task's model must not find its helpers.
+                # only; the next task's model must not find its helpers (#494).
                 model_folder.leave_current()
 
         if isinstance(result, dict) and caught:

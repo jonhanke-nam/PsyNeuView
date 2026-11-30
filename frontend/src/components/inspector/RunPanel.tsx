@@ -4,24 +4,33 @@
  */
 
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
-import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { readOutputNames } from "@/utils/outputNames";
+import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import {
   defaultPortText,
   formatTensor,
   isNumberCell,
   joinElements,
-  parsePortInput,
   pastedPortRows,
   portShape,
   portValues,
   splitElements,
-  trialValue,
   zeros,
   wholeTrialText,
-  type ParseResult,
   type Tensor,
 } from "@/utils/tensorInput";
+import {
+  inputText,
+  labelValueText,
+  nodePortLabels,
+  parseLabeledPortInput,
+  portSendValue,
+  resolveTrialLabels,
+  type LabeledParse,
+  type PortLabel,
+  type TrialInput,
+} from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
 import { useStatusStore } from "@/stores/statusStore";
@@ -46,7 +55,7 @@ import {
 import { formatTraceValue } from "@/utils/traceValues";
 import { echoesSubmitted } from "@/utils/runEcho";
 import { record as recordActivity } from "@/utils/activityLog";
-import { ExecutionModeInfo } from "@/types/model";
+import type { ExecutionModeInfo, LabelsDicts } from "@/types/model";
 import { PnlCallLine } from "./PnlCallLine";
 import { Button } from "@/components/common/Button";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
@@ -66,6 +75,8 @@ interface InputNodeInfo {
   varName: string;
   shape: number[];
   inputPorts: InputPortInfo[];
+  /** PsyNeuLink's labels for whole port values (#459), per port. */
+  labelsDicts?: LabelsDicts;
 }
 
 // Per-element labels for an input node's first port: model-intrinsic /
@@ -109,6 +120,11 @@ function inputPortShapes(node: InputNodeInfo): number[][] {
   return [node.shape];
 }
 
+/** Each input port's PsyNeuLink labels, in port order (#459). */
+function inputLabelsOf(node: InputNodeInfo): PortLabel[][] {
+  return nodePortLabels(node.labelsDicts, "input", inputPortShapes(node).length);
+}
+
 /** Each trial's one-hot default input, one text per port. */
 function defaultTexts(nodes: InputNodeInfo[], numTrials: number): Record<string, string[][]> {
   const out: Record<string, string[][]> = {};
@@ -133,8 +149,8 @@ interface TrialResult {
 
 interface RunResults {
   results: TrialResult[];
-  // One label per output vector (output_CIM port), same across trials (#632).
-  outputLabels?: string[];
+  // One name per output vector (output_CIM port), same across trials (#632).
+  outputNames?: string[];
   logs: Record<string, { trials: number[]; values: number[][][] }>;
   numTrials: number;
   // #337: the version of the model this run ran (see runResultsStore).
@@ -342,6 +358,7 @@ export function RunPanel() {
         varName: data?.varName || node.id,
         shape,
         inputPorts,
+        labelsDicts: data?.labelsDicts,
       };
     };
 
@@ -431,7 +448,7 @@ export function RunPanel() {
   // out from handleRun so a saved run record can be re-submitted with its own
   // frozen inputs (one-click re-run, #468) without going through the live form.
   const executeRun = useCallback(
-    async (inputs: Record<string, Tensor[]>) => {
+    async (inputs: Record<string, TrialInput[]>) => {
       if (!filePath || !compositionName) return;
       const { setStatus, clearStatus } = useStatusStore.getState();
       setRunning(true);
@@ -492,6 +509,8 @@ export function RunPanel() {
         }
 
         const data = await resp.json();
+        // #459: also reads the pre-rename `outputLabels` key.
+        data.outputNames = readOutputNames(data);
         data.sourceHash = sourceHash;
         data.compositionName = compositionName;
         data.chosenComposition = useModelStore.getState().activeComposition;
@@ -515,10 +534,11 @@ export function RunPanel() {
         recheckRunStaleness();
         // Freeze the inputs that produced this run so later textarea edits don't
         // retroactively rewrite the per-trial cards (#463).
+        // A trial given as a label (#459) shows the numbers it stood for.
         const frozen = inputNodes.map((n) => ({
           name: n.name,
           varName: n.varName,
-          trials: inputs[n.varName] || [],
+          trials: (inputs[n.varName] || []).map((v) => resolveTrialLabels(v, inputLabelsOf(n))),
         }));
         setSubmitted(frozen);
         // Capture execution trace for graph visualization
@@ -597,11 +617,14 @@ export function RunPanel() {
   // Every trial's text checked against its port's shape (#330): what Run
   // sends, and what the editors highlight. varName -> trial -> port.
   const parsedInputs = useMemo(() => {
-    const out: Record<string, ParseResult[][]> = {};
+    const out: Record<string, LabeledParse[][]> = {};
     for (const node of inputNodes) {
       const shapes = inputPortShapes(node);
+      // A port with PsyNeuLink labels also takes one of them (#459), checked
+      // against the port and its shape here, before anything runs.
+      const labels = inputLabelsOf(node);
       out[node.varName] = (inputCells[node.varName] || []).map((trial) =>
-        shapes.map((sh, p) => parsePortInput(trial[p] ?? "", sh)),
+        shapes.map((sh, p) => parseLabeledPortInput(trial[p] ?? "", sh, labels[p] ?? [])),
       );
     }
     return out;
@@ -609,11 +632,14 @@ export function RunPanel() {
 
   const handleRun = useCallback(() => {
     // Run is disabled while any input is invalid, so every trial parses here.
-    const inputs: Record<string, Tensor[]> = {};
+    // A port holding a label sends the label's text (#459), so PsyNeuLink
+    // swaps it for the value itself; the node's trials are always a list.
+    const inputs: Record<string, TrialInput[]> = {};
     for (const node of inputNodes) {
-      inputs[node.varName] = (parsedInputs[node.varName] || []).map((ports) =>
-        trialValue(ports.map((r) => (r.ok ? r.value : 0))),
-      );
+      inputs[node.varName] = (parsedInputs[node.varName] || []).map((ports) => {
+        const sent = ports.map((r) => portSendValue(r));
+        return sent.length === 1 ? sent[0] : sent;
+      });
     }
     void executeRun(inputs);
   }, [inputNodes, parsedInputs, executeRun]);
@@ -628,7 +654,7 @@ export function RunPanel() {
       const node = inputNodes.find((n) => n.varName === inp.varName);
       const nPorts = node ? inputPortShapes(node).length : 1;
       cells[inp.varName] = inp.trials.map((value) =>
-        portValues(value, nPorts).map((v) => formatTensor(v)),
+        portValues(value, nPorts).map((v) => inputText(v)),
       );
     }
     setInputCells(cells);
@@ -640,7 +666,7 @@ export function RunPanel() {
   const rerunRecord = useCallback(
     (record: RunRecord) => {
       loadRecordIntoForm(record);
-      const inputs: Record<string, Tensor[]> = {};
+      const inputs: Record<string, TrialInput[]> = {};
       for (const inp of record.inputs) {
         inputs[inp.varName] = inp.trials.slice();
       }
@@ -1247,7 +1273,7 @@ export function RunPanel() {
                         {toOutputVectors(r.output).map((row, i) => (
                           <div key={i} style={{ whiteSpace: "nowrap" }}>
                             <span style={{ color: "var(--pnv-text-hint)" }}>
-                              {results.outputLabels?.[i] ?? `output[${i}]`}:
+                              {results.outputNames?.[i] ?? `output[${i}]`}:
                             </span>{" "}
                             {formatTensor(row, 4)}
                           </div>
@@ -1755,7 +1781,7 @@ function InputNodeEditor({
   node: InputNodeInfo;
   labels: string[];
   cells: string[][];
-  parsed: ParseResult[][];
+  parsed: LabeledParse[][];
   cellGrid: boolean;
   onCell: (varName: string, trial: number, port: number, value: string) => void;
   onRemoveTrial: (trial: number) => void;
@@ -1901,7 +1927,7 @@ function TrialPorts({
   trial: number;
   labels: string[];
   texts: string[];
-  parsed: ParseResult[];
+  parsed: LabeledParse[];
   cellGrid: boolean;
   onCell: (varName: string, trial: number, port: number, value: string) => void;
 }) {
@@ -1913,6 +1939,8 @@ function TrialPorts({
   // The grid labels a multi-port node's boxes by element name, per port (#358).
   const modelLabels = useModelStore((s) => s.modelLabels);
   const portLabels = multi ? portElementLabels(modelLabels, node.name, node.inputPorts, "input") : null;
+  // PsyNeuLink's labels for each port's whole value (#459).
+  const valueLabels = inputLabelsOf(node);
   const fields = shapes.map((shape, p) => {
         const text = texts[p] ?? "";
         const check = parsed[p];
@@ -1921,20 +1949,48 @@ function TrialPorts({
         const what = multi ? `${node.name} ${portName(p)}` : node.name;
         // The error message's element id: no spaces, so aria-describedby reads it as one id.
         const errorId = `run-trial-input-error-${id}`.replace(/\s+/g, "_");
+        const choices = valueLabels[p] ?? [];
+        const listId = choices.length > 0 ? labelListId(node.name, p) : undefined;
+        const chosen = check && check.ok ? check.label : undefined;
+        const stands = labelValueText(check);
         // The grid edits one element per box, so it serves a 1-D port; a
         // deeper one keeps its bracket field even with the setting on.
         if (cellGrid && portShape(shape).length === 1) {
           const width = portShape(shape)[0];
-          const elems = splitElements(text);
+          // A label fills the boxes with its value, read-only; "numbers"
+          // turns them back into editable numbers (#459).
+          const elems = chosen !== undefined && check?.ok ? (check.value as Tensor[]).map((v) => String(v)) : splitElements(text);
           const shown = Array.from({ length: Math.max(width, elems.length) }, (_, i) => elems[i] ?? "");
           return (
-            <div key={p} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            <div key={p} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+              {choices.length > 0 && (
+                <select
+                  data-testid={`run-trial-label-select-${id}`}
+                  aria-label={`${what}, trial ${trial + 1}: label`}
+                  title="One of this port's PsyNeuLink labels, or numbers"
+                  value={chosen ?? ""}
+                  onChange={(ev) => {
+                    const v = ev.target.value;
+                    if (v) onCell(node.varName, trial, p, v);
+                    else if (check?.ok) onCell(node.varName, trial, p, formatTensor(check.value));
+                  }}
+                  style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-11)" }}
+                >
+                  <option value="">numbers</option>
+                  {choices.map((c) => (
+                    <option key={c.label} value={c.label}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              )}
               {shown.map((val, e) => (
                 <InputCell
                   key={e}
                   label={(multi ? portLabels?.[p]?.[e] : labels[e]) ?? `[${e}]`}
                   value={val}
                   extra={e >= width}
+                  readOnly={chosen !== undefined}
                   onChange={(v) => {
                     const next = shown.slice();
                     next[e] = v;
@@ -1942,14 +1998,31 @@ function TrialPorts({
                   }}
                 />
               ))}
+              {error && chosen === undefined && !isWordless(text) && (
+                <span
+                  data-testid={`run-trial-input-error-${id}`}
+                  style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-danger)", whiteSpace: "nowrap" }}
+                >
+                  {error}
+                </span>
+              )}
             </div>
           );
         }
-        const placeholder = shapePlaceholder(shape);
+        const placeholder = choices.length > 0 ? `${choices[0].label} or ${shapePlaceholder(shape)}` : shapePlaceholder(shape);
         return (
           <span key={p} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            {/* One suggestion list per node and port, shared by its trials. */}
+            {listId && trial === 0 && (
+              <datalist id={listId} data-testid={`run-label-list-${node.name}-${p}`}>
+                {choices.map((c) => (
+                  <option key={c.label} value={c.label} label={c.value === null ? undefined : formatTensor(c.value)} />
+                ))}
+              </datalist>
+            )}
             <input
               value={text}
+              list={listId}
               data-testid={`run-trial-input-${id}`}
               aria-label={`${what}, trial ${trial + 1}`}
               aria-invalid={error ? true : undefined}
@@ -1972,6 +2045,15 @@ function TrialPorts({
                 borderRadius: 3,
               }}
             />
+            {stands && (
+              <span
+                data-testid={`run-trial-label-value-${id}`}
+                title={`The label ${chosen} stands for this value`}
+                style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)", whiteSpace: "nowrap" }}
+              >
+                = {stands}
+              </span>
+            )}
             {error && (
               <span
                 data-testid={`run-trial-input-error-${id}`}
@@ -2020,21 +2102,34 @@ function TrialPorts({
   );
 }
 
+/** The id of a port's suggestion list of labels (#459): one per node and port. */
+function labelListId(nodeName: string, port: number): string {
+  return `run-labels-${nodeName}-${port}`.replace(/[^A-Za-z0-9_-]/g, "_");
+}
+
+/** True for text that is only brackets, commas and numbers: the grid shows its own cell errors. */
+function isWordless(text: string): boolean {
+  return /^[\s\d.,+eE[\]-]*$/.test(text);
+}
+
 // One labeled numeric cell of the per-element grid (Settings ▸ General ▸
 // Run inputs). `extra` marks a box beyond the port's length: there to be
-// cleared, flagged like any other wrong entry.
+// cleared, flagged like any other wrong entry. `readOnly` shows the value a
+// chosen PsyNeuLink label stands for (#459).
 function InputCell({
   label,
   value,
   extra,
+  readOnly,
   onChange,
 }: {
   label: string;
   value: string;
   extra?: boolean;
+  readOnly?: boolean;
   onChange: (value: string) => void;
 }) {
-  const invalid = extra || !isNumberCell(value);
+  const invalid = !readOnly && (extra || !isNumberCell(value));
   return (
     <label
       style={{ display: "flex", alignItems: "center", gap: 3, fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)" }}
@@ -2043,6 +2138,7 @@ function InputCell({
       <input
         value={value}
         inputMode="decimal"
+        readOnly={readOnly}
         aria-invalid={invalid ? true : undefined}
         onChange={(ev) => onChange(ev.target.value)}
         title={extra ? "More elements than the node takes" : invalid ? "Not a number" : undefined}
@@ -2053,6 +2149,7 @@ function InputCell({
           padding: "2px 4px",
           border: `1px solid ${invalid ? "var(--pnv-danger)" : "var(--pnv-border-light)"}`,
           background: invalid ? "var(--pnv-danger-tint)" : "var(--pnv-surface)",
+          color: readOnly ? "var(--pnv-text-muted)" : undefined,
           borderRadius: 3,
         }}
       />
@@ -2156,7 +2253,7 @@ function TrialGroupedEditor({
   nodes: InputNodeInfo[];
   labelsByVar: Record<string, string[]>;
   cells: Record<string, string[][]>;
-  parsed: Record<string, ParseResult[][]>;
+  parsed: Record<string, LabeledParse[][]>;
   cellGrid: boolean;
   onCell: (varName: string, trial: number, port: number, value: string) => void;
   onRemoveTrial: (trial: number) => void;
@@ -2339,6 +2436,35 @@ function TrialOutputs({
     card.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [activeTrialIdx]);
 
+  // #413: the cards' "Trial N" buttons are one tab stop (roving tabindex):
+  // Tab lands on the last one focused, else the current trial's, else the
+  // first; the arrow keys, Home and End move between them; Enter or Space
+  // jumps the trace there, as a click on the card does.
+  const jumpRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [rovingIdx, setRovingIdx] = useState<number | null>(null);
+  const trialCount = results.results.length;
+  const tabStop = Math.min(rovingIdx ?? activeTrialIdx ?? 0, Math.max(trialCount - 1, 0));
+  const onJumpKey = useCallback(
+    (e: ReactKeyboardEvent<HTMLButtonElement>, pos: number) => {
+      const jumpable = (i: number) => boundaries[i] !== undefined && i >= 0 && i < trialCount;
+      let to: number | null = null;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+        for (let i = pos + 1; i < trialCount && to === null; i++) if (jumpable(i)) to = i;
+      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+        for (let i = pos - 1; i >= 0 && to === null; i--) if (jumpable(i)) to = i;
+      } else if (e.key === "Home") {
+        for (let i = 0; i < trialCount && to === null; i++) if (jumpable(i)) to = i;
+      } else if (e.key === "End") {
+        for (let i = trialCount - 1; i >= 0 && to === null; i--) if (jumpable(i)) to = i;
+      } else return;
+      e.preventDefault();
+      if (to === null || to === pos) return;
+      setRovingIdx(to);
+      jumpRefs.current[to]?.focus();
+    },
+    [boundaries, trialCount],
+  );
+
   // Input nodes already get a labeled IN row from the frozen `submitted`
   // snapshot, so we drop them from the OUT list to avoid showing each input
   // twice (#463 review note). Match on every name form the log key might take.
@@ -2465,7 +2591,7 @@ function TrialOutputs({
           row forced each card narrow (maxWidth 320), which wrapped the labeled
           element values awkwardly; a single column lets them breathe and keeps
           all trials visible for cross-trial comparison. */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div role="list" aria-label="Trials" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {results.results.map((r, trialPos) => {
           const active = activeTrialIdx === trialPos;
           const stepTarget = boundaries[trialPos];
@@ -2480,6 +2606,8 @@ function TrialOutputs({
             <div
               key={r.trial}
               ref={active ? activeCardRef : undefined}
+              role="listitem"
+              className="pnv-trial-card"
               data-testid={`run-trial-card-${trialPos + 1}`}
               data-active={active ? "true" : "false"}
               aria-current={active ? "true" : undefined}
@@ -2510,11 +2638,34 @@ function TrialOutputs({
                   justifyContent: "space-between",
                 }}
               >
-                <span data-testid="run-trial-header">
-                  Trial {r.trial + 1}
-                  {results.trial_seconds?.[trialPos] !== undefined &&
-                    ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
-                </span>
+                {clickable ? (
+                  // #413: the trial number is the card's keyboard handle. A
+                  // button inside the card, not the card itself, so the
+                  // card's own controls aren't nested in a button. Its click
+                  // bubbles to the card's, so mouse and keyboard jump alike.
+                  <button
+                    type="button"
+                    ref={(el) => {
+                      jumpRefs.current[trialPos] = el;
+                    }}
+                    className="pnv-trial-jump"
+                    data-testid="run-trial-header"
+                    tabIndex={trialPos === tabStop ? 0 : -1}
+                    aria-label={`Trial ${r.trial + 1}: jump the trace to step ${stepTarget + 1}`}
+                    onFocus={() => setRovingIdx(trialPos)}
+                    onKeyDown={(e) => onJumpKey(e, trialPos)}
+                  >
+                    Trial {r.trial + 1}
+                    {results.trial_seconds?.[trialPos] !== undefined &&
+                      ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
+                  </button>
+                ) : (
+                  <span data-testid="run-trial-header">
+                    Trial {r.trial + 1}
+                    {results.trial_seconds?.[trialPos] !== undefined &&
+                      ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
+                  </span>
+                )}
                 {active && (
                   <span style={{ color: "var(--pnv-selection-text)", fontSize: "var(--pnv-fs-10)" }}>● stepping</span>
                 )}

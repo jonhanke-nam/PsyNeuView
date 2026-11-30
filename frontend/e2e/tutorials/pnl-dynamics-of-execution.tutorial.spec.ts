@@ -17,17 +17,10 @@
  */
 // mutatingTest: the walkthrough edits the demo's code, so it needs a clean slate.
 import { mutatingTest as test, expect } from "../test-base";
-import { loadWalkthrough, runWalkthrough } from "../tourDriver";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
+import { loadWalkthrough, runWalkthrough, waitForWalkthroughEnd } from "../tourDriver";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/tour",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/tour");
 
 const lesson = loadWalkthrough("pnl-dynamics-of-execution");
 
@@ -78,7 +71,7 @@ test.describe(`PsyNeuLink Tutorials: ${lesson.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`pnl-dynamics-of-execution-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     // A trial ends when DECISION is finished (TimeScale.TRIAL's newer name).
     expect(parsed.length, "the model was parsed").toBeGreaterThan(0);
