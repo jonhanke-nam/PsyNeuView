@@ -235,6 +235,7 @@ for PsyNeuView's canvas. Source:
 | CIM | rectangle |
 | Nested Composition (collapsed) | rectangle |
 | agent_rep (OCM) | egg |
+| Learned MappingProjection, drawn as a node (`show_learning`) | diamond |
 
 **Projection style by type**
 
@@ -242,7 +243,7 @@ for PsyNeuView's canvas. Source:
 |------|-----------|-------|-------|
 | MappingProjection | normal | black | solid |
 | ControlProjection | box | blue/purple | solid (dashed if RANDOMIZATION) |
-| LearningProjection | diamond | orange | solid |
+| LearningProjection | normal | orange | solid |
 | Inactive projection | normal | red | solid |
 
 **Other options**
