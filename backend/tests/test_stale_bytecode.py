@@ -176,3 +176,16 @@ def test_sandboxed_run_uses_the_edit(tmp_path):
     assert run() == 2.0
     _rewrite_same_second(path, _MODEL.format(slope=3))
     assert run() == 3.0
+
+
+def test_only_the_users_own_modules_skip_pythons_cache(tmp_path):
+    """Installed packages (PsyNeuLink among them) keep Python's compiled
+    cache, so a worker's start isn't slowed by compiling them; anything else,
+    such as a folder the user put on PYTHONPATH, is the user's own."""
+    from app.services import fresh_source
+
+    finder = fresh_source._UserModuleFinder(fresh_source._installed_roots())
+    assert not finder._is_users(pnl.__file__)
+    assert not finder._is_users(fresh_source.__file__)
+    assert not finder._is_users(os.__file__)
+    assert finder._is_users(str(tmp_path / "helper.py"))

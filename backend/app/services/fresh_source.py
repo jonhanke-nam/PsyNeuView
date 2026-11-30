@@ -132,9 +132,13 @@ def _installed_roots() -> list[str]:
     except Exception:
         pass
     roots.add(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # backend/app
-    # sys.path as it was before any model ran: a model's own
-    # ``sys.path.insert`` comes later and is not counted.
-    roots.update(p for p in sys.path if p and os.path.isabs(p) and os.path.isdir(p))
+    # sys.path as it was before any model ran, which is where editable
+    # installs (a PsyNeuLink checkout among them) put their folders. A model's
+    # own ``sys.path.insert`` comes later and is not counted, and nor are
+    # folders the user named in PYTHONPATH: those hold the user's own code.
+    own = {_norm(p) for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p}
+    roots.update(p for p in sys.path
+                 if p and os.path.isabs(p) and os.path.isdir(p) and _norm(p) not in own)
     return [_norm(r) for r in roots if r]
 
 
