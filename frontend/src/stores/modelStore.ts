@@ -41,6 +41,7 @@ import { record } from "@/utils/activityLog";
 import { useNotificationStore } from "./notificationStore";
 import { blameGraphEdit, GRAPH_EDIT_BROKE_KEY, type GraphEdit, type GraphEditKind } from "@/utils/graphEditBlame";
 import { paletteColor } from "@/utils/paletteColor";
+import { rememberLoad } from "@/utils/foldCache";
 import { LINE_DASH, lookFromShowGraph, projectionLookFor, showGraphEdgesByPair, type ShowGraphEdge } from "@/utils/projectionLook";
 
 // #407: shape of an entry in the model's sidecar bundle list. Kind is a
@@ -1087,6 +1088,11 @@ export const useModelStore = create<ModelState>((set, get) => ({
     opts?: { markSaved?: boolean; step?: string },
   ) => {
     const markSaved = opts?.markSaved !== false;
+    // #467: keep the description, so a frame button can redraw from it.
+    {
+      const { flat, pytorch } = useGraphSettings.getState();
+      rememberLoad(get().filePath, get().source, modelData, { flat, pytorch }, markSaved);
+    }
 
     // A model that did not build must not take the graph down with it (#1030).
     //

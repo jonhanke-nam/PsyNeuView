@@ -12,6 +12,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { showGraphLoadRequest } from "@/utils/showGraphLoadRequest";
 import { errorDetail } from "@/utils/errorDetail";
+import { keptLoad } from "@/utils/foldCache";
 
 // Which of the three graph views is showing (#717): a frame button's reload
 // has to carry the same flags as any other reload, or the canvas silently
@@ -83,18 +84,62 @@ export function sameView(a: GraphView, b: GraphView): boolean {
   );
 }
 
+/**
+ * Redraw the graph from the description kept for this view (#467), without
+ * loading the model. True when it was redrawn; false when a load is needed:
+ * nothing is kept for this view, the editor holds unsaved text, or the file
+ * (or anything else the description depends on) has changed since.
+ */
+async function redrawFromKept(step?: string): Promise<boolean> {
+  const store = useModelStore.getState();
+  const { filePath, source, savedSource, previewPath } = store;
+  if (!filePath || previewPath || source !== savedSource) return false;
+  const gs = useGraphSettings.getState();
+  const kept = keptLoad(filePath, { flat: gs.flat, pytorch: gs.pytorch });
+  if (!kept || kept.source !== source) return false;
+  // The layout, labels and sidecars are read fresh, as a load reads them,
+  // so positions saved since the load are drawn where they were saved.
+  let check: { fingerprint: string | null; layout?: unknown; labels?: unknown; bundle?: unknown; sidecars?: unknown };
+  try {
+    const resp = await fetch("/api/model/redraw-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_path: filePath }),
+    });
+    if (!resp.ok) return false;
+    check = await resp.json();
+  } catch {
+    return false;
+  }
+  if (check.fingerprint !== kept.fingerprint) return false;
+  // Another model opened, or the code changed, while the check was out.
+  const now = useModelStore.getState();
+  if (now.filePath !== filePath || now.source !== source) return false;
+  now.loadModelFromServer(
+    kept.modelData,
+    check.layout,
+    check.labels as Parameters<typeof now.loadModelFromServer>[2],
+    check.bundle as Parameters<typeof now.loadModelFromServer>[3],
+    check.sidecars as Parameters<typeof now.loadModelFromServer>[4],
+    { step },
+  );
+  return true;
+}
+
 // Rebuild the graph from the open file with the view settings as they now
 // stand. modelStore reads collapsedCompositions, insetCompositions and
 // focusedComposition at dispatch time, so flipping them isn't enough — the
-// graph has to be rebuilt, and refetching /api/model/load is the cheapest way
-// to do that today without caching raw modelData in the store. Returns null
-// when the graph was rebuilt, else the reason it wasn't.
+// graph has to be rebuilt. The description a load sent for this view is kept
+// (utils/foldCache.ts), so a fold redraws from it in milliseconds; only when
+// none is kept, or the file has changed, is the model loaded again (#467).
+// Returns null when the graph was rebuilt, else the reason it wasn't.
 //
 // `step` names the History step the rebuild records, "Entered EM" for a
 // frame button (#204); without it the step is called "Model updated".
 export async function rebuildGraph(step?: string): Promise<string | null> {
   const { filePath, setSource, loadModelFromServer } = useModelStore.getState();
   if (!filePath) return null;
+  if (await redrawFromKept(step)) return null;
   const gs = useGraphSettings.getState();
   try {
     const resp = await fetch("/api/model/load", {
