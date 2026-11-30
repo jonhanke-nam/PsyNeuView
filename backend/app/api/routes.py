@@ -157,6 +157,8 @@ class SettingsInfoResponse(BaseModel):
     #: Whether model runs are sandboxed by the operating system (#311):
     #: {state: on|unavailable|available|off_unavailable, mechanism, reason, ...}.
     os_sandbox: Optional[dict] = None
+    #: Experimental features (#200): {assistant: {enabled, active, agent: {on, type} | null, ...}}.
+    experimental: Optional[dict] = None
 
 
 class EditModeResponse(BaseModel):

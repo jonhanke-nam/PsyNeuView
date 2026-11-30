@@ -322,8 +322,11 @@ def test_settings_info_endpoint_shape():
         "updates",
         # Whether model runs are sandboxed by the operating system (#311).
         "os_sandbox",
+        "experimental",
     }
     assert data["os_sandbox"]["state"] in ("on", "unavailable", "available", "off_unavailable")
+    # The experimental AI assistant (#200): its state, never a key or token.
+    assert set(data["experimental"]["assistant"]) >= {"enabled", "active", "agent"}
 
     pnl = data["psyneulink"]
     assert set(pnl.keys()) == {"version", "source", "branch", "repo", "commit", "path"}

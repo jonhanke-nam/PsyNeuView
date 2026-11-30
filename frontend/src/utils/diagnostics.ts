@@ -128,6 +128,8 @@ export type ServerPart =
       updates: unknown;
       /** Whether model runs are sandboxed by the operating system (#311). */
       osSandbox: unknown;
+      /** The experimental AI assistant (#200): on or off, and which kind of agent. */
+      experimental: unknown;
     }
   | { error: string };
 
@@ -386,6 +388,7 @@ export function serverPartFrom(info: SettingsInfo): ServerPart {
     githubAuth: info.github_auth ? { source: info.github_auth.source, hasRepoScope: !!info.github_auth.has_repo_scope } : null,
     updates: info.updates ?? null,
     osSandbox: info.os_sandbox ?? null,
+    experimental: info.experimental ?? null,
   };
 }
 

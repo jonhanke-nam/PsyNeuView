@@ -87,6 +87,7 @@ class SettingsInfo(TypedDict):
     deployment: DeploymentInfo
     updates: dict
     os_sandbox: dict
+    experimental: dict
 
 
 def _safe_version(pkg_name: str) -> Optional[str]:
@@ -398,7 +399,25 @@ def get_settings_info() -> SettingsInfo:
         # Whether model runs are sandboxed by the operating system (#311), for
         # About and Report a Problem: never silently unsandboxed.
         "os_sandbox": _os_sandbox_summary(),
+        # The experimental AI assistant (#200), for Report a Problem: whether
+        # it is on, and which kind of agent; never a key, token or address.
+        "experimental": _experimental_summary(),
     }
+
+
+def _experimental_summary() -> dict:
+    try:
+        from app.services import experimental
+        status = experimental.status()
+        agent = None
+        if status["active"]:
+            from app.services.assistant import settings as assistant_settings
+            s = assistant_settings.get_settings()
+            agent = {"on": bool(s["enabled"]), "type": s["agent"]["type"]}
+        return {"assistant": {**status, "agent": agent}}
+    except Exception:  # noqa: BLE001 — the versions must still be reported
+        logger.exception("settings_info: couldn't read the experimental features")
+        return {"assistant": {"state": "unknown"}}
 
 
 def _os_sandbox_summary() -> dict:
