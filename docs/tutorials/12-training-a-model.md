@@ -37,6 +37,17 @@ opens with the first. Choosing one fills the inputs, targets and trial count,
 plus the epochs if the set gives them. The Logic Gate Network demo declares
 `and_gate`, `or_gate` and `xor_gate`.
 
+### Labels for inputs and targets
+
+When a node has PsyNeuLink labels, each of its labelled ports gets a **label**
+picker before its boxes. Training inputs offer the node's input labels;
+targets offer the output labels of the node that feeds the target, as
+PsyNeuLink documents for `learn()`. Choosing a label fills the boxes with its
+numbers, read-only, and **numbers** makes them editable again. An input label
+is passed to PsyNeuLink as itself; a target label is sent as its numbers,
+because PsyNeuLink's `learn()` currently refuses a label target ("must be
+numeric").
+
 ## 2. Start learning
 
 Click **Start Learning**. Training runs as a job and streams **per-epoch loss**
