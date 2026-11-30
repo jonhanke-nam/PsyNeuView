@@ -4433,6 +4433,12 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             })
 
         if cim_nodes:
+            # In a fixed order: comp.projections lists these in the order the
+            # build made them, which varies between builds of EGO (#476).
+            cim_projections.sort(key=lambda p: (
+                p["sender"]["mechanism"] or "", p["sender"]["port"] or "",
+                p["receiver"]["mechanism"] or "", p["receiver"]["port"] or "", p["name"] or "",
+            ))
             cim_info = {
                 "nodes": cim_nodes,
                 "projections": cim_projections,
@@ -4879,8 +4885,10 @@ def _serialize_scheduler_config(comp):
     if cq:
         def _clean_name(name):
             return re.sub(r'-\d+$', '', name) if name else name
+        # Each step is a set: sorted, so two builds of a model describe it
+        # alike (#476; the order a set comes out in varies between builds).
         result["considerationQueue"] = [
-            [_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step]
+            sorted(_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step)
             for step in cq
         ]
 
