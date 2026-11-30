@@ -39,6 +39,10 @@ const READS_ONLY: Record<string, { allowed: string[]; why: string }> = {
     allowed: ['"docs", "testing-coverage"', '"docs", "performance.md"'],
     why: "writes the perf baseline numbers, only when PERF_BASELINE is set; no pictures",
   },
+  "nothing-hidden.spec.ts": {
+    allowed: ['"docs", "testing-coverage"'],
+    why: "reads the nothing-hidden baseline; rewrites it only when PNV_NH_UPDATE_BASELINE is set; no pictures",
+  },
   "tutorials/models/model-walkthroughs.spec.ts": {
     allowed: ['"../../../../docs/reference-models"'],
     why: "checks each reference model has its page",
