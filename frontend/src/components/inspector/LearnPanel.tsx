@@ -24,7 +24,8 @@ import { cellsFromSet, preloadable, setsFor } from "@/utils/inputSets";
 import { portElementLabels, resolveInputLabels, resolveOutputLabels } from "@/utils/labels";
 import { flatTrial, gridPortSizes, trialForPorts } from "@/utils/learnPorts";
 import { record as recordActivity } from "@/utils/activityLog";
-import type { ExecutionModeInfo, LearnMetric } from "@/types/model";
+import type { ExecutionModeInfo, LabelsDicts, LearnMetric } from "@/types/model";
+import { checkLabel, nodePortLabels, portLabels, type PortLabel } from "@/utils/pnlLabels";
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnMode } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
 import { Button } from "@/components/common/Button";
@@ -44,7 +45,23 @@ interface LearnNodeInfo {
   // Elements per port the grid edits: every input port of a multi-port
   // input node, else the first port (#358).
   sizes: number[];
+  /** PsyNeuLink's labels for whole port values (#459). */
+  labelsDicts?: LabelsDicts;
 }
+
+/**
+ * The PsyNeuLink labels each of a node's grid ports offers (#459): input
+ * labels for a training input, and for a target the output labels of the
+ * node that feeds the TARGET (its primary output port), as PsyNeuLink's
+ * `learn()` documents them.
+ */
+function gridLabels(node: LearnNodeInfo, kind: "input" | "output"): PortLabel[][] {
+  if (kind === "output") return [portLabels(node.labelsDicts, "output", 0)];
+  return nodePortLabels(node.labelsDicts, "input", node.sizes.length);
+}
+
+/** Where a chosen label is kept: node, trial and port. */
+const choiceKey = (varName: string, trial: number, port: number) => `${varName}|${trial}|${port}`;
 
 /** How many boxes a trial of this node has, across its ports. */
 const gridWidth = (node: LearnNodeInfo) => node.sizes.reduce((a, b) => a + b, 0);
@@ -143,6 +160,11 @@ export function LearnPanel() {
   // and get flagged per-cell, mirroring the Run panel's approach, #461).
   const [inputCells, setInputCells] = useState<Record<string, string[][]>>({});
   const [targetCells, setTargetCells] = useState<Record<string, string[][]>>({});
+  // PsyNeuLink labels chosen for a port of a trial (#459), keyed by
+  // choiceKey. The label also fills the port's boxes with its numbers, which
+  // stay read-only while it is chosen.
+  const [inputChoices, setInputChoices] = useState<Record<string, string>>({});
+  const [targetChoices, setTargetChoices] = useState<Record<string, string>>({});
   const [epochs, setEpochs] = useState(20);
   // Empty = the model's own learning rate, as the field's tooltip promises.
   // This used to start at "0.05", which silently overrode every model's rate:
@@ -266,6 +288,7 @@ export function LearnPanel() {
         ports,
         // Targets pair with the node's primary output, one array (#358).
         sizes: gridPortSizes(ports, shape, kind === "input"),
+        labelsDicts: data?.labelsDicts,
       };
     };
     // #997: which nodes get grids depends on how the composition learns — a
@@ -282,6 +305,8 @@ export function LearnPanel() {
     const targets = pick(grid.targets, "output");
     setInputNodes(inputs);
     setTargetNodes(targets);
+    setInputChoices({});
+    setTargetChoices({});
 
     const inDefaults: Record<string, string[][]> = {};
     for (const node of inputs) inDefaults[node.varName] = defaultCells(gridWidth(node), numTrials);
@@ -322,6 +347,8 @@ export function LearnPanel() {
       if (chosen && ins && tgts && ins.trials === tgts.trials) {
         setInputCells(ins.cells);
         setTargetCells(tgts.cells);
+        setInputChoices({});
+        setTargetChoices({});
         setNumTrials(ins.trials);
         if (chosen.epochs) setEpochs(chosen.epochs);
         setTrainingSetName(name);
@@ -332,6 +359,8 @@ export function LearnPanel() {
         for (const node of targetNodes) tgD[node.varName] = defaultCells(gridWidth(node), numTrials);
         setInputCells(inD);
         setTargetCells(tgD);
+        setInputChoices({});
+        setTargetChoices({});
         setTrainingSetName("");
       }
     },
@@ -355,6 +384,11 @@ export function LearnPanel() {
       };
       setInputCells((c) => resize(c, inputNodes));
       setTargetCells((c) => resize(c, targetNodes));
+      // A label chosen for a trial that is gone doesn't come back with it.
+      const keep = (c: Record<string, string>) =>
+        Object.fromEntries(Object.entries(c).filter(([k]) => Number(k.split("|")[1]) < clamped));
+      setInputChoices(keep);
+      setTargetChoices(keep);
     },
     [inputNodes, targetNodes],
   );
@@ -455,13 +489,36 @@ export function LearnPanel() {
       }
       return out;
     };
+    // Training inputs send a chosen label as its text, as the Run panel does
+    // (#459), and PsyNeuLink swaps it for the value. Targets always go as
+    // numbers: a chosen target label has already filled its boxes, because
+    // PsyNeuLink's learn() rejects a label target as "must be numeric".
+    const withLabels = (numbers: Record<string, (number[] | number[][])[]>, nodes: LearnNodeInfo[]) => {
+      const out: Record<string, unknown[]> = {};
+      for (const node of nodes) {
+        out[node.varName] = (numbers[node.varName] || []).map((trial, t) => {
+          const ports = node.sizes.length > 1 ? (trial as unknown[]).slice() : [trial as unknown];
+          let any = false;
+          ports.forEach((_, p) => {
+            const label = inputChoices[choiceKey(node.varName, t, p)];
+            if (label) {
+              ports[p] = label;
+              any = true;
+            }
+          });
+          if (!any) return trial;
+          return node.sizes.length > 1 ? ports : ports[0];
+        });
+      }
+      return out;
+    };
 
     try {
       const body: any = {
         kind: "learn",
         file_path: execPath,
         composition_name: compositionName,
-        inputs: toNumbers(inputCells, inputNodes),
+        inputs: withLabels(toNumbers(inputCells, inputNodes), inputNodes),
         targets: toNumbers(targetCells, targetNodes),
         epochs,
         execution_mode: executionMode,
@@ -470,8 +527,9 @@ export function LearnPanel() {
       submittedTargetsRef.current = Object.fromEntries(
         targetNodes.map((n) => [n.name, body.targets[n.varName] as number[][]]),
       );
+      const numericInputs = toNumbers(inputCells, inputNodes);
       submittedInputsRef.current = Object.fromEntries(
-        inputNodes.map((n) => [n.name, body.inputs[n.varName] as number[][]]),
+        inputNodes.map((n) => [n.name, numericInputs[n.varName] as number[][]]),
       );
       if (learningRate.trim() !== "") body.learning_rate = Number(learningRate.trim());
 
@@ -771,6 +829,8 @@ export function LearnPanel() {
           nodes={inputNodes}
           cells={inputCells}
           setCells={setInputCells}
+          choices={inputChoices}
+          setChoices={setInputChoices}
           kind="input"
           modelLabels={modelLabels}
           disabled={busy}
@@ -791,6 +851,8 @@ export function LearnPanel() {
             nodes={targetNodes}
             cells={targetCells}
             setCells={setTargetCells}
+            choices={targetChoices}
+            setChoices={setTargetChoices}
             kind="output"
             modelLabels={modelLabels}
             disabled={busy}
@@ -818,6 +880,8 @@ function NodeGrid({
   nodes,
   cells,
   setCells,
+  choices,
+  setChoices,
   kind,
   modelLabels,
   disabled,
@@ -826,6 +890,8 @@ function NodeGrid({
   nodes: LearnNodeInfo[];
   cells: Record<string, string[][]>;
   setCells: React.Dispatch<React.SetStateAction<Record<string, string[][]>>>;
+  choices: Record<string, string>;
+  setChoices: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   kind: "input" | "output";
   modelLabels: Parameters<typeof resolveInputLabels>[0];
   disabled: boolean;
@@ -851,6 +917,35 @@ function NodeGrid({
           ? portElementLabels(modelLabels, node.name, node.ports, kind).flat()
           : elementLabels(node, kind, modelLabels);
         const trials = cells[node.varName] || [];
+        // PsyNeuLink labels per port (#459): a picker per labelled port,
+        // before the boxes. A label whose value doesn't fit is listed but
+        // can't be chosen, with the reason.
+        const portLabelLists = gridLabels(node, kind);
+        const labelled = portLabelLists.map((l, p) => (l.length > 0 ? p : -1)).filter((p) => p >= 0);
+        const offsets = node.sizes.map((_, p) => node.sizes.slice(0, p).reduce((a, b) => a + b, 0));
+        const portShapeOf = (p: number) => [node.sizes[p] ?? 1];
+        const choose = (t: number, p: number, label: string) => {
+          setChoices((prev) => {
+            const next = { ...prev };
+            if (label) next[choiceKey(node.varName, t, p)] = label;
+            else delete next[choiceKey(node.varName, t, p)];
+            return next;
+          });
+          if (!label) return;
+          const fit = checkLabel(label, portLabelLists[p], portShapeOf(p));
+          if (!fit.ok) return;
+          const numbers = (fit.value as unknown[]).map((v) => String(v));
+          setCells((prev) => {
+            const rows = (prev[node.varName] || []).map((r) => [...r]);
+            if (rows[t]) numbers.forEach((v, i) => (rows[t][offsets[p] + i] = v));
+            return { ...prev, [node.varName]: rows };
+          });
+        };
+        const portOfBox = (i: number) => {
+          let p = 0;
+          while (p + 1 < offsets.length && i >= offsets[p + 1]) p++;
+          return p;
+        };
         return (
           <div key={node.varName} style={{ marginBottom: 10 }}>
             <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-body)", marginBottom: 3 }}>{node.name}</div>
@@ -859,6 +954,7 @@ function NodeGrid({
                 {multi && (
                   <tr>
                     <th></th>
+                    {labelled.map((p) => <th key={`l${p}`}></th>)}
                     {node.ports.map((port, p) => (
                       <th
                         key={port.name}
@@ -873,6 +969,15 @@ function NodeGrid({
                 )}
                 <tr>
                   <th style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", padding: "0 4px" }}></th>
+                  {labelled.map((p) => (
+                    <th
+                      key={`l${p}`}
+                      title="One of this port's PsyNeuLink labels, or numbers"
+                      style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", fontWeight: 500, padding: "0 4px" }}
+                    >
+                      {multi ? `${node.ports[p]?.name ?? `port ${p}`} label` : "label"}
+                    </th>
+                  ))}
                   {labels.map((l, i) => (
                     <th key={i} style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", fontWeight: 500, padding: "0 4px" }}>{l}</th>
                   ))}
@@ -882,12 +987,35 @@ function NodeGrid({
                 {trials.map((trial, t) => (
                   <tr key={t}>
                     <td style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", padding: "0 4px" }}>{t + 1}</td>
+                    {labelled.map((p) => (
+                      <td key={`l${p}`} style={{ padding: 1 }}>
+                        <select
+                          data-testid={`learn-${kind}-${node.name}-${t}-label-${p}`}
+                          aria-label={`${node.name}, trial ${t + 1}: label`}
+                          value={choices[choiceKey(node.varName, t, p)] ?? ""}
+                          disabled={disabled}
+                          onChange={(e) => choose(t, p, e.target.value)}
+                          style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-11)" }}
+                        >
+                          <option value="">numbers</option>
+                          {portLabelLists[p].map((l) => {
+                            const fit = checkLabel(l.label, portLabelLists[p], portShapeOf(p));
+                            return (
+                              <option key={l.label} value={l.label} disabled={!fit.ok} title={fit.ok ? undefined : fit.error}>
+                                {l.label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </td>
+                    ))}
                     {trial.map((cell, i) => (
                       <td key={i} style={{ padding: 1 }}>
                         <input
                           type="text"
                           value={cell}
                           disabled={disabled}
+                          readOnly={!!choices[choiceKey(node.varName, t, portOfBox(i))]}
                           data-testid={`learn-${kind}-${node.name}-${t}-${i}`}
                           onChange={(e) => {
                             const v = e.target.value;
