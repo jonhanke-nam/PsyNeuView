@@ -21,6 +21,8 @@ import { tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 
+// Screenshots for review go to PNV_SCREENSHOT_DIR when it is set.
+const SHOTS = process.env.PNV_SCREENSHOT_DIR;
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend/tests/fixtures");
 
 async function openModel(page: Page, name: string) {
@@ -78,6 +80,7 @@ test("Run takes PsyNeuLink labels, and they run as their numbers", { tag: "@ci" 
   await word1.fill("on");
   await expect(panel.getByTestId("run-trial-label-value-task_demand-1-WORD_task")).toHaveText("= [1]");
   await expect(panel.getByTestId("run-trial-whole-task_demand-1")).toHaveText('= ["name_colour", "on"]');
+  if (SHOTS) await panel.getByTestId("run-trial-group-1").screenshot({ path: path.join(SHOTS, "01-run-labels.png") });
 
   // An unknown label, or another port's label, is flagged and blocks Run.
   await color1.fill("purple");
@@ -85,6 +88,7 @@ test("Run takes PsyNeuLink labels, and they run as their numbers", { tag: "@ci" 
     '"purple" isn\'t a label of this port (red, green, blue)',
   );
   await expect(runButton).toBeDisabled();
+  if (SHOTS) await panel.getByTestId("run-trial-group-1").screenshot({ path: path.join(SHOTS, "02-run-unknown-label.png") });
   await word1.fill("name_colour");
   await expect(panel.getByTestId("run-trial-input-error-task_demand-1-WORD_task")).toContainText("isn't a label of this port");
   await color1.fill("red");
@@ -132,6 +136,7 @@ test("Run takes PsyNeuLink labels, and they run as their numbers", { tag: "@ci" 
   await expect(boxes.nth(0)).toHaveValue("0");
   await expect(boxes.nth(1)).toHaveValue("1");
   await expect(boxes.nth(1)).toHaveAttribute("readonly", "");
+  if (SHOTS) await panel.getByTestId("run-trial-group-1").screenshot({ path: path.join(SHOTS, "03-grid-label-picker.png") });
   await pick.selectOption("blue");
   await expect(boxes.nth(2)).toHaveValue("1");
   // "numbers" turns the label into editable numbers.
@@ -170,6 +175,7 @@ test("Learn sends an input label as text and a target label as numbers", { tag: 
   await page.getByTestId("learn-output-answer-1-0").fill("1");
   await page.getByTestId("learn-output-answer-1-1").fill("0");
 
+  if (SHOTS) await page.getByTestId("learn-input-colour-0-label-0").locator("xpath=ancestor::div[2]").screenshot({ path: path.join(SHOTS, "04-learn-labels.png") });
   let body: { inputs: Record<string, unknown[]>; targets: Record<string, unknown[]> } | null = null;
   await page.route("**/api/jobs", async (route) => {
     body = route.request().postDataJSON();
