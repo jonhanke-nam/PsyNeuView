@@ -32,7 +32,7 @@ The Inspector is also where you:
 - rename a node or port,
 - add/remove ports and change input shapes,
 - swap a node's **function type**,
-- set display labels for ports and elements.
+- give a port a **display name** (the "display name:" field under the port; it is kept beside the model, never in the code), and name the elements of its value.
 
 ---
 
