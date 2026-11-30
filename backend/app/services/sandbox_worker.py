@@ -1709,9 +1709,12 @@ def task_run(params):
     # Reset the registry so the run's names match the model's real names (not
     # '-2' suffixed by a prior load in this worker), and tolerate a raw library
     # model's post-run driver error so we still reach our own clean run (#796).
-    module = load_module(file_path, reset_registry=True, tolerate_exec_error=True)
+    def _load():
+        return load_module(file_path, reset_registry=True, tolerate_exec_error=True)
 
-    comp = _resolve_composition(module, comp_name)
+    # #468: reuse the model this worker built for an earlier run of the same
+    # content, in a fresh copy of its just-built state.
+    module, comp, build_info = _built_for_execution("run", file_path, comp_name, requested_mode, _load)
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
 
@@ -1786,6 +1789,7 @@ def task_run(params):
             if effective_mode == "PyTorch"
             else f"AutodiffComposition runs under PyTorch; the {effective_mode} selection does not apply."
         )
+        result["build"] = build_info
         return result
 
     # Enable logging
@@ -1895,7 +1899,24 @@ def task_run(params):
         "executionCounts": execution_counts,
         "debuggerSnapshots": debugger_snapshots,
         "debuggerHookAvailable": _debugger_hook_available(),
+        # #468: how long building the model took, and whether a kept build
+        # was reused ("hit"), so build and trial time are reported apart.
+        "build": build_info,
     }
+
+
+def _built_for_execution(task, file_path, comp_name, execution_mode, load):
+    """The module and Composition to run or train, and how they were got.
+
+    A kept build of the same content (#468) is reused when it can be put back
+    exactly as a fresh build would leave it; otherwise the model is built as
+    before. Returns ``(module, comp, build_info)``; ``comp`` is None when the
+    module has no such Composition.
+    """
+    return _built_model_cache().acquire(
+        task, file_path, execution_mode, load,
+        lambda module: _resolve_composition(module, comp_name),
+    )
 
 
 def task_learn(params):
@@ -1913,9 +1934,10 @@ def task_learn(params):
 
     # A model file's own driver code may raise once its runs are no-op'd;
     # the Composition is built by then (#796, #161).
-    module = load_module(file_path, tolerate_exec_error=True)
+    def _load():
+        return load_module(file_path, tolerate_exec_error=True)
 
-    comp = _resolve_composition(module, comp_name)
+    module, comp, build_info = _built_for_execution("learn", file_path, comp_name, requested_mode, _load)
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
     if not _is_autodiff(comp):
@@ -1936,13 +1958,16 @@ def task_learn(params):
                     flush=True,
                 )
 
-        return learn_pathway_composition(
+        result = learn_pathway_composition(
             comp, module, inputs, targets,
             epochs=epochs, learning_rate=learning_rate,
             requested_mode=requested_mode,
             resolve_node=_resolve_input_node, serialize=to_json,
             on_epoch=on_epoch,
         )
+        if isinstance(result, dict):
+            result["build"] = build_info
+        return result
     if epochs < 1:
         return {"error": "epochs must be >= 1"}
 
@@ -2059,6 +2084,7 @@ def task_learn(params):
         "metric": METRICS["loss"],
         # #357: each trial's mean time over the epochs, aligned with `results`.
         "trial_seconds": mean_trial_seconds(learn_trial_seconds, num_trials, epochs),
+        "build": build_info,
     }
 
 
@@ -5094,10 +5120,26 @@ def _add_labels_dicts(mech, result):
         result["labelsDicts"] = found
 
 
+def _introspect_kept(params):
+    """Introspection, answered from the kept answer when the model's content
+    and the request are unchanged: a switch back to a model is instant (#468)."""
+    return _built_model_cache().introspect(params, task_introspect)
+
+
+def _built_model_cache():
+    """The kept-build cache (#468), from the package or, when this file runs
+    as a script, from its sibling module."""
+    try:
+        from app.services import built_model_cache
+    except ModuleNotFoundError:
+        import built_model_cache  # script context: sibling module
+    return built_model_cache
+
+
 def _handle_one_task(payload_str: str) -> str:
     """Parse a JSON task, execute it, return the JSON result string."""
     TASKS = {
-        "introspect": task_introspect,
+        "introspect": _introspect_kept,
         "run": task_run,
         "learn": task_learn,
         "get_input_nodes": task_get_input_nodes,
