@@ -18,8 +18,9 @@ Inputs it reads, all from the repo:
 - the walkthroughs and ``pronunciations.yaml`` in ``frontend/src/walkthroughs/``;
 - recorded narration, if the repo has any (``narration-manifest.json`` and
   ``frontend/public/narration/``, #1407);
-- step screenshots, as the tutorial specs write them:
-  ``docs/tutorials/assets/tour/<id>-step-N.png`` (``step-N.png`` for the
+- step screenshots, as the tutorial specs write them, from the latest local
+  run (``frontend/test-results/docs-shots/tutorials/assets/``, #477) or else
+  the committed ``docs/tutorials/assets/tour/<id>-step-N.png`` (``step-N.png`` for the
   demo) from ``tour-demo.tutorial.spec.ts``, and
   ``docs/tutorials/assets/orientation/<id>-step-N.png`` from
   ``orientation.tutorial.spec.ts`` (not committed; run that spec first to
@@ -55,7 +56,16 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 WALKTHROUGHS = Path("frontend/src/walkthroughs")
 NARRATION = Path("frontend/public/narration")
-SHOT_DIRS = (Path("docs/tutorials/assets/tour"), Path("docs/tutorials/assets/orientation"))
+# A plain test run writes its pictures under frontend/test-results/docs-shots/
+# (#477); a PNV_DOCS_SHOTS=1 run writes them into docs/. The latest local run
+# comes first, then the committed pictures.
+_LOCAL_SHOTS = Path("frontend/test-results/docs-shots/tutorials/assets")
+SHOT_DIRS = (
+    _LOCAL_SHOTS / "tour",
+    _LOCAL_SHOTS / "orientation",
+    Path("docs/tutorials/assets/tour"),
+    Path("docs/tutorials/assets/orientation"),
+)
 
 # A reader takes about 2.5 words a second. A narrator speaks faster (3.5–4.5);
 # a recording faster than MAX_SPOKEN_RATE has lost words.
