@@ -425,6 +425,13 @@ export function shownInstruction(instruct: string): string | RegExp {
   return new RegExp(`^${parts.map(literal).join("\\S+")}$`);
 }
 
+/** shownInstruction as a pattern without anchors, to put inside a larger one. */
+export function shownInstructionPattern(instruct: string): string {
+  const shown = shownInstruction(instruct);
+  if (shown instanceof RegExp) return shown.source.replace(/^\^/, "").replace(/\$$/, "");
+  return shown.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /**
  * Click a canvas node by name, or a projection's arrow when no node has that
  * name (#45): a lesson about a weight matrix selects the projection. Returns
@@ -480,12 +487,14 @@ export async function runWalkthrough(
     // "✓ Done." shows for a beat (1.2 s), then the next step takes over. An
     // action that waits on something slow to draw (150 trials of results on
     // CI) can come back after that beat, so the next step's instruction is
-    // proof of completion too.
+    // proof of completion too. It is matched as the bar shows it, with any
+    // {key:…} read as a key (#463: a next step naming a shortcut failed
+    // whenever the action outlasted the beat, as an Inspector edit's round
+    // trip does on CI).
     const next = walkthrough.steps[index + 1];
-    const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (next) {
       await expect(instruction, `step "${step.id}" should complete after its action`).toHaveText(
-        new RegExp(`^(✓ Done\\.|${escape(next.instruct)})$`),
+        new RegExp(`^(✓ Done\\.|${shownInstructionPattern(next.instruct)})$`),
         { timeout: 10_000 },
       );
     } else {

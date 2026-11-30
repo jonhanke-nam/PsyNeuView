@@ -2,9 +2,10 @@
  * Rows and sections that fold (#418): the one arrow, turned.
  *
  *  - DisclosureArrow is the mark: the panel-edge chevron (PanelHandle's
- *    Chevron) in a 16×16 box, pointing right (▸) when closed and turned 90°
- *    to point down (▾) when open. It goes first in the row, inside the
- *    control that toggles, and that control carries `aria-expanded`.
+ *    Chevron) in a 16×16 box, pointing right (▸) when closed and down (▾)
+ *    when open. `open` picks the chevron's direction, and index.css turns
+ *    it (#463). It goes first in the row, inside the control that toggles,
+ *    and that control carries `aria-expanded`.
  *  - DisclosureDetails is a native <details>/<summary> with that arrow in
  *    place of the browser's own marker, and `aria-expanded` on the summary so
  *    every fold in the app reads the same way to a test and to a screen
@@ -45,7 +46,7 @@ export function DisclosureArrow({
       data-open={open ? "true" : "false"}
       className={`pnv-disclosure-arrow${small ? " pnv-disclosure-arrow--small" : ""}`}
     >
-      <Chevron direction="right" size={small ? 8 : 10} />
+      <Chevron direction={open ? "down" : "right"} size={small ? 8 : 10} />
     </span>
   );
 }
