@@ -27,6 +27,7 @@ import { currentSpacingFactor } from "@/stores/layoutSpacingStore";
 import { withBusy } from "@/stores/busyStore";
 import type { Edge, Node } from "@xyflow/react";
 import type { Point, ShowGraphCurve } from "@/stores/showGraphCurvesStore";
+import { LEARNED_PROJECTION_NODE } from "@/utils/learnedProjections";
 import { boundaryDir, nodeShapeFor, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
 
 // Never shrink show_graph's picture, and cap the enlargement so one node with
@@ -363,7 +364,8 @@ export function scaleFor(
   const gapY = GAP_Y * spacing;
   const placed: { x: number; y: number; w: number; h: number }[] = [];
   for (const n of nodes) {
-    if (n.type !== "mechanismNode") continue;
+    // A learned projection's diamond (#469) is a box of its row too.
+    if (n.type !== "mechanismNode" && n.type !== LEARNED_PROJECTION_NODE) continue;
     const o = placement.nodes.get(n.id);
     if (!o) continue;
     const { w, h } = nodeSize(n);

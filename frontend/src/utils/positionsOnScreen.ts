@@ -17,6 +17,9 @@ export function positionsOnScreen(nodes: readonly Node[]): Positions {
   const positions: Positions = {};
   for (const node of nodes) {
     if (node.id.startsWith("cluster::")) continue;
+    // #469: a learned projection's diamond (learning shown) sits where its
+    // ends put it; it never goes into a saved layout.
+    if (node.type === "learnedProjectionNode") continue;
     let key = (node.data as { varName?: string } | undefined)?.varName || node.id;
     if (node.type === "cimNode") key = key.replace(/-\d+\s/, " ");
     positions[key] = { x: node.position.x, y: node.position.y };

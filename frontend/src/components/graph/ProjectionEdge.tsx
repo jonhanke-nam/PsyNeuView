@@ -200,7 +200,10 @@ export function ProjectionEdge({
   const lineWidth = useEdgeLineWidth(); // #107: Settings ▸ Appearance ▸ Lines between nodes
   const arrowheadSize = useGraphSettings((s) => s.arrowheadSize);
   const arrowheadPosition = useGraphSettings((s) => s.arrowheadPosition);
-  const isSelected = selected || selectedEdgeId === id; // #952
+  // #469: with learning shown, a projection that learns is drawn in two
+  // halves through its diamond; each half stands for the whole projection.
+  const projectionId = (data as { projectionId?: string } | undefined)?.projectionId ?? id;
+  const isSelected = selected || selectedEdgeId === projectionId; // #952
   // #984: a revealed control must stay revealed while the pointer moves onto
   // it. The handle's 24px target extends past the edge's 20px hit band, so
   // gating purely on `hovered` unmounts the handle from under the cursor as
@@ -609,7 +612,7 @@ export function ProjectionEdge({
     e.stopPropagation();
     // A self-loop isn't bent: a press selects it (#425).
     if (selfLoop) {
-      setSelectedEdgeId(id);
+      setSelectedEdgeId(projectionId);
       return;
     }
     const startX = e.clientX, startY = e.clientY;
@@ -653,7 +656,7 @@ export function ProjectionEdge({
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (idx < 0) setSelectedEdgeId(id); // a click, not a bend
+      if (idx < 0) setSelectedEdgeId(projectionId); // a click, not a bend
       else arrowShaped(reshapeDescription(arrowName)); // #164
     };
     window.addEventListener("pointermove", move);
