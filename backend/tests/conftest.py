@@ -249,11 +249,11 @@ def find_projection(projections: list, base_name: str) -> dict:
 ASSISTANT_ONLY = (
     "test_assistant_",
     "test_run_limits.py",
+    # Runs while assistant-written files are tracked: fresh processes and the
+    # OS sandbox apply only with the assistant on.
+    "test_os_sandbox_routes.py",
 )
-#: Single tests elsewhere that approve a file through the assistant's review route.
-ASSISTANT_ONLY_TESTS = (
-    "test_os_sandbox_routes.py::test_an_approved_helper_still_runs",
-)
+ASSISTANT_ONLY_TESTS: tuple[str, ...] = ()
 
 
 def pytest_collection_modifyitems(config, items):

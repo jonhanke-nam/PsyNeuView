@@ -441,6 +441,13 @@ def worker_must_be_fresh() -> bool:
     code, so this costs nothing over the warm worker (it is faster: a fresh
     child has no cached modules to purge). Decided here, from the state the
     server reads itself."""
+    # Only while the experimental assistant is on (#200): off, runs are as
+    # they were before it, in the warm worker with its built-model cache. A
+    # file it wrote that nobody approved is still refused wherever it would
+    # run (the guards stay on); one that was approved is the user's own.
+    from app.services import experimental
+    if not experimental.live():
+        return False
     return bool(_load()["files"]) or _broken
 
 
