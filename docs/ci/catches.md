@@ -49,8 +49,11 @@ answers already give. On the CI runner the press landed where color_input had
 been before the redraw moved it, so the drag missed the node and all seven
 edges kept their courses (the trace shows no move recorded). Faster backend
 answers shifted when the redraw came. The test first waited for show_graph's
-answer and for the node to stand still; the real cause was the off-screen
-layout above (#501), and once that was fixed the wait was dropped again.
+answer and for the node to stand still, then also fitted the graph before
+dragging: the failure screenshot showed show_graph's places had left
+color_input under the toolbar's layout row, so the press landed on the
+toolbar. Both were the off-screen layout above (#501); once that was fixed in
+the page, the test's waits were dropped again.
 
 ## Faster model loads lost a frame button's step from History (2026-11-30)
 
