@@ -14,6 +14,7 @@ import { useModelStore, selectExecPath } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { applyLayout } from "@/utils/layout";
 import { afterDrag, layoutMoveCount, movedSince } from "@/utils/layoutMoves";
+import { fitShownGraph } from "@/utils/viewFit";
 import {
   clearShowGraphPlacement,
   computeShowGraphPlacement,
@@ -67,8 +68,14 @@ function showGraphRequest(): ShowGraphRequest | null {
  * `fit`: frame the new layout in the view. Picking a layout fits the view for
  * the next moment and a half only (GraphCanvas's settle time), and a slower
  * answer moved the graph after that, leaving most of it off-screen (#501).
+ * `askedAt`: when the layout was asked for. An answer for a graph just shown
+ * (a model opened in Auto) fits the view as it lands, unless the user has
+ * panned or zoomed since (utils/viewFit.ts).
  */
-function relayout(movesBefore: number = layoutMoveCount(), { fit = false } = {}): void {
+function relayout(
+  movesBefore: number = layoutMoveCount(),
+  { fit = false, askedAt }: { fit?: boolean; askedAt?: number } = {},
+): void {
   afterDrag(() => {
     const { placed, other } = movedSince(movesBefore);
     const { direction, layoutStyle } = useGraphSettings.getState();
@@ -81,6 +88,7 @@ function relayout(movesBefore: number = layoutMoveCount(), { fit = false } = {})
         : laid.map((n) => (placed.has(n.id) ? { ...n, position: { ...placed.get(n.id)! } } : n)),
     );
     if (fit) useModelStore.setState((s) => ({ graphFitSeq: s.graphFitSeq + 1 }));
+    else if (askedAt !== undefined) fitShownGraph(askedAt);
   });
 }
 
@@ -138,11 +146,12 @@ export function useShowGraphLayout() {
     if (getShowGraphPlacement()?.signature === placementKey(useModelStore.getState().nodes, req)) return;
     let cancelled = false;
     const movesBefore = layoutMoveCount();
+    const askedAt = Date.now();
     computeShowGraphPlacement(req, useModelStore.getState().nodes)
       .then((placement) => {
         if (cancelled) return;
         reportNote(placement);
-        if (useModelStore.getState().autoLayout) relayout(movesBefore);
+        if (useModelStore.getState().autoLayout) relayout(movesBefore, { askedAt });
       })
       .catch((e: unknown) => {
         if (!cancelled) reportFailure(e);

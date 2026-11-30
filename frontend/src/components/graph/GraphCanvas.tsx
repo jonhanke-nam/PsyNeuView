@@ -80,9 +80,9 @@ import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest
 import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
 import { ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
 import { noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
+import { FIT_SETTLE_MS, noteGraphShown, noteUserViewMove, registerViewFit } from "@/utils/viewFit";
 
 /** How long after a model opens (or the view switches) the graph may still settle and be re-fitted (#346). */
-const FIT_SETTLE_MS = 1500;
 
 /** A Mac, judged as the graph library judges it (by the user agent). */
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -386,7 +386,11 @@ export function GraphCanvas() {
   const fitButtonStyle = useFitButtonStyleStore((s) => s.style);
   useEffect(() => registerCommand("graph.fit", fitGraph), [fitGraph]);
   useEffect(
-    () => registerCommand("graph.actualSize", () => void zoomTo(1)),
+    () =>
+      registerCommand("graph.actualSize", () => {
+        noteUserViewMove();
+        void zoomTo(1);
+      }),
     [zoomTo]
   );
   const nodesRef = useRef(nodes);
@@ -575,9 +579,13 @@ export function GraphCanvas() {
       if (now - last.at > FIT_SETTLE_MS) return;
     } else {
       fittedRef.current = { key: fitKey, at: now };
+      noteGraphShown(fitKey, now);
     }
     setTimeout(fitGraph, 50);
   }, [fitKey, storeNodes, fitGraph]);
+  // #501: a show_graph layout landing after the settle time fits the view
+  // too, unless the user has moved it since (utils/viewFit.ts).
+  useEffect(() => registerViewFit(() => setTimeout(fitGraph, 50)), [fitGraph]);
 
   // When user draws a connection between nodes → create a projection
   // #253: a connection dragged from a node's connector to anywhere on
@@ -1423,6 +1431,10 @@ export function GraphCanvas() {
               multiSelectionKeyCode={MULTI_SELECT_KEYS}
               onEdgeClick={(e, ed) => (isMacSecondaryClick(e) ? onEdgeContextMenu(e, ed) : onEdgeClick(e, ed))}
               onNodeDragStart={onNodeDragStart}
+              // A pan or zoom by the user (an event: not one the app made).
+              onMoveStart={(e) => {
+                if (e) noteUserViewMove();
+              }}
               onNodeDrag={onNodeDrag}
               onNodeDragStop={onNodeDragStop}
               onPaneClick={(e) => (isMacSecondaryClick(e) ? onPaneContextMenu(e) : onPaneClick(e))}
@@ -1452,7 +1464,7 @@ export function GraphCanvas() {
               {/* #52: our own Fit, framing edges too. The built-in one queues a
                   node-only fit that would land after ours, so it is hidden;
                   CSS keeps this button in its place above the lock. */}
-              <Controls showFitView={false}>
+              <Controls showFitView={false} onZoomIn={noteUserViewMove} onZoomOut={noteUserViewMove}>
                 {/* #289: the corner-brackets icon by default (it needs no
                     translation), or the word "Fit" (Settings ▸ Appearance ▸
                     Canvas controls). The same 26px square as the buttons
