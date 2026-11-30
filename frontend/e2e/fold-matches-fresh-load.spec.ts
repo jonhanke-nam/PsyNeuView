@@ -180,13 +180,11 @@ test.describe("folding draws the same from kept answers as from fresh builds (#4
     });
   });
 
-  // Not run yet: on the PsyNeuLink CI installs (Princeton devel 0.19), a
-  // fresh load draws the moved node (PREDICTION) about 25 px from where its
-  // layout file says, and the kept answer draws it where the file says, so
-  // the two passes differ. With every cache off the page draws it in the
-  // wrong place too: an older fault in applying a Custom layout, which the
-  // kept answers happen not to hit. To turn back on once that is fixed.
-  test.fixme("in the nested view, a Custom layout with a node moved: each graph as a fresh build draws it", async ({ page }) => {
+  // Parked until #503: a fresh load drew the moved node (PREDICTION) about
+  // 25 px from its saved place, because the drop had left it on another
+  // node and opening nudged it clear. #504 moves a dropped node clear as it
+  // lands and saves it there, so both passes draw it where the file says.
+  test("in the nested view, a Custom layout with a node moved: each graph as a fresh build draws it", async ({ page }) => {
     const nestedWithEmOpen = async (page: Page) => {
       await choose(page, layoutMenu(page), "layered");
       await choose(page, viewMenu(page), await optionValue(page, "nested"));
