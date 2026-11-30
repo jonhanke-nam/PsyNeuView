@@ -2522,8 +2522,10 @@ function TrialOutputs({
     for (const s of submitted || []) consider(s.name, s.trials[0], nodeMeta.get(s.name)?.inputPorts?.[0]?.shape);
     for (const [name, log] of logEntries) {
       const meta = nodeMeta.get(name);
-      if (expandMultiPort(log.values[0], meta?.outputPorts, name, modelLabels)) continue;
-      consider(name, log.values[0], meta?.outputPorts?.[0]?.shape);
+      // The first trial with a value: a trial can have none (#514).
+      const first = (log.values ?? []).find((v) => v !== null && v !== undefined);
+      if (expandMultiPort(first, meta?.outputPorts, name, modelLabels)) continue;
+      consider(name, first, meta?.outputPorts?.[0]?.shape);
     }
     return out;
   }, [submitted, logEntries, nodeMeta, modelLabels]);
