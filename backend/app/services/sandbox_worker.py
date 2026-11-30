@@ -1305,6 +1305,12 @@ def _outermost_composition(compositions):
             if node.get("kind") == "composition":
                 n = node.get("varName") or node.get("name")
                 nested.update({n, clean(n)})
+        # The flattened view inlines nested compositions out of `nodes` and
+        # names them here (#48), as the page reads them. Without this the
+        # flattened view took a nested composition for the outermost one, and
+        # asked show_graph about it (#482).
+        for n in c.get("childCompositions") or []:
+            nested.update({n, clean(n)})
     names = [c["varName"] for c in compositions if c.get("varName")]
     return next((n for n in names if n not in nested and clean(n) not in nested),
                 names[0] if names else None)
