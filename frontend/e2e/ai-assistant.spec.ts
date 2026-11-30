@@ -10,6 +10,7 @@
  * `$SHOTS_DIR` when it is set.
  */
 import { mutatingTest as test, expect } from "./test-base";
+import { stubAssistantFeatureOn } from "./assistant-feature";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -45,6 +46,8 @@ interface Stub {
 }
 
 async function stubAssistant(page: Page, initial: Partial<typeof DEFAULTS> = {}): Promise<Stub> {
+  // The experimental feature on (#200), as the stubbed assistant needs.
+  await stubAssistantFeatureOn(page);
   const stub: Stub = {
     settings: { ...DEFAULTS, ...initial },
     events: [],
@@ -140,7 +143,7 @@ async function sendMessage(page: Page, text: string) {
   await expect(page.getByTestId("assistant-turn-state")).toHaveText("Working…");
 }
 
-test.describe("AI assistant (#179)", { tag: "@ci" }, () => {
+test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
   test("is hidden entirely when the deployment has no assistant", async ({ page }) => {
     await page.route("**/api/assistant/settings", (route) => route.fulfill({ status: 403, json: { detail: "unavailable_in_deployment" } }));
     await page.goto("/");

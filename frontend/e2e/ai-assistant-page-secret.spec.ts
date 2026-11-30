@@ -5,6 +5,7 @@
  * tab without it is told, in Settings, how to get it; the one-time link the
  * server prints puts it into the tab and leaves the address bar clean.
  */
+import { NEEDS_ASSISTANT_ON, realAssistantIsOn } from "./assistant-feature";
 import { readOnlyTest as test, expect } from "./test-base";
 
 const KEY = "psyneuview.pageSecret";
@@ -15,7 +16,11 @@ async function openAssistantSettings(page: import("@playwright/test").Page) {
   await page.getByTestId("settings-section-assistant").click();
 }
 
-test.describe("AI assistant page secret (#381)", { tag: "@ci" }, () => {
+test.describe("AI assistant page secret (#381)", { tag: ["@ci", "@assistant"] }, () => {
+  test.beforeAll(async ({ request }) => {
+    test.skip(!(await realAssistantIsOn(request)), NEEDS_ASSISTANT_ON);
+  });
+
   test("a tab without the secret says how to get it", async ({ page }) => {
     // After the harness's own seeding: this tab has no secret.
     await page.addInitScript((key) => sessionStorage.removeItem(key), KEY);

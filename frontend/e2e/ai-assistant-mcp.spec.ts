@@ -6,6 +6,7 @@
  * Claude Code and shows the proposals that arrive. Screenshots land in
  * `$SHOTS_DIR` when it is set.
  */
+import { stubAssistantFeatureOn } from "./assistant-feature";
 import { readOnlyTest as test, expect } from "./test-base";
 import path from "path";
 
@@ -42,6 +43,8 @@ const DEFAULTS = {
 };
 
 async function stub(page: Page, initial: Partial<typeof DEFAULTS>, opts: { connected?: boolean; events?: unknown[] } = {}) {
+  // The experimental feature on (#200), as the stubbed assistant needs.
+  await stubAssistantFeatureOn(page);
   const state = { settings: { ...DEFAULTS, ...initial }, contexts: [] as unknown[] };
   await page.route("**/api/assistant/settings", async (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: state.settings });
@@ -78,7 +81,7 @@ async function shot(page: Page, name: string) {
   if (dir) await page.screenshot({ path: path.join(dir, `${name}.png`) });
 }
 
-test.describe("AI assistant: Claude over MCP (#201)", { tag: "@ci" }, () => {
+test.describe("AI assistant: Claude over MCP (#201)", { tag: ["@ci", "@assistant"] }, () => {
   test("choosing it shows the setup to copy and the connection status", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const state = await stub(page, {});

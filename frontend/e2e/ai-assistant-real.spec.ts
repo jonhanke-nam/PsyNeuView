@@ -14,6 +14,7 @@
  * the test checks the real preferences and review state were not touched.
  * Screenshots land in `$SHOTS_DIR` when it is set.
  */
+import { NEEDS_ASSISTANT_ON, realAssistantIsOn } from "./assistant-feature";
 import { mutatingTest as test, expect } from "./test-base";
 import http from "http";
 import { existsSync, mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "fs";
@@ -209,7 +210,11 @@ test.describe.configure({ mode: "serial" });
 // A tall page, so the conversation and its cards are in view in the screenshots.
 test.use({ viewport: { width: 1280, height: 1400 } });
 
-test.describe("AI assistant, for real (#179)", { tag: "@ci" }, () => {
+test.describe("AI assistant, for real (#179)", { tag: ["@ci", "@assistant"] }, () => {
+  test.beforeAll(async ({ request }) => {
+    test.skip(!(await realAssistantIsOn(request)), NEEDS_ASSISTANT_ON);
+  });
+
   test.beforeAll(async () => {
     realBefore = { prefs: mtimeOrNull(REAL_PREFS), review: mtimeOrNull(REAL_REVIEW) };
     folder = realpathSync(mkdtempSync(path.join(tmpdir(), "assistant179-real-")));
@@ -228,6 +233,7 @@ test.describe("AI assistant, for real (#179)", { tag: "@ci" }, () => {
   });
 
   test.afterAll(async () => {
+    if (!agent) return; // skipped: the assistant is off in this run (#200)
     await agent.close();
     // Nothing of the user's was touched.
     expect(mtimeOrNull(REAL_PREFS)).toBe(realBefore.prefs);
