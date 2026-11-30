@@ -94,13 +94,14 @@ silently drift from the app. See [tutorials/README.md](tutorials/README.md).
 ### Nothing hidden on the graph (a ratchet) {#nothing-hidden}
 
 Design principle 3 says nothing on the graph is hidden or confusing (#389).
-`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens five
+`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens six
 models, each on a freshly loaded page:
 
 - the basic Stroop reference;
 - EGO, in its nested, flattened and PyTorch views;
 - MontagueDayanSejnowski96;
 - Botvinick, for its pairs of opposite arrows;
+- Kalanthroff, whose Layered view stacks nodes closer than a line's clearance (#513);
 - `demos/nested_compositions.py`.
 
 Each view is measured in every layout it offers: Custom (where it has saved

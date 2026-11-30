@@ -43,12 +43,15 @@ const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright t
 
 // The show_graph agreement batch's representative models (the basic Stroop,
 // EGO in its nested, flattened and PyTorch views, a learning model, a
-// composition inside another), plus Botvinick for its pairs of opposite arrows.
+// composition inside another), plus Botvinick for its pairs of opposite arrows
+// and Kalanthroff, whose Layered view stacks nodes closer than a line's
+// clearance (#513).
 const MODELS = [
   "reference_models/stroop_reference_basic.py",
   "reference_models/Giallanza2024_ego_study2.py",
   "reference_models/MontagueDayanSejnowski96.py",
   "reference_models/Botvinick_conflict_monitoring_model.py",
+  "reference_models/Kalanthroff_PCTC_2018.py",
   "demos/nested_compositions.py",
 ];
 
