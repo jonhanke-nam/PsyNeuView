@@ -27,6 +27,7 @@ off; the time reported is the last change before that quiet spell.
 | Open: settled | the same click | the graph settled (layout finished, Like show_graph's own request answered) |
 | Switch: settled | the same click, with another model showing | its graph settled |
 | Run: to results | Run Model, with the model's default inputs | the first trial's card on screen |
+| Run again: to results | Run Model a second time (#468; not in the table below until the baseline is next taken in full) | the frame painted after the page has the reply |
 | Run: per trial | — | the backend's median time per trial (PsyNeuLink's per-trial hooks; EGO's build has none, so its run time over its trials) |
 | Step: frame | each Next step through the trace (15 steps) | the frame painted after it |
 | Drag: frame (p95) | — | the gap between frames while the largest node is dragged (median, and the slowest 5 %) |
@@ -66,6 +67,9 @@ are shared; expect two to four times these.
 
 The first of the five runs comes straight after the test harness restarts the
 backend's model worker, so it is often slower; the median sets it aside.
+Since #468 the worker keeps what it builds, so the measurement now restarts
+the worker before every sample: each sample's open and first run build the
+model, as the first time in a session does.
 
 ## Running it
 
@@ -100,25 +104,123 @@ noise does not. The spec prints every measurement (`[perf-smoke]` in the CI
 log, and as an annotation on the test), so once a few CI runs have reported,
 the budgets can be tightened to about twice CI's own median.
 
+## Reusing what the worker built (#468)
+
+The sandbox worker keeps what it builds, and uses it again only when that
+gives exactly what a fresh build would.
+
+- **A run** reuses the model built for the previous run of the same content.
+  The worker keeps up to three built models
+  (`PSYNEUVIEW_BUILT_MODEL_CACHE`; 0 turns it off).
+- **Opening a model** (introspection) keeps its answer, so switching back to
+  a model open a moment ago is instant. Up to eight answers are kept
+  (`PSYNEUVIEW_INTROSPECT_CACHE`).
+
+**When a kept build is used.** Only when everything that could change the
+result is the same, compared by content (a hash), not by name or time: the
+model's source, every other file its build read (the user's own modules and
+data files), the PsyNeuLink version, the task (Run or Learn), the execution
+mode, and for an open the view and options asked for. An edit is a miss, and
+the old build for that file is dropped. A PsyNeuLink switch, and any other
+worker restart, empties both caches: they live in the worker process that
+built them, and nothing leaves it. A user module that changed is imported
+again by the rebuild rather than taken from Python's own module cache.
+
+**Each run starts as a fresh build's would.** It gets an execution context
+of its own, copied from the values the model had the moment it was built:
+results, logs, integrator state and learned weights from earlier runs never
+reach it. Values a run wrote outside its own context (EGO's learning writes
+into the defaults) are put back first. PsyNeuLink seeds each random
+component from a global counter as it is built; a fresh build made now would
+draw the next seeds, so the kept build is reseeded with exactly those, and
+the counter and the shared generators are left where a fresh build leaves
+them.
+
+**When a model is rebuilt instead, as before:**
+
+- its build drew from a shared generator it didn't seed (NumPy's, PyTorch's,
+  or Python's own when the model imports `random`): a fresh build would draw
+  other numbers;
+- its build drew random numbers that reach the state its runs start from, so
+  a fresh build with other seeds would start elsewhere. Opening the model
+  built it once already, from another place on the seed counter; comparing
+  the two states settles it at once. Stroop and Stroop with LC draw noise
+  while building but their states match, so they are kept; **Gilzenrat's**
+  don't, so it is always rebuilt.
+
+The run and learn replies carry `build`: how long getting the model took and
+what the cache did (`hit`, `miss`, `rebuilt`, `not-reusable` with a
+`reason`, or `off`).
+
+**The proof** is `backend/tests/test_built_model_identity.py`: for every
+reference model, two runs from a kept build and two from fresh builds, with
+the seed counter in the same place and moved on, compared bit for bit; and
+the same for Learn (a pathway model, a supervised demo and an
+AutodiffComposition), where each Learn must start untrained. The only
+difference allowed is in the debugger's parameter-setting and
+end-of-initialisation snapshots: a Composition's first run makes thousands
+while it finishes setting up its parts, and a kept build has already done
+that. No part of the page reads those snapshots; the Run panel's count of
+dropped parameter-setting snapshots is lower on a kept build's runs, and
+accurate for each. The owner accepted this difference (#468).
+`backend/tests/test_built_model_cache.py` covers hits,
+misses and each kind of change.
+
+<!-- reuse-table:start -->
+**Before and after, in the backend** (`PSYNEUVIEW_BUILT_MODEL_CACHE=0` and
+`PSYNEUVIEW_INTROSPECT_CACHE=0` for "before"). Medians of three samples, each
+a fresh worker process doing what the page asks for: open the model, open
+another, open the model again, then Run three times. Milliseconds, on the
+machine below while other work was running on it (one-minute load average
+14–80 on 14 cores), so treat differences under about 20 % as noise.
+
+| Model | Open | Switch back | Run 1 | Run 2 | Run 2: getting the model |
+|---|---:|---:|---:|---:|---:|
+| Stroop — Basic, before | 563 | 550 | 792 | 1044 | 621 |
+| Stroop — Basic, after | 630 | **1** | 762 | **287** | **25** |
+| Stroop — with LC, before | 853 | 746 | 1665 | 1595 | 606 |
+| Stroop — with LC, after | 880 | **1** | 1833 | **1007** | **39** |
+| EGO, before | 2224 | 2412 | 3377 | 2952 | 2677 |
+| EGO, after | 2464 | **2** | 3228 | **376** | **85** |
+
+What remains of a second run is the trials themselves (Stroop with LC's are
+slow in PsyNeuLink, item 3 below). The first open and the first run still
+build the model; recording what the build did costs 10–60 ms of that.
+
+**Before and after, in the page** (`_measure-perf-baseline.spec.ts`, three
+samples each, every sample from a new worker; `PERF_NO_WRITE`, so the
+baseline table above is unchanged). Milliseconds; one-minute load average
+9–45.
+
+| Model | Open: settled | Switch: settled | Run: to results | Run again: to results | Fold / unfold |
+|---|---:|---:|---:|---:|---:|
+| Stroop — Basic, before | 645 | 799 | 1132 | 1322 | – |
+| Stroop — Basic, after | 673 | **90** | 1225 | **703** | – |
+| Stroop — with LC, before | 965 | 936 | 3111 | 2831 | – |
+| Stroop — with LC, after | 1038 | **81** | 3058 | **2186** | – |
+| EGO, before | 2657 | 2592 | 3932 | 3834 | 3509 / 3270 |
+| EGO, after | 2684 | **105** | 4251 | **655** | **101 / 117** |
+
+Folding EGO's EM reloads the model with another view, which the kept
+introspection answers too (see item 5 below).
+<!-- reuse-table:end -->
+
 ## The slowest areas: open questions
 
-Found while taking this baseline. None is fixed here; each needs its own
-issue and its own before-and-after measurement.
+Found while taking this baseline. Each needs its own issue and its own
+before-and-after measurement; items 1 and 2 have had theirs (#468).
 
 1. **Opening a model is almost all the backend building it.** The backend's
    introspection is 0.6–1.2 s of each open (3 s for EGO), and the browser's
-   share (building the graph and painting it) is under 100 ms. Switching back
-   to a model that was open a moment ago costs the same as opening it fresh.
-   *Suggestion:* keep the last few introspections, keyed by the file's
-   content hash, so a switch back is instant; and look at what in
-   introspection dominates for EGO.
-2. **Every run rebuilds the model first.** For the Stroop-like models the
-   backend's run takes about 1 s for five trials of about 15 ms each: roughly
-   0.9 s is the sandbox worker executing the model's script again before the
-   first trial, about the same as introspection. *Suggestion:* keep the built
-   composition in the warm worker between runs while the source hash is
-   unchanged (reset its state instead of rebuilding), and report build and
-   trial time separately in `timings`.
+   share (building the graph and painting it) is under 100 ms. *Done in
+   #468:* switching back to a model open a moment ago is now instant (see
+   above). Still open: what in introspection dominates for EGO's first open.
+2. **Every run rebuilds the model first.** *Done in #468* for every run
+   after the first (see above), and the run reply now reports the time spent
+   getting the model (`build`) apart from the trials (`trial_seconds`).
+   Still open: the first run after opening a model builds it again, though
+   the open just did; sharing the open's build would take another 0.4–2.5 s
+   off the first run.
 3. **Some models' trials are slow in PsyNeuLink itself:** Stroop with LC
    about 360 ms a trial, Stroop — Basic about 100 ms, EGO about 630 ms
    (EGO's figure includes its rebuild; its build returns no per-trial times).
@@ -127,10 +229,11 @@ issue and its own before-and-after measurement.
 4. **The graph takes 2–5 s to follow an edit.** About 1.5 s of that is the
    live preview deliberately waiting for typing to pause; the rest is the
    preview introspecting the edited model, the same cost as item 1.
-   *Question:* is 1.5 s the right wait? Item 1's cache would also help when an
-   edit is undone or only touches comments.
-5. **Folding EGO's EM takes about 3.5 s each way,** because folding reloads
-   the model from the backend. *Suggestion:* fold and unfold on the client
+   *Question:* is 1.5 s the right wait? #468's cache keeps one answer per
+   file, so it doesn't help here: each edit is new content.
+5. **Folding EGO's EM took about 3.5 s each way,** because folding reloads
+   the model from the backend. Since #468 the reload is answered from the
+   kept introspection (about 0.1 s) once each view has been seen. *Suggestion:* fold and unfold on the client
    from the nested model already loaded, without a round trip.
 6. **What is fast:** stepping a trace (about 12 ms to the next frame), dragging
    a node (frames every 8–10 ms, no dropped frames), and typing (about 14 ms a
