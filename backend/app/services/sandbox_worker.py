@@ -1930,6 +1930,11 @@ def _built_for_execution(task, file_path, comp_name, execution_mode, load):
     before. Returns ``(module, comp, build_info)``; ``comp`` is None when the
     module has no such Composition.
     """
+    # The model's folder first on the path for this task (#494), on a kept
+    # build too, which skips the load that would do it: code the model runs
+    # imports its own folder's helpers, never the last model's. The task's
+    # end takes it off again (``leave_current``).
+    model_folder.switch_to(file_path)
     return _built_model_cache().acquire(
         task, file_path, execution_mode, load,
         lambda module: _resolve_composition(module, comp_name),
