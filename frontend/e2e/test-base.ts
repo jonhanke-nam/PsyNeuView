@@ -281,3 +281,17 @@ export async function clickCanvasNode(page: import("@playwright/test").Page, nam
 }
 
 export { expect };
+
+/**
+ * The answer a composition frame button's rebuild waits on (#467): Collapse,
+ * Expand, Inset, Enter, leaving a composition, and undoing one of them. The
+ * page redraws from the description it kept, after a quick check that the
+ * file is unchanged (`/api/model/redraw-check`), and loads the model only
+ * when it must. Either answer will do; the graph is redrawn just after it.
+ */
+export function frameRebuilt(page: import("@playwright/test").Page, timeout = 60_000) {
+  return page.waitForResponse(
+    (r) => r.url().includes("/api/model/redraw-check") || r.url().includes("/api/model/load"),
+    { timeout },
+  );
+}
