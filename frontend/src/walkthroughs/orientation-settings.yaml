@@ -35,7 +35,7 @@ steps:
     instruct: >-
       Settings opens on About, which lists the versions in use. Click General:
       the PsyNeuLink version and its updates (part 5), autosave, and where a
-      new model's layout and label files go.
+      new model's layout and element-names files go.
     say: >-
       About lists versions. General holds the PsyNeuLink version and the
       few everyday choices.
