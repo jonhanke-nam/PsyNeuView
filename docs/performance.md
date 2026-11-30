@@ -162,7 +162,8 @@ end-of-initialisation snapshots: a Composition's first run makes thousands
 while it finishes setting up its parts, and a kept build has already done
 that. No part of the page reads those snapshots; the Run panel's count of
 dropped parameter-setting snapshots is lower on a kept build's runs, and
-accurate for each. `backend/tests/test_built_model_cache.py` covers hits,
+accurate for each. The owner accepted this difference (#468).
+`backend/tests/test_built_model_cache.py` covers hits,
 misses and each kind of change.
 
 <!-- reuse-table:start -->
