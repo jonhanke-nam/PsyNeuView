@@ -52,12 +52,13 @@ from app.services.labels import load_labels, save_labels, labels_path
 from app.services.sidecar_index import (
     INDEX_SUFFIX,
     LAYOUT_SUFFIX,
-    SETTINGS_SUFFIX,
+    SETTINGS_SUFFIXES,
     VariantError,
     create_variant,
     delete_variant,
     duplicate_variant,
     list_sidecars,
+    other_settings_name,
     rename_variant,
     reorder,
     set_active,
@@ -789,7 +790,8 @@ class LoadModelResponse(BaseModel):
     model: dict
     source: str
     layout: dict | None = None
-    # Optional sidecar `<model>.labels.yaml` for semantic element-name
+    # Optional element-names file `<model>.elements.yaml` (or the older
+    # `<model>.labels.yaml`, still read, #459) for semantic element-name
     # overlays (#361 Layer 3). None when no sidecar exists.
     labels: dict | None = None
     # #408: list of sidecar files that exist next to the .py. Each entry
@@ -916,7 +918,7 @@ class UpdateParamRequest(ModelViewRequest):
 
 
 class SaveLabelsRequest(BaseModel):
-    """Write the sidecar `<model>.labels.yaml` for a model (#404).
+    """Write the element-names file `<model>.elements.yaml` for a model (#404, #459).
 
     The labels dict is taken at face value — the caller owns the full
     structure (no merging here). Pass an empty dict to delete the sidecar.
@@ -1480,7 +1482,8 @@ async def sidecars_resolve(request: SidecarListRequest):
 async def save_labels_endpoint(request: SaveLabelsRequest):
     """Persist the labels sidecar for a model (#404).
 
-    Writes the supplied dict verbatim to ``<model>.labels.yaml``. Empty
+    Writes the supplied dict verbatim to the element-names file
+    (``<model>.elements.yaml``, or an existing ``<model>.labels.yaml``). Empty
     dict deletes the file. Returns the labels that are now on disk so the
     client can update its store without a second round-trip.
     """
@@ -3129,6 +3132,15 @@ class LoadReferenceRequest(ModelViewRequest):
     tutorial: Optional[str] = None
 
 
+def _has_other_named_settings(dest: Path) -> bool:
+    """Whether a working copy already has this element-names file under the
+    other name (#459): a ``.labels.yaml`` made before the rename stands in for
+    the shipped ``.elements.yaml``, so seeding the new one would hide the
+    user's file behind the curated one."""
+    other = other_settings_name(dest.name)
+    return other is not None and dest.with_name(other).exists()
+
+
 @router.post("/reference-models/load", response_model=LoadModelResponse)
 def load_reference_model(request: LoadReferenceRequest):
     """Load a bundled reference model into a fresh working copy."""
@@ -3183,12 +3195,12 @@ def load_reference_model(request: LoadReferenceRequest):
     # It fixes the quieter half too: a working copy created before a curated
     # layout existed never received it, because the copy was tied to the load
     # rather than to the file being missing.
-    _bundle_suffixes = (LAYOUT_SUFFIX, SETTINGS_SUFFIX, INDEX_SUFFIX)
+    _bundle_suffixes = (LAYOUT_SUFFIX, *SETTINGS_SUFFIXES, INDEX_SUFFIX)
     for sidecar in REFERENCE_DIR.glob(f"{request.name}.*"):
         if not sidecar.name.endswith(_bundle_suffixes):
             continue
         dest = working.with_name(sidecar.name)
-        if dest.exists():
+        if dest.exists() or _has_other_named_settings(dest):
             continue
         shutil.copy2(sidecar, dest)
 

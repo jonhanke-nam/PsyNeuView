@@ -33,14 +33,15 @@ test("placement toggle migrates sidecars on disk (#933)", { tag: "@ci" }, async 
   const dir = mkdtempSync(path.join(tmpdir(), "placement933-"));
   const stem = "stroop_reference_basic";
   const model = path.join(dir, `${stem}.py`);
-  for (const f of [`${stem}.py`, `${stem}.pnlview.json`, `${stem}.labels.yaml`]) {
+  for (const f of [`${stem}.py`, `${stem}.pnlview.json`, `${stem}.elements.yaml`]) {
     copyFileSync(path.join(REF, f), path.join(dir, f));
   }
 
   const lateral = (f: string) => path.join(dir, f);
   const dotted = (f: string) => path.join(dir, ".psyneuview", f);
   const layout = `${stem}.pnlview.json`;
-  const labels = `${stem}.labels.yaml`;
+  // The element-names file under its name since #459 (the bundled copy).
+  const labels = `${stem}.elements.yaml`;
 
   // Precondition: the copies start beside the .py, which is what makes the
   // migration observable at all.

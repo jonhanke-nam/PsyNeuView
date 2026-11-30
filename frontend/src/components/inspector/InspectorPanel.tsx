@@ -695,7 +695,7 @@ export function InspectorPanel() {
   );
 
   // #404: persist a port display-name override into the sidecar
-  // `<model>.labels.yaml`. Sidecar-only — never touches model.py. Empty
+  // `<model>.elements.yaml` (or an older `.labels.yaml`). Sidecar-only — never touches model.py. Empty
   // `newLabel` clears the override (removes the field, and the row from
   // the YAML if nothing else remains).
   const setModelLabels = useModelStore((s) => s.setModelLabels);
@@ -748,7 +748,7 @@ export function InspectorPanel() {
         }
         const data = await resp.json();
         setModelLabels(data.labels ?? null);
-        // #409: if the user is viewing labels.yaml in the code editor,
+        // #409: if the user is viewing the element-names file in the code editor,
         // scroll + flash the line that was just edited. The editor
         // refetches the file when modelLabels changes, so the intent
         // resolves AFTER the new content lands. ts forces useEffect
@@ -2441,7 +2441,7 @@ function PortRow({
       </div>
     )}
     {/* #404: optional display-name input (called "label:" before #459). Sidecar-only — saves to
-        `<model>.labels.yaml`, never touches model.py. Empty clears the
+        `<model>.elements.yaml` (or an older `.labels.yaml`), never touches model.py. Empty clears the
         override. Hidden for parameter ports (no save-back wired). */}
     {onSetDisplayName && (
       <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 1, marginLeft: 8 }}>

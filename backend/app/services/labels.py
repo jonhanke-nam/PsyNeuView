@@ -1,14 +1,21 @@
-"""Read sidecar .labels.yaml files for semantic-label overlays (#361).
+"""Read and write a model's element-names file (#361, #459).
 
-Sidecar format:
+The file is ``<model>.elements.yaml``; before #459 it was
+``<model>.labels.yaml``, and that name is still read, for good. PsyNeuLink's
+labels (``input_labels_dict`` / ``output_labels_dict``) name whole port
+values and own the word "labels"; this file names the *elements* of a value.
 
-    # model.labels.yaml — semantic labels for vector dimensions.
+Format:
+
+    # model.elements.yaml — names for the elements of vectors.
     #
     # Top-level keys are node names. Each node optionally has:
     #   - a bare `element_names: [...]` shorthand (applies to the default
     #     input AND output port — common case for shape-preserving
     #     mechanisms like TransferMechanism)
-    #   - explicit `input_ports` / `output_ports` mappings for finer control.
+    #   - explicit `input_ports` / `output_ports` mappings for finer control
+    #   - `value_element_names: [...]` naming the node value's rows (#564;
+    #     the old key `value_labels` is still read).
 
     word_hidden:
       element_names: [red_word, green_word]
@@ -18,10 +25,10 @@ Sidecar format:
         OutputPort-0:
           element_names: [response_red, response_green]
 
-This module is Layer 3 of the three-layer label plan (#356). It does not
-affect PsyNeuLink execution; PsyNeuView reads it only at render time, and
-the resolver in the frontend merges these labels over any model-intrinsic
-labels (Layer 1 — future PsyNeuLink API) when both are present.
+This module is Layer 3 of the three-layer element-name plan (#356). It does
+not affect PsyNeuLink execution; PsyNeuView reads it only at render time, and
+the resolver in the frontend merges these names over any model-intrinsic
+ones (Layer 1 — future PsyNeuLink API) when both are present.
 """
 
 from __future__ import annotations
@@ -31,16 +38,17 @@ from typing import Any
 
 import yaml
 
-from app.services.sidecar_index import variant_filename
-from app.services.sidecar_placement import ensure_parent, resolve_path
+from app.services.sidecar_index import settings_path
+from app.services.sidecar_placement import ensure_parent
 
 
 def labels_path(model_path: str, variant: str | None = None) -> Path:
-    """Return the sidecar path for ``model_path``'s labels.
+    """Return the element-names file for ``model_path`` (#459).
 
-    ``foo/bar.py`` → ``foo/bar.labels.yaml``. Matches the layout sidecar
-    convention (``.pnlview.json``); a model may also carry named variants
-    ``foo/bar.<name>.labels.yaml`` (#479); ``None``/``"Default"`` is the
+    ``foo/bar.py`` → ``foo/bar.elements.yaml``, or the old
+    ``foo/bar.labels.yaml`` when only that one exists, so an existing file is
+    read and written where it is. A model may also carry named variants
+    ``foo/bar.<name>.elements.yaml`` (#479); ``None``/``"Default"`` is the
     unsuffixed file.
 
     Resolved through :mod:`sidecar_placement` alongside the layout sidecar:
@@ -48,8 +56,7 @@ def labels_path(model_path: str, variant: str | None = None) -> Path:
     ``.psyneuview/`` dot-folder (#927), and redirected out of tree for a managed
     clone so it can't dirty the clone's git working tree (#349, #478).
     """
-    p = Path(model_path)
-    return resolve_path(model_path, variant_filename(p.stem, ".labels.yaml", variant))
+    return settings_path(model_path, variant)
 
 
 def load_labels(model_path: str, variant: str | None = None) -> dict[str, Any] | None:

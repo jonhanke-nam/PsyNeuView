@@ -23,7 +23,7 @@ test("Move… carries the models and sidecars, and lists them from the new place
   mkdirSync(path.join(src, ".psyneuview"), { recursive: true });
   writeFileSync(path.join(src, "moved_model.py"), MODEL);
   writeFileSync(path.join(src, "moved_model.pnlview.json"), "{}");
-  writeFileSync(path.join(src, ".psyneuview", "moved_model.labels.yaml"), "labels: {}\n");
+  writeFileSync(path.join(src, ".psyneuview", "moved_model.elements.yaml"), "labels: {}\n");
   const dst = path.join(root, "Documents", "PsyNeuView-My-Models");
   const clash = path.join(root, "clash");
   mkdirSync(clash);
@@ -56,7 +56,7 @@ test("Move… carries the models and sidecars, and lists them from the new place
     await expect(page.getByTestId("project-folder-current")).toHaveAttribute("title", dst);
     expect(existsSync(path.join(dst, "moved_model.py"))).toBe(true);
     expect(existsSync(path.join(dst, "moved_model.pnlview.json"))).toBe(true);
-    expect(existsSync(path.join(dst, ".psyneuview", "moved_model.labels.yaml"))).toBe(true);
+    expect(existsSync(path.join(dst, ".psyneuview", "moved_model.elements.yaml"))).toBe(true);
     expect(existsSync(src)).toBe(false);
     const prefs = await (await page.request.get("/api/catalogs")).json();
     expect(prefs.projectFolder.path).toBe(dst);

@@ -57,7 +57,7 @@ export function SidecarPlacementPicker() {
           : "into a hidden .psyneuview/ folder";
       if (
         !window.confirm(
-          `Move this model's sidecar files ${dest}? Its layout and label files will be relocated on disk.`,
+          `Move this model's sidecar files ${dest}? Its layout and element-names files will be relocated on disk.`,
         )
       ) {
         return;

@@ -58,6 +58,7 @@ _LEGACY_STATE_FILENAME = ".psyneuview-state.json"
 _PNV_ARTIFACT_DIRNAME = "artifacts"
 _PNV_ARTIFACT_SUFFIXES = (
     ".pnlview.json",
+    ".elements.yaml",
     ".labels.yaml",
     ".psyneuview.json",
     ".original.py",

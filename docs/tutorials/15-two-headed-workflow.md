@@ -69,8 +69,8 @@ press and no import step.
 Drag the nodes into an arrangement you like. Name a few vector dimensions in the
 inspector.
 
-Look at `model.py` in PyCharm: **unchanged.** Layout and labels went to
-companion files beside it (`model.pnlview.json`, `model.labels.yaml`). This is
+Look at `model.py` in PyCharm: **unchanged.** Layout and element names went to
+companion files beside it (`model.pnlview.json`, `model.elements.yaml`). This is
 the division that makes two editors workable — PsyNeuView's visual work never
 touches the file PyCharm is editing.
 
@@ -101,7 +101,7 @@ Running doesn't change the loop — the code is the same code PyCharm has open.
 my_models/
   model.py               # yours — edited in both places
   model.pnlview.json     # PsyNeuView's — the arrangement from step 4
-  model.labels.yaml      # PsyNeuView's — the names from step 4
+  model.elements.yaml    # PsyNeuView's — the names from step 4
 ```
 
 `git status` shows all three. Commit the companions if you want collaborators to

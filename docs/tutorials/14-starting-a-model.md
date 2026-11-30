@@ -99,7 +99,7 @@ you'll see companion files show up beside your `.py`:
 my_models/
   model.py               # yours — the model
   model.pnlview.json     # PsyNeuView's — node positions
-  model.labels.yaml      # PsyNeuView's — names for vector dimensions
+  model.elements.yaml    # PsyNeuView's — names for vector dimensions
 ```
 
 Your `.py` is the model; the rest is presentation and can be regenerated. Which
