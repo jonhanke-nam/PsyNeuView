@@ -60,7 +60,14 @@ def trial_array(value):
     differ in size those arrays can't form one numpy array: numpy refuses a
     ragged list. Each port's array is converted on its own instead, the list
     of arrays PsyNeuLink takes for a multi-port node (#332).
+
+    A string is one of the port's PsyNeuLink labels (#459): it stands for
+    the port's whole value and is passed through as is, so
+    ``Composition.run`` swaps it for the value itself (``_parse_labels``).
+    ``"red"`` for a one-port node, ``["left", [1]]`` for a node with two.
     """
+    if isinstance(value, str):
+        return value
     try:
         return np.array(value, dtype=float)
     except ValueError:
