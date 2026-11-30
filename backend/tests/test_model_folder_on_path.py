@@ -241,6 +241,9 @@ def test_on_path_keeps_what_was_there_before(tmp_path):
 def test_switch_to_ends_the_previous_models_turn(tmp_path):
     _model(tmp_path / "one", 1.0)
     _model(tmp_path / "two", 2.0)
+    # Another test in this process may have left a worker-style turn open
+    # (it called load_module directly); end it so it isn't counted here.
+    model_folder.leave_current()
     before = list(sys.path)
     try:
         model_folder.switch_to(str(tmp_path / "one" / "model.py"))
@@ -250,7 +253,11 @@ def test_switch_to_ends_the_previous_models_turn(tmp_path):
         assert __import__(HELPER).SLOPE == 2.0
     finally:
         model_folder.leave_current()
-    assert sys.path == before
+    # Nothing that was there is gone, and neither folder is left behind.
+    # (Compared as entries, not as one list: unrelated imports may append.)
+    assert all(entry in sys.path for entry in before)
+    assert str(tmp_path / "one") not in sys.path
+    assert str(tmp_path / "two") not in sys.path
     assert HELPER not in sys.modules
 
 
@@ -303,3 +310,30 @@ def test_the_worker_never_keeps_the_model_module_itself(tmp_path):
     finally:
         model_folder.leave_current()
         sys.modules.pop("user_model", None)
+
+
+def test_installed_packages_under_a_models_folder_are_never_dropped():
+    """A model in backend/ sits above backend/.venv. Packages imported from
+    there during its turn must stay imported: dropping them made onnx's
+    compiled module import twice, and MDF export failed with nanobind's "an
+    object of the same name already exists" (#495's first CI run)."""
+    folder_holding_the_venv = os.path.dirname(os.path.realpath(sys.prefix))
+    model_folder.leave_current()
+    try:
+        model_folder.switch_to(os.path.join(folder_holding_the_venv, "model.py"))
+        import modeci_mdf.interfaces.onnx  # noqa: F401  (onnx, nanobind)
+        dropped = model_folder.leave_current()
+        assert dropped == [], dropped[:5]
+        import modeci_mdf.interfaces.onnx  # noqa: F401,F811  imports again cleanly
+    finally:
+        model_folder.leave_current()
+
+
+def test_the_venv_itself_is_never_taken_off_the_path(tmp_path):
+    site_packages = next(p for p in sys.path if p.endswith("site-packages"))
+    model_folder.leave_current()
+    try:
+        model_folder.switch_to(os.path.join(site_packages, "model.py"))
+    finally:
+        model_folder.leave_current()
+    assert site_packages in sys.path
