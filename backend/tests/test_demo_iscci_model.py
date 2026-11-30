@@ -44,7 +44,7 @@ def _module():
 
 
 def test_demo_is_listed_under_a_readable_label():
-    labels = {d["name"]: d["label"] for d in client.get("/api/demos").json()["demos"]}
+    labels = {d["name"]: d["title"] for d in client.get("/api/demos").json()["demos"]}
     assert labels.get(COMPOSITION) == "ISC-CI Model"
 
 
@@ -95,7 +95,7 @@ def test_untrained_it_knows_nothing(loaded):
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert not data.get("error"), data.get("error")
-    assert data["outputLabels"] == ["context_label", "response"]
+    assert data["outputNames"] == ["context_label", "response"]
     for trial in data["results"]:
         label = [float(v) for v in trial["output"][CONTEXT_LABEL]]
         answer = [float(v) for v in trial["output"][RESPONSE]]

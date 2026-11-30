@@ -41,7 +41,7 @@ test("a source switch in Settings points the Library at the new install", { tag:
   });
   await page.route("**/api/library-models", (r) =>
     r.fulfill({
-      json: { models: [{ name: "GilzenratModel", label: "Gilzenratmodel", path: installed ? NEW : OLD }] },
+      json: { models: [{ name: "GilzenratModel", title: "Gilzenratmodel", path: installed ? NEW : OLD }] },
     }),
   );
   await page.route("**/api/model/load", (r) => {

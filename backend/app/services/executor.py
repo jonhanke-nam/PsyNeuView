@@ -259,7 +259,7 @@ def _run_model_inprocess(
                 except Exception:
                     pass
 
-        from app.services.sandbox_worker import _output_labels
+        from app.services.sandbox_worker import _output_names
 
         return {
             "results": trial_results,
@@ -269,7 +269,7 @@ def _run_model_inprocess(
             ),
             "executionMode": effective_mode,
             "executionModeReason": mode_reason,
-            "outputLabels": _output_labels(comp),
+            "outputNames": _output_names(comp),
             "logs": node_logs,
             "numTrials": len(trial_results),
         }

@@ -4,6 +4,7 @@
  */
 
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
+import { readOutputNames } from "@/utils/outputNames";
 import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import {
@@ -148,8 +149,8 @@ interface TrialResult {
 
 interface RunResults {
   results: TrialResult[];
-  // One label per output vector (output_CIM port), same across trials (#632).
-  outputLabels?: string[];
+  // One name per output vector (output_CIM port), same across trials (#632).
+  outputNames?: string[];
   logs: Record<string, { trials: number[]; values: number[][][] }>;
   numTrials: number;
   // #337: the version of the model this run ran (see runResultsStore).
@@ -508,6 +509,8 @@ export function RunPanel() {
         }
 
         const data = await resp.json();
+        // #459: also reads the pre-rename `outputLabels` key.
+        data.outputNames = readOutputNames(data);
         data.sourceHash = sourceHash;
         data.compositionName = compositionName;
         data.chosenComposition = useModelStore.getState().activeComposition;
@@ -1270,7 +1273,7 @@ export function RunPanel() {
                         {toOutputVectors(r.output).map((row, i) => (
                           <div key={i} style={{ whiteSpace: "nowrap" }}>
                             <span style={{ color: "var(--pnv-text-hint)" }}>
-                              {results.outputLabels?.[i] ?? `output[${i}]`}:
+                              {results.outputNames?.[i] ?? `output[${i}]`}:
                             </span>{" "}
                             {formatTensor(row, 4)}
                           </div>

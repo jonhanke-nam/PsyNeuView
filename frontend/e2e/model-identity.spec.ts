@@ -1,7 +1,7 @@
 /**
  * The toolbar always says which model is open, as the menu names it (#422).
  *
- * Every Reference Model opened from the Open menu shows its exact menu label
+ * Every Reference Model opened from the Open menu shows its exact menu title
  * on the title's first line and its file name on the second, tagged
  * "Reference"; the window title is the label. A PsyNeuLink Library model is
  * tagged "Library" and, being the same model as a Reference Model, carries
@@ -14,7 +14,7 @@ import type { Page } from "@playwright/test";
 import { mutatingTest as test, expect } from "./test-base";
 import { fixturePath } from "./fixtures";
 
-interface Ref { name: string; label: string }
+interface Ref { name: string; title: string }
 
 async function openMenu(page: Page) {
   if (!(await page.getByTestId("open-menu-list").isVisible())) await page.getByTestId("open-menu").click();
@@ -42,30 +42,30 @@ test.describe("which model is open (#422)", { tag: "@ci" }, () => {
     await page.setViewportSize({ width: 1920, height: 900 });
   });
 
-  test("every Reference Model shows its menu label and file", async ({ page }) => {
+  test("every Reference Model shows its menu title and file", async ({ page }) => {
     test.setTimeout(600_000);
     const refs = (await (await page.request.get("/api/reference-models")).json()).models as Ref[];
     expect(refs.length).toBeGreaterThan(0);
     await page.goto("/");
     for (const ref of refs) {
       await openMenu(page);
-      await page.getByTestId("open-menu-list").locator(`[data-catalog-label="${ref.label}"]`).click();
-      await expectTitle(page, ref.label, { file: `${ref.name}.py` }, "Reference");
-      await expect(page).toHaveTitle(`${ref.label} — PsyNeuView`);
+      await page.getByTestId("open-menu-list").locator(`[data-catalog-label="${ref.title}"]`).click();
+      await expectTitle(page, ref.title, { file: `${ref.name}.py` }, "Reference");
+      await expect(page).toHaveTitle(`${ref.title} — PsyNeuView`);
       await expect(page.getByTestId("model-title")).toHaveAttribute("title", new RegExp(`${ref.name}\\.py`));
     }
   });
 
   test("a Library model carries the Reference Model's label, tagged Library", async ({ page }) => {
-    const lib = (await (await page.request.get("/api/library-models")).json()).models as { name: string; label: string; path: string }[];
+    const lib = (await (await page.request.get("/api/library-models")).json()).models as { name: string; title: string; path: string }[];
     const refs = (await (await page.request.get("/api/reference-models")).json()).models as Ref[];
     const same = lib.find((m) => m.name === "Cohen_Huston1994");
     test.skip(!same, "the active PsyNeuLink has no Library");
     const ref = refs.find((r) => r.name === "Cohen_Huston1994")!;
-    expect(same!.label).toBe(ref.label); // one name everywhere
+    expect(same!.title).toBe(ref.title); // one name everywhere
     await page.goto("/");
     await openByPath(page, same!.path);
-    await expectTitle(page, ref.label, { file: path.basename(same!.path) }, "Library");
+    await expectTitle(page, ref.title, { file: path.basename(same!.path) }, "Library");
   });
 
   test("a user's own file is named by its file, with its folder", async ({ page }) => {

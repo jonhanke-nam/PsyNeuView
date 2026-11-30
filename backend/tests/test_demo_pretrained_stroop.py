@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from app.services.executor import run_model
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "pretrained_stroop.py"
 T = [[1, 0]] * 4 + [[0, 1]] * 4
@@ -29,7 +29,7 @@ def _run(ink, word, task):
 
 
 def test_the_menu_calls_it_pretrained_stroop():
-    assert _format_label(DEMO.stem) == "Pretrained Stroop"
+    assert _format_title(DEMO.stem) == "Pretrained Stroop"
 
 
 def test_the_notebooks_input_answers_red_weakly():

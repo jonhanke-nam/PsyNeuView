@@ -22,7 +22,7 @@ import pytest
 
 from app.services.executor import run_model
 from app.services.introspector import load_and_introspect
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "stroop_with_control.py"
 WEIGHT = "matrix=[[0, -2.5], [-2.5, 0]]"
@@ -44,7 +44,7 @@ def _run(path):
 
 
 def test_the_menu_calls_it_stroop_with_control():
-    assert _format_label(DEMO.stem) == "Stroop With Control"
+    assert _format_title(DEMO.stem) == "Stroop With Control"
 
 
 def test_control_sets_the_task_gain_from_the_conflict_monitor():

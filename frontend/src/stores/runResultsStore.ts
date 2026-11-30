@@ -6,9 +6,9 @@ import { create } from "zustand";
 // effect so a stale trajectory doesn't render for the next model (#433).
 export interface RunResults {
   results: { trial: number; output: number[][] }[];
-  // One friendly label per output vector (output_CIM port), same across trials
+  // One friendly name per output vector (output_CIM port), same across trials
   // (#632). Absent on older backends — callers fall back to `output[i]`.
-  outputLabels?: string[];
+  outputNames?: string[];
   logs: Record<string, { trials: number[]; values: number[][][] }>;
   numTrials: number;
   // #337: which version of the model this run ran — a hash of the source text

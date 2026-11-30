@@ -58,7 +58,7 @@ test.describe("Reference model walkthroughs", () => {
   test("coverage: every reference model has a walkthrough (doc + capture)", async ({ request }) => {
     const resp = await request.get("/api/reference-models");
     expect(resp.ok()).toBeTruthy();
-    const backendLabels = ((await resp.json()).models as { label: string }[]).map((m) => m.label);
+    const backendLabels = ((await resp.json()).models as { title: string }[]).map((m) => m.title);
     const specLabels = MODELS.map((m) => m.label);
 
     // A new reference model added without a walkthrough → fail (forces parity).

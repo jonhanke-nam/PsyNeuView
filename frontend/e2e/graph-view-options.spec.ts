@@ -111,7 +111,7 @@ test.describe("Advanced Graph View Options (#123)", { tag: "@ci" }, () => {
       "graph-view-option-roles",
       "graph-view-option-dims",
       "toolbar-show-ports",
-      "graph-view-option-labels",
+      "graph-view-option-line-names",
       "graph-view-option-bundle-edges",
     ]) {
       const box = page.getByTestId(id);
