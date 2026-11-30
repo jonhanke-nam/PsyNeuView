@@ -21,6 +21,24 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A run's log with a trial that had no value crashed the page (2026-11-30)
+
+**Caught by:** `e2e` → `reference-models-runnable.spec.ts`, "loads + runs
+without white-screen: Conflict Monitoring — Stroop (Botvinick et al. 2001)",
+once, in a local run of [#485](https://github.com/jonhanke-nam/PsyNeuView/pull/485)'s
+browser tests; then reproduced on that branch with the CPU slowed 4× ([#514](https://github.com/jonhanke-nam/PsyNeuView/issues/514))
+
+The page fell to "Something went wrong": `Cannot read properties of null
+(reading '0')`. Mapped through the source map, it was the trial-by-trial chart
+(`ResultsChart`, rendered even while its section is folded) reading the first
+trial of a node's log, which was `null`: the run's reply carried
+`"RESPONSE": {"trials": [], "values": [null]}`. The backend took each node's
+log from whichever context came last in PsyNeuLink's log, and a context left
+by opening the model came after the run's. Fixed both ends: the backend
+reports the run's own context, and the chart, a node's trajectory and the
+grid choice treat a trial with no value as having none (never 0, never a
+crash). `run-log-trial-without-value.spec.ts` (@ci) sends the page such a log.
+
 ## Two bundled layouts drew nodes over each other on Linux (2026-11-26)
 
 **Caught by:** `e2e` → `saved-layouts-no-overlap.spec.ts`, "every reference
