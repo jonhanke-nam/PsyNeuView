@@ -5,9 +5,13 @@
  * times over, against the production build:
  *
  *   - open:    Open menu click → first paint of the graph, and → settled;
- *   - switch:  the same, opening it while another model is showing;
+ *   - switch:  the same, opening it again after another model (the worker
+ *              keeps the answer, #468);
  *   - run:     Run Model with the default inputs → the first trial's results
- *              on screen; the backend's time per trial;
+ *              on screen; the backend's time per trial and its time getting
+ *              the model built;
+ *   - again:   Run Model a second time → the reply on screen (the worker
+ *              reuses the model it built, #468);
  *   - step:    each Next step through the trace → the frame painted after it;
  *   - drag:    the gaps between frames while a node is dragged;
  *   - type:    each key press in the code editor → the frame painted after it,
@@ -93,6 +97,12 @@ async function measureOnce(page: Page, label: string): Promise<Sample> {
     if (t.includes("[perf] load")) perfLines.push(t);
   };
   page.on("console", onConsole);
+
+  // Every sample starts from a new model worker, so the first open and the
+  // first run build the model, as they do the first time in a session; the
+  // worker keeps what it built after that (#468).
+  const reset = await page.request.post("/api/test/reset", { timeout: 60_000 });
+  expect(reset.ok()).toBeTruthy();
 
   await page.goto("/");
   await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30_000 });
@@ -180,6 +190,44 @@ async function measureOnce(page: Page, label: string): Promise<Sample> {
     // Builds without PsyNeuLink's per-trial hooks return no per-trial times
     // (EGO's run); the server's run time over the trials stands in.
     s.runPerTrial = trials.length ? median(trials) : s.runServerMs != null && s.runTrials ? s.runServerMs / s.runTrials : null;
+    // #468: the part of the run spent getting the model built.
+    s.runBuildMs = data.build?.seconds != null ? data.build.seconds * 1000 : null;
+  }
+
+  // Run again, the same inputs: the worker reuses the model it built (#468).
+  // The results card is already on screen, so time to the frame after the
+  // page has the reply.
+  await expect(runButton).toBeEnabled({ timeout: 60_000 });
+  await page.evaluate(() => {
+    const w = window as any;
+    if (w.__pnvRunWatch) return;
+    w.__pnvRunWatch = true;
+    const fetch0 = window.fetch.bind(window);
+    window.fetch = async (...args: Parameters<typeof fetch>) => {
+      const r = await fetch0(...args);
+      const url = typeof args[0] === "string" ? args[0] : (args[0] as Request).url ?? String(args[0]);
+      if (url.endsWith("/api/model/run")) r.clone().text().then(() => (w.__pnvRunDone = performance.now()));
+      return r;
+    };
+  });
+  const againResp = page.waitForResponse((r) => r.url().endsWith("/api/model/run"), { timeout: 180_000 });
+  await clickTimed(runButton);
+  const again = await againResp;
+  s.runAgainToResults = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const w = window as any;
+        const wait = () =>
+          (w.__pnvRunDone ?? 0) > w.__pnvT0
+            ? requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - w.__pnvT0)))
+            : requestAnimationFrame(wait);
+        wait();
+      }),
+  );
+  if (again.ok()) {
+    const data = await again.json();
+    s.runAgainBuildMs = data.build?.seconds != null ? data.build.seconds * 1000 : null;
+    s.runAgainReused = data.build?.cache === "hit" ? 1 : 0;
   }
 
   // Step through the trace.
@@ -284,6 +332,7 @@ function tableMarkdown(models: Record<string, { medians: Sample }>) {
     ["openSettled", "Open: settled"],
     ["switchSettled", "Switch: settled"],
     ["runToResults", "Run: to results"],
+    ["runAgainToResults", "Run again: to results"],
     ["runPerTrial", "Run: per trial"],
     ["stepFrame", "Step: frame"],
     ["dragFrame", "Drag: frame (p95)"],
