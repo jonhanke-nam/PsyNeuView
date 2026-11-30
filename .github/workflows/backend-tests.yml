@@ -286,6 +286,11 @@ jobs:
           uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
           uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
 
+      # The show_graph tests skip without it; these don't need it, but every
+      # job that runs tests installs it (tests/test_ci_installs_graphviz.py).
+      - name: Install Graphviz
+        run: brew install graphviz
+
       - name: PyTorch runs with the assistant off
         working-directory: backend
         env:

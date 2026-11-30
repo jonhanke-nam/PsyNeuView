@@ -17,7 +17,7 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 
 # A step that runs one of these runs tests that may need Graphviz.
 RUNS_TESTS = re.compile(r"^[^#\n]*(-m pytest\b|playwright test\b|npm run test:e2e)", re.M)
-INSTALLS_GRAPHVIZ = re.compile(r"apt-get install\b[^\n]*\bgraphviz\b")
+INSTALLS_GRAPHVIZ = re.compile(r"(apt-get|brew) install\b[^\n]*\bgraphviz\b")  # brew on the macOS job (#458)
 
 
 def _test_jobs():
