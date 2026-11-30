@@ -16,6 +16,7 @@ from pathlib import Path
 from app.services import model_folder
 from app.services.fresh_source import module_spec
 
+from app.services.open_limits import OpenStopped
 from app.services.sandbox import run_in_sandbox
 from app.services.show_graph_guard import suppress_show_graph
 from app.services.execution_modes import composition_execution_modes
@@ -62,6 +63,10 @@ def load_and_introspect(
         # message, diagnostics, and any partial data are all useful to the
         # frontend. Only raise if the result has no compositions key at all
         # (indicating a catastrophic sandbox failure).
+        if result.get("open_stopped"):
+            # The time limit or the person's Cancel stopped the build (#509):
+            # the app answers with the reason, never a server error.
+            raise OpenStopped(result["open_stopped"], result["error"])
         if "compositions" not in result and "error" in result:
             raise RuntimeError(result["error"])
         return result

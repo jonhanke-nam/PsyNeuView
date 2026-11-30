@@ -21,7 +21,7 @@ class _FakeWorker:
         self.holds: dict[str, threading.Event] = {}
         self._lock = threading.Lock()
 
-    def send_task(self, task, params, timeout):
+    def send_task(self, task, params, timeout, **_):
         with self._lock:
             who = params["who"]
             self.order.append(who)
@@ -86,9 +86,9 @@ def test_without_giving_way_tasks_are_counted_as_the_users(monkeypatch):
     seen = []
     original = worker.send_task
 
-    def send_task(task, params, timeout):
+    def send_task(task, params, timeout, **extra):
         seen.append(sandbox._user_tasks)
-        return original(task, params, timeout)
+        return original(task, params, timeout, **extra)
 
     worker.send_task = send_task
     sandbox.run_in_sandbox("introspect", {"who": "user"}, timeout=5)
