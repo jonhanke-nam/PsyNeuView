@@ -484,3 +484,142 @@ def test_an_event_seen_mid_write_does_not_turn_our_save_into_an_outside_edit(wat
 
     assert not _wait_for(lambda: fired), "our own save must not report as external"
 
+
+
+# --- A save that stalls halfway (#490) -------------------------------------
+#
+# Under load, a save that truncates first can stay empty for longer than the
+# debounce. The watcher used to judge whatever it read when the debounce
+# ended, so it saw the empty file, matched nothing it knew, and reported our
+# own save as an outside edit. It now reads twice and judges only content
+# that held still, and gives an emptied file longer still.
+
+
+def test_a_save_that_stalls_past_the_debounce_is_not_an_outside_edit(watcher, model_file):
+    fired = []
+    watcher.watch(str(model_file), lambda p: fired.append(p))
+
+    ours = MODEL_SRC + "\nb = pnl.TransferMechanism(name='b')\n"
+    watcher.note_internal_write(str(model_file), ours)
+
+    model_file.write_text("")          # the save has emptied the file...
+    watcher._on_file_changed()         # ...its event arrives...
+    time.sleep(DEBOUNCE_MS / 1000 * 1.6)  # ...the debounce ends while it is still empty...
+    model_file.write_text(ours)        # ...and only then does the content land,
+                                       # with its own event lost or coalesced.
+
+    assert not _wait_for(lambda: fired), "a stalled save of ours is not external"
+
+
+def test_a_partial_write_that_stalls_is_judged_on_the_finished_content(watcher, model_file):
+    """Half a file is not the edit; the finished file is, and it is reported once."""
+    fired = []
+    watcher.watch(str(model_file), lambda p: fired.append(p))
+
+    theirs = MODEL_SRC + "\nb = pnl.TransferMechanism(name='b')\n"
+    model_file.write_text(theirs[:20])
+    watcher._on_file_changed()
+    time.sleep(DEBOUNCE_MS / 1000 * 1.6)
+    model_file.write_text(theirs)
+
+    assert _wait_for(lambda: fired), "the finished outside edit is reported"
+    assert not _wait_for(lambda: len(fired) > 1, timeout=0.5), "and reported once"
+
+
+def test_emptying_the_file_on_purpose_is_still_reported(watcher, model_file):
+    """The extra patience for an empty file is a wait, not a filter."""
+    fired = []
+    watcher.watch(str(model_file), lambda p: fired.append(p))
+
+    model_file.write_text("")
+
+    assert _wait_for(lambda: fired), "an emptied model is an outside edit too"
+
+
+# --- PsyNeuView's own writes are atomic (#490) -----------------------------
+
+
+def test_a_reader_never_sees_a_half_written_model(model_file):
+    """While PsyNeuView writes, a reader sees the old content or the new, whole."""
+    versions = [MODEL_SRC + f"\n# version {i}\n" + "x = 1\n" * (200 + i) for i in range(60)]
+    allowed = set(versions) | {MODEL_SRC}
+    seen_bad = []
+    stop = threading.Event()
+
+    def read_constantly():
+        while not stop.is_set():
+            try:
+                text = model_file.read_text()
+            except FileNotFoundError:
+                seen_bad.append("<missing>")
+                continue
+            if text not in allowed:
+                seen_bad.append(text[:40])
+
+    reader = threading.Thread(target=read_constantly, daemon=True)
+    reader.start()
+    try:
+        for v in versions:
+            write_model_source(model_file, v)
+    finally:
+        stop.set()
+        reader.join(5)
+
+    assert not seen_bad, f"a reader saw a missing or partial file: {seen_bad[:3]}"
+    assert model_file.read_text() == versions[-1]
+
+
+def test_atomic_write_keeps_permissions_and_leaves_nothing_behind(model_file):
+    os.chmod(model_file, 0o640)
+    write_model_source(model_file, MODEL_SRC + "\n# edited\n")
+    assert (model_file.stat().st_mode & 0o777) == 0o640
+    assert sorted(p.name for p in model_file.parent.iterdir()) == ["model.py"]
+
+
+def test_atomic_write_through_a_symlink_keeps_the_link(tmp_path, model_file):
+    link = tmp_path / "link.py"
+    link.symlink_to(model_file)
+    write_model_source(link, MODEL_SRC + "\n# via the link\n")
+    assert link.is_symlink()
+    assert model_file.read_text().endswith("# via the link\n")
+
+
+def test_atomic_write_creates_a_new_model(tmp_path):
+    new = tmp_path / "new_model.py"
+    write_model_source(new, MODEL_SRC)
+    assert new.read_text() == MODEL_SRC
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores folder permissions")
+def test_atomic_write_falls_back_in_a_folder_that_refuses_new_files(tmp_path):
+    folder = tmp_path / "locked"
+    folder.mkdir()
+    model = folder / "model.py"
+    model.write_text(MODEL_SRC)
+    os.chmod(folder, 0o555)
+    try:
+        write_model_source(model, MODEL_SRC + "\n# edited\n")
+    finally:
+        os.chmod(folder, 0o755)
+    assert model.read_text().endswith("# edited\n")
+
+
+@pytest.mark.parametrize("debounce_ms", [DEBOUNCE_MS, 500])
+def test_watcher_recognises_our_atomic_write_as_ours(model_file, debounce_ms):
+    """The replace gives the model a new file; the watcher must still know it is ours."""
+    w = ModelFileWatcher(debounce_ms=debounce_ms)
+    fired = []
+    w.watch(str(model_file), lambda p: fired.append(p))
+    import app.services.file_writer as fw
+
+    original = fw.file_watcher
+    fw.file_watcher = w
+    try:
+        write_model_source(model_file, MODEL_SRC + "\n# ours\n")
+        assert not _wait_for(lambda: fired, timeout=debounce_ms / 1000 + 1.0)
+        # ...and the watch survives the replace: a later outside edit is seen.
+        model_file.write_text(MODEL_SRC + "\n# theirs\n")
+        assert _wait_for(lambda: fired, timeout=debounce_ms / 1000 + 2.0)
+    finally:
+        fw.file_watcher = original
+        w.stop()

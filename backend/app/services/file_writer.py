@@ -5,7 +5,10 @@ to the user's file rather than regenerating the whole thing.
 """
 
 import ast
+import os
 import re
+import secrets
+import stat
 from pathlib import Path
 
 from app.services import edit_lock, pnl_source_guard
@@ -240,7 +243,53 @@ def write_model_source(path: Path | str, source: str) -> None:
     # before we have recorded the content looks like an external edit. Doing it
     # first closes the race in the only direction that matters.
     file_watcher.note_internal_write(str(path), source)
-    path.write_text(source)
+    write_text_atomically(path, source)
+
+
+def write_text_atomically(path: Path | str, text: str) -> None:
+    """Replace ``path``'s content in one step, so no reader sees it half-written (#490).
+
+    Writing in place truncates the file first: anything that reads it in
+    between (the outside-edit watcher, a run starting, the user's editor)
+    sees an empty or partial model. Here the text goes to a temporary file
+    beside it, which then replaces it with ``os.replace``: a reader sees the
+    old content or the new, never a mix.
+
+    - The file keeps its permissions (a temporary file starts private).
+    - A symlink is followed: the file it points to is replaced, and the link
+      stays a link.
+    - The replaced file is a new file, so a hard link to the old one keeps
+      the old content. The watcher watches the folder by name, so it follows
+      the new file.
+    - When the folder doesn't allow creating a file but the file itself is
+      writable, it falls back to writing in place, as before.
+    """
+    target = Path(os.path.realpath(path))
+    try:
+        mode = stat.S_IMODE(target.stat().st_mode)
+    except FileNotFoundError:
+        mode = None  # a new file: the system's default permissions
+    # Not a .py name, so nothing that watches or lists models picks it up.
+    tmp = target.parent / f".{target.name}.{secrets.token_hex(6)}.pnv-tmp"
+    try:
+        # Created the way open() creates a file, so the umask applies to a
+        # new model just as it did when this wrote in place.
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    except PermissionError:
+        target.write_text(text, encoding="utf-8")
+        return
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def write_generated_source(path: Path | str, source: str, operation: str = "edit") -> None:
