@@ -33,6 +33,11 @@ export interface ShowGraphCurve {
   ends?: [string, string];
   /** Those members, and where they were when it was made. */
   inner?: { id: string; at: Point }[];
+  /**
+   * Nudged a few units off show_graph's course, apart from another line it
+   * ran on top of (#389; utils/separateCourses.ts).
+   */
+  separated?: boolean;
 }
 
 interface ShowGraphCurvesState {

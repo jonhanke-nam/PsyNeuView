@@ -207,7 +207,7 @@ export interface TourAction {
   runModel?: boolean;
   /** Start a new model with this name, via Open ▾ → + New Model…. */
   newModel?: string;
-  /** Open this model from the Open menu, by its menu label. */
+  /** Open this model from the Open menu, by its menu title. */
   openModel?: string;
   /**
    * Select a node (or a projection, #45) and set one of its parameters in the
@@ -338,7 +338,7 @@ export interface Walkthrough {
   id: string;
   title: string;
   /**
-   * Open-menu label of the model the walkthrough runs against.
+   * Open-menu title of the model the walkthrough runs against.
    *
    * Omitted when the walkthrough *builds* its model rather than opening one —
    * which is the case #1180 actually cares about.

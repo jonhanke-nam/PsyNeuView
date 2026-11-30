@@ -134,51 +134,54 @@ For a bundled reference model the layout resolves user → curated → auto (#10
 a user's layout is never overwritten by the shipped one, the shipped one seeds
 only when absent, and with neither the auto-layout runs.
 
-## Which model is open: the label and the file name (#422)
+## Which model is open: the title and the file name (#422)
 
 Every model has two names:
 
-- the **label**, the name the Open menu shows: "Stroop — Bidirectional
-  (Cohen & Huston 1994)". For a Reference Model it is `label` in
+- the **title**, the name the Open menu shows: "Stroop — Bidirectional
+  (Cohen & Huston 1994)". For a Reference Model it is `title` in
   `REFERENCE_MODELS` (`backend/app/api/routes.py`). A Library model that a
   Reference Model is declared as (`library` in `REFERENCE_MODELS`) has the
-  same label, so one model has one name everywhere. Any other Library model,
-  example or demo has a label made from its file name;
+  same title, so one model has one name everywhere. Any other Library model,
+  example or demo has a title made from its file name;
 - the **file name**: `Cohen_Huston1994.py`. For a Reference Model, `name` in
   `REFERENCE_MODELS` is the file name without `.py`.
 
-The user's own file has no label: its file name is its name.
+The user's own file has no title: its file name is its name.
+
+This was called the model's "label" until #459, which keeps "labels" for
+PsyNeuLink's own (`input_labels_dict`, `output_labels_dict`).
 
 The server works out which model a file is from its path, and returns it
-with every open (`identity`: label, file, source, path) and from
+with every open (`identity`: title, file, source, path) and from
 `GET /api/model/identity`. The toolbar never guesses from the file name.
 
 ### The toolbar title
 
-Two lines, within the toolbar's usual height: the label on top, and below
+Two lines, within the toolbar's usual height: the title on top, and below
 it in small text the file name (for the user's own file, its folder) and the
 source tag. The parts, in priority order:
 
-1. the label (for the user's own file, the file name);
+1. the title (for the user's own file, the file name);
 2. the file name;
 3. the source tag: Reference, Library, Example, Demo or Your file;
 4. the folder, shortened to its last two names (the user's own file only).
 
 **When space runs out**, parts go from the end: the folder first, then the
-tag, then the file name. Then the label is shortened in the middle, keeping
+tag, then the file name. Then the title is shortened in the middle, keeping
 its start and its author/year end ("Stroop — Bidi… (Cohen & Huston 1994)");
-when even that does not fit, its start and its last characters. The label
+when even that does not fit, its start and its last characters. The title
 is never hidden: it keeps at least 120 px, and the badges after it (format,
 read only, autosave) are cut off before it goes below that. The title never
 wraps and never changes the toolbar's height.
 
-Each line is shortened by this rule: the label's line on its own, and the
+Each line is shortened by this rule: the title's line on its own, and the
 second line drops the tag before it shortens the file name (or folder).
 
 Everything is shown in full on hover, and in the **model card** a click on
-the title opens: label, file, full path, where it came from, the working
+the title opens: title, file, full path, where it came from, the working
 copy and the file it was made from, and the PsyNeuLink in use, with Copy
-path. The window or tab title is the label.
+path. The window or tab title is the model's title.
 
 ### One model, one file name
 

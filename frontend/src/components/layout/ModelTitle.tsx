@@ -1,7 +1,7 @@
 /**
  * The toolbar's model title: which model is open, as the menus name it (#422).
  *
- * Two lines within the toolbar's height: the menu label on top, and below it
+ * Two lines within the toolbar's height: the menu title on top, and below it
  * in small text the file name (for the user's own file, its folder) and the
  * source tag. From the identity the server gives every open
  * (stores/modelIdentityStore.ts). What is dropped when space runs out follows
@@ -81,8 +81,8 @@ function useMeasure(small: boolean) {
 
 /** Everything about the open model in full, in the hover text. */
 export function identityTooltip(id: ModelIdentity, bundleOrigin?: string | null): string {
-  const lines = [id.label ?? id.file];
-  if (id.label) lines.push(id.file);
+  const lines = [id.title ?? id.file];
+  if (id.title) lines.push(id.file);
   lines.push(SOURCE_DESCRIPTION[id.source], bundleOrigin ?? id.path);
   if (id.workingCopy && id.original) lines.push(`Your working copy of ${id.original}`);
   lines.push("(click for the model card)");
@@ -129,7 +129,7 @@ export function ModelTitle({
   const small = useMeasure(true);
 
   const id: ModelIdentity =
-    identity ?? { source: "user", label: null, file: filePath.split("/").pop() || filePath, path: filePath };
+    identity ?? { source: "user", title: null, file: filePath.split("/").pop() || filePath, path: filePath };
   const parts = titleParts(id);
   // Line 2 leads with the file name, or for the user's own file its folder.
   const secondKind: "file" | "folder" = parts.file ? "file" : "folder";
@@ -158,7 +158,7 @@ export function ModelTitle({
         data-testid="model-title"
         data-model-source={id.source}
         data-model-file={id.file}
-        aria-label={`${id.label ? `${id.label}, ${id.file}` : id.file} (${SOURCE_TAG[id.source]}): model details`}
+        aria-label={`${id.title ? `${id.title}, ${id.file}` : id.file} (${SOURCE_TAG[id.source]}): model details`}
         aria-expanded={cardOpen}
         aria-haspopup="dialog"
         onClick={() => setCardOpen((o) => !o)}
@@ -262,7 +262,7 @@ function ModelCard({
     >
       <DialogHeader title="This model" titleId="model-card-title" onClose={onClose} compact />
       <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text)" }}>
-        <Row name="Name" testId="model-card-label">{identity.label ?? identity.file}</Row>
+        <Row name="Name" testId="model-card-label">{identity.title ?? identity.file}</Row>
         <Row name="File"><span style={{ fontFamily: "var(--pnv-font-mono)" }}>{identity.file}</span></Row>
         <Row name="From" testId="model-card-source">{SOURCE_DESCRIPTION[identity.source]}</Row>
         <Row name="Full path" testId="model-card-path">{abbreviateHome(path)}</Row>

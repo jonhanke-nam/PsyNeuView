@@ -2,7 +2,8 @@
 // grids. Kept out of the panels so the matching rules can be unit-tested.
 
 import type { InputSet } from "@/types/model";
-import { formatTensor, portValues } from "@/utils/tensorInput";
+import { portValues } from "@/utils/tensorInput";
+import { inputText } from "@/utils/pnlLabels";
 
 /** A grid row owner: the node's display name and the key its cells live under. */
 export interface GridNode {
@@ -72,7 +73,8 @@ export function textsFromSet(
     if (!rows) return null;
     if (trials === -1) trials = rows.length;
     if (rows.length !== trials) return null;
-    texts[node.varName] = rows.map((row) => portValues(row, portsOf(node)).map((v) => formatTensor(v)));
+    // A set may give a port a PsyNeuLink label, kept as its text (#459).
+    texts[node.varName] = rows.map((row) => portValues(row, portsOf(node)).map((v) => inputText(v)));
   }
   return { texts, trials };
 }

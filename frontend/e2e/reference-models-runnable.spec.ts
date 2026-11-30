@@ -40,7 +40,7 @@ test.describe("reference models: load + run without crashing", { tag: "@ci" }, (
   test("coverage: spec lists every bundled reference model", async ({ request }) => {
     const resp = await request.get("/api/reference-models");
     expect(resp.ok()).toBeTruthy();
-    const labels = ((await resp.json()).models as { label: string }[]).map((m) => m.label);
+    const labels = ((await resp.json()).models as { title: string }[]).map((m) => m.title);
     expect(new Set(labels)).toEqual(new Set(MODELS));
   });
 

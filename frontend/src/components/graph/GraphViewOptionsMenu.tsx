@@ -339,11 +339,11 @@ function LinesGroup({ onOpenSettings }: { onOpenSettings: () => void }) {
         onChange={(v) => g.setShowArrowheads(v)}
       />
       <Toggle
-        testId="graph-view-option-labels"
+        testId="graph-view-option-line-names"
         label="Line names"
         hint="Each projection's name beside its line"
-        checked={g.showProjectionLabels}
-        onChange={(v) => g.setShowProjectionLabels(v)}
+        checked={g.showProjectionNames}
+        onChange={(v) => g.setShowProjectionNames(v)}
       />
       <Toggle
         testId="graph-view-option-bundle-edges"

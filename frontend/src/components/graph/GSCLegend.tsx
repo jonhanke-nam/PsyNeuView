@@ -117,7 +117,7 @@ export function GSCLegend() {
   const shapesPresent = useMemo(() => {
     const present = new Set<NodeShape>();
     for (const n of modelNodes) {
-      if (n.type !== "mechanismNode") continue;
+      if (n.type !== "mechanismNode" && n.type !== "learnedProjectionNode") continue;
       const shape = nodeShapeFor(n.data as any);
       if (shape !== "oval") present.add(shape);
     }

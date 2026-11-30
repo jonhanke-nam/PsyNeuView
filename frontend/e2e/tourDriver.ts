@@ -110,7 +110,7 @@ export function loadWalkthrough(id: string): Walkthrough {
  * as a vague failure, when the real problem is a walkthrough asking for
  * something CI has never been taught to do.
  */
-async function act(page: Page, step: TourStep): Promise<void> {
+async function act(page: Page, step: TourStep, untilDone: (timeout: number) => Promise<void>): Promise<void> {
   // The orientation's verbs (#1310): plain UI actions on stable test ids.
   if (step.act?.click) {
     await page.getByTestId(step.act.click).click();
@@ -176,24 +176,26 @@ async function act(page: Page, step: TourStep): Promise<void> {
     await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
   }
   if (step.act?.openModel) {
-    // Open the menu unless an earlier step left it open: the button toggles.
-    if (!(await page.getByTestId("open-menu-list").isVisible())) {
-      await page.getByTestId("open-menu").click();
-    }
     // As a button, by exact name. Plain text would also match the step's own
     // instruction whenever it names the model, as "Open the Bistable
     // Attractor demo" does.
-    await page.getByRole("button", { name: step.act.openModel, exact: true }).click();
-    // Wait for the load to finish ("Loading demo: …" in the status bar), on
-    // the app's own 30 s load budget. The step's check below allows 10 s,
-    // which a big model (EGO: a nested EMComposition) can exceed on a CI
-    // runner (#55).
+    const item = page.getByRole("button", { name: step.act.openModel, exact: true });
+    await showInOpenMenu(page, item);
+    await item.click();
+    // Wait for the step to read as done (its model's node is there), on the
+    // budget of a load from a cold sandbox on a loaded machine: the step's
+    // usual check allows less, which a big model (EGO: a nested
+    // EMComposition) can exceed on a CI runner (#55). Not the status bar
+    // alone: looked at straight after the click, it can still be empty
+    // because the load hasn't started yet, which read as "loaded" (#487).
+    await untilDone(90_000);
     await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
     return;
   }
   if (step.act?.newModel) {
-    await page.getByTestId("open-menu").click();
-    await page.getByRole("button", { name: /New Model/ }).click();
+    const item = page.getByRole("button", { name: /New Model/ });
+    await showInOpenMenu(page, item);
+    await item.click();
     const name = page.locator('input[placeholder="my_model"]');
     await expect(name).toBeVisible();
     await name.fill(step.act.newModel);
@@ -318,7 +320,7 @@ async function act(page: Page, step: TourStep): Promise<void> {
     if (tab === "learn") {
       await page.getByRole("button", { name: "Start Learning" }).click();
       // As with train: wait on the step's own check, not the final-loss line.
-      await expect(page.getByTestId("tour-instruction")).toHaveText("✓ Done.", { timeout: 120_000 });
+      await untilDone(120_000);
       return;
     }
     if (!step.act.runModel) return;
@@ -351,7 +353,8 @@ async function act(page: Page, step: TourStep): Promise<void> {
     // line: on a second training that line is still showing from the first.
     // The check passes only once *these* targets have finished training.
     // Generous, because training is the slowest thing a walkthrough does.
-    await expect(page.getByTestId("tour-instruction")).toHaveText("✓ Done.", { timeout: 120_000 });
+    // "✓ Done." or past it: the beat can end between two looks (#487).
+    await untilDone(120_000);
     return;
   }
   if (step.act?.setFunction) {
@@ -387,7 +390,13 @@ async function act(page: Page, step: TourStep): Promise<void> {
       // Paste CSV is a <details> toggle and stays open after Apply, so a
       // second visit (the next step) must not click it shut again.
       const box = card.locator("textarea");
-      if (!(await box.isVisible())) await card.getByText("Paste CSV").click();
+      // Open it unless it is open, as one retrying condition: a look taken
+      // while the card was still drawing read "closed", and the click then
+      // shut a box that was open (#487).
+      await expect(async () => {
+        if (!(await box.isVisible())) await card.getByText("Paste CSV").click({ timeout: 2_000 });
+        await expect(box).toBeVisible({ timeout: 1_000 });
+      }, `no Paste CSV box for "${node}"`).toPass({ intervals: [250, 500, 1_000], timeout: 15_000 });
       const csv = trials.map((t) => (Array.isArray(t) ? t.join(", ") : String(t))).join("\n");
       await box.fill(csv);
       await card.getByRole("button", { name: "Apply to cells" }).click();
@@ -397,9 +406,17 @@ async function act(page: Page, step: TourStep): Promise<void> {
   }
   if (step.act?.runModel) {
     await page.getByTestId("tab-run").click();
-    await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
     // The step's own `done` is what decides completion; this only keeps the
-    // driver from racing ahead while the backend is still executing.
+    // driver from racing ahead while the backend is still executing. Wait
+    // for this run's answer, then its results: a second run's click found
+    // the first run's "Results (1 trial)" still on screen and went on while
+    // the run was going (#487). The backend gives a run 300 s.
+    const ran = page.waitForResponse(
+      (r) => r.url().includes("/api/model/run") && r.request().method() === "POST",
+      { timeout: 300_000 },
+    );
+    await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
+    await ran;
     await expect(
       page.getByTestId("run-panel").getByText(/Results \(\d+ trials?\)/),
     ).toBeVisible({ timeout: 60_000 });
@@ -433,6 +450,21 @@ export function shownInstructionPattern(instruct: string): string {
 }
 
 /**
+ * Open the Open menu until `item` in it shows, as one retrying condition. The
+ * button toggles, and an earlier step can leave the menu open (or the
+ * walkthrough reopen it, #170), so "open unless open" taken as a look and
+ * then a click could shut it instead.
+ */
+async function showInOpenMenu(page: Page, item: ReturnType<Page["getByRole"]>): Promise<void> {
+  await expect(async () => {
+    if (!(await page.getByTestId("open-menu-list").isVisible())) {
+      await page.getByTestId("open-menu").click({ timeout: 5_000 });
+    }
+    await expect(item).toBeVisible({ timeout: 3_000 });
+  }, "the Open menu should show the entry to pick").toPass({ intervals: [500, 1_000], timeout: 30_000 });
+}
+
+/**
  * Click a canvas node by name, or a projection's arrow when no node has that
  * name (#45): a lesson about a weight matrix selects the projection. Returns
  * whether it was a projection.
@@ -449,6 +481,232 @@ async function clickNodeOrProjection(page: Page, name: string): Promise<boolean>
   return false;
 }
 
+// --- Reading the bar, and telling a slow page from a broken step (#487) -----
+//
+// Four one-off walkthrough failures turned out to share a shape: the check
+// read the bar in two moves (count it, then read its text; see the step's
+// words, then the next step's) and the page moved on in between, or the page
+// stopped drawing for tens of seconds on a loaded machine and the check
+// reported the step as broken. So every check here reads the bar once, in one
+// call inside the page, and retries that read as a whole; and a check that
+// still fails says whether the page had stopped responding.
+
+/** The walkthrough bar as one reading: which step it is on, and its words. */
+export interface BarReading {
+  /** 1-based step number, or "complete" once the last step is done. */
+  step: number | "complete";
+  /** The instruction as shown, whitespace collapsed. */
+  text: string;
+}
+
+/**
+ * Read the bar in a single call inside the page, which never waits for an
+ * element: null when there is no bar (the walkthrough has ended). The step
+ * number and the words come from the same moment, so a step that moves on
+ * mid-read can't pair one step's number with the next one's words.
+ */
+export async function readBar(page: Page): Promise<BarReading | null> {
+  const reading = await page.evaluate(() => {
+    const bar = document.querySelector('[data-testid="tour-bar"]');
+    if (!bar) return null;
+    const words = bar.querySelector('[data-testid="tour-instruction"]');
+    return { step: bar.getAttribute("data-step") ?? "", text: words?.textContent ?? "" };
+  });
+  lastHeard.set(page, Date.now());
+  if (!reading) return null;
+  const step = reading.step === "complete" ? "complete" : Number(reading.step);
+  return { step, text: reading.text.replace(/\s+/g, " ").trim() };
+}
+
+const DONE = "✓ Done.";
+
+/** Whether the bar's words are this step's instruction, as the bar shows it. */
+function showsInstruction(text: string, instruct: string): boolean {
+  const shown = shownInstruction(instruct);
+  return shown instanceof RegExp ? shown.test(text) : text === shown.replace(/\s+/g, " ").trim();
+}
+
+/** A pause in the page's own clock longer than this is worth reporting. */
+const STALL_REPORT_MS = 5_000;
+
+/** The last time each page answered the driver, for when it stops answering. */
+const lastHeard = new WeakMap<Page, number>();
+
+/**
+ * Start the page's heartbeat: a timer that notes every gap between its ticks
+ * longer than a second. A gap is time the page ran nothing at all, whether
+ * the app was busy or the machine was. Kept in the page, so it is still there
+ * to read once the page answers again.
+ */
+async function startHeartbeat(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __pnvHeartbeat?: { last: number; stalls: { end: number; ms: number }[] } };
+    if (w.__pnvHeartbeat) return;
+    const beat = { last: Date.now(), stalls: [] as { end: number; ms: number }[] };
+    w.__pnvHeartbeat = beat;
+    setInterval(() => {
+      const now = Date.now();
+      if (now - beat.last > 1_000) {
+        beat.stalls.push({ end: now, ms: now - beat.last });
+        if (beat.stalls.length > 200) beat.stalls.shift();
+      }
+      beat.last = now;
+    }, 100);
+  });
+  lastHeard.set(page, Date.now());
+}
+
+/**
+ * How long the page stopped responding since `since` (ms since the epoch):
+ * the longest gap in its heartbeat, or, when it does not answer within a few
+ * seconds, how long since it last did. `ongoing` is true for the second.
+ */
+export async function pageStall(page: Page, since: number): Promise<{ ms: number; ongoing: boolean }> {
+  const answer = await Promise.race([
+    page
+      .evaluate((from) => {
+        const w = window as unknown as { __pnvHeartbeat?: { last: number; stalls: { end: number; ms: number }[] } };
+        const beat = w.__pnvHeartbeat;
+        if (!beat) return { ms: 0 };
+        const now = Date.now();
+        const gaps = beat.stalls.filter((s) => s.end >= from).map((s) => s.ms);
+        return { ms: Math.max(0, now - beat.last, ...gaps) };
+      }, since)
+      .catch(() => ({ ms: 0 })),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+  ]);
+  if (answer) {
+    lastHeard.set(page, Date.now());
+    return { ms: answer.ms, ongoing: false };
+  }
+  return { ms: Date.now() - (lastHeard.get(page) ?? since), ongoing: true };
+}
+
+/**
+ * The error to report for a step whose check or action failed. When the page
+ * stopped responding long enough to explain it, say so first ("the page
+ * stopped responding for 40 s"), and whether the step had already moved on:
+ * that is a loaded machine, or an app that froze, not a step that no longer
+ * matches the app. Otherwise the original error, with where the bar was.
+ */
+async function explain(
+  page: Page,
+  walkthrough: Walkthrough,
+  index: number,
+  during: string,
+  error: unknown,
+  since: number,
+): Promise<Error> {
+  const original = error instanceof Error ? error : new Error(String(error));
+  const step = walkthrough.steps[index];
+  const stall = await pageStall(page, since);
+  const bar = stall.ongoing
+    ? undefined
+    : await Promise.race([
+        readBar(page).catch(() => undefined),
+        new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3_000)),
+      ]);
+  const where =
+    bar === undefined
+      ? "the bar could not be read"
+      : bar === null
+        ? "the walkthrough bar has gone"
+        : `the bar is on step ${bar.step} of ${walkthrough.steps.length}, showing "${bar.text.slice(0, 80)}"`;
+  const advanced = bar === null || (bar !== undefined && (bar.step === "complete" || bar.step > index + 1));
+  let message: string;
+  if (stall.ms >= STALL_REPORT_MS) {
+    const seconds = Math.round(stall.ms / 1000);
+    message =
+      `walkthrough step "${step.id}" (${index + 1} of ${walkthrough.steps.length}), ${during}: ` +
+      `the page stopped responding for ${seconds} s${stall.ongoing ? " and has not answered since" : ""}` +
+      `${advanced ? ", after the step had already advanced" : ""}. ` +
+      `That is the page or the machine stalling, not the step failing to match the app; ${where}.\n\n` +
+      original.message;
+  } else {
+    message = `${original.message}\n\nWalkthrough step "${step.id}" (${index + 1} of ${walkthrough.steps.length}), ${during}; ${where}.`;
+  }
+  const explained = new Error(message);
+  explained.stack = `${message}\n${(original.stack ?? "").split("\n").filter((l) => /^\s+at /.test(l)).join("\n")}`;
+  return explained;
+}
+
+/**
+ * Wait until the bar reads as `wanted` says, as one retrying condition over
+ * single readings. A page that doesn't answer a reading counts as "not yet".
+ */
+async function waitForBar(
+  page: Page,
+  wanted: (bar: BarReading | null) => boolean,
+  message: string,
+  timeout: number,
+): Promise<void> {
+  let last: BarReading | null | undefined;
+  try {
+    await expect
+      .poll(
+        async () => {
+          last = await Promise.race([
+            readBar(page).catch(() => undefined),
+            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 5_000)),
+          ]);
+          return last !== undefined && wanted(last);
+        },
+        { message, timeout },
+      )
+      .toBe(true);
+  } catch (error) {
+    const seen =
+      last === undefined ? "no answer from the page" : last === null ? "no bar" : `step ${last.step}, "${last.text.slice(0, 80)}"`;
+    if (error instanceof Error) error.message = `${error.message}\n\nLast seen: ${seen}.`;
+    throw error;
+  }
+}
+
+/**
+ * How long a step may take to read as done once its action has come back. The
+ * action already waited for the backend; what is left is the bar's own beat
+ * (1.2 s) and drawing, which a loaded machine can stretch a long way.
+ */
+const COMPLETE_TIMEOUT = 30_000;
+
+/** How long the next step may take to appear after the last one was done. */
+const SHOWN_TIMEOUT = 30_000;
+
+/**
+ * The walkthrough has finished: its bar has gone. The last step's "✓ Done."
+ * shows for 1.2 s and "✓ Walkthrough complete." for 0.9 s before it goes, and
+ * a loaded machine stretches both, so this waits as long as a step's check.
+ */
+export async function waitForWalkthroughEnd(page: Page, timeout = COMPLETE_TIMEOUT): Promise<void> {
+  const since = Date.now();
+  try {
+    await waitForBar(page, (bar) => bar === null, "the walkthrough should end and its bar go away", timeout);
+  } catch (error) {
+    const stall = await pageStall(page, since);
+    if (stall.ms < STALL_REPORT_MS) throw error;
+    const original = error instanceof Error ? error : new Error(String(error));
+    throw new Error(
+      `the walkthrough's bar was still there after its last step: the page stopped responding for ` +
+        `${Math.round(stall.ms / 1000)} s${stall.ongoing ? " and has not answered since" : ""}.\n\n${original.message}`,
+    );
+  }
+}
+
+/**
+ * Wait for a model to show `node` on the canvas after an open, or say why it
+ * didn't: the app's failed-open banner, with its message, rather than a node
+ * that never turned up. Its budget covers a cold sandbox on a loaded machine.
+ */
+export async function waitForModelOpen(page: Page, node: string, timeout = 90_000): Promise<void> {
+  const shown = canvasNode(page, node);
+  const failed = page.getByTestId("failed-open-banner");
+  await expect(shown.or(failed).first()).toBeVisible({ timeout });
+  if (await failed.isVisible()) {
+    const why = (await failed.allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
+    throw new Error(`the model didn't open (looking for "${node}"): ${why}`);
+  }
+}
+
 /**
  * Walk every step: assert what is shown, act, assert completion.
  *
@@ -460,59 +718,78 @@ export async function runWalkthrough(
   walkthrough: Walkthrough,
   onStep?: (step: TourStep, index: number) => Promise<void>,
 ): Promise<void> {
-  for (const [index, step] of walkthrough.steps.entries()) {
-    const instruction = page.getByTestId("tour-instruction");
-
-    await expect(instruction, `step "${step.id}" should be showing its instruction`).toHaveText(
-      shownInstruction(step.instruct),
-      { timeout: 15_000 },
-    );
-    // When the step's node is off-screen the app offers to fit the graph, and
-    // a learner would take it. A zoom saved with the model by an earlier test
-    // (the demo walkthrough zooms in to check the ring scales) otherwise leaves
-    // the node off-screen and the ring undrawn, and the step fails for a
-    // reason no learner hits.
-    const fit = page.getByTestId("tour-fit");
-    await expect(page.getByTestId("tour-highlight").or(fit).first()).toBeVisible();
-    if (await fit.isVisible()) await fit.click();
-    await expect(
-      page.getByTestId("tour-highlight"),
-      `step "${step.id}" should be pointing at ${JSON.stringify(step.anchor)}`,
-    ).toBeVisible();
-
-    if (onStep) await onStep(step, index);
-
-    await act(page, step);
-
-    // "✓ Done." shows for a beat (1.2 s), then the next step takes over. An
-    // action that waits on something slow to draw (150 trials of results on
-    // CI) can come back after that beat, so the next step's instruction is
-    // proof of completion too. It is matched as the bar shows it, with any
-    // {key:…} read as a key (#463: a next step naming a shortcut failed
-    // whenever the action outlasted the beat, as an Inspector edit's round
-    // trip does on CI).
-    const next = walkthrough.steps[index + 1];
-    if (next) {
-      await expect(instruction, `step "${step.id}" should complete after its action`).toHaveText(
-        new RegExp(`^(✓ Done\\.|${shownInstructionPattern(next.instruct)})$`),
-        { timeout: 10_000 },
+  await startHeartbeat(page);
+  const steps = walkthrough.steps;
+  for (const [index, step] of steps.entries()) {
+    let since = Date.now();
+    let during = "waiting for it to show";
+    try {
+      // This step's number and its words, read together. The words alone
+      // can't tell the previous step's lingering "✓ Done." from this step's,
+      // and a check on the words only failed as "this step was done the
+      // moment it opened" when the previous step's beat had simply not ended
+      // yet on a slow page (#487).
+      await waitForBar(
+        page,
+        (bar) => bar !== null && bar.step === index + 1 && showsInstruction(bar.text, step.instruct),
+        `step "${step.id}" (${index + 1} of ${steps.length}) should be showing its instruction`,
+        SHOWN_TIMEOUT,
       );
-    } else {
-      // The last step's "✓ Done." shows for 0.9 s, then the walkthrough ends
-      // and its bar goes away. That is completion too.
+
+      // When the step's node is off-screen the app offers to fit the graph, and
+      // a learner would take it. A zoom saved with the model by an earlier test
+      // (the demo walkthrough zooms in to check the ring scales) otherwise leaves
+      // the node off-screen and the ring undrawn, and the step fails for a
+      // reason no learner hits.
       //
-      // Read the text with allInnerTexts(), which never waits. innerText()
-      // waits for the element, so when the bar went away between the count
-      // and the read (a slow CI runner), the check hung until the poll timed
-      // out on a walkthrough that had finished.
-      await expect
-        .poll(
-          async () =>
-            (await page.getByTestId("tour-bar").count()) === 0 ||
-            (await instruction.allInnerTexts()).some((t) => t.trim() === "✓ Done."),
-          { message: `step "${step.id}" should complete after its action`, timeout: 10_000 },
-        )
-        .toBe(true);
+      // One retrying condition, not "is Fit showing? then click it": Fit can
+      // go away between the look and the click (the graph refits itself), and
+      // the click then waited out its whole timeout on nothing.
+      during = "finding its ring";
+      since = Date.now();
+      const fit = page.getByTestId("tour-fit");
+      const ring = page.getByTestId("tour-highlight");
+      await expect(async () => {
+        if (await fit.isVisible()) await fit.click({ timeout: 2_000 });
+        await expect(ring).toBeVisible({ timeout: 1_000 });
+      }, `step "${step.id}" should be pointing at ${JSON.stringify(step.anchor)}`).toPass({
+        intervals: [250, 500, 1_000],
+        timeout: 15_000,
+      });
+
+      if (onStep) {
+        during = "taking its picture";
+        await onStep(step, index);
+      }
+
+      // "✓ Done." shows for a beat (1.2 s), then the next step takes over. An
+      // action that waits on something slow to draw (150 trials of results on
+      // CI) can come back after that beat, so the next step showing is proof
+      // of completion too, and so, after the last step, is the bar going
+      // away. Judged on the step number, not the words, so the next step
+      // naming a shortcut (#463) or holding its words for the pointer can't
+      // throw it.
+      const untilDone = (timeout: number) =>
+        waitForBar(
+          page,
+          (bar) =>
+            bar === null ||
+            bar.step === "complete" ||
+            bar.step > index + 1 ||
+            (bar.step === index + 1 && bar.text === DONE),
+          `step "${step.id}" (${index + 1} of ${steps.length}) should complete after its action`,
+          timeout,
+        );
+
+      during = "acting on it";
+      since = Date.now();
+      await act(page, step, untilDone);
+
+      during = "waiting for it to complete";
+      since = Date.now();
+      await untilDone(COMPLETE_TIMEOUT);
+    } catch (error) {
+      throw await explain(page, walkthrough, index, during, error, since);
     }
   }
 }

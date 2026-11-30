@@ -17,7 +17,7 @@ test.describe("Node names with special characters", { tag: "@ci" }, () => {
   test("render without crashing, and the reference model can be reset", async ({ page }) => {
     // Edit the working copy the way the editor would, then open it.
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
-    const rm = models.find((m: { label: string }) => m.label === LABEL);
+    const rm = models.find((m: { title: string }) => m.title === LABEL);
     const loaded = await (await page.request.post("/api/reference-models/load", { data: { name: rm.name } })).json();
     const source: string = loaded.source;
     expect(source).toContain("name='word_input'");

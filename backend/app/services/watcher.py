@@ -18,6 +18,14 @@ class WatchUnavailable(RuntimeError):
     """A folder could not be watched, so edits to files in it won't be seen."""
 
 
+# The second read that confirms a change comes at most this long after the
+# first (#490): long enough for a stalled write to land, short enough that an
+# outside edit is still reported promptly after the debounce.
+_MAX_SETTLE_MS = 100
+# Extra confirming reads for a file that has become empty (#490).
+_EMPTY_EXTRA_READS = 4
+
+
 class ModelFileWatcher:
     """Watches a single .py file and calls a callback on changes."""
 
@@ -36,6 +44,17 @@ class ModelFileWatcher:
         # change whose content hashes to this is our own echo (or a no-op
         # save from the editor), so it is not an external edit.
         self._last_content_hash: str | None = None
+        # How long the content must stay the same before a change counts
+        # (#490). A fixed debounce is not enough on its own: a save that
+        # truncates first and then stalls (a loaded machine) is still empty
+        # when the debounce ends. So the settled content is read twice, this
+        # far apart, and only content that has stopped changing is judged.
+        self._settle_ms = max(10, min(debounce_ms, _MAX_SETTLE_MS))
+        # The content seen at the first read, waiting for its second: a
+        # (size, hash) pair, or None when nothing is pending.
+        self._pending: tuple[int, str] | None = None
+        # Consecutive reads that found the file empty when it was not before.
+        self._empty_reads = 0
 
     def watch(self, file_path: str, callback) -> None:
         """Start watching a file. callback(file_path) is called on external changes.
@@ -69,6 +88,8 @@ class ModelFileWatcher:
             self._timer = None
         self._watched_path = None
         self._last_content_hash = None
+        self._pending = None
+        self._empty_reads = 0
 
     def note_internal_write(self, file_path: str, content: str) -> None:
         """Record content PsyNeuView itself just wrote to `file_path`.
@@ -97,16 +118,25 @@ class ModelFileWatcher:
         """
         if not self._watched_path:
             return
+        # A new event starts the wait over: whatever was pending is stale.
+        self._pending = None
+        self._empty_reads = 0
+        self._schedule(self._debounce_ms, self._fire_callback)
+
+    def _schedule(self, delay_ms: float, fn) -> None:
         if self._timer:
             self._timer.cancel()
-        self._timer = threading.Timer(
-            self._debounce_ms / 1000.0, self._fire_callback
-        )
+        self._timer = threading.Timer(delay_ms / 1000.0, fn)
         self._timer.daemon = True
         self._timer.start()
 
     def _fire_callback(self) -> None:
-        """The file has been quiet for the debounce window: did it change?"""
+        """The file has been quiet for the debounce window: did it change?
+
+        Only a first look. Content that differs from what we know is read
+        again after ``_settle_ms`` (``_confirm``), and judged only once two
+        reads agree (#490).
+        """
         path = self._watched_path
         if not path:
             return
@@ -116,15 +146,54 @@ class ModelFileWatcher:
             return
         if mtime == self._last_known_mtime:
             return
-        self._last_known_mtime = mtime
 
         # Content check: our own writes (and no-op editor saves) hash to what
         # we already know about, so they are not external edits.
-        current_hash = _hash_file(path)
-        if current_hash is None or current_hash == self._last_content_hash:
+        seen = _read_state(path)
+        if seen is None:
             return
-        self._last_content_hash = current_hash
+        if seen[1] == self._last_content_hash:
+            self._last_known_mtime = mtime
+            return
+        self._pending = seen
+        self._schedule(self._settle_ms, self._confirm)
 
+    def _confirm(self) -> None:
+        """Second read: report the change only if the content held still."""
+        path = self._watched_path
+        pending = self._pending
+        if not path or pending is None:
+            return
+        try:
+            mtime = Path(path).stat().st_mtime
+        except OSError:
+            return
+        seen = _read_state(path)
+        if seen is None:
+            self._pending = None
+            return
+        if seen[1] == self._last_content_hash:
+            # The write finished and it was ours (or a no-op) after all.
+            self._pending = None
+            self._last_known_mtime = mtime
+            return
+        if seen != pending:
+            # Still being written: look again once it has had time to land.
+            self._pending = seen
+            self._schedule(self._settle_ms, self._confirm)
+            return
+        if seen[0] == 0 and self._empty_reads < _EMPTY_EXTRA_READS:
+            # An empty file is what a truncating save looks like halfway
+            # through. Real edits rarely empty a model, so give the write
+            # longer to land before believing it.
+            self._empty_reads += 1
+            self._schedule(self._settle_ms, self._confirm)
+            return
+
+        self._pending = None
+        self._empty_reads = 0
+        self._last_known_mtime = mtime
+        self._last_content_hash = seen[1]
         if self._callback and self._watched_path == path:
             self._callback(path)
 
@@ -285,6 +354,15 @@ def _hash_file(file_path: str) -> str | None:
         return hashlib.sha256(Path(file_path).read_bytes()).hexdigest()
     except OSError:
         return None
+
+
+def _read_state(file_path: str) -> tuple[int, str] | None:
+    """The file's size and content hash, from one read; None if unreadable."""
+    try:
+        data = Path(file_path).read_bytes()
+    except OSError:
+        return None
+    return len(data), hashlib.sha256(data).hexdigest()
 
 
 class WatchRegistry:

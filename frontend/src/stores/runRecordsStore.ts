@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Tensor } from "@/utils/tensorInput";
+import type { TrialInput } from "@/utils/pnlLabels";
 
 // A completed run captured as a stable, shareable record (#468). Inputs are
 // frozen at submit time (raw + element labels) so the pairing with outputs
@@ -11,7 +11,9 @@ export interface RunRecordInput {
   labels: string[];
   // Each trial's value as sent: `[0, 1]`, or one array per port for a node
   // with several (#330). Records from before #330 hold the same 1-D vectors.
-  trials: Tensor[];
+  // A port given as a PsyNeuLink label keeps the label's text (#459):
+  // `"red"`, or `["name_colour", [1]]` per port.
+  trials: TrialInput[];
 }
 
 export interface RunRecord {

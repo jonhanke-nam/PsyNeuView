@@ -12,16 +12,9 @@
  * passes on a hook-capable build — and the doc spells out the dependency.
  */
 import { readOnlyTest as test, expect } from "../test-base";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/debugger",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/debugger");
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 

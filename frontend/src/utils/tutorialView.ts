@@ -118,7 +118,7 @@ export const LIVE_VIEW_KEYS = [
   "showExecutionOrder",
   "showNodeNames",
   "showFullTypes",
-  "showProjectionLabels",
+  "showProjectionNames",
   "showArrowheads",
   "showDimensions",
   "colorByRole",

@@ -14,9 +14,9 @@
  *
  * The behaviour itself is tested by saves-in-history.spec.ts and
  * changes-since-save.spec.ts; this only takes pictures, so it is skipped
- * unless DOCS_SHOTS=1, and it is not tagged @ci. Run:
+ * unless PNV_DOCS_SHOTS=1 (#477), and it is not tagged @ci. Run:
  *
- *   DOCS_SHOTS=1 npx playwright test e2e/docs-shots-saving.spec.ts
+ *   PNV_DOCS_SHOTS=1 npx playwright test e2e/docs-shots-saving.spec.ts
  *
  * The window is Playwright's default 1280 × 720, as the originals were.
  *
@@ -26,21 +26,20 @@ import { mutatingTest as test, expect } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { fileURLToPath } from "url";
 import { fixturePath } from "./fixtures";
+import { DOCS_SHOTS_HINT, DOCS_SHOTS_ON, docsShotsDir } from "./docsShots";
 
 type Page = import("@playwright/test").Page;
 
-const DOCS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/assets");
-const SAVING = path.join(DOCS, "saving-autosave-and-undo");
-const EDITING = path.join(DOCS, "what-you-can-edit");
+const SAVING = docsShotsDir("assets/saving-autosave-and-undo");
+const EDITING = docsShotsDir("assets/what-you-can-edit");
 
 const BASE = readFileSync(fixturePath("two_mech_projection"), "utf8");
 const V1 = `${BASE}# first saved version\n`;
 const V2 = `${BASE}# second saved version\n`;
 const EDITED = BASE.replace("function=pnl.Logistic()", "function=pnl.Logistic(gain=2.5)") + "# a note added in PsyNeuView\n";
 
-test.skip(!process.env.DOCS_SHOTS, "pictures only; set DOCS_SHOTS=1 to retake them");
+test.skip(!DOCS_SHOTS_ON, `pictures only; ${DOCS_SHOTS_HINT}`);
 
 function scratchModel(): string {
   const dir = mkdtempSync(path.join(tmpdir(), "docs-shots-"));

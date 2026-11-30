@@ -17,6 +17,13 @@
  *   - an ordinary line's weight against an input or output node's outline is
  *     show_graph's (1 pt against 3 pt), within LINE_WEIGHT_TOLERANCE.
  *
+ * With learning shown (#469), the models that learn (Montague's TD learning,
+ * the XOR demo's backpropagation) are held to show_graph's picture with
+ * learning shown: each projection show_graph draws as a diamond is one on
+ * the canvas, in show_graph's colour, joined as show_graph joins it (a line
+ * with no arrowhead from the sender, an arrow to the receiver, the learning
+ * projection ending on it), and a click on it selects the projection.
+ *
  * On a mismatch it attaches a table of them (model, view, what, expected,
  * actual) to the test's results, then fails.
  */
@@ -24,7 +31,7 @@ import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Page } from "@playwright/test";
 import { writeFileSync } from "fs";
 import path from "path";
-import { BACKEND_DIR, REFERENCE_MODELS, enterView, openModel, views } from "./showGraphViews";
+import { BACKEND_DIR, LEARNING_MODELS, REFERENCE_MODELS, enterView, openModel, toggleOption, views } from "./showGraphViews";
 
 /** show_graph's colour names, by their X11 values (as styles/showGraphColours.test.ts). */
 const X11: Record<string, string> = {
@@ -35,7 +42,7 @@ const X11: Record<string, string> = {
 /** How far an ordinary line's weight over an emphasised outline may be from show_graph's. */
 const LINE_WEIGHT_TOLERANCE = 0.08;
 
-interface DotNode { color?: string; penwidth?: number }
+interface DotNode { color?: string; penwidth?: number; shape?: string }
 interface DotEdge { sender: string; receiver: string; arrowhead: string; color: string; style: string; penwidth: number }
 
 const unquote = (t: string) => (t.startsWith('"') ? t.slice(1, -1).replace(/\\(.)/g, "$1") : t);
@@ -66,7 +73,7 @@ function parseDot(dot: string): { nodes: Map<string, DotNode>; edges: DotEdge[] 
     const name = unquote(n[1]);
     if (["node", "edge", "graph"].includes(name)) continue;
     const a = attrsOf(n[2]);
-    nodes.set(name, { color: a.color, penwidth: a.penwidth ? Number(a.penwidth) : undefined });
+    nodes.set(name, { color: a.color, penwidth: a.penwidth ? Number(a.penwidth) : undefined, shape: a.shape });
   }
   return { nodes, edges };
 }
@@ -99,8 +106,9 @@ async function drawn(page: Page): Promise<{ nodes: Map<string, DrawnNode>; edges
     };
     const canvas = document.querySelector('[data-testid="graph-canvas"]')!;
     const nodes: [string, { color: string; width: number }][] = [];
-    for (const el of Array.from(canvas.querySelectorAll<HTMLElement>(".react-flow__node-mechanismNode"))) {
-      const body = el.querySelector<HTMLElement>('[data-testid="mechanism-node-body"]');
+    // A learned projection's diamond (learning shown, #469) among them.
+    for (const el of Array.from(canvas.querySelectorAll<HTMLElement>(".react-flow__node-mechanismNode, .react-flow__node-learnedProjectionNode"))) {
+      const body = el.querySelector<HTMLElement>('[data-testid="mechanism-node-body"], [data-testid="learned-projection-body"]');
       if (!body) continue;
       // The outline as drawn: an octagon's or a circle's in its SVG, an
       // oval's as the box's border.
@@ -314,4 +322,89 @@ test("every reference model and Library Gilzenrat, every view: colours, projecti
   expect(seen.selfLoops, "a self-loop was checked").toBeGreaterThan(0);
   expect(seen.weights, "a line weight was checked").toBeGreaterThan(0);
   expect(loopClicked, "a self-loop was clicked").toBe(true);
+});
+
+test("with learning shown: each projection that learns is a diamond joined as show_graph joins it, and selects the projection", { tag: "@ci" }, async ({ page }, testInfo) => {
+  test.setTimeout(4 * 60_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/");
+  await closePalette(page);
+  let lastModel: Parameters<typeof outermost>[0] = {};
+  page.on("response", (r) => {
+    if (r.url().includes("/api/model/load") && r.ok()) r.json().then((b) => (lastModel = b.model ?? {})).catch(() => {});
+  });
+
+  const found: Mismatch[] = [];
+  let diamonds = 0;
+  let clicked = 0;
+  for (const model of LEARNING_MODELS) {
+    const name = path.basename(model);
+    await openModel(page, model);
+    const composition = outermost(lastModel);
+    const resp = await page.request.post("/api/model/show-graph", {
+      data: {
+        file_path: path.join(BACKEND_DIR, model),
+        composition_name: composition,
+        options: { show_controller: true, show_learning: true, show_cim: false, show_nested: "nested" },
+        format: "dot",
+      },
+    });
+    expect(resp.ok(), `${name}: show_graph with learning shown`).toBe(true);
+    const sg = parseDot(((await resp.json()) as { dot?: string }).dot ?? "");
+    await toggleOption(page, "Learning");
+    const where = { model: name, view: "learning shown" };
+    const canvas = await drawn(page);
+
+    const look = (x: DotEdge) => JSON.stringify({ arrowhead: arrowKind(x.arrowhead), line: lineKind(x.style), stroke: X11[x.color] ?? x.color });
+    for (const [d, n] of [...sg.nodes].filter(([, n]) => n.shape === "diamond")) {
+      diamonds++;
+      const mine = canvas.nodes.get(d);
+      if (!mine) {
+        found.push({ ...where, what: `diamond ${d}`, expected: "drawn", actual: "missing" });
+        continue;
+      }
+      if (mine.color !== X11[n.color ?? "black"]) found.push({ ...where, what: `diamond ${d}: colour`, expected: X11[n.color ?? "black"], actual: mine.color });
+      // Its connections: show_graph's three (or more) edges, and no others.
+      const key = (s: string, t: string) => `${s} → ${t}`;
+      const theirs = sg.edges.filter((x) => x.sender === d || x.receiver === d);
+      const ours = canvas.edges.filter((e) => e.ends.includes(d));
+      const want = theirs.map((x) => `${key(x.sender, x.receiver)} ${look(x)}`).sort();
+      const got = ours.map((e) => `${key(e.ends[0], e.ends[1])} ${JSON.stringify({ arrowhead: e.arrowhead, line: e.line, stroke: e.stroke })}`).sort();
+      if (JSON.stringify(want) !== JSON.stringify(got)) {
+        found.push({ ...where, what: `diamond ${d}: connections`, expected: want.join("; "), actual: got.join("; ") || "none" });
+      }
+      // No line still runs straight from the sender to the receiver past it.
+      const sender = theirs.find((x) => x.receiver === d && arrowKind(x.arrowhead) === "none")?.sender;
+      const receiver = theirs.find((x) => x.sender === d)?.receiver;
+      if (sender && receiver && canvas.edges.some((e) => e.ends[0] === sender && e.ends[1] === receiver)) {
+        found.push({ ...where, what: `diamond ${d}`, expected: "the only way from sender to receiver", actual: `a line ${sender} → ${receiver} too` });
+      }
+    }
+
+    // A click on a diamond selects its projection: the Inspector shows it.
+    const first = [...sg.nodes].find(([, n]) => n.shape === "diamond")?.[0];
+    if (first) {
+      const node = page.getByTestId("graph-canvas").locator(`.react-flow__node-learnedProjectionNode[data-id=${JSON.stringify(first)}]`);
+      await node.click();
+      await expect(node.getByTestId("learned-projection-body")).toHaveAttribute("data-selected", "true");
+      const inspector = page.getByTestId("panel-inspector");
+      await expect(inspector.getByText("MappingProjection").first()).toBeVisible();
+      // Both halves of its line show as selected.
+      const selectedHalves = await page.locator('.react-flow__edge [data-selected="true"]').count();
+      if (selectedHalves < 2) found.push({ ...where, what: `a click on diamond ${first}`, expected: "both halves of its line selected", actual: `${selectedHalves}` });
+      clicked++;
+      await page.keyboard.press("Escape");
+    }
+    await toggleOption(page, "Learning");
+  }
+
+  if (found.length) {
+    const md = testInfo.outputPath("show-graph-learning-mismatches.md");
+    writeFileSync(md, `${table(found)}\n`);
+    await testInfo.attach("show-graph-learning-mismatches.md", { path: md, contentType: "text/markdown" });
+    console.log(table(found));
+  }
+  expect(found.length, `not as show_graph draws it with learning shown:\n${table(found)}`).toBe(0);
+  expect(diamonds, "diamonds checked").toBeGreaterThanOrEqual(3);
+  expect(clicked, "diamonds clicked").toBe(LEARNING_MODELS.length);
 });

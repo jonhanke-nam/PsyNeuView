@@ -22,6 +22,32 @@ export interface MechanismInfo {
   parameterPorts?: PortInfo[];
   params: Record<string, unknown>;
   function: FunctionInfo | null;
+  /** PsyNeuLink's input/output labels per port (#459); absent when the node has none. */
+  labelsDicts?: LabelsDicts;
+}
+
+/** One label and the whole port value it names (PsyNeuLink's label: value). */
+export interface LabelsDictEntry {
+  label: string;
+  /** The value as numbers; null when it is not plain numbers (see valueText). */
+  value: unknown;
+  valueText?: string;
+}
+
+/** The labels for one port, from input_labels_dict or output_labels_dict (#459). */
+export interface LabelsDictGroup {
+  /** Null when the model's key names no port of the node (see portKey). */
+  portIndex: number | null;
+  portName: string | null;
+  /** True for plain label: value entries, which PsyNeuLink applies to port 0. */
+  fromShorthand: boolean;
+  portKey?: string;
+  labels: LabelsDictEntry[];
+}
+
+export interface LabelsDicts {
+  input: LabelsDictGroup[];
+  output: LabelsDictGroup[];
 }
 
 export interface GSCInfo {

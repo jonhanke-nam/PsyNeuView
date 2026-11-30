@@ -15,6 +15,7 @@ import { applyShowGraphPlacementWithCurves, knownSize } from "./showGraphLayout"
 import { useShowGraphCurves } from "@/stores/showGraphCurvesStore";
 import { placeCims } from "./cimPlacement";
 import { shapedBoxFor } from "./nodeBox";
+import { LEARNED_PROJECTION_NODE } from "./learnedProjections";
 import { nodeShapeFor } from "./nodeShape";
 import { tidyIoRows } from "./ioRows";
 import { ioRowsNotApplying, useIoRowsStore, type IoRows } from "@/stores/ioRowsStore";
@@ -94,11 +95,19 @@ function computeMinRankSep(nodes: Node[], edges: Edge[], baseRankSep: number): n
 export const LAYERED_NODE_WIDTH = 180;
 
 /**
+ * A node drawn in one of show_graph's shapes at its proportions: a mechanism,
+ * or a projection that learns, drawn as its diamond with learning shown (#469).
+ */
+export function isShapedNode(node: Node): boolean {
+  return node.type === "mechanismNode" || node.type === LEARNED_PROJECTION_NODE;
+}
+
+/**
  * A node's drawn box: as measured, or before it has been drawn, the box for its
  * name. A layout's slot can be bigger than the box (#210), and a box placed by
  * its slot's corner would sit off-centre, out of line with its row and column.
  */
-function drawnBox(node: Node): { w: number; h: number } {
+export function drawnBox(node: Node): { w: number; h: number } {
   const known = knownSize(node);
   if (known.w !== undefined && known.h !== undefined) return { w: known.w, h: known.h };
   const label = (node.data as { label?: string } | undefined)?.label;
@@ -114,7 +123,7 @@ function drawnBox(node: Node): { w: number; h: number } {
  * assumed width, so their spacing is unchanged.
  */
 function boxWidth(node: Node, assumed: number): number {
-  return Math.max(assumed, node.type === "mechanismNode" ? drawnBox(node).w : knownSize(node).w ?? 0);
+  return Math.max(assumed, isShapedNode(node) ? drawnBox(node).w : knownSize(node).w ?? 0);
 }
 
 export function applyDagreLayout(
@@ -309,7 +318,7 @@ export function applyDagreLayout(
     if (!d) continue;
     const isGroup = node.type === "compositionNode";
     const insetSize = insetSizes?.get(node.id);
-    const isMechanism = node.type === "mechanismNode";
+    const isMechanism = isShapedNode(node);
     const w = isCluster(node.id) ? d.width : insetSize ? insetSize.width : isGroup ? 300 : isMechanism ? drawnBox(node).w : boxWidth(node, nodeWidth);
     const h = isCluster(node.id) ? d.height : insetSize ? insetSize.height : isGroup ? 200 : isMechanism ? drawnBox(node).h : nodeHeight;
     topLeft.set(node.id, { x: d.x - w / 2, y: d.y - h / 2 });
@@ -417,7 +426,7 @@ function repositionTopLevel(
   for (const node of nodes) {
     const c = centers.get(node.id);
     if (!c) continue;
-    const { w, h } = node.type === "mechanismNode" ? drawnBox(node) : nodeSize(node);
+    const { w, h } = isShapedNode(node) ? drawnBox(node) : nodeSize(node);
     const x = c.x - w / 2;
     const y = c.y - h / 2;
     topLeft.set(node.id, { x, y });

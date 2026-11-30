@@ -245,9 +245,15 @@ export function pastedRows(text: string, width: number): string[] {
  * their parsed values, so `[[0, 1]]` typed for a port shows as `[0, 1]`; a
  * port that doesn't parse shows its text as typed.
  */
-export function wholeTrialText(texts: string[], parsed: ParseResult[]): string {
+export function wholeTrialText(
+  texts: string[],
+  parsed: Array<ParseResult | { ok: true; value: Tensor; label?: string }>,
+): string {
   const parts = texts.map((text, p) => {
     const r = parsed[p];
+    // A port given as a PsyNeuLink label is written as the label (#459), in
+    // quotes, as it is passed to Composition.run.
+    if (r && r.ok && "label" in r && r.label !== undefined) return JSON.stringify(r.label);
     return r && r.ok ? formatTensor(r.value) : text.trim() || "?";
   });
   return parts.length === 1 ? parts[0] : `[${parts.join(", ")}]`;

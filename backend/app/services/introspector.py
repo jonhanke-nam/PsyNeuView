@@ -13,9 +13,12 @@ import sys
 import numpy as np
 from pathlib import Path
 
+from app.services.fresh_source import module_spec
+
 from app.services.sandbox import run_in_sandbox
 from app.services.show_graph_guard import suppress_show_graph
 from app.services.execution_modes import composition_execution_modes
+from app.services.value_labels import labels_dicts
 
 
 def load_and_introspect(
@@ -70,6 +73,7 @@ _SKIP_MECH_PARAMS = {
     "has_initializers", "input_ports", "output_ports", "function",
     "integrator_function", "integrator_function_value",
     "initial_value", "termination_measure", "termination_measure_value",
+    # Shown in their own per-port form as "labelsDicts" (#459), not as params.
     "input_labels_dict", "output_labels_dict",
 }
 
@@ -153,7 +157,7 @@ def _load_and_introspect_inprocess(
     # - Clears sys.argv so argparse scripts use defaults
     # - Patches Composition.run/execute to no-ops (skips simulations)
     # - Suppresses matplotlib plotting
-    spec = importlib.util.spec_from_file_location("user_model", file_path)
+    spec = module_spec("user_model", file_path)  # from source, never a stale .pyc (#481)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 
@@ -812,7 +816,7 @@ def _serialize_mechanism(mech) -> dict:
             "params": func_params,
         }
 
-    return {
+    result = {
         "name": mech.name,
         "type": type(mech).__name__,
         "inputPorts": input_ports,
@@ -821,6 +825,12 @@ def _serialize_mechanism(mech) -> dict:
         "params": params,
         "function": func_info,
     }
+    # #459: PsyNeuLink's input/output labels, per port, in their own field
+    # (kept out of params, which the Inspector shows as editable rows).
+    found = labels_dicts(mech)
+    if found:
+        result["labelsDicts"] = found
+    return result
 
 
 def _extract_projection_params(proj) -> tuple[dict, dict | None]:

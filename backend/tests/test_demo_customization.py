@@ -16,7 +16,7 @@ import pytest
 
 from app.services.executor import run_model
 from app.services.introspector import load_and_introspect
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "customization.py"
 QUARTERS = {"FREQUENCY": [[1], [1], [1]], "TIME": [[0.25], [0.5], [0.75]]}
@@ -29,7 +29,7 @@ def _run(path):
 
 
 def test_the_menu_calls_it_customization():
-    assert _format_label(DEMO.stem) == "Customization"
+    assert _format_title(DEMO.stem) == "Customization"
 
 
 def test_the_python_function_is_wrapped_with_its_parameters():

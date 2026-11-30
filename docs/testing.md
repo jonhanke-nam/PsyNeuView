@@ -91,6 +91,59 @@ dangling projection renders a phantom node; training reaches "Training
 complete"), and writes the screenshots the Markdown embeds. So the docs can't
 silently drift from the app. See [tutorials/README.md](tutorials/README.md).
 
+### Nothing hidden on the graph (a ratchet) {#nothing-hidden}
+
+Design principle 3 says nothing on the graph is hidden or confusing (#389).
+`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens five
+models, each on a freshly loaded page:
+
+- the basic Stroop reference;
+- EGO, in its nested, flattened and PyTorch views;
+- MontagueDayanSejnowski96;
+- Botvinick, for its pairs of opposite arrows;
+- `demos/nested_compositions.py`.
+
+Each view is measured in every layout it offers: Custom (where it has saved
+positions), Layered with the direction fixed at Bottom-Up, and Like
+show_graph. Each is fitted to the window and scored in flow units, so zoom
+doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
+`nothingHidden.test.ts`.
+
+| Check | Rule |
+|---|---|
+| Lines through nodes | A line inside the oval of a node it doesn't connect to, for 4 units or more. Composition frames don't count. **Must be 0.** |
+| Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
+| Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
+| Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
+| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and that pass must take under 100 ms (about 15 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
+
+The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
+`model | view | layout`. It also records how many nodes and lines each view
+drew, so a view that stops drawing can't pass by having nothing to overlap.
+
+**When a number improves**, the test passes and prints which numbers improved.
+Lower the baseline in the same pull request, so the gain is locked in:
+
+```
+cd frontend && npx vite build
+PNV_NH_UPDATE_BASELINE=1 PW_PROD_PORT=<port> PYTHONPATH=$PWD/../backend \
+  npx playwright test e2e/nothing-hidden.spec.ts
+```
+
+The same command raises the baseline. Do that only on purpose, and say why in
+the pull request: the diff of the JSON shows exactly what got worse.
+
+**Layout that changes between runs:** a measurement listed in `UNSTEADY` in
+the spec, with its reason, is held only to the must-be-0 rules, not to its
+baseline. The list is empty: EGO's PyTorch view in Layered was on it until
+#441 made that layout the same from run to run.
+
+`PNV_NH_MODELS=a.py,b.py` narrows the models while you work on one. The
+models left out are then reported as not measured.
+
+The full study is in the #389 review notes: every reference model, the marked
+screenshots and the design options. This check is the part of it sized for CI.
+
 ## CI workflows
 
 Under `.github/workflows/`. All run on `ubuntu-latest` and install PsyNeuLink
@@ -264,7 +317,9 @@ When a reviewer, human or CodeRabbit, keeps catching the same thing, add it ther
 ## Running locally
 
 ```bash
-# Tutorials — also regenerates docs/tutorials/assets/ screenshots
+# Tutorials. Pictures go to frontend/test-results/docs-shots/, not docs/ (#477)
+cd frontend && npm run build && npx playwright test e2e/tutorials
+# Retake the committed docs pictures (see "Retaking docs pictures" below)
 cd frontend && npm run tutorials:capture
 
 # Backend environment, from backend/uv.lock (#247). A new one gets the lock's
@@ -292,6 +347,38 @@ cd frontend && npx playwright test --grep "@ci\b" --shard=2/3 --list
 gh run download <run id> -n playwright-results-<run id> -D /tmp/pw-report
 npx playwright show-report /tmp/pw-report
 ```
+
+## Retaking docs pictures
+
+The tutorial specs, the reference-model walkthroughs
+(`e2e/tutorials/models/model-walkthroughs.spec.ts`) and the docs-shot specs
+(`e2e/docs-shots-*.spec.ts`) take the screenshots the docs show. A plain test
+run **does not touch the committed pictures** (#477): it writes them under
+`frontend/test-results/docs-shots/<path under docs/>`, which git ignores and
+Playwright clears at the start of each run. Look there to see what a run
+captured.
+
+To retake the committed pictures, ask for it with `PNV_DOCS_SHOTS=1`:
+
+```bash
+cd frontend && npm run build
+PNV_DOCS_SHOTS=1 npx playwright test e2e/tutorials            # tutorials + reference models
+PNV_DOCS_SHOTS=1 npx playwright test e2e/docs-shots-saving.spec.ts
+npm run tutorials:capture                                     # the same, against the dev server
+```
+
+Then commit the pictures on their own, in a branch for that, and review them
+first: pixel noise alone changes most of them.
+
+- **Taking a new picture:** get the folder from `docsShotsDir("<path under
+  docs/>")` or `docsShot(...)` in `frontend/e2e/docsShots.ts`. Never build a
+  path into `docs/` in a spec: `src/docsShotsGuard.test.ts` fails if one does.
+  Reading from `docs/` (a page, an inventory) is fine; list the file and the
+  exact path in that test's `READS_ONLY`.
+- **CI** never sets `PNV_DOCS_SHOTS`, and the e2e and tutorials workflows fail
+  if a run left anything under `docs/` changed.
+- **Committing after a test run:** stage paths by name, not `git commit -a`,
+  and check `git status` shows no `docs/**/*.png` you didn't mean to change.
 
 ## Conventions & maintenance
 

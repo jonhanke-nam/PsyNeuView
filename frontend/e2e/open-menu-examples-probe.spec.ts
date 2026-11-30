@@ -20,7 +20,7 @@ const STATUS = "GET /api/psyneulink-examples/status";
 async function stubExamples(page: Page, statusDelayMs: number): Promise<{ statusRequests: () => number }> {
   let count = 0;
   await page.route("**/api/psyneulink-examples", (route) =>
-    route.fulfill({ json: { available: true, models: [{ name: "stub", label: "Stub", path: "/stub.py" }] } }),
+    route.fulfill({ json: { available: true, models: [{ name: "stub", title: "Stub", path: "/stub.py" }] } }),
   );
   await page.route("**/api/psyneulink-examples/status", async (route) => {
     count += 1;

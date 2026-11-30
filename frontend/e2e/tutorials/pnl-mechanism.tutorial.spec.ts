@@ -12,17 +12,10 @@
  */
 // mutatingTest: the walkthrough creates a model, so it needs a clean slate.
 import { mutatingTest as test, expect, showCourse } from "../test-base";
+import { docsShot } from "../docsShots";
 import { loadWalkthrough, runWalkthrough } from "../tourDriver";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/tour",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/tour");
 
 const lesson = loadWalkthrough("pnl-mechanism");
 

@@ -15,17 +15,12 @@
  * checked-in reference model would rewrite one.
  */
 import { readOnlyTest as test, expect } from "../test-base";
-import { fileURLToPath } from "url";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { docsShot } from "../docsShots";
+import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/two-headed",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/two-headed");
 
 /** What someone would write in PyCharm to begin with. */
 const STARTING_MODEL = [

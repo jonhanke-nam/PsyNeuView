@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from app.services.executor import run_model
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "constructing_compositions.py"
 LINE2 = "pathway=[input_layer, output_layer])"
@@ -49,7 +49,7 @@ def _run(path, trials=1):
 
 
 def test_the_menu_calls_it_constructing_compositions():
-    assert _format_label(DEMO.stem) == "Constructing Compositions"
+    assert _format_title(DEMO.stem) == "Constructing Compositions"
 
 
 def test_lines_pass_the_input_through(tmp_path):

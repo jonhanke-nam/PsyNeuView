@@ -1,0 +1,302 @@
+/**
+ * Nothing hidden on the graph: a ratchet (#389, design principle 3).
+ *
+ * Opens a few representative models in every view the view menu offers, and
+ * in each layout the view can show (Custom where it has saved positions, Auto
+ * Layered with the direction fixed at Bottom-Up, and Auto Like show_graph).
+ * Fits each to the window and scores it in flow units (src/utils/nothingHidden.ts):
+ *   - lines through nodes and nodes on nodes: must be 0;
+ *   - lines on lines (pairs, and their length), wiggles and hooks (#416):
+ *     may not go up from docs/testing-coverage/nothing-hidden-baseline.json;
+ *   - in Like show_graph, the canvas may draw show_graph's own overlaps but
+ *     add none: show_graph's picture (laid out by the same Graphviz from the
+ *     description the app fetched, mapped to the canvas's scale, at twice the
+ *     tolerance) must have every pair of lines on lines the canvas has, and
+ *     lines on lines may rise above the baseline only as far as show_graph's.
+ *     The canvas nudges show_graph's own overlapping lines apart by a few
+ *     units (#389, utils/separateCourses.ts), so it may be below them; that
+ *     pass must stay cheap (SEPARATION_BUDGET_MS, a guard against blowups:
+ *     it takes about 15 ms on EGO).
+ * When something improves, the test says so and how to lower the baseline:
+ *
+ *   PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts
+ *
+ * The full study, every reference model with marked screenshots, is in the
+ * review notes for #389; this is its CI-sized part.
+ */
+import { mutatingTest as test, expect, closePalette } from "./test-base";
+import type { Page, Response } from "@playwright/test";
+import { Graphviz } from "@hpcc-js/wasm-graphviz";
+import { execSync } from "child_process";
+import { existsSync, readFileSync, writeFileSync } from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { SEPARATION_MEASURE } from "../src/utils/showGraphLayout";
+import { addedOverlaps, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
+import { readGeometry, showGraphGeometry } from "./nothingHiddenRead";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const BACKEND_DIR = path.resolve(__dirname, "..", "..", "backend");
+const BASELINE = path.resolve(__dirname, "..", "..", "docs", "testing-coverage", "nothing-hidden-baseline.json");
+const UPDATE = process.env.PNV_NH_UPDATE_BASELINE === "1";
+const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts";
+
+// The show_graph agreement batch's representative models (the basic Stroop,
+// EGO in its nested, flattened and PyTorch views, a learning model, a
+// composition inside another), plus Botvinick for its pairs of opposite arrows.
+const MODELS = [
+  "reference_models/stroop_reference_basic.py",
+  "reference_models/Giallanza2024_ego_study2.py",
+  "reference_models/MontagueDayanSejnowski96.py",
+  "reference_models/Botvinick_conflict_monitoring_model.py",
+  "demos/nested_compositions.py",
+];
+
+// Measurements whose layout changes from run to run, so their counts can't be
+// held to a baseline: still measured, and still held to the rules that need
+// none (nothing through a node, no nodes on nodes).
+// Keyed like the baseline, each with its reason. Empty since #441 made the
+// Layered layout of EGO's PyTorch view the same from run to run.
+const UNSTEADY: Record<string, string> = {};
+
+// The most one separation pass may take, in the browser (#389). It is about
+// 15 ms on EGO's flattened view; this only catches a pass gone badly wrong.
+const SEPARATION_BUDGET_MS = 100;
+
+const layoutSelect = (page: Page) =>
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const viewSelect = (page: Page) =>
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+const loaded = (page: Page) =>
+  page.waitForResponse((r) => r.url().includes("/api/model/load") && r.ok(), { timeout: 60000 });
+
+/** Every show_graph description the page fetches. */
+function captureShowGraph(page: Page) {
+  const all: string[] = [];
+  const pending: Promise<void>[] = [];
+  page.on("response", (r: Response) => {
+    if (!r.url().includes("/api/model/show-graph") || r.request().method() !== "POST") return;
+    pending.push(r.json().then((b: { dot?: string }) => { if (r.ok() && b.dot) all.push(b.dot); }).catch(() => {}));
+  });
+  return { all, settle: () => Promise.all(pending).then(() => {}) };
+}
+
+/** Wait until the app is idle and two reads of the canvas a moment apart agree. */
+async function settled(page: Page) {
+  await expect(page.getByTestId("busy-wheel")).toHaveCount(0, { timeout: 60000 }).catch(() => {});
+  const read = () =>
+    page
+      .getByTestId("graph-canvas")
+      .locator(".react-flow__node, path.react-flow__edge-path")
+      .evaluateAll((els) =>
+        els.map((el) => {
+          // A line's whole course, not just its box: the router can redraw a
+          // line within the same box after the nodes have stopped moving.
+          if (el.tagName === "path") return el.getAttribute("d") ?? "";
+          const r = el.getBoundingClientRect();
+          return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(",");
+        }),
+      );
+  let last = JSON.stringify(await read());
+  for (let i = 0; i < 25; i++) {
+    await page.waitForTimeout(300);
+    const now = JSON.stringify(await read());
+    if (now === last) break;
+    last = now;
+  }
+}
+
+async function openModel(page: Page, model: string) {
+  const file = path.basename(model);
+  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByRole("button", { name: "Open from path…" }).click();
+  const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
+  await prompt.fill(path.join(BACKEND_DIR, model));
+  await Promise.all([
+    page.waitForResponse(
+      (r) => r.url().includes("/api/model/load") && (r.request().postData() ?? "").includes(file),
+      { timeout: 60000 },
+    ),
+    prompt.press("Enter"),
+  ]);
+  await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
+  await settled(page);
+}
+
+async function views(page: Page): Promise<{ value: string; label: string }[]> {
+  const select = viewSelect(page);
+  if (!(await select.isVisible().catch(() => false))) return [{ value: "", label: "the model" }];
+  return select.locator("option").evaluateAll((os) =>
+    os.map((o) => ({ value: (o as HTMLOptionElement).value, label: (o.textContent ?? "").trim() })),
+  );
+}
+
+/** Lay the view out afresh in `style`; Layered runs Bottom-Up, as show_graph does. */
+async function setLayout(page: Page, style: "layered" | "showgraph") {
+  const sel = layoutSelect(page);
+  // Always arrive from the other layout, so every measurement starts from the
+  // same state whatever was open before it (Layered draws a few routed lines
+  // slightly differently otherwise, and a borderline wiggle comes and goes).
+  if (style === "layered" && (await sel.inputValue()) !== "showgraph") await setLayout(page, "showgraph");
+  if (style === "showgraph" && (await sel.inputValue()) !== "layered") await setLayout(page, "layered");
+  if (style === "showgraph") {
+    // show_graph's description is fetched, then the relayout lands. A view
+    // drawing the same graph as the last reuses the layout and fetches nothing,
+    // and so does one whose description was fetched when it opened. The
+    // request, when there is one, goes out as the option is chosen.
+    const asked = page
+      .waitForRequest((r) => r.url().includes("/api/model/show-graph") && r.method() === "POST", { timeout: 1500 })
+      .catch(() => null);
+    await sel.selectOption(style);
+    const request = await asked;
+    if (request) await request.response();
+    await page.waitForTimeout(500);
+  } else {
+    await sel.selectOption(style);
+    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-view-option-direction").selectOption("BT");
+    await page.keyboard.press("Escape");
+  }
+  await settled(page);
+}
+
+async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Promise<Measured & { worst: string[] }> {
+  await page.getByTestId("graph-canvas").locator(".react-flow__controls-fitview").click();
+  await settled(page);
+  const geo = await readGeometry(page);
+  const s = scoreGeometry(geo);
+  const sm = smoothnessOf(geo.edges);
+  const m: Measured & { worst: string[] } = {
+    edges: s.edges,
+    nodes: s.nodes,
+    throughNodePairs: s.throughNodePairs,
+    nodeOverlapPairs: s.nodeOverlapPairs,
+    edgeOverlapPairs: s.edgeOverlapPairs,
+    edgeOverlapLen: s.edgeOverlapLen,
+    wiggles: sm.wiggles,
+    hooks: sm.hooks,
+    worst: [...s.worst, ...sm.worst],
+  };
+  if (dots?.all.length) {
+    // The description that draws most of the canvas's nodes, the latest on a tie.
+    const names = new Set(geo.nodes.filter((n) => !n.frame).map((n) => n.id));
+    let best: ReturnType<typeof showGraphGeometry> | null = null;
+    for (const dot of [...dots.all].reverse()) {
+      const g = showGraphGeometry(dots.gv, dot, names);
+      if (!best || g.hits > best.hits) best = g;
+    }
+    if (best) {
+      // show_graph's own picture at the canvas's scale, at twice the
+      // tolerance: a pair a pixel either side of the line in the two pictures
+      // is show_graph's, not the canvas's.
+      const own = scoreGeometry(fitToCanvas(best.geo, geo), 2 * TOL);
+      m.showGraphOverlapPairs = own.edgeOverlapPairs;
+      m.showGraphOverlapLen = own.edgeOverlapLen;
+      m.showGraphAdded = addedOverlaps(s.overlapPairs, own.overlapPairs);
+      m.worst.push(...own.worst.map((w) => `show_graph's own: ${w}`));
+    }
+    const took = await page.evaluate((name) => performance.getEntriesByName(name).map((e) => e.duration), SEPARATION_MEASURE);
+    if (took.length) {
+      const slowest = Math.max(...took);
+      m.worst.push(`separating show_graph's lines took ${slowest.toFixed(1)} ms at most (${took.length} passes)`);
+      expect(slowest, `separating show_graph's lines takes under ${SEPARATION_BUDGET_MS} ms`).toBeLessThan(SEPARATION_BUDGET_MS);
+    }
+  }
+  return m;
+}
+
+test("nothing hidden: representative models hold the line on overlaps, wiggles and hooks", { tag: "@ci" }, async ({ page }) => {
+  test.setTimeout(8 * 60_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.goto("/");
+  await closePalette(page);
+  const gv = await Graphviz.load();
+  const captured = captureShowGraph(page);
+  const results: Record<string, Measured> = {};
+  let clock = Date.now();
+  const record = (key: string, m: Measured & { worst: string[] }) => {
+    const { worst, ...counts } = m;
+    results[key] = counts;
+    const took = ((Date.now() - clock) / 1000).toFixed(1);
+    clock = Date.now();
+    console.log(`${key} (${took} s): ${JSON.stringify(counts)}${worst.length ? `\n    ${worst.join("\n    ")}` : ""}`);
+  };
+
+  // PNV_NH_MODELS=a.py,b.py narrows the models while working on one (the
+  // ratchet then reports the rest as not measured).
+  const only = process.env.PNV_NH_MODELS?.split(",").filter(Boolean);
+  for (const model of MODELS.filter((m) => !only?.length || only.some((o) => m.endsWith(o)))) {
+    // Each model on a freshly loaded page, so what was open before can't
+    // change how it is laid out (Layered places EGO's PyTorch view
+    // differently after another model has been open).
+    await page.goto("/");
+    await closePalette(page);
+    await openModel(page, model);
+    for (const view of await views(page)) {
+      const key = (layout: string) => `${path.basename(model)} | ${view.label} | ${layout}`;
+      const from = captured.all.length;
+      const select = viewSelect(page);
+      if (view.value && (await select.inputValue()) !== view.value) {
+        await Promise.all([loaded(page), select.selectOption(view.value)]);
+      }
+      await settled(page);
+      // A view with saved positions opens in Custom: score that, then go to Auto.
+      const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+      if (await custom.isVisible().catch(() => false)) {
+        record(key("Custom"), await measure(page));
+        await Promise.all([loaded(page), custom.click()]);
+        await settled(page);
+      }
+      await setLayout(page, "layered");
+      record(key("Layered, Bottom-Up"), await measure(page));
+      await setLayout(page, "showgraph");
+      await captured.settle();
+      // The descriptions fetched since the view was chosen; none when it draws
+      // the same graph as the last view, which reuses that layout.
+      const all = captured.all.length > from ? captured.all.slice(from) : captured.all.slice(-1);
+      record(key("Like show_graph"), await measure(page, { gv, all }));
+    }
+  }
+
+  if (UPDATE) {
+    const commit = (() => { try { return execSync("git rev-parse --short=10 HEAD").toString().trim(); } catch { return ""; } })();
+    // Counts only: a pair show_graph keeps apart is a failure whatever the baseline says.
+    const sorted = Object.fromEntries(
+      Object.keys(results)
+        .sort()
+        .map((k) => {
+          const { showGraphAdded: _added, ...counts } = results[k];
+          return [k, counts];
+        }),
+    );
+    writeFileSync(
+      BASELINE,
+      JSON.stringify(
+        {
+          about:
+            "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, " +
+            "lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. " +
+            "Lines through nodes and nodes on nodes must be 0 whatever this says. Lower these in the pull request that improves them.",
+          regenerate: UPDATE_COMMAND,
+          measured: new Date().toISOString().slice(0, 10),
+          commit,
+          views: sorted,
+        },
+        null,
+        1,
+      ) + "\n",
+    );
+    console.log(`Wrote ${path.relative(process.cwd(), BASELINE)} (${Object.keys(results).length} measurements).`);
+  }
+
+  expect(existsSync(BASELINE), `${BASELINE} exists (make it with: ${UPDATE_COMMAND})`).toBe(true);
+  const baseline = JSON.parse(readFileSync(BASELINE, "utf8")).views as Record<string, Measured>;
+  const { failures, improvements } = ratchet(results, baseline, new Set(Object.keys(UNSTEADY)));
+  if (improvements.length && !UPDATE) {
+    console.log(
+      `\nNothing hidden: ${improvements.length} measurement(s) improved:\n  ${improvements.join("\n  ")}\n` +
+        `Lock the improvement in by lowering the baseline in this pull request:\n  ${UPDATE_COMMAND}\n`,
+    );
+  }
+  expect(failures, "nothing-hidden ratchet (docs/testing.md, 'Nothing hidden')").toEqual([]);
+});
