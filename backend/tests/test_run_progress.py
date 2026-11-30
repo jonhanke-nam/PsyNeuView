@@ -8,6 +8,7 @@ trial's mean over the epochs.
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -53,6 +54,23 @@ def test_the_sandboxed_run_streams_one_event_per_trial():
     assert [e["trial"] for e in events] == [1, 2, 3]
     # The streamed times are the ones the response carries.
     assert [e["seconds"] for e in events] == result["trial_seconds"]
+
+
+@pytest.mark.parametrize("mode", ["fork", "pool"])
+def test_a_run_in_a_fresh_process_streams_too(mode, monkeypatch):
+    """While the assistant has written something (or under the OS sandbox),
+    each task runs in a fresh process: a fork server child or a pool worker
+    (#179, #187). Their progress lines reach the caller as the warm worker's do."""
+    from app.services import sandbox
+    from app.services.assistant import review as assistant_review
+    monkeypatch.setenv("PSYNEUVIEW_WORKER_ISOLATION", mode)
+    monkeypatch.setattr(assistant_review, "worker_must_be_fresh", lambda: True)
+    events = []
+    result = run_model(TEST_MODEL, "stroop_model", THREE_TRIALS, on_progress=events.append)
+    assert "error" not in result, result
+    assert [e["trial"] for e in events] == [1, 2, 3]
+    assert [e["seconds"] for e in events] == result["trial_seconds"]
+    assert sandbox.isolation_mode() == mode
 
 
 def test_progress_entries_live_only_while_their_run_does():
