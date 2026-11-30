@@ -2407,8 +2407,22 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // asked for this rebuild (#204). A load is the app's doing, not an edit
     // the user made: the edits that lead to one are recorded where they are
     // made, and a change of view is not an edit at all.
-    // setTimeout ensures set() above takes effect before snapshot capture
-    setTimeout(() => recordAction(opts?.step ?? "Model updated", { edit: false }), 0);
+    // setTimeout ensures set() above takes effect before snapshot capture.
+    // A named step is a frame button the user pressed: it is recorded even
+    // in the pause after an Undo or Redo, which is there for the app's own
+    // rebuild. That pause is 2 s, and a rebuild the backend answers from
+    // what it kept (#468) is back well inside it, so a frame button pressed
+    // just after an Undo used to vanish from History.
+    setTimeout(() => {
+      const history = useHistoryStore.getState();
+      const holding = opts?.step !== undefined && history.isRestoring;
+      if (holding) history.setRestoring(false);
+      try {
+        recordAction(opts?.step ?? "Model updated", { edit: false });
+      } finally {
+        if (holding) history.setRestoring(true);
+      }
+    }, 0);
   },
 }));
 
