@@ -248,6 +248,17 @@ version>`; a hit skips only the download, never the apt deps. The cache is saved
 right after the download rather than at job end, so a job that later fails or is
 cancelled still fills it.
 
+### The experimental AI assistant, off and on (#200, #458) {#assistant-states}
+
+The AI assistant ships as an experimental feature, off by default. So CI tests both states.
+
+- **Backend.**
+  - `backend pytest` (and 3.14) runs with `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0`, as users have it. `tests/conftest.py` skips the assistant's own test files then, and `tests/test_assistant_experimental.py` proves the assistant is absent.
+  - **`backend pytest (assistant on)`** runs the whole suite with it on. It then runs the runner guard under the worker pool, and the guard's and the sandbox's attacks with every run sandboxed.
+  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox. A run that makes macOS write a Python crash report fails.
+- **Browser.** The e2e shards run `@ci` with the assistant off. The specs that stub the assistant also stub the switch, so they run there too; those that need the real backend's assistant skip. A fourth matrix entry, **`e2e shard assistant on`**, runs `--grep @assistant` with it on.
+- **Locally**, set `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1` for pytest or Playwright to run the "on" state. Leave it unset or `0` for "off". The suite fixes it to `0` when unset, so your own Settings never decides it.
+
 ### The e2e shards {#e2e-shards}
 
 `e2e.yml` (#295) runs the `@ci` specs as **3 shards on 3 runners at once**,
