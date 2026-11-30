@@ -93,3 +93,19 @@ describe("a projection that learns, drawn as its diamond", () => {
     expect(Object.keys(positionsOnScreen(nodes))).toContain("Input");
   });
 });
+
+describe("a diamond placed between its ends", () => {
+  it("moves aside, across the line, off a node that sits midway", () => {
+    const { nodes, edges } = xor();
+    splitLearnedProjections(nodes, edges, [{ name: "Input Weights" }]);
+    // A node right where the diamond would go.
+    nodes.push(node("PredictionError", 0, 280));
+    const size = (n: Node) => (n.type === LEARNED_PROJECTION_NODE ? { w: 100, h: 40 } : { w: 60, h: 40 });
+    placeLearnedProjections(nodes, edges, size);
+    const d = nodes.find((n) => n.type === LEARNED_PROJECTION_NODE)!;
+    // Still level with the midpoint (the ends are one above the other), but clear of the node.
+    expect(d.position.y).toBe(300 + 20 - 20);
+    const pe = { x0: 0, x1: 60 };
+    expect(d.position.x + 100 <= pe.x0 || d.position.x >= pe.x1).toBe(true);
+  });
+});

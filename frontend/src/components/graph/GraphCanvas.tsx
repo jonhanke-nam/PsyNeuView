@@ -45,7 +45,7 @@ import { CompositionNode } from "./CompositionNode";
 import { CIMNode } from "./CIMNode";
 import { DanglingNode } from "./DanglingNode";
 import { LearnedProjectionNode } from "./LearnedProjectionNode";
-import { LEARNED_PROJECTION_NODE, type LearnedProjectionData } from "@/utils/learnedProjections";
+import { LEARNED_PROJECTION_NODE, isLearnedProjectionNode, placeLearnedProjections, type LearnedProjectionData } from "@/utils/learnedProjections";
 import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
@@ -517,13 +517,22 @@ export function GraphCanvas() {
         return;
       }
       const copies = onScreen.map((n) => ({ ...n }));
-      const moved = separateOverlappingNodes(copies, (n) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT });
-      if (moved.length === 0) return;
-      const at = new Map(copies.filter((n) => moved.includes(n.id)).map((n) => [n.id, n.position]));
+      const sizeOf = (n: Node) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT };
+      const moved = separateOverlappingNodes(copies, sizeOf);
+      // #469: a learned projection's diamond isn't saved; it goes between its
+      // ends as they now are, clear of every node, at its drawn size.
+      const before = new Map(copies.filter(isLearnedProjectionNode).map((n) => [n.id, n.position]));
+      placeLearnedProjections(copies, useModelStore.getState().edges, sizeOf);
+      const shifted = copies.filter(
+        (n) => before.has(n.id) && (before.get(n.id)!.x !== n.position.x || before.get(n.id)!.y !== n.position.y),
+      );
+      if (moved.length === 0 && shifted.length === 0) return;
+      const at = new Map(copies.filter((n) => moved.includes(n.id) || shifted.includes(n)).map((n) => [n.id, n.position]));
       const store = useModelStore.getState();
       useModelStore.setState({
         nodes: store.nodes.map((n) => (at.has(n.id) ? { ...n, position: at.get(n.id)! } : n)),
       });
+      if (moved.length === 0) return;
       const labels = moved.map((id) => {
         const n = copies.find((c) => c.id === id);
         return String((n?.data as { label?: string } | undefined)?.label || id);

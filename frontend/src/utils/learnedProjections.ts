@@ -134,8 +134,10 @@ export function splitLearnedProjections(
 
 /**
  * Put each diamond midway between its sender and receiver, for a layout that
- * didn't place it itself (a custom one: the diamonds aren't saved). `size`
- * gives a node's box.
+ * didn't place it itself (a custom one: the diamonds aren't saved). Where a
+ * node already sits there, the diamond moves aside, across the line between
+ * its ends, to the nearest place clear of every node (#389: nothing hidden).
+ * `size` gives a node's box.
  */
 export function placeLearnedProjections(
   nodes: Node[],
@@ -143,6 +145,7 @@ export function placeLearnedProjections(
   size: (n: Node) => { w: number; h: number },
 ): void {
   const byId = new Map(nodes.map((n) => [n.id, n]));
+  const GAP = 12;
   for (const n of nodes) {
     if (!isLearnedProjectionNode(n)) continue;
     const projectionId = (n.data as unknown as LearnedProjectionData).projectionId;
@@ -158,6 +161,26 @@ export function placeLearnedProjections(
     };
     const a = centre(s), b = centre(t);
     const { w, h } = size(n);
-    n.position = { x: (a.x + b.x) / 2 - w / 2, y: (a.y + b.y) / 2 - h / 2 };
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    // Across the line between the ends.
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const across = { x: -(b.y - a.y) / len, y: (b.x - a.x) / len };
+    const others = nodes.filter((m) => m !== n && m.parentId === n.parentId && !m.hidden && m.type !== "compositionNode");
+    const clear = (c: { x: number; y: number }) =>
+      others.every((m) => {
+        const { w: mw, h: mh } = size(m);
+        return (
+          c.x + w / 2 + GAP <= m.position.x || m.position.x + mw + GAP <= c.x - w / 2 ||
+          c.y + h / 2 + GAP <= m.position.y || m.position.y + mh + GAP <= c.y - h / 2
+        );
+      });
+    let at = mid;
+    const step = Math.max(8, Math.min(w, h) / 2);
+    for (let k = 0; k <= 60 && !clear(at); k++) {
+      const d = Math.ceil(k / 2) * step * (k % 2 ? 1 : -1);
+      at = { x: mid.x + across.x * d, y: mid.y + across.y * d };
+    }
+    if (!clear(at)) at = mid;
+    n.position = { x: at.x - w / 2, y: at.y - h / 2 };
   }
 }
