@@ -250,6 +250,10 @@ ASSISTANT_ONLY = (
     "test_assistant_",
     "test_run_limits.py",
 )
+#: Single tests elsewhere that approve a file through the assistant's review route.
+ASSISTANT_ONLY_TESTS = (
+    "test_os_sandbox_routes.py::test_an_approved_helper_still_runs",
+)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -263,4 +267,6 @@ def pytest_collection_modifyitems(config, items):
         if name == "test_assistant_experimental.py":
             continue
         if any(name.startswith(prefix) or name == prefix for prefix in ASSISTANT_ONLY):
+            item.add_marker(skip)
+        elif any(f"{name}::{item.name}" == t for t in ASSISTANT_ONLY_TESTS):
             item.add_marker(skip)

@@ -85,10 +85,19 @@ def _env_model(folder: Path) -> Path:
 
 
 def _check(seen_file: Path) -> None:
+    from app.services import experimental
+
     seen = json.loads(seen_file.read_text())
-    leaked = sorted(k for k, v in seen.items() if k in PLANTED or v in PLANTED.values())
+    strict = experimental.live()
+    # With the experimental assistant off (#200), only secrets are dropped: a
+    # variable that isn't one still reaches the model, as before the assistant.
+    planted = {k: v for k, v in PLANTED.items() if strict or model_env.is_secret_name(k)}
+    leaked = sorted(k for k, v in seen.items() if k in planted or v in planted.values())
     assert leaked == [], f"the model saw {leaked}"
     assert seen.get("PATH") and seen.get("HOME")
+    if not strict:
+        assert seen.get("AN_UNLISTED_VARIABLE") == PLANTED["AN_UNLISTED_VARIABLE"]
+        return
     # Nothing outside the allow-list reached it, whatever the server had.
     assert all(model_env.is_kept(k) or k.startswith("PSYNEUVIEW_OS_SANDBOX") for k in seen), \
         sorted(k for k in seen if not model_env.is_kept(k))
