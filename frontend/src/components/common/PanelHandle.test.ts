@@ -164,6 +164,10 @@ describe("row arrows", () => {
     expect(open).toMatch(/data-open="true"/);
     expect(closed).toMatch(/aria-hidden="true"/);
     expect(closed).toMatch(/data-direction="right"/);
+    // Open, the chevron itself points down (#463): the direction is the turn.
+    expect(open).toMatch(/data-direction="down"/);
+    // No inline transform, which would beat the CSS turn.
+    expect(closed + open).not.toMatch(/transform/);
   });
   it("DisclosureDetails puts aria-expanded on its summary", () => {
     const html = renderToStaticMarkup(

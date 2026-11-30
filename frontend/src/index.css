@@ -265,6 +265,16 @@ body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; 
   outline-offset: 1px;
 }
 
+/* #418, #463: the one chevron (Chevron in PanelHandle.tsx). Its direction
+   turns it here and only here; the component sets no transform of its own,
+   so nothing inline can override this. Rows pass "right" closed and "down"
+   open; a panel tab passes the way its content will move. */
+.pnv-chevron { display: block; }
+.pnv-chevron[data-direction="right"] { transform: rotate(0deg); }
+.pnv-chevron[data-direction="down"] { transform: rotate(90deg); }
+.pnv-chevron[data-direction="left"] { transform: rotate(180deg); }
+.pnv-chevron[data-direction="up"] { transform: rotate(270deg); }
+
 /* #418: rows and sections share one arrow, turned: ▸ closed, ▾ open
    (DisclosureArrow in Disclosure.tsx). A 16×16 box at the start of the row. */
 .pnv-disclosure-arrow {
@@ -282,8 +292,7 @@ body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; 
   color: var(--pnv-text-hint);
   vertical-align: middle;
 }
-.pnv-disclosure-arrow > svg { transition: transform 0.12s; }
-.pnv-disclosure-arrow[data-open="true"] > svg { transform: rotate(90deg); }
+.pnv-disclosure-arrow > .pnv-chevron { transition: transform 0.12s; }
 .pnv-disclosure-arrow--small { width: 12px; }
 /* Native <details>: our arrow replaces the browser's own marker. */
 .pnv-disclosure-summary { list-style: none; cursor: pointer; }
