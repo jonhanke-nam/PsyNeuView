@@ -249,16 +249,16 @@ def _run_model_inprocess(
         for node in comp.nodes:
             if hasattr(node, "log"):
                 try:
-                    log_dict = node.log.nparray_dictionary()
-                    if log_dict:
-                        # log_dict is {context: {Run, Trial, Pass, Time_step, value}}
-                        for context_name, context_data in log_dict.items():
-                            trials = [int(t[0]) for t in context_data.get("Trial", [])]
-                            values = context_data.get("value", np.array([]))
-                            node_logs[node.name] = {
-                                "trials": trials,
-                                "values": _to_list(values),
-                            }
+                    # log_dict is {context: {Run, Trial, Pass, Time_step, value}};
+                    # the run's own context's entry, as in the sandbox (#514).
+                    from app.services.sandbox_worker import run_log_entry
+
+                    context_data = run_log_entry(node.log.nparray_dictionary(), comp.default_execution_id)
+                    if context_data is not None:
+                        node_logs[node.name] = {
+                            "trials": [int(t[0]) for t in context_data.get("Trial", [])],
+                            "values": _to_list(context_data.get("value", np.array([]))),
+                        }
                 except Exception:
                     pass
 
