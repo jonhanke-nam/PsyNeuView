@@ -35,3 +35,125 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   await page.locator('select:has(option[value="showgraph"])').selectOption("layered");
   await expect(curved).toHaveCount(0);
 });
+
+// A node's place on the canvas, in the graph's own coordinates (its drawn
+// place moves with the view; this doesn't).
+async function flowPosition(page: import("@playwright/test").Page, id: string) {
+  return page.locator(`.react-flow__node[data-id="${id}"]`).evaluate((el) => {
+    const m = /translate\(\s*([-\d.]+)px,\s*([-\d.]+)px\)/.exec((el as HTMLElement).style.transform);
+    return { x: Number(m?.[1]), y: Number(m?.[2]) };
+  });
+}
+
+/** Open Stroop — Basic, and hold show_graph's answers until `release` is called. */
+async function openWithShowGraphHeld(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
+  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByText("Stroop — Basic", { exact: true }).first().click();
+  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
+
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let answered!: () => void;
+  const ready = new Promise<void>((r) => (answered = r));
+  await page.route("**/api/model/show-graph", async (route) => {
+    const response = await route.fetch();
+    answered();
+    await held;
+    await route.fulfill({ response });
+  });
+  return { release, ready };
+}
+
+/**
+ * #501: show_graph's answer can take a second or two on a slow machine. One
+ * that came back while a node was being dragged redrew the graph and the drag
+ * was lost. Its answer is held here until the drag is under way: the drag
+ * lands, and the moved node's edge goes back to normal routing while the
+ * others take show_graph's courses.
+ */
+test("show_graph's answer arriving mid-drag doesn't cancel the drag @ci", async ({ page }) => {
+  // Held until the drag below has begun.
+  const { release, ready } = await openWithShowGraphHeld(page);
+  const curved = page.locator(".react-flow__edge path.pnv-edge-showgraph");
+  const total = await page.locator(".react-flow__edge").count();
+  expect(total).toBeGreaterThan(1);
+
+  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await ready;
+  const busy = page.getByTestId("busy-indicator");
+  await expect(busy).toHaveAttribute("data-visible", "true", { timeout: 10000 });
+  await expect(curved).toHaveCount(0);
+
+  const node = page.locator('.react-flow__node[data-id="color_input"]');
+  const start = await flowPosition(page, "color_input");
+  const zoom = await page.locator(".react-flow__viewport").evaluate((el) => {
+    const m = /scale\(\s*([-\d.]+)\)/.exec((el as HTMLElement).style.transform);
+    return Number(m?.[1] ?? 1);
+  });
+  const box = (await node.boundingBox())!;
+  const [x0, y0] = [box.x + box.width / 2, box.y + box.height / 2];
+  // Towards the middle of the canvas: near its edge, the canvas scrolls
+  // under a held drag and the node goes further than the pointer.
+  const pane = (await page.locator(".react-flow").boundingBox())!;
+  const dx = Math.sign(pane.x + pane.width / 2 - x0) * 120;
+  const dy = Math.sign(pane.y + pane.height / 2 - y0) * 60;
+  await page.mouse.move(x0, y0);
+  await page.mouse.down();
+  await page.mouse.move(x0 + dx / 2, y0 + dy / 2, { steps: 6 });
+
+  // The answer lands mid-drag and is worked out (the wheel stops), but the
+  // graph isn't redrawn under the pointer: that waits for the drop.
+  release();
+  await expect(busy).toHaveAttribute("data-visible", "false", { timeout: 30000 });
+  await page.mouse.move(x0 + dx, y0 + dy, { steps: 6 });
+  await expect(curved).toHaveCount(0);
+  const lastHeld = await flowPosition(page, "color_input");
+  await page.mouse.up();
+
+  // The other nodes take show_graph's places and courses; the dragged one
+  // stays where it was dropped, its edge drawn by normal routing.
+  await expect(curved).toHaveCount(total - 1, { timeout: 30000 });
+  const end = await flowPosition(page, "color_input");
+  // Where it was let go of, and moved by the drag (most of the way: React
+  // Flow starts the drag a few pixels in), not put back or sent to
+  // show_graph's place.
+  expect(Math.abs(end.x - lastHeld.x)).toBeLessThan(1);
+  expect(Math.abs(end.y - lastHeld.y)).toBeLessThan(1);
+  expect((end.x - start.x) / (dx / zoom)).toBeGreaterThan(0.75);
+  expect((end.y - start.y) / (dy / zoom)).toBeGreaterThan(0.75);
+});
+
+/**
+ * #501, what failed on CI: picking a layout fits the view for the next moment
+ * and a half, and show_graph's answer took longer on the CI runner. The graph
+ * moved after the view was fitted, mostly off-screen, and the drag that
+ * followed grabbed empty canvas. The view now follows the layout when it
+ * lands.
+ */
+test("a slow show_graph answer still shows the whole graph @ci", async ({ page }) => {
+  const { release, ready } = await openWithShowGraphHeld(page);
+  const curved = page.locator(".react-flow__edge path.pnv-edge-showgraph");
+  const total = await page.locator(".react-flow__edge").count();
+
+  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await ready;
+  // Longer than the view keeps fitting a newly picked layout (1.5 s).
+  await page.waitForTimeout(2500);
+  release();
+  await expect(curved).toHaveCount(total, { timeout: 30000 });
+
+  // Every node ends up inside the canvas.
+  const pane = (await page.locator(".react-flow").boundingBox())!;
+  await expect
+    .poll(async () => {
+      const boxes = await page.locator(".react-flow__node").evaluateAll((els) =>
+        els.map((el) => el.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+      );
+      return boxes.filter(
+        (b) => b.x < pane.x || b.y < pane.y || b.x + b.w > pane.x + pane.width || b.y + b.h > pane.y + pane.height,
+      ).length;
+    }, { timeout: 10000 })
+    .toBe(0);
+});
