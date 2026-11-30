@@ -8,9 +8,11 @@
  * names ride along on their lines), and afresh when it is let go. Opening the
  * same model again puts every name in the same place.
  *
+ * Scheduling conditions' badges, when shown, are placed in the same pass.
+ *
  * Every reference model and view is scored by e2e/nothing-hidden.spec.ts.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, showSchedulingArrows } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
@@ -29,7 +31,7 @@ function scratchModel(): string {
   return path.join(dir, NAME + ".py");
 }
 
-async function open(page: Page, model: string) {
+async function open(page: Page, model: string, names?: number) {
   await page.goto("/");
   await closePalette(page);
   await page.getByRole("button", { name: /Open/ }).first().click();
@@ -42,10 +44,11 @@ async function open(page: Page, model: string) {
   ]);
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
   await page.getByTestId("graph-view-options-button").click();
-  const names = page.getByTestId("graph-view-option-line-names");
-  if (!(await names.isChecked())) await names.check();
+  const toggle = page.getByTestId("graph-view-option-line-names");
+  if (!(await toggle.isChecked())) await toggle.check();
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("line-name")).toHaveCount(15, { timeout: 20000 });
+  if (names !== undefined) await expect(page.getByTestId("line-name")).toHaveCount(names, { timeout: 20000 });
+  else await expect(page.getByTestId("line-name").first()).toBeVisible({ timeout: 20000 });
   await settled(page);
 }
 
@@ -62,7 +65,7 @@ async function boxes(page: Page) {
       return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
     };
     return {
-      names: [...canvas.querySelectorAll('[data-testid="line-name"]')].map((el) => ({
+      names: [...canvas.querySelectorAll('[data-testid="line-name"], [data-testid="gsc-edge-badge"]')].map((el) => ({
         id: el.getAttribute("data-edge-id") ?? "",
         ...flow(el),
       })),
@@ -103,12 +106,12 @@ test("line names stay clear of each other and the nodes, placed once the lines s
   test.setTimeout(3 * 60_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   const model = scratchModel();
-  await open(page, model);
+  await open(page, model, 15);
   const first = await boxes(page);
   expect(overlaps(first)).toEqual([]);
 
   // Opening it again puts every name in the same place.
-  await open(page, model);
+  await open(page, model, 15);
   const again = await boxes(page);
   const at = (b: typeof first) => Object.fromEntries(b.names.map((n) => [n.id, [Math.round(n.x0), Math.round(n.y0)]]));
   expect(at(again)).toEqual(at(first));
@@ -127,3 +130,16 @@ test("line names stay clear of each other and the nodes, placed once the lines s
   await settled(page);
   expect(overlaps(await boxes(page))).toEqual([]);
 });
+
+test("scheduling conditions' badges are placed with the line names, clear of them and the nodes", { tag: "@ci" }, async ({ page }) => {
+  test.setTimeout(2 * 60_000);
+  await showSchedulingArrows(page);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const demo = path.resolve(REFERENCE, "..", "demos", "scheduling_demo.py");
+  await open(page, demo);
+  await expect(page.getByTestId("gsc-edge-badge").first()).toBeVisible();
+  const b = await boxes(page);
+  expect(b.names.length).toBeGreaterThan(await page.getByTestId("line-name").count());
+  expect(overlaps(b)).toEqual([]);
+});
+

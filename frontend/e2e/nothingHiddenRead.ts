@@ -49,9 +49,10 @@ export async function readGeometry(page: Page): Promise<Geometry> {
       pts.push({ x: q.x, y: q.y });
       edges.push({ id: g.getAttribute("data-id") ?? "", s: ends?.[0] ?? "", t: ends?.[1] ?? "", pts });
     });
-    // #508: each line's name as drawn, when it shows.
+    // #508: each line's name as drawn, when it shows, and each scheduling
+    // condition's badge (shown when Settings shows scheduling arrows).
     const labels: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
-    canvas.querySelectorAll('[data-testid="line-name"]').forEach((el) => {
+    canvas.querySelectorAll('[data-testid="line-name"], [data-testid="gsc-edge-badge"]').forEach((el) => {
       const cs = getComputedStyle(el);
       if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return;
       const r = el.getBoundingClientRect();
