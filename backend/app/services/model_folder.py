@@ -36,6 +36,7 @@ import hashlib
 import importlib
 import os
 import sys
+import sysconfig
 import threading
 import time
 from collections import Counter, OrderedDict
@@ -58,16 +59,57 @@ def _within(path: str | None, folder_real: str) -> bool:
     return real == folder_real or real.startswith(folder_real + os.sep)
 
 
+_installed: tuple[str, ...] | None = None
+
+
+def _installed_roots() -> tuple[str, ...]:
+    """Where code that is not the user's lives: Python itself, every place
+    packages are installed, and PsyNeuView's own code. Worked out once."""
+    global _installed
+    if _installed is None:
+        roots = {sys.prefix, sys.base_prefix, sys.exec_prefix,
+                 getattr(sys, "base_exec_prefix", sys.exec_prefix)}
+        for key in ("stdlib", "platstdlib", "purelib", "platlib"):
+            roots.add(sysconfig.get_paths().get(key) or "")
+        try:
+            import site
+            roots.update(site.getsitepackages())
+            roots.add(site.getusersitepackages())
+        except (AttributeError, OSError):  # a stripped-down site module
+            pass
+        roots.add(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # app/
+        _installed = tuple(sorted({os.path.realpath(r) for r in roots if r}))
+    return _installed
+
+
+def _installed_path(path: str) -> bool:
+    return any(_within(path, root) for root in _installed_roots())
+
+
 def _module_from(module, folder_real: str) -> bool:
-    """Was ``module`` loaded from a file (or package folder) in ``folder_real``?"""
-    if _within(getattr(module, "__file__", None), folder_real):
-        return True
+    """Is ``module`` the user's own Python code from ``folder_real``?
+
+    Only a ``.py`` file (or a folder without ``__init__.py``) in the folder,
+    never anything installed. A model's folder can hold installed code: a
+    model in ``backend/`` sits above ``backend/.venv``, and a library model
+    sits inside site-packages. Dropping a package imported from there during
+    the turn would make it import twice, and compiled extension modules
+    (onnx's, via nanobind) refuse that: "an object of the same name already
+    exists". Extension modules are never dropped either, for the same reason.
+    """
+    path = getattr(module, "__file__", None)
+    if path:
+        return (path.endswith(".py") and _within(path, folder_real)
+                and not _installed_path(path))
     # A namespace package (a folder without __init__.py) has no __file__.
     locations = getattr(module, "__path__", None)
     try:
-        return any(_within(p, folder_real) for p in (locations or ()))
+        locations = list(locations or ())
     except TypeError:
         return False
+    return bool(locations) and all(
+        _within(p, folder_real) and not _installed_path(p) for p in locations
+    )
 
 
 class _Turn:
