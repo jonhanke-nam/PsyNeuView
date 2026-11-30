@@ -16,7 +16,7 @@
 // (8 mechanisms, a custom layout). On some machines that layout left
 // color_hidden off-screen, so the Stroop walkthrough had nothing to ring.
 import { mutatingTest as test, expect } from "../test-base";
-import { loadWalkthrough, runWalkthrough } from "../tourDriver";
+import { loadWalkthrough, runWalkthrough, waitForWalkthroughEnd } from "../tourDriver";
 import { fileURLToPath } from "url";
 import path from "path";
 import { mkdirSync } from "fs";
@@ -76,7 +76,8 @@ test.describe(`Guided walkthrough: ${walkthrough.title}`, () => {
 
     await page.screenshot({ path: shot("complete.png") });
     // Walkthrough over: the overlay retires itself rather than lingering.
-    await expect(page.getByTestId("tour-overlay")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
+    await expect(page.getByTestId("tour-overlay")).toHaveCount(0);
   });
 });
 
@@ -97,7 +98,8 @@ test.describe(`Guided walkthrough: ${buildWalkthrough.title}`, () => {
       await page.screenshot({ path: shot(`build-step-${index + 1}.png`) });
     });
 
-    await expect(page.getByTestId("tour-overlay")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
+    await expect(page.getByTestId("tour-overlay")).toHaveCount(0);
   });
 });
 
@@ -118,7 +120,8 @@ test.describe(`Guided walkthrough: ${runWalkthroughDef.title}`, () => {
       await page.screenshot({ path: shot(`run-step-${index + 1}.png`) });
     });
 
-    await expect(page.getByTestId("tour-overlay")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
+    await expect(page.getByTestId("tour-overlay")).toHaveCount(0);
   });
 });
 
@@ -138,7 +141,8 @@ test.describe(`Guided walkthrough: ${ddm.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`ddm-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-overlay")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
+    await expect(page.getByTestId("tour-overlay")).toHaveCount(0);
   });
 });
 
@@ -154,7 +158,7 @@ test.describe(`Guided walkthrough: ${stroop.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`stroop-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
   });
 });
 
@@ -171,7 +175,7 @@ test.describe(`Guided walkthrough: ${dynamics.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`dynamics-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
   });
 });
 
@@ -196,7 +200,7 @@ test.describe(`Guided walkthrough: ${logistic.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`logistic-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
     // The exercise's point, checked on the model's own output rather than
     // trusted from the instructions: an input of 1 now gives exactly 1.
     const final = lastRun?.results?.at(-1)?.output.flat() ?? [];
@@ -231,7 +235,7 @@ test.describe(`Guided walkthrough: ${perceptron.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`perceptron-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
     const losses = [...lossByJob.values()];
     expect(losses.length, "two completed trainings").toBeGreaterThanOrEqual(2);
     const [andLoss, xorLoss] = [losses.at(-2)!, losses.at(-1)!];
@@ -253,7 +257,7 @@ test.describe(`Guided walkthrough: ${memory.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`memory-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
   });
 });
 
@@ -287,7 +291,7 @@ test.describe(`Guided walkthrough: ${semantic.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`semantic-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     const trainings = [...answersByJob.values()];
     expect(trainings.length, "two completed trainings").toBeGreaterThanOrEqual(2);
@@ -335,7 +339,7 @@ test.describe(`Guided walkthrough: ${conflict.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`conflict-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(lastTrials.length, "three runs").toBe(3);
     const RESPONSE = 1, ENERGY = 2, TASK_DEMAND = 4;
@@ -380,7 +384,7 @@ test.describe(`Guided walkthrough: ${ego.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`ego-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(predictions.length, "two runs").toBe(2);
     const [blocked, interleaved] = predictions;
@@ -427,7 +431,7 @@ test.describe(`Guided walkthrough: ${iscci.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`iscci-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(runs.length, "one run").toBe(1);
     for (const trial of runs[0]) {
@@ -483,7 +487,7 @@ test.describe(`Guided walkthrough: ${hebbian.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`hebbian-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(runs.length, "one run").toBe(1);
     expect(runs[0], "untrained: the triangle alone").toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1]);
@@ -528,7 +532,7 @@ test.describe(`Guided walkthrough: ${td.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`td-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(trainings.length, "two completed trainings").toBe(2);
     const [conditioning, lateCue] = trainings;
@@ -566,7 +570,7 @@ test.describe(`Guided walkthrough: ${vectors.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`vectors-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(runs, "five runs, each vector_c per trial").toEqual([
       [[50, 122]], // A b
@@ -602,7 +606,7 @@ test.describe(`Guided walkthrough: ${hopfield.title}`, () => {
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot(`hopfield-step-${index + 1}.png`) });
     });
-    await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
+    await waitForWalkthroughEnd(page);
 
     expect(runs.length, "three runs").toBe(3);
     const [noisy, between, overloaded] = runs;

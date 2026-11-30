@@ -22,7 +22,7 @@
  */
 import type { Page } from "@playwright/test";
 import { mutatingTest as test, expect } from "../test-base";
-import { loadWalkthrough, runWalkthrough, type Walkthrough } from "../tourDriver";
+import { loadWalkthrough, runWalkthrough, type Walkthrough, waitForWalkthroughEnd } from "../tourDriver";
 import { fileURLToPath } from "url";
 import path from "path";
 import { mkdirSync, rmSync } from "fs";
@@ -128,7 +128,7 @@ for (const part of PARTS as Walkthrough[]) {
         await shot(page, `${part.id}-step-${index + 1}`);
       });
 
-      await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10_000 });
+      await waitForWalkthroughEnd(page);
       // The developer track puts developer mode back as it found it.
       if (part.developerMode) {
         await expect(page.getByTestId("developer-mode-indicator")).toHaveCount(0);
