@@ -5310,6 +5310,12 @@ def _learning_profile(comp, is_autodiff):
 
 def _run_oneshot():
     """One-shot mode (original behavior): read one task, execute, exit."""
+    import os
+
+    # Nothing outlives this process, so there is nothing to keep (#468): a
+    # job's Learn, and the cold fallback, build as they always have.
+    os.environ["PSYNEUVIEW_BUILT_MODEL_CACHE"] = "0"
+    os.environ["PSYNEUVIEW_INTROSPECT_CACHE"] = "0"
     payload = sys.stdin.read()
     result_str = _handle_one_task(payload)
     print(RESULT_MARKER)
