@@ -351,7 +351,7 @@ export function GraphCanvas() {
   const pointerSize = useGraphPointerStore((s) => s.size);
   const addNotification = useNotificationStore((s) => s.addNotification);
 
-  const showProjectionLabels = useGraphSettings((s) => s.showProjectionLabels);
+  const showProjectionNames = useGraphSettings((s) => s.showProjectionNames);
   const showDimensions = useGraphSettings((s) => s.showDimensions);
   // View-state inputs to the rendering transform (refs #288). Reading
   // them via the settings store keeps `nodes` in canonical space; the
@@ -467,7 +467,7 @@ export function GraphCanvas() {
     const displayEdges = shownEdges.map((e) => {
       const d = e.data as any;
       let label: string | undefined;
-      if (showProjectionLabels) {
+      if (showProjectionNames) {
         label = d?.label || (e.label as string);
         if (showDimensions && d?.matrixShape) {
           label = (label || "") + ` (${d.matrixShape.join("x")})`;
@@ -485,7 +485,7 @@ export function GraphCanvas() {
       };
     });
     setEdges(displayEdges);
-  }, [storeNodes, storeEdges, setNodes, setEdges, showProjectionLabels, showDimensions, schedulingArrows]);
+  }, [storeNodes, storeEdges, setNodes, setEdges, showProjectionNames, showDimensions, schedulingArrows]);
 
   // #420: nodes never overlap (#389, principle 3). When saved positions have
   // just been applied, wait until the nodes are drawn (their sizes depend on
