@@ -507,6 +507,12 @@ def _vetted_get_code(self, fullname):
     return _original_get_code(self, fullname)
 
 
+# A loader that overrides ``get_code`` (PsyNeuView's own FreshSourceLoader,
+# #481, which compiles the file's current text) never reaches the wrapper
+# above; it asks for ``vet`` here instead, so the same check applies.
+_vetted_get_code.vet = vet
+
+
 def install(provider: Callable[[], tuple[dict, bool]] | None = None) -> None:
     """Put the finder first on ``sys.meta_path`` and the loader wrapper in
     place (once). ``provider``, if given, is asked for ``(tracked, broken)``

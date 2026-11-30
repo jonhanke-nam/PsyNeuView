@@ -196,12 +196,13 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/assistant/keys.py": (3, 0),    # the Keychain's `security` tool
         "services/checkout_updates.py": (1, 0),  # git
         "services/clone_manager.py": (3, 0),     # git
-        "services/converter.py": (0, 2),         # in-process load (spec + exec_module): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
-        "services/executor.py": (0, 8),          # in-process run, learn, input nodes (spec + exec_module each): require_runnable + guard_imports(); one keyword compile + eval of a parameter
+        "services/fresh_source.py": (0, 1),      # module_spec (#481): the model's own spec, loaded by its callers after require_runnable/check_model_path; FreshSourceLoader.get_code asks the guard's vet (#179)
+        "services/converter.py": (0, 1),         # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
+        "services/executor.py": (0, 5),          # in-process run, learn, input nodes (fresh_source.module_spec + exec_module each, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
         "services/file_writer.py": (0, 1),       # compile of a parameter value in "eval" mode to check its syntax; never run
         "services/github_auth.py": (1, 0),       # git credential helper
         "services/install_manager.py": (3, 0),   # pip or uv; whether uv runs (#259)
-        "services/introspector.py": (0, 4),      # in-process load (spec + exec_module): require_runnable + guard_imports(); one keyword compile + eval of a parameter
+        "services/introspector.py": (0, 3),      # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
         "services/jobs.py": (2, 0),              # the job worker: create_job → require_runnable; payload carries the state
         "services/locations.py": (1, 1),         # git; a dynamic import of an app module
         "services/bounded_run.py": (2, 0),       # a worker's process, its output read with a cap (#311, U4)
@@ -209,7 +210,7 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/quick_check.py": (0, 2),       # not a load: the "exec(" and "eval(" it looks for in the text (#256), and a compile that is never run
         "services/running_from.py": (1, 0),      # which process runs the app
         "services/sandbox.py": (6, 0),           # warm worker + cold fallback + the fork server (#187): run_in_sandbox → require_runnable; payload carries the state
-        "services/sandbox_worker.py": (2, 14),   # the fork server's fork of a clean child per task (#187), or on macOS its posix_spawn of a new interpreter that runs the same child (#458); the guard's own load (spec + exec_module); the OS sandbox's own load (spec + exec_module, #311); load_module (spec + exec_module) and load_module_resilient (spec, compile + exec): check_model_path + hooks; introspect's syntax compile; two keyword compile + eval
+        "services/sandbox_worker.py": (2, 12),   # load_module and load_module_resilient use fresh_source.module_spec (#481); the fork server's fork of a clean child per task (#187), or on macOS its posix_spawn of a new interpreter that runs the same child (#458); the guard's own load (spec + exec_module); the OS sandbox's own load (spec + exec_module, #311); load_module (spec + exec_module) and load_module_resilient (spec, compile + exec): check_model_path + hooks; introspect's syntax compile; two keyword compile + eval
         "services/settings_info.py": (2, 0),     # git
         "services/working_copies.py": (2, 0),    # which files are open
     }
