@@ -64,8 +64,16 @@ def _client():
 @off_only
 @pytest.mark.parametrize("method,path", ROUTES)
 def test_off_every_assistant_route_is_404(method, path):
-    resp = _client().request(method, path, headers=page_headers(), json={})
-    assert resp.status_code == 404, (method, path, resp.status_code, resp.text[:200])
+    """Answered exactly as a path that never existed: 404, or 405 for a
+    method other than GET once the built page is served (its catch-all
+    answers GET only)."""
+    client = _client()
+    resp = client.request(method, path, headers=page_headers(), json={})
+    never = client.request(method, "/api/no-such-route-ever", headers=page_headers(), json={})
+    assert resp.status_code in (404, 405), (method, path, resp.status_code, resp.text[:200])
+    assert resp.status_code == never.status_code, (method, path, resp.status_code, never.status_code)
+    if method == "GET":
+        assert resp.status_code == 404
 
 
 @off_only
@@ -151,7 +159,7 @@ def test_on_a_turn_off_closes_every_route_at_once(state):
     assert resp.json()["assistant"] == {**resp.json()["assistant"], "enabled": False, "active": False}
     for method, path in ROUTES:
         got = client.request(method, path, headers=page_headers(), json={})
-        assert got.status_code == 404, (method, path, got.status_code)
+        assert got.status_code == 404, (method, path, got.status_code)  # the live gate, before the restart
     # And the assistant's own "on" is gone: turning the feature back on
     # never resumes sending without a fresh consent.
     stored = json.loads(app_config_path().read_text())
