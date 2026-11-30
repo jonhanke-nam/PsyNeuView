@@ -41,6 +41,9 @@ export type NodeLabels = {
   // value components but only one real ControlSignal port). Those extra
   // components have no stable port name to key on, so they're named by
   // index here instead.
+  value_element_names?: string[];
+  // The same, under its name before #459 (PsyNeuLink's labels own the word).
+  // Still read; `value_element_names` wins when both are present.
   value_labels?: string[];
 };
 export type ModelLabels = Record<string, NodeLabels>;
@@ -139,8 +142,8 @@ export function resolveOutputLabels(
 }
 
 /**
- * Resolve the sidecar ``value_labels`` entry for a node's value component at
- * ``index`` (#564). Returns the positional label or ``null`` when none is set
+ * Resolve the element-names file's ``value_element_names`` entry (or the old
+ * ``value_labels`` key, #459) for a node's value component at ``index`` (#564). Returns the positional label or ``null`` when none is set
  * (callers fall back to the port's display name / raw ``OutputPort-i``).
  */
 export function resolveValueLabel(
@@ -148,7 +151,8 @@ export function resolveValueLabel(
   nodeName: string,
   index: number,
 ): string | null {
-  const valueLabels = lookupNode(labels, nodeName)?.value_labels;
+  const node = lookupNode(labels, nodeName);
+  const valueLabels = node?.value_element_names ?? node?.value_labels;
   if (!valueLabels || index < 0 || index >= valueLabels.length) return null;
   const name = valueLabels[index];
   return name && name.length > 0 ? name : null;
@@ -291,7 +295,8 @@ export function expandMultiPort(
   if (!value.every((p) => Array.isArray(p))) return null;
   return value.map((portValue, i) => {
     const portName = outputPorts?.[i]?.name ?? `OutputPort-${i}`;
-    // #564: a positional ``value_labels`` entry names the run-panel row
+    // #564: a positional ``value_element_names`` entry (``value_labels``
+    // before #459) names the run-panel row
     // directly — it takes precedence over the port's ``display_name`` so
     // value components without a real OutputPort (LC's v/w/time) are still
     // named, and the row stays stable regardless of port metadata.
