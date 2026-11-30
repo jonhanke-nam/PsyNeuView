@@ -79,6 +79,19 @@ The same flow runs Stroop — with LC:
 
 ![Per-trial results for the Stroop — with LC model](assets/running/results-stroop-lc-panel.png)
 
+### Results by output label
+
+A node with PsyNeuLink **output labels**
+(`params={pnl.OUTPUT_LABELS_DICT: {"red": [1, 0, 0], ...}}`, listed in the
+Inspector under **Output labels**) shows the matching label beside each of its
+values, in the trial cards and the **Results table**: `[1, 0, 0]  red`. The label
+is read after each trial with PsyNeuLink's own `get_output_labels`, in the run's
+context, so it always belongs to the value beside it. A value that matches no
+label shows just its numbers. When two labels stand for the same value, both are
+shown, `red / warm`; the first is the one PsyNeuLink reports. Each saved run's
+**Export** offers **CSV**, one row per trial and output with a `label` column,
+and the JSON and YAML records keep each trial's `labels` beside its output.
+
 ### A layer as a grid
 
 A node whose value is four or more numbers can be shown as a **grid** of
@@ -116,6 +129,9 @@ that node's input and output as a small picture. It is how the Hopfield demo's
 - [x] A run with PsyNeuLink labels gives the same results as the same run in
       numbers (checked by `backend/tests/test_value_labels_run.py` and
       `frontend/e2e/run-learn-pnl-labels.spec.ts`).
+- [x] Results show each value's output label, per trial (checked by
+      `backend/tests/test_output_labels_results.py` and
+      `frontend/e2e/results-pnl-labels.spec.ts`).
 
 > Models with intrinsic randomness (e.g. a noisy DDM) won't be bit-identical
 > run-to-run; the deterministic Stroop models are.

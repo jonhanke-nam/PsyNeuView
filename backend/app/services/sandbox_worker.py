@@ -153,6 +153,11 @@ def to_json(val):
     if isinstance(val, np.floating):
         return float(val)
     if isinstance(val, np.ndarray):
+        # A ragged value (output ports of different lengths) is an object
+        # array whose tolist() leaves the inner arrays as they are; those
+        # reached the Run panel as text such as "[1. 0.]" (#459).
+        if val.dtype == object:
+            return [to_json(v) for v in val]
         return val.tolist()
     if isinstance(val, (list, tuple)):
         return [to_json(v) for v in val]
@@ -1832,6 +1837,10 @@ def task_run(params):
     # displayed source and the executed call cannot disagree.
     run_kwargs = {"inputs": pnl_inputs, "execution_mode": exec_mode}
     pnl_call = format_pnl_call("run", comp.name, run_kwargs)
+    # #459: each trial's output labels, read in the run's own context.
+    from app.services.output_labels import attach_output_labels, watch_output_labels
+
+    label_recorder = watch_output_labels(comp, run_kwargs)
     # #334: time each trial inside the run (added after pnl_call so the shown
     # call stays the user's own).
     trial_seconds = add_trial_timing(
@@ -1847,6 +1856,7 @@ def task_run(params):
     trial_results = []
     for i, r in enumerate(comp.results):
         trial_results.append({"trial": i, "output": to_json(r)})
+    output_labels = attach_output_labels(comp, trial_results, label_recorder, list(comp.results))
 
     node_logs = {}
     for node in comp.nodes:
@@ -1910,6 +1920,7 @@ def task_run(params):
             },
         },
         "outputNames": _output_names(comp),
+        **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
         "executionTrace": execution_trace,
@@ -3590,6 +3601,10 @@ def _autodiff_observability(comp, pnl_inputs):
     ]
     num_trials = len(trial_results)
     output_names = _output_names(comp)
+    # #459: no per-trial hook under PyTorch; match the results to the labels.
+    from app.services.output_labels import attach_output_labels
+
+    attach_output_labels(comp, trial_results, None, list(comp.results)[::stride])
 
     results_only = {
         "results": trial_results,
