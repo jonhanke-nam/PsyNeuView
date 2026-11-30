@@ -32,8 +32,11 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 # (file, function, kind of write) -> why it is not a write of a model file.
 # A write of a model's own source must go through write_model_source instead.
 NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
-    # The one sanctioned direct write: it tells the watcher first.
-    ("services/file_writer.py", "write_model_source", "write_text"): "the helper itself",
+    # The one sanctioned direct write: write_model_source tells the watcher
+    # first, then writes through write_text_atomically (#490).
+    ("services/file_writer.py", "write_text_atomically", "open"): "the helper itself",
+    ("services/file_writer.py", "write_text_atomically", "os.replace"): "the helper itself",
+    ("services/file_writer.py", "write_text_atomically", "write_text"): "the helper itself",
     # Sidecars and other files that sit beside a model, never the model.
     ("api/routes.py", "load_model", "shutil.copy2"): "backup of a star-import model, beside it",
     ("api/routes.py", "save_sidecar", "write_text"): "layout or labels sidecar",
