@@ -132,8 +132,8 @@ labels. The hook it relies on (`_debugger`) is upstream in PsyNeuLink
 
 - **Live stepping (Phase 3).** Pause and resume *during* the run over a
   WebSocket, rather than scrubbing the post-run trace — part of the [archive#247](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/247)
-  umbrella. Live trial progress and step-by-step highlighting on the graph
-  and trial cards are [#357](https://github.com/jonhanke-nam/PsyNeuView/issues/357) and [#365](https://github.com/jonhanke-nam/PsyNeuView/issues/365).
+  umbrella. It builds on the live trial progress ([#357](https://github.com/jonhanke-nam/PsyNeuView/issues/357)) and the shared
+  step highlight on the graph and trial cards ([#365](https://github.com/jonhanke-nam/PsyNeuView/issues/365)).
 - **Inspector follows stepping.** Overlaps the Run-State-vs-Inspector design
   question ([archive#336](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/336) gap 2, raised on [archive#355](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/355)).
 - Breakpoints: rule schema ([archive#267](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/267)), sidecar persistence ([archive#268](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/268)), run logs
@@ -156,10 +156,6 @@ Reshape the Run panel from "configure inputs → bare-JSON results" into a
 readable lifecycle: labeled input authoring → per-trial outputs → cross-trial
 analysis. Umbrella **[archive#459](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/459)**.
 
-- Labeled input fields from the sidecar, mirroring the output cards (the
-  rest of [archive#499](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/499)'s redesign became "Arrange inputs: By trial | By node" with
-  bracket-notation fields: [#330](https://github.com/jonhanke-nam/PsyNeuView/issues/330), [#331](https://github.com/jonhanke-nam/PsyNeuView/issues/331), [#332](https://github.com/jonhanke-nam/PsyNeuView/issues/332)). Input nodes with several
-  ports, follow-ups — [#358](https://github.com/jonhanke-nam/PsyNeuView/issues/358).
 - Surface `PARAMETER_SETTING` events in the Run State panel (builds on the
   [archive#460](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/460) capture) — [archive#464](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/464).
 - Within-trial iteration display: per-trial cards collapse values that evolve
@@ -189,11 +185,9 @@ for PsyNeuView's canvas. Source:
 
 ## Open gaps
 
-- **Arrowheads by projection type.** show_graph marks ControlProjections
-  with a box and LearningProjections with a diamond; the canvas colours
-  edges by type but draws one arrowhead shape.
-- **Real-time execution highlighting.** Highlight nodes as they fire during
-  a run: [#357](https://github.com/jonhanke-nam/PsyNeuView/issues/357), [#365](https://github.com/jonhanke-nam/PsyNeuView/issues/365), and live stepping under [archive#247](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/247).
+- **Real-time execution highlighting.** Highlight nodes as they fire while
+  a run is live, not only when stepping its trace afterwards: live stepping
+  under [archive#247](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/247).
 - **`show_graph_attributes` pass-through.** The Graph Style panel lets the
   user override colours and widths, but a Composition's own
   `show_graph_attributes` dict isn't read from the model.
