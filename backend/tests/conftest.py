@@ -9,6 +9,12 @@ import pytest
 # FastAPI's test client calls itself "testserver".
 os.environ.setdefault("PSYNEUVIEW_ALLOWED_HOSTS", "testserver")
 
+# The AI assistant is an experimental feature, off by default (#200). The
+# suite runs in one state per run: off unless PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1
+# (CI runs both). Fixed here, before the app is imported, so a developer's own
+# preferences file never decides it.
+os.environ.setdefault("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL", "0")
+
 # The assistant's page secret (#381) is fixed for the run, so the tests' own
 # page client (tests/assistant_page.py) can send it.
 from app.services.assistant import page_secret as _page_secret  # noqa: E402
@@ -236,3 +242,25 @@ def find_projection(projections: list, base_name: str) -> dict:
         if clean_name(p["name"]) == base_name:
             return p
     raise KeyError(f"Projection '{base_name}' not found")
+
+
+#: Test files that exercise the assistant itself: run only with it on (#200).
+#: With it off, tests/test_assistant_experimental.py proves it is absent.
+ASSISTANT_ONLY = (
+    "test_assistant_",
+    "test_run_limits.py",
+)
+
+
+def pytest_collection_modifyitems(config, items):
+    from app.services import experimental
+
+    if experimental.started_on():
+        return
+    skip = pytest.mark.skip(reason="the experimental AI assistant is off in this run (PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0)")
+    for item in items:
+        name = Path(str(item.fspath)).name
+        if name == "test_assistant_experimental.py":
+            continue
+        if any(name.startswith(prefix) or name == prefix for prefix in ASSISTANT_ONLY):
+            item.add_marker(skip)

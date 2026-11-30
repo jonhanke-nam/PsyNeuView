@@ -188,6 +188,25 @@ settings:
       updates again at once. Apps that can't send no value, and the switch is
       hidden.
 
+  - id: experimental-assistant
+    label: Developer ▸ AI assistant (experimental) ▸ AI assistant (experimental, not yet security-reviewed)
+    keywords: ["ai", "assistant", "claude", "experimental", "mcp", "llm"]
+    home: settings
+    section: developer
+    storage: backend (~/.psyneuview.json experimental.assistant; GET/PUT /api/settings/experimental); PSYNEUVIEW_ASSISTANT_EXPERIMENTAL overrides it
+    control: setting-experimental-assistant
+    developer_only: true
+    shown_when: the deployment can offer the assistant (never a container or hosted server)
+    notes: >-
+      Off by default (#179, #200). Off means absent: no assistant or MCP route
+      is registered, no MCP link file, no assistant network calls, no AI
+      assistant section or Assistant tab, and model runs as before the
+      assistant. Turning it on shows a plain-English warning (not yet
+      security-reviewed) with Turn on / Cancel, and takes effect when
+      PsyNeuView restarts. Turning it off takes effect at once (every
+      assistant route answers 404 and the assistant's own "on" is cleared),
+      and fully at the next start. Changing it needs the page secret (#381).
+
   - id: mac-auto-restart
     label: General ▸ Mac app ▸ Restart PsyNeuView if it crashes
     keywords: ["crash", "restart", "relaunch"]
@@ -819,6 +838,7 @@ settings:
       reportSendToDefault; empty means that default.
 
   # ─── AI assistant (#179) — every value is held by the backend ───
+  # Shown only while Developer ▸ AI assistant (experimental) is on (#200).
 
   - id: assistant-enabled
     label: AI assistant ▸ On or off ▸ Use an AI assistant
