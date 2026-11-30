@@ -25,6 +25,13 @@ try:
 except ModuleNotFoundError:
     import fresh_source  # script context: sibling module
 fresh_source.install()
+# A model's own folder goes first on the import path for its task (#494).
+# Imported after fresh_source.install(), which notes sys.path as it was
+# before any model ran, so a model's folder always counts as the user's.
+try:
+    from app.services import model_folder
+except ModuleNotFoundError:
+    import model_folder  # script context: sibling module
 
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
@@ -316,6 +323,10 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         except Exception:
             pass
 
+    # Helper files next to the model import, as with `python model.py`; the
+    # previous model's folder and its helpers are dropped first (#494).
+    model_folder.switch_to(file_path)
+
     spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
@@ -383,6 +394,8 @@ def load_module_resilient(file_path, run_user_code=False):
 
     with open(file_path) as f:
         source = f.read()
+
+    model_folder.switch_to(file_path)  # as in load_module (#494)
 
     spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
@@ -5137,6 +5150,10 @@ def _handle_one_task(payload_str: str) -> str:
                 result = handler(params)
             except Exception as e:
                 result = {"error": exception_text(e, params.get("file_path"))}
+            finally:
+                # The model's folder is on the import path for its own task
+                # only; the next task's model must not find its helpers (#494).
+                model_folder.leave_current()
 
         if isinstance(result, dict) and caught:
             # Serialise only. Deciding which of these are worth showing needs
