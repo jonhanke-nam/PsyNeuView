@@ -1,4 +1,4 @@
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, fitGraph } from "./test-base";
 
 /**
  * #23: in the "Like show_graph" layout, edges follow show_graph's own courses
@@ -27,6 +27,18 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   const node = page.locator('.react-flow__node[data-id="color_input"]');
   await expect(node).toBeVisible({ timeout: 20000 });
   let last = "";
+  await expect
+    .poll(async () => {
+      const b = JSON.stringify(await node.boundingBox());
+      const still = b === last;
+      last = b;
+      return still;
+    }, { timeout: 20000, intervals: [250] })
+    .toBe(true);
+  // The whole graph in view: the new places can put a node under the
+  // toolbar, where a press lands on the toolbar (#468, on the CI runner).
+  await fitGraph(page);
+  last = "";
   await expect
     .poll(async () => {
       const b = JSON.stringify(await node.boundingBox());
