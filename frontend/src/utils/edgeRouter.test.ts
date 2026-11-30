@@ -46,6 +46,27 @@ describe("routeAroundObstacles: no node crossing", () => {
     }
   });
 
+  // #513: Kalanthroff's Layered view stacks its nodes about 10 apart, closer
+  // than the clearance, so a line's end sat inside the next node's margin; no
+  // route kept the full clearance, and the line ran straight through the node.
+  it("routes round a node closer than the clearance rather than through it", () => {
+    const color: Rect = { x: 13, y: 153, w: 116, h: 116 }; // 10 below the target's node
+    const task: Rect = { x: -30, y: 298, w: 106, h: 106 };
+    const s: Pt = { x: 90, y: 435 }, t: Pt = { x: 60, y: 143 };
+    for (const style of ["straight", "spline"] as const) {
+      const d = routeAroundObstacles(s, t, [color, task], { style, margin: 20 });
+      expect(d, style).not.toBeNull();
+      if (style === "straight") {
+        const pts = parsePolyline(d!);
+        for (let i = 0; i < pts.length - 1; i++) {
+          expect(segEntersRect(pts[i], pts[i + 1], color)).toBe(false);
+          expect(segEntersRect(pts[i], pts[i + 1], task)).toBe(false);
+        }
+      }
+    }
+    expect(routeWaypoints(s, t, [color, task], { margin: 20 }).length).toBeGreaterThan(0);
+  });
+
   // #1364: obstacles were filtered to the box spanned by the endpoints, so a
   // detour that swung outside that box could run through a node the router
   // never considered. Here the cheap way round the blocker is to the right,
