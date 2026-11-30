@@ -26,6 +26,15 @@ async function openStroop(page: Page) {
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
 
+/** Run the model and wait for its five trials, so Run State has a trace to show. */
+async function runStroop(page: Page) {
+  await page.getByTestId("tab-run").click();
+  const run = page.getByRole("button", { name: /Run Model/ });
+  await expect(run).toBeEnabled({ timeout: 30_000 });
+  await run.click();
+  await expect(page.getByTestId("run-panel").getByText(/^Trial 5( · \d+\.\d\d s)?$/)).toBeVisible({ timeout: 60_000 });
+}
+
 /** Select a mechanism on the graph, for the Inspector. */
 async function selectANode(page: Page) {
   await closePalette(page);
@@ -195,8 +204,7 @@ test.describe("fold arrows turn with the fold (#463)", { tag: "@ci" }, () => {
   mutatingTest("Run State's sections and History steps", async ({ page }) => {
     test.setTimeout(120_000);
     await openStroop(page);
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await runStroop(page);
     await page.getByTestId("tab-run-state").click();
     const state = page.getByTestId("panel-run-state");
     const fold = state.locator("summary").first();
@@ -234,8 +242,7 @@ test.describe("fold arrow screenshots (#463)", () => {
     await shot(page, 1, "inspector-open", panel);
 
     // 2. Run State, after a run.
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await runStroop(page);
     await page.getByTestId("tab-run-state").click();
     const state = page.getByTestId("panel-run-state");
     const fold = state.locator("summary").first();
