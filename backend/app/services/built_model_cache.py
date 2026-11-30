@@ -699,6 +699,12 @@ class BuiltModel:
             param.values[run_id] = copy_parameter_value(value)
             if history is not None:
                 param.history[run_id] = copy.copy(history)
+        # Anything not kept as built (parts an earlier run made or remade)
+        # starts from its defaults, as PsyNeuLink starts a new context.
+        try:
+            comp._initialize_from_context(context, Context(execution_id=None), override=False)
+        except Exception:  # noqa: BLE001 - the run's own start does the same
+            pass
         for c, seed, draws in reseed:
             # The generator a fresh build would have: the next seed from the
             # counter, moved on by the same draws this build made from its own.
@@ -712,6 +718,16 @@ class BuiltModel:
         for c, recent in self.recent_contexts.values():
             if id(c) in components:
                 c.most_recent_context = recent
+        # Parts made by an earlier run (some PsyNeuLink versions complete a
+        # Composition's input ports on its first run) last looked at that
+        # run's context, now gone. On a fresh build they would be made in
+        # this run's context, so that is where they look.
+        for key, c in components.items():
+            if key not in self.recent_contexts and hasattr(c, "most_recent_context"):
+                try:
+                    c.most_recent_context = context
+                except Exception:  # noqa: BLE001
+                    pass
         comp.default_execution_id = run_id
         self.last_context[id(comp)] = run_id
 
