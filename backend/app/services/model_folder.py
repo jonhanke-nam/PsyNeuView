@@ -18,7 +18,10 @@ already imported before the model's turn are never dropped.
 
 - :func:`switch_to` is for the worker, which runs one task at a time: the
   folder stays on the path for the rest of the task (a model's function may
-  import lazily while it runs) and is taken off when the next model loads.
+  import lazily while it runs) and :func:`leave_current` takes it off when
+  the task ends. The folder's helpers are kept aside and put back when a
+  model from the same folder loads next, unless one of their files changed,
+  so a model run again and again doesn't import its helpers every time.
 - :func:`on_path` is for the backend process, where several requests can
   load models at once: the folder is on the path only while the model's code
   runs, under a lock, so one request's folder is never another's.
@@ -29,11 +32,13 @@ from, so it is already readable wherever the model is.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import os
 import sys
 import threading
-from collections import Counter
+import time
+from collections import Counter, OrderedDict
 from contextlib import contextmanager
 
 __all__ = ["on_path", "switch_to", "leave_current"]
@@ -71,6 +76,8 @@ class _Turn:
     def __init__(self, file_path: str):
         self.folder = _folder_of(file_path)
         self.folder_real = os.path.realpath(self.folder)
+        self.model_real = os.path.realpath(file_path)
+        self.started_ns = time.time_ns()
         self.path_before = list(sys.path)
         self.modules_before = set(sys.modules)
         sys.path.insert(0, self.folder)
@@ -84,7 +91,7 @@ class _Turn:
         except (OSError, ValueError, TypeError):
             return False
 
-    def end(self) -> list[str]:
+    def end(self) -> dict[str, object]:
         """Take the folder off the path; drop the modules imported from it.
 
         Every entry for the folder added during the turn is removed, so a
@@ -103,11 +110,11 @@ class _Turn:
             kept.append(entry)
         sys.path[:] = kept
 
-        dropped = [
-            name for name, module in list(sys.modules.items())
+        dropped = {
+            name: module for name, module in list(sys.modules.items())
             if name not in self.modules_before and module is not None
             and _module_from(module, self.folder_real)
-        ]
+        }
         for name in dropped:
             sys.modules.pop(name, None)
         return dropped
@@ -117,6 +124,54 @@ class _Turn:
 
 _current: _Turn | None = None
 
+# A folder's helpers, kept while other models have their turns, so a model
+# opened again (the usual case: open, run, run again) doesn't import its
+# helpers again every task: folder -> {module name: (module, sha256 of its
+# file when the turn ended)}. Put back only for the same folder, and only
+# when no helper's file has changed since; otherwise all are imported afresh
+# (one unchanged helper may hold names taken from a changed one). The most
+# recent few folders only.
+_kept: "OrderedDict[str, dict[str, tuple[object, str | None]]]" = OrderedDict()
+_KEEP_FOLDERS = 8
+
+
+def _digest(module) -> str | None:
+    path = getattr(module, "__file__", None)
+    if not path:
+        return None
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return "missing"
+
+
+def _modified_since(module, ns: int) -> bool:
+    path = getattr(module, "__file__", None)
+    if not path:
+        return False
+    try:
+        return os.stat(path).st_mtime_ns >= ns
+    except OSError:
+        return True
+
+
+def _same_file(path: str | None, real: str) -> bool:
+    try:
+        return bool(path) and os.path.realpath(path) == real
+    except (OSError, ValueError):
+        return False
+
+
+def _put_back(folder_real: str) -> None:
+    kept = _kept.pop(folder_real, None)
+    if not kept:
+        return
+    if any(_digest(module) != digest for module, digest in kept.values()):
+        return  # a helper changed: import them all afresh
+    for name, (module, _digest_) in kept.items():
+        sys.modules.setdefault(name, module)
+
 
 def switch_to(file_path: str) -> None:
     """Give ``file_path``'s model the path: end the previous model's turn, if
@@ -124,13 +179,33 @@ def switch_to(file_path: str) -> None:
     global _current
     leave_current()
     _current = _Turn(file_path)
+    _put_back(_current.folder_real)
 
 
 def leave_current() -> list[str]:
     """End the current model's turn (worker). Returns the modules dropped."""
     global _current
     turn, _current = _current, None
-    return turn.end() if turn is not None else []
+    if turn is None:
+        return []
+    dropped = turn.end()
+    if dropped:
+        # Not the model itself: it is loaded afresh every time anyway, and
+        # keeping it would keep its Compositions alive.
+        helpers = {
+            n: (m, _digest(m)) for n, m in dropped.items()
+            if not _same_file(getattr(m, "__file__", None), turn.model_real)
+        }
+        # A helper whose file changed during the turn may differ from what
+        # was imported; the digest would vouch for the new text. Don't keep.
+        if helpers and not any(
+            _modified_since(m, turn.started_ns) for m, _ in helpers.values()
+        ):
+            _kept[turn.folder_real] = helpers
+            _kept.move_to_end(turn.folder_real)
+        while len(_kept) > _KEEP_FOLDERS:
+            _kept.popitem(last=False)
+    return list(dropped)
 
 
 # ── The backend process: several requests at once ───────────────────────────
