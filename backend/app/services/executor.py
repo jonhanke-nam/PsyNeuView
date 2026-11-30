@@ -14,7 +14,7 @@ import numpy as np
 from pathlib import Path
 
 from app.services.fresh_source import module_spec
-from app.services import model_folder
+
 from app.services.sandbox import run_in_sandbox
 from app.services.show_graph_guard import suppress_show_graph
 
@@ -184,7 +184,7 @@ def _run_model_inprocess(
         sys.argv = [file_path]
         before_ids = _snapshot_composition_ids()
         try:
-            with _suppressed_load(), model_folder.on_path(file_path):
+            with _suppressed_load():
                 try:
                     spec.loader.exec_module(module)
                 except Exception:
@@ -472,7 +472,7 @@ def _learn_model_inprocess(
         module = importlib.util.module_from_spec(spec)
         sys.modules["user_model_learn"] = module
         before_ids = _snapshot_composition_ids()
-        with _suppressed_load(), model_folder.on_path(file_path):
+        with _suppressed_load():
             spec.loader.exec_module(module)
             _bind_headless_compositions(module, before_ids)
 
@@ -594,7 +594,7 @@ def _get_input_nodes_inprocess(file_path: str, composition_name: str) -> dict:
         sys.argv = [file_path]
         before_ids = _snapshot_composition_ids()
         try:
-            with _suppressed_load(), model_folder.on_path(file_path):
+            with _suppressed_load():
                 try:
                     spec.loader.exec_module(module)
                 except Exception as e:
