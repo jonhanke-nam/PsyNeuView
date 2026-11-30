@@ -103,6 +103,7 @@ nav:
       - MDF versioning: mdf-versioning.md
       - CI catches: ci/catches.md
       - AI assistant:
+          - Trying the experimental AI assistant: ai-assistant/trying-it.md
           - The contract: ai-assistant/contract.md
           - Threat model: ai-assistant/threat-model.md
           - Containment experiment: ai-assistant/containment.md
