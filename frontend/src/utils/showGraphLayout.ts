@@ -76,9 +76,18 @@ export function clearShowGraphPlacement(): void {
 
 // The model store's nodes don't carry React Flow's measured sizes, so read a
 // node's drawn size from the page when it has been drawn.
-function drawnSize(id: string): { w: number; h: number } | null {
+//
+// Only a box drawn as the same kind of node (#488): a graph being built can
+// share an id with a different node still on the page. Folded, EM is a node
+// called "EM"; open, a frame called "EM". Folding it again read the open
+// frame's size for the folded node, so the Layered layout spaced everything
+// around a box the size of the frame, and the check once the graph is drawn
+// still saw the frame and moved nothing: the layout depended on the graph
+// before, not only on the model, the view and what is folded.
+function drawnSize(id: string, type?: string): { w: number; h: number } | null {
   if (typeof document === "undefined") return null;
-  const el = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
+  const kind = type ? `.react-flow__node-${CSS.escape(type)}` : ".react-flow__node";
+  const el = document.querySelector<HTMLElement>(`${kind}[data-id="${CSS.escape(id)}"]`);
   return el && el.offsetWidth > 0 ? { w: el.offsetWidth, h: el.offsetHeight } : null;
 }
 
@@ -87,7 +96,7 @@ export function knownSize(n: Node): { w?: number; h?: number } {
   const w = n.measured?.width ?? (n.style?.width as number | undefined) ?? n.width;
   const h = n.measured?.height ?? (n.style?.height as number | undefined) ?? n.height;
   if (w !== undefined && h !== undefined) return { w, h };
-  const drawn = drawnSize(n.id);
+  const drawn = drawnSize(n.id, n.type);
   return { w: w ?? drawn?.w, h: h ?? drawn?.h };
 }
 
