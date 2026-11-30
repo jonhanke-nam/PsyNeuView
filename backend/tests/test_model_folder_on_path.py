@@ -252,3 +252,54 @@ def test_switch_to_ends_the_previous_models_turn(tmp_path):
         model_folder.leave_current()
     assert sys.path == before
     assert HELPER not in sys.modules
+
+
+def test_the_worker_keeps_an_unchanged_helper_for_the_same_folder(tmp_path):
+    """Run, run again: the helper isn't imported again each task."""
+    _model(tmp_path / "one", 1.0)
+    _model(tmp_path / "two", 2.0)
+    one = str(tmp_path / "one" / "model.py")
+    try:
+        model_folder.switch_to(one)
+        first = __import__(HELPER)
+        model_folder.leave_current()
+        assert HELPER not in sys.modules
+        model_folder.switch_to(str(tmp_path / "two" / "model.py"))
+        assert __import__(HELPER).SLOPE == 2.0, "another folder never gets it"
+        model_folder.switch_to(one)
+        assert sys.modules.get(HELPER) is first
+    finally:
+        model_folder.leave_current()
+
+
+def test_the_worker_imports_a_changed_helper_afresh_even_at_the_same_size_and_time(tmp_path):
+    _model(tmp_path / "one", 1.0)
+    helper = tmp_path / "one" / f"{HELPER}.py"
+    one = str(tmp_path / "one" / "model.py")
+    try:
+        model_folder.switch_to(one)
+        assert __import__(HELPER).SLOPE == 1.0
+        model_folder.leave_current()
+        st = helper.stat()
+        helper.write_text("SLOPE = 9.0\nHIDDEN = 3\n")
+        os.utime(helper, ns=(st.st_atime_ns, st.st_mtime_ns))
+        model_folder.switch_to(one)
+        assert HELPER not in sys.modules
+    finally:
+        model_folder.leave_current()
+
+
+def test_the_worker_never_keeps_the_model_module_itself(tmp_path):
+    path = _model(tmp_path / "one", 1.0)
+    try:
+        model_folder.switch_to(path)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("user_model", path)
+        sys.modules["user_model"] = importlib.util.module_from_spec(spec)
+        __import__(HELPER)
+        model_folder.leave_current()
+        kept = model_folder._kept.get(os.path.realpath(tmp_path / "one"), {})
+        assert HELPER in kept and "user_model" not in kept
+    finally:
+        model_folder.leave_current()
+        sys.modules.pop("user_model", None)
