@@ -75,6 +75,12 @@ button:hover {
 .react-flow__viewport-portal {
   z-index: 4100;
 }
+/* #508: line names above the arrows and the open frames (whose fill washed
+   out a name inside a frame), below the nodes (NODE_LAYER_Z = 4000). The
+   names are placed clear of the nodes, so none is hidden either way. */
+.react-flow__edgelabel-renderer {
+  z-index: 3000;
+}
 .react-flow__node.selected {
   box-shadow: 0 0 0 2px var(--pnv-primary), 0 2px 8px var(--pnv-primary-ring);
 }
