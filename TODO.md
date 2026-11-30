@@ -99,6 +99,9 @@ compliance — forced waypoints, adjustability, hard vs soft constraints) and
 
 - Auto layout routes long (formerly peripheral) edges through the center — [archive#942](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/942).
 - Connection dots can be hidden under parameter (yellow) diamonds — [archive#949](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/949).
+- A node's self-loop can lie on top of another line (Botvinick); place each
+  loop on a side no other line uses — [#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464), found by the
+  nothing-hidden check under [#389](https://github.com/jonhanke-nam/PsyNeuView/issues/389).
 - Scheduler (before) edges cross over projection edges — [archive#950](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/950).
 - Attachment-dot spacing: minimum buffer vs. density/count — [archive#955](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/955).
 - Smooth-step: drag whole horizontal/vertical segments, not just corners — [archive#959](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/959).
@@ -132,8 +135,8 @@ labels. The hook it relies on (`_debugger`) is upstream in PsyNeuLink
 
 - **Live stepping (Phase 3).** Pause and resume *during* the run over a
   WebSocket, rather than scrubbing the post-run trace — part of the [archive#247](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/247)
-  umbrella. Live trial progress and step-by-step highlighting on the graph
-  and trial cards are [#357](https://github.com/jonhanke-nam/PsyNeuView/issues/357) and [#365](https://github.com/jonhanke-nam/PsyNeuView/issues/365).
+  umbrella. It builds on the live trial progress ([#357](https://github.com/jonhanke-nam/PsyNeuView/issues/357)) and the shared
+  step highlight on the graph and trial cards ([#365](https://github.com/jonhanke-nam/PsyNeuView/issues/365)).
 - **Inspector follows stepping.** Overlaps the Run-State-vs-Inspector design
   question ([archive#336](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/336) gap 2, raised on [archive#355](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/355)).
 - Breakpoints: rule schema ([archive#267](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/267)), sidecar persistence ([archive#268](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/268)), run logs
@@ -156,10 +159,10 @@ Reshape the Run panel from "configure inputs → bare-JSON results" into a
 readable lifecycle: labeled input authoring → per-trial outputs → cross-trial
 analysis. Umbrella **[archive#459](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/459)**.
 
-- Labeled input fields from the sidecar, mirroring the output cards (the
-  rest of [archive#499](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/499)'s redesign became "Arrange inputs: By trial | By node" with
-  bracket-notation fields: [#330](https://github.com/jonhanke-nam/PsyNeuView/issues/330), [#331](https://github.com/jonhanke-nam/PsyNeuView/issues/331), [#332](https://github.com/jonhanke-nam/PsyNeuView/issues/332)). Input nodes with several
-  ports, follow-ups — [#358](https://github.com/jonhanke-nam/PsyNeuView/issues/358).
+- Run inputs by name as well as number (a mechanism's `input_labels`, for
+  example `"red"` in place of `[1, 0]`), in the bracket inputs, the grid and
+  the Learn panel; output labels shown the same way — [#459](https://github.com/jonhanke-nam/PsyNeuView/issues/459) (this repo's
+  #459, not the archive umbrella above).
 - Surface `PARAMETER_SETTING` events in the Run State panel (builds on the
   [archive#460](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/460) capture) — [archive#464](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/464).
 - Within-trial iteration display: per-trial cards collapse values that evolve
@@ -189,11 +192,9 @@ for PsyNeuView's canvas. Source:
 
 ## Open gaps
 
-- **Arrowheads by projection type.** show_graph marks ControlProjections
-  with a box and LearningProjections with a diamond; the canvas colours
-  edges by type but draws one arrowhead shape.
-- **Real-time execution highlighting.** Highlight nodes as they fire during
-  a run: [#357](https://github.com/jonhanke-nam/PsyNeuView/issues/357), [#365](https://github.com/jonhanke-nam/PsyNeuView/issues/365), and live stepping under [archive#247](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/247).
+- **Real-time execution highlighting.** Highlight nodes as they fire while
+  a run is live, not only when stepping its trace afterwards: live stepping
+  under [archive#247](https://github.com/jonhanke-nam/PsyNeuView-archive/issues/247).
 - **`show_graph_attributes` pass-through.** The Graph Style panel lets the
   user override colours and widths, but a Composition's own
   `show_graph_attributes` dict isn't read from the model.
@@ -234,6 +235,7 @@ for PsyNeuView's canvas. Source:
 | CIM | rectangle |
 | Nested Composition (collapsed) | rectangle |
 | agent_rep (OCM) | egg |
+| Learned MappingProjection, drawn as a node (`show_learning`) | diamond |
 
 **Projection style by type**
 
@@ -241,7 +243,7 @@ for PsyNeuView's canvas. Source:
 |------|-----------|-------|-------|
 | MappingProjection | normal | black | solid |
 | ControlProjection | box | blue/purple | solid (dashed if RANDOMIZATION) |
-| LearningProjection | diamond | orange | solid |
+| LearningProjection | normal | orange | solid |
 | Inactive projection | normal | red | solid |
 
 **Other options**
@@ -273,6 +275,47 @@ run-time consideration-queue visualization, validation, and test coverage.
 
 ---
 
+# Expand / collapse standard ([#418](https://github.com/jonhanke-nam/PsyNeuView/issues/418))
+
+One look for every expand and collapse control: panel-edge handles and the
+row arrow. The standard is written down in
+[`docs/ui-interaction-conventions.md`](docs/ui-interaction-conventions.md#expand-and-collapse-418)
+and [`docs/icon-ontology.md`](docs/icon-ontology.md); new fold controls follow it.
+
+- Every fold arrow points right even when its section is open (an inline
+  `transform` overrides the open-state rule) — [#463](https://github.com/jonhanke-nam/PsyNeuView/issues/463).
+
+---
+
+# AI assistant ([#186](https://github.com/jonhanke-nam/PsyNeuView/pull/186) branch, [#200](https://github.com/jonhanke-nam/PsyNeuView/issues/200) ship list)
+
+The assistant lives on `feature/ai-integrated-179` (PR [#186](https://github.com/jonhanke-nam/PsyNeuView/pull/186)), off by
+default. What has to happen before it ships is listed on [#200](https://github.com/jonhanke-nam/PsyNeuView/issues/200), including
+the outside security review.
+
+- Forked model runs crash on macOS when a model uses PyTorch ("Python quit
+  unexpectedly"): the sandbox's fork server forks without exec — [#458](https://github.com/jonhanke-nam/PsyNeuView/issues/458).
+
+---
+
+# Performance ([#406](https://github.com/jonhanke-nam/PsyNeuView/issues/406) follow-ups)
+
+[#406](https://github.com/jonhanke-nam/PsyNeuView/issues/406) set the baseline and the CI slowdown check; the numbers and method are
+in [`docs/performance.md`](docs/performance.md). Its "slowest areas" list
+holds the follow-ups, none filed yet, each to be measured before and after:
+
+- Cache recent introspections by file content hash, so switching back to a
+  model is instant; find what dominates EGO's introspection.
+- Keep the built composition in the warm worker between runs while the
+  source is unchanged, and report build time apart from trial time.
+- Ask whether compiled (LLVM) mode or fewer time steps per trial are
+  acceptable defaults for the slow-trial models (Stroop with LC, EGO).
+- The live preview's 1.5 s typing pause: is it the right wait?
+- Fold and unfold on the client from the nested model already loaded,
+  instead of reloading from the backend (EGO's EM takes about 3.5 s).
+
+---
+
 # Other ideas
 
 - **MiniMap.** Re-add it as a toggleable overlay (default off), draggable
@@ -293,3 +336,6 @@ in the fork, not here.
   procedure + cadence in the fork's `SYNCING_UPSTREAM.md`, tooling via
   `make sync-upstream` — jonhanke-nam/PsyNeuLink#25 (tooling:
   jonhanke-nam/PsyNeuLink#26).
+- PyTorch view not deterministic: `PytorchCompositionWrapper` orders nodes
+  by set iteration. PsyNeuView works around it; the fix goes upstream as a
+  focused PR to PsyNeuLink `devel` — [#443](https://github.com/jonhanke-nam/PsyNeuView/issues/443).
