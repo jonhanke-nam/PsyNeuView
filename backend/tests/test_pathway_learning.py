@@ -231,7 +231,7 @@ def test_introspection_reports_profile_and_target_less_training_set(tmp_path, mo
 
 
 def test_demo_labels():
-    demos = {d["name"]: d["label"] for d in client.get("/api/demos").json()["demos"]}
+    demos = {d["name"]: d["title"] for d in client.get("/api/demos").json()["demos"]}
     assert demos["hebbian_learning"] == "Hebbian Learning"
     assert demos["td_learning"] == "TD Learning"
 

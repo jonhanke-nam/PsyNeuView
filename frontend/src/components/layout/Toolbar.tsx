@@ -157,13 +157,13 @@ const REFERENCE_ORDER_KEY = "psyneuview.referenceModels.order";
 
 interface DemoModel {
   name: string;
-  label: string;
+  title: string;
   pristine_path: string;
 }
 
 interface UserModel {
   name: string;
-  label: string;
+  title: string;
   path: string;
   relative: string;
   directory: string;
@@ -172,13 +172,13 @@ interface UserModel {
 
 interface LibraryModel {
   name: string;
-  label: string;
+  title: string;
   path: string;
 }
 
 interface ReferenceModel {
   name: string;
-  label: string;
+  title: string;
   pristine_path: string;
 }
 
@@ -1008,17 +1008,17 @@ export function Toolbar() {
   };
 
   const loadDemo = async (demo: DemoModel, { byTutorial = false }: { byTutorial?: boolean } = {}) => {
-    if (!byTutorial && !(await guardOpen({ kind: "catalog", label: demo.label, file: demo.pristine_path }))) return;
+    if (!byTutorial && !(await guardOpen({ kind: "catalog", label: demo.title, file: demo.pristine_path }))) return;
     // #172: a walkthrough opens its own fresh copy. Starting over discards the
     // last one's edits without asking: that is what starting over is.
-    const tutorial = tutorialCopyFor(demo.label);
+    const tutorial = tutorialCopyFor(demo.title);
     if (!(byTutorial && isTutorialCopy(useModelStore.getState().filePath)) && !confirmDiscard()) return;
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
-    setStatus(`Loading demo: ${demo.label}…`);
+    setStatus(`Loading demo: ${demo.title}…`);
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(demo.label, why, () => void loadDemo(demo, { byTutorial }));
+    const failedOpen = (why: unknown) => reportFailedOpen(demo.title, why, () => void loadDemo(demo, { byTutorial }));
     const t0 = performance.now();
     const ticket = beginModelOpen(); // #386
     try {
@@ -1053,7 +1053,7 @@ export function Toolbar() {
       setSource(data.source);
       loadModelFromServer(data.model, data.layout, data.labels, data.bundle, data.sidecars);
       logLoadPerf({
-        label: demo.label,
+        label: demo.title,
         t0,
         apiDoneAt,
         parseDoneAt,
@@ -1064,7 +1064,7 @@ export function Toolbar() {
       setPristineSource(data.source);
       addRecentPath(workingPath);
       setRecentPaths(getRecentPaths());
-      addNotification("success", `Loaded demo: ${demo.label}`);
+      addNotification("success", `Loaded demo: ${demo.title}`);
     } catch (e) {
       if (isNewestModelOpen(ticket)) failedOpen(e);
     } finally {
@@ -1078,8 +1078,8 @@ export function Toolbar() {
   useEffect(() => {
     const baseName = (p: string | null | undefined) => (p ? p.split("/").pop() : null);
     const find = (label: string) => ({
-      rm: referenceModels.find((r) => r.label === label),
-      demo: demos.find((d) => d.label === label),
+      rm: referenceModels.find((r) => r.title === label),
+      demo: demos.find((d) => d.title === label),
     });
     useCatalogOpener.getState().register({
       isOpen: (label) => {
@@ -1199,20 +1199,20 @@ export function Toolbar() {
     rm: ReferenceModel,
     { restore = false, byTutorial = false }: { restore?: boolean; byTutorial?: boolean } = {},
   ) => {
-    if (!restore && !byTutorial && !(await guardOpen({ kind: "catalog", label: rm.label, file: rm.pristine_path }))) return;
+    if (!restore && !byTutorial && !(await guardOpen({ kind: "catalog", label: rm.title, file: rm.pristine_path }))) return;
     // #172: a walkthrough opens its own fresh copy (see loadDemo).
     // Reset on the tutorial's own copy resets that copy, not the shared one.
     const tutorial =
-      restore && !isTutorialCopy(useModelStore.getState().filePath) ? null : tutorialCopyFor(rm.label);
+      restore && !isTutorialCopy(useModelStore.getState().filePath) ? null : tutorialCopyFor(rm.title);
     if (restore) {
-      if (!window.confirm(`Put ${rm.label} back to the bundled version? Your edits to it will be lost.`)) return;
+      if (!window.confirm(`Put ${rm.title} back to the bundled version? Your edits to it will be lost.`)) return;
     } else if (!(byTutorial && isTutorialCopy(useModelStore.getState().filePath)) && !confirmDiscard()) return;
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
-    setStatus(`Loading reference model: ${rm.label}…`);
+    setStatus(`Loading reference model: ${rm.title}…`);
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(rm.label, why, () => void loadReference(rm, { restore, byTutorial }));
+    const failedOpen = (why: unknown) => reportFailedOpen(rm.title, why, () => void loadReference(rm, { restore, byTutorial }));
     const t0 = performance.now();
     const ticket = beginModelOpen(); // #386
     try {
@@ -1255,7 +1255,7 @@ export function Toolbar() {
       useLayoutStore.getState().showPanelsForOpen(); // #215: also when re-opening the same model
       loadModelFromServer(data.model, data.layout, data.labels, data.bundle, data.sidecars);
       logLoadPerf({
-        label: rm.label,
+        label: rm.title,
         t0,
         apiDoneAt,
         parseDoneAt,
@@ -1270,17 +1270,17 @@ export function Toolbar() {
       if (data.workingCopy?.diverged) {
         addNotification(
           "info",
-          `Loaded your edited copy of ${rm.label} — your changes were kept. The bundled version is unchanged.`,
+          `Loaded your edited copy of ${rm.title} — your changes were kept. The bundled version is unchanged.`,
           8000,
         );
       } else if (data.workingCopy?.restored) {
-        addNotification("info", `Restored ${rm.label} to the bundled version.`, 6000);
+        addNotification("info", `Restored ${rm.title} to the bundled version.`, 6000);
       }
       setCurrentDemo(null);
       setPristineSource(null);
       addRecentPath(workingPath);
       setRecentPaths(getRecentPaths());
-      addNotification("success", `Loaded reference model: ${rm.label}`);
+      addNotification("success", `Loaded reference model: ${rm.title}`);
     } catch (e) {
       if (isNewestModelOpen(ticket)) failedOpen(e);
     } finally {
@@ -1294,16 +1294,16 @@ export function Toolbar() {
   const loadPnlExample = async (m: LibraryModel, { restore = false }: { restore?: boolean } = {}) => {
     if (restore) {
       // #1010 for examples (#422): putting it back is asked for, never inferred.
-      if (!window.confirm(`Put ${m.label} back to PsyNeuLink's version? Your edits to it will be lost.`)) return;
+      if (!window.confirm(`Put ${m.title} back to PsyNeuLink's version? Your edits to it will be lost.`)) return;
     } else {
-      if (!(await guardOpen({ kind: "file", name: m.label }))) return;
+      if (!(await guardOpen({ kind: "file", name: m.title }))) return;
       if (!confirmDiscard()) return;
     }
     setDropdownOpen(false);
     clearNotifications();
-    setStatus(`Loading PsyNeuLink example: ${m.label}…`);
+    setStatus(`Loading PsyNeuLink example: ${m.title}…`);
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(m.label, why, () => void loadPnlExample(m));
+    const failedOpen = (why: unknown) => reportFailedOpen(m.title, why, () => void loadPnlExample(m));
     const t0 = performance.now();
     const ticket = beginModelOpen(); // #386
     try {
@@ -1333,7 +1333,7 @@ export function Toolbar() {
       useLayoutStore.getState().showPanelsForOpen(); // #215: also when re-opening the same model
       loadModelFromServer(data.model, data.layout, data.labels, data.bundle, data.sidecars);
       logLoadPerf({
-        label: m.label,
+        label: m.title,
         t0,
         apiDoneAt,
         parseDoneAt,
@@ -1346,17 +1346,17 @@ export function Toolbar() {
       if (data.workingCopy?.diverged) {
         addNotification(
           "info",
-          `Loaded your edited copy of ${m.label} — your changes were kept. PsyNeuLink's version is unchanged.`,
+          `Loaded your edited copy of ${m.title} — your changes were kept. PsyNeuLink's version is unchanged.`,
           8000,
         );
       } else if (data.workingCopy?.restored) {
-        addNotification("info", `Restored ${m.label} to PsyNeuLink's version.`, 6000);
+        addNotification("info", `Restored ${m.title} to PsyNeuLink's version.`, 6000);
       }
       setCurrentDemo(null);
       setPristineSource(null);
       addRecentPath(data.file_path ?? m.path);
       setRecentPaths(getRecentPaths());
-      addNotification("success", `Loaded PsyNeuLink example: ${m.label}`);
+      addNotification("success", `Loaded PsyNeuLink example: ${m.title}`);
     } catch (e) {
       if (isNewestModelOpen(ticket)) failedOpen(e);
     } finally {
@@ -2049,7 +2049,7 @@ export function Toolbar() {
                       if (!reorderReference) loadReference(rm);
                     }}
                     aria-current={isLoaded ? "true" : undefined}
-                    data-catalog-label={rm.label}
+                    data-catalog-label={rm.title}
                     draggable={reorderReference}
                     onDragStart={
                       reorderReference
@@ -2104,7 +2104,7 @@ export function Toolbar() {
                         ✓
                       </span>
                     )}
-                    <span style={{ fontWeight: isLoaded ? 600 : undefined }}>{rm.label}</span>
+                    <span style={{ fontWeight: isLoaded ? 600 : undefined }}>{rm.title}</span>
                   </button>
                   );
                 })}
@@ -2130,11 +2130,11 @@ export function Toolbar() {
                 {demos.map((demo) => (
                   <button
                     key={demo.name}
-                    data-catalog-label={demo.label}
+                    data-catalog-label={demo.title}
                     onClick={() => loadDemo(demo)}
                     style={itemStyle}
                   >
-                    {demo.label}
+                    {demo.title}
                   </button>
                 ))}
               </>
@@ -2165,7 +2165,7 @@ export function Toolbar() {
                       style={itemStyle}
                       title={m.path}
                     >
-                      {m.label}
+                      {m.title}
                     </button>
                   ))}
               </>
@@ -2210,7 +2210,7 @@ export function Toolbar() {
                           ✓
                         </span>
                       )}
-                      <span style={{ fontWeight: isLoaded ? 600 : undefined }}>{m.label}</span>
+                      <span style={{ fontWeight: isLoaded ? 600 : undefined }}>{m.title}</span>
                       {status && (
                         <span
                           title={
@@ -2294,7 +2294,7 @@ export function Toolbar() {
                       style={{ ...itemStyle, paddingLeft: isRoot ? 12 : 28 }}
                       title={m.path}
                     >
-                      {m.label}
+                      {m.title}
                       <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>{m.name}.py</span>
                     </button>
                   ))}
@@ -2333,7 +2333,7 @@ export function Toolbar() {
                               style={itemStyle}
                               title={m.path}
                             >
-                              {m.label}
+                              {m.title}
                               <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>{m.relative}</span>
                             </button>
                           ))}

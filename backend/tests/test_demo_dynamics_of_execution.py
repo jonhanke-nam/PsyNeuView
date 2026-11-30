@@ -19,7 +19,7 @@ import pytest
 
 from app.services.executor import run_model
 from app.services.introspector import load_and_introspect
-from app.services.model_dirs import _format_label
+from app.services.model_dirs import _format_title
 
 DEMO = Path(__file__).parent.parent / "demos" / "dynamics_of_execution.py"
 RED, GREEN = [1, 0], [0, 1]
@@ -60,7 +60,7 @@ def _run(path, word):
 
 
 def test_the_menu_calls_it_dynamics_of_execution():
-    assert _format_label(DEMO.stem) == "Dynamics of Execution"
+    assert _format_title(DEMO.stem) == "Dynamics of Execution"
 
 
 def test_a_trial_ends_when_the_decision_is_finished():

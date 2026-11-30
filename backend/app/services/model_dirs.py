@@ -98,8 +98,8 @@ _ABBREVIATIONS = {
 _SMALL_WORDS = {"And", "Of"}
 
 
-def _format_label(stem: str) -> str:
-    """Convert a filename stem to a display label with proper casing."""
+def _format_title(stem: str) -> str:
+    """Convert a filename stem to a display title with proper casing (#422, #459)."""
     label = stem.replace("_", " ").title()
     for wrong, right in _ABBREVIATIONS.items():
         label = re.sub(rf'\b{wrong}\b', right, label)
@@ -162,7 +162,7 @@ def scan_models(dir_path: Path) -> list[dict]:
             continue
         models.append({
             "name": py_file.stem,
-            "label": _format_label(py_file.stem),
+            "title": _format_title(py_file.stem),
             "path": str(py_file),
             "relative": str(rel),
             "directory": str(dir_path),
@@ -190,7 +190,7 @@ def browse_directory(path: str) -> dict:
         elif item.suffix == ".py":
             files.append({
                 "name": item.stem,
-                "label": _format_label(item.stem),
+                "title": _format_title(item.stem),
                 "path": str(item),
             })
 

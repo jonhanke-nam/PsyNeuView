@@ -1,7 +1,7 @@
 /**
  * Which model is open, as the server names it (#422).
  *
- * Every open route returns `identity` (menu label, file, source); the open
+ * Every open route returns `identity` (menu title, file, source); the open
  * handlers hand it here with `note`. A model opened some other way — a Recent
  * entry, a saved copy, a drop — has none yet, so `ensure` asks
  * `/api/model/identity` for it. Keyed by path: the identity shown is always

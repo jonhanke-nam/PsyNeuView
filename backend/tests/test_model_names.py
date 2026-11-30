@@ -15,7 +15,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.api import routes
-from app.api.routes import DEMOS_DIR, LIBRARY_MODEL_NAMES, REFERENCE_MODELS, library_label
+from app.api.routes import DEMOS_DIR, LIBRARY_MODEL_NAMES, REFERENCE_MODELS, library_title
 from app.main import app
 from app.services import model_names
 
@@ -32,7 +32,7 @@ def test_reference_models_have_unique_file_names():
 
 
 def test_reference_models_have_unique_labels():
-    labels = [e["label"] for e in REFERENCE_MODELS]
+    labels = [e["title"] for e in REFERENCE_MODELS]
     assert len(labels) == len(set(labels)), "two Reference Models share a menu label"
 
 
@@ -60,9 +60,9 @@ def test_demos_share_no_name_with_reference_or_library_models():
 
 
 def test_the_library_shows_the_reference_label_for_the_same_model():
-    assert library_label("Cohen_Huston1994") == "Stroop — Bidirectional (Cohen & Huston 1994)"
-    assert library_label("giallanza2024_EGO_study2") == "EGO — Giallanza et al. 2024 (Study 2)"
-    assert library_label("Some_Other_Model") == "Some Other Model"
+    assert library_title("Cohen_Huston1994") == "Stroop — Bidirectional (Cohen & Huston 1994)"
+    assert library_title("giallanza2024_EGO_study2") == "EGO — Giallanza et al. 2024 (Study 2)"
+    assert library_title("Some_Other_Model") == "Some Other Model"
 
 
 # ── Clashes in a PsyNeuLink source ────────────────────────────────────

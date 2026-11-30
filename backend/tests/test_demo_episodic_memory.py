@@ -30,7 +30,7 @@ def model(tmp_path, monkeypatch):
 
 
 def test_demo_is_listed_under_a_readable_label():
-    labels = {d["name"]: d["label"] for d in client.get("/api/demos").json()["demos"]}
+    labels = {d["name"]: d["title"] for d in client.get("/api/demos").json()["demos"]}
     assert labels.get("episodic_memory") == "Episodic Memory"
 
 

@@ -31,7 +31,7 @@ def loaded(tmp_path, monkeypatch):
 
 def test_demo_is_listed_under_a_readable_label():
     demos = client.get("/api/demos").json()["demos"]
-    labels = {d["name"]: d["label"] for d in demos}
+    labels = {d["name"]: d["title"] for d in demos}
     assert labels.get("bistable_attractor") == "Bistable Attractor"
 
 

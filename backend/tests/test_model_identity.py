@@ -1,6 +1,6 @@
 """Every open says which model it is, as the menus name it (#422).
 
-The toolbar shows the menu label beside the file name, with where the model
+The toolbar shows the menu title beside the file name, with where the model
 came from. The server works that out from the path, so these check it for
 each kind of model, through the load routes and the lookup a Recent entry uses.
 """
@@ -12,7 +12,7 @@ from app.main import app
 
 client = TestClient(app)
 MODEL = "GilzenratModel"  # small, loads fast
-LABEL = next(e["label"] for e in REFERENCE_MODELS if e["name"] == MODEL)
+LABEL = next(e["title"] for e in REFERENCE_MODELS if e["name"] == MODEL)
 
 
 def test_reference_load_carries_label_file_and_source():
@@ -20,7 +20,7 @@ def test_reference_load_carries_label_file_and_source():
     assert r.status_code == 200, r.text
     ident = r.json()["identity"]
     assert ident["source"] == "reference"
-    assert ident["label"] == LABEL
+    assert ident["title"] == LABEL
     assert ident["file"] == f"{MODEL}.py"
     assert ident["workingCopy"] is True
     assert ident["original"] == str(REFERENCE_DIR / f"{MODEL}.py")
@@ -31,14 +31,14 @@ def test_reopening_the_working_copy_by_path_keeps_the_label():
     path = client.post("/api/reference-models/load", json={"name": MODEL}).json()["file_path"]
     r = client.post("/api/model/load", json={"file_path": path})
     assert r.status_code == 200, r.text
-    assert r.json()["identity"]["label"] == LABEL
+    assert r.json()["identity"]["title"] == LABEL
     q = client.get("/api/model/identity", params={"file_path": path})
-    assert q.json()["source"] == "reference" and q.json()["label"] == LABEL
+    assert q.json()["source"] == "reference" and q.json()["title"] == LABEL
 
 
 def test_a_tutorial_copy_is_still_the_reference_model():
     r = client.post("/api/reference-models/load", json={"name": MODEL, "tutorial": "identity-test"})
-    assert r.json()["identity"]["label"] == LABEL
+    assert r.json()["identity"]["title"] == LABEL
 
 
 def test_demo_load_is_a_demo():
@@ -55,6 +55,6 @@ def test_a_users_file_is_named_by_its_file(tmp_path):
     # Same file name as a reference model, but not one: it's the user's.
     ident = model_identity(f)
     assert ident.source == "user"
-    assert ident.label is None
+    assert ident.title is None
     assert ident.file == "GilzenratModel.py"
     assert ident.path == str(f)

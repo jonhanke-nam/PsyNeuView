@@ -26,7 +26,7 @@ interface Entry {
   path: string;
   parent: string | null;
   folders: { name: string; path: string }[];
-  files: { name: string; label: string; path: string }[];
+  files: { name: string; title: string; path: string }[];
 }
 
 interface Props {
