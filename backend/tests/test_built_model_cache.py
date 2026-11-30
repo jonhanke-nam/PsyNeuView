@@ -2,7 +2,6 @@
 used, and when it must not be."""
 
 import json
-import textwrap
 
 import pytest
 
@@ -166,7 +165,7 @@ def test_warnings_from_the_build_are_given_again(tmp_path):
     path = _model(tmp_path, extra=extra)
     first, second = _run(path), _run(path)
     assert second["build"]["cache"] == "hit"
-    said = lambda r: [w["message"] for w in r["captured_warnings"] if "#468" in w["message"]]  # noqa: E731
+    said = lambda r: [w["message"] for w in r["captured_warnings"] if "#468" in w["message"]]
     assert said(first) == said(second) == ["built with a warning (#468)"]
 
 
@@ -224,7 +223,7 @@ def test_the_warm_worker_starts_empty_after_a_restart(tmp_path):
     from app.services.executor import run_model
 
     path = _model(tmp_path)
-    run = lambda: run_model(str(path), "comp", {"a": [[1.0]]}, use_sandbox=True)  # noqa: E731
+    run = lambda: run_model(str(path), "comp", {"a": [[1.0]]}, use_sandbox=True)
     run()
     assert run()["build"]["cache"] == "hit"
     sandbox.restart_warm_worker()

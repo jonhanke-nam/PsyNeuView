@@ -43,9 +43,10 @@ import sysconfig
 import threading
 import warnings
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 DEFAULT_BUILT_MODELS = 3
 DEFAULT_INTROSPECTIONS = 8
@@ -413,7 +414,7 @@ class recording_build:
 # Generator methods that read or set its state rather than drawing from it.
 _NOT_DRAWS = {"get_state", "set_state", "seed", "bit_generator", "spawn", "__getstate__", "__setstate__"}
 
-_PY_RANDOM = re.compile(r"^\s*(?:import\s+random\b|from\s+random\s+import\b)", re.M)
+_PY_RANDOM = re.compile(r"^\s*(?:import\s+random\b|from\s+random\s+import\b)", re.MULTILINE)
 
 
 def _uses_python_random(deps: dict[str, str | None]) -> bool:
@@ -471,7 +472,9 @@ def _state_as_built(compositions) -> list:
     Structure (stateful=False: ports, projections) is left out: what a first
     run completes stays completed."""
     from psyneulink.core.globals.parameters import (
-        ParameterAlias, SharedParameter, copy_parameter_value,
+        ParameterAlias,
+        SharedParameter,
+        copy_parameter_value,
     )
 
     out = []
@@ -574,7 +577,6 @@ class BuiltModel:
         mix, made before anything runs.
         """
         import psyneulink as pnl
-        from psyneulink.core.globals.context import Context
 
         for value in vars(self.module).values():
             if isinstance(value, pnl.Composition):
@@ -626,8 +628,8 @@ class BuiltModel:
             self.draws[id(c)] = (type(source), [])
 
     def begin_run(self, comp, task: str) -> str:
-        """Give ``comp`` a fresh execution context, copied from its pristine
-        state, and make it the default, so this run sees nothing earlier runs
+        """Give ``comp`` a fresh execution context, copied from its state as
+        built, and make it the default, so this run sees nothing earlier runs
         did. Returns the context's id."""
         import psyneulink as pnl
         from psyneulink.core.globals import utilities
@@ -895,7 +897,7 @@ def build(task: str, file_path: str, execution_mode, load: Callable[[], Any]) ->
         return module, None, "not-reusable"
     try:
         entry.snapshot()
-    except Exception as e:  # noqa: BLE001 - any failure means: don't keep it
+    except Exception as e:
         _not_reusable(f"its state could not be copied ({type(e).__name__}: {e})")
         return module, None, "not-reusable"
     # Opening the model built it too, from another place on the seed counter:

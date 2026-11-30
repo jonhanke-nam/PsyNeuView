@@ -95,7 +95,7 @@ def _montague_learn():
     stimuli = module.build_stimulus_dictionary(
         module.sample_mechanism, module.target_mechanism, no_reward_trials={3}
     )
-    to_list = lambda vs: [list(map(float, v)) for v in vs[:6]]  # noqa: E731
+    to_list = lambda vs: [list(map(float, v)) for v in vs[:6]]
     return {
         "file_path": str(path), "composition_name": "comp",
         "inputs": {"sample_mechanism": to_list(stimuli[module.sample_mechanism])},
