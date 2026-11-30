@@ -22,17 +22,15 @@
  */
 import type { Page } from "@playwright/test";
 import { mutatingTest as test, expect } from "../test-base";
+import { docsShotsDir } from "../docsShots";
 import { loadWalkthrough, runWalkthrough, type Walkthrough, waitForWalkthroughEnd } from "../tourDriver";
-import { fileURLToPath } from "url";
 import path from "path";
-import { mkdirSync, rmSync } from "fs";
+import { rmSync } from "fs";
 
-const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../docs/tutorials/assets/orientation");
-mkdirSync(ASSETS, { recursive: true });
 
 /** Both the docs' copy and, when asked for, the review copy. */
 async function shot(page: Page, name: string) {
-  await page.screenshot({ path: path.join(ASSETS, `${name}.png`) });
+  await page.screenshot({ path: path.join(docsShotsDir("tutorials/assets/orientation"), `${name}.png`) });
   if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, `${name}.png`) });
 }
 

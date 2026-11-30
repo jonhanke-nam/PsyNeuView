@@ -341,8 +341,11 @@ general walkthrough, add a `test.describe` to
 lesson gets its own spec, `frontend/e2e/tutorials/pnl-<lesson>.tutorial.spec.ts`:
 load it with `loadWalkthrough("<id>")`, `page.goto("/?tour=<id>")`, and
 `runWalkthrough(page, w, onStep)`, where `onStep` captures
-`docs/tutorials/assets/tour/<id>-step-N.png`. A screenshot is taken **before**
-its step's action, so step N's picture shows the result of step N−1.
+`<id>-step-N.png` into `docsShot("tutorials/assets/tour")`. A screenshot is taken **before**
+its step's action, so step N's picture shows the result of step N−1. A plain
+run writes the pictures under `frontend/test-results/docs-shots/`; only
+`PNV_DOCS_SHOTS=1` writes them into `docs/tutorials/assets/tour/`
+([Retaking docs pictures](testing.md#retaking-docs-pictures), #477).
 
 The spec uses `mutatingTest`, which resets the working dir before each
 walkthrough. Keep it that way. With `readOnlyTest`, one walkthrough's edits leak
@@ -371,8 +374,9 @@ narration, no screenshot, no anchor, words the pronunciation dictionary hasn't
 decided).
 
 ```bash
-# Screenshots come from the tutorial specs. Course walkthroughs' are committed
-# (docs/tutorials/assets/tour/); run the orientation spec first for its parts.
+# Screenshots come from the tutorial specs: the latest local run's
+# (frontend/test-results/docs-shots/), else the committed ones
+# (docs/tutorials/assets/tour/). Run the orientation spec first for its parts.
 cd frontend && npm run build && npx playwright test e2e/tutorials/orientation.tutorial.spec.ts
 cd .. && python3 scripts/tutorial-review-book.py --out /tmp/review-book
 python3 scripts/tutorial-review-book.py --out /tmp/review-book --only ego,td   # some walkthroughs

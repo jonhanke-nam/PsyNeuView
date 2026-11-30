@@ -14,16 +14,9 @@
 // reopening preserves edits, it has to reset for itself. The fixture resets
 // *before* each test, so it belongs on the spec that needs the clean slate.
 import { mutatingTest as test, expect, clickCanvasNode } from "../test-base";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/live",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/live");
 
 async function findInputByValue(page: import("@playwright/test").Page, value: string) {
   const all = page.locator("input");

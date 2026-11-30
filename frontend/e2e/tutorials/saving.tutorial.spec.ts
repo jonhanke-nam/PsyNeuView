@@ -11,16 +11,9 @@
  * Read-only w.r.t. backend reset (Save overwrites the loaded working copy).
  */
 import { readOnlyTest as test, expect } from "../test-base";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/saving",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/saving");
 
 test.use({ viewport: { width: 1500, height: 1000 } });
 

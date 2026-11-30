@@ -18,16 +18,9 @@
  * any backend (no PSYNEUVIEW_TEST_MODE required).
  */
 import { readOnlyTest as test, expect } from "../test-base";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/running",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/running");
 
 const MODELS = [
   { key: "stroop-basic", label: "Stroop — Basic" },

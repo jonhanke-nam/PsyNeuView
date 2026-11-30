@@ -317,7 +317,9 @@ When a reviewer, human or CodeRabbit, keeps catching the same thing, add it ther
 ## Running locally
 
 ```bash
-# Tutorials — also regenerates docs/tutorials/assets/ screenshots
+# Tutorials. Pictures go to frontend/test-results/docs-shots/, not docs/ (#477)
+cd frontend && npm run build && npx playwright test e2e/tutorials
+# Retake the committed docs pictures (see "Retaking docs pictures" below)
 cd frontend && npm run tutorials:capture
 
 # Backend environment, from backend/uv.lock (#247). A new one gets the lock's
@@ -345,6 +347,38 @@ cd frontend && npx playwright test --grep "@ci\b" --shard=2/3 --list
 gh run download <run id> -n playwright-results-<run id> -D /tmp/pw-report
 npx playwright show-report /tmp/pw-report
 ```
+
+## Retaking docs pictures
+
+The tutorial specs, the reference-model walkthroughs
+(`e2e/tutorials/models/model-walkthroughs.spec.ts`) and the docs-shot specs
+(`e2e/docs-shots-*.spec.ts`) take the screenshots the docs show. A plain test
+run **does not touch the committed pictures** (#477): it writes them under
+`frontend/test-results/docs-shots/<path under docs/>`, which git ignores and
+Playwright clears at the start of each run. Look there to see what a run
+captured.
+
+To retake the committed pictures, ask for it with `PNV_DOCS_SHOTS=1`:
+
+```bash
+cd frontend && npm run build
+PNV_DOCS_SHOTS=1 npx playwright test e2e/tutorials            # tutorials + reference models
+PNV_DOCS_SHOTS=1 npx playwright test e2e/docs-shots-saving.spec.ts
+npm run tutorials:capture                                     # the same, against the dev server
+```
+
+Then commit the pictures on their own, in a branch for that, and review them
+first: pixel noise alone changes most of them.
+
+- **Taking a new picture:** get the folder from `docsShotsDir("<path under
+  docs/>")` or `docsShot(...)` in `frontend/e2e/docsShots.ts`. Never build a
+  path into `docs/` in a spec: `src/docsShotsGuard.test.ts` fails if one does.
+  Reading from `docs/` (a page, an inventory) is fine; list the file and the
+  exact path in that test's `READS_ONLY`.
+- **CI** never sets `PNV_DOCS_SHOTS`, and the e2e and tutorials workflows fail
+  if a run left anything under `docs/` changed.
+- **Committing after a test run:** stage paths by name, not `git commit -a`,
+  and check `git status` shows no `docs/**/*.png` you didn't mean to change.
 
 ## Conventions & maintenance
 
