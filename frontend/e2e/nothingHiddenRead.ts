@@ -49,7 +49,17 @@ export async function readGeometry(page: Page): Promise<Geometry> {
       pts.push({ x: q.x, y: q.y });
       edges.push({ id: g.getAttribute("data-id") ?? "", s: ends?.[0] ?? "", t: ends?.[1] ?? "", pts });
     });
-    return { nodes, edges };
+    // #508: each line's name as drawn, when it shows.
+    const labels: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
+    canvas.querySelectorAll('[data-testid="line-name"]').forEach((el) => {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return;
+      const a = toFlow(r.left, r.top), b = toFlow(r.right, r.bottom);
+      labels.push({ id: el.getAttribute("data-edge-id") ?? "", x0: a.x, y0: a.y, x1: b.x, y1: b.y });
+    });
+    return { nodes, edges, labels };
   }, STEP);
 }
 
