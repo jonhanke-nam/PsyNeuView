@@ -35,6 +35,8 @@ def _check(result):
     for r in result["results"]:
         assert all(r["labels"][i] == [] for i, n in enumerate(names) if n != "colour_name")
         assert len(r["labels"]) == len(r["output"])
+        # Ragged outputs come back as plain numbers, never as array text.
+        assert all(isinstance(x, float) for vec in r["output"] for x in vec)
     return result
 
 
