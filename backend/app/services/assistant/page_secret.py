@@ -130,7 +130,8 @@ def announce(port: int, environ: dict | None = None) -> str | None:
     environ = os.environ if environ is None else environ
     base = (environ.get("PSYNEUVIEW_PAGE_URL") or "").strip() or f"http://127.0.0.1:{port}/"
     return (
-        "PsyNeuView: open this link to use the AI assistant from a browser (it is good until the server stops): "
+        "PsyNeuView: open this link to change protected settings from a browser, such as the experimental "
+        "AI assistant (it is good until the server stops): "
         f"{one_time_link(base)}"
     )
 

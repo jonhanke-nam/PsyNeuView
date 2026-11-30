@@ -7,7 +7,7 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -32,6 +32,7 @@ from app.services import (
     working_copies,
 )
 from app.services.assistant import import_guard, mcp_link, page_secret, review as assistant_review
+from app.services import experimental
 from app.services.sandbox import _get_warm_worker
 
 # The assistant's page secret (#381), read now, before any worker starts:
@@ -128,12 +129,14 @@ async def lifespan(app: FastAPI):
     startup_phases.ready()
     # Where the MCP command finds this backend, whatever port it is on (#201),
     # when Claude over MCP is the chosen agent.
-    mcp_link.claim_at_start()
+    if experimental.started_on():
+        mcp_link.claim_at_start()
     # The one-time link a browser opens to hold the assistant's page secret
     # (#381). Not printed when the Mac app passed it: the app injects it.
     _announce_page_link()
     yield
-    mcp_link.release()
+    if experimental.started_on():
+        mcp_link.release()
     pnl_updates.stop()
 
 
@@ -270,11 +273,24 @@ async def _fresh_builds_header(request, call_next):
 
 
 app.include_router(router, prefix="/api")
-app.include_router(assistant_router, prefix="/api")
-# Claude over MCP (#201): the page's routes (same site) and the MCP command's (token checked).
-app.include_router(assistant_mcp_page_router, prefix="/api")
-app.include_router(assistant_mcp_client_router, prefix="/api")
-app.include_router(assistant_review_router, prefix="/api")
+
+
+async def _assistant_is_live() -> None:
+    """Every assistant route, first: 404 once the experimental feature has
+    been turned off, before the restart that unregisters them (#179, #200)."""
+    if not experimental.live():
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+# The AI assistant is an experimental developer feature, off by default
+# (#179, #200): with it off, none of its routes exist.
+if experimental.started_on():
+    _live = [Depends(_assistant_is_live)]
+    app.include_router(assistant_router, prefix="/api", dependencies=_live)
+    # Claude over MCP (#201): the page's routes (same site) and the MCP command's (token checked).
+    app.include_router(assistant_mcp_page_router, prefix="/api", dependencies=_live)
+    app.include_router(assistant_mcp_client_router, prefix="/api", dependencies=_live)
+    app.include_router(assistant_review_router, prefix="/api", dependencies=_live)
 
 
 @app.exception_handler(pnl_source_guard.PsyNeuLinkFileIsProtected)

@@ -110,7 +110,14 @@ def get_settings(*, config_file: Path | None = None) -> dict:
     path = config_file or app_config_path()
     with _lock:
         stored = _read_config(path).get(_KEY)
-    return _normalize(stored if isinstance(stored, dict) else {})
+    out = _normalize(stored if isinstance(stored, dict) else {})
+    # The assistant is an experimental feature, off by default (#200): while
+    # it isn't on in Settings ▸ Developer, the assistant reads as off, so
+    # nothing that asks (the OS sandbox, the MCP link) acts on a stale "on".
+    from app.services import experimental
+    if not experimental.live():
+        out["enabled"] = False
+    return out
 
 
 def update_settings(changes: dict, *, confirm_raise: bool = False, config_file: Path | None = None) -> dict:

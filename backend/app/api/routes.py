@@ -68,6 +68,8 @@ from app.services.sidecar_index import (
 )
 from app.services import app_settings
 from app.services import deployment_mode
+from app.services import experimental
+from app.services.assistant.same_site import same_site
 from app.services import run_limits
 from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migrate as migrate_placement
 from app.services import sidecar_copy
@@ -1449,6 +1451,45 @@ async def set_autosave_setting(request: AutosaveRequest):
         return app_settings.set_autosave(enabled=request.enabled, seconds=request.seconds)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+class ExperimentalRequest(BaseModel):
+    #: The AI assistant (#179, #200): on or off.
+    assistant: bool
+    #: Turning it on needs the user's explicit confirmation of the warning.
+    confirm: bool = False
+
+
+#: What the page shows before the assistant is turned on, and what a request
+#: without ``confirm`` gets back instead of a change (#179, #200).
+ASSISTANT_WARNING = (
+    "The AI assistant is experimental and has not yet been security-reviewed. "
+    "With it on, a language model you connect (Claude, or another you choose) can read what you let it "
+    "read: the open model, and files in the folders you pick. It can propose changes to your model and "
+    "write files, which you approve before anything runs. What it reads is sent to that model's service. "
+    "Use it only with models and folders you are comfortable sharing. It starts when PsyNeuView restarts."
+)
+
+
+@router.get("/settings/experimental")
+async def get_experimental_settings():
+    """Experimental features (#200): today, the AI assistant. Always
+    registered, so the page can show the switch with the assistant off."""
+    return {"assistant": experimental.status(), "warning": ASSISTANT_WARNING}
+
+
+@router.put("/settings/experimental", dependencies=[Depends(same_site)])
+def set_experimental_settings(request: ExperimentalRequest):
+    """Turn the AI assistant on (from the next start, after the warning) or
+    off (at once). Only the app's own page, holding the launch's page secret
+    (#381), may change it."""
+    if request.assistant and not experimental.wanted() and not request.confirm:
+        return {"needs_confirmation": True, "warning": ASSISTANT_WARNING, "assistant": experimental.status()}
+    try:
+        status = experimental.set_assistant(request.assistant)
+    except experimental.ForcedByEnvironment as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    return {"assistant": status, "warning": ASSISTANT_WARNING}
 
 
 @router.get("/activity-log")
