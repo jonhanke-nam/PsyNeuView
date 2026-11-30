@@ -16,7 +16,12 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   const edges = page.locator(".react-flow__edge");
   await expect(curved).toHaveCount(0);
 
+  // The layout asks show_graph, and its answer redraws the graph: a drag
+  // made before it lands is lost to the redraw. Wait for it (#476: on a slow
+  // runner the answer came back mid-drag).
+  const answered = page.waitForResponse((r) => r.url().includes("/api/model/show-graph"), { timeout: 60000 });
   await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await answered;
   // Every Stroop projection is one show_graph draws.
   const total = await edges.count();
   expect(total).toBeGreaterThan(0);
