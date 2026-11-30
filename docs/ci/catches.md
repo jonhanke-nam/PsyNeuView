@@ -21,6 +21,21 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A slow show_graph answer left the graph off-screen (2026-11-30)
+
+**Caught by:** `e2e` → `show-graph-edge-courses.spec.ts`, both attempts, on
+several PR branches ([#501](https://github.com/jonhanke-nam/PsyNeuView/issues/501))
+
+Picking Like show_graph fits the view to the graph for the next 1.5 s, while
+the graph settles. On CI's runner show_graph's answer took 1.4 s and laying it
+out a little more, so the graph moved after the view had stopped following
+it: four of seven nodes were off the top of the canvas, the test's drag
+grabbed empty canvas at the edge, and all seven edges kept show_graph's
+courses. It looked like the answer cancelling a drag (the issue's first
+reading). Fixed in the page: when a picked show_graph layout lands, the view
+is fitted to it. The answer also waits for a node drag in progress to end
+and keeps the nodes the user moved meanwhile, which the issue asked for.
+
 ## Two bundled layouts drew nodes over each other on Linux (2026-11-26)
 
 **Caught by:** `e2e` → `saved-layouts-no-overlap.spec.ts`, "every reference
