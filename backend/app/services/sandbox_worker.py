@@ -356,6 +356,10 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         for restore_fn in patches:
             restore_fn()
 
+    try:
+        _built_model_cache().loaded(module)  # #468
+    except Exception:
+        pass
     return module
 
 

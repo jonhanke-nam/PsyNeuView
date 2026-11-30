@@ -88,7 +88,9 @@ def _excluded_roots() -> tuple[str, ...]:
     except Exception:
         pass
     roots.add(str(Path(__file__).resolve().parent.parent))  # backend/app
-    return tuple(os.path.realpath(r) + os.sep for r in roots if r)
+    roots = {r for r in roots if r}
+    return tuple(sorted({os.path.realpath(r) + os.sep for r in roots}
+                        | {os.path.abspath(r) + os.sep for r in roots}))
 
 
 _EXCLUDED: tuple[str, ...] | None = None
@@ -98,6 +100,8 @@ def _is_user_file(path: str) -> bool:
     global _EXCLUDED
     if _EXCLUDED is None:
         _EXCLUDED = _excluded_roots()
+    if path.startswith(_EXCLUDED):  # the cheap test first: most paths are
+        return False
     try:
         real = os.path.realpath(path)
     except (TypeError, ValueError):
@@ -117,15 +121,25 @@ def _sha(path: str) -> str | None:
         return None
 
 
+_module_files: dict[str, str | None] = {}
+
+
 def _user_modules() -> set[str]:
     """The source file of every imported module that is the user's own. A
     module imported by an earlier build is not read again by a later one, so
-    the files a build opens are not enough on their own."""
+    the files a build opens are not enough on their own. (Each module's
+    answer is remembered by its file's name: there are thousands, and only
+    the user's few are ever kept.)"""
     out = set()
     for mod in list(sys.modules.values()):
         f = getattr(mod, "__file__", None)
-        if isinstance(f, str) and f.endswith(".py") and _is_user_file(f):
-            out.add(os.path.realpath(f))
+        if not isinstance(f, str) or not f.endswith(".py"):
+            continue
+        if f not in _module_files:
+            _module_files[f] = os.path.realpath(f) if _is_user_file(f) else None
+        real = _module_files[f]
+        if real is not None and os.path.isfile(real):
+            out.add(real)
     return out
 
 
@@ -242,6 +256,9 @@ class BuildRecord:
     # generator is held so its id can't be reused.
     rng_calls: dict[int, tuple] = field(default_factory=dict)
     warnings: list = field(default_factory=list)
+    # The state an introspection's build left, grouped as ``_same_state``
+    # compares it, kept only when the build drew random numbers (``loaded``).
+    witness: dict | None = None
 
     def replayable(self, deps: dict[str, str | None]) -> bool:
         if self.rng_unseeded:
@@ -255,13 +272,15 @@ class recording_build:
     record is ``.record``. Warnings are recorded and given again, so the
     caller still sees them."""
 
-    def __init__(self):
+    def __init__(self, witness: bool = False):
         self.record = BuildRecord()
+        self.witness = witness
         self._restore: list[Callable[[], None]] = []
 
     def __enter__(self):
         _install_hook()
         _recording.files = self.record.files
+        _recording.current = self
         self._patch_seeds()
         self._patch_rngs()
         self._patch_component_rngs()
@@ -273,6 +292,7 @@ class recording_build:
     def __exit__(self, *exc):
         self._warn_ctx.__exit__(*exc)
         _recording.files = None
+        _recording.current = None
         rec = self.record
         try:
             from psyneulink.core.globals import utilities
@@ -445,6 +465,52 @@ def _components(root, seen=None):
     return seen
 
 
+def _state_as_built(compositions) -> list:
+    """``(Parameter, execution id, value, history)``, copied, for every
+    stateful value in every context the Compositions' parts hold one in.
+    Structure (stateful=False: ports, projections) is left out: what a first
+    run completes stays completed."""
+    from psyneulink.core.globals.parameters import (
+        ParameterAlias, SharedParameter, copy_parameter_value,
+    )
+
+    out = []
+    seen = set()
+    for comp in compositions:
+        for c in _components(comp).values():
+            for param in _parameters(c):
+                if id(param) in seen or isinstance(param, (ParameterAlias, SharedParameter)):
+                    continue
+                if not getattr(param, "stateful", False):
+                    continue
+                seen.add(id(param))
+                for eid, value in list(param.values.items()):
+                    history = param.history.get(eid, NotImplemented)
+                    out.append((param, eid, copy_parameter_value(value),
+                                None if history is NotImplemented else copy.copy(history)))
+    return out
+
+
+def _module_compositions(module) -> list:
+    import psyneulink as pnl
+
+    return [v for v in vars(module).values() if isinstance(v, pnl.Composition)]
+
+
+def loaded(module) -> None:
+    """Called by the worker as soon as a model's script has run (before
+    anything else touches it). A build being recorded that drew random
+    numbers keeps a copy of its state, so a later build of the same content
+    with other seeds can be compared with it at once (``_same_state``)."""
+    rec = getattr(_recording, "current", None)
+    if rec is None or not rec.witness or not rec.record.rng_calls:
+        return
+    try:
+        rec.record.witness = _by_owner(_state_as_built(_module_compositions(module)))
+    except Exception:
+        rec.record.witness = None
+
+
 def _parameters(component):
     params = getattr(component, "parameters", None)
     if params is None:
@@ -523,25 +589,7 @@ class BuiltModel:
         # writes into the defaults (the None context) too, which the next
         # run's context is then copied from. Putting these back before each
         # run undoes whatever an earlier run wrote outside its own context.
-        from psyneulink.core.globals.parameters import (
-            ParameterAlias, SharedParameter, copy_parameter_value,
-        )
-
-        seen = set()
-        for comp in self.compositions.values():
-            for c in _components(comp).values():
-                for param in _parameters(c):
-                    if id(param) in seen or isinstance(param, (ParameterAlias, SharedParameter)):
-                        continue
-                    if not getattr(param, "stateful", False):
-                        # Structure, not state: the ports and projections a
-                        # first run completes stay completed.
-                        continue
-                    seen.add(id(param))
-                    for eid, value in list(param.values.items()):
-                        history = param.history.get(eid, NotImplemented)
-                        self.as_built.append((param, eid, copy_parameter_value(value),
-                                              None if history is NotImplemented else copy.copy(history)))
+        self.as_built = _state_as_built(self.compositions.values())
         for comp in self.compositions.values():
             pristine = Context(execution_id=self.pristine_id(comp))
             comp._initialize_from_context(pristine, Context(execution_id=None), override=True)
@@ -750,6 +798,7 @@ def clear() -> None:
     built_models.clear()
     introspections.clear()
     _drift_sensitive.clear()
+    _witnesses.clear()
 
 
 def _still_current(entry_deps: dict[str, str | None], digest_parts: dict, digest: str) -> bool:
@@ -765,7 +814,10 @@ def _forget_changed_modules(changed: set[str]) -> None:
     rather than taken from Python's module cache as it was before."""
     for name, mod in list(sys.modules.items()):
         f = getattr(mod, "__file__", None)
-        if isinstance(f, str) and os.path.realpath(f) in changed:
+        if not isinstance(f, str):
+            continue
+        real = _module_files[f] if f in _module_files else os.path.realpath(f)
+        if real in changed:
             sys.modules.pop(name, None)
 
 
@@ -830,8 +882,30 @@ def build(task: str, file_path: str, execution_mode, load: Callable[[], Any]) ->
     except Exception as e:  # noqa: BLE001 - any failure means: don't keep it
         _not_reusable(f"its state could not be copied ({type(e).__name__}: {e})")
         return module, None, "not-reusable"
+    # Opening the model built it too, from another place on the seed counter:
+    # if both drew random numbers while building, their states say at once
+    # whether those numbers reach the state.
+    seen = _witnesses.get(_content_key(key[1], deps))
+    drew = any(calls for _, calls in entry.draws.values())
+    if drew and seen is not None and seen[0] != record.seed_start and not record.seed_reseeded:
+        same = _same_state(seen[1], _by_owner(entry.as_built))
+        if same is False:
+            _drift_sensitive.add((key, entry.digest))
+            _not_reusable("the random numbers it draws while building reach its state")
+            return module, None, "not-reusable"
+        if same:
+            entry.drift_safe = True
     built_models.put(key, entry)
     return module, entry, "miss"
+
+
+# The state an introspection's build left, for models that drew random
+# numbers while building: ``content key -> (seed counter start, groups)``.
+_witnesses: dict[str, tuple] = {}
+
+
+def _content_key(path: str, deps: dict) -> str:
+    return _digest({"path": os.path.realpath(path), "pnl": pnl_identity()}, deps)
 
 
 def acquire(task: str, file_path: str, execution_mode, load: Callable[[], Any],
@@ -871,7 +945,8 @@ def acquire(task: str, file_path: str, execution_mode, load: Callable[[], Any],
     module, entry, outcome = build(task, file_path, execution_mode, load)
     comp = resolve(module)
     if entry is not None and earlier is not None:
-        if _same_state(earlier, entry):
+        same = _same_state(_by_owner(earlier.as_built), _by_owner(entry.as_built))
+        if same:
             entry.drift_safe = True
             outcome = "rebuilt"
         else:
@@ -907,17 +982,17 @@ _drift_sensitive: set[tuple] = set()
 _SEED_PARAMETERS = {"seed", "random_state"}
 
 
-def _same_state(a: BuiltModel, b: BuiltModel) -> bool:
+def _same_state(ga: dict, gb: dict) -> bool | None:
     """Whether two builds of the same content, made with different seeds,
-    left the same state apart from the seeds and generators themselves.
+    left the same state apart from the seeds and generators themselves; None
+    when they can't be compared (their parts are named differently).
 
     Each value is matched by where its owner sits in the model, the
     Parameter's name and the context: the builds walk their parts in no fixed
     order.
     """
-    ga, gb = _by_owner(a), _by_owner(b)
     if ga.keys() != gb.keys():
-        return False
+        return None
     for key, values in ga.items():
         others = gb[key]
         if len(values) != len(others):
@@ -948,9 +1023,9 @@ def _path(component) -> tuple:
     return tuple(parts)
 
 
-def _by_owner(entry: BuiltModel) -> dict:
+def _by_owner(as_built: list) -> dict:
     groups: dict = {}
-    for param, eid, value, _ in entry.as_built:
+    for param, eid, value, _ in as_built:
         if param.name in _SEED_PARAMETERS:
             continue
         owner = getattr(getattr(param, "_owner", None), "_owner", None)
@@ -1023,10 +1098,14 @@ def introspect(params: dict, compute: Callable[[dict], dict]) -> dict:
             return copy.copy(kept.result)
         introspections.drop_path(key[1])
     introspections.stats.misses += 1
-    with recording_build() as rec:
+    with recording_build(witness=True) as rec:
         result = compute(params)
     record = rec.record
     deps = dependencies(file_path, record)
+    if record.witness is not None and not record.seed_reseeded:
+        _witnesses[_content_key(file_path, deps)] = (record.seed_start, record.witness)
+        while len(_witnesses) > max(1, built_model_capacity()) * 2:
+            _witnesses.pop(next(iter(_witnesses)))
     if record.replayable(deps) and isinstance(result, dict):
         introspections.put(key, _Answer(_digest(parts, deps), deps, copy.copy(result), record.warnings))
     else:

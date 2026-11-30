@@ -74,7 +74,9 @@ def test_runs_are_independent(tmp_path):
 def test_an_edit_is_a_miss_and_drops_the_old_build(tmp_path):
     path = _model(tmp_path, slope=2.0)
     before = _run(path)
-    _model(tmp_path, slope=3.0)
+    # A different length too: Python reuses its compiled copy of a file
+    # changed within the same second at the same size.
+    _model(tmp_path, slope=3.25)
     after = _run(path)
     assert after["build"]["cache"] == "miss"
     assert _outputs(after) != _outputs(before)
@@ -88,7 +90,7 @@ def test_a_change_to_an_imported_module_is_a_miss(tmp_path):
     try:
         before = _run(path)
         assert _run(path)["build"]["cache"] == "hit"
-        (tmp_path / "pnv_helper_468.py").write_text("SLOPE = 5.0\n")
+        (tmp_path / "pnv_helper_468.py").write_text("SLOPE = 5.25  # edited\n")
         after = _run(path)
         assert after["build"]["cache"] == "miss"
         # The stale module is not reused: the rebuild reads the new one.
@@ -194,7 +196,7 @@ def test_switching_back_reuses_the_introspection(tmp_path):
 def test_an_edit_is_introspected_again(tmp_path):
     path = _model(tmp_path, slope=2.0)
     _introspect(path)
-    _model(tmp_path, slope=3.0)
+    _model(tmp_path, slope=3.25)
     misses = cache.introspections.stats.misses
     _introspect(path)
     assert cache.introspections.stats.misses == misses + 1
@@ -227,3 +229,36 @@ def test_the_warm_worker_starts_empty_after_a_restart(tmp_path):
     assert run()["build"]["cache"] == "hit"
     sandbox.restart_warm_worker()
     assert run()["build"]["cache"] == "miss"
+
+
+# ── Models that draw random numbers while building ──────────────────────
+
+REF = __import__("pathlib").Path(__file__).parent.parent / "reference_models"
+
+
+def _open_then_run_twice(filename, comp, inputs):
+    task("introspect", {"file_path": str(REF / filename), "developer_mode": False,
+                        "flat": False, "pytorch": False, "show_graph": None})
+    run = {"file_path": str(REF / filename), "composition_name": comp, "inputs": inputs, "execution_mode": None}
+    return task("run", run), task("run", run)
+
+
+def test_opening_shows_the_build_draws_do_not_reach_its_state():
+    """Stroop's build draws noise; opening it built it once already, from
+    another place on the seed counter, and the two states match: so the
+    second run can reuse the build (reseeded as a fresh build would be)."""
+    first, second = _open_then_run_twice(
+        "stroop_reference_basic.py", "stroop_model",
+        {"color_input": [[1, 0]], "word_input": [[1, 0]], "task_input": [[1, 0]]},
+    )
+    assert first["build"]["cache"] == "miss"
+    assert second["build"]["cache"] == "hit"
+
+
+def test_a_build_whose_draws_reach_its_state_is_never_kept():
+    """Gilzenrat's build draws noise into the state its runs start from: a
+    fresh build would start elsewhere, so every run builds afresh."""
+    first, second = _open_then_run_twice("GilzenratModel.py", "task", {"INPUT LAYER": [[1, 0]]})
+    assert first["build"]["cache"] == "not-reusable", first["build"]
+    assert second["build"]["cache"] == "not-reusable"
+    assert "reach its state" in second["build"]["reason"]
