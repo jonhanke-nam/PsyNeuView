@@ -13,6 +13,10 @@
  *     description the app fetched, mapped to the canvas's scale, at twice the
  *     tolerance) must have every pair of lines on lines the canvas has, and
  *     lines on lines may rise above the baseline only as far as show_graph's.
+ *     The canvas nudges show_graph's own overlapping lines apart by a few
+ *     units (#389, utils/separateCourses.ts), so it may be below them; that
+ *     pass must stay cheap (SEPARATION_BUDGET_MS, a guard against blowups:
+ *     it takes about 15 ms on EGO).
  * When something improves, the test says so and how to lower the baseline:
  *
  *   PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts
@@ -27,6 +31,7 @@ import { execSync } from "child_process";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { SEPARATION_MEASURE } from "../src/utils/showGraphLayout";
 import { addedOverlaps, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
 import { readGeometry, showGraphGeometry } from "./nothingHiddenRead";
 
@@ -53,6 +58,10 @@ const MODELS = [
 // Keyed like the baseline, each with its reason. Empty since #441 made the
 // Layered layout of EGO's PyTorch view the same from run to run.
 const UNSTEADY: Record<string, string> = {};
+
+// The most one separation pass may take, in the browser (#389). It is about
+// 15 ms on EGO's flattened view; this only catches a pass gone badly wrong.
+const SEPARATION_BUDGET_MS = 100;
 
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
@@ -185,6 +194,12 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
       m.showGraphOverlapLen = own.edgeOverlapLen;
       m.showGraphAdded = addedOverlaps(s.overlapPairs, own.overlapPairs);
       m.worst.push(...own.worst.map((w) => `show_graph's own: ${w}`));
+    }
+    const took = await page.evaluate((name) => performance.getEntriesByName(name).map((e) => e.duration), SEPARATION_MEASURE);
+    if (took.length) {
+      const slowest = Math.max(...took);
+      m.worst.push(`separating show_graph's lines took ${slowest.toFixed(1)} ms at most (${took.length} passes)`);
+      expect(slowest, `separating show_graph's lines takes under ${SEPARATION_BUDGET_MS} ms`).toBeLessThan(SEPARATION_BUDGET_MS);
     }
   }
   return m;
