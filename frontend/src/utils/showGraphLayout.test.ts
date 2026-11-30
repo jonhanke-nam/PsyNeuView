@@ -4,7 +4,6 @@ import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import {
   applyShowGraphPlacement,
   applyShowGraphPlacementWithCurves,
-  clearSettledPlacements,
   computeShowGraphPlacement,
   coursePieces,
   curveBends,
@@ -22,7 +21,6 @@ import {
   type ShowGraphRequest,
 } from "./showGraphLayout";
 import { curveFits } from "@/stores/showGraphCurvesStore";
-import { forgetLoads, rememberLoad } from "@/utils/foldCache";
 
 // show_graph(output_fmt="source") for the bundled Stroop reference model
 // (backend/reference_models/stroop_reference_basic.py), as the backend returns
@@ -479,57 +477,5 @@ describe("a model switch and the show_graph layout (#386)", () => {
     await before;
     expect(getShowGraphPlacement()).toBe(placed);
     expect(placed.signature).toContain("/m/new.py");
-  });
-});
-
-describe("layouts kept for each fold state (#467)", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    forgetLoads();
-    clearSettledPlacements();
-  });
-  const opts = { show_controller: true, show_learning: false, show_cim: false, show_nested: "nested" as const };
-  const open = ["a", "b"].map((n) => mech(n));
-  const folded = ["a", "EM"].map((n) => mech(n));
-  const dot = `digraph M { graph [rankdir=BT] a [shape=oval] b [shape=oval] EM [shape=oval] a -> b a -> EM }`;
-  const req = { filePath: "/m.py", compositionName: "M", options: opts };
-  const build = (fp: string) =>
-    rememberLoad("/m.py", "src", { compositions: [{ name: "M", childCompositions: [] }], buildFingerprint: fp }, { flat: false, pytorch: false }, true);
-
-  function counting() {
-    let asked = 0;
-    vi.stubGlobal("fetch", async () => {
-      asked++;
-      return new Response(JSON.stringify({ dot }));
-    });
-    return () => asked;
-  }
-
-  it("going back to a fold state uses its layout again, without asking show_graph", async () => {
-    build("fp1");
-    const asked = counting();
-    const first = await computeShowGraphPlacement(req, open);
-    await computeShowGraphPlacement(req, folded);
-    expect(asked()).toBe(2);
-    const again = await computeShowGraphPlacement(req, open);
-    expect(asked()).toBe(2);
-    expect(again).toBe(first);
-    expect(getShowGraphPlacement()).toBe(first);
-  });
-
-  it("a different build of the model asks again", async () => {
-    build("fp1");
-    const asked = counting();
-    await computeShowGraphPlacement(req, open);
-    build("fp2");
-    await computeShowGraphPlacement(req, open);
-    expect(asked()).toBe(2);
-  });
-
-  it("nothing is kept for a model with no kept build (a preview of unsaved edits)", async () => {
-    const asked = counting();
-    await computeShowGraphPlacement(req, open);
-    await computeShowGraphPlacement(req, open);
-    expect(asked()).toBe(2);
   });
 });

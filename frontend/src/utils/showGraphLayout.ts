@@ -28,7 +28,6 @@ import { withBusy } from "@/stores/busyStore";
 import type { Edge, Node } from "@xyflow/react";
 import type { Point, ShowGraphCurve } from "@/stores/showGraphCurvesStore";
 import { boundaryDir, nodeShapeFor, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
-import { keptFingerprint } from "@/utils/foldCache";
 
 // Never shrink show_graph's picture, and cap the enlargement so one node with
 // a very short name (a narrow oval) doesn't spread the whole graph out.
@@ -276,38 +275,6 @@ const inFlight = new Map<string, Promise<ShowGraphPlacement>>();
 // before a switch) must not become the layout in use after it (#386).
 let newestKey: string | null = null;
 
-// Layouts already worked out for the model as built now (#467): folding and
-// unfolding a composition goes back and forth between two graphs, and each
-// keeps its layout, so going back is not asked of show_graph and Graphviz
-// again. Kept only for the build the page's kept descriptions come from
-// (utils/foldCache.ts): the key names the graph's nodes, not its code, so a
-// layout from before an edit must not be taken for one after it.
-const MAX_SETTLED = 16;
-const settled = new Map<string, ShowGraphPlacement>();
-let settledFor: string | null = null;
-
-function settledPlacement(key: string, build: string | null): ShowGraphPlacement | null {
-  if (!build || build !== settledFor) return null;
-  return settled.get(key) ?? null;
-}
-
-function keepSettled(key: string, build: string | null, placement: ShowGraphPlacement): void {
-  if (!build) return;
-  if (build !== settledFor) {
-    settled.clear();
-    settledFor = build;
-  }
-  settled.delete(key);
-  settled.set(key, placement);
-  while (settled.size > MAX_SETTLED) settled.delete(settled.keys().next().value as string);
-}
-
-/** Forget the layouts kept for the build (tests). */
-export function clearSettledPlacements(): void {
-  settled.clear();
-  settledFor = null;
-}
-
 /** Fetch show_graph's description, lay it out, and store the result. */
 export function computeShowGraphPlacement(
   req: ShowGraphRequest,
@@ -315,22 +282,10 @@ export function computeShowGraphPlacement(
 ): Promise<ShowGraphPlacement> {
   const key = placementKey(nodes, req);
   newestKey = key;
-  const build = keptFingerprint();
-  const known = settledPlacement(key, build);
-  if (known) {
-    current = known;
-    return Promise.resolve(known);
-  }
   let pending = inFlight.get(key);
   if (!pending) {
     // Graphviz runs in the page: the wheel shows while it lays out (#38).
-    pending = withBusy("show_graph layout", computeOnce(req, nodes, key))
-      .then((placement) => {
-        // Still the same build, so the layout is this model's.
-        if (keptFingerprint() === build) keepSettled(key, build, placement);
-        return placement;
-      })
-      .finally(() => inFlight.delete(key));
+    pending = withBusy("show_graph layout", computeOnce(req, nodes, key)).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
   return pending;
