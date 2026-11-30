@@ -29,7 +29,7 @@ completion. `done` is the only judge, for both.
 ```yaml
 id: perceptron                  # ?tour=perceptron; also the registry key
 title: Perceptron — AND, and why not XOR
-model: Logic Gate Network       # optional: the Open-menu label it runs against
+model: Logic Gate Network       # optional: the Open-menu title it runs against
 course: "0.3"                   # optional: course lesson, "module.lesson"
 orientation: 3                  # optional: its place in PsyNeuView First Steps
 psyneulink: 1                   # optional: its place in PsyNeuLink Tutorials (one of the three)
@@ -413,7 +413,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   "pick `xor_gate`" (`pickSet`) instead of making the learner type a table. Keep
   `setTrialInputs` and `train` for when typing the values *is* the lesson.
 - **A demo gets a backend test that pins its lesson.** It goes in
-  `backend/demos/` (the label comes from the filename), and the test pins the
+  `backend/demos/` (the title comes from the filename), and the test pins the
   numbers or node names the walkthrough relies on, so a PsyNeuLink bump fails
   there, with the names. Seed any random weights. `/demos/reset`'s working
   copy goes in `PSYNEUVIEW_WORKING_DIR`, which the backend tests' conftest
