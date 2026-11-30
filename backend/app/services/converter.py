@@ -15,6 +15,7 @@ import shutil
 import tokenize
 from pathlib import Path
 
+from app.services import model_folder
 from app.services.clone_manager import artifact_path
 from app.services.fresh_source import module_spec
 from app.services.file_writer import write_model_source
@@ -214,7 +215,8 @@ def convert_to_standard_format(
     spec = module_spec("user_model_convert", file_path)  # from source, never a stale .pyc (#481)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model_convert"] = module
-    spec.loader.exec_module(module)
+    with model_folder.on_path(file_path):  # helpers next to it import
+        spec.loader.exec_module(module)
 
     # Collect all PsyNeuLink objects from the module namespace
     mechanisms = {}

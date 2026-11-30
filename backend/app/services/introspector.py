@@ -14,7 +14,7 @@ import numpy as np
 from pathlib import Path
 
 from app.services.fresh_source import module_spec
-
+from app.services import model_folder
 from app.services.sandbox import run_in_sandbox
 from app.services.show_graph_guard import suppress_show_graph
 from app.services.execution_modes import composition_execution_modes
@@ -213,13 +213,15 @@ def _load_and_introspect_inprocess(
 
     execution_error = None
     try:
-        spec.loader.exec_module(module)
-        # Factory-only library models (e.g. Giallanza2024 EGO) build nothing at
-        # import — construct_model() runs only under __main__. Materialize its
-        # Composition now, while the no-op patches are still active so the build
-        # can't fire a train/run (#855). Shared with the sandbox worker path.
-        from app.services.sandbox_worker import _materialize_factory_composition
-        _materialize_factory_composition(module)
+        # Helper files next to the model import, as with `python model.py`.
+        with model_folder.on_path(file_path):
+            spec.loader.exec_module(module)
+            # Factory-only library models (e.g. Giallanza2024 EGO) build nothing at
+            # import — construct_model() runs only under __main__. Materialize its
+            # Composition now, while the no-op patches are still active so the build
+            # can't fire a train/run (#855). Shared with the sandbox worker path.
+            from app.services.sandbox_worker import _materialize_factory_composition
+            _materialize_factory_composition(module)
     except Exception as e:
         # Post-execution errors (e.g. accessing run results after no-op'd run)
         # are expected for library models. The model definition is still valid.
