@@ -929,8 +929,8 @@ def test_library_models_entries_have_expected_shape():
     resp = client.get("/api/library-models")
     data = resp.json()
     for entry in data["models"]:
-        assert set(entry.keys()) == {"name", "label", "path"}
-        assert entry["label"]  # non-empty display label
+        assert set(entry.keys()) == {"name", "title", "path"}
+        assert entry["title"]  # non-empty display title
         assert entry["path"].endswith(f"{entry['name']}.py")
         assert Path(entry["path"]).is_file()
 

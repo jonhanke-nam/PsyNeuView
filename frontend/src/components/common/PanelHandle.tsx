@@ -38,7 +38,6 @@ export const KEY_STEP_LARGE_PX = 50;
 export type Direction = "left" | "right" | "up" | "down";
 
 const OPPOSITE: Record<Direction, Direction> = { left: "right", right: "left", up: "down", down: "up" };
-const ROTATION: Record<Direction, number> = { right: 0, down: 90, left: 180, up: 270 };
 
 /** The direction a handle's arrow points: where the content will move when pressed. */
 export function arrowDirection(foldToward: Direction, expanded: boolean): Direction {
@@ -100,7 +99,12 @@ export class PressTracker {
   }
 }
 
-/** The standard chevron, pointing `direction`. Shared by panel edges; rows use DisclosureArrow. */
+/**
+ * The standard chevron, pointing `direction`. Shared by panel edges and, via
+ * DisclosureArrow, by rows. The turn comes from `data-direction` in index.css
+ * (`.pnv-chevron`), the one place it is set: an inline transform here would
+ * beat every rule there, which is how every row arrow came to stay ▸ (#463).
+ */
 export function Chevron({ direction, size = 10 }: { direction: Direction; size?: number }) {
   return (
     <svg
@@ -108,8 +112,8 @@ export function Chevron({ direction, size = 10 }: { direction: Direction; size?:
       height={size}
       viewBox="0 0 10 10"
       aria-hidden="true"
+      className="pnv-chevron"
       data-direction={direction}
-      style={{ display: "block", transform: `rotate(${ROTATION[direction]}deg)` }}
     >
       <polyline
         points="3.5,1.5 7,5 3.5,8.5"

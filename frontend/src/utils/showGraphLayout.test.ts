@@ -10,6 +10,7 @@ import {
   cutToOutlines,
   getShowGraphPlacement,
   graphSignature,
+  knownSize,
   memberAtPort,
   piecesPath,
   placementFromGraphviz,
@@ -477,5 +478,38 @@ describe("a model switch and the show_graph layout (#386)", () => {
     await before;
     expect(getShowGraphPlacement()).toBe(placed);
     expect(placed.signature).toContain("/m/new.py");
+  });
+});
+
+describe("knownSize reads a drawn box only for the same kind of node (#488)", () => {
+  // The page with EM drawn open, as a frame: a box of class
+  // react-flow__node-compositionNode with data-id "EM".
+  const page = (drawn: { type: string; id: string; w: number; h: number }[]) => {
+    vi.stubGlobal("CSS", { escape: (s: string) => s });
+    vi.stubGlobal("document", {
+      querySelector: (selector: string) => {
+        const hit = drawn.find((d) =>
+          selector === `.react-flow__node-${d.type}[data-id="${d.id}"]` ||
+          selector === `.react-flow__node[data-id="${d.id}"]`,
+        );
+        return hit ? { offsetWidth: hit.w, offsetHeight: hit.h } : null;
+      },
+    });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("doesn't give a folded node the size of the open frame of the same name still on the page", () => {
+    page([{ type: "compositionNode", id: "EM", w: 1840, h: 1196 }]);
+    const folded = { id: "EM", type: "mechanismNode", position: { x: 0, y: 0 }, data: {} } as Node;
+    expect(knownSize(folded)).toEqual({ w: undefined, h: undefined });
+  });
+
+  it("reads the size of the node drawn as that node", () => {
+    page([
+      { type: "compositionNode", id: "EM", w: 1840, h: 1196 },
+      { type: "mechanismNode", id: "EM", w: 120, h: 80 },
+    ]);
+    const folded = { id: "EM", type: "mechanismNode", position: { x: 0, y: 0 }, data: {} } as Node;
+    expect(knownSize(folded)).toEqual({ w: 120, h: 80 });
   });
 });

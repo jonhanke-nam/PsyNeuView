@@ -277,6 +277,18 @@ jobs:
         working-directory: frontend
         run: npx playwright test e2e/tutorials
 
+      # A test run must leave the committed docs alone (#477): pictures go to
+      # frontend/test-results/ unless PNV_DOCS_SHOTS=1, which CI never sets.
+      - name: Check the run left docs/ untouched
+        if: ${{ !cancelled() }}
+        run: |
+          changed="$(git status --porcelain -- docs/)"
+          if [ -n "$changed" ]; then
+            echo "::error::The test run changed files under docs/ (see docs/testing.md, Retaking docs pictures):"
+            echo "$changed"
+            exit 1
+          fi
+
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4

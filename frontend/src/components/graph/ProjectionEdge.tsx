@@ -42,9 +42,24 @@ import {
   SOFT_TENSION, anchorHandles, handlePath, handleTip, hasPinnedHandles, pinFromDrag, type Anchor,
 } from "@/utils/curveHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
-import { selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import { pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import { useEdgeCourses } from "@/stores/edgeCoursesStore";
 import type { Arrowhead } from "@/utils/projectionLook";
 import { optionKeyName } from "@/shortcuts/keyLabels";
+
+// #464: no self-loop subscribes to nothing.
+const NO_COURSES: Record<string, string> = {};
+// The points along each published line, kept while its path is unchanged.
+const COURSE_POINTS = new Map<string, { x: number; y: number }[]>();
+function coursePoints(d: string): { x: number; y: number }[] {
+  let pts = COURSE_POINTS.get(d);
+  if (!pts) {
+    if (COURSE_POINTS.size > 2000) COURSE_POINTS.clear();
+    pts = pathPoints(d, 4);
+    COURSE_POINTS.set(d, pts);
+  }
+  return pts;
+}
 
 // #388: the room each arrow between the same two nodes gets, at its ends
 // and again at its middle, so a pair is ~2x this apart along its length.
@@ -174,6 +189,11 @@ export function ProjectionEdge({
   // from the lanes and fans the other arrows share.
   const selfLoop = source === target;
   const rfEdges = allEdges.filter((e) => e.source !== e.target);
+  // #464: while the graph has a self-loop, the other lines publish their drawn
+  // paths so the loops can keep clear of them. Only a loop subscribes.
+  const graphHasLoop = rfEdges.length < allEdges.length;
+  const courses = useEdgeCourses((s) => (selfLoop ? s.courses : NO_COURSES));
+  const setCourse = useEdgeCourses((s) => s.setCourse);
   // #282: manual per-port placement overrides (Alt-dragged). When present for
   // this edge's source/target port, they win over auto attachment.
   const portOverrides = usePortLayout((s) => s.overrides);
@@ -200,7 +220,10 @@ export function ProjectionEdge({
   const lineWidth = useEdgeLineWidth(); // #107: Settings ▸ Appearance ▸ Lines between nodes
   const arrowheadSize = useGraphSettings((s) => s.arrowheadSize);
   const arrowheadPosition = useGraphSettings((s) => s.arrowheadPosition);
-  const isSelected = selected || selectedEdgeId === id; // #952
+  // #469: with learning shown, a projection that learns is drawn in two
+  // halves through its diamond; each half stands for the whole projection.
+  const projectionId = (data as { projectionId?: string } | undefined)?.projectionId ?? id;
+  const isSelected = selected || selectedEdgeId === projectionId; // #952
   // #984: a revealed control must stay revealed while the pointer moves onto
   // it. The handle's 24px target extends past the edge's 20px hit band, so
   // gating purely on `hovered` unmounts the handle from under the cursor as
@@ -279,7 +302,22 @@ export function ProjectionEdge({
           if (o) others.push({ x: o.cx, y: o.cy });
         }
         const shape = nodeShapeFor(nodeLookup.get(source)?.data as any);
-        return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), (p) => onShapeBoundary(loopOval, shape, p));
+        const onOutline = (p: { x: number; y: number }) => onShapeBoundary(loopOval, shape, p);
+        // #464: on a side no drawn line comes near, or failing that the
+        // side and size that touch least; before the other lines have been
+        // drawn, on the side their nodes leave free.
+        const live = new Set(rfEdges.map((e) => e.id));
+        const lines = Object.entries(courses)
+          .filter(([eid]) => live.has(eid))
+          .map(([, d]) => coursePoints(d));
+        if (!lines.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline);
+        const boxes: { x: number; y: number; w: number; h: number }[] = [];
+        nodeLookup.forEach((n: any, nid: string) => {
+          if (nid === source || n.type === "compositionNode") return;
+          const pos = n.internals?.positionAbsolute ?? n.position;
+          if (pos) boxes.push({ x: pos.x, y: pos.y, w: n.measured?.width ?? 150, h: n.measured?.height ?? 60 });
+        });
+        return placeSelfLoop(loopOval, lines, onOutline, boxes);
       })()
     : null;
   if (loop) {
@@ -454,6 +492,13 @@ export function ProjectionEdge({
     if (routed) edgePath = routed;
   }
 
+  // #464: publish this line's course for the self-loops to keep clear of.
+  useEffect(() => {
+    if (!selfLoop && graphHasLoop) setCourse(id, edgePath);
+    else setCourse(id, null);
+  }, [id, edgePath, selfLoop, graphHasLoop, setCourse]);
+  useEffect(() => () => setCourse(id, null), [id, setCourse]);
+
   // Label sits at the staggered offset along the straight source→target
   // line (matches existing behavior; not strictly on-curve, but close
   // enough for the bow magnitudes in play).
@@ -609,7 +654,7 @@ export function ProjectionEdge({
     e.stopPropagation();
     // A self-loop isn't bent: a press selects it (#425).
     if (selfLoop) {
-      setSelectedEdgeId(id);
+      setSelectedEdgeId(projectionId);
       return;
     }
     const startX = e.clientX, startY = e.clientY;
@@ -653,7 +698,7 @@ export function ProjectionEdge({
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      if (idx < 0) setSelectedEdgeId(id); // a click, not a bend
+      if (idx < 0) setSelectedEdgeId(projectionId); // a click, not a bend
       else arrowShaped(reshapeDescription(arrowName)); // #164
     };
     window.addEventListener("pointermove", move);
@@ -820,6 +865,7 @@ export function ProjectionEdge({
         className={curve ? "pnv-edge-showgraph" : undefined}
         // show_graph's edge it follows, by its ends' names (#73).
         data-showgraph-ends={curve?.ends?.join("\u0000")}
+        data-separated={curve?.separated ? "true" : undefined}
         // The nodes the edge is drawn between (#209): a member inside an open
         // frame, where the projection goes through the frame's interface.
         data-ends={`${source}\u0000${target}`}

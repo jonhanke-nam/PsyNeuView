@@ -128,13 +128,15 @@ export function showGraphLineWidth(line: string): number {
 
 const isCircleShape = (shape: string) => shape === "circle" || shape === "doublecircle";
 const isOctagonShape = (shape: string) => shape === "octagon" || shape === "doubleoctagon";
+const isDiamondShape = (shape: string) => shape === "diamond";
 
 /**
  * A node's proportions, width over height, as show_graph draws it (#385):
  * Graphviz's own sizing (shapes.c, poly_init) for the name in show_graph's
  * font. The label's box, with Graphviz's margin, grows to the ellipse through
  * its corners (by √2, or where the least height has room to spare, by only
- * as much as that ellipse needs); an octagon is that, over cos 22.5°; a box
+ * as much as that ellipse needs); an octagon is that, over cos 22.5°, and a
+ * diamond (a projection that learns, #469) over cos 45°; a box
  * is just the label's box. Each is never less than 0.75in by 0.5in, a circle
  * is as wide as it is tall, and a second outline adds 4pt on every side.
  */
@@ -150,8 +152,8 @@ export function showGraphAspect(name: string, shape: string): number {
       bx *= Math.SQRT2;
       by *= Math.SQRT2;
     }
-    if (isOctagonShape(shape)) {
-      const c = Math.cos(Math.PI / 8);
+    if (isOctagonShape(shape) || isDiamondShape(shape)) {
+      const c = Math.cos(isDiamondShape(shape) ? Math.PI / 4 : Math.PI / 8);
       bx /= c;
       by /= c;
     }
@@ -174,6 +176,7 @@ function holds(shape: string, a: number, b: number, tx: number, ty: number): boo
   const x = tx / a, y = ty / b;
   if (shape === "rectangle") return x <= 1 && y <= 1;
   if (isOctagonShape(shape)) return x <= 1 && y <= 1 && x + y <= 1 + Math.tan(Math.PI / 8);
+  if (isDiamondShape(shape)) return x + y <= 1;
   return x * x + y * y <= 1;
 }
 

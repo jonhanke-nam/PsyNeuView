@@ -5,7 +5,7 @@
 
 import { create } from "zustand";
 import { MarkerType, type Node, type Edge } from "@xyflow/react";
-import { applyLayout } from "@/utils/layout";
+import { applyLayout, drawnBox } from "@/utils/layout";
 import { knownSize, placementFits } from "@/utils/showGraphLayout";
 import { cimAnchor, cimPosition } from "@/utils/cimPlacement";
 import { retargetFrameEdges } from "@/utils/frameEdges";
@@ -18,7 +18,7 @@ import { useValueViews } from "@/stores/valueViewStore";
 import { useGraphSettings } from "./graphSettingsStore";
 import { useExternalChangeStore } from "./externalChangeStore";
 import { useLayoutStore } from "./layoutStore";
-import type { GSCInfo, BasicConditionEntry, ConditionInfo, SchedulerConfig, DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile } from "@/types/model";
+import type { GSCInfo, BasicConditionEntry, ConditionInfo, SchedulerConfig, DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile, LabelsDicts } from "@/types/model";
 import { buildStepNodeValues, type StepNodeValues } from "@/utils/traceValues";
 import { deriveTrialBoundaries } from "@/utils/trialBoundaries";
 import { newlyBrokenStatement, type SkippedStatement } from "@/utils/previewBreak";
@@ -41,6 +41,7 @@ import { record } from "@/utils/activityLog";
 import { useNotificationStore } from "./notificationStore";
 import { blameGraphEdit, GRAPH_EDIT_BROKE_KEY, type GraphEdit, type GraphEditKind } from "@/utils/graphEditBlame";
 import { paletteColor } from "@/utils/paletteColor";
+import { LEARNED_PROJECTION_NODE, learnedProjectionsFor, placeLearnedProjections, splitLearnedProjections, type ShowGraphLearning } from "@/utils/learnedProjections";
 import { LINE_DASH, lookFromShowGraph, projectionLookFor, showGraphEdgesByPair, type ShowGraphEdge } from "@/utils/projectionLook";
 
 // #407: shape of an entry in the model's sidecar bundle list. Kind is a
@@ -368,6 +369,8 @@ export interface MechanismData {
   // #385: the Graphviz shape show_graph draws this node in (doublecircle,
   // octagon, ...), where the backend could ask show_graph.
   showGraphShape?: string;
+  // #459: PsyNeuLink's input/output labels per port, when the node has any.
+  labelsDicts?: LabelsDicts;
 }
 
 interface ModelState {
@@ -1496,6 +1499,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
               // that composition lived in the saved (nested) layout.
               compPath: nodeData.compPath,
               excludeFromGradientCalc: nodeData.excludeFromGradientCalc,
+              labelsDicts: nodeData.labelsDicts,
             },
           };
           if (parentId) nodeConfig.parentId = parentId;
@@ -1694,19 +1698,35 @@ export const useModelStore = create<ModelState>((set, get) => ({
         });
         ly += 140;
       }
+    }
+
+    // #469: each projection that learns is show_graph's diamond, between its
+    // sender and receiver, with its learning projection ending on it.
+    const showGraphLearning: ShowGraphLearning | undefined = showLearning ? modelData.showGraphLearning : undefined;
+    if (showLearning) {
+      const learningProjections = compositions.flatMap((c: any) => (c.learning?.projections as any[]) || []);
+      splitLearnedProjections(nodes, edges, learnedProjectionsFor(showGraphLearning, learningProjections, edges));
+    }
+
+    for (const comp of compositions) {
+      if (!comp.learning || !showLearning) continue;
+      const learning = comp.learning;
 
       // Learning projections
       for (const proj of learning.projections || []) {
         const sourceId = proj.sender?.mechanism;
         const targetId = proj.receiver?.mechanism;
         if (!sourceId || !targetId) continue;
-        if (!nodes.find((n) => n.id === sourceId) || !nodes.find((n) => n.id === targetId)) continue;
+        const targetNode = nodes.find((n) => n.id === targetId);
+        if (!nodes.find((n) => n.id === sourceId) || !targetNode) continue;
         edges.push({
           id: proj.name,
           source: sourceId,
           target: targetId,
           sourceHandle: proj.sender?.port || undefined,
-          targetHandle: proj.receiver?.port || undefined,
+          // #469: a learning projection ends on its projection's diamond,
+          // which has no port of its own for the matrix it changes.
+          targetHandle: targetNode.type === LEARNED_PROJECTION_NODE ? undefined : proj.receiver?.port || undefined,
           type: "projectionEdge",
           animated: false,
           style: getEdgeStyle(proj.type || "LearningProjection"),
@@ -2053,7 +2073,11 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // #385: the shape show_graph draws each node in, as the backend read it
     // from show_graph's own description; nodeShapeFor prefers it to the role
     // rule. Set before the layout, which sizes an undrawn circle as a circle.
-    const showGraphShapes: Record<string, string> = modelData.showGraphShapes || {};
+    // #469: with learning shown, show_graph's picture with learning shown.
+    const showGraphShapes: Record<string, string> = {
+      ...(modelData.showGraphShapes || {}),
+      ...(showGraphLearning?.shapes || {}),
+    };
     for (const n of nodes) {
       if (n.type !== "mechanismNode") continue;
       const sgShape = showGraphShapes[n.id];
@@ -2064,7 +2088,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // box for a control projection), line and colour, from show_graph's own
     // edges where the backend read them, else by show_graph's rule for its
     // type and sender.
-    applyProjectionLooks(nodes, edges, modelData.showGraphEdges);
+    applyProjectionLooks(nodes, edges, showGraphLearning?.edges ?? modelData.showGraphEdges);
 
     let layoutNodes: Node[];
     if (autoLayout) {
@@ -2146,6 +2170,10 @@ export const useModelStore = create<ModelState>((set, get) => ({
     if (!autoLayout && hasPlaced && !isFlatView) {
       makeRoomForFrames(layoutNodes, sizeForRoom, { refit: () => autoSizeGroups(layoutNodes) });
     }
+
+    // #469: no layout saves a learned projection's diamond, so in a custom
+    // layout it goes midway between its ends, wherever they were saved.
+    if (!autoLayout && hasPlaced) placeLearnedProjections(layoutNodes, edges, drawnBox);
 
     // Add CIM nodes AFTER layout so the main graph stays connected.
     // CIM nodes are positioned between their connected nodes using

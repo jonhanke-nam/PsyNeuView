@@ -3,7 +3,7 @@
  * space runs out (#422).
  *
  * The server says which model a file is (`/api/model/identity`, and the
- * `identity` on every open): its menu label, its file name and where it came
+ * `identity` on every open): its menu title, its file name and where it came
  * from. This module turns that into the parts the title shows, in priority
  * order, and fits them to the width there is:
  *
@@ -23,8 +23,8 @@ export type ModelSource = "reference" | "library" | "example" | "demo" | "user";
 
 export interface ModelIdentity {
   source: ModelSource;
-  /** The menu label; null for the user's own file. */
-  label: string | null;
+  /** The menu title; null for the user's own file (was `label` before #459). */
+  title: string | null;
   /** The file name, `Cohen_Huston1994.py`. */
   file: string;
   /** The full path of the file that is open. */
@@ -76,9 +76,9 @@ export function shortFolder(path: string): string {
 
 /** The parts of the title, in priority order, before any fitting. */
 export function titleParts(id: ModelIdentity): TitleParts {
-  const user = id.source === "user" || !id.label;
+  const user = id.source === "user" || !id.title;
   return {
-    label: user ? id.file : (id.label as string),
+    label: user ? id.file : (id.title as string),
     file: user ? null : id.file,
     tag: SOURCE_TAG[id.source],
     folder: id.source === "user" ? shortFolder(id.path) : null,
@@ -139,5 +139,5 @@ export function fitTitle(parts: TitleParts, available: number, measure: Measure,
 /** The window or tab title: the label, then the app. */
 export function windowTitle(id: ModelIdentity | null): string {
   if (!id) return "PsyNeuView";
-  return `${id.label ?? id.file} — PsyNeuView`;
+  return `${id.title ?? id.file} — PsyNeuView`;
 }

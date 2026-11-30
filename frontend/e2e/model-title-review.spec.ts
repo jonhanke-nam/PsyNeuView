@@ -56,7 +56,7 @@ test("toolbar title review shots (#422)", async ({ page }) => {
   const out = (OUT as string).replace(/^~/, process.env.HOME ?? "~");
   mkdirSync(out, { recursive: true });
 
-  const lib = (await (await page.request.get("/api/library-models")).json()).models as { label: string; path: string }[];
+  const lib = (await (await page.request.get("/api/library-models")).json()).models as { title: string; path: string }[];
   const deep = path.join(process.env.PW_SESSION_TMP ?? "/tmp", "Documents", "research", "2026", "projects", "stroop-variants");
   mkdirSync(deep, { recursive: true });
   const mine = path.join(deep, "my_stroop_experiment.py");

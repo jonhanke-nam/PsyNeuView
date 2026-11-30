@@ -14,6 +14,9 @@
  *    button the keyboard can reach;
  *  - a fold drawn with a glyph outside the standard set: a ternary that picks
  *    between ▶ ▼ ▸ ▾ ◀ › ⌄ for open and closed, or a ▶ turned by a rotate;
+ *  - an inline transform on the arrow (Chevron or DisclosureArrow): it beats
+ *    the rule in index.css that turns the arrow from its direction, so every
+ *    arrow would stay ▸ whether its section is open or not (#463);
  *  - a raw <details> / <summary> outside Disclosure.tsx (it would show the
  *    browser's own marker and no aria-expanded);
  *  - a panel splitter that is not ours (the Allotment sash, which could be
@@ -85,6 +88,29 @@ const GLYPH_TERNARY = new RegExp(`\\?\\s*["'\`](${glyphAlt})[^"'\`]{0,3}["'\`]\\
 /** A ▶ turned to mean "open". */
 const ROTATED_GLYPH = /\?\s*["']rotate\(90deg\)["']/;
 
+/** A transform written inline: `transform:` in a style object, or a `transform=` / `style="transform…"` attribute. */
+const INLINE_TRANSFORM = /\btransform\s*[:=]|style=["'][^"']*transform/;
+
+/** The text of `function name(...) { ... }` up to its closing brace, or null. */
+export function functionBody(source: string, name: string): string | null {
+  const start = source.search(new RegExp(`function\\s+${name}\\s*\\(`));
+  if (start < 0) return null;
+  // The body's brace: the first "{" after the parameter list closes.
+  let i = source.indexOf("(", start);
+  let paren = 0;
+  for (; i < source.length; i++) {
+    if (source[i] === "(") paren++;
+    else if (source[i] === ")" && --paren === 0) break;
+  }
+  const open = source.indexOf("{", i);
+  let depth = 0;
+  for (let j = open; j < source.length; j++) {
+    if (source[j] === "{") depth++;
+    else if (source[j] === "}" && --depth === 0) return source.slice(open, j + 1);
+  }
+  return null;
+}
+
 const files = sourceFiles(SRC);
 const rel = (f: string) => path.relative(SRC, f);
 
@@ -118,6 +144,33 @@ describe("expand / collapse controls (#418)", () => {
     expect(problems, "use DisclosureArrow (rows) or PanelHandle (panel edges)").toEqual([]);
   });
 
+  it("the arrow sets no inline transform, so the open state turns it (#463)", () => {
+    const common = path.join(SRC, "components", "common");
+    const problems: string[] = [];
+    // Where the arrow is drawn: the chevron and the row arrow around it.
+    for (const f of [path.join(common, "PanelHandle.tsx"), path.join(common, "Disclosure.tsx")]) {
+      const src = stripComments(readFileSync(f, "utf8"));
+      for (const name of ["Chevron", "DisclosureArrow"]) {
+        const body = functionBody(src, name);
+        if (body !== null && INLINE_TRANSFORM.test(body)) problems.push(`${rel(f)} ${name}: an inline transform`);
+      }
+    }
+    // Where it is used: nobody turns it by hand either.
+    for (const f of files) {
+      for (const tag of openingTags(stripComments(readFileSync(f, "utf8")))) {
+        if ((tag.name === "Chevron" || tag.name === "DisclosureArrow") && INLINE_TRANSFORM.test(tag.attrs)) {
+          problems.push(`${rel(f)} <${tag.name}>: an inline transform`);
+        }
+      }
+    }
+    expect(problems, "let data-direction turn the arrow (index.css .pnv-chevron)").toEqual([]);
+    // Both functions are still there to check.
+    const handle = stripComments(readFileSync(path.join(common, "PanelHandle.tsx"), "utf8"));
+    const disclosure = stripComments(readFileSync(path.join(common, "Disclosure.tsx"), "utf8"));
+    expect(functionBody(handle, "Chevron")).not.toBeNull();
+    expect(functionBody(disclosure, "DisclosureArrow")).not.toBeNull();
+  });
+
   it("native <details> only through DisclosureDetails", () => {
     const problems = files
       .filter((f) => !f.endsWith(path.join("common", "Disclosure.tsx")))
@@ -146,5 +199,10 @@ describe("expand / collapse controls (#418)", () => {
     expect(GLYPH_TERNARY.test(`Layout {"▾"}`)).toBe(false);
     expect(ROTATED_GLYPH.test(`transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)"`)).toBe(true);
     expect(stripComments(`{/* the <details> pattern */}<b/>`)).toBe("<b/>");
+    // #463: the inline turn that kept every arrow at ▸.
+    const old = `function Chevron({ direction }: P) {\n  return <svg style={{ display: "block", transform: \`rotate(\${ROTATION[direction]}deg)\` }} />;\n}`;
+    expect(INLINE_TRANSFORM.test(functionBody(old, "Chevron")!)).toBe(true);
+    expect(INLINE_TRANSFORM.test(`<svg className="pnv-chevron" data-direction={direction} />`)).toBe(false);
+    expect(INLINE_TRANSFORM.test(openingTags(`<DisclosureArrow open={o} style={{ transform: "rotate(90deg)" }} />`)[0].attrs)).toBe(true);
   });
 });

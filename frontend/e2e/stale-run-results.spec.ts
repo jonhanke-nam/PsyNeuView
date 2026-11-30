@@ -91,7 +91,7 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
   test("an edit warns and clears the highlights", async ({ page }) => {
     test.setTimeout(180_000);
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
-    const rm = models.find((m: { label: string }) => m.label === STROOP);
+    const rm = models.find((m: { title: string }) => m.title === STROOP);
     const loaded = await (await page.request.post("/api/reference-models/load", { data: { name: rm.name } })).json();
     const original = loaded.source as string;
 
@@ -130,7 +130,7 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
   test("Undo back to the source that ran makes the results current (#366)", async ({ page }, info) => {
     test.setTimeout(180_000);
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
-    const rm = models.find((m: { label: string }) => m.label === STROOP);
+    const rm = models.find((m: { title: string }) => m.title === STROOP);
     const loaded = await (await page.request.post("/api/reference-models/load", { data: { name: rm.name } })).json();
     const original = loaded.source as string;
 
@@ -173,7 +173,7 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
   test("Redo right after an edit keeps it: Undo brings it back (#391)", async ({ page }) => {
     test.setTimeout(120_000);
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
-    const rm = models.find((m: { label: string }) => m.label === STROOP);
+    const rm = models.find((m: { title: string }) => m.title === STROOP);
     const loaded = await (await page.request.post("/api/reference-models/load", { data: { name: rm.name } })).json();
     const original = loaded.source as string;
     const source = () => page.evaluate(() => (window as any).__pnvUndoTest.source() as string);

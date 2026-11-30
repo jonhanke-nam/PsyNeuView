@@ -61,7 +61,10 @@ misread what connects to what because one thing sits on top of another.
 - **Arrows never substantively overlap.** Arrows between the same two nodes,
   in either direction, and arrows that share an end attach at distinct points
   on each node and stay apart for most of their length. A brief crossing is
-  fine; running on top of each other is not.
+  fine; running on top of each other is not. A self-loop goes on a side of
+  its node that no other arrow comes near, or failing that the side where it
+  touches least
+  ([#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464)).
 - **Arrows never pass behind or through nodes they don't connect to.** An
   arrow routes around any node in its way.
 - **Nodes never overlap.** This holds in every layout, Custom included, after
@@ -71,7 +74,14 @@ misread what connects to what because one thing sits on top of another.
 
 Where the Like show_graph layout follows show_graph's own course for an arrow
 and that course already keeps it apart, the course is kept: show_graph is the
-reference.
+reference. Where show_graph's own courses run on top of each other, or meet
+a node at one point, the canvas nudges them apart by up to about 12 units,
+gently: ends spread along the node's outline and one smooth bow along the
+line, never a ripple, and no more than one extra change of direction
+([#389](https://github.com/jonhanke-nam/PsyNeuView/issues/389)). This is done
+once when the layout is made, not while a node is dragged. So in a few
+places the canvas departs slightly from show_graph's picture to keep every
+arrow visible.
 
 The first application is a second arrow dragged between two nodes that are
 already connected, which was drawn exactly on top of the first
@@ -81,6 +91,16 @@ work, a "nothing hidden" check across every reference model and view, is
 
 **Checking a change:** if it draws or moves anything on the graph, can any
 arrow, node or label end up on top of another, or an arrow behind a node?
+
+**What CI checks:** `e2e/nothing-hidden.spec.ts` measures representative
+models in every view and layout. It fails on any arrow through a node or any
+node on another. It also fails if overlapping arrows, wiggles or hooks rise
+above the committed baseline, `docs/testing-coverage/nothing-hidden-baseline.json`.
+In Like show_graph, it fails on an overlap that show_graph's own picture
+doesn't have; the canvas may have fewer than show_graph, since it nudges
+show_graph's overlapping lines apart. Labels aren't checked yet. When a change improves the numbers,
+lower the baseline in the same pull request; see
+[Testing: nothing hidden](testing.md#nothing-hidden).
 
 ## Related
 

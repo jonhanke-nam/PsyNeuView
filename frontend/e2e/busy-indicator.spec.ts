@@ -454,7 +454,7 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
     // section unfolded, so here the request goes out as the menu opens.
     // open-menu-examples-probe.spec.ts covers the folded case.
     await page.route("**/api/psyneulink-examples", (route) =>
-      route.fulfill({ json: { available: true, models: [{ name: "stub", label: "Stub", path: "/stub.py" }] } }),
+      route.fulfill({ json: { available: true, models: [{ name: "stub", title: "Stub", path: "/stub.py" }] } }),
     );
     await page.route("**/api/psyneulink-examples/status", async (route) => {
       await new Promise((r) => setTimeout(r, 4_000));

@@ -14,7 +14,7 @@ const LABEL = "Stroop — Basic";
 test.describe("A shape mismatch is explained", { tag: "@ci" }, () => {
   test("the broken connection is drawn, named, and Run gives the reason", async ({ page }) => {
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
-    const rm = models.find((m: { label: string }) => m.label === LABEL);
+    const rm = models.find((m: { title: string }) => m.title === LABEL);
     const loaded = await (await page.request.post("/api/reference-models/load", { data: { name: rm.name } })).json();
     const edited = (loaded.source as string).replace(
       /(color_hidden = pnl\.\w+\(\s*input_shapes=)2/,

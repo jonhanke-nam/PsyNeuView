@@ -9,7 +9,7 @@
  * save it first (#172).
  */
 import { mutatingTest as test, expect, canvasNode } from "../test-base";
-import { loadWalkthrough } from "../tourDriver";
+import { loadWalkthrough, waitForModelOpen } from "../tourDriver";
 
 const demo = loadWalkthrough("demo");
 const OTHER = "Bistable Attractor";
@@ -20,7 +20,10 @@ async function openOther(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.getByTestId("open-menu").click();
   await page.getByRole("button", { name: OTHER, exact: true }).click();
-  await expect(canvasNode(page, "node_attract1")).toBeVisible({ timeout: 30000 });
+  // On a loaded machine the first open after the harness's reset can outlast
+  // 30 s; and when the sandbox gives up, say so rather than wait for a node
+  // that will never come (#487).
+  await waitForModelOpen(page, "node_attract1");
 }
 
 async function startDemo(page: import("@playwright/test").Page) {
@@ -47,13 +50,15 @@ test.describe("A walkthrough started with another model open", () => {
     // Stroop — Basic, the model the walkthrough was written for.
     // Present, not necessarily on screen: a zoom saved with the model can put
     // it outside the viewport, where React Flow hides it.
-    await expect(canvasNode(page, "color_hidden")).toHaveCount(1, { timeout: 30000 });
+    await expect(canvasNode(page, "color_hidden")).toHaveCount(1, { timeout: 90_000 });
     // Off-screen, the walkthrough offers to fit the graph instead of drawing
-    // its ring, and a learner would take it (as runWalkthrough does).
+    // its ring, and a learner would take it (as runWalkthrough does). One
+    // retrying condition: Fit can go between a look and a click (#487).
     const fit = page.getByTestId("tour-fit");
-    await expect(page.getByTestId("tour-overlay").or(fit).first()).toBeVisible();
-    if (await fit.isVisible()) await fit.click();
-    await expect(page.getByTestId("tour-overlay")).toBeVisible();
+    await expect(async () => {
+      if (await fit.isVisible()) await fit.click({ timeout: 2_000 });
+      await expect(page.getByTestId("tour-overlay")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ intervals: [250, 500, 1_000], timeout: 15_000 });
     await expect(page.getByTestId("tour-missing-anchor")).toHaveCount(0);
   });
 
@@ -70,7 +75,7 @@ test.describe("A walkthrough started with another model open", () => {
       throw new Error(`unexpected prompt: ${d.message()}`);
     });
     await startDemoHere(page, "save");
-    await expect(canvasNode(page, "color_hidden")).toHaveCount(1, { timeout: 30000 });
+    await expect(canvasNode(page, "color_hidden")).toHaveCount(1, { timeout: 90_000 });
     await expect(page.getByTestId("tour-missing-anchor")).toHaveCount(0);
   });
 
@@ -95,7 +100,7 @@ test.describe("A walkthrough started with another model open", () => {
     await page.keyboard.type("  # an edit");
 
     await startDemoHere(page, "discard"); // discard my edit, open the model
-    await expect(canvasNode(page, "color_hidden")).toBeVisible({ timeout: 30000 });
+    await waitForModelOpen(page, "color_hidden");
     // Past the moment the stale preview would have answered.
     await page.waitForTimeout(5000);
     await expect(canvasNode(page, "color_hidden")).toBeVisible();

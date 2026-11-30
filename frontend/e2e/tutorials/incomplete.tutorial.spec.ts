@@ -11,16 +11,9 @@
  * Read-only w.r.t. backend reset.
  */
 import { readOnlyTest as test, expect } from "../test-base";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
 
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/incomplete",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/incomplete");
 
 // A model whose projection references an undefined node `b` — incomplete.
 const INCOMPLETE_SOURCE = [

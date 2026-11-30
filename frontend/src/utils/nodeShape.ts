@@ -19,9 +19,13 @@
  * ends can sit on the shape's outline rather than on the oval it replaces.
  * show_graph's egg (an OptimizationControlMechanism's agent_rep) has no node
  * on the canvas to draw it on yet.
+ *
+ * With learning shown, show_graph draws a projection that learns as a diamond
+ * between its two ends (#469); the canvas does too, as a node of its own kind
+ * (LearnedProjectionNode) that stands for the projection.
  */
 
-export type NodeShape = "oval" | "circle" | "octagon" | "doubleoctagon" | "doublecircle" | "rectangle";
+export type NodeShape = "oval" | "circle" | "octagon" | "doubleoctagon" | "doublecircle" | "rectangle" | "diamond";
 
 /** What of a node decides its shape (a subset of MechanismData). */
 export interface ShapedNodeData {
@@ -34,7 +38,7 @@ export interface ShapedNodeData {
 
 /**
  * The canvas shape for a Graphviz shape show_graph uses, or null for one the
- * canvas has no drawing of (an egg, a diamond), which then keeps the role rule.
+ * canvas has no drawing of (an egg), which then keeps the role rule.
  */
 export function shapeFromShowGraph(graphvizShape: string | undefined | null): NodeShape | null {
   switch ((graphvizShape || "").toLowerCase()) {
@@ -49,6 +53,8 @@ export function shapeFromShowGraph(graphvizShape: string | undefined | null): No
       return "octagon";
     case "doubleoctagon":
       return "doubleoctagon";
+    case "diamond":
+      return "diamond";
     case "box":
     case "rect":
     case "rectangle":
@@ -83,7 +89,7 @@ export function nodeShapeFor(d: ShapedNodeData | undefined | null): NodeShape {
 }
 
 /** The shapes the legend lists, in the order it lists them. */
-export const SHAPE_ORDER: NodeShape[] = ["oval", "circle", "octagon", "doublecircle", "doubleoctagon", "rectangle"];
+export const SHAPE_ORDER: NodeShape[] = ["oval", "circle", "octagon", "doublecircle", "doubleoctagon", "rectangle", "diamond"];
 
 export const SHAPE_INFO: Record<NodeShape, { label: string; meaning: string; drawn: string }> = {
   oval: {
@@ -116,6 +122,11 @@ export const SHAPE_INFO: Record<NodeShape, { label: string; meaning: string; dra
     meaning: "A nested composition folded into one node; expand it with + or a double-click.",
     drawn: "a rectangle, as show_graph draws a nested composition",
   },
+  diamond: {
+    label: "projection that learns",
+    meaning: "A projection whose weights learning changes, shown with learning between its sender and receiver; its learning projection ends on it.",
+    drawn: "a diamond, as show_graph draws it with learning shown",
+  },
 };
 
 /** The tooltip for a node of this shape; none for a plain mechanism. */
@@ -127,7 +138,7 @@ export function shapeTooltip(shape: NodeShape): string | undefined {
 
 /** Shapes drawn as an SVG outline rather than a CSS border. */
 export function isDrawnOutline(shape: NodeShape): boolean {
-  return shape === "octagon" || shape === "doubleoctagon" || shape === "doublecircle";
+  return shape === "octagon" || shape === "doubleoctagon" || shape === "doublecircle" || shape === "diamond";
 }
 
 // Graphviz's octagon is a regular octagon stretched to the label's box: its
@@ -138,6 +149,8 @@ const OCTAGON: [number, number][] = [
   [1, -K], [1, K], [K, 1], [-K, 1], [-1, K], [-1, -K], [-K, -1], [K, -1],
 ];
 const RECTANGLE: [number, number][] = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
+// Graphviz's diamond: its corners at the middle of each side of its box.
+const DIAMOND: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 /** The shape's corners in its box, -1..1 on each axis; null for a round shape. */
 export function shapePolygon(shape: NodeShape): [number, number][] | null {
@@ -147,6 +160,8 @@ export function shapePolygon(shape: NodeShape): [number, number][] | null {
       return OCTAGON;
     case "rectangle":
       return RECTANGLE;
+    case "diamond":
+      return DIAMOND;
     default:
       return null;
   }
@@ -187,6 +202,9 @@ export function boundaryInward(shape: NodeShape, t: number): number {
   switch (shape) {
     case "rectangle":
       return 0;
+    case "diamond":
+      // Straight down from the top corner to the side corners.
+      return a;
     case "octagon":
     case "doubleoctagon":
       // Flat to the corner at K, then down the 45° diagonal to the side.

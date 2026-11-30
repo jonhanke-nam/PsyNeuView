@@ -23,17 +23,10 @@
 // reopening preserves edits, it has to reset for itself. The fixture resets
 // *before* each test, so it belongs on the spec that needs the clean slate.
 import { mutatingTest as test, expect, canvasNode, LAYOUT_BOTTOM_VISIBLE_KEY, LAYOUT_CODE_VISIBLE_KEY } from "../test-base";
-import { fileURLToPath } from "url";
-import path from "path";
-import { mkdirSync } from "fs";
+import { docsShot } from "../docsShots";
 
 // docs/tutorials/assets/loading/ at the repo root (../../../ from e2e/tutorials).
-const ASSETS = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../docs/tutorials/assets/loading",
-);
-mkdirSync(ASSETS, { recursive: true });
-const shot = (name: string) => path.join(ASSETS, name);
+const shot = docsShot("tutorials/assets/loading");
 
 // The reference models this tutorial walks through. `expectNode` is a node the
 // loaded graph must render (its React Flow data-id), proving the model is live.

@@ -31,6 +31,19 @@ node with its trials, and the node's name stays at the top of the panel while
 its trials scroll by. Edit any array to change a value, add or remove trials, or
 paste a CSV. The defaults run as-is, so you can skip this step the first time.
 
+### Labels instead of numbers
+
+A node can name whole input values with PsyNeuLink **labels**, set in the model
+with `params={pnl.INPUT_LABELS_DICT: {"red": [1, 0, 0], ...}}` (the Inspector
+lists them under **Input labels**). Each port's field then also takes one of
+that port's labels: it suggests them as you type, and shows the value a label
+stands for beside the field, `= [1, 0, 0]`. A word that isn't one of the port's
+labels, or a label whose value doesn't fit the port, is flagged and Run waits
+until it is fixed. Run passes the label itself to PsyNeuLink, as
+`Composition.run(inputs={color_input: ["red", ...]})`, and a saved run keeps
+it. With the per-element grid on, a labelled port has a label picker before
+its boxes; choosing a label fills them, and **numbers** makes them editable.
+
 ### Inputs a model declares
 
 A model can bring its own inputs. Any module-level dict in the shape
@@ -100,6 +113,9 @@ that node's input and output as a small picture. It is how the Hopfield demo's
       numeric guarantee is enforced by the backend equivalence tests
       (#580 / #653), not re-derived here.
 - [x] No error banner appears for the supported reference models.
+- [x] A run with PsyNeuLink labels gives the same results as the same run in
+      numbers (checked by `backend/tests/test_value_labels_run.py` and
+      `frontend/e2e/run-learn-pnl-labels.spec.ts`).
 
 > Models with intrinsic randomness (e.g. a noisy DDM) won't be bit-identical
 > run-to-run; the deterministic Stroop models are.
