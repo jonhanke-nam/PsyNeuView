@@ -357,7 +357,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
             restore_fn()
 
     try:
-        _built_model_cache().loaded(module)  # #468
+        _built_model_cache().loaded(module, file_path)  # #468, #476
     except Exception:
         pass
     return module
@@ -5130,6 +5130,12 @@ def _introspect_kept(params):
     return _built_model_cache().introspect(params, task_introspect)
 
 
+def _show_graph_kept(params):
+    """show_graph, whose build (the same as a run's) a first run can reuse
+    (#476)."""
+    return _built_model_cache().shared_build(params, task_show_graph)
+
+
 def _built_model_cache():
     """The kept-build cache (#468), from the package or, when this file runs
     as a script, from its sibling module."""
@@ -5147,7 +5153,7 @@ def _handle_one_task(payload_str: str) -> str:
         "run": task_run,
         "learn": task_learn,
         "get_input_nodes": task_get_input_nodes,
-        "show_graph": task_show_graph,
+        "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
         "connection_options": task_connection_options,

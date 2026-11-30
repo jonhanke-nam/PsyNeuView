@@ -250,8 +250,38 @@ def test_opening_shows_the_build_draws_do_not_reach_its_state():
         "stroop_reference_basic.py", "stroop_model",
         {"color_input": [[1, 0]], "word_input": [[1, 0]], "task_input": [[1, 0]]},
     )
-    assert first["build"]["cache"] == "miss"
+    # The open's build drew noise and nothing has yet shown whether that
+    # reaches its state, so the first run builds afresh and compares (#476).
+    assert first["build"]["cache"] == "rebuilt"
     assert second["build"]["cache"] == "hit"
+
+
+def test_the_first_run_reuses_the_open(tmp_path):
+    """#476: the open built the model; the first run uses that build."""
+    path = _model(tmp_path)
+    _introspect(path)
+    first = _run(path)
+    assert first["build"]["cache"] == "opened"
+    assert _run(path)["build"]["cache"] == "hit"
+
+
+def test_an_edit_after_the_open_is_a_miss(tmp_path):
+    path = _model(tmp_path, slope=2.0)
+    _introspect(path)
+    _model(tmp_path, slope=3.25)
+    assert _run(path)["build"]["cache"] == "miss"
+
+
+def test_the_open_and_show_graph_settle_whether_draws_reach_the_state():
+    """The page opens a model and asks show_graph about it: two builds from
+    different seeds, so Stroop's first run can already reuse the open's."""
+    f = str(REF / "stroop_reference_basic.py")
+    task("introspect", {"file_path": f, "developer_mode": False, "flat": False, "pytorch": False, "show_graph": None})
+    task("show_graph", {"file_path": f, "composition_name": "stroop_model", "options": {}})
+    run = task("run", {"file_path": f, "composition_name": "stroop_model",
+                       "inputs": {"color_input": [[1, 0]], "word_input": [[1, 0]], "task_input": [[1, 0]]},
+                       "execution_mode": None})
+    assert run["build"]["cache"] == "opened", run["build"]
 
 
 def test_a_build_whose_draws_reach_its_state_is_never_kept():

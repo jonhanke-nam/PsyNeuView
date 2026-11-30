@@ -139,3 +139,29 @@ def test_learn_from_a_kept_build_matches_a_fresh_build(name, monkeypatch):
     _same(second, fresh[11], "a second Learn, which must start untrained", first_run_only=False)
     moved = _seeded(22, "learn", params, monkeypatch, cache=True)
     _same(moved, fresh[22], "a Learn after the seed counter moved", first_run_only=False)
+
+
+# The first run after an open reuses the open's build (#476). The page opens
+# a model (introspection) and asks show_graph about it, both building it,
+# then the user runs it; the run must match a fresh build's.
+OPENED_EXPECTED = {"gilzenrat": "not-reusable"}
+
+
+@pytest.mark.parametrize("model", REFERENCE_MODELS, ids=lambda m: m.key)
+def test_first_run_after_an_open_matches_a_fresh_build(model, monkeypatch):
+    params = _run_params(model)
+    clear()
+    fresh = _seeded(11, "run", params, monkeypatch, cache=False)
+
+    clear()
+    set_global_seed(5)
+    task("introspect", {"file_path": params["file_path"], "developer_mode": False, "flat": False,
+                        "pytorch": False, "show_graph": None}, cache=True, monkeypatch=monkeypatch)
+    set_global_seed(7)
+    task("show_graph", {"file_path": params["file_path"], "composition_name": model.composition,
+                        "options": {}}, cache=True, monkeypatch=monkeypatch)
+    first = _seeded(11, "run", params, monkeypatch, cache=True)
+    assert first["build"]["cache"] == OPENED_EXPECTED.get(model.key, "opened"), first["build"]
+    _same(first, fresh, "the first run after an open")
+    second = _seeded(11, "run", params, monkeypatch, cache=True)
+    _same(second, fresh, "the second run after an open", first_run_only=False)
