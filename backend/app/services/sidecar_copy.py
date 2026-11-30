@@ -3,7 +3,7 @@
 **Save a copy as…** (``/api/models/save-as``, and ``/api/model/save-copy``
 for ``py``) wrote only the ``.py`` and then opened the copy. Everything
 PsyNeuView keeps *beside* a model — the layout (``.pnlview.json``), the
-labels (``.labels.yaml``), the index of named variants (``.psyneuview.json``)
+element names (``.elements.yaml``, or ``.labels.yaml`` from before #459), the index of named variants (``.psyneuview.json``)
 — stayed with the original, so the copy opened with a default layout and no
 labels, and from then on its layout changes went to files the original never
 used. The copy should open looking like the model it was copied from.
@@ -46,7 +46,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.services.edit_lock import LOCK_KEY
-from app.services.sidecar_index import INDEX_SUFFIX, LAYOUT_SUFFIX, get_placement
+from app.services.sidecar_index import (
+    INDEX_SUFFIX,
+    LAYOUT_SUFFIX,
+    get_placement,
+    other_settings_name,
+)
 from app.services.sidecar_placement import (
     ensure_parent,
     model_sidecar_files,
@@ -99,6 +104,14 @@ def plan(src_model: str | Path, dst_model: str | Path) -> list[SidecarCopy]:
         name = _renamed(file.name, src.stem, dst.stem)
         consult = not name.endswith(INDEX_SUFFIX)  # the index never consults itself
         target = resolve_path(str(dst), name, consult_index=consult, placement=placement)
+        other = other_settings_name(name)
+        if other is not None and not target.exists():
+            # #459: the copy already has this element-names file under its
+            # other name. That file is the one to replace (with consent, like
+            # any target), never one left behind, hidden by a new one.
+            there = resolve_path(str(dst), other, consult_index=consult, placement=placement)
+            if there.exists():
+                target = there
         out.append(SidecarCopy(source=file, target=target))
     return out
 

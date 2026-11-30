@@ -232,6 +232,9 @@ def _run_model_inprocess(
         from app.services.sandbox_worker import add_trial_timing
 
         run_kwargs = {"inputs": pnl_inputs, "execution_mode": mode}
+        from app.services.output_labels import attach_output_labels, watch_output_labels
+
+        label_recorder = watch_output_labels(comp, run_kwargs)  # #459
         trial_seconds = add_trial_timing(run_kwargs)  # #334
         comp.run(**run_kwargs)
         raw_results = list(comp.results)
@@ -243,22 +246,23 @@ def _run_model_inprocess(
                 "trial": i,
                 "output": _to_list(r),
             })
+        output_labels = attach_output_labels(comp, trial_results, label_recorder, raw_results)
 
         # Collect per-node logs
         node_logs = {}
         for node in comp.nodes:
             if hasattr(node, "log"):
                 try:
-                    log_dict = node.log.nparray_dictionary()
-                    if log_dict:
-                        # log_dict is {context: {Run, Trial, Pass, Time_step, value}}
-                        for context_name, context_data in log_dict.items():
-                            trials = [int(t[0]) for t in context_data.get("Trial", [])]
-                            values = context_data.get("value", np.array([]))
-                            node_logs[node.name] = {
-                                "trials": trials,
-                                "values": _to_list(values),
-                            }
+                    # log_dict is {context: {Run, Trial, Pass, Time_step, value}};
+                    # the run's own context's entry, as in the sandbox (#514).
+                    from app.services.sandbox_worker import run_log_entry
+
+                    context_data = run_log_entry(node.log.nparray_dictionary(), comp.default_execution_id)
+                    if context_data is not None:
+                        node_logs[node.name] = {
+                            "trials": [int(t[0]) for t in context_data.get("Trial", [])],
+                            "values": _to_list(context_data.get("value", np.array([]))),
+                        }
                 except Exception:
                     pass
 
@@ -273,6 +277,7 @@ def _run_model_inprocess(
             "executionMode": effective_mode,
             "executionModeReason": mode_reason,
             "outputNames": _output_names(comp),
+            **output_labels,
             "logs": node_logs,
             "numTrials": len(trial_results),
         }
@@ -752,6 +757,8 @@ def _optimizations_per_minibatch(comp) -> int:
 def _to_list(val):
     """Convert numpy arrays to nested lists for JSON serialization."""
     if isinstance(val, np.ndarray):
+        if val.dtype == object:  # ragged: tolist() would keep the inner arrays (#459)
+            return [_to_list(v) for v in val]
         return val.tolist()
     if isinstance(val, (list, tuple)):
         return [_to_list(v) for v in val]

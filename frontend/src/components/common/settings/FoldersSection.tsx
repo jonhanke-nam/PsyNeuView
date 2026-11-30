@@ -556,7 +556,7 @@ function MoveProjectFolderDialog({
             </div>
           </div>
           <div style={mutedStyle}>
-            The models and their layout and label files move together. Nothing is deleted until the copy is checked; if
+            The models and their layout and element-names files move together. Nothing is deleted until the copy is checked; if
             anything fails, the old folder stays as it is. A folder that already has files is fine as long as no names
             clash. Moving back is just another move.
           </div>

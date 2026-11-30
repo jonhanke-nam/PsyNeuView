@@ -16,7 +16,7 @@ reproduction of any single paper.
 
 Per-mechanism element labels (each 2-unit layer's index 0 = "red" / first
 response channel, index 1 = "green" / second) live in the sidecar
-`stroop_reference_basic.labels.yaml`, so the model file stays compatible with
+`stroop_reference_basic.elements.yaml`, so the model file stays compatible with
 stock PsyNeuLink while PsyNeuView surfaces the labels through the pill, Run State,
 and Inspector.
 

@@ -1,5 +1,5 @@
-// Variant picker for one sidecar kind — layout (.pnlview.json) or settings
-// (.labels.yaml). Drives the ordered, named-variant list from #483: shows the
+// Variant picker for one sidecar kind — layout (.pnlview.json) or element
+// names (.elements.yaml; .labels.yaml before #459, still read). Drives the ordered, named-variant list from #483: shows the
 // active variant, lets the user switch it (re-applying to the canvas/labels),
 // and add / duplicate / rename / delete / reorder / search by name. Renders
 // `missing` entries (in the index but file gone) distinctly.
@@ -28,7 +28,8 @@ import { Z_MENU } from "@/constants/zLayers";
 
 const KIND_LABEL: Record<SidecarKind, string> = {
   layout: "Layout",
-  settings: "Labels",
+  // #459: "Element names", not "Labels": PsyNeuLink's labels own that word.
+  settings: "Element names",
 };
 
 export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {

@@ -42,7 +42,7 @@ async function shot(page: Page, name: string, target?: Locator, frame?: Locator)
 
 async function loadStroop(page: Page) {
   const dir = mkdtempSync(path.join(realpathSync(tmpdir()), "array330-"));
-  for (const f of ["stroop_reference_basic.py", "stroop_reference_basic.labels.yaml", "stroop_reference_basic.pnlview.json"]) {
+  for (const f of ["stroop_reference_basic.py", "stroop_reference_basic.elements.yaml", "stroop_reference_basic.pnlview.json"]) {
     copyFileSync(path.join(REF, f), path.join(dir, f));
   }
   await page.goto("/");

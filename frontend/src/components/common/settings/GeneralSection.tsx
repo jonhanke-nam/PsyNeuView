@@ -261,7 +261,7 @@ function SidecarPlacementDefaultRow() {
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Sidecar files (new models)" htmlFor="setting-sidecar-placement">
-        Where a new model's layout / label files go by default. Individual
+        Where a new model's layout / element-names files go by default. Individual
         models can override this from the Layout menu. Existing files aren't
         moved — a model that already has files beside its <code>.py</code> keeps
         them there.

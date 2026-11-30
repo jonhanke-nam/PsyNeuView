@@ -10,6 +10,7 @@ fallback (spawn-per-call) is used if the warm worker is unavailable.
 Communication is via newline-delimited JSON over stdin/stdout pipes.
 """
 
+import contextvars
 import json
 import logging
 import selectors
@@ -430,6 +431,13 @@ def cancel_open() -> bool:
     return worker.cancel_open() if worker is not None else False
 
 
+# A request that asked for fresh builds (#473): the worker then neither uses
+# nor keeps a built model or an introspection answer for it. For tests and
+# diagnostics; set by the ``fresh`` field of a load or run request, or the
+# ``X-PsyNeuView-Fresh: 1`` header on any request.
+fresh_builds: contextvars.ContextVar[bool] = contextvars.ContextVar("psyneuview_fresh_builds", default=False)
+
+
 def run_in_sandbox(
     task: str,
     params: dict,
@@ -448,6 +456,9 @@ def run_in_sandbox(
             timeout = RUN_TIMEOUT
         else:
             timeout = open_limits.open_seconds()
+
+    if fresh_builds.get():
+        params = {**params, "fresh": True}
 
     # Only a caller that wants progress passes it on.
     extra = {"on_progress": on_progress} if on_progress is not None else {}

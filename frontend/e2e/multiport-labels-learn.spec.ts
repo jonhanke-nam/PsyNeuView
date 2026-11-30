@@ -28,7 +28,7 @@ async function openModel(page: Page, name: string): Promise<void> {
   const dir = mkdtempSync(path.join(realpathSync(tmpdir()), "multiport358-"));
   const model = path.join(dir, `${name}.py`);
   copyFileSync(path.join(FIXTURES, `${name}.py`), model);
-  writeFileSync(path.join(dir, `${name}.labels.yaml`), LABELS);
+  writeFileSync(path.join(dir, `${name}.elements.yaml`), LABELS);
   await page.goto("/");
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();

@@ -33,7 +33,7 @@ import { useFitGraph } from "@/hooks/useFitGraph";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
-import { overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
+import { clearDroppedNodes, dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
@@ -79,10 +79,10 @@ import { graphCursorVars, graphPointerClass } from "@/utils/graphCursor";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
 import { ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
-import { noteLayoutMove } from "@/utils/layoutMoves";
+import { noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
+import { FIT_SETTLE_MS, noteGraphShown, noteUserViewMove, registerViewFit } from "@/utils/viewFit";
 
 /** How long after a model opens (or the view switches) the graph may still settle and be re-fitted (#346). */
-const FIT_SETTLE_MS = 1500;
 
 /** A Mac, judged as the graph library judges it (by the user agent). */
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -116,10 +116,13 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 /** #420: the overlap nudges already reported this session, by model and nodes moved. */
 const overlapNoticesShown = new Set<string>();
 
-function saveLayoutDebounced(filePath: string, nodes: any[]) {
+function saveLayoutDebounced(filePath: string, nodes: any[], moved?: Iterable<string>) {
   // Every move the user makes is saved through here: count it, so a layout
-  // reload already on its way doesn't put the nodes back (#444).
-  noteLayoutMove();
+  // reload already on its way doesn't put the nodes back (#444). `moved`: the
+  // ids of the nodes it moved, which show_graph's answer is laid out around
+  // (#501); without them it is a move of something else (an arrow).
+  const movedIds = moved ? new Set(moved) : null;
+  noteLayoutMove(movedIds ? nodes.filter((n) => movedIds.has(n.id)) : undefined);
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     // #697/#713: cluster frames are never saved; CIMs by a stable key.
@@ -383,7 +386,11 @@ export function GraphCanvas() {
   const fitButtonStyle = useFitButtonStyleStore((s) => s.style);
   useEffect(() => registerCommand("graph.fit", fitGraph), [fitGraph]);
   useEffect(
-    () => registerCommand("graph.actualSize", () => void zoomTo(1)),
+    () =>
+      registerCommand("graph.actualSize", () => {
+        noteUserViewMove();
+        void zoomTo(1);
+      }),
     [zoomTo]
   );
   const nodesRef = useRef(nodes);
@@ -497,6 +504,22 @@ export function GraphCanvas() {
   // the layout file keeps what it says until the next layout change saves
   // the positions on screen, as a drag does. Said once per nudge.
   const savedLayoutSeq = useModelStore((s) => s.savedLayoutSeq);
+  /** A node's size as drawn, else the size a node is assumed to be. */
+  const drawnSize = useCallback(
+    (n: Node) => {
+      const m = getInternalNode(n.id)?.measured;
+      return m?.width && m?.height ? { w: m.width, h: m.height } : { w: NODE_WIDTH, h: NODE_HEIGHT };
+    },
+    [getInternalNode],
+  );
+  /** A frame at its set size (as frameRoom.ts sizes it), any other node as drawn. */
+  const dropSize = useCallback(
+    (n: Node) =>
+      n.type === "compositionNode" && n.style?.width && n.style?.height
+        ? { w: Number(n.style.width), h: Number(n.style.height) }
+        : drawnSize(n),
+    [drawnSize],
+  );
   useEffect(() => {
     if (!savedLayoutSeq) return;
     let frame = 0;
@@ -517,7 +540,7 @@ export function GraphCanvas() {
         return;
       }
       const copies = onScreen.map((n) => ({ ...n }));
-      const sizeOf = (n: Node) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT };
+      const sizeOf = drawnSize;
       const moved = separateOverlappingNodes(copies, sizeOf);
       // #469: a learned projection's diamond isn't saved; it goes between its
       // ends as they now are, clear of every node, at its drawn size.
@@ -548,7 +571,7 @@ export function GraphCanvas() {
     };
     frame = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(frame);
-  }, [savedLayoutSeq, getInternalNode]);
+  }, [savedLayoutSeq, getInternalNode, drawnSize]);
 
   // #346: fit the graph in view only when what is shown changes: a model
   // opened, a switch of view (nested or not, the composition shown or
@@ -572,9 +595,13 @@ export function GraphCanvas() {
       if (now - last.at > FIT_SETTLE_MS) return;
     } else {
       fittedRef.current = { key: fitKey, at: now };
+      noteGraphShown(fitKey, now);
     }
     setTimeout(fitGraph, 50);
   }, [fitKey, storeNodes, fitGraph]);
+  // #501: a show_graph layout landing after the settle time fits the view
+  // too, unless the user has moved it since (utils/viewFit.ts).
+  useEffect(() => registerViewFit(() => setTimeout(fitGraph, 50)), [fitGraph]);
 
   // When user draws a connection between nodes → create a projection
   // #253: a connection dragged from a node's connector to anywhere on
@@ -1033,27 +1060,57 @@ export function GraphCanvas() {
   // Resize group nodes after drag completes (not during — that blocks dragging).
   // Counted while it moves, not only when dropped: a layout reload landing
   // mid-drag would otherwise snap the node back under the pointer (#444).
-  const onNodeDrag: OnNodeDrag = useCallback(() => noteLayoutMove(), []);
+  const onNodeDrag: OnNodeDrag = useCallback((_, __, dragged) => noteLayoutMove(dragged), []);
+  // #501: a redraw from show_graph's answer waits for the drag to end.
+  const onNodeDragStart: OnNodeDrag = useCallback(() => noteDragStart(), []);
 
   const onNodeDragStop: OnNodeDrag = useCallback(
     (_, node, dragged) => {
-      // Final resize + save layout. Copies, so React Flow draws what moves below.
-      const currentNodes = nodesRef.current.map((n) => ({ ...n }));
-      // #208: an open frame never covers an outer node, whichever of them was
-      // dragged. Moved now and saved below, or the next rebuild would do it.
-      if (usesFlatPositions()) autoSizeGroups(currentNodes);
-      else fitFramesAndMakeRoom(currentNodes, new Set(dragged.map((n) => n.id)));
-      setNodes(currentNodes);
+      try {
+        // Final resize + save layout. Copies, so React Flow draws what moves below.
+        const currentNodes = nodesRef.current.map((n) => ({ ...n }));
+        // #503: a node dropped on another doesn't stay on it. Opening a saved
+        // layout nudges overlapping nodes apart (#420); left overlapping here,
+        // the drop was saved where the next open would not draw it. The
+        // dropped node moves just clear now, of nodes and open frames alike, at
+        // the drawn sizes, and is saved below; no node the user didn't touch
+        // moves.
+        // With inputs and outputs kept on their rows while dragging (#219),
+        // giving way keeps to them too: an input or output only sideways, any
+        // other node between the outputs' row and the inputs' row.
+        const allowed = keepIoRowsWhileDragging
+          ? (n: Node, at: { x: number; y: number }) => Math.abs(clampIoDrag(n, at, currentNodes).y - at.y) < 0.5
+          : undefined;
+        const nudged = clearDroppedNodes(currentNodes, new Set(dragged.map((n) => n.id)), dropSize, { allowed });
+        // #208: an open frame never covers an outer node, whichever of them was
+        // dragged. Moved now and saved below, or the next rebuild would do it.
+        if (usesFlatPositions()) autoSizeGroups(currentNodes);
+        else fitFramesAndMakeRoom(currentNodes, new Set(dragged.map((n) => n.id)));
+        if (nudged.length) {
+          const labels = nudged.map((id) => {
+            const n = currentNodes.find((c) => c.id === id);
+            return String((n?.data as { label?: string } | undefined)?.label || id);
+          });
+          useNotificationStore.getState().addNotification("info", dropOverlapNotice(labels), {
+            key: "node-overlap-nudge",
+            durationMs: 6000,
+          });
+        }
+        setNodes(currentNodes);
 
-      // Record position change for undo
-      const label = (node.data as any)?.label || node.id;
-      recordAction(`Moved node ${label}`);
+        // Record position change for undo
+        const label = (node.data as any)?.label || node.id;
+        recordAction(`Moved node ${label}`);
 
-      if (filePath) {
-        saveLayoutDebounced(filePath, currentNodes);
+        if (filePath) {
+          saveLayoutDebounced(filePath, currentNodes, dragged.map((n) => n.id));
+        }
+      } finally {
+        // The drag is in the store now: what waited for it can redraw (#501).
+        noteDragEnd();
       }
     },
-    [filePath, setNodes]
+    [filePath, setNodes, dropSize, keepIoRowsWhileDragging]
   );
 
   // #164: an arrow bent, an end moved, a route reset. One History step, and
@@ -1100,7 +1157,7 @@ export function GraphCanvas() {
           recordAction("Positions before tidying", { edit: false, moves: true });
           store.setNodes(after);
           recordAction("Tidied inputs and outputs", { moves: true });
-          if (filePath) saveLayoutDebounced(filePath, after);
+          if (filePath) saveLayoutDebounced(filePath, after, moved);
         },
       }),
     [filePath],
@@ -1412,6 +1469,11 @@ export function GraphCanvas() {
               // (Ctrl-click off the Mac); Shift-drag still draws a box.
               multiSelectionKeyCode={MULTI_SELECT_KEYS}
               onEdgeClick={(e, ed) => (isMacSecondaryClick(e) ? onEdgeContextMenu(e, ed) : onEdgeClick(e, ed))}
+              onNodeDragStart={onNodeDragStart}
+              // A pan or zoom by the user (an event: not one the app made).
+              onMoveStart={(e) => {
+                if (e) noteUserViewMove();
+              }}
               onNodeDrag={onNodeDrag}
               onNodeDragStop={onNodeDragStop}
               onPaneClick={(e) => (isMacSecondaryClick(e) ? onPaneContextMenu(e) : onPaneClick(e))}
@@ -1441,7 +1503,7 @@ export function GraphCanvas() {
               {/* #52: our own Fit, framing edges too. The built-in one queues a
                   node-only fit that would land after ours, so it is hidden;
                   CSS keeps this button in its place above the lock. */}
-              <Controls showFitView={false}>
+              <Controls showFitView={false} onZoomIn={noteUserViewMove} onZoomOut={noteUserViewMove}>
                 {/* #289: the corner-brackets icon by default (it needs no
                     translation), or the word "Fit" (Settings ▸ Appearance ▸
                     Canvas controls). The same 26px square as the buttons

@@ -6,6 +6,7 @@
 import { useMemo } from "react";
 import Plot from "react-plotly.js";
 import { CHART_SERIES, paletteColor } from "@/utils/paletteColor";
+import { logSeries } from "@/utils/logSeries";
 
 interface NodeLog {
   trials: number[];
@@ -31,21 +32,14 @@ export function ResultsChart({ results }: { results: RunResults }) {
       const color = paletteColor(CHART_SERIES[colorIdx % CHART_SERIES.length]);
       colorIdx++;
 
-      // Each value is trials × [rows] × [cols]
-      // Flatten to get per-dimension traces
-      if (!log.values || log.values.length === 0) continue;
-
-      // Determine dimensions from first trial
-      const firstTrial = log.values[0];
-      const flat = Array.isArray(firstTrial[0]) ? firstTrial[0] : firstTrial;
-      const numDims = Array.isArray(flat) ? flat.length : 1;
+      // Each value is trials × [rows] × [cols]; a trial with no value is a
+      // gap, not a 0, and a log with no values at all draws nothing (#514).
+      const ls = logSeries(log.values);
+      if (!ls) continue;
+      const numDims = ls.dims;
 
       for (let dim = 0; dim < numDims; dim++) {
-        const yValues = log.values.map((trialVal: any) => {
-          // Navigate: trialVal might be [[x,y,z]] (1 row, N cols)
-          const row = Array.isArray(trialVal[0]) ? trialVal[0] : trialVal;
-          return Array.isArray(row) ? (row[dim] ?? 0) : row;
-        });
+        const yValues = ls.series[dim];
 
         allTraces.push({
           // 1-indexed trial labels on the chart so "Trial 1" matches the
@@ -70,7 +64,9 @@ export function ResultsChart({ results }: { results: RunResults }) {
   const outputTraces = useMemo(() => {
     if (!results.results || results.results.length === 0) return [];
 
-    const numDims = results.results[0].output[0]?.length ?? 1;
+    const firstVector = (r: { output: unknown }) => (Array.isArray(r.output) ? r.output[0] : null);
+    const firstWithOutput = results.results.map(firstVector).find((v) => Array.isArray(v)) as unknown[] | undefined;
+    const numDims = firstWithOutput?.length ?? 1;
     const outTraces: any[] = [];
     // The chart plots the first output vector; name it by its source (#632).
     const outLabel = results.outputNames?.[0] ?? "output";
@@ -80,8 +76,8 @@ export function ResultsChart({ results }: { results: RunResults }) {
         // 1-indexed trial labels — see comment on the upper chart. #336 gap 5.
         x: results.results.map((r) => r.trial + 1),
         y: results.results.map((r) => {
-          const row = r.output[0];
-          return row ? row[dim] : 0;
+          const row = firstVector(r);
+          return Array.isArray(row) ? (row[dim] as number) ?? null : null;
         }),
         type: "scatter",
         mode: "lines+markers",

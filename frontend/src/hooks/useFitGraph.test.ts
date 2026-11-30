@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boundsWithPoints, fitViewport } from "./useFitGraph";
+import { boundsWithPoints, drawnBounds, fitViewport, unionRect } from "./useFitGraph";
 
 describe("boundsWithPoints (#52)", () => {
   const rect = { x: 0, y: 0, width: 100, height: 50 };
@@ -65,5 +65,34 @@ describe("fitViewport (#54)", () => {
   it("copes with a graph with no width or height", () => {
     const v = fitViewport({ x: 5, y: 5, width: 0, height: 0 }, 800, 600);
     expect(v).toEqual({ x: 395, y: 295, zoom: 1 });
+  });
+});
+
+describe("drawnBounds and unionRect (#507)", () => {
+  const drawn = (rects: { left: number; top: number; width: number; height: number }[]) => ({
+    querySelectorAll: () =>
+      rects.map((r) => ({
+        getBoundingClientRect: () => ({ ...r, right: r.left + r.width, bottom: r.top + r.height }),
+      })),
+  }) as unknown as ParentNode;
+
+  it("reads what was drawn on screen back in graph units", () => {
+    // Canvas at (100, 50) on screen, panned by (20, 10), at zoom 2.
+    const dom = drawn([
+      { left: 140, top: 80, width: 40, height: 20 }, // a path: graph (10, 10) to (30, 20)
+      { left: 300, top: 60, width: 0, height: 0 }, // nothing drawn: ignored
+    ]);
+    expect(drawnBounds(dom, [20, 10, 2], { left: 100, top: 50 })).toEqual({ x: 10, y: 10, width: 20, height: 10 });
+  });
+
+  it("is null when nothing is drawn", () => {
+    expect(drawnBounds(drawn([]), [0, 0, 1], { left: 0, top: 0 })).toBeNull();
+    expect(drawnBounds(null, [0, 0, 1], { left: 0, top: 0 })).toBeNull();
+  });
+
+  it("grows the node bounds to take in a self-loop bulging past them", () => {
+    const nodes = { x: 0, y: 0, width: 100, height: 50 };
+    expect(unionRect(nodes, { x: 80, y: -30, width: 60, height: 40 })).toEqual({ x: 0, y: -30, width: 140, height: 80 });
+    expect(unionRect(nodes, null)).toBe(nodes);
   });
 });

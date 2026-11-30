@@ -7,7 +7,9 @@
  * React Flow's own fit framed nodes only (#52), and the minimum zoom stopped a
  * large model from fitting a normal-size canvas (#62). In Like show_graph,
  * no course turns back on itself: redrawing show_graph's curves through
- * unevenly spaced points made spikes (#63).
+ * unevenly spaced points made spikes (#63). A self-loop's arc, which bulges
+ * out past its node, counts too (#507): Botvinick's WORD HIDDEN loop was cut
+ * off at the normal size, so that model runs in CI as well.
  */
 import { mutatingTest as test, expect } from "./test-base";
 import type { Page } from "@playwright/test";
@@ -111,6 +113,12 @@ for (const size of SIZES) {
     await check(page, [EGO], size);
   });
 }
+
+// #507: a model with recurrent projections, whose self-loops Fit cut off.
+test("Botvinick: after Fit nothing is cut off, self-loops included, in the normal layout", { tag: "@ci" }, async ({ page }) => {
+  test.setTimeout(120000);
+  await check(page, ["Botvinick_conflict_monitoring_model.py"], SIZES[0]);
+});
 
 // Every bundled model: the full suite, before a release.
 for (const size of SIZES) {

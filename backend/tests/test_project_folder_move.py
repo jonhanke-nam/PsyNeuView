@@ -30,7 +30,7 @@ def _project(tmp_path, name="project"):
     (folder / ".psyneuview").mkdir()
     (folder / "stroop.py").write_text(MODEL)
     (folder / "stroop.pnlview.json").write_text("{}")
-    (folder / "stroop.labels.yaml").write_text("labels: {}\n")
+    (folder / "stroop.elements.yaml").write_text("labels: {}\n")
     (folder / ".psyneuview" / "stroop.psyneuview.json").write_text("{}")
     (folder / "sub" / "nested.py").write_text(MODEL)
     os.symlink("stroop.py", folder / "link.py")
