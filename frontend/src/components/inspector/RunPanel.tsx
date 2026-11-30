@@ -2009,7 +2009,8 @@ function TrialPorts({
         const placeholder = choices.length > 0 ? `${choices[0].label} or ${shapePlaceholder(shape)}` : shapePlaceholder(shape);
         return (
           <span key={p} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-            {listId && (
+            {/* One suggestion list per node and port, shared by its trials. */}
+            {listId && trial === 0 && (
               <datalist id={listId} data-testid={`run-label-list-${node.name}-${p}`}>
                 {choices.map((c) => (
                   <option key={c.label} value={c.label} label={c.value === null ? undefined : formatTensor(c.value)} />
