@@ -13,6 +13,7 @@ import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { applyLayout } from "@/utils/layout";
+import { afterDrag, layoutMoveCount, movedSince } from "@/utils/layoutMoves";
 import {
   clearShowGraphPlacement,
   computeShowGraphPlacement,
@@ -51,10 +52,36 @@ function showGraphRequest(): ShowGraphRequest | null {
   };
 }
 
-function relayout() {
-  const { nodes, edges, setNodes } = useModelStore.getState();
-  const { direction } = useGraphSettings.getState();
-  setNodes(applyLayout("showgraph", nodes, edges, { direction }));
+/**
+ * Lay the canvas out like show_graph, without undoing what the user did
+ * since `movesBefore` (the move count when the layout was asked for).
+ *
+ * show_graph's answer can take a second or two (#501). Laying out redraws
+ * the graph, and a redraw mid-drag rebuilds the node under the pointer, so
+ * the drag was lost: the layout waits for the drag to end. Nodes the user
+ * moved while it was out stay where they were put, and their arrows go back
+ * to normal routing as for any node moved by hand. If something else moved
+ * (an arrow reshaped), the answer is out of date for what is on screen and
+ * is dropped, as a reload is (#444). So is one for a layout no longer picked.
+ *
+ * `fit`: frame the new layout in the view. Picking a layout fits the view for
+ * the next moment and a half only (GraphCanvas's settle time), and a slower
+ * answer moved the graph after that, leaving most of it off-screen (#501).
+ */
+function relayout(movesBefore: number = layoutMoveCount(), { fit = false } = {}): void {
+  afterDrag(() => {
+    const { placed, other } = movedSince(movesBefore);
+    const { direction, layoutStyle } = useGraphSettings.getState();
+    if (other || layoutStyle !== "showgraph") return;
+    const { nodes, edges, setNodes } = useModelStore.getState();
+    const laid = applyLayout("showgraph", nodes, edges, { direction });
+    setNodes(
+      placed.size === 0
+        ? laid
+        : laid.map((n) => (placed.has(n.id) ? { ...n, position: { ...placed.get(n.id)! } } : n)),
+    );
+    if (fit) useModelStore.setState((s) => ({ graphFitSeq: s.graphFitSeq + 1 }));
+  });
 }
 
 // show_graph answered, but not quite as asked (#72): say how.
@@ -79,6 +106,7 @@ function reportFailure(e: unknown) {
 export async function applyShowGraphLayoutNow(): Promise<void> {
   const req = showGraphRequest();
   if (!req) return;
+  const movesBefore = layoutMoveCount();
   const { nodes } = useModelStore.getState();
   try {
     if (getShowGraphPlacement()?.signature !== placementKey(nodes, req)) {
@@ -88,8 +116,8 @@ export async function applyShowGraphLayoutNow(): Promise<void> {
     reportFailure(e);
   }
   // Without a layout this is the Layered stand-in, which is what the notice
-  // says is shown.
-  relayout();
+  // says is shown. The user picked it: show all of it.
+  relayout(movesBefore, { fit: true });
 }
 
 export function useShowGraphLayout() {
@@ -109,11 +137,12 @@ export function useShowGraphLayout() {
     if (!req) return;
     if (getShowGraphPlacement()?.signature === placementKey(useModelStore.getState().nodes, req)) return;
     let cancelled = false;
+    const movesBefore = layoutMoveCount();
     computeShowGraphPlacement(req, useModelStore.getState().nodes)
       .then((placement) => {
         if (cancelled) return;
         reportNote(placement);
-        if (useModelStore.getState().autoLayout) relayout();
+        if (useModelStore.getState().autoLayout) relayout(movesBefore);
       })
       .catch((e: unknown) => {
         if (!cancelled) reportFailure(e);
