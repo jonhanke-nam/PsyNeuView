@@ -37,6 +37,8 @@ export interface LineToName {
   /** The line as drawn, sampled along its length. */
   pts: P[];
   text: string;
+  /** The font the name is drawn in, when not the line-name badge's (a scheduling condition's badge). */
+  font?: string;
 }
 
 /** The User Timing measure each placement records, for the e2e checks. */
@@ -63,25 +65,27 @@ const FALLBACK_CHAR = 6.02;
 let measureCtx: CanvasRenderingContext2D | null | undefined;
 const WIDTHS = new Map<string, number>();
 /** A name's width as the badge draws it (the text measured, plus padding and border). */
-export function nameWidth(text: string): number {
-  let w = WIDTHS.get(text);
+export function nameWidth(text: string, font = NAME_FONT): number {
+  const key = font + "\u0000" + text;
+  let w = WIDTHS.get(key);
   if (w === undefined) {
     if (WIDTHS.size > 4000) WIDTHS.clear();
-    w = measureName(text);
-    WIDTHS.set(text, w);
+    w = measureName(text, font);
+    WIDTHS.set(key, w);
   }
   return w;
 }
-function measureName(text: string): number {
+function measureName(text: string, font: string): number {
   if (measureCtx === undefined) {
     try {
       measureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
-      if (measureCtx) measureCtx.font = NAME_FONT;
     } catch {
       measureCtx = null;
     }
   }
-  const w = measureCtx ? measureCtx.measureText(text).width : text.length * FALLBACK_CHAR;
+  if (measureCtx) measureCtx.font = font;
+  const px = Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 10);
+  const w = measureCtx ? measureCtx.measureText(text).width : (text.length * FALLBACK_CHAR * px) / 10;
   return Math.ceil(w) + 2 * NAME_PAD_X;
 }
 
@@ -191,7 +195,7 @@ export function placeLineNames(lines: LineToName[], nodes: Box[], gap = NAME_GAP
     for (const o of placed.values()) a += overlapArea(b, o.spot.box);
     return a;
   };
-  const widthOf = (text: string) => nameWidth(text) + gap;
+  const widthOf = (text: string, l: LineToName) => nameWidth(text, l.font) + gap;
 
   // The spots for a name of width w: on the line, then just beside it.
   const spots = function* (l: Prepared, w: number): Generator<Spot> {
@@ -223,7 +227,7 @@ export function placeLineNames(lines: LineToName[], nodes: Box[], gap = NAME_GAP
       const other = byId.get(id)!;
       placed.delete(id);
       placed.set(l.id, { spot: mine });
-      const theirs = firstFree(other, widthOf(was.short ?? other.text));
+      const theirs = firstFree(other, widthOf(was.short ?? other.text, other));
       placed.delete(l.id);
       placed.set(id, theirs ? { spot: theirs, short: was.short } : was);
       if (theirs) return mine;
@@ -232,7 +236,7 @@ export function placeLineNames(lines: LineToName[], nodes: Box[], gap = NAME_GAP
   };
   const byId = new Map(prepared.map((l) => [l.id, l]));
   const fit = (l: Prepared, text: string) => {
-    const w = widthOf(text);
+    const w = widthOf(text, l);
     return firstFree(l, w) ?? withRoom(l, w);
   };
 
@@ -248,7 +252,7 @@ export function placeLineNames(lines: LineToName[], nodes: Box[], gap = NAME_GAP
     if (!got) {
       // Nowhere free: the shortest form, where it covers least.
       short = shortenings(l.text).pop();
-      const w = widthOf(short ?? l.text);
+      const w = widthOf(short ?? l.text, l);
       let best: (Spot & { a: number }) | null = null;
       for (const spot of spots(l, w)) {
         const a = cover(spot.box);

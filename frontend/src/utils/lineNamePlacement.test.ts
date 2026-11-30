@@ -130,3 +130,9 @@ describe("line name placement, making room (#508)", () => {
     }
   });
 });
+
+describe("scheduling conditions' badges (#508)", () => {
+  it("measures a badge in its own font, so a larger text scale makes it wider", () => {
+    expect(nameWidth("BeforeNodes", "600 15px monospace")).toBeGreaterThan(nameWidth("BeforeNodes", "600 10px monospace"));
+  });
+});

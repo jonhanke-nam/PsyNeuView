@@ -1,5 +1,6 @@
 /**
- * Places the line names so none overlaps another or covers a node (#508).
+ * Places the line names so none overlaps another or covers a node (#508):
+ * the projections' names and the scheduling conditions' badges alike.
  *
  * Runs once the lines have settled after a layout, a view change or the end
  * of a drag: not while the pointer is held, so a dragged node's lines carry
@@ -64,7 +65,17 @@ export function LineNamePlacer() {
         if (!pos || !w || !h) return;
         boxes.push({ x0: pos.x, y0: pos.y, x1: pos.x + w, y1: pos.y + h });
       });
-      const named: LineToName[] = Object.entries(lines).map(([id, l]) => ({ id, pts: linePoints(l.d), text: l.text }));
+      // A scheduling condition's badge: bold, 10px at the text scale (GSCEdge).
+      let badgeFont: string | undefined;
+      const fontOf = (badge?: boolean) => {
+        if (!badge) return undefined;
+        if (!badgeFont) {
+          const scale = Number(getComputedStyle(document.documentElement).getPropertyValue("--pnv-text-scale")) || 1;
+          badgeFont = `600 ${10 * scale}px monospace`;
+        }
+        return badgeFont;
+      };
+      const named: LineToName[] = Object.entries(lines).map(([id, l]) => ({ id, pts: linePoints(l.d), text: l.text, font: fontOf(l.badge) }));
       setPlaces(placeLineNames(named, boxes));
       try {
         performance.measure(LINE_NAMES_MEASURE, { start, duration: performance.now() - start });

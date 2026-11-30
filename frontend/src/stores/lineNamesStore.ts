@@ -14,6 +14,8 @@ export interface NamedLine {
   d: string;
   /** Its name, as shown. */
   text: string;
+  /** A scheduling condition's badge (#508): drawn bold, at the text scale. */
+  badge?: boolean;
 }
 
 interface LineNamesState {
@@ -31,7 +33,7 @@ export const useLineNames = create<LineNamesState>((set, get) => ({
   setLine: (id, line) => {
     const lines = get().lines;
     const now = lines[id];
-    if (line === null ? !now : now && now.d === line.d && now.text === line.text) return;
+    if (line === null ? !now : now && now.d === line.d && now.text === line.text && now.badge === line.badge) return;
     const next = { ...lines };
     if (line === null) delete next[id];
     else next[id] = line;
