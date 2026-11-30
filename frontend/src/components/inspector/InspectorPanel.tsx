@@ -37,6 +37,7 @@ import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
 import { LabelsDictsSection } from "./LabelsDictsSection";
 import type { EditGroup, LabelKind } from "@/utils/labelEdits";
+import { logSeries } from "@/utils/logSeries";
 
 /**
  * Scroll the code editor to the line where a parameter is defined.
@@ -1792,7 +1793,10 @@ function TrajectoryCard({
   // Find this node's log. Backend keys logs by varName but may emit a
   // PNL-internal "-N" suffix on some nodes; strip and match as a fallback.
   const log = findLog(results, varName, label);
-  if (!log || !log.values || log.values.length === 0) {
+  // #514: a trial with no value is left out, never drawn as 0 or read as
+  // null[0]; a log with no values at all is "not exercised".
+  const traj = logSeries(log?.values);
+  if (!log || !traj) {
     return (
       <div
         style={{
@@ -1815,16 +1819,7 @@ function TrajectoryCard({
 
   // Per-dim series — same shape logic as ResultsChart so multi-row values
   // ([[x,y]]) and flat ([x,y]) both work.
-  const firstTrial = log.values[0];
-  const flat: unknown = Array.isArray(firstTrial[0]) ? firstTrial[0] : firstTrial;
-  const numDims = Array.isArray(flat) ? flat.length : 1;
-  const series: number[][] = Array.from({ length: numDims }, (_, dim) =>
-    log.values.map((trialVal) => {
-      const row = Array.isArray(trialVal[0]) ? trialVal[0] : trialVal;
-      const v = Array.isArray(row) ? row[dim] : row;
-      return Number(v ?? 0);
-    }),
-  );
+  const series: number[][] = traj.series.map((vals) => vals.filter((v): v is number => v !== null));
 
   // Element labels via #361 Layer 3 resolver (same source as the value pill).
   const labels =
@@ -1848,7 +1843,7 @@ function TrajectoryCard({
       <div style={{ fontSize: sFn(10), color: "var(--pnv-text-muted)", marginBottom: 6, letterSpacing: 0.3 }}>
         TRAJECTORY
         <span style={{ color: "var(--pnv-text-faint)", fontWeight: 400 }}>
-          {"  ·  "}{log.values.length} trial{log.values.length === 1 ? "" : "s"}
+          {"  ·  "}{traj.withValues} trial{traj.withValues === 1 ? "" : "s"}
         </span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

@@ -1862,13 +1862,11 @@ def task_run(params):
     for node in comp.nodes:
         if hasattr(node, "log"):
             try:
-                log_dict = node.log.nparray_dictionary()
-                for context_name, context_data in log_dict.items():
-                    trials = [int(t[0]) for t in context_data.get("Trial", [])]
-                    values = context_data.get("value", np.array([]))
+                context_data = run_log_entry(node.log.nparray_dictionary(), comp.default_execution_id)
+                if context_data is not None:
                     node_logs[node.name] = {
-                        "trials": trials,
-                        "values": to_json(values),
+                        "trials": [int(t[0]) for t in context_data.get("Trial", [])],
+                        "values": to_json(context_data.get("value", np.array([]))),
                     }
             except Exception:
                 pass
@@ -1952,6 +1950,26 @@ def _built_for_execution(task, file_path, comp_name, execution_mode, load, fresh
         lambda module: _resolve_composition(module, comp_name),
         fresh=bool(fresh),
     )
+
+
+def run_log_entry(log_dict, execution_id):
+    """A node's log for the run just made: the entry for the run's own
+    context (#514).
+
+    PsyNeuLink's log holds an entry for every context the node was logged in,
+    and the run's is not always the last: a context left by building or
+    opening the model can follow it, with no trials and a value of None. The
+    reply used to take the last entry, and the page crashed reading it. With
+    no entry for the run's context, the last entry that has trials stands in;
+    with none, the node logged nothing in this run (None).
+    """
+    if not log_dict:
+        return None
+    for key in (execution_id, str(execution_id)):
+        if key in log_dict:
+            return log_dict[key]
+    with_trials = [d for d in log_dict.values() if len(d.get("Trial", [])) > 0]
+    return with_trials[-1] if with_trials else None
 
 
 def task_learn(params):
