@@ -82,6 +82,15 @@ work, a "nothing hidden" check across every reference model and view, is
 **Checking a change:** if it draws or moves anything on the graph, can any
 arrow, node or label end up on top of another, or an arrow behind a node?
 
+**What CI checks:** `e2e/nothing-hidden.spec.ts` measures representative
+models in every view and layout. It fails on any arrow through a node or any
+node on another. It also fails if overlapping arrows, wiggles or hooks rise
+above the committed baseline, `docs/testing-coverage/nothing-hidden-baseline.json`.
+In Like show_graph, it fails on an overlap that show_graph's own picture
+doesn't have. Labels aren't checked yet. When a change improves the numbers,
+lower the baseline in the same pull request; see
+[Testing: nothing hidden](testing.md#nothing-hidden).
+
 ## Related
 
 - [Settings, and the Mac app as a thin wrapper](settings-and-mac-app.md): one
