@@ -1075,7 +1075,13 @@ export function GraphCanvas() {
         // dropped node moves just clear now, of nodes and open frames alike, at
         // the drawn sizes, and is saved below; no node the user didn't touch
         // moves.
-        const nudged = clearDroppedNodes(currentNodes, new Set(dragged.map((n) => n.id)), dropSize);
+        // With inputs and outputs kept on their rows while dragging (#219),
+        // giving way keeps to them too: an input or output only sideways, any
+        // other node between the outputs' row and the inputs' row.
+        const allowed = keepIoRowsWhileDragging
+          ? (n: Node, at: { x: number; y: number }) => Math.abs(clampIoDrag(n, at, currentNodes).y - at.y) < 0.5
+          : undefined;
+        const nudged = clearDroppedNodes(currentNodes, new Set(dragged.map((n) => n.id)), dropSize, { allowed });
         // #208: an open frame never covers an outer node, whichever of them was
         // dragged. Moved now and saved below, or the next rebuild would do it.
         if (usesFlatPositions()) autoSizeGroups(currentNodes);
@@ -1104,7 +1110,7 @@ export function GraphCanvas() {
         noteDragEnd();
       }
     },
-    [filePath, setNodes, dropSize]
+    [filePath, setNodes, dropSize, keepIoRowsWhileDragging]
   );
 
   // #164: an arrow bent, an end moved, a route reset. One History step, and
