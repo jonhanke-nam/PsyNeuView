@@ -91,3 +91,40 @@ def test_macos_uses_the_pool_and_never_forks_a_child():
     from app.services import sandbox, sandbox_worker
     assert not sandbox.fork_is_usable()
     assert sandbox_worker._children_start_fresh()
+
+
+def test_a_learn_job_learns_without_a_crash():
+    """The Learn tab's jobs (jobs.py) start a new interpreter per job, with
+    the assistant off or on (#200, #458)."""
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    client = TestClient(app, base_url="http://127.0.0.1")
+    before = _reports()
+    r = client.post("/api/jobs", json={
+        "kind": "learn", "file_path": AUTODIFF, "composition_name": "autodiff_comp",
+        "inputs": {"input_layer": [[1.0, 0.0], [0.0, 1.0]]},
+        "targets": {"output_layer": [[1.0, 0.0], [0.0, 1.0]]}, "epochs": 2,
+    })
+    assert r.status_code == 200, r.text
+    body = r.json()
+    job_id = body["job"]["id"] if "job" in body else body["id"]
+    deadline = time.time() + 300
+    snap: dict = {}
+    while time.time() < deadline:
+        snap = client.get(f"/api/jobs/{job_id}").json()
+        if snap.get("status") in ("done", "error", "canceled"):
+            break
+        time.sleep(0.2)
+    assert snap.get("status") == "done", snap.get("error")
+    assert _reports() - before == set(), "macOS wrote a crash report for Python"
+
+
+def test_the_assistant_state_this_run_is_named():
+    """The suite runs with the experimental assistant off and on (#200); each
+    run of this file covers one state, and CI runs both."""
+    from app.services import experimental
+    assert experimental.started_on() == (os.environ.get(experimental.ENV) == "1")
