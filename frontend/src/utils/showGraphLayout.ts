@@ -27,7 +27,10 @@ import { currentSpacingFactor } from "@/stores/layoutSpacingStore";
 import { withBusy } from "@/stores/busyStore";
 import type { Edge, Node } from "@xyflow/react";
 import type { Point, ShowGraphCurve } from "@/stores/showGraphCurvesStore";
-import { boundaryDir, nodeShapeFor, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
+import { boundaryDir, nodeShapeFor, onShapeBoundary, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
+import { separateCourses, type SolidBox } from "@/utils/separateCourses";
+import { selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import { samplePath } from "@/utils/curveSmoothness";
 
 // Never shrink show_graph's picture, and cap the enlargement so one node with
 // a very short name (a narrow oval) doesn't spread the whole graph out.
@@ -713,6 +716,37 @@ export function simplify(points: Point[], tolerance = 1.5): Point[] {
 }
 
 /**
+ * The self-loops as they will be drawn on the placed nodes (#425), for the
+ * separation to keep clear of: a loop goes on the side its node's other
+ * arrows leave free.
+ */
+function selfLoopLines(edges: Edge[], placed: Placed): Point[][] {
+  const out: Point[][] = [];
+  const byId = new Map(placed.nodes.map((n) => [n.id, n]));
+  const center = (id: string) => {
+    const b = placed.boxes.get(id);
+    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+  };
+  for (const e of edges) {
+    if (e.source !== e.target) continue;
+    const b = placed.boxes.get(e.source);
+    if (!b) continue;
+    const oval = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, a: b.w / 2, b: b.h / 2 };
+    const others = edges
+      .filter((o) => o.source !== o.target && (o.source === e.source || o.target === e.source))
+      .map((o) => center(o.source === e.source ? o.target : o.source))
+      .filter((p): p is Point => !!p);
+    const shape = nodeShapeFor(byId.get(e.source)?.data as ShapedNodeData | undefined);
+    const loop = selfLoopGeometry(oval, selfLoopSide(oval, others), (p) => onShapeBoundary(oval, shape, p));
+    out.push(samplePath(loop.path, 24));
+  }
+  return out;
+}
+
+/** The User Timing measure each separation pass records (#389). */
+export const SEPARATION_MEASURE = "pnv-separate-courses";
+
+/**
  * Match show_graph's drawn edges to PsyNeuView's by the nodes they join, in
  * order (several projections between the same pair), and put each course on
  * the canvas.
@@ -754,6 +788,27 @@ function edgeCurves(edges: Edge[], placement: ShowGraphPlacement, placed: Placed
       ends: [tail, head],
       ...(inner.length ? { inner } : {}),
     };
+  }
+  // #389: nudge apart, by a few units, the courses show_graph runs on top of
+  // each other. Once per layout; a drag hands a moved node's lines to the router.
+  const solid: SolidBox[] = [];
+  for (const [id, b] of placed.boxes) {
+    const n = byId.get(id);
+    if (n && n.type !== "compositionNode") solid.push({ id, ...b, shape: nodeShapeFor(n.data as ShapedNodeData | undefined) });
+  }
+  const { moved, ms } = separateCourses(
+    Object.entries(curves).map(([id, c]) => ({ id, pieces: c.pieces, s: c.ends![0], t: c.ends![1] })),
+    solid,
+    selfLoopLines(edges, placed),
+  );
+  for (const [id, pieces] of moved) {
+    curves[id] = { ...curves[id], pieces, points: samplePieces(pieces), separated: true };
+  }
+  // Its cost, for the performance panel and the e2e checks (#389: under ~20 ms on EGO).
+  try {
+    performance.measure(SEPARATION_MEASURE, { start: performance.now() - ms, duration: ms });
+  } catch {
+    // No User Timing here (an old browser, or a test without it).
   }
   return curves;
 }

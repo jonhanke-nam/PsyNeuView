@@ -115,7 +115,7 @@ doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
 | Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
 | Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
 | Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
-| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
+| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and that pass must take under 100 ms (about 15 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
 
 The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
 `model | view | layout`. It also records how many nodes and lines each view

@@ -575,7 +575,9 @@ settings:
       arrangement a model gets when it has no layout of your own; changing
       it re-arranges the open model too if its layout is automatic. Like
       show_graph places each node where PsyNeuLink's show_graph() draws it
-      (Graphviz in the page, so nothing to install). The layout menu on the
+      (Graphviz in the page, so nothing to install), and draws each edge on
+      show_graph's course; where show_graph runs edges on top of each
+      other, they are nudged apart by up to about 12 units (#389). The layout menu on the
       graph toolbar switches the open model without changing this setting.
 
   - id: graph-layout-spacing
