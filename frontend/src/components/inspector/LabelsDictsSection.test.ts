@@ -74,3 +74,48 @@ describe("LabelsDictsSection (#459)", () => {
     expect(formatLabelValue(null, "array(['a'])")).toBe("array(['a'])");
   });
 });
+
+describe("LabelsDictsSection, editable (#459, step 4)", () => {
+  const edit = {
+    node: "task_demand",
+    inputPorts: [{ name: "RED_task", shape: [2] }, { name: "WORD_task", shape: [1] }],
+    outputPorts: [{ name: "OutputPort-0", shape: [2] }, { name: "OutputPort-1", shape: [1] }],
+    onEdit: async () => null,
+  };
+  const renderEditable = (labelsDicts: LabelsDicts | null) =>
+    renderToStaticMarkup(createElement(LabelsDictsSection, { labelsDicts, edit }));
+
+  it("offers to add the first labels on a node without any", () => {
+    const html = renderEditable(null);
+    expect(html).toContain('data-testid="labels-input-start"');
+    expect(html).toContain('data-testid="labels-output-start"');
+    expect(html).not.toContain("labels-input-section");
+  });
+
+  it("gives each label edit and remove, and each port an add, rows unchanged", () => {
+    const html = renderEditable({
+      input: [{ portIndex: 0, portName: "RED_task", fromShorthand: false, labels: [{ label: "name_colour", value: [1, 0] }] }],
+      output: [{ portIndex: 0, portName: "OutputPort-0", fromShorthand: true, labels: [{ label: "warm", value: [1, 0] }] }],
+    });
+    expect(html).toContain('data-testid="labels-input-edit-name_colour"');
+    expect(html).toContain('data-testid="labels-input-remove-name_colour"');
+    expect(html).toContain('data-testid="labels-input-add-0"');
+    // WORD_task has no labels yet: its own add.
+    expect(html).toContain('data-testid="labels-input-add-1"');
+    // Output: port 0 only, with the note why.
+    expect(html).toContain('data-testid="labels-output-add-0"');
+    expect(html).not.toContain("labels-output-add-1");
+    expect(html).toContain('data-testid="labels-output-port-note"');
+    // The row itself still reads `label = value` alone.
+    expect(html).toMatch(/data-testid="labels-input-row"[^>]*>(<span[^>]*>[^<]*<\/span>){3}<\/div>/);
+  });
+
+  it("leaves a set it can't write back as it is, and says why", () => {
+    const html = renderEditable({
+      input: [{ portIndex: null, portName: null, portKey: "NOPE", fromShorthand: false, labels: [{ label: "y", value: [2] }] }],
+      output: [],
+    });
+    expect(html).toContain('data-testid="labels-input-not-editable"');
+    expect(html).not.toContain("labels-input-edit-y");
+  });
+});

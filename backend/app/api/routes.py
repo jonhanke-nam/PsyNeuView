@@ -943,6 +943,27 @@ class RenamePortRequest(ModelViewRequest):
     new_name: str
 
 
+class LabelEntry(BaseModel):
+    label: str
+    value: list
+
+
+class LabelsGroup(BaseModel):
+    portIndex: int
+    labels: list[LabelEntry]
+
+
+class UpdateLabelsRequest(ModelViewRequest):
+    """Set a node's PsyNeuLink input or output labels (#459, step 4)."""
+    file_path: str
+    var_name: str
+    kind: Literal["input", "output"]
+    # The whole new set for this kind, one group per port that has labels.
+    groups: list[LabelsGroup]
+    # The node's port names of this kind, in order, as the Inspector shows them.
+    port_names: list[str]
+
+
 class RenameNodeRequest(ModelViewRequest):
     file_path: str
     var_name: str
@@ -1558,6 +1579,91 @@ def rename_port(request: RenamePortRequest):
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
+
+
+def _find_node(model: dict, var_name: str) -> dict | None:
+    """The introspected node whose variable is ``var_name``, in any composition."""
+    stack = list(model.get("compositions") or [])
+    while stack:
+        comp = stack.pop()
+        for node in comp.get("nodes") or []:
+            if node.get("varName") == var_name:
+                return node
+        stack.extend(comp.get("compositions") or [])
+    return None
+
+
+def _count_numbers(value) -> int:
+    if isinstance(value, (list, tuple)):
+        return sum(_count_numbers(v) for v in value)
+    return 1
+
+
+def _label_shape_problems(node: dict | None, kind: str, groups: list[dict]) -> list[str]:
+    """Labels whose value doesn't fit its port's shape (PsyNeuLink only finds out at run time)."""
+    if node is None:
+        return []
+    ports = node.get("inputPorts" if kind == "input" else "outputPorts") or []
+    problems = []
+    for group in groups:
+        port = ports[group["portIndex"]] if group["portIndex"] < len(ports) else None
+        shape = port.get("shape") if isinstance(port, dict) else None
+        if not shape:
+            continue
+        need = 1
+        for n in shape:
+            need *= int(n)
+        for entry in group["labels"]:
+            got = _count_numbers(entry["value"])
+            if got != need:
+                problems.append(
+                    f"{entry['label']}: port {group['portIndex']} takes {need} number"
+                    f"{'' if need == 1 else 's'}, the label has {got}"
+                )
+    return problems
+
+
+@router.post("/model/update-labels")
+def update_labels(request: UpdateLabelsRequest):
+    """Write a node's PsyNeuLink input or output labels into its code (#459, step 4).
+
+    The model must still build afterwards, and each label's value must fit its
+    port; otherwise the file is put back as it was and the reason returned.
+    """
+    from app.services.labels_writer import apply_labels_change
+
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    guard_edit(path)
+    original = path.read_text()
+    groups = [g.model_dump() for g in request.groups]
+    try:
+        updated_source, note = apply_labels_change(
+            request.file_path, request.var_name, request.kind, groups, request.port_names,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
+    problem = model.get("error")
+    if not problem:
+        shapes = _label_shape_problems(_find_node(model, request.var_name), request.kind, groups)
+        if shapes:
+            problem = "a label's value doesn't fit its port: " + "; ".join(shapes)
+    if problem:
+        if updated_source != original:
+            write_model_source(path, original)
+        raise HTTPException(
+            status_code=400,
+            detail=f"The labels were not written, so the model is unchanged: {problem}",
+        )
+    layout = load_layout(request.file_path)
+    response = LoadModelResponse(
+        model=_attach_dangling(model, updated_source), source=updated_source, layout=layout,
+    ).model_dump()
+    response["note"] = note
+    return response
 
 
 @router.post("/model/rename-node")

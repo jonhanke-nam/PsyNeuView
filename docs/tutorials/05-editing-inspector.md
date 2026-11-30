@@ -14,8 +14,7 @@ its **function** and that function's parameters, the **mechanism parameters**,
 and its **ports**. A node whose model gives it PsyNeuLink labels
 (`params={pnl.INPUT_LABELS_DICT: ...}` or `pnl.OUTPUT_LABELS_DICT`) also shows
 **Input labels** and **Output labels**: for each port, the names it accepts in
-place of a whole value, such as `red = [1, 0, 0]`. These are read from the
-model and are view-only for now.
+place of a whole value, such as `red = [1, 0, 0]`.
 
 ![The inspector for a selected node, showing its function parameters](assets/inspector/01-inspector-selected.png)
 
@@ -32,7 +31,29 @@ The Inspector is also where you:
 - rename a node or port,
 - add/remove ports and change input shapes,
 - swap a node's **function type**,
-- give a port a **display name** (the "display name:" field under the port; it is kept beside the model, never in the code), and name the elements of its value.
+- give a port a **display name** (the "display name:" field under the port; it is kept beside the model, never in the code), and name the elements of its value,
+- add, rename, change and remove a node's PsyNeuLink **labels** (see below).
+
+### Editing labels
+
+In **Input labels** and **Output labels**, ✎ renames a label or changes its
+value, ✕ removes it, and **+ Add label** adds one to that port; a node without
+labels has **+ Input labels** and **+ Output labels** instead. A value is
+checked against the port's shape before anything is written: a port that takes
+3 numbers refuses `[0, 1]`. Each change is one Undo step and is written into the
+model code as PsyNeuLink writes it, in the form you used:
+
+```python
+params={pnl.INPUT_LABELS_DICT: {'red': [1, 0, 0], 'cyan': [0, 1, 1]}}
+```
+
+The `{label: value}` shorthand, which PsyNeuLink applies to port 0, stays the
+shorthand while only port 0 has labels; labels kept per port keep each port's
+key, its name or its number. The model is built again after each change, and a
+change after which it wouldn't build is not written. Output labels can be added
+on the first output port only, for now: PsyNeuLink fails on output labels given
+per port unless each port has exactly two, an upstream bug, so PsyNeuView writes
+them as the shorthand until it is fixed.
 
 ---
 
@@ -42,6 +63,10 @@ The Inspector is also where you:
 - [x] Editing a parameter in the Inspector **updates the model source** (the
       Code Editor reflects the change).
 - [x] The canvas, inspector, and code stay consistent — one model, three views.
+- [x] A label added in the Inspector is written into the code, reads back the
+      same when the model is opened again, and Run takes it (checked by
+      `backend/tests/test_labels_writer.py` and
+      `frontend/e2e/inspector-edit-pnl-labels.spec.ts`).
 
 ---
 
