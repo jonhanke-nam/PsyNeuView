@@ -21,6 +21,38 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## Faster model loads lost a frame button's step from History (2026-11-30)
+
+**Caught by:** `e2e` → `composition-frame-undo.spec.ts`, "Enter, then Undo"
+and "Inset, then Undo", on [#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473)
+(the model worker keeping what it builds, #468)
+
+After an Undo or Redo the page stops recording History steps for 2 s, so the
+app's own rebuild of the restored step isn't recorded as a new one. Pressing
+a frame button (Enter, Leave, Inset, Fold) inside those 2 s lost its step:
+Undo then skipped it. Nobody saw it because a frame button's reload took 3 s
+for EGO, longer than the pause. With #473 the reload is answered from the
+kept introspection in about 0.1 s, and the test's next press landed inside
+the pause. Fixed in `loadModelFromServer`: a step a frame button names is
+recorded even during the pause, which is only for the app's own rebuilds.
+
+## A kept build lost its first run's input ports on CI's PsyNeuLink (2026-11-30)
+
+**Caught by:** `backend pytest`, both Python versions, on
+[#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473): its own tests and
+existing run tests (`test_sandbox_run_model`, `test_run_progress`,
+`test_listener_cleared_between_runs`) failed on the second run of a model with
+"Parameter 'matrix' ... has no value for execution_id 'psyneuview-run-1'"
+
+CI installs PsyNeuLink from a pinned Princeton devel commit (0.19), where a
+Composition's first run remakes its input interface projections' functions.
+The kept build's next run started in a new context, but those new parts still
+pointed at the first run's context, which had been freed, and had no values in
+the new one. Locally (PsyNeuLink 0.20) nothing is remade, so it passed. Fixed
+before merge: parts an earlier run made now look at the new run's context and
+start from their defaults there, as on a fresh build. The kept-build tests
+were rerun against CI's PsyNeuLink locally.
+
 ## Two bundled layouts drew nodes over each other on Linux (2026-11-26)
 
 **Caught by:** `e2e` → `saved-layouts-no-overlap.spec.ts`, "every reference
