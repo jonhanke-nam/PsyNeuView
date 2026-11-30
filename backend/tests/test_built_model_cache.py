@@ -291,3 +291,36 @@ def test_a_build_whose_draws_reach_its_state_is_never_kept():
     assert first["build"]["cache"] == "not-reusable", first["build"]
     assert second["build"]["cache"] == "not-reusable"
     assert "reach its state" in second["build"]["reason"]
+
+
+# ── Asking for a fresh build (#473) ─────────────────────────────────────
+
+def test_a_fresh_run_neither_takes_nor_keeps_a_build(tmp_path):
+    path = _model(tmp_path)
+    _run(path)
+    params = {"file_path": str(path), "composition_name": "comp",
+              "inputs": {"a": [[1.0]]}, "execution_mode": None, "fresh": True}
+    assert task("run", params)["build"]["cache"] == "fresh"
+    assert _run(path)["build"]["cache"] == "hit"  # the kept one is untouched
+
+
+def test_a_fresh_open_is_introspected_and_not_kept(tmp_path):
+    path = _model(tmp_path)
+    _introspect(path, fresh=True)
+    assert len(cache.introspections) == 0
+    assert _run(path)["build"]["cache"] == "miss"  # nor its build kept
+
+
+def test_the_routes_take_fresh_as_a_field_or_a_header(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    path = _model(tmp_path)
+    body = {"file_path": str(path), "composition_name": "comp", "inputs": {"a": [[1.0]]}}
+    with TestClient(app) as client:
+        assert client.post("/api/model/run", json=body).json()["build"]["cache"] in {"miss", "hit", "opened"}
+        assert client.post("/api/model/run", json={**body, "fresh": True}).json()["build"]["cache"] == "fresh"
+        headed = client.post("/api/model/run", json=body, headers={"X-PsyNeuView-Fresh": "1"})
+        assert headed.json()["build"]["cache"] == "fresh"
+        assert client.post("/api/model/run", json=body).json()["build"]["cache"] == "hit"

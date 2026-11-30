@@ -1718,7 +1718,8 @@ def task_run(params):
 
     # #468: reuse the model this worker built for an earlier run of the same
     # content, in a fresh copy of its just-built state.
-    module, comp, build_info = _built_for_execution("run", file_path, comp_name, requested_mode, _load)
+    module, comp, build_info = _built_for_execution(
+        "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
 
@@ -1909,7 +1910,7 @@ def task_run(params):
     }
 
 
-def _built_for_execution(task, file_path, comp_name, execution_mode, load):
+def _built_for_execution(task, file_path, comp_name, execution_mode, load, fresh=False):
     """The module and Composition to run or train, and how they were got.
 
     A kept build of the same content (#468) is reused when it can be put back
@@ -1920,6 +1921,7 @@ def _built_for_execution(task, file_path, comp_name, execution_mode, load):
     return _built_model_cache().acquire(
         task, file_path, execution_mode, load,
         lambda module: _resolve_composition(module, comp_name),
+        fresh=bool(fresh),
     )
 
 
@@ -1941,7 +1943,8 @@ def task_learn(params):
     def _load():
         return load_module(file_path, tolerate_exec_error=True)
 
-    module, comp, build_info = _built_for_execution("learn", file_path, comp_name, requested_mode, _load)
+    module, comp, build_info = _built_for_execution(
+        "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
     if not _is_autodiff(comp):

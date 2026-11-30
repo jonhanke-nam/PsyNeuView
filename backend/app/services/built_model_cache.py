@@ -523,8 +523,6 @@ def loaded(module, file_path: str) -> None:
     rec = getattr(_recording, "current", None)
     if rec is None or not rec.share or built_model_capacity() <= 0:
         return
-    if os.environ.get("PSYNEUVIEW_REUSE_OPEN_BUILD", "1") == "0":
-        return
     try:
         _keep_opened(module, file_path, rec.checkpoint())
     except Exception:  # noqa: BLE001 - an extra; never let it break an open
@@ -556,6 +554,8 @@ def _keep_opened(module, file_path: str, record: "BuildRecord") -> None:
         if verdict is False:
             return
         entry.drift_safe = bool(verdict)
+    if os.environ.get("PSYNEUVIEW_REUSE_OPEN_BUILD", "1") == "0":
+        return  # the verdict above still counts; only the reuse is off
     _opened[path] = entry
     while len(_opened) > max(1, built_model_capacity()):
         _opened.pop(next(iter(_opened)))
@@ -1023,7 +1023,7 @@ def _content_key(path: str, deps: dict) -> str:
 
 
 def acquire(task: str, file_path: str, execution_mode, load: Callable[[], Any],
-            resolve: Callable[[Any], Any]):
+            resolve: Callable[[Any], Any], fresh: bool = False):
     """The model and Composition to run, ready for a run of its own.
 
     ``load()`` builds the module; ``resolve(module)`` finds the Composition
@@ -1040,6 +1040,10 @@ def acquire(task: str, file_path: str, execution_mode, load: Callable[[], Any],
     import time
 
     t0 = time.perf_counter()
+    if fresh:
+        # Asked for (#473): a build of its own, neither taken nor kept.
+        module = load()
+        return module, resolve(module), _info(t0, "fresh")
     earlier = None
     reused = "hit"
     entry = lookup_built(task, file_path, execution_mode)
@@ -1205,6 +1209,8 @@ def introspect(params: dict, compute: Callable[[dict], dict]) -> dict:
     the same content. Developer mode runs the script's own code, so it is
     always computed."""
     file_path = params.get("file_path")
+    if params.pop("fresh", False):
+        return compute(params)  # asked for (#473): neither taken nor kept
     if introspection_capacity() <= 0 or not file_path or params.get("developer_mode"):
         return compute(params)
     parts = _introspect_parts(params)
@@ -1241,7 +1247,7 @@ def stats() -> dict:
 
 def shared_build(params: dict, compute: Callable[[dict], dict]) -> dict:
     """``compute(params)``, with its build kept for the next run (#476)."""
-    if built_model_capacity() <= 0 or not params.get("file_path"):
+    if params.pop("fresh", False) or built_model_capacity() <= 0 or not params.get("file_path"):
         return compute(params)
     with recording_build(share=True):
         return compute(params)
