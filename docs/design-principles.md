@@ -61,7 +61,10 @@ misread what connects to what because one thing sits on top of another.
 - **Arrows never substantively overlap.** Arrows between the same two nodes,
   in either direction, and arrows that share an end attach at distinct points
   on each node and stay apart for most of their length. A brief crossing is
-  fine; running on top of each other is not.
+  fine; running on top of each other is not. A self-loop goes on a side of
+  its node that no other arrow comes near, or failing that the side where it
+  touches least
+  ([#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464)).
 - **Arrows never pass behind or through nodes they don't connect to.** An
   arrow routes around any node in its way.
 - **Nodes never overlap.** This holds in every layout, Custom included, after
