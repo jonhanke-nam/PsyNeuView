@@ -1157,9 +1157,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
 
     // Stash sidecar labels as soon as a load comes in; the resolver in
     // utils/labels.ts is the single consumer. Null overrides preserve the
-    // "no labels" state on reload (#361 Layer 3). Parameter renamed from
-    // `labels` to avoid shadowing the unrelated `LabelEntry[]` local used
-    // by the edge-label stagger pass further down in this function.
+    // "no labels" state on reload (#361 Layer 3).
     set({
       modelLabels: sidecarLabels ?? null,
       // #407: bundle list + reset the picker back to source on every load
@@ -1536,7 +1534,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
             receiver: proj.receiver,
             matrixShape: proj.matrixShape || null,
             line: lineMap[proj.varName || findVarName(cleanName(proj.name))],
-            labelOffset: 0.5, // will be staggered below
           },
         });
       }
@@ -1885,59 +1882,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // Folded, the composition is one node and its edges stay on that node.
     retargetFrameEdges(nodes, edges);
 
-    // --- Stagger edge labels to prevent overlap ---
-    // Resolve overlaps in pixel space using actual node positions.
-    // Each label sits at labelOffset (0-1) along the edge. The label's
-    // Y position is: sourceNode.y + (targetNode.y - sourceNode.y) * offset.
-    // We enforce a minimum vertical gap between any two labels.
-    const LABEL_HEIGHT = 20; // px: font 10 + padding + margin
-    const MIN_GAP = LABEL_HEIGHT + 4;
-
-    // Build a list of {edgeIndex, yPos} for all projection edges
-    const nodeYMap: Record<string, number> = {};
-    for (const n of nodes) {
-      nodeYMap[n.id] = n.position.y + (NODE_HEIGHT / 2);
-    }
-
-    type LabelEntry = { idx: number; y: number; srcY: number; tgtY: number };
-    const labels: LabelEntry[] = [];
-    for (let i = 0; i < edges.length; i++) {
-      const e = edges[i];
-      if (e.type !== "projectionEdge") continue;
-      const srcY = nodeYMap[e.source] ?? 0;
-      const tgtY = nodeYMap[e.target] ?? 0;
-      const y = srcY + (tgtY - srcY) * 0.5; // initial midpoint
-      labels.push({ idx: i, y, srcY, tgtY });
-    }
-
-    // Sort by Y position
-    labels.sort((a, b) => a.y - b.y);
-
-    // Push apart labels that are too close (greedy sweep)
-    for (let pass = 0; pass < 5; pass++) {
-      let moved = false;
-      for (let i = 1; i < labels.length; i++) {
-        const gap = labels[i].y - labels[i - 1].y;
-        if (gap < MIN_GAP) {
-          const push = (MIN_GAP - gap) / 2 + 0.5;
-          labels[i - 1].y -= push;
-          labels[i].y += push;
-          moved = true;
-        }
-      }
-      if (!moved) break;
-    }
-
-    // Convert back to labelOffset (clamped to 0.1-0.9)
-    for (const lbl of labels) {
-      const span = lbl.tgtY - lbl.srcY;
-      if (Math.abs(span) < 1) {
-        (edges[lbl.idx].data as any).labelOffset = 0.5;
-      } else {
-        const offset = Math.max(0.1, Math.min(0.9, (lbl.y - lbl.srcY) / span));
-        (edges[lbl.idx].data as any).labelOffset = offset;
-      }
-    }
+    // Line names are placed once the lines are drawn (#508,
+    // components/graph/LineNamePlacer.tsx), so none covers another or a node.
 
     // --- Convert GraphStructureConditions to React Flow edges ---
     const allGscConditions: GSCInfo[] = [];

@@ -1,9 +1,9 @@
 /**
  * Custom React Flow edge for projections.
  *
- * Labels are staggered along the edge path to avoid overlap. Visibility
- * is toggleable: always-on (default) or hover-only for dense graphs.
- * Label Y offset is set via edge.data.labelOffset (0-1).
+ * Labels sit on the line as drawn, where LineNamePlacer puts them so none
+ * overlaps another or covers a node (#508). Visibility is toggleable:
+ * always-on (default) or hover-only for dense graphs.
  *
  * Direction arrows render as a small chevron at the midpoint of the
  * path (toggle: graphSettings.showArrowheads). When an edge label is
@@ -24,7 +24,7 @@ import {
 } from "@xyflow/react";
 import { routeAroundObstacles, renderStyledPathSafe, routeWaypoints, expandedCorners, type Rect } from "@/utils/edgeRouter";
 import { useShowGraphCurves, curveFits } from "@/stores/showGraphCurvesStore";
-import { piecesPath, curveBends, pointAlong } from "@/utils/showGraphLayout";
+import { piecesPath, curveBends } from "@/utils/showGraphLayout";
 import {
   ovalOf, ovalBoundaryPoint, ellipsePoint, fanAttachPoint, laneOffsetFor, offsetAttach,
 } from "@/utils/edgeLanes";
@@ -44,6 +44,9 @@ import {
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
 import { pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
 import { useEdgeCourses } from "@/stores/edgeCoursesStore";
+import { useLineNames } from "@/stores/lineNamesStore";
+import { pointOnLine } from "@/utils/lineNamePlacement";
+import { linePoints } from "./LineNamePlacer";
 import type { Arrowhead } from "@/utils/projectionLook";
 import { optionKeyName } from "@/shortcuts/keyLabels";
 
@@ -247,7 +250,6 @@ export function ProjectionEdge({
   const dropStatus = connecting ? connectStatus : null;
   const showLabel = isSelected || hovered || alwaysVisible || isCursorHighlighted;
 
-  const labelOffset = (data as any)?.labelOffset ?? 0.5;
   // Arrows joining the same two nodes (any ports, either direction) get drawn
   // apart — those overlap along their whole length, so straight lines would
   // collapse onto one another (#278, #388). Edges that merely share a single port
@@ -499,16 +501,21 @@ export function ProjectionEdge({
   }, [id, edgePath, selfLoop, graphHasLoop, setCourse]);
   useEffect(() => () => setCourse(id, null), [id, setCourse]);
 
-  // Label sits at the staggered offset along the straight source→target
-  // line (matches existing behavior; not strictly on-curve, but close
-  // enough for the bow magnitudes in play).
-  const onCurve = loop ? loop.apex : curve ? pointAlong(curve.points, labelOffset) : null;
-  // #388: an arrow bowed sideways (a pair, or a lane) carries its label out
-  // with it, by the same tapered amount, so each of a pair keeps its own.
-  const bowAt = !onCurve && bowOffset ? bowOffset * Math.sin(Math.PI * labelOffset) : 0;
-  const sideLen = Math.hypot(tx - sx, ty - sy) || 1;
-  const labelX = onCurve ? onCurve.x : sx + (tx - sx) * labelOffset - ((ty - sy) / sideLen) * bowAt;
-  const labelY = onCurve ? onCurve.y : sy + (ty - sy) * labelOffset + ((tx - sx) / sideLen) * bowAt;
+  // #508: the name sits on the line as drawn, where LineNamePlacer put it so
+  // that it covers no other name and no node: a fraction of the way along,
+  // and perhaps just beside it. Until it has been placed, at the middle.
+  const nameText = typeof label === "string" && label ? label : null;
+  const setNamedLine = useLineNames((s) => s.setLine);
+  useEffect(() => {
+    setNamedLine(id, nameText ? { d: edgePath, text: nameText } : null);
+  }, [id, edgePath, nameText, setNamedLine]);
+  useEffect(() => () => setNamedLine(id, null), [id, setNamedLine]);
+  const namePlace = useLineNames((s) => (nameText ? s.places[id] : undefined));
+  const labelOffset = namePlace?.t ?? 0.5;
+  const shownName = namePlace?.short ?? label;
+  const namePoint = pointOnLine(linePoints(edgePath), labelOffset, namePlace?.off ?? 0);
+  const labelX = namePoint.x;
+  const labelY = namePoint.y;
 
   const tooltip = (data as any)?.tooltip as string | undefined;
 
@@ -1151,10 +1158,15 @@ export function ProjectionEdge({
               boxShadow: showLabel ? "var(--pnv-shadow-chip)" : "none",
             }}
             className="nodrag nopan"
+            data-testid="line-name"
+            data-edge-id={id}
+            data-shortened={namePlace?.short ? "true" : undefined}
+            // #508: a name shortened to fit says its whole self on hover.
+            title={namePlace?.short ? String(label) : undefined}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
           >
-            {label}
+            {shownName}
           </div>
         </EdgeLabelRenderer>
       )}
