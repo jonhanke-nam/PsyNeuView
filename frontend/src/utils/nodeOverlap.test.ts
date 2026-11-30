@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Node } from "@xyflow/react";
-import { boxesOverlap, dropOverlapNotice, overlapNotice, separateOverlappingNodes, NUDGE_GAP } from "./nodeOverlap";
+import { boxesOverlap, clearDroppedNodes, dropOverlapNotice, FRAME_GAP, overlapNotice, separateOverlappingNodes, NUDGE_GAP } from "./nodeOverlap";
 
 const mech = (id: string, x: number, y: number, parentId?: string): Node => ({
   id,
@@ -139,5 +139,74 @@ describe("nudging overlapping nodes apart (#389)", () => {
   it("says, on a drop, which nodes moved, without the saved-layout caveat (#503)", () => {
     expect(dropOverlapNotice(["PREDICTION"])).toBe("Nodes never overlap: moved PREDICTION just clear, so every node is visible.");
     expect(dropOverlapNotice(["A", "B", "C", "D"])).toMatch(/moved A, B, C and 1 more just clear/);
+  });
+});
+
+describe("a dropped node gives way (#503)", () => {
+  it("moves only the dropped node, just clear, the shortest way; nothing it didn't touch moves", () => {
+    // B dropped onto A from above: by reading order A would be the one to move.
+    const a = mech("A", 0, 30);
+    const b = mech("B", 20, 0);
+    const c = mech("C", 300, 300);
+    const d = mech("D", 310, 310); // an overlap the drop has nothing to do with
+    const nodes = [a, b, c, d];
+    const [aAt, cAt, dAt] = [a.position, c.position, d.position];
+    expect(clearDroppedNodes(nodes, new Set(["B"]), sizeOf)).toEqual(["B"]);
+    expect([a.position, c.position, d.position]).toEqual([aAt, cAt, dAt]);
+    // Up is shortest: 40 high, clear by the gap.
+    expect(b.position).toEqual({ x: 20, y: 30 - 40 - NUDGE_GAP });
+  });
+
+  it("leaves a drop that lands clear exactly where it was dropped", () => {
+    const b = mech("B", 500, 500);
+    const nodes = [mech("A", 0, 0), b];
+    expect(clearDroppedNodes(nodes, new Set(["B"]), sizeOf)).toEqual([]);
+    expect(b.position).toEqual({ x: 500, y: 500 });
+  });
+
+  it("a way that runs into another node goes on past it, and the least move overall wins", () => {
+    // B dropped on A; down is 38 but lands on E, so down costs 83 in all.
+    const a = mech("A", 0, 0);
+    const e = mech("E", 0, 45);
+    const b = mech("B", 10, 10);
+    const nodes = [a, e, b];
+    clearDroppedNodes(nodes, new Set(["B"]), sizeOf);
+    expect(a.position).toEqual({ x: 0, y: 0 });
+    expect(e.position).toEqual({ x: 0, y: 45 });
+    // Up: 10 + 40 + gap = 58, less than down past E.
+    expect(b.position).toEqual({ x: 10, y: -40 - NUDGE_GAP });
+    expect(noOverlaps(nodes)).toBe(true);
+  });
+
+  it("goes on past a node it runs into when that way is still the least", () => {
+    // B dropped low on A. Down: 18, then on past E: 96 in all. Up: 78, then
+    // on past U: 123. Right 168, left 188. So down, past E.
+    const a = mech("A", 0, 0);
+    const e = mech("E", 0, 78);
+    const u = mech("U", 0, -45);
+    const b = mech("B", 10, 30);
+    const nodes = [a, e, u, b];
+    clearDroppedNodes(nodes, new Set(["B"]), sizeOf);
+    expect([a.position, e.position, u.position]).toEqual([{ x: 0, y: 0 }, { x: 0, y: 78 }, { x: 0, y: -45 }]);
+    expect(b.position).toEqual({ x: 10, y: 78 + 40 + NUDGE_GAP });
+    expect(noOverlaps(nodes)).toBe(true);
+  });
+
+  it("keeps the dropped node a frame's gap from an open frame, and the frame stays", () => {
+    const f = frame("F", 0, 100); // 400 x 300
+    const b = mech("B", 50, 70); // dropped across the frame's top edge
+    const nodes = [f, b];
+    expect(clearDroppedNodes(nodes, new Set(["B"]), sizeOf)).toEqual(["B"]);
+    expect(f.position).toEqual({ x: 0, y: 100 });
+    expect(b.position).toEqual({ x: 50, y: 100 - 40 - FRAME_GAP });
+  });
+
+  it("nodes dropped together are not obstacles to one another, and a dropped frame is left to frameRoom", () => {
+    const b = mech("B", 0, 0);
+    const c = mech("C", 10, 10);
+    const f = frame("F", 1000, 1000);
+    const nodes = [b, c, f, mech("A", 2000, 2000)];
+    expect(clearDroppedNodes(nodes, new Set(["B", "C", "F"]), sizeOf)).toEqual([]);
+    expect([b.position, c.position, f.position]).toEqual([{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 1000, y: 1000 }]);
   });
 });

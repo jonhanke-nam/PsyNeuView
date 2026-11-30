@@ -33,7 +33,7 @@ import { useFitGraph } from "@/hooks/useFitGraph";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
-import { dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
+import { clearDroppedNodes, dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
@@ -504,6 +504,14 @@ export function GraphCanvas() {
       return m?.width && m?.height ? { w: m.width, h: m.height } : { w: NODE_WIDTH, h: NODE_HEIGHT };
     },
     [getInternalNode],
+  );
+  /** A frame at its set size (as frameRoom.ts sizes it), any other node as drawn. */
+  const dropSize = useCallback(
+    (n: Node) =>
+      n.type === "compositionNode" && n.style?.width && n.style?.height
+        ? { w: Number(n.style.width), h: Number(n.style.height) }
+        : drawnSize(n),
+    [drawnSize],
   );
   useEffect(() => {
     if (!savedLayoutSeq) return;
@@ -1049,13 +1057,13 @@ export function GraphCanvas() {
       const currentNodes = nodesRef.current.map((n) => ({ ...n }));
       // #503: a node dropped on another doesn't stay on it. Opening a saved
       // layout nudges overlapping nodes apart (#420); left overlapping here,
-      // the drop was saved where the next open would not draw it. Nudged now,
-      // by the same rule and at the drawn sizes, and saved below.
-      const nudged = separateOverlappingNodes(currentNodes, drawnSize);
+      // the drop was saved where the next open would not draw it. The
+      // dropped node moves just clear now, of nodes and open frames alike, at
+      // the drawn sizes, and is saved below; no node the user didn't touch
+      // moves.
+      const nudged = clearDroppedNodes(currentNodes, new Set(dragged.map((n) => n.id)), dropSize);
       // #208: an open frame never covers an outer node, whichever of them was
       // dragged. Moved now and saved below, or the next rebuild would do it.
-      // After the nudge, which takes no account of frames: making room pushes
-      // along whatever it moves into, so no two nodes overlap after it either.
       if (usesFlatPositions()) autoSizeGroups(currentNodes);
       else fitFramesAndMakeRoom(currentNodes, new Set(dragged.map((n) => n.id)));
       if (nudged.length) {
@@ -1078,7 +1086,7 @@ export function GraphCanvas() {
         saveLayoutDebounced(filePath, currentNodes);
       }
     },
-    [filePath, setNodes, drawnSize]
+    [filePath, setNodes, dropSize]
   );
 
   // #164: an arrow bent, an end moved, a route reset. One History step, and

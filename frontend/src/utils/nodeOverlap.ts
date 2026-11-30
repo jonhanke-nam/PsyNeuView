@@ -19,9 +19,11 @@
  *   way, so a row packed too tight opens up in one direction instead of
  *   scattering.
  *
- * A drop on the canvas is settled by the same rule as it lands (#503), and
- * saved settled: otherwise the next open would draw the dropped node away
- * from where the layout file puts it.
+ * A drop on the canvas is settled as it lands (#503), and saved settled:
+ * otherwise the next open would draw the dropped node away from where the
+ * layout file puts it. There the dropped node gives way (clearDroppedNodes):
+ * it moves just clear of what it landed on, nodes and open frames alike, and
+ * no node the user didn't touch moves.
  *
  * Siblings are compared within their own parent (positions inside a frame are
  * relative to it). Open composition frames are left out: their room among
@@ -163,6 +165,68 @@ export function overlapNotice(movedLabels: string[]): string {
     `${count} overlapped in the saved layout; moved ${names} slightly so all are visible. ` +
     "The layout file is unchanged until you next move a node or save the layout."
   );
+}
+
+/** The clear space a dropped node is given from an open frame: frameRoom.ts's gap. */
+export const FRAME_GAP = 12;
+
+/**
+ * Move each dropped node just clear of what it was dropped on (#503). Only
+ * the dropped nodes move; every other node and frame stays where it is.
+ *
+ * A dropped node that overlaps a sibling (by more than `tolerance`) or comes
+ * within FRAME_GAP of an open frame is moved one way (right, down, left or
+ * up) until it is clear of all of them, NUDGE_GAP from a node and FRAME_GAP
+ * from a frame. The way taken is the one that moves it least; on a tie, in
+ * that order. A dropped frame is left to frameRoom.ts, which keeps it put and
+ * moves what it covers. Dropped nodes are not obstacles to one another: they
+ * were moved together. Edits positions in place; returns the ids moved.
+ */
+export function clearDroppedNodes(
+  nodes: Node[],
+  dropped: ReadonlySet<string>,
+  sizeOf: (n: Node) => { w: number; h: number },
+  options: OverlapOptions = {},
+): string[] {
+  const tolerance = options.tolerance ?? OVERLAP_TOLERANCE;
+  const gap = options.gap ?? NUDGE_GAP;
+  const isFrame = (n: Node) => n.type === "compositionNode";
+  const counts = (n: Node) => !n.hidden && (n.type === "mechanismNode" || isFrame(n));
+  const moved: string[] = [];
+  for (const d of nodes) {
+    if (!dropped.has(d.id) || !counts(d) || isFrame(d)) continue;
+    const parent = d.parentId ?? "";
+    const others = nodes
+      .filter((o) => o.id !== d.id && !dropped.has(o.id) && counts(o) && (o.parentId ?? "") === parent)
+      .map((o) => ({ frame: isFrame(o), box: { ...o.position, ...sizeOf(o) } }));
+    const size = sizeOf(d);
+    const hits = (p: { x: number; y: number }) => {
+      const b = { ...p, ...size };
+      return others.filter((o) => {
+        if (!o.frame) return boxesOverlap(o.box, b, tolerance);
+        const g = FRAME_GAP;
+        return b.x < o.box.x + o.box.w + g && o.box.x < b.x + b.w + g && b.y < o.box.y + o.box.h + g && o.box.y < b.y + b.h + g;
+      });
+    };
+    if (hits(d.position).length === 0) continue;
+    let best: { at: { x: number; y: number }; by: number } | null = null;
+    for (const w of WAYS) {
+      let at = d.position;
+      let by = 0;
+      for (let step = 0; step < 100; step++) {
+        const now = hits(at);
+        if (now.length === 0) break;
+        const need = Math.max(...now.map((o) => waysOut(o.box, { ...at, ...size }, o.frame ? FRAME_GAP : gap)[w]));
+        at = shift(at, w, need);
+        by += need;
+      }
+      if (hits(at).length === 0 && (!best || by < best.by)) best = { at, by };
+    }
+    if (!best) continue;
+    d.position = best.at;
+    moved.push(d.id);
+  }
+  return moved;
 }
 
 /** "Nodes never overlap: moved PREDICTION just clear…" Said when a drop overlapped (#503). */
