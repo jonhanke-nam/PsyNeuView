@@ -203,6 +203,36 @@ baseline table above is unchanged). Milliseconds; one-minute load average
 
 Folding EGO's EM reloads the model with another view, which the kept
 introspection answers too (see item 5 below).
+
+**The first run after an open (#476).** Opening a model builds it, and so
+does the page's show_graph request; each of those builds is kept the moment
+the model's script has run, under the same key and checks as a run's, and
+the first run takes it (`build.cache` is `opened`), put back to its state as
+built and reseeded as a fresh build would be. The two builds, from different
+places on the seed counter, also settle at once whether a model's
+build-time random draws reach its state, so Stroop's first run can use the
+open's build too; Gilzenrat's first run still builds. The identity test
+covers a first run after an open, against a fresh build, for every
+reference model. `PSYNEUVIEW_REUSE_OPEN_BUILD=0` turns just this off.
+
+First run, in the page (same spec and machine, three samples each,
+one-minute load average 7–17):
+
+| Model | Run: to results, before | after | Getting the model, before | after |
+|---|---:|---:|---:|---:|
+| Stroop — Basic | 1203 | **672** | 458 | **19** |
+| Stroop — with LC | 3003 | **2285** | 829 | **30** |
+| EGO | 3786 | **1148** | 2243 | **66** |
+
+Opening is unchanged (Stroop 680 → 666, LC 854 → 1031, EGO 2488 → 2526; the
+spread is the machine). What is left of a first run is its trials.
+
+**Asking for a fresh build (#473).** A load or run request with
+`"fresh": true`, or any request with the header `X-PsyNeuView-Fresh: 1`,
+makes the worker neither use nor keep anything for it. The page never sends
+it; it is for tests and diagnostics. `frontend/e2e/fold-matches-fresh-load.spec.ts`
+(@ci) uses it to check that folding and unfolding EGO's EM draws exactly the
+same graphs from the kept answers as from fresh builds.
 <!-- reuse-table:end -->
 
 ## The slowest areas: open questions
@@ -218,9 +248,7 @@ before-and-after measurement; items 1 and 2 have had theirs (#468).
 2. **Every run rebuilds the model first.** *Done in #468* for every run
    after the first (see above), and the run reply now reports the time spent
    getting the model (`build`) apart from the trials (`trial_seconds`).
-   Still open: the first run after opening a model builds it again, though
-   the open just did; sharing the open's build would take another 0.4–2.5 s
-   off the first run.
+   Since #476 the first run after an open uses the open's build too.
 3. **Some models' trials are slow in PsyNeuLink itself:** Stroop with LC
    about 360 ms a trial, Stroop — Basic about 100 ms, EGO about 630 ms
    (EGO's figure includes its rebuild; its build returns no per-trial times).
