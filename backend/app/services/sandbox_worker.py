@@ -1216,6 +1216,16 @@ def task_introspect(params):
                 # Kept like the layout's answers, so "Like show_graph" with
                 # these options needn't ask again.
                 result.setdefault("showGraph", []).append(asked)
+            # #469: with learning shown, show_graph draws each projection that
+            # learns as a diamond of its own; the canvas draws the same.
+            t_learning = time.time()
+            learning, asked = _show_graph_learning_look(module, compositions, pnl, result.get("showGraph"))
+            if learning:
+                _sys.stderr.write(f"[perf] show_graph learning: {time.time() - t_learning:.3f}s "
+                                  f"({'asked' if asked else 'reused'})\n")
+                result["showGraphLearning"] = learning
+            if asked:
+                result.setdefault("showGraph", []).append(asked)
         except Exception:  # an extra; never let it break loading the model
             pass
     try:
@@ -1381,6 +1391,106 @@ def show_graph_edge_looks(dot):
                 look[key] = attrs[key]
         looks.append(look)
     return looks
+
+
+def show_graph_learned_projections(dot):
+    """The projections show_graph draws as nodes of their own, with learning
+    shown (#469).
+
+    show_graph (``_render_projection_as_node``) draws each projection that
+    has a learning projection as a node in ``learning_projection_shape``, a
+    diamond by default, named after the projection, between its two ends: a
+    line with no arrowhead from the sender to it, an arrow from it to the
+    receiver, and the learning projection from its learning mechanism to it.
+    One entry per such node, in show_graph's order: its name, its ``shape``,
+    ``color`` and ``penwidth`` as show_graph gave them, its ``sender`` and
+    ``receiver``, and the nodes whose ``learning`` projections reach it.
+    """
+    nodes = {}
+    order = []
+    for line in (dot or "").splitlines():
+        m = _DOT_NODE.match(line)
+        if not m:
+            continue
+        name = _dot_unquote(m.group(1))
+        if name in ("node", "edge", "graph"):
+            continue
+        attrs = {k: _dot_unquote(v) for k, v in _DOT_ATTR.findall(m.group(2))}
+        if attrs.get("shape") in _PROJECTION_NODE_SHAPES:
+            if name not in nodes:
+                order.append(name)
+            nodes[name] = attrs
+    if not nodes:
+        return []
+    found = {name: {"name": name, "shape": nodes[name]["shape"], "sender": None,
+                    "receiver": None, "learning": []} for name in order}
+    for name in order:
+        for key in ("color", "penwidth"):
+            if nodes[name].get(key):
+                found[name][key] = nodes[name][key]
+    for e in show_graph_edge_looks(dot):
+        if e["receiver"] in found and e["sender"] not in found:
+            entry = found[e["receiver"]]
+            if e.get("arrowhead") == "none" and entry["sender"] is None:
+                entry["sender"] = e["sender"]
+            else:
+                entry["learning"].append(e["sender"])
+        elif e["sender"] in found and found[e["sender"]]["receiver"] is None:
+            found[e["sender"]]["receiver"] = e["receiver"]
+    return [found[name] for name in order]
+
+
+# The shapes show_graph's learning_projection_shape can take for a projection
+# drawn as a node: its default, and the polygons a model might set instead.
+_PROJECTION_NODE_SHAPES = {"diamond", "Mdiamond"}
+
+
+def _show_graph_learning_look(module, compositions, pnl, answers=None):
+    """show_graph's picture with learning shown (#469), for a model that learns.
+
+    Its node shapes, its edges and the projections it draws as diamonds
+    (show_graph_learned_projections), for the canvas to draw when Learning is
+    shown. An answer this load already has with learning shown is reused;
+    otherwise show_graph is asked once, only for a model with learning. A
+    PyTorch picture (#72) draws the model differently, so it isn't used.
+    Returns the look, or None, and the answer when it asked.
+    """
+    outer = _outermost_composition(compositions)
+    if not outer:
+        return None, None
+    if not any(c.get("hasLearning") for c in compositions):
+        return None, None
+    answer = next((a["answer"] for a in answers or []
+                   if a.get("composition") == outer
+                   and (a.get("options") or {}).get("show_nested") == "nested"
+                   and (a.get("options") or {}).get("show_learning")
+                   and not (a.get("options") or {}).get("show_cim")
+                   and "dot" in (a.get("answer") or {})
+                   and not (a.get("answer") or {}).get("note")), None)
+    asked = None
+    if answer is None:
+        comp = _resolve_composition(module, outer)
+        if comp is None or not isinstance(comp, pnl.Composition):
+            return None, None
+        options = {
+            "show_controller": True,
+            "show_learning": True,
+            "show_cim": False,
+            "show_nested": "nested",
+        }
+        answer = _show_graph_source(pnl, comp, options)
+        if "dot" not in answer:
+            return None, None
+        asked = {"composition": outer, "options": options, "answer": answer}
+        if answer.get("note"):
+            return None, asked
+    dot = answer["dot"]
+    look = {
+        "shapes": show_graph_node_shapes(dot),
+        "edges": show_graph_edge_looks(dot),
+        "projections": show_graph_learned_projections(dot),
+    }
+    return look, asked
 
 
 def _show_graph_looks(module, compositions, pnl, answers=None):
@@ -4318,6 +4428,31 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
                             "sender": {"mechanism": sender_name, "port": lcomp.sender.name if lcomp.sender else None},
                             "receiver": {"mechanism": receiver_name, "port": lcomp.receiver.name if lcomp.receiver else None},
                         })
+
+            # #469: the learning projections themselves. Each ends on the
+            # matrix of the projection it changes, not on a node, so the
+            # composition doesn't list it; show_graph, with learning shown,
+            # draws it from its learning mechanism to that projection's diamond.
+            seen = {p["name"] for p in learning_projections}
+            for proj in getattr(comp, "projections", []) or []:
+                try:
+                    matrix = proj.parameter_ports["matrix"]
+                except Exception:
+                    continue
+                for lp in getattr(matrix, "mod_afferents", None) or []:
+                    if not isinstance(lp, pnl.LearningProjection) or lp.name in seen:
+                        continue
+                    sender = getattr(lp, "sender", None)
+                    owner = getattr(sender, "owner", None)
+                    if owner is None:
+                        continue
+                    seen.add(lp.name)
+                    learning_projections.append({
+                        "name": lp.name,
+                        "type": type(lp).__name__,
+                        "sender": {"mechanism": owner.name, "port": sender.name},
+                        "receiver": {"mechanism": proj.name, "port": matrix.name},
+                    })
 
             if learning_mechs or learning_projections:
                 learning_info = {

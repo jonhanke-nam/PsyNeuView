@@ -46,6 +46,7 @@ describe("an expanded node's box (#333)", () => {
   const reach = (shape: string, x: number, y: number) =>
     shape === "rectangle" ? Math.max(x, y)
     : shape === "octagon" || shape === "doubleoctagon" ? Math.max(x, y, (x + y) / (1 + K))
+    : shape === "diamond" ? x + y
     : Math.hypot(x, y);
 
   it("holds the text's corners inside the outline, clear of it, for every shape", () => {
@@ -76,6 +77,7 @@ describe("a node in show_graph's shape and proportions (#385)", () => {
   const reach = (shape: string, x: number, y: number) =>
     shape === "rectangle" ? Math.max(x, y)
     : shape === "octagon" || shape === "doubleoctagon" ? Math.max(x, y, (x + y) / (1 + K))
+    : shape === "diamond" ? x + y
     : Math.hypot(x, y);
   const NAMES = ["A", "LC", "RESPONSE", "COLOR HIDDEN", "PREVIOUS STATE [WEIGHTED SCORES]", "two\nlines"];
 
@@ -99,7 +101,7 @@ describe("a node in show_graph's shape and proportions (#385)", () => {
   });
 
   it("keeps show_graph's width-to-height ratio for every shape", () => {
-    for (const shape of ["oval", "octagon", "doubleoctagon", "rectangle", "circle", "doublecircle"]) {
+    for (const shape of ["oval", "octagon", "doubleoctagon", "rectangle", "circle", "doublecircle", "diamond"]) {
       for (const name of NAMES) {
         const box = shapedBoxFor(name, shape, 4);
         const want = showGraphAspect(name, shape);
@@ -109,7 +111,7 @@ describe("a node in show_graph's shape and proportions (#385)", () => {
   });
 
   it("holds the name inside the outline, for every shape", () => {
-    for (const shape of ["oval", "octagon", "doubleoctagon", "rectangle", "circle", "doublecircle"]) {
+    for (const shape of ["oval", "octagon", "doubleoctagon", "rectangle", "circle", "doublecircle", "diamond"]) {
       for (const name of NAMES) {
         for (const outline of [1, 4, outlineThickness(true, 4)]) {
           const box = shapedBoxFor(name, shape, outline);
@@ -130,6 +132,15 @@ describe("a node in show_graph's shape and proportions (#385)", () => {
     const name = "PREVIOUS STATE [WEIGHTED SCORES]";
     expect(showGraphAspect(name, "octagon")).toBeGreaterThan(showGraphAspect(name, "oval"));
     expect(showGraphAspect(name, "oval")).toBeGreaterThan(showGraphAspect(name, "rectangle"));
+  });
+
+  it("sizes a learned projection's diamond as Graphviz does: the oval's box over cos 45° (#469)", () => {
+    // Its label's box grows to the oval round it, then by 1/cos 45°: as wide
+    // for its height as the oval, a long name's diamond a little wider (the
+    // least height has room to spare), never less than Graphviz's least node.
+    const name = "Output Weights";
+    expect(showGraphAspect(name, "diamond")).toBeGreaterThan(showGraphAspect(name, "oval"));
+    expect(showGraphAspect("W", "diamond")).toBeCloseTo(NODE_MIN_WIDTH / NODE_MIN_HEIGHT);
   });
 
   it("leaves room for a button beside the name", () => {

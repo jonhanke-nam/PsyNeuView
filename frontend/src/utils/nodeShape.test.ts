@@ -43,6 +43,8 @@ describe("show_graph's own shape (#385)", () => {
     expect(shapeFromShowGraph("octagon")).toBe("octagon");
     expect(shapeFromShowGraph("doubleoctagon")).toBe("doubleoctagon");
     expect(shapeFromShowGraph("box")).toBe("rectangle");
+    // A projection that learns, with learning shown (#469).
+    expect(shapeFromShowGraph("diamond")).toBe("diamond");
     expect(shapeFromShowGraph("egg")).toBeNull();
     expect(shapeFromShowGraph(undefined)).toBeNull();
   });
@@ -123,6 +125,23 @@ describe("outline geometry", () => {
     const side = onShapeBoundary(box, "octagon", { x: 180, y: 50 });
     expect(side.x).toBeCloseTo(180);
     expect(side.y).toBeCloseTo(50);
+  });
+
+  it("a diamond's corners are the middle of each side of its box (#469)", () => {
+    expect(boundaryInward("diamond", 0)).toBe(0);
+    expect(boundaryInward("diamond", 0.5)).toBeCloseTo(0.5);
+    expect(boundaryInward("diamond", 1)).toBe(1);
+    // Straight right meets the side corner; towards the box's corner, the
+    // middle of the diamond's edge.
+    const [rx, ry] = boundaryDir("diamond", 1, 0);
+    expect(rx).toBeCloseTo(1);
+    expect(ry).toBeCloseTo(0);
+    const [cx, cy] = boundaryDir("diamond", 1, 1);
+    expect(cx).toBeCloseTo(0.5);
+    expect(cy).toBeCloseTo(0.5);
+    const pts = polygonPoints("diamond", 100, 40, 0).split(" ");
+    expect(pts).toEqual(["100,20", "50,40", "0,20", "50,0"]);
+    expect(nodeShapeFor({ showGraphShape: "diamond" })).toBe("diamond");
   });
 
   it("writes SVG points inside the box by the inset", () => {

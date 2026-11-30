@@ -44,6 +44,8 @@ import { MechanismNode } from "./MechanismNode";
 import { CompositionNode } from "./CompositionNode";
 import { CIMNode } from "./CIMNode";
 import { DanglingNode } from "./DanglingNode";
+import { LearnedProjectionNode } from "./LearnedProjectionNode";
+import { LEARNED_PROJECTION_NODE, isLearnedProjectionNode, placeLearnedProjections, type LearnedProjectionData } from "@/utils/learnedProjections";
 import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
@@ -101,6 +103,7 @@ const nodeTypes = {
   compositionNode: CompositionNode,
   cimNode: CIMNode,
   danglingNode: DanglingNode,
+  learnedProjectionNode: LearnedProjectionNode,
 };
 
 const edgeTypes = {
@@ -514,13 +517,22 @@ export function GraphCanvas() {
         return;
       }
       const copies = onScreen.map((n) => ({ ...n }));
-      const moved = separateOverlappingNodes(copies, (n) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT });
-      if (moved.length === 0) return;
-      const at = new Map(copies.filter((n) => moved.includes(n.id)).map((n) => [n.id, n.position]));
+      const sizeOf = (n: Node) => sized(n) ?? { w: NODE_WIDTH, h: NODE_HEIGHT };
+      const moved = separateOverlappingNodes(copies, sizeOf);
+      // #469: a learned projection's diamond isn't saved; it goes between its
+      // ends as they now are, clear of every node, at its drawn size.
+      const before = new Map(copies.filter(isLearnedProjectionNode).map((n) => [n.id, n.position]));
+      placeLearnedProjections(copies, useModelStore.getState().edges, sizeOf);
+      const shifted = copies.filter(
+        (n) => before.has(n.id) && (before.get(n.id)!.x !== n.position.x || before.get(n.id)!.y !== n.position.y),
+      );
+      if (moved.length === 0 && shifted.length === 0) return;
+      const at = new Map(copies.filter((n) => moved.includes(n.id) || shifted.includes(n)).map((n) => [n.id, n.position]));
       const store = useModelStore.getState();
       useModelStore.setState({
         nodes: store.nodes.map((n) => (at.has(n.id) ? { ...n, position: at.get(n.id)! } : n)),
       });
+      if (moved.length === 0) return;
       const labels = moved.map((id) => {
         const n = copies.find((c) => c.id === id);
         return String((n?.data as { label?: string } | undefined)?.label || id);
@@ -813,6 +825,13 @@ export function GraphCanvas() {
       // #252: a component picked up goes where you click, on a node too, and
       // into the composition clicked inside.
       if (placeArmed(_, node)) return;
+      // #469: a learned projection's diamond is the projection: a click on it
+      // selects the projection, and the Inspector shows it.
+      if (node.type === LEARNED_PROJECTION_NODE) {
+        setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)));
+        setSelectedEdgeId((node.data as LearnedProjectionData).projectionId);
+        return;
+      }
       // If a projection gesture is armed (#311), a projection was dropped onto
       // a receiver node and this click names the sender. Clicking the receiver
       // itself cancels (no self-projection from this gesture).
@@ -881,7 +900,7 @@ export function GraphCanvas() {
       }
       setSelectedNodeId(node.id);
     },
-    [setSelectedNodeId, setPendingConditionGesture, setPendingProjectionGesture, filePath, setSource, loadModelFromServer, setNodes, placeArmed]
+    [setSelectedNodeId, setSelectedEdgeId, setPendingConditionGesture, setPendingProjectionGesture, filePath, setSource, loadModelFromServer, setNodes, placeArmed]
   );
 
   // Esc cancels an armed condition gesture.
@@ -944,6 +963,10 @@ export function GraphCanvas() {
     (e: React.MouseEvent, edge: any) => {
       e.preventDefault();
       setContextMenu(null);
+      // #469: either half of a learned projection's line is the projection.
+      edge = edge.data?.projectionId
+        ? useModelStore.getState().edges.find((ed) => ed.id === edge.data.projectionId) ?? edge
+        : edge;
       setSelectedEdgeId(edge.id);
       const name = typeof edge.data?.label === "string" ? edge.data.label : (typeof edge.label === "string" ? edge.label : edge.id);
       const d = edge.data ?? {};
@@ -965,6 +988,16 @@ export function GraphCanvas() {
     window.addEventListener(EDGE_MENU_EVENT, open);
     return () => window.removeEventListener(EDGE_MENU_EVENT, open);
   }, [onEdgeContextMenu]);
+  // #469: a learned projection's diamond has the projection's menu.
+  const nodeMenu = useCallback(
+    (e: React.MouseEvent, node: any) => {
+      if (node.type !== LEARNED_PROJECTION_NODE) return onNodeContextMenu(e, node);
+      const edge = useModelStore.getState().edges.find((ed) => ed.id === (node.data as LearnedProjectionData).projectionId);
+      if (edge) onEdgeContextMenu(e, edge);
+      else e.preventDefault();
+    },
+    [onNodeContextMenu, onEdgeContextMenu],
+  );
   const onPaneContextMenu = useCallback((e: React.MouseEvent | MouseEvent) => {
     // Never the web view's own menu (Reload, Inspect Element) on the graph.
     e.preventDefault();
@@ -982,7 +1015,8 @@ export function GraphCanvas() {
       // #252: while placing a component, a click on an arrow puts it down
       // there, as on a node or the canvas; it doesn't select the arrow.
       if (placeArmed(e)) return;
-      setSelectedEdgeId(edge.id);
+      // #469: either half of a learned projection's line selects the projection.
+      setSelectedEdgeId(edge.data?.projectionId ?? edge.id);
     },
     [setSelectedEdgeId, placeArmed]
   );
@@ -1370,8 +1404,8 @@ export function GraphCanvas() {
               // #317: a click never connects; a drag past a few pixels does.
               {...CONNECT_GESTURE}
               connectionLineComponent={ConnectionLine}
-              onNodeClick={(e, n) => (isMacSecondaryClick(e) ? onNodeContextMenu(e, n) : onNodeClick(e, n))}
-              onNodeContextMenu={onNodeContextMenu}
+              onNodeClick={(e, n) => (isMacSecondaryClick(e) ? nodeMenu(e, n) : onNodeClick(e, n))}
+              onNodeContextMenu={nodeMenu}
               onEdgeContextMenu={onEdgeContextMenu}
               onPaneContextMenu={onPaneContextMenu}
               // #261: Shift-click extends the selection as Command-click does
