@@ -30,7 +30,7 @@ function originalModel(): string {
     path.join(dir, `${STEM}.pnlview.json`),
     JSON.stringify({ version: 1, positions: POSITIONS, editLock: "viewOnly" }, null, 2) + "\n",
   );
-  writeFileSync(path.join(dir, `${STEM}.labels.yaml`), LABELS);
+  writeFileSync(path.join(dir, `${STEM}.elements.yaml`), LABELS);
   return model;
 }
 
@@ -100,7 +100,7 @@ test("the copy gets the layout and labels, named to match, and starts unlocked (
   const layout = JSON.parse(readFileSync(layoutFile!, "utf8"));
   expect(layout.positions).toEqual(POSITIONS);
   expect(layout.editLock, "the lock must not carry over to a copy").toBeUndefined();
-  const labelsFile = sidecarOf(copy, ".labels.yaml");
+  const labelsFile = sidecarOf(copy, ".elements.yaml");
   expect(labelsFile, "the copy has no labels file").not.toBeNull();
   expect(readFileSync(labelsFile!, "utf8")).toBe(LABELS);
 
@@ -153,7 +153,7 @@ test("a layout file already at the destination gets the same overwrite question 
   const detail = (await again.json()).detail as string;
   expect(detail).toContain(name);
   expect(detail).toContain(path.basename(layoutFile));
-  expect(detail).toContain(path.basename(copy, ".py") + ".labels.yaml");
+  expect(detail).toContain(path.basename(copy, ".py") + ".elements.yaml");
   await expect.poll(() => questions.length, { timeout: 15_000 }).toBe(1);
   expect(questions[0]).toContain(path.basename(layoutFile));
   await expect(page.getByText(`Saved as ${name}`)).toBeVisible({ timeout: 30_000 });

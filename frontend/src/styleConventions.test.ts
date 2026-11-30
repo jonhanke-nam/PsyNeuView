@@ -48,9 +48,9 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/layout/AutosaveStatus.tsx": { count: 1, what: "the autosave status beside the model name, which opens Settings" },
   "components/inspector/InspectorPanel.tsx": { count: 1, what: "the STANDARD / EXACT_TIME scheduler-mode badge, a toggle drawn as a pill" },
   "components/inspector/RunPanel.tsx": {
-    count: 7,
+    count: 8,
     what:
-      "the Node / Trial grouping segments; the Export JSON and YAML segments; the Show Δ toggle; " +
+      "the Node / Trial grouping segments; the Export JSON, YAML and CSV segments; the Show Δ toggle; " +
       "the Show N warnings fold on a failed run; a trial card's ×N steps fold; a debugger-snapshot category chip",
   },
   "components/layout/Toolbar.tsx": {

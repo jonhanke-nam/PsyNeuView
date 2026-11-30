@@ -106,7 +106,16 @@ export async function enterView(page: Page, view: { value: string; label: string
 export async function toggleOption(page: Page, label: string) {
   await page.getByTestId("graph-view-options-button").click();
   const item = page.getByTestId(VIEW_OPTION_IDS[label]);
-  await Promise.all([loaded(page), item.click()]);
+  // The load this click sends, not any load's answer: one an earlier step
+  // started (a layout change) can answer just after the click, and the graph
+  // read then is the old one (#515's CI: a learning diamond "still showing"
+  // with learning hidden, while the click's own load was still running).
+  const [request] = await Promise.all([
+    page.waitForRequest((r) => r.url().includes("/api/model/load") && r.method() === "POST", { timeout: 60000 }),
+    item.click(),
+  ]);
+  const response = await request.response();
+  expect(response?.ok(), `${label}: the model reloaded`).toBe(true);
   await page.keyboard.press("Escape");
   await settledBoxes(page);
 }

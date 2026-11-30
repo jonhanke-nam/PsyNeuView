@@ -56,9 +56,10 @@ def _install(root, *, bundled=True, reference=("alpha",), demos=("beta",)):
 WORKING_COPY_FILES = {
     "alpha.py": MODEL + "# edited\n",
     "alpha.pnlview.json": "{}",
-    "alpha.labels.yaml": "labels: {}\n",
+    "alpha.elements.yaml": "labels: {}\n",
     "alpha.psyneuview.json": '{"activeLayout": "1"}',
     "alpha.1.pnlview.json": "{}",
+    # The element-names file under its name before #459, still part of a copy.
     ".psyneuview/alpha.labels.yaml": "labels: {}\n",
     "beta.py": MODEL,
 }

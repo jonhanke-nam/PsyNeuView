@@ -63,8 +63,8 @@ def test_new_model_writes_to_dot_folder(model):
 
 def test_new_labels_and_index_also_dot_folder(model):
     save_labels(model, {"node": {"element_names": ["r", "g"]}})
-    assert _dotted(model, "m.labels.yaml").exists()
-    assert not _lateral(model, "m.labels.yaml").exists()
+    assert _dotted(model, "m.elements.yaml").exists()
+    assert not _lateral(model, "m.elements.yaml").exists()
     assert load_labels(model) == {"node": {"element_names": ["r", "g"]}}
     # index path resolves to the dot-folder too (nothing lateral exists)
     assert index_path(model) == _dotted(model, "m.psyneuview.json")
@@ -78,8 +78,8 @@ def test_existing_lateral_keeps_new_sidecars_lateral(model):
     _lateral(model, "m.pnlview.json").write_text('{"version": 1, "positions": {}}')
     # A *new* labels sidecar should join it laterally, not split into the dot-folder.
     save_labels(model, {"node": {"element_names": ["r", "g"]}})
-    assert _lateral(model, "m.labels.yaml").exists()
-    assert not _dotted(model, "m.labels.yaml").exists()
+    assert _lateral(model, "m.elements.yaml").exists()
+    assert not _dotted(model, "m.elements.yaml").exists()
 
 
 def test_lateral_layout_save_stays_lateral(model):
@@ -189,8 +189,8 @@ def test_per_model_override_beats_global_default(model):
     set_placement(model, "dotfolder")
     # New sidecar follows the per-model override, not the global default.
     save_labels(model, {"n": {"element_names": ["a", "b"]}})
-    assert _dotted(model, "m.labels.yaml").exists()
-    assert not _lateral(model, "m.labels.yaml").exists()
+    assert _dotted(model, "m.elements.yaml").exists()
+    assert not _lateral(model, "m.elements.yaml").exists()
 
 
 def test_global_default_lateral_applies_without_override(model):
@@ -214,10 +214,10 @@ def test_migrate_lateral_to_dot_folder_moves_files(model):
     _dotted(model, "m.pnlview.json").unlink()
     _lateral(model, "m.pnlview.json").write_text('{"version": 1, "positions": {"a": {"x": 1, "y": 2}}}')
     save_labels(model, {"n": {"element_names": ["a", "b"]}})  # joins laterally (model is lateral now)
-    assert _lateral(model, "m.labels.yaml").exists()
+    assert _lateral(model, "m.elements.yaml").exists()
 
     result = sp.migrate(model, "dotfolder")
-    assert set(result["moved"]) == {"m.pnlview.json", "m.labels.yaml"}
+    assert set(result["moved"]) == {"m.pnlview.json", "m.elements.yaml"}
     assert result["conflicts"] == []
     assert _dotted(model, "m.pnlview.json").exists()
     assert not _lateral(model, "m.pnlview.json").exists()

@@ -45,8 +45,8 @@ in place, so the file in the editor *is* the file on disk.
   files with it, named to match, so it opens looking the same; they go where
   a new model's would (next point), and if one is already there you are
   asked before it is replaced, just as for the `.py`.
-- **Where the layout and label files go:** beside the `.py` as
-  `<model>.pnlview.json` and `<model>.labels.yaml`, or in a hidden
+- **Where the layout and element-names files go:** beside the `.py` as
+  `<model>.pnlview.json` and `<model>.elements.yaml`, or in a hidden
   `.psyneuview/` folder next to it. A model that already has visible files
   beside it keeps using them; a new model's go in the hidden folder (the
   default is a setting: Settings ▸ General ▸ Model files ▸ *Sidecar files (new models)*).
@@ -179,7 +179,7 @@ fresh working copy (next section), so you can edit them. Opening the same
 example again starts from a fresh copy, so Save a copy if you want to keep
 your changes.
 
-**Layout and label files** for a PsyNeuLink file are not PsyNeuLink's, so
+**Layout and element-names files** for a PsyNeuLink file are not PsyNeuLink's, so
 moving a node is still recorded even when the file is read only. For every
 managed PsyNeuLink — a GitHub copy, a `git+` install, an official or kept
 release — they are kept **outside the install**, under

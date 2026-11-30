@@ -2,7 +2,7 @@
 # under #1310).
 #
 # Save against Save a copy, the folders in Settings ▸ Folders, the layout and
-# label files that travel with a model, which files are read only and why, and
+# element-names files that travel with a model, which files are read only and why, and
 # the per-model lock. Every claim is on docs/what-you-can-edit.md and
 # docs/where-things-live.md.
 #
@@ -94,11 +94,11 @@ steps:
     pointer: true
     instruct: >-
       My Project Folder, with its path. Beside each model .py go its layout
-      and label files, or a hidden .psyneuview folder holding them; they move
+      and element-names files, or a hidden .psyneuview folder holding them; they move
       with the folder. Change… points PsyNeuView at another folder; Move… moves
       the folder and everything in it.
     say: >-
-      Your models, with their layout and label files beside them.
+      Your models, with their layout and element-names files beside them.
     done:
       next: true
     act:

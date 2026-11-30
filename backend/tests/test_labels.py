@@ -23,7 +23,7 @@ def tmp_model():
 
 
 def test_labels_path_format(tmp_model):
-    assert str(labels_path(tmp_model)).endswith(".labels.yaml")
+    assert str(labels_path(tmp_model)).endswith(".elements.yaml")  # #459
 
 
 def test_save_and_load_roundtrip(tmp_model):
@@ -52,6 +52,7 @@ def test_labels_redirected_out_of_clone(monkeypatch, tmp_path):
     save_labels(str(model), {"node": {"element_names": ["a"]}})
 
     # Nothing written next to the model inside the clone.
+    assert not model.with_name("m.elements.yaml").exists()
     assert not model.with_name("m.labels.yaml").exists()
     # Sidecar lives out of tree and round-trips.
     assert labels_path(str(model)).exists()

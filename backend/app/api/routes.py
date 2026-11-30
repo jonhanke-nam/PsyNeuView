@@ -52,12 +52,13 @@ from app.services.labels import load_labels, save_labels, labels_path
 from app.services.sidecar_index import (
     INDEX_SUFFIX,
     LAYOUT_SUFFIX,
-    SETTINGS_SUFFIX,
+    SETTINGS_SUFFIXES,
     VariantError,
     create_variant,
     delete_variant,
     duplicate_variant,
     list_sidecars,
+    other_settings_name,
     rename_variant,
     reorder,
     set_active,
@@ -780,13 +781,17 @@ class LoadModelRequest(BaseModel):
     # the page will ask with ({show_controller, show_learning}) and,
     # optionally, the composition it has open ({composition}).
     show_graph: dict | None = None
+    # Build the model afresh: neither use nor keep a kept build or
+    # introspection answer (#473). For tests and diagnostics.
+    fresh: bool = False
 
 
 class LoadModelResponse(BaseModel):
     model: dict
     source: str
     layout: dict | None = None
-    # Optional sidecar `<model>.labels.yaml` for semantic element-name
+    # Optional element-names file `<model>.elements.yaml` (or the older
+    # `<model>.labels.yaml`, still read, #459) for semantic element-name
     # overlays (#361 Layer 3). None when no sidecar exists.
     labels: dict | None = None
     # #408: list of sidecar files that exist next to the .py. Each entry
@@ -913,7 +918,7 @@ class UpdateParamRequest(ModelViewRequest):
 
 
 class SaveLabelsRequest(BaseModel):
-    """Write the sidecar `<model>.labels.yaml` for a model (#404).
+    """Write the element-names file `<model>.elements.yaml` for a model (#404, #459).
 
     The labels dict is taken at face value — the caller owns the full
     structure (no merging here). Pass an empty dict to delete the sidecar.
@@ -938,6 +943,27 @@ class RenamePortRequest(ModelViewRequest):
     current_names: list[str]
     old_name: str
     new_name: str
+
+
+class LabelEntry(BaseModel):
+    label: str
+    value: list
+
+
+class LabelsGroup(BaseModel):
+    portIndex: int
+    labels: list[LabelEntry]
+
+
+class UpdateLabelsRequest(ModelViewRequest):
+    """Set a node's PsyNeuLink input or output labels (#459, step 4)."""
+    file_path: str
+    var_name: str
+    kind: Literal["input", "output"]
+    # The whole new set for this kind, one group per port that has labels.
+    groups: list[LabelsGroup]
+    # The node's port names of this kind, in order, as the Inspector shows them.
+    port_names: list[str]
 
 
 class RenameNodeRequest(ModelViewRequest):
@@ -1163,6 +1189,10 @@ def _keep_show_graph_answers(file_path: str, answers: list | None) -> None:
 def load_model(request: LoadModelRequest):
     """Load a .py model file: execute it, introspect the PsyNeuLink objects,
     return the model graph as JSON along with the source code."""
+    if request.fresh:
+        from app.services.sandbox import fresh_builds
+
+        fresh_builds.set(True)  # this call's own context only (#473)
     t0 = time.time()
     path = Path(request.file_path)
     if not path.exists():
@@ -1452,7 +1482,8 @@ async def sidecars_resolve(request: SidecarListRequest):
 async def save_labels_endpoint(request: SaveLabelsRequest):
     """Persist the labels sidecar for a model (#404).
 
-    Writes the supplied dict verbatim to ``<model>.labels.yaml``. Empty
+    Writes the supplied dict verbatim to the element-names file
+    (``<model>.elements.yaml``, or an existing ``<model>.labels.yaml``). Empty
     dict deletes the file. Returns the labels that are now on disk so the
     client can update its store without a second round-trip.
     """
@@ -1551,6 +1582,91 @@ def rename_port(request: RenamePortRequest):
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
+
+
+def _find_node(model: dict, var_name: str) -> dict | None:
+    """The introspected node whose variable is ``var_name``, in any composition."""
+    stack = list(model.get("compositions") or [])
+    while stack:
+        comp = stack.pop()
+        for node in comp.get("nodes") or []:
+            if node.get("varName") == var_name:
+                return node
+        stack.extend(comp.get("compositions") or [])
+    return None
+
+
+def _count_numbers(value) -> int:
+    if isinstance(value, (list, tuple)):
+        return sum(_count_numbers(v) for v in value)
+    return 1
+
+
+def _label_shape_problems(node: dict | None, kind: str, groups: list[dict]) -> list[str]:
+    """Labels whose value doesn't fit its port's shape (PsyNeuLink only finds out at run time)."""
+    if node is None:
+        return []
+    ports = node.get("inputPorts" if kind == "input" else "outputPorts") or []
+    problems = []
+    for group in groups:
+        port = ports[group["portIndex"]] if group["portIndex"] < len(ports) else None
+        shape = port.get("shape") if isinstance(port, dict) else None
+        if not shape:
+            continue
+        need = 1
+        for n in shape:
+            need *= int(n)
+        for entry in group["labels"]:
+            got = _count_numbers(entry["value"])
+            if got != need:
+                problems.append(
+                    f"{entry['label']}: port {group['portIndex']} takes {need} number"
+                    f"{'' if need == 1 else 's'}, the label has {got}"
+                )
+    return problems
+
+
+@router.post("/model/update-labels")
+def update_labels(request: UpdateLabelsRequest):
+    """Write a node's PsyNeuLink input or output labels into its code (#459, step 4).
+
+    The model must still build afterwards, and each label's value must fit its
+    port; otherwise the file is put back as it was and the reason returned.
+    """
+    from app.services.labels_writer import apply_labels_change
+
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    guard_edit(path)
+    original = path.read_text()
+    groups = [g.model_dump() for g in request.groups]
+    try:
+        updated_source, note = apply_labels_change(
+            request.file_path, request.var_name, request.kind, groups, request.port_names,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
+    problem = model.get("error")
+    if not problem:
+        shapes = _label_shape_problems(_find_node(model, request.var_name), request.kind, groups)
+        if shapes:
+            problem = "a label's value doesn't fit its port: " + "; ".join(shapes)
+    if problem:
+        if updated_source != original:
+            write_model_source(path, original)
+        raise HTTPException(
+            status_code=400,
+            detail=f"The labels were not written, so the model is unchanged: {problem}",
+        )
+    layout = load_layout(request.file_path)
+    response = LoadModelResponse(
+        model=_attach_dangling(model, updated_source), source=updated_source, layout=layout,
+    ).model_dump()
+    response["note"] = note
+    return response
 
 
 @router.post("/model/rename-node")
@@ -1783,6 +1899,8 @@ class RunModelRequest(BaseModel):
     # #357: names this run, so GET /model/run/progress/{id} can report its
     # trials as they finish. Omitted: no progress is kept.
     progress_id: str | None = None
+    # Build the model afresh, as LoadModelRequest.fresh (#473).
+    fresh: bool = False
 
 
 class InputNodesRequest(BaseModel):
@@ -1816,6 +1934,10 @@ async def run_progress_endpoint(progress_id: str):
 @router.post("/model/run")
 async def run_model_endpoint(request: RunModelRequest):
     """Run a composition with provided inputs and return results."""
+    if request.fresh:
+        from app.services.sandbox import fresh_builds
+
+        fresh_builds.set(True)  # this request's own context only (#473)
     path = Path(request.file_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
@@ -3010,6 +3132,15 @@ class LoadReferenceRequest(ModelViewRequest):
     tutorial: Optional[str] = None
 
 
+def _has_other_named_settings(dest: Path) -> bool:
+    """Whether a working copy already has this element-names file under the
+    other name (#459): a ``.labels.yaml`` made before the rename stands in for
+    the shipped ``.elements.yaml``, so seeding the new one would hide the
+    user's file behind the curated one."""
+    other = other_settings_name(dest.name)
+    return other is not None and dest.with_name(other).exists()
+
+
 @router.post("/reference-models/load", response_model=LoadModelResponse)
 def load_reference_model(request: LoadReferenceRequest):
     """Load a bundled reference model into a fresh working copy."""
@@ -3064,12 +3195,12 @@ def load_reference_model(request: LoadReferenceRequest):
     # It fixes the quieter half too: a working copy created before a curated
     # layout existed never received it, because the copy was tied to the load
     # rather than to the file being missing.
-    _bundle_suffixes = (LAYOUT_SUFFIX, SETTINGS_SUFFIX, INDEX_SUFFIX)
+    _bundle_suffixes = (LAYOUT_SUFFIX, *SETTINGS_SUFFIXES, INDEX_SUFFIX)
     for sidecar in REFERENCE_DIR.glob(f"{request.name}.*"):
         if not sidecar.name.endswith(_bundle_suffixes):
             continue
         dest = working.with_name(sidecar.name)
-        if dest.exists():
+        if dest.exists() or _has_other_named_settings(dest):
             continue
         shutil.copy2(sidecar, dest)
 

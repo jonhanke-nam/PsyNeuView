@@ -35,17 +35,17 @@ as you use the app, these companion ("sidecar") files can appear **beside it**:
 | File | What it is | Appears when |
 | --- | --- | --- |
 | `model.pnlview.json` | **Graph layout** — node positions, viewport, and a demo-origin pointer | You move/arrange nodes |
-| `model.labels.yaml` | **Semantic labels** — human names for vector dimensions (e.g. `red_ink`, `green_ink`) | You edit element labels |
-| `model.psyneuview.json` | **Index** — the order of your named layouts/label-sets and which one is active | You create, rename, or reorder named variants |
+| `model.elements.yaml` | **Element names** — human names for vector dimensions (e.g. `red_ink`, `green_ink`). Called `model.labels.yaml` before #459; an old file keeps working | You name elements, or give a port a display name |
+| `model.psyneuview.json` | **Index** — the order of your named layouts/element-name sets and which one is active | You create, rename, or reorder named variants |
 | `model.<name>.pnlview.json` | A **named layout variant** | You save a second, named layout |
-| `model.<name>.labels.yaml` | A **named label-set variant** | You save a second, named label set |
+| `model.<name>.elements.yaml` | A **named element-names variant** | You save a second, named set of element names |
 | `model.original.py` | **Backup** taken before a "convert to standardized" rewrite | You run Convert |
 | `model.star_import_original.py` | **Backup** taken before a `from x import *` rewrite | The app auto-expands a star import |
 
 None of these are files you "open" or "save" directly in PsyNeuView — they're
 managed for you and always follow their `.py`. The canonical implementations, if
 you ever want the exact format: `backend/app/services/layout.py` (layout),
-`backend/app/services/labels.py` (labels), and
+`backend/app/services/labels.py` (element names), and
 `backend/app/services/sidecar_index.py` (the index + the named-variant
 convention).
 
@@ -60,18 +60,18 @@ my_models/
 my_models/
   stroop.py
   stroop.pnlview.json      # layout you arranged
-  stroop.labels.yaml       # the names you gave the dimensions
+  stroop.elements.yaml     # the names you gave the dimensions
 ```
 
 ## What to commit to version control
 
 Treat the sidecars by intent:
 
-- **Commit the layout and labels** (`*.pnlview.json`, `*.labels.yaml`,
+- **Commit the layout and element names** (`*.pnlview.json`, `*.elements.yaml`,
   `*.psyneuview.json`) if you want collaborators — or future-you — to open the
   model in PsyNeuView and see the *same* arrangement and names. They're small,
   human-diffable, and are exactly how the bundled reference models ship their
-  presentation (see e.g. `backend/stroop_reference_with_lc.labels.yaml`).
+  presentation (see e.g. `backend/reference_models/stroop_reference_with_lc.elements.yaml`).
 - **Do not commit the backups.** `*.original.py` and `*.star_import_original.py`
   are one-shot safety copies for undo, not project artifacts.
 
@@ -89,6 +89,7 @@ personal viewer), ignore all of them instead:
 ```gitignore
 # PsyNeuView companion files (personal viewer setup)
 *.pnlview.json
+*.elements.yaml
 *.labels.yaml
 *.psyneuview.json
 *.original.py

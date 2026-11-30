@@ -179,6 +179,16 @@ app.add_middleware(
 # Added last, so it runs first: before CORS answers anything.
 app.add_middleware(RequestGuard)
 
+@app.middleware("http")
+async def _fresh_builds_header(request, call_next):
+    """``X-PsyNeuView-Fresh: 1`` asks the model worker for fresh builds (#473)."""
+    if request.headers.get("x-psyneuview-fresh") == "1":
+        from app.services.sandbox import fresh_builds
+
+        fresh_builds.set(True)
+    return await call_next(request)
+
+
 app.include_router(router, prefix="/api")
 
 

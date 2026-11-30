@@ -21,6 +21,117 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A learning diamond "still showing" was the test reading too soon (2026-11-30)
+
+**Caught by:** `e2e` → `show-graph-shapes.spec.ts`, "with learning shown",
+both attempts, on [#515](https://github.com/jonhanke-nam/PsyNeuView/pull/515)
+
+With learning hidden again, Montague's learned projection was still drawn as a
+diamond. The trace showed why: the test's toggle waited for any model load's
+answer, and the load started by the step before (back to Auto) answered just
+after the click. The click's own reload was still running (the busy spinner is
+in both screenshots), so the test read the old graph. No fault in the
+diamonds; the toggle now waits for the load its own click sends.
+
+## A dropped node gave way above the outputs' row (2026-11-30)
+
+**Caught by:** `e2e` → `io-role-rows.spec.ts`, "while dragging, inputs and
+outputs keep their rows, and the rest stays between", both attempts, on the
+0.6.17-rc2 batch ([#516](https://github.com/jonhanke-nam/PsyNeuView/pull/516))
+
+With inputs and outputs kept on their rows while dragging (#219), the test
+drags a middle node far up; the drag stops it on the outputs' row, on top of
+an output. #504 (#503) then moved the dropped node just clear the least way,
+which was up: the trace shows "moved color_hidden just clear", 102 px above
+the outputs. Each PR passed on its own; only together did they meet. Fixed in
+the batch: while the rows hold, a dropped node gives way only where dragging
+could have put it, an input or output sideways, any other node between the
+two rows.
+
+## A slow show_graph answer left the graph off-screen (2026-11-30)
+
+**Caught by:** `e2e` → `show-graph-edge-courses.spec.ts`, both attempts, on
+several PR branches ([#501](https://github.com/jonhanke-nam/PsyNeuView/issues/501))
+
+Picking Like show_graph fits the view to the graph for the next 1.5 s, while
+the graph settles. On CI's runner show_graph's answer took 1.4 s and laying it
+out a little more, so the graph moved after the view had stopped following
+it: four of seven nodes were off the top of the canvas, the test's drag
+grabbed empty canvas at the edge, and all seven edges kept show_graph's
+courses. It looked like the answer cancelling a drag (the issue's first
+reading). Fixed in the page: when a picked show_graph layout lands, the view
+is fitted to it. The answer also waits for a node drag in progress to end
+and keeps the nodes the user moved meanwhile, which the issue asked for.
+
+## A drag made before show_graph's layout settled missed its node (2026-11-30)
+
+**Caught by:** `e2e` → `show-graph-edge-courses.spec.ts`, both attempts, on
+[#485](https://github.com/jonhanke-nam/PsyNeuView/pull/485) and then on
+[#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473) once #495 merged
+
+Choosing the Like show_graph layout asks show_graph about the model; its
+answer redraws the graph and moves the nodes to show_graph's places. The test
+dragged as soon as the edges had their show_graph courses, which the open's
+answers already give. On the CI runner the press landed where color_input had
+been before the redraw moved it, so the drag missed the node and all seven
+edges kept their courses (the trace shows no move recorded). Faster backend
+answers shifted when the redraw came. The test first waited for show_graph's
+answer and for the node to stand still, then also fitted the graph before
+dragging: the failure screenshot showed show_graph's places had left
+color_input under the toolbar's layout row, so the press landed on the
+toolbar. Both were the off-screen layout above (#501); once that was fixed in
+the page, the test's waits were dropped again.
+
+## Faster model loads lost a frame button's step from History (2026-11-30)
+
+**Caught by:** `e2e` → `composition-frame-undo.spec.ts`, "Enter, then Undo"
+and "Inset, then Undo", on [#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473)
+(the model worker keeping what it builds, #468)
+
+After an Undo or Redo the page stops recording History steps for 2 s, so the
+app's own rebuild of the restored step isn't recorded as a new one. Pressing
+a frame button (Enter, Leave, Inset, Fold) inside those 2 s lost its step:
+Undo then skipped it. Nobody saw it because a frame button's reload took 3 s
+for EGO, longer than the pause. With #473 the reload is answered from the
+kept introspection in about 0.1 s, and the test's next press landed inside
+the pause. Fixed in `loadModelFromServer`: a step a frame button names is
+recorded even during the pause, which is only for the app's own rebuilds.
+
+## A kept build lost its first run's input ports on CI's PsyNeuLink (2026-11-30)
+
+**Caught by:** `backend pytest`, both Python versions, on
+[#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473): its own tests and
+existing run tests (`test_sandbox_run_model`, `test_run_progress`,
+`test_listener_cleared_between_runs`) failed on the second run of a model with
+"Parameter 'matrix' ... has no value for execution_id 'psyneuview-run-1'"
+
+CI installs PsyNeuLink from a pinned Princeton devel commit (0.19), where a
+Composition's first run remakes its input interface projections' functions.
+The kept build's next run started in a new context, but those new parts still
+pointed at the first run's context, which had been freed, and had no values in
+the new one. Locally (PsyNeuLink 0.20) nothing is remade, so it passed. Fixed
+before merge: parts an earlier run made now look at the new run's context and
+start from their defaults there, as on a fresh build. The kept-build tests
+were rerun against CI's PsyNeuLink locally.
+
+## A run's log with a trial that had no value crashed the page (2026-11-30)
+
+**Caught by:** `e2e` → `reference-models-runnable.spec.ts`, "loads + runs
+without white-screen: Conflict Monitoring — Stroop (Botvinick et al. 2001)",
+once, in a local run of [#485](https://github.com/jonhanke-nam/PsyNeuView/pull/485)'s
+browser tests; then reproduced on that branch with the CPU slowed 4× ([#514](https://github.com/jonhanke-nam/PsyNeuView/issues/514))
+
+The page fell to "Something went wrong": `Cannot read properties of null
+(reading '0')`. Mapped through the source map, it was the trial-by-trial chart
+(`ResultsChart`, rendered even while its section is folded) reading the first
+trial of a node's log, which was `null`: the run's reply carried
+`"RESPONSE": {"trials": [], "values": [null]}`. The backend took each node's
+log from whichever context came last in PsyNeuLink's log, and a context left
+by opening the model came after the run's. Fixed both ends: the backend
+reports the run's own context, and the chart, a node's trajectory and the
+grid choice treat a trial with no value as having none (never 0, never a
+crash). `run-log-trial-without-value.spec.ts` (@ci) sends the page such a log.
+
 ## Two bundled layouts drew nodes over each other on Linux (2026-11-26)
 
 **Caught by:** `e2e` → `saved-layouts-no-overlap.spec.ts`, "every reference

@@ -49,7 +49,9 @@ def _layout_file(model_path: str, variant: str | None = None) -> Path:
 
 def _settings_file(model_path: str, variant: str | None = None) -> Path:
     p = Path(model_path)
-    suffix = ".labels.yaml" if variant is None else f".{variant}.labels.yaml"
+    # The element-names file's name since #459; the old ``.labels.yaml`` is
+    # covered in test_element_names_file.py.
+    suffix = ".elements.yaml" if variant is None else f".{variant}.elements.yaml"
     path = p.with_name(p.stem + suffix)
     path.write_text(yaml.safe_dump({"node": {"element_names": ["a"]}}))
     return path

@@ -73,10 +73,10 @@ def test_every_sidecar_is_planned_under_the_copys_stem(original, tmp_path):
     copy = tmp_path / "elsewhere" / "c.py"
     plan = sidecar_copy.plan(original, copy)
     assert _names(c.source for c in plan) == [
-        "m.alt.pnlview.json", "m.labels.yaml", "m.pnlview.json", "m.psyneuview.json",
+        "m.alt.pnlview.json", "m.elements.yaml", "m.pnlview.json", "m.psyneuview.json",
     ]
     assert _names(c.target for c in plan) == [
-        "c.alt.pnlview.json", "c.labels.yaml", "c.pnlview.json", "c.psyneuview.json",
+        "c.alt.pnlview.json", "c.elements.yaml", "c.pnlview.json", "c.psyneuview.json",
     ]
     assert not any(c.exists for c in plan)
 
@@ -226,7 +226,7 @@ def test_save_as_carries_the_sidecars_and_answers_with_them(original, tmp_path):
 
     # On disk: the whole set, under the copy's stem.
     assert _names(sp.model_sidecar_files(str(copy))) == [
-        "c.alt.pnlview.json", "c.labels.yaml", "c.pnlview.json", "c.psyneuview.json",
+        "c.alt.pnlview.json", "c.elements.yaml", "c.pnlview.json", "c.psyneuview.json",
     ]
     # In the answer: what the client opens the copy with — the *active*
     # variant's layout, the labels, the bundle and the variant lists.
@@ -265,7 +265,7 @@ def test_a_sidecar_already_at_the_destination_gets_the_same_409_as_the_py(origin
     assert resp.json()["detail"] == "File already exists: c.pnlview.json"
     assert not (dest / "c.py").exists()
     assert json.loads(stale.read_text())["positions"] == {"A": {"x": 0, "y": 0}}
-    assert not (dest / "c.labels.yaml").exists()
+    assert not (dest / "c.elements.yaml").exists()
 
     resp = _save_as(original, dest, overwrite=True)
     assert resp.status_code == 200, resp.text
@@ -280,7 +280,7 @@ def test_the_409_names_every_file_an_overwrite_would_replace(original, tmp_path)
     assert resp.status_code == 409
     detail = resp.json()["detail"]
     assert detail.startswith("Files already exist: c.py")
-    for name in ("c.pnlview.json", "c.alt.pnlview.json", "c.labels.yaml", "c.psyneuview.json"):
+    for name in ("c.pnlview.json", "c.alt.pnlview.json", "c.elements.yaml", "c.psyneuview.json"):
         assert name in detail
 
 
@@ -306,13 +306,13 @@ def test_save_copy_as_py_carries_the_sidecars_too(original, tmp_path):
     assert not edit_lock.is_view_only(str(copy))
 
     # And the same refusal when a sidecar is already there.
-    (dest / "d.labels.yaml").write_text("nodes: {}\n")
+    (dest / "d.elements.yaml").write_text("nodes: {}\n")
     resp = client.post("/api/model/save-copy", json={
         "file_path": str(original), "fmt": "py", "file_name": "d",
         "directory": str(dest), "source": MODEL,
     })
     assert resp.status_code == 409
-    assert resp.json()["detail"] == "File already exists: d.labels.yaml"
+    assert resp.json()["detail"] == "File already exists: d.elements.yaml"
     assert not (dest / "d.py").exists()
 
 

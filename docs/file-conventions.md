@@ -39,7 +39,7 @@ authoritative regardless of how the file was named.
 | PsyNeuLink Python    | `.py`               | —                      | Source executed by the warm sandbox.          |
 | PsyNeuView project   | `.pnlproject`       | —                      | Zip archive containing `manifest.json`.       |
 | PsyNeuView layout    | `.pnlview.json`     | —                      | Sidecar: node positions. See [Sidecars](#sidecars). |
-| PsyNeuView labels    | `.labels.yaml`      | —                      | Sidecar: element-name overlays. See [Sidecars](#sidecars). |
+| PsyNeuView element names | `.elements.yaml` | `.labels.yaml` (before #459) | Sidecar: element-name overlays. See [Sidecars](#sidecars). |
 | PsyNeuView index     | `.psyneuview.json`  | —                      | Sidecar: which variant is active. See [Sidecars](#sidecars). |
 | MDF JSON             | `.mdf.json`         | bare `.json` (sniffed) | ModECI MDF model serialized as JSON.          |
 | MDF YAML             | `.mdf.yaml`         | `.mdf.yml`, bare `.yaml` / `.yml` (sniffed) | ModECI MDF model serialized as YAML. **Preferred for human-readable export.** |
@@ -57,11 +57,29 @@ PsyNeuView.
 | Suffix | Holds | Written by |
 |---|---|---|
 | `.pnlview.json` | Node positions and viewport, and per-node view settings: dragged ports, hand-shaped edges, a node's values shown as a list or a grid (`valueViews`) | Moving a node, or `POST /api/model/save-layout` |
-| `.labels.yaml` | Semantic element-name overlays | Editing labels |
+| `.elements.yaml` | Element names: names for the elements of a port's or node's value (`element_names`, `value_element_names`), and a port's display name | Editing element names or a port's display name |
 | `.psyneuview.json` | Which layout / settings variant is active | Switching variants |
 
 The suffixes are defined once, in `backend/app/services/sidecar_index.py`
 (`LAYOUT_SUFFIX`, `SETTINGS_SUFFIX`, `INDEX_SUFFIX`).
+
+### The element-names file and its old name (#459)
+
+The element-names file was `<model>.labels.yaml` until #459. PsyNeuLink's own
+labels (`input_labels_dict`, `output_labels_dict`) name whole port values, and
+own the word "labels"; this file names the *elements* of a value, so it is now
+`<model>.elements.yaml`, and its `value_labels` key is `value_element_names`.
+
+- **The old names are read for good:** `.labels.yaml` files (and named
+  variants `<model>.<name>.labels.yaml`) and the `value_labels` key.
+- **Nothing is renamed behind your back.** A model that has only the old file
+  keeps it: it is read and written where it is, and renaming a variant keeps
+  its suffix. Only a file that doesn't exist yet gets the new name.
+- **Where both exist, the new one is used,** and the old one is left alone.
+- Opening a Reference Model never puts the shipped `.elements.yaml` beside a
+  working copy's older `.labels.yaml`, and Save a copy replaces (with your
+  consent, like any file in the way) an old-named file at the destination
+  rather than leaving it behind a new one.
 
 ### Named variants
 
@@ -73,7 +91,7 @@ name** — it is recovered by parsing the filename, not from an index.
 stroop_reference_with_lc.py                    the model
 stroop_reference_with_lc.pnlview.json          default layout
 stroop_reference_with_lc.1.pnlview.json        layout variant named "1"
-stroop_reference_with_lc.labels.yaml           labels
+stroop_reference_with_lc.elements.yaml         element names
 stroop_reference_with_lc.psyneuview.json       index — which of the above is active
 ```
 
@@ -112,7 +130,7 @@ is safe to do about them:
 | untracked | merge is refused, files are named | survives |
 | **ignored** | overwritten, no message | **destroyed** |
 
-This is why the artifact *shapes* (`*.pnlview.json`, `*.labels.yaml`) are not
+This is why the artifact *shapes* (`*.pnlview.json`, `*.elements.yaml`, `*.labels.yaml`) are not
 gitignored wholesale. Ignoring them would silence the refusal that currently
 protects a sidecar holding positions someone dragged by hand. Only specific
 working copies whose pristine original lives elsewhere in the repo are listed by

@@ -153,6 +153,11 @@ def to_json(val):
     if isinstance(val, np.floating):
         return float(val)
     if isinstance(val, np.ndarray):
+        # A ragged value (output ports of different lengths) is an object
+        # array whose tolist() leaves the inner arrays as they are; those
+        # reached the Run panel as text such as "[1. 0.]" (#459).
+        if val.dtype == object:
+            return [to_json(v) for v in val]
         return val.tolist()
     if isinstance(val, (list, tuple)):
         return [to_json(v) for v in val]
@@ -367,6 +372,10 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         for restore_fn in patches:
             restore_fn()
 
+    try:
+        _built_model_cache().loaded(module, file_path)  # #468, #476
+    except Exception:
+        pass
     return module
 
 
@@ -1722,9 +1731,13 @@ def task_run(params):
     # Reset the registry so the run's names match the model's real names (not
     # '-2' suffixed by a prior load in this worker), and tolerate a raw library
     # model's post-run driver error so we still reach our own clean run (#796).
-    module = load_module(file_path, reset_registry=True, tolerate_exec_error=True)
+    def _load():
+        return load_module(file_path, reset_registry=True, tolerate_exec_error=True)
 
-    comp = _resolve_composition(module, comp_name)
+    # #468: reuse the model this worker built for an earlier run of the same
+    # content, in a fresh copy of its just-built state.
+    module, comp, build_info = _built_for_execution(
+        "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
 
@@ -1799,6 +1812,7 @@ def task_run(params):
             if effective_mode == "PyTorch"
             else f"AutodiffComposition runs under PyTorch; the {effective_mode} selection does not apply."
         )
+        result["build"] = build_info
         return result
 
     # Enable logging
@@ -1823,6 +1837,10 @@ def task_run(params):
     # displayed source and the executed call cannot disagree.
     run_kwargs = {"inputs": pnl_inputs, "execution_mode": exec_mode}
     pnl_call = format_pnl_call("run", comp.name, run_kwargs)
+    # #459: each trial's output labels, read in the run's own context.
+    from app.services.output_labels import attach_output_labels, watch_output_labels
+
+    label_recorder = watch_output_labels(comp, run_kwargs)
     # #334: time each trial inside the run (added after pnl_call so the shown
     # call stays the user's own).
     trial_seconds = add_trial_timing(
@@ -1838,18 +1856,17 @@ def task_run(params):
     trial_results = []
     for i, r in enumerate(comp.results):
         trial_results.append({"trial": i, "output": to_json(r)})
+    output_labels = attach_output_labels(comp, trial_results, label_recorder, list(comp.results))
 
     node_logs = {}
     for node in comp.nodes:
         if hasattr(node, "log"):
             try:
-                log_dict = node.log.nparray_dictionary()
-                for context_name, context_data in log_dict.items():
-                    trials = [int(t[0]) for t in context_data.get("Trial", [])]
-                    values = context_data.get("value", np.array([]))
+                context_data = run_log_entry(node.log.nparray_dictionary(), comp.default_execution_id)
+                if context_data is not None:
                     node_logs[node.name] = {
-                        "trials": trials,
-                        "values": to_json(values),
+                        "trials": [int(t[0]) for t in context_data.get("Trial", [])],
+                        "values": to_json(context_data.get("value", np.array([]))),
                     }
             except Exception:
                 pass
@@ -1901,6 +1918,7 @@ def task_run(params):
             },
         },
         "outputNames": _output_names(comp),
+        **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
         "executionTrace": execution_trace,
@@ -1908,7 +1926,50 @@ def task_run(params):
         "executionCounts": execution_counts,
         "debuggerSnapshots": debugger_snapshots,
         "debuggerHookAvailable": _debugger_hook_available(),
+        # #468: how long building the model took, and whether a kept build
+        # was reused ("hit"), so build and trial time are reported apart.
+        "build": build_info,
     }
+
+
+def _built_for_execution(task, file_path, comp_name, execution_mode, load, fresh=False):
+    """The module and Composition to run or train, and how they were got.
+
+    A kept build of the same content (#468) is reused when it can be put back
+    exactly as a fresh build would leave it; otherwise the model is built as
+    before. Returns ``(module, comp, build_info)``; ``comp`` is None when the
+    module has no such Composition.
+    """
+    # The model's folder first on the path for this task (#494), on a kept
+    # build too, which skips the load that would do it: code the model runs
+    # imports its own folder's helpers, never the last model's. The task's
+    # end takes it off again (``leave_current``).
+    model_folder.switch_to(file_path)
+    return _built_model_cache().acquire(
+        task, file_path, execution_mode, load,
+        lambda module: _resolve_composition(module, comp_name),
+        fresh=bool(fresh),
+    )
+
+
+def run_log_entry(log_dict, execution_id):
+    """A node's log for the run just made: the entry for the run's own
+    context (#514).
+
+    PsyNeuLink's log holds an entry for every context the node was logged in,
+    and the run's is not always the last: a context left by building or
+    opening the model can follow it, with no trials and a value of None. The
+    reply used to take the last entry, and the page crashed reading it. With
+    no entry for the run's context, the last entry that has trials stands in;
+    with none, the node logged nothing in this run (None).
+    """
+    if not log_dict:
+        return None
+    for key in (execution_id, str(execution_id)):
+        if key in log_dict:
+            return log_dict[key]
+    with_trials = [d for d in log_dict.values() if len(d.get("Trial", [])) > 0]
+    return with_trials[-1] if with_trials else None
 
 
 def task_learn(params):
@@ -1926,9 +1987,11 @@ def task_learn(params):
 
     # A model file's own driver code may raise once its runs are no-op'd;
     # the Composition is built by then (#796, #161).
-    module = load_module(file_path, tolerate_exec_error=True)
+    def _load():
+        return load_module(file_path, tolerate_exec_error=True)
 
-    comp = _resolve_composition(module, comp_name)
+    module, comp, build_info = _built_for_execution(
+        "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
     if not _is_autodiff(comp):
@@ -1949,13 +2012,16 @@ def task_learn(params):
                     flush=True,
                 )
 
-        return learn_pathway_composition(
+        result = learn_pathway_composition(
             comp, module, inputs, targets,
             epochs=epochs, learning_rate=learning_rate,
             requested_mode=requested_mode,
             resolve_node=_resolve_input_node, serialize=to_json,
             on_epoch=on_epoch,
         )
+        if isinstance(result, dict):
+            result["build"] = build_info
+        return result
     if epochs < 1:
         return {"error": "epochs must be >= 1"}
 
@@ -2072,6 +2138,7 @@ def task_learn(params):
         "metric": METRICS["loss"],
         # #357: each trial's mean time over the epochs, aligned with `results`.
         "trial_seconds": mean_trial_seconds(learn_trial_seconds, num_trials, epochs),
+        "build": build_info,
     }
 
 
@@ -3552,6 +3619,10 @@ def _autodiff_observability(comp, pnl_inputs):
     ]
     num_trials = len(trial_results)
     output_names = _output_names(comp)
+    # #459: no per-trial hook under PyTorch; match the results to the labels.
+    from app.services.output_labels import attach_output_labels
+
+    attach_output_labels(comp, trial_results, None, list(comp.results)[::stride])
 
     results_only = {
         "results": trial_results,
@@ -4413,6 +4484,12 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             })
 
         if cim_nodes:
+            # In a fixed order: comp.projections lists these in the order the
+            # build made them, which varies between builds of EGO (#476).
+            cim_projections.sort(key=lambda p: (
+                p["sender"]["mechanism"] or "", p["sender"]["port"] or "",
+                p["receiver"]["mechanism"] or "", p["receiver"]["port"] or "", p["name"] or "",
+            ))
             cim_info = {
                 "nodes": cim_nodes,
                 "projections": cim_projections,
@@ -4859,8 +4936,10 @@ def _serialize_scheduler_config(comp):
     if cq:
         def _clean_name(name):
             return re.sub(r'-\d+$', '', name) if name else name
+        # Each step is a set: sorted, so two builds of a model describe it
+        # alike (#476; the order a set comes out in varies between builds).
         result["considerationQueue"] = [
-            [_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step]
+            sorted(_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step)
             for step in cq
         ]
 
@@ -5107,14 +5186,36 @@ def _add_labels_dicts(mech, result):
         result["labelsDicts"] = found
 
 
+def _introspect_kept(params):
+    """Introspection, answered from the kept answer when the model's content
+    and the request are unchanged: a switch back to a model is instant (#468)."""
+    return _built_model_cache().introspect(params, task_introspect)
+
+
+def _show_graph_kept(params):
+    """show_graph, whose build (the same as a run's) a first run can reuse
+    (#476)."""
+    return _built_model_cache().shared_build(params, task_show_graph)
+
+
+def _built_model_cache():
+    """The kept-build cache (#468), from the package or, when this file runs
+    as a script, from its sibling module."""
+    try:
+        from app.services import built_model_cache
+    except ModuleNotFoundError:
+        import built_model_cache  # script context: sibling module
+    return built_model_cache
+
+
 def _handle_one_task(payload_str: str) -> str:
     """Parse a JSON task, execute it, return the JSON result string."""
     TASKS = {
-        "introspect": task_introspect,
+        "introspect": _introspect_kept,
         "run": task_run,
         "learn": task_learn,
         "get_input_nodes": task_get_input_nodes,
-        "show_graph": task_show_graph,
+        "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
         "connection_options": task_connection_options,
@@ -5281,6 +5382,12 @@ def _learning_profile(comp, is_autodiff):
 
 def _run_oneshot():
     """One-shot mode (original behavior): read one task, execute, exit."""
+    import os
+
+    # Nothing outlives this process, so there is nothing to keep (#468): a
+    # job's Learn, and the cold fallback, build as they always have.
+    os.environ["PSYNEUVIEW_BUILT_MODEL_CACHE"] = "0"
+    os.environ["PSYNEUVIEW_INTROSPECT_CACHE"] = "0"
     payload = sys.stdin.read()
     result_str = _handle_one_task(payload)
     print(RESULT_MARKER)

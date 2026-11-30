@@ -36,6 +36,8 @@ import { edgeOrigin, nodeOrigin, originHint, originLabel, type LayoutOrigin } fr
 import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
 import { LabelsDictsSection } from "./LabelsDictsSection";
+import type { EditGroup, LabelKind } from "@/utils/labelEdits";
+import { logSeries } from "@/utils/logSeries";
 
 /**
  * Scroll the code editor to the line where a parameter is defined.
@@ -275,6 +277,41 @@ async function sendFunctionTypeUpdate(
 }
 
 type PortKind = "input" | "output";
+
+// #459, step 4: write a node's PsyNeuLink input or output labels into its
+// code. The whole new set for the kind is sent; the backend keeps the form
+// the user wrote and refuses an edit after which the model wouldn't build.
+async function sendLabelsUpdate(
+  filePath: string,
+  varName: string,
+  kind: LabelKind,
+  groups: EditGroup[],
+  portNames: string[],
+  signal?: AbortSignal,
+) {
+  // #1029: these endpoints edit the file on disk, so unsaved editor
+  // text must reach it first or the edit is computed from stale source.
+  await useModelStore.getState().flushBuffer();
+  const resp = await fetch("/api/model/update-labels", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      file_path: filePath,
+      var_name: varName,
+      kind,
+      groups,
+      port_names: portNames,
+      ...modelViewOptions(), // #431
+    }),
+    signal,
+  });
+  const text = await resp.text();
+  if (!text) throw new Error("Server returned empty response (may be reloading)");
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error("Server returned invalid JSON (may be reloading)"); }
+  if (!resp.ok) throw new Error(data.detail || "Labels update failed");
+  return data;
+}
 
 async function sendPortRename(
   filePath: string,
@@ -629,6 +666,26 @@ export function InspectorPanel() {
     [],
   );
 
+  // #459, step 4: one label edit, one Undo step.
+  const handleLabelsEdit = useCallback(
+    async (varName: string, kind: LabelKind, groups: EditGroup[], description: string, portNames: string[]) => {
+      if (!filePath) return "No model is open.";
+      recordAction(description);
+      try {
+        const data = await sendLabelsUpdate(filePath, varName, kind, groups, portNames);
+        if (data.source) setSource(data.source);
+        if (data.model) loadModelFromServer(data.model, data.layout);
+        if (data.note) addNotification("info", data.note, 8000);
+        return null;
+      } catch (e: any) {
+        const message = e.message || "Labels update failed";
+        addNotification("error", `${description} failed: ${message}`);
+        return message as string;
+      }
+    },
+    [filePath, setSource, loadModelFromServer, addNotification]
+  );
+
   const handlePortRemove = useCallback(
     (varName: string, portKind: PortKind, currentNames: string[], portName: string) =>
       runPortOp(
@@ -639,7 +696,7 @@ export function InspectorPanel() {
   );
 
   // #404: persist a port display-name override into the sidecar
-  // `<model>.labels.yaml`. Sidecar-only — never touches model.py. Empty
+  // `<model>.elements.yaml` (or an older `.labels.yaml`). Sidecar-only — never touches model.py. Empty
   // `newLabel` clears the override (removes the field, and the row from
   // the YAML if nothing else remains).
   const setModelLabels = useModelStore((s) => s.setModelLabels);
@@ -692,7 +749,7 @@ export function InspectorPanel() {
         }
         const data = await resp.json();
         setModelLabels(data.labels ?? null);
-        // #409: if the user is viewing labels.yaml in the code editor,
+        // #409: if the user is viewing the element-names file in the code editor,
         // scroll + flash the line that was just edited. The editor
         // refetches the file when modelLabels changes, so the intent
         // resolves AFTER the new content lands. ts forces useEffect
@@ -1659,8 +1716,29 @@ export function InspectorPanel() {
           }
         />
 
-        {/* #459: PsyNeuLink's input/output labels, read-only, per port */}
-        <LabelsDictsSection labelsDicts={data.labelsDicts} fontScale={fontScale} />
+        {/* #459: PsyNeuLink's input/output labels per port; editable (step 4)
+            unless the node is view-only. */}
+        <LabelsDictsSection
+          labelsDicts={data.labelsDicts}
+          fontScale={fontScale}
+          edit={
+            isViewOnly || !data.varName
+              ? null
+              : {
+                  node: data.varName,
+                  inputPorts: data.inputPorts || [],
+                  outputPorts: data.outputPorts || [],
+                  onEdit: (kind, groups, description) =>
+                    handleLabelsEdit(
+                      data.varName,
+                      kind,
+                      groups,
+                      description,
+                      (kind === "input" ? data.inputPorts || [] : data.outputPorts || []).map((p) => p.name),
+                    ),
+                }
+          }
+        />
 
         {/* Scheduling Conditions */}
         <SchedulingSection
@@ -1715,7 +1793,10 @@ function TrajectoryCard({
   // Find this node's log. Backend keys logs by varName but may emit a
   // PNL-internal "-N" suffix on some nodes; strip and match as a fallback.
   const log = findLog(results, varName, label);
-  if (!log || !log.values || log.values.length === 0) {
+  // #514: a trial with no value is left out, never drawn as 0 or read as
+  // null[0]; a log with no values at all is "not exercised".
+  const traj = logSeries(log?.values);
+  if (!log || !traj) {
     return (
       <div
         style={{
@@ -1738,16 +1819,7 @@ function TrajectoryCard({
 
   // Per-dim series — same shape logic as ResultsChart so multi-row values
   // ([[x,y]]) and flat ([x,y]) both work.
-  const firstTrial = log.values[0];
-  const flat: unknown = Array.isArray(firstTrial[0]) ? firstTrial[0] : firstTrial;
-  const numDims = Array.isArray(flat) ? flat.length : 1;
-  const series: number[][] = Array.from({ length: numDims }, (_, dim) =>
-    log.values.map((trialVal) => {
-      const row = Array.isArray(trialVal[0]) ? trialVal[0] : trialVal;
-      const v = Array.isArray(row) ? row[dim] : row;
-      return Number(v ?? 0);
-    }),
-  );
+  const series: number[][] = traj.series.map((vals) => vals.filter((v): v is number => v !== null));
 
   // Element labels via #361 Layer 3 resolver (same source as the value pill).
   const labels =
@@ -1771,7 +1843,7 @@ function TrajectoryCard({
       <div style={{ fontSize: sFn(10), color: "var(--pnv-text-muted)", marginBottom: 6, letterSpacing: 0.3 }}>
         TRAJECTORY
         <span style={{ color: "var(--pnv-text-faint)", fontWeight: 400 }}>
-          {"  ·  "}{log.values.length} trial{log.values.length === 1 ? "" : "s"}
+          {"  ·  "}{traj.withValues} trial{traj.withValues === 1 ? "" : "s"}
         </span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -2364,7 +2436,7 @@ function PortRow({
       </div>
     )}
     {/* #404: optional display-name input (called "label:" before #459). Sidecar-only — saves to
-        `<model>.labels.yaml`, never touches model.py. Empty clears the
+        `<model>.elements.yaml` (or an older `.labels.yaml`), never touches model.py. Empty clears the
         override. Hidden for parameter ports (no save-back wired). */}
     {onSetDisplayName && (
       <div style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 1, marginLeft: 8 }}>

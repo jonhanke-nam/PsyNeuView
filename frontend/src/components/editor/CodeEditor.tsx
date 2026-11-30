@@ -237,7 +237,7 @@ function findDeclEndLine(source: string, startLine: number): number {
 // #504 Phase B: human-readable role for each sidecar kind, so the bundle
 // picker says what each associated file is *for*, not just its filename.
 const SIDECAR_ROLE: Record<string, string> = {
-  labels: "Semantics",
+  labels: "Element names", // the element-names file (#459)
   layout: "Layout",
   settings: "Settings",
 };
@@ -999,7 +999,7 @@ export function CodeEditor() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <span ref={headerLeftRef} style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0 }}>
           {/* #407: bundle picker. When the model has sidecars next to its
-              .py (labels.yaml, pnlview.json), show a dropdown so the user
+              .py (elements.yaml, pnlview.json), show a dropdown so the user
               can switch the editor to those files. #504 Phase A: the source
               entry is labeled with the .py basename. #504 Phase B: source +
               sidecars are grouped as one bundle, sidecars tagged with their

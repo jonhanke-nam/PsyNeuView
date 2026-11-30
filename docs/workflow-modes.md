@@ -27,9 +27,9 @@ all:
 | | owns | writes |
 | --- | --- | --- |
 | **Your IDE** | the model's code | `model.py` |
-| **PsyNeuView** | how it looks | `model.pnlview.json`, `model.labels.yaml`, `model.psyneuview.json` |
+| **PsyNeuView** | how it looks | `model.pnlview.json`, `model.elements.yaml`, `model.psyneuview.json` |
 
-Delete any of PsyNeuView's files and you lose layout and labels — never the
+Delete any of PsyNeuView's files and you lose layout and element names — never the
 model. The `.py` is enough to rebuild all of it.
 
 ---
@@ -44,7 +44,7 @@ save it.
 2. **Edit** — through the inspector, the canvas, or the built-in code editor.
    All three change the same underlying source.
 3. **Run**, look at the results, adjust, run again.
-4. **Save.** Your `.py` is written, and the layout and label files land beside
+4. **Save.** Your `.py` is written, and the layout and element-names files land beside
    it.
 
 Everything is in one place, and nothing else is competing to write your files.

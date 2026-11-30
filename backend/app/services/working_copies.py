@@ -174,8 +174,8 @@ def _name_pattern(stems: set[str]) -> re.Pattern[str] | None:
         return None
     alts = "|".join(re.escape(s) for s in sorted(stems))
     return re.compile(
-        rf"^(?:{alts})(?:\.py|\.pnlview\.json|\.labels\.yaml|\.psyneuview\.json"
-        rf"|\.[^/]+\.(?:pnlview\.json|labels\.yaml))$"
+        rf"^(?:{alts})(?:\.py|\.pnlview\.json|\.elements\.yaml|\.labels\.yaml|\.psyneuview\.json"
+        rf"|\.[^/]+\.(?:pnlview\.json|elements\.yaml|labels\.yaml))$"
     )
 
 
@@ -383,8 +383,8 @@ RENAMED_REFERENCE_STEMS: dict[str, re.Pattern[str]] = {
 }
 
 _SIDECAR_TAIL = re.compile(
-    r"^(?P<stem>[A-Za-z0-9_]+?)(?P<tail>\.py|\.pnlview\.json|\.labels\.yaml|\.psyneuview\.json"
-    r"|\.[^/]+\.(?:pnlview\.json|labels\.yaml))$"
+    r"^(?P<stem>[A-Za-z0-9_]+?)(?P<tail>\.py|\.pnlview\.json|\.elements\.yaml|\.labels\.yaml|\.psyneuview\.json"
+    r"|\.[^/]+\.(?:pnlview\.json|elements\.yaml|labels\.yaml))$"
 )
 
 
@@ -457,8 +457,8 @@ SEPARATION_KEY = "working_copies_last_separation"
 
 #: A model file or sidecar; the name may have spaces (PsyNeuLink's examples do).
 _ANY_TAIL = re.compile(
-    r"^(?P<stem>[^/]+?)(?P<tail>\.py|\.pnlview\.json|\.labels\.yaml|\.psyneuview\.json"
-    r"|\.[^/]+\.(?:pnlview\.json|labels\.yaml))$"
+    r"^(?P<stem>[^/]+?)(?P<tail>\.py|\.pnlview\.json|\.elements\.yaml|\.labels\.yaml|\.psyneuview\.json"
+    r"|\.[^/]+\.(?:pnlview\.json|elements\.yaml|labels\.yaml))$"
 )
 
 

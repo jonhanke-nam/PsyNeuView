@@ -5,6 +5,8 @@
 
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
 import { readOutputNames } from "@/utils/outputNames";
+import { nodeTrialLabels, resultVectorLabels, resultsCsv } from "@/utils/resultLabels";
+import { OutputLabelTag } from "./OutputLabelTag";
 import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import {
@@ -145,12 +147,17 @@ function zeroTexts(node: InputNodeInfo | undefined): string[] {
 interface TrialResult {
   trial: number;
   output: number[][];
+  // #459: per output vector, the PsyNeuLink output labels its value matches
+  // (the first is PsyNeuLink's own reading). Absent when nothing has labels.
+  labels?: string[][];
 }
 
 interface RunResults {
   results: TrialResult[];
   // One name per output vector (output_CIM port), same across trials (#632).
   outputNames?: string[];
+  // #459: each labelled node's output labels, per trial and output port.
+  nodeOutputLabels?: Record<string, string[][][]>;
   logs: Record<string, { trials: number[]; values: number[][][] }>;
   numTrials: number;
   // #337: the version of the model this run ran (see runResultsStore).
@@ -1276,6 +1283,11 @@ export function RunPanel() {
                               {results.outputNames?.[i] ?? `output[${i}]`}:
                             </span>{" "}
                             {formatTensor(row, 4)}
+                            {/* #459: the value's PsyNeuLink output label. */}
+                            <OutputLabelTag
+                              labels={resultVectorLabels(r, i)}
+                              testId={`run-results-label-${r.trial + 1}-${i}`}
+                            />
                           </div>
                         ))}
                       </td>
@@ -1487,6 +1499,15 @@ function downloadRunRecord(record: RunRecord, format: "json" | "yaml" = "json") 
       "application/json",
     );
   }
+}
+
+// The run's results as CSV, with each value's PsyNeuLink output label (#459).
+function downloadResultsCsv(record: RunRecord) {
+  const base = record.modelPath.split("/").pop()?.replace(/\.py$/, "") || "model";
+  const ts = record.timestamp.replace(/[:.]/g, "-");
+  const results = record.results as RunResults | null;
+  if (!results?.results) return;
+  triggerDownload(`${base}.results.${ts}.csv`, resultsCsv(results), "text/csv");
 }
 
 // Parse an imported run file back into a record. Accepts both JSON and YAML
@@ -1742,6 +1763,22 @@ function RecentRunsList({
                     }}
                   >
                     YAML
+                  </button>
+                  <button
+                    onClick={() => downloadResultsCsv(r)}
+                    title="Export this run's results as CSV: one row per trial and output, with its label"
+                    style={{
+                      fontSize: "var(--pnv-fs-11)",
+                      padding: "3px 8px",
+                      border: "none",
+                      borderLeft: "1px solid var(--pnv-border-faint)",
+                      background: "var(--pnv-surface)",
+                      color: "var(--pnv-text-secondary)",
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    CSV
                   </button>
                 </div>
                 <Button
@@ -2522,8 +2559,10 @@ function TrialOutputs({
     for (const s of submitted || []) consider(s.name, s.trials[0], nodeMeta.get(s.name)?.inputPorts?.[0]?.shape);
     for (const [name, log] of logEntries) {
       const meta = nodeMeta.get(name);
-      if (expandMultiPort(log.values[0], meta?.outputPorts, name, modelLabels)) continue;
-      consider(name, log.values[0], meta?.outputPorts?.[0]?.shape);
+      // The first trial with a value: a trial can have none (#514).
+      const first = (log.values ?? []).find((v) => v !== null && v !== undefined);
+      if (expandMultiPort(first, meta?.outputPorts, name, modelLabels)) continue;
+      consider(name, first, meta?.outputPorts?.[0]?.shape);
     }
     return out;
   }, [submitted, logEntries, nodeMeta, modelLabels]);
@@ -2732,6 +2771,7 @@ function TrialOutputs({
                   const prevPorts = prevValue
                     ? expandMultiPort(prevValue, meta?.outputPorts, nodeName, modelLabels)
                     : null;
+                  const portLabels = nodeTrialLabels(results, nodeName, trialPos);
                   return (
                     <NodeBand key={`out-${nodeName}`} color={bandFor(nodeName)} role={bandRole(nodeName)} node={nodeName} step={stepOf(nodeName, meta?.label, meta?.varName)} style={{ marginBottom: 2 }}>
                       <div style={{ color: "var(--pnv-text-hint)", fontFamily: "var(--pnv-font-mono)" }}>
@@ -2745,6 +2785,8 @@ function TrialOutputs({
                           indent
                           text={formatLabeledValue(p.value, p.labels, { maxLen: 1000 })}
                           delta={showTrialDeltas ? formatDelta(prevPorts?.[pi]?.value, p.value, p.labels) : null}
+                          labels={portLabels?.[pi]}
+                          labelTestId={`run-trial-${trialPos + 1}-label-${nodeName.replace(/-\d+$/, "")}-${pi}`}
                         />
                       ))}
                       {detail}
@@ -2752,6 +2794,8 @@ function TrialOutputs({
                   );
                 }
                 const labels = resolveOutputLabels(modelLabels, nodeName, undefined, meta?.outputPorts);
+                // #459: one output port, one row: its PsyNeuLink output label.
+                const outLabels = nodeTrialLabels(results, nodeName, trialPos);
                 return (
                   <NodeBand key={`out-${nodeName}`} color={bandFor(nodeName)} role={bandRole(nodeName)} node={nodeName} step={stepOf(nodeName, meta?.label, meta?.varName)}>
                     <ValueRow
@@ -2759,6 +2803,8 @@ function TrialOutputs({
                       node={nodeName.replace(/-\d+$/, "")}
                       text={formatLabeledValue(value, labels, { maxLen: 1000 })}
                       delta={showTrialDeltas ? formatDelta(prevValue, value, labels) : null}
+                      labels={outLabels && outLabels.length === 1 ? outLabels[0] : null}
+                      labelTestId={`run-trial-${trialPos + 1}-label-${nodeName.replace(/-\d+$/, "")}`}
                       grid={
                         <TrialGrid
                           names={[nodeName, meta?.label, meta?.varName]}
@@ -3010,12 +3056,17 @@ function ValueRow({
   indent,
   delta,
   grid,
+  labels,
+  labelTestId,
 }: {
   kind: "in" | "out";
   node: string;
   text: string;
   indent?: boolean;
   delta?: string | null;
+  /** #459: the value's PsyNeuLink output labels, shown beside it. */
+  labels?: string[] | null;
+  labelTestId?: string;
   /** #1387: drawn in place of the text: a TrialGrid, which falls back to
       the text itself when the node is shown as a list. */
   grid?: ReactNode;
@@ -3033,6 +3084,7 @@ function ValueRow({
           {node}
         </span>
         {grid ?? <ValueText text={text} />}
+        <OutputLabelTag labels={labels} testId={labelTestId} />
       </div>
       {delta && (
         <div
