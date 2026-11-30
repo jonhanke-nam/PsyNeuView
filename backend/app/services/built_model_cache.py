@@ -27,7 +27,8 @@ it is rebuilt every time, as before.
 
 ``PSYNEUVIEW_BUILT_MODEL_CACHE`` sets how many built models are kept (0 turns
 the cache off; default 3); ``PSYNEUVIEW_INTROSPECT_CACHE`` the same for
-introspection answers (default 8).
+introspection answers (default 8). The first run after an open reuses the
+open's build (#476); ``PSYNEUVIEW_REUSE_OPEN_BUILD=0`` turns just that off.
 """
 
 from __future__ import annotations
@@ -257,9 +258,6 @@ class BuildRecord:
     # generator is held so its id can't be reused.
     rng_calls: dict[int, tuple] = field(default_factory=dict)
     warnings: list = field(default_factory=list)
-    # The state an introspection's build left, grouped as ``_same_state``
-    # compares it, kept only when the build drew random numbers (``loaded``).
-    witness: dict | None = None
 
     def replayable(self, deps: dict[str, str | None]) -> bool:
         if self.rng_unseeded:
@@ -273,9 +271,11 @@ class recording_build:
     record is ``.record``. Warnings are recorded and given again, so the
     caller still sees them."""
 
-    def __init__(self, witness: bool = False):
+    def __init__(self, share: bool = False):
         self.record = BuildRecord()
-        self.witness = witness
+        # Keep the module as soon as it is built, for a run to reuse
+        # (``loaded``): set for the open's and show_graph's builds.
+        self.share = share
         self._restore: list[Callable[[], None]] = []
 
     def __enter__(self):
@@ -294,7 +294,28 @@ class recording_build:
         self._warn_ctx.__exit__(*exc)
         _recording.files = None
         _recording.current = None
-        rec = self.record
+        self._settle(self.record)
+        for fn in reversed(self._restore):
+            fn()
+        self.record.warnings = list(self._caught)
+        for w in self.record.warnings:
+            replay_warning(w)
+        return False
+
+    def checkpoint(self) -> BuildRecord:
+        """The record as it stands now, mid-recording: what a build that
+        ended here would have recorded."""
+        rec = copy.copy(self.record)
+        rec.files = set(self.record.files)
+        rec.drifting_seeds = set(self.record.drifting_seeds)
+        rec.rng_calls = {k: (v[0], list(v[1])) for k, v in self.record.rng_calls.items()}
+        rec.rng_end = {}
+        rec.rng_unseeded = list(self.record.rng_unseeded)
+        self._settle(rec)
+        rec.warnings = list(self._caught)
+        return rec
+
+    def _settle(self, rec: BuildRecord) -> None:
         try:
             from psyneulink.core.globals import utilities
             if int(utilities._seed) != self._expected_seed:
@@ -311,12 +332,6 @@ class recording_build:
                     rec.python_random_moved = True
                 elif src.name not in rec.rng_unseeded:
                     rec.rng_unseeded.append(src.name)
-        for fn in reversed(self._restore):
-            fn()
-        rec.warnings = list(self._caught)
-        for w in rec.warnings:
-            replay_warning(w)
-        return False
 
     def _patch_seeds(self):
         self._expected_seed = 0
@@ -500,18 +515,81 @@ def _module_compositions(module) -> list:
     return [v for v in vars(module).values() if isinstance(v, pnl.Composition)]
 
 
-def loaded(module) -> None:
-    """Called by the worker as soon as a model's script has run (before
-    anything else touches it). A build being recorded that drew random
-    numbers keeps a copy of its state, so a later build of the same content
-    with other seeds can be compared with it at once (``_same_state``)."""
+def loaded(module, file_path: str) -> None:
+    """Called by the worker as soon as a model's script has run, before
+    anything else touches it. During an open's (or show_graph's) build, the
+    module is kept, just as a run's build would be, so the first run after
+    the open can reuse it (#476): ``_opened``."""
     rec = getattr(_recording, "current", None)
-    if rec is None or not rec.witness or not rec.record.rng_calls:
+    if rec is None or not rec.share or built_model_capacity() <= 0:
         return
     try:
-        rec.record.witness = _by_owner(_state_as_built(_module_compositions(module)))
-    except Exception:
-        rec.record.witness = None
+        _keep_opened(module, file_path, rec.checkpoint())
+    except Exception:  # noqa: BLE001 - an extra; never let it break an open
+        _opened.pop(os.path.realpath(file_path), None)
+
+
+# The build an open (or show_graph) just made, by file, for the next run.
+_opened: dict[str, "BuiltModel"] = {}
+
+
+def _opened_parts() -> dict:
+    return {"kind": "opened", "pnl": pnl_identity()}
+
+
+def _keep_opened(module, file_path: str, record: "BuildRecord") -> None:
+    path = os.path.realpath(file_path)
+    _opened.pop(path, None)
+    deps = dependencies(file_path, record)
+    if not record.replayable(deps):
+        return
+    entry = BuiltModel(key=("opened", path, None), digest=_digest(_opened_parts(), deps),
+                       module=module, record=record, deps=deps)
+    entry.snapshot()
+    # Not fresh: the open goes on to use the model, and the seed counter
+    # moves on before the run, so the run puts both back as for any reuse.
+    entry.fresh = False
+    if any(calls for _, calls in entry.draws.values()):
+        verdict = _verdict(_content_key(file_path, deps), record, _by_owner(entry.as_built))
+        if verdict is False:
+            return
+        entry.drift_safe = bool(verdict)
+    if os.environ.get("PSYNEUVIEW_REUSE_OPEN_BUILD", "1") == "0":
+        return  # the verdict above still counts; only the reuse is off
+    _opened[path] = entry
+    while len(_opened) > max(1, built_model_capacity()):
+        _opened.pop(next(iter(_opened)))
+
+
+def _adopt_opened(key: tuple) -> "BuiltModel | None":
+    """The open's build of this file, if still current, as a kept build for
+    ``key``. Taken once: from then on it is the run's."""
+    entry = _opened.pop(key[1], None)
+    if entry is None or not _still_current(entry.deps, _opened_parts(), entry.digest):
+        return None
+    entry.key = key
+    entry.digest = _digest(_built_parts(key), entry.deps)
+    if (key, entry.digest) in _drift_sensitive:
+        return None
+    built_models.put(key, entry)
+    return entry
+
+
+def _verdict(ck: str, record: "BuildRecord", groups: dict) -> bool | None:
+    """Whether this content's build-time random draws stay out of its state,
+    once two builds from different seeds have been seen; None until then.
+    Each build that drew offers its state as a witness."""
+    if not record.seed_reseeded:
+        seen = _witnesses.get(ck)
+        if seen is not None and seen[0] != record.seed_start:
+            same = _same_state(seen[1], groups)
+            if same is not None:
+                _verdicts[ck] = same
+        else:
+            _witnesses[ck] = (record.seed_start, groups)
+            while len(_witnesses) > max(1, built_model_capacity()) * 2:
+                _witnesses.pop(next(iter(_witnesses)))
+    return _verdicts.get(ck)
 
 
 def _parameters(component):
@@ -833,6 +911,8 @@ def clear() -> None:
     introspections.clear()
     _drift_sensitive.clear()
     _witnesses.clear()
+    _verdicts.clear()
+    _opened.clear()
 
 
 def _still_current(entry_deps: dict[str, str | None], digest_parts: dict, digest: str) -> bool:
@@ -919,23 +999,23 @@ def build(task: str, file_path: str, execution_mode, load: Callable[[], Any]) ->
     # Opening the model built it too, from another place on the seed counter:
     # if both drew random numbers while building, their states say at once
     # whether those numbers reach the state.
-    seen = _witnesses.get(_content_key(key[1], deps))
-    drew = any(calls for _, calls in entry.draws.values())
-    if drew and seen is not None and seen[0] != record.seed_start and not record.seed_reseeded:
-        same = _same_state(seen[1], _by_owner(entry.as_built))
-        if same is False:
+    if any(calls for _, calls in entry.draws.values()):
+        verdict = _verdict(_content_key(key[1], deps), record, _by_owner(entry.as_built))
+        if verdict is False:
             _drift_sensitive.add((key, entry.digest))
             _not_reusable("the random numbers it draws while building reach its state")
             return module, None, "not-reusable"
-        if same:
+        if verdict:
             entry.drift_safe = True
     built_models.put(key, entry)
     return module, entry, "miss"
 
 
-# The state an introspection's build left, for models that drew random
-# numbers while building: ``content key -> (seed counter start, groups)``.
+# The state a build left, for models that drew random numbers while
+# building: ``content key -> (seed counter start, groups)``; and what
+# comparing two of them showed (``_verdict``).
 _witnesses: dict[str, tuple] = {}
+_verdicts: dict[str, bool] = {}
 
 
 def _content_key(path: str, deps: dict) -> str:
@@ -943,7 +1023,7 @@ def _content_key(path: str, deps: dict) -> str:
 
 
 def acquire(task: str, file_path: str, execution_mode, load: Callable[[], Any],
-            resolve: Callable[[Any], Any]):
+            resolve: Callable[[Any], Any], fresh: bool = False):
     """The model and Composition to run, ready for a run of its own.
 
     ``load()`` builds the module; ``resolve(module)`` finds the Composition
@@ -952,24 +1032,34 @@ def acquire(task: str, file_path: str, execution_mode, load: Callable[[], Any],
     model is built, and kept if it can be.
 
     Returns ``(module, comp, info)``; ``info`` says how long getting the
-    model took and what the cache did: ``hit``, ``miss``, ``rebuilt`` (a
+    model took and what the cache did: ``hit``, ``opened`` (the build the
+    open made, #476), ``miss``, ``rebuilt`` (a
     kept build was compared with a fresh one, see ``_same_state``),
     ``not-reusable`` (with a ``reason``) or ``off``.
     """
     import time
 
     t0 = time.perf_counter()
+    if fresh:
+        # Asked for (#473): a build of its own, neither taken nor kept.
+        module = load()
+        return module, resolve(module), _info(t0, "fresh")
     earlier = None
+    reused = "hit"
     entry = lookup_built(task, file_path, execution_mode)
+    if entry is None and task == "run" and built_model_capacity() > 0:
+        # The first run after an open: the build the open made (#476).
+        entry = _adopt_opened(built_key(task, file_path, execution_mode))
+        reused = "opened"
     if entry is not None:
         comp = resolve(entry.module)
         if comp is None:
             built_models.stats.hits += 1
-            return entry.module, None, _info(t0, "hit")
+            return entry.module, None, _info(t0, reused)
         try:
             entry.begin_run(comp, task)
             built_models.stats.hits += 1
-            return entry.module, comp, _info(t0, "hit")
+            return entry.module, comp, _info(t0, reused)
         except NeedsDriftCheck:
             earlier = entry
         except NotReusable as e:
@@ -1119,6 +1209,8 @@ def introspect(params: dict, compute: Callable[[dict], dict]) -> dict:
     the same content. Developer mode runs the script's own code, so it is
     always computed."""
     file_path = params.get("file_path")
+    if params.pop("fresh", False):
+        return compute(params)  # asked for (#473): neither taken nor kept
     if introspection_capacity() <= 0 or not file_path or params.get("developer_mode"):
         return compute(params)
     parts = _introspect_parts(params)
@@ -1132,14 +1224,10 @@ def introspect(params: dict, compute: Callable[[dict], dict]) -> dict:
             return copy.copy(kept.result)
         introspections.drop_path(key[1])
     introspections.stats.misses += 1
-    with recording_build(witness=True) as rec:
+    with recording_build(share=True) as rec:
         result = compute(params)
     record = rec.record
     deps = dependencies(file_path, record)
-    if record.witness is not None and not record.seed_reseeded:
-        _witnesses[_content_key(file_path, deps)] = (record.seed_start, record.witness)
-        while len(_witnesses) > max(1, built_model_capacity()) * 2:
-            _witnesses.pop(next(iter(_witnesses)))
     if record.replayable(deps) and isinstance(result, dict):
         introspections.put(key, _Answer(_digest(parts, deps), deps, copy.copy(result), record.warnings))
     else:
@@ -1155,3 +1243,11 @@ def stats() -> dict:
         "introspections": {**introspections.stats.__dict__, "kept": len(introspections),
                            "capacity": introspection_capacity()},
     }
+
+
+def shared_build(params: dict, compute: Callable[[dict], dict]) -> dict:
+    """``compute(params)``, with its build kept for the next run (#476)."""
+    if params.pop("fresh", False) or built_model_capacity() <= 0 or not params.get("file_path"):
+        return compute(params)
+    with recording_build(share=True):
+        return compute(params)

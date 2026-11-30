@@ -36,6 +36,22 @@ reading). Fixed in the page: when a picked show_graph layout lands, the view
 is fitted to it. The answer also waits for a node drag in progress to end
 and keeps the nodes the user moved meanwhile, which the issue asked for.
 
+## A drag made before show_graph's layout settled missed its node (2026-11-30)
+
+**Caught by:** `e2e` → `show-graph-edge-courses.spec.ts`, both attempts, on
+[#485](https://github.com/jonhanke-nam/PsyNeuView/pull/485) and then on
+[#473](https://github.com/jonhanke-nam/PsyNeuView/pull/473) once #495 merged
+
+Choosing the Like show_graph layout asks show_graph about the model; its
+answer redraws the graph and moves the nodes to show_graph's places. The test
+dragged as soon as the edges had their show_graph courses, which the open's
+answers already give. On the CI runner the press landed where color_input had
+been before the redraw moved it, so the drag missed the node and all seven
+edges kept their courses (the trace shows no move recorded). Faster backend
+answers shifted when the redraw came. The test first waited for show_graph's
+answer and for the node to stand still; the real cause was the off-screen
+layout above (#501), and once that was fixed the wait was dropped again.
+
 ## Faster model loads lost a frame button's step from History (2026-11-30)
 
 **Caught by:** `e2e` → `composition-frame-undo.spec.ts`, "Enter, then Undo"

@@ -780,6 +780,9 @@ class LoadModelRequest(BaseModel):
     # the page will ask with ({show_controller, show_learning}) and,
     # optionally, the composition it has open ({composition}).
     show_graph: dict | None = None
+    # Build the model afresh: neither use nor keep a kept build or
+    # introspection answer (#473). For tests and diagnostics.
+    fresh: bool = False
 
 
 class LoadModelResponse(BaseModel):
@@ -1163,6 +1166,10 @@ def _keep_show_graph_answers(file_path: str, answers: list | None) -> None:
 def load_model(request: LoadModelRequest):
     """Load a .py model file: execute it, introspect the PsyNeuLink objects,
     return the model graph as JSON along with the source code."""
+    if request.fresh:
+        from app.services.sandbox import fresh_builds
+
+        fresh_builds.set(True)  # this call's own context only (#473)
     t0 = time.time()
     path = Path(request.file_path)
     if not path.exists():
@@ -1783,6 +1790,8 @@ class RunModelRequest(BaseModel):
     # #357: names this run, so GET /model/run/progress/{id} can report its
     # trials as they finish. Omitted: no progress is kept.
     progress_id: str | None = None
+    # Build the model afresh, as LoadModelRequest.fresh (#473).
+    fresh: bool = False
 
 
 class InputNodesRequest(BaseModel):
@@ -1816,6 +1825,10 @@ async def run_progress_endpoint(progress_id: str):
 @router.post("/model/run")
 async def run_model_endpoint(request: RunModelRequest):
     """Run a composition with provided inputs and return results."""
+    if request.fresh:
+        from app.services.sandbox import fresh_builds
+
+        fresh_builds.set(True)  # this request's own context only (#473)
     path = Path(request.file_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")

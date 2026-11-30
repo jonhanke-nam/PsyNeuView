@@ -368,7 +368,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
             restore_fn()
 
     try:
-        _built_model_cache().loaded(module)  # #468
+        _built_model_cache().loaded(module, file_path)  # #468, #476
     except Exception:
         pass
     return module
@@ -1731,7 +1731,8 @@ def task_run(params):
 
     # #468: reuse the model this worker built for an earlier run of the same
     # content, in a fresh copy of its just-built state.
-    module, comp, build_info = _built_for_execution("run", file_path, comp_name, requested_mode, _load)
+    module, comp, build_info = _built_for_execution(
+        "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
 
@@ -1922,7 +1923,7 @@ def task_run(params):
     }
 
 
-def _built_for_execution(task, file_path, comp_name, execution_mode, load):
+def _built_for_execution(task, file_path, comp_name, execution_mode, load, fresh=False):
     """The module and Composition to run or train, and how they were got.
 
     A kept build of the same content (#468) is reused when it can be put back
@@ -1938,6 +1939,7 @@ def _built_for_execution(task, file_path, comp_name, execution_mode, load):
     return _built_model_cache().acquire(
         task, file_path, execution_mode, load,
         lambda module: _resolve_composition(module, comp_name),
+        fresh=bool(fresh),
     )
 
 
@@ -1959,7 +1961,8 @@ def task_learn(params):
     def _load():
         return load_module(file_path, tolerate_exec_error=True)
 
-    module, comp, build_info = _built_for_execution("learn", file_path, comp_name, requested_mode, _load)
+    module, comp, build_info = _built_for_execution(
+        "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
     if not _is_autodiff(comp):
@@ -4448,6 +4451,12 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             })
 
         if cim_nodes:
+            # In a fixed order: comp.projections lists these in the order the
+            # build made them, which varies between builds of EGO (#476).
+            cim_projections.sort(key=lambda p: (
+                p["sender"]["mechanism"] or "", p["sender"]["port"] or "",
+                p["receiver"]["mechanism"] or "", p["receiver"]["port"] or "", p["name"] or "",
+            ))
             cim_info = {
                 "nodes": cim_nodes,
                 "projections": cim_projections,
@@ -4894,8 +4903,10 @@ def _serialize_scheduler_config(comp):
     if cq:
         def _clean_name(name):
             return re.sub(r'-\d+$', '', name) if name else name
+        # Each step is a set: sorted, so two builds of a model describe it
+        # alike (#476; the order a set comes out in varies between builds).
         result["considerationQueue"] = [
-            [_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step]
+            sorted(_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step)
             for step in cq
         ]
 
@@ -5148,6 +5159,12 @@ def _introspect_kept(params):
     return _built_model_cache().introspect(params, task_introspect)
 
 
+def _show_graph_kept(params):
+    """show_graph, whose build (the same as a run's) a first run can reuse
+    (#476)."""
+    return _built_model_cache().shared_build(params, task_show_graph)
+
+
 def _built_model_cache():
     """The kept-build cache (#468), from the package or, when this file runs
     as a script, from its sibling module."""
@@ -5165,7 +5182,7 @@ def _handle_one_task(payload_str: str) -> str:
         "run": task_run,
         "learn": task_learn,
         "get_input_nodes": task_get_input_nodes,
-        "show_graph": task_show_graph,
+        "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
         "connection_options": task_connection_options,
