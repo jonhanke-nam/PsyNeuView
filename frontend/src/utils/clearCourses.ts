@@ -24,8 +24,8 @@
  *
  * Either is kept only if it leaves the line clear of every node it doesn't
  * join, with no wiggles or hooks (#416; a bow also changes direction at most
- * once more than show_graph's course), and running along no line it didn't
- * already run along (lines on lines, as the nothing-hidden score counts them:
+ * once more than show_graph's course), and running along no other line for
+ * longer than before (lines on lines, as the nothing-hidden score counts them:
  * within 5 units for more than 30). Otherwise the line stays as it was.
  */
 import { resample, smoothness } from "./curveSmoothness";
@@ -35,8 +35,6 @@ import { boundaryDir } from "./nodeShape";
 import {
   Grid,
   MAX_NUDGE,
-  movePieces,
-  NO_MOVE,
   sample,
   type Cubic,
   type SolidBox,
@@ -243,6 +241,29 @@ export function subdivide(pieces: Cubic[], most = PIECE_MAX): Cubic[] {
   return out;
 }
 
+/**
+ * One hump on [lo, hi] of a line, 1 at `peak`: a quarter sine where it meets
+ * the line's own end (lo 0 or hi 1, as the #389 hump), and easing in with
+ * no corner (sine squared) where it starts or stops partway along.
+ */
+export function bump(u: number, peak: number, lo = 0, hi = 1): number {
+  if (u <= lo || u >= hi) return 0;
+  const q = Math.PI / 2;
+  if (u <= peak) {
+    const t = (u - lo) / (peak - lo);
+    return lo === 0 ? Math.sin(q * t) : Math.sin(q * t) ** 2;
+  }
+  const t = (hi - u) / (hi - peak);
+  return hi === 1 ? Math.sin(q * t) : Math.sin(q * t) ** 2;
+}
+
+/** Shorter humps to try, from the end nearer the closest point. */
+function shortSpans(at: number): [number, number][] {
+  const near = at < 0.5;
+  const d = near ? at : 1 - at;
+  return [2.5, 1.8].map((f) => (near ? [0, Math.min(0.95, d * f)] : [Math.max(0.05, 1 - d * f), 1]) as [number, number]);
+}
+
 const changesOf = (pts: Point[]) => smoothness(resample(pts, 2), { step: 2 });
 
 /**
@@ -267,34 +288,51 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
   const curPieces = courses.map((c) => c.pieces);
   const ownChanges: (number | undefined)[] = [];
   const ownOf = (j: number) => (ownChanges[j] ??= changesOf(sample(courses[j].original).pts).changes);
-  const closeLenOf = (j: number, ps: Point[]) => closeTo(ps, outlines, [courses[j].s, courses[j].t], gap).reduce((n, v) => n + v.ks.length, 0);
-  /** One hump on course j's pieces: `height` along `n`, peaking at `peak` (a share of the line). */
-  const bowOf = (j: number, n: Point, height: number, peak: number) => {
+  // What a line is moved to keep: the gap and a unit (MARGIN), or, where
+  // that can't be had without crowding other lines, the gap itself.
+  let want = gap;
+  const closeLenOf = (j: number, ps: Point[]) => closeTo(ps, outlines, [courses[j].s, courses[j].t], want).reduce((n, v) => n + v.ks.length, 0);
+  /** Course j's pieces moved `height` along `n`, times `shape` (0..1) at each share of the line. */
+  const bowOf = (j: number, n: Point, height: number, shape: (u: number) => number) => {
     const fine = subdivide(curPieces[j]);
-    const pieces = movePieces(fine, sample(fine).pieceU, { ...NO_MOVE, bow: height, normal: n, peak });
+    const { pieceU } = sample(fine);
+    const pieces = fine.map((c, q) => {
+      const [ua, ub] = pieceU[q];
+      return c.map((p, k) => {
+        const h = height * shape(ua + ((ub - ua) * k) / 3);
+        return { x: p.x + n.x * h, y: p.y + n.y * h };
+      }) as Cubic;
+    });
     return { pieces, pts: sample(pieces).pts };
   };
   const smoothEnough = (j: number, ps: Point[]) => {
     const sm = changesOf(ps);
     return !sm.wiggles && !sm.hooks && sm.changes <= ownOf(j) + 1;
   };
-  /** The other lines `pts` runs along: more than RUN of its samples within TOUCH of one. */
+  /** How much `pts` touches each other line: its samples within TOUCH of it, every other sample counted. */
   const count = new Int32Array(courses.length);
   const seen = new Int32Array(courses.length);
-  const runsAlong = (pts: Point[], self: number, g: Grid) => {
+  const touches = (pts: Point[], self: number, g: Grid) => {
     count.fill(0);
     seen.fill(-1);
-    const out = new Set<number>();
-    // Every other sample, so half the run.
     for (let k = 0; k < pts.length; k += 2) {
       g.near(pts[k], self, TOUCH, (e) => {
         if (seen[e] === k) return;
         seen[e] = k;
-        if (++count[e] > RUN / 2) out.add(e);
+        count[e]++;
       });
     }
+    const out = new Map<number, number>();
+    count.forEach((n, e) => { if (n) out.set(e, n); });
     return out;
   };
+  /**
+   * The lines a move puts this one on: a new run along one (over RUN
+   * samples), or a longer run along one it already ran on. A crossing that
+   * shifts by a sample doesn't count, so lines on lines never go up.
+   */
+  const worse = (was: Map<number, number>, now: Map<number, number>) =>
+    [...now].filter(([e, n]) => n > Math.max((was.get(e) ?? 0) + 1, RUN / 2)).map(([e]) => e);
   const record = (j: number, got: { pieces: Cubic[]; pts: Point[] }, how: "bowed" | "rerouted") => {
     moved.set(courses[j].id, { pieces: got.pieces, how });
     curPieces[j] = got.pieces;
@@ -302,20 +340,23 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
     grid = null;
   };
 
-  courses.forEach((c, i) => {
+  /** Clear course i if it needs it: false if it couldn't be. */
+  const clearOne = (c: ClearIn, i: number): boolean => {
     const ends: [string, string] = [c.s, c.t];
     const pts = current[i];
-    const close = closeTo(pts, outlines, ends, gap);
-    if (!close.length) return;
+    const close = closeTo(pts, outlines, ends, want);
+    if (!close.length) return true;
     const before = close.reduce((n, v) => n + v.ks.length, 0);
-    const alongBefore = runsAlong(pts, i, gridNow());
+    const alongBefore = touches(pts, i, gridNow());
     const u = moved.has(c.id) ? sample(curPieces[i]).u : sampled[i].u;
 
     // 1. One bow, away from the nearest node. Where that would put the line
     //    on another running beside it (two lines along one corridor past the
     //    node), that line is bowed the same way by the same height, so the
     //    two keep their lanes.
-    const tryBow = (): { got: { pieces: Cubic[]; pts: Point[] }; with: { j: number; pieces: Cubic[]; pts: Point[] }[] } | null => {
+    //    If that crowds the lines it passes, a shorter hump is tried, from
+    //    the nearer end to a little past the closest point, easing to nothing.
+    const tryBow = (lo = 0, hi = 1): { got: { pieces: Cubic[]; pts: Point[] }; with: { j: number; pieces: Cubic[]; pts: Point[] }[] } | null => {
       const worst = close.reduce((a, b) => (b.least < a.least ? b : a));
       const k0 = worst.at;
       const a = pts[Math.max(0, k0 - 3)], b = pts[Math.min(pts.length - 1, k0 + 3)];
@@ -330,24 +371,22 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
         for (const k of v.ks.filter((k, q) => q % 2 === 0 || k === v.at)) {
           const p = pts[k];
           if (n.x * (p.x - v.o.cx) + n.y * (p.y - v.o.cy) < 0) return null; // a node on the other side: a bow can't clear both
-          const d = exitAlong(p, n, v.o, gap, budget);
+          const d = exitAlong(p, n, v.o, want, budget);
           if (!Number.isFinite(d)) return null;
           need.push({ k, d });
         }
       }
       const top = need.reduce((x, y) => (y.d > x.d ? y : x));
       const peak = u[top.k];
-      if (peak < END_U || peak > 1 - END_U) return null;
-      const humpAt = (uu: number) =>
-        uu <= 0 || uu >= 1 ? 0 : uu <= peak ? Math.sin((Math.PI / 2) * (uu / peak)) : Math.sin((Math.PI / 2) * ((1 - uu) / (1 - peak)));
+      if (peak < END_U || peak > 1 - END_U || peak <= lo || peak >= hi) return null;
+      const humpAt = (uu: number) => bump(uu, peak, lo, hi);
       let height = 0.5;
       for (const { k, d } of need) height = Math.max(height, d / Math.max(1e-6, humpAt(u[k])) + 0.25);
       for (let tries = 0; tries < 3 && height <= budget + 1e-6; tries++, height *= 1.2) {
-        const got = bowOf(i, n, height, peak);
+        const got = bowOf(i, n, height, humpAt);
         if (closeLenOf(i, got.pts)) continue;
         if (!smoothEnough(i, got.pts)) return null;
-        const along = runsAlong(got.pts, i, gridNow());
-        const added = [...along].filter((j) => !alongBefore.has(j));
+        const added = worse(alongBefore, touches(got.pts, i, gridNow()));
         if (!added.length) return { got, with: [] };
         // The lines it now runs on: bow each the same way, at least as far as
         // this one moves wherever the two run together, so they keep apart.
@@ -362,8 +401,8 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
               const dd = Math.abs(pts[m].x - q.x) + Math.abs(pts[m].y - q.y);
               if (dd < best) { best = dd; at = m; }
             }
-            // Near its own ends a line joins its node's fan and can't be lifted.
-            if (best > BESIDE || uj[k] < 2 * END_U || uj[k] > 1 - 2 * END_U) return;
+            // At its very ends a line joins its node and can't be lifted.
+            if (best > BESIDE || uj[k] < END_U || uj[k] > 1 - END_U) return;
             const d = height * humpAt(u[at]);
             lift.push({ k, d });
             if (d > top.d) top = { k, d };
@@ -371,24 +410,25 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
           if (top.k < 0) return null;
           const pj = uj[top.k];
           if (pj < END_U || pj > 1 - END_U) return null;
-          const hj = (uu: number) =>
-            uu <= 0 || uu >= 1 ? 0 : uu <= pj ? Math.sin((Math.PI / 2) * (uu / pj)) : Math.sin((Math.PI / 2) * ((1 - uu) / (1 - pj)));
+          // A short hump lifts its neighbour by a short hump too, from the same side.
+          const [ljo, lji] = lo === 0 && hi === 1 ? [0, 1] : shortSpans(pj)[hi - lo > 0.3 ? 0 : 1];
+          const hj = (uu: number) => (pj <= ljo || pj >= lji ? 0 : bump(uu, pj, ljo, lji));
           let heightJ = 0;
           for (const { k, d } of lift) heightJ = Math.max(heightJ, d / Math.max(1e-6, hj(uj[k])));
           if (heightJ > budget + 1e-6) return null;
-          const gj = bowOf(j, n, heightJ, pj);
+          const gj = bowOf(j, n, heightJ, hj);
           if (closeLenOf(j, gj.pts) > closeLenOf(j, current[j]) || !smoothEnough(j, gj.pts)) return null;
           others.push({ j, ...gj });
         }
         if (!others.length) return null;
         // Together they may touch other lines no more than before.
         const group = [i, ...others.map((o) => o.j)];
-        const was = group.map((j) => runsAlong(current[j], j, gridNow()));
+        const was = group.map((j) => touches(current[j], j, gridNow()));
         const after = [...current];
         after[i] = got.pts;
         for (const o of others) after[o.j] = o.pts;
         const g2 = new Grid(after, GRID_CELL);
-        const fine = group.every((j, q) => [...runsAlong(after[j], j, g2)].every((e) => was[q].has(e)));
+        const fine = group.every((j, q) => !worse(was[q], touches(after[j], j, g2)).length);
         return fine ? { got, with: others } : null;
       }
       return null;
@@ -404,23 +444,26 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
       if (closeLenOf(i, rp) >= before) return null;
       const sm = changesOf(rp);
       if (sm.wiggles || sm.hooks) return null;
-      if ([...runsAlong(rp, i, gridNow())].some((e) => !alongBefore.has(e))) return null;
+      if (worse(alongBefore, touches(rp, i, gridNow())).length) return null;
       return { pieces, pts: rp };
     };
 
-    const bowed = tryBow();
+    const bowed = tryBow() ?? shortSpans(u[close.reduce((a, b) => (b.least < a.least ? b : a)).at]).reduce<ReturnType<typeof tryBow>>((got, [lo, hi]) => got ?? tryBow(lo, hi), null);
     if (bowed) {
       record(i, bowed.got, "bowed");
       for (const o of bowed.with) record(o.j, o, "bowed");
-      return;
+      return true;
     }
     const routed = tryRoute();
-    if (!routed) {
-      left.push(c.id);
-      return;
-    }
+    if (!routed) return false;
     record(i, routed, "rerouted");
-    if (closeLenOf(i, routed.pts)) left.push(c.id);
+    return !closeLenOf(i, routed.pts);
+  };
+  courses.forEach((c, i) => {
+    want = gap;
+    if (clearOne(c, i)) return;
+    want = setting;
+    if (!clearOne(c, i)) left.push(c.id);
   });
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
   return { moved, left, ms: t1 - t0 };
