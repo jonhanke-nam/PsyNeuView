@@ -17,7 +17,7 @@ Frontend workflow run.
 
 | Suite | Location | What it validates | How |
 | --- | --- | --- | --- |
-| **Backend pytest** | `backend/tests/` (~57 files, ~695 tests) | Backend behavior end-to-end: introspector, executor, MDF round-trips, file/sidecar handling, debugger snapshots, and **reference-model equivalence**; one source guard reaches into the frontend (`test_show_graph_palette.py`: the INPUT and OUTPUT role colours in `palette.css` are show_graph's, read from PsyNeuLink and resolved as Graphviz draws them, #190) | In-process Python assertions against PsyNeuLink |
+| **Backend pytest** | `backend/tests/` (~57 files, ~695 tests) | Backend behavior end-to-end: introspector, executor, MDF round-trips, file/sidecar handling, debugger snapshots, and **reference-model equivalence**; one source guard reaches into the frontend (`test_show_graph_palette.py`: the INPUT and OUTPUT role colours in `palette.css` are show_graph's, read from PsyNeuLink and resolved as Graphviz draws them, #190). The 3.13 job also runs `test_assistant_runner_guard.py` again with `PSYNEUVIEW_WORKER_ISOLATION=pool`, so both ways of giving a task a fresh process (the fork server and the worker pool, #187) are tested | In-process Python assertions against PsyNeuLink |
 | **Tutorials (e2e)** | `frontend/e2e/tutorials/*.tutorial.spec.ts` | The user-facing workflows in the [tutorials](tutorials/README.md) | Drives the real app in headless Chromium, asserts the workflow, and regenerates the doc screenshots |
 | **Broader e2e** | `frontend/e2e/*.spec.ts` | App smoke + feature surfaces, incl. the **reference-model runnability gate** (`reference-models-runnable.spec.ts`): loads + runs *every* bundled reference model and fails on a white screen / uncaught error | Same Playwright engine as tutorials |
 | **Performance** | `frontend/e2e/_measure-perf-baseline.spec.ts` (local), `frontend/e2e/perf-smoke.spec.ts` (@ci) | How long opening, switching, running, stepping, dragging, typing and folding take for each reference model; CI holds a few key timings to generous budgets | Same Playwright engine; see [performance.md](performance.md) |
@@ -254,6 +254,17 @@ in `~/.cache/ms-playwright` are cached under `playwright-<OS>-<Playwright
 version>`; a hit skips only the download, never the apt deps. The cache is saved
 right after the download rather than at job end, so a job that later fails or is
 cancelled still fills it.
+
+### The experimental AI assistant, off and on (#200, #458) {#assistant-states}
+
+The AI assistant ships as an experimental feature, off by default. So CI tests both states.
+
+- **Backend.**
+  - `backend pytest` (and 3.14) runs with `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0`, as users have it. `tests/conftest.py` skips the assistant's own test files then, and `tests/test_assistant_experimental.py` proves the assistant is absent.
+  - **`backend pytest (assistant on)`** runs the whole suite with it on. It then runs the runner guard under the worker pool, and the guard's and the sandbox's attacks with every run sandboxed.
+  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox. A run that makes macOS write a Python crash report fails.
+- **Browser.** The e2e shards run `@ci` with the assistant off. The specs that stub the assistant also stub the switch, so they run there too; those that need the real backend's assistant skip. A fourth matrix entry, **`e2e shard assistant on`**, runs `--grep @assistant` with it on.
+- **Locally**, set `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1` for pytest or Playwright to run the "on" state. Leave it unset or `0` for "off". The suite fixes it to `0` when unset, so your own Settings never decides it.
 
 ### The e2e shards {#e2e-shards}
 

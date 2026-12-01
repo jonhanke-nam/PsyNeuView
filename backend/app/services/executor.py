@@ -17,6 +17,8 @@ from app.services import model_folder
 from app.services.fresh_source import module_spec
 
 from app.services.sandbox import run_in_sandbox
+from app.services.assistant import review as assistant_review
+from app.services.assistant.review import require_runnable
 from app.services.show_graph_guard import suppress_show_graph
 
 
@@ -141,7 +143,8 @@ def run_model(
             "log_nodes": log_nodes,
             "stream_progress": on_progress is not None,
         }, on_progress=on_progress)
-    return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
+    with assistant_review.guard_imports():
+        return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
 
 
 def _resolve_composition(module, comp_name):
@@ -171,6 +174,8 @@ def _run_model_inprocess(
     execution_mode: str | None = None,
 ) -> dict:
     """In-process execution (used as fallback and in tests)."""
+    # Assistant-written content runs only once reviewed (#179).
+    require_runnable(file_path)
     import psyneulink as pnl
 
     try:
@@ -327,10 +332,11 @@ def learn_model(
             "learning_rate": learning_rate,
             "execution_mode": execution_mode,
         })
-    return _learn_model_inprocess(
-        file_path, composition_name, inputs, targets, epochs, learning_rate,
-        execution_mode,
-    )
+    with assistant_review.guard_imports():
+        return _learn_model_inprocess(
+            file_path, composition_name, inputs, targets, epochs, learning_rate,
+            execution_mode,
+        )
 
 
 # Capability id -> ExecutionMode member name, where they differ (#764).
@@ -470,6 +476,8 @@ def _learn_model_inprocess(
     execution_mode: str | None = None,
 ) -> dict:
     """In-process learning (used as fallback and in tests)."""
+    # Assistant-written content runs only once reviewed (#179).
+    require_runnable(file_path)
     import psyneulink as pnl
     from app.services.pathway_learning import METRICS
 
@@ -583,11 +591,14 @@ def get_input_nodes(file_path: str, composition_name: str, use_sandbox: bool = T
             "file_path": file_path,
             "composition_name": composition_name,
         })
-    return _get_input_nodes_inprocess(file_path, composition_name)
+    with assistant_review.guard_imports():
+        return _get_input_nodes_inprocess(file_path, composition_name)
 
 
 def _get_input_nodes_inprocess(file_path: str, composition_name: str) -> dict:
     """In-process version."""
+    # Assistant-written content runs only once reviewed (#179).
+    require_runnable(file_path)
     import psyneulink as pnl
 
     try:

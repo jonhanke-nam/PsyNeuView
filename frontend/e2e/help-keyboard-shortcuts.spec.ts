@@ -33,12 +33,14 @@ test.describe("Help ▸ Keyboard Shortcuts", { tag: "@ci" }, () => {
 
     const reference = page.getByTestId("shortcuts-reference");
     await expect(reference).toBeVisible();
-    for (const shortcut of SHORTCUTS) {
+    // The experimental AI assistant is off here (#200): its shortcut isn't listed.
+    const listed = SHORTCUTS.filter((s) => !s.needsAssistant);
+    for (const shortcut of listed) {
       const row = reference.getByTestId(`shortcuts-reference-row-${shortcut.id}`);
       await expect(row, shortcut.id).toContainText(shortcut.label);
       await expect(reference.getByTestId(`shortcuts-reference-keys-${shortcut.id}`), shortcut.id).not.toBeEmpty();
     }
-    await expect(reference.locator('[data-testid^="shortcuts-reference-row-"]')).toHaveCount(SHORTCUTS.length);
+    await expect(reference.locator('[data-testid^="shortcuts-reference-row-"]')).toHaveCount(listed.length);
     await expect(reference.getByTestId("shortcuts-reference-summary")).toHaveText("Every shortcut is on its default.");
     // Not inside the Mac app: no native menu keys.
     await expect(reference.getByTestId("shortcuts-reference-native")).toHaveCount(0);

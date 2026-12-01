@@ -16,6 +16,7 @@ import { runCommand } from "./commands";
 import { openShortcutsReference } from "./reference";
 import { togglePanelOrExplain } from "./lastPanel";
 import { OVERRIDES_CHANGED, loadOverrides } from "./storage";
+import { useExperimentalStore } from "@/stores/experimentalStore";
 import { resolveShortcuts, type ResolvedShortcut } from "./registry";
 import { useShortcuts } from "./useShortcuts";
 
@@ -65,6 +66,10 @@ function buildActions(): Record<string, () => boolean | void> {
     // The bottom panel is App's own state, so App registers this one.
     "inspector.focus": () => void runCommand("inspector.focus"),
 
+    // Stop the assistant's turn (#179). Declines when no turn is running, so
+    // the chord still reaches whatever else wants it.
+    "assistant.stop": () => runCommand("assistant.stop"),
+
     "gesture.cancel": () => {
       const store = useModelStore.getState();
       const pending =
@@ -95,7 +100,10 @@ export function useResolvedShortcuts(): ResolvedShortcut[] {
     return () => window.removeEventListener(OVERRIDES_CHANGED, refresh);
   }, []);
 
+  // The assistant's shortcut comes and goes with the experimental feature (#200).
+  const assistantOn = useExperimentalStore((s) => Boolean(s.assistant?.active));
   return useMemo(() => {
+    void assistantOn;
     const { resolved, errors } = resolveShortcuts(overrides);
     if (errors.length) {
       // Loud enough to find, quiet enough not to block startup: a bad override
@@ -103,7 +111,7 @@ export function useResolvedShortcuts(): ResolvedShortcut[] {
       console.warn("[shortcuts] ignoring unusable bindings:", errors);
     }
     return resolved;
-  }, [overrides]);
+  }, [overrides, assistantOn]);
 }
 
 /**

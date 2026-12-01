@@ -14,6 +14,7 @@
  * Closes the shared ways (#1289): the ×, Escape, a click outside, and Close.
  */
 
+import { useExperimentalStore } from "@/stores/experimentalStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Z_DIALOG } from "@/constants/zLayers";
@@ -66,7 +67,9 @@ function Reference({ onClose }: { onClose: () => void }) {
   const mac = isMac();
   const inMacApp = hasSettingsBridge();
   const deployment = inMacApp ? "macApp" : "browser";
-  const { resolved } = useMemo(() => resolveShortcuts(overrides), [overrides]);
+  // The assistant's shortcut is listed only while it is on (#200).
+  const assistantOn = useExperimentalStore((s) => Boolean(s.assistant?.active));
+  const { resolved } = useMemo(() => (void assistantOn, resolveShortcuts(overrides)), [overrides, assistantOn]);
   const rows = useMemo(() => referenceRows(resolved, overrides, mac), [resolved, overrides, mac]);
   const summary = changedSummary(rows);
   const shown = rows.filter((r) => rowMatches(r, query));
