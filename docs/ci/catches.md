@@ -21,6 +21,29 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## PsyNeuLink's case-clashing branches broke the macOS install (2026-12-01)
+
+**Caught by:** `backend-tests` → "macOS PyTorch runs (#458)", at "Install
+backend from the lock", on #532, #537, #547 and the 0.6.18-rc2 batch (#549).
+A CI-environment catch, not a product bug.
+
+PsyNeuLink has branches whose names differ only in case:
+`models/EGO/testing` and `models/ego/testing` (and `models/ego/*` beside
+`models/EGO/*`). When uv can't resolve a commit through GitHub's API, it
+fetches every branch. The macOS runner's git is now 2.56, and since git 2.52 a
+fetch on a case-insensitive disk with the default ("files") ref storage
+refuses such names and fails. Every attempt failed the same way, so it was not
+a flake. Older git (Apple's 2.50) fetched them silently and kept only one of
+each pair.
+
+**Fix:** the macOS job runs `git config --global init.defaultRefFormat
+reftable` before the install. uv makes its copy of the repo with a plain
+`git init`, which takes that default, and reftable stores both names (checked
+locally: uv's copy came out as reftable, and a full branch fetch into a
+reftable repo kept both `models/EGO/testing` and `models/ego/testing`).
+`test_ci_macos_git_reftable.py` fails if a macOS job installs PsyNeuLink from
+git without that step first.
+
 ## A line name covered two nodes stacked closer than a name is tall (2026-12-01)
 
 **Caught by:** `e2e` → `nothing-hidden.spec.ts` (the ratchet), run locally on
