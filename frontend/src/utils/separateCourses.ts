@@ -34,7 +34,7 @@ interface Point {
   x: number;
   y: number;
 }
-type Cubic = [Point, Point, Point, Point];
+export type Cubic = [Point, Point, Point, Point];
 
 /** The most any point of a course moves: the owner's "about 12 px". */
 export const MAX_NUDGE = 12;
@@ -94,7 +94,7 @@ function bez([p0, p1, p2, p3]: Cubic, t: number): Point {
 }
 
 /** Sample pieces about every 3 units, with each sample's share of the length. */
-function sample(pieces: Cubic[]): Sampled {
+export function sample(pieces: Cubic[]): Sampled {
   const pts: Point[] = [pieces[0][0]];
   const s: number[] = [0];
   const ends: number[] = [0];
@@ -122,14 +122,14 @@ function sample(pieces: Cubic[]): Sampled {
  * A course's move: its two ends' shifts blended along it, and one bow along
  * `normal`, peaking at `peak` (a share of the line).
  */
-interface Move {
+export interface Move {
   d0: Point;
   d1: Point;
   bow: number;
   normal: Point;
   peak: number;
 }
-const NO_MOVE: Move = { d0: { x: 0, y: 0 }, d1: { x: 0, y: 0 }, bow: 0, normal: { x: 0, y: 0 }, peak: 0.5 };
+export const NO_MOVE: Move = { d0: { x: 0, y: 0 }, d1: { x: 0, y: 0 }, bow: 0, normal: { x: 0, y: 0 }, peak: 0.5 };
 
 /**
  * One hump, 0 at both ends and 1 at `peak`, level at its top: a quarter sine
@@ -153,7 +153,7 @@ const shiftAt = (m: Move, u: number): Point => {
  * line. The shift is close to linear over a piece, so this moves the curve
  * as the shift says (Bézier pieces reproduce a linear move exactly).
  */
-function movePieces(pieces: Cubic[], pieceU: [number, number][], m: Move): Cubic[] {
+export function movePieces(pieces: Cubic[], pieceU: [number, number][], m: Move): Cubic[] {
   return pieces.map((c, i) => {
     const [ua, ub] = pieceU[i];
     return c.map((p, k) => {
@@ -178,7 +178,7 @@ function onOutline(b: SolidBox, p: Point): Point {
 }
 
 /** Samples of every line in a grid, for finding what runs near what. */
-class Grid {
+export class Grid {
   private cells = new Map<number, number[]>();
   constructor(private lines: Point[][], private cell: number) {
     lines.forEach((pts, e) => {

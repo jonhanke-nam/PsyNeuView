@@ -38,6 +38,11 @@ export interface ShowGraphCurve {
    * ran on top of (#389; utils/separateCourses.ts).
    */
   separated?: boolean;
+  /**
+   * Moved off a node it came within the gap of (#525; utils/clearCourses.ts):
+   * bowed away in one smooth bend, or rerouted around it.
+   */
+  cleared?: "bowed" | "rerouted";
 }
 
 interface ShowGraphCurvesState {
