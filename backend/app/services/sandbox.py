@@ -247,7 +247,8 @@ class WarmWorker:
         state the server reads itself, never from anything in a worker."""
         # Under the operating-system sandbox too (#311): each task applies
         # its own policy, which a process can do only once.
-        if assistant_review.worker_must_be_fresh() or os_sandbox.active():
+        model = params.get("file_path")
+        if assistant_review.worker_must_be_fresh(model) or os_sandbox.active(model):
             return _isolated_worker().send_task(task, params, timeout, on_progress=on_progress)
         with self._lock:
             if not self.is_alive():
@@ -741,10 +742,17 @@ class WorkerPool:
         with self._cond:
             wanted = self.size - len(self._ready) - self._starting
             self._starting += max(0, wanted)
+        # A spare is started for the kind of task now being run (#200): the
+        # sandbox decision follows the model, so the thread is told which.
+        model = os_sandbox.current_model()
         for _ in range(max(0, wanted)):
-            threading.Thread(target=self._start_one, daemon=True, name="worker-pool").start()
+            threading.Thread(target=self._start_one, args=(model,), daemon=True, name="worker-pool").start()
 
-    def _start_one(self) -> None:
+    def _start_one(self, model: str | None = None) -> None:
+        with os_sandbox.for_model(model):
+            self._start_one_for_model()
+
+    def _start_one_for_model(self) -> None:
         # Linux: a pool worker's policy is set when it starts, and doesn't open
         # any model's folder, so a ready worker fits every task (a worker per
         # model folder made the next task wait on a start, #311).
@@ -1089,7 +1097,14 @@ def run_in_sandbox(
 
     Falls back to cold-start subprocess if the warm worker fails (which
     reports no progress: it only reads the output once the task is done).
+    Whether it takes the safe path (a fresh worker under the OS sandbox) is
+    decided for this task's model (#200).
     """
+    with os_sandbox.for_model(params.get("file_path")):
+        return _run_in_sandbox(task, params, timeout, on_progress)
+
+
+def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -> dict:
     # Every task that executes a model file names it here. Assistant-written
     # content runs only once reviewed (#179); a user's own file costs one lookup.
     require_runnable(params.get("file_path"))

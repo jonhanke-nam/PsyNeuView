@@ -221,13 +221,14 @@ def convert_to_standard_format(
     # model converted here is held to the same boundary as one loaded.
     from app.services import os_sandbox
 
-    refused = os_sandbox.refusal()
-    if refused and not os.environ.get(_IN_SANDBOX_ENV):
-        raise os_sandbox.SandboxRefused(refused)
-    if os_sandbox.active() and not os.environ.get(_IN_SANDBOX_ENV):
-        new_source = _standard_source_in_sandbox(file_path)
-    else:
-        new_source = standard_source(file_path)
+    with os_sandbox.for_model(file_path):  # the decision follows this model (#200)
+        refused = os_sandbox.refusal()
+        if refused and not os.environ.get(_IN_SANDBOX_ENV):
+            raise os_sandbox.SandboxRefused(refused)
+        if os_sandbox.active() and not os.environ.get(_IN_SANDBOX_ENV):
+            new_source = _standard_source_in_sandbox(file_path)
+        else:
+            new_source = standard_source(file_path)
     write_model_source(path, new_source)
     return new_source
 

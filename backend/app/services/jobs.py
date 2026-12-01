@@ -178,6 +178,11 @@ class JobManager:
             del self._jobs[j.id]
 
     def _run(self, job: Job, task: str, task_params: dict):
+        # The sandbox decision follows the job's model (#200).
+        with os_sandbox.for_model(task_params.get("file_path")):
+            return self._run_for_model(job, task, task_params)
+
+    def _run_for_model(self, job: Job, task: str, task_params: dict):
         if job._cancel_requested:
             job.finish("canceled")
             return

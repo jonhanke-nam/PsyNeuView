@@ -433,22 +433,51 @@ def exempt_roots() -> list[str]:
     return roots
 
 
-def worker_must_be_fresh() -> bool:
-    """Whether each task must run in a process no earlier model touched
-    (#187): while anything the assistant wrote is tracked, approved or not,
-    or the state can't be read. Such tasks go to the fork server, whose
-    children start in milliseconds from a parent that has run no model
-    code, so this costs nothing over the warm worker (it is faster: a fresh
-    child has no cached modules to purge). Decided here, from the state the
-    server reads itself."""
-    # Only while the experimental assistant is on (#200): off, runs are as
-    # they were before it, in the warm worker with its built-model cache. A
-    # file it wrote that nobody approved is still refused wherever it would
-    # run (the guards stay on); one that was approved is the user's own.
+def unreviewed_paths() -> list[str]:
+    """The files the assistant wrote whose content now isn't the content the
+    user approved: on the safe path from the moment the assistant writes
+    them until they are reviewed (#200). Tracked files are few and small,
+    and each is hashed as it is now, never from a cache."""
+    files = _load()["files"]
+    out = []
+    for key, entry in (files or {}).items():
+        approved = entry.get("approved")
+        if approved is None:
+            out.append(key)
+            continue
+        try:
+            text = Path(key).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            out.append(key)
+            continue
+        if content_hash(text) != approved:
+            out.append(key)
+    return out
+
+
+def worker_must_be_fresh(model_path: str | None = None) -> bool:
+    """Whether a task must run on the safe path: a process no earlier model
+    touched (#187), under the OS sandbox when it can be applied (#311).
+
+    Only while the experimental assistant is on (#200), and since #518 only
+    for a run that may reach a file the assistant wrote that nobody has
+    reviewed (``reach.py``), or when the review record can't be read. Every
+    other run stays in the warm worker with its built-model cache; a file
+    once reviewed is the user's own. Decided here, from the state the server
+    reads itself, never from anything in a worker."""
     from app.services import experimental
     if not experimental.live():
         return False
-    return bool(_load()["files"]) or _broken
+    _load()  # sets _broken when the record can't be read
+    if _broken:
+        return True
+    if not model_path:
+        return False
+    unreviewed = unreviewed_paths()
+    if not unreviewed:
+        return False
+    from app.services.assistant import reach
+    return reach.reaches(str(model_path), unreviewed)
 
 
 def worker_payload_extras() -> dict:

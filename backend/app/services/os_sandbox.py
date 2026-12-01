@@ -135,24 +135,58 @@ def _assistant_settings() -> dict:
         return {}
 
 
-def wanted() -> tuple[bool, str]:
-    """Whether the next task should be sandboxed, and why, in plain words.
+_task = threading.local()
 
-    Always while anything the assistant wrote is tracked (or the review
-    record can't be read); with the assistant on and "every model run" set
-    (the default), for every run, since opening any shared model runs its
-    code. ``PSYNEUVIEW_OS_SANDBOX=on|off`` overrides both."""
+
+class for_model:
+    """While a task for ``model_path`` is being started, ``wanted()`` and
+    ``active()`` answer for that model (#200): the server's run, Learn and
+    conversion paths set it, so the worker machinery below them need not
+    pass the path through every call."""
+
+    def __init__(self, model_path: str | None):
+        self.path = model_path
+
+    def __enter__(self):
+        self.prev = getattr(_task, "path", None)
+        _task.path = self.path
+        return self
+
+    def __exit__(self, *exc):
+        _task.path = self.prev
+        return False
+
+
+def current_model() -> str | None:
+    return getattr(_task, "path", None)
+
+
+def wanted(model_path: str | None = None) -> tuple[bool, str]:
+    """Whether a task for ``model_path`` (default: the task being started)
+    should be sandboxed, and why, in plain words.
+
+    With the experimental assistant on (#200), by default only a run that may
+    reach a file the assistant wrote that nobody has reviewed (or any run,
+    while the review record can't be read); "every model run" in the
+    sandbox settings is the stricter option. ``PSYNEUVIEW_OS_SANDBOX=on|off``
+    overrides both."""
     if _FORCED == "off":
         return False, "turned off by PSYNEUVIEW_OS_SANDBOX=off"
     if _FORCED == "on":
         return True, "turned on by PSYNEUVIEW_OS_SANDBOX=on"
+    from app.services import experimental
+    if not experimental.live():
+        return False, "the experimental AI assistant is off"
     from app.services.assistant import review
-    if review.worker_must_be_fresh():
-        return True, "files the assistant wrote are tracked"
+    if review.state_broken():
+        return True, "the assistant's review record can't be read"
     s = _assistant_settings()
-    if s.get("enabled") and (s.get("sandbox") or {}).get("all_runs", True):
-        return True, "the assistant is on and every model run is sandboxed"
-    return False, "the assistant is off and nothing it wrote is tracked"
+    if s.get("enabled") and (s.get("sandbox") or {}).get("all_runs", False):
+        return True, "every model run is sandboxed (the stricter option)"
+    path = model_path if model_path is not None else current_model()
+    if path and review.worker_must_be_fresh(path):
+        return True, "this model is, or reaches, a file the assistant wrote that hasn't been reviewed"
+    return False, "only runs that reach a file the assistant wrote, until it is reviewed, are sandboxed"
 
 
 class SandboxRefused(RuntimeError):
@@ -332,9 +366,10 @@ def _sweep_now() -> None:
         logger.exception("Couldn't check for execute bits a task set")
 
 
-def active() -> bool:
-    """Wanted and possible: the next task runs sandboxed."""
-    want, _ = wanted()
+def active(model_path: str | None = None) -> bool:
+    """Wanted and possible: the task (``model_path``, default the one being
+    started) runs sandboxed."""
+    want, _ = wanted(model_path)
     return want and available()
 
 
@@ -760,7 +795,7 @@ def status() -> dict:
         "not_enforced": cap.get("not_enforced", []),
         "reason": cap.get("reason"),
         "forced": _FORCED if _FORCED in ("on", "off") else None,
-        "all_runs": bool(s.get("all_runs", True)),
+        "all_runs": bool(s.get("all_runs", False)),
         "require": bool(s.get("require", True)),
     }
 

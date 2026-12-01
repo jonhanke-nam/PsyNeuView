@@ -57,11 +57,12 @@ DEFAULTS: dict[str, Any] = {
     # summed over the session; the turn ends with ``done: limit`` when reached.
     "limits": {"tool_calls": 25, "minutes": 10, "max_tokens": 100_000},
     "keep_log": True,
-    # The operating-system sandbox for model runs (#311). all_runs: every
-    # model run while the assistant is on, not only while something it wrote
-    # is tracked (opening any shared model runs its code). require: the
+    # The operating-system sandbox for model runs (#311). By default only a
+    # run that may reach a file the assistant wrote, until it is reviewed
+    # (#200, #518); all_runs, the stricter option: every model run while the
+    # assistant is on (opening any shared model runs its code). require: the
     # assistant doesn't turn on where no sandbox can be applied.
-    "sandbox": {"all_runs": True, "require": True},
+    "sandbox": {"all_runs": False, "require": True},
     # A short name of the user's own per model id (#370), shown in Settings
     # and the Assistant tab; the real id is what is sent.
     "model_aliases": {},
