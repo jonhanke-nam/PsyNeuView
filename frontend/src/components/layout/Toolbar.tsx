@@ -6,6 +6,7 @@ import { DisclosureArrow } from "@/components/common/Disclosure";
 import { Z_MENU, DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { ModelTitle } from "./ModelTitle";
+import { BadgeFoldContext, fold, useBadgesFolded } from "./badgeFold";
 import { useModelIdentityStore } from "@/stores/modelIdentityStore";
 import { errorDetail } from "@/utils/errorDetail";
 import { Button } from "@/components/common/Button";
@@ -2957,25 +2958,37 @@ function FilePathChip({
   const [available, setAvailable] = useState(0);
 
   const badgesRef = useRef<HTMLSpanElement | null>(null);
-  // The room the title has: the chip's width less the unsaved dot, the BUNDLE
-  // tag and the badges after the title at their full width — but never less
-  // than MIN_TITLE_WIDTH. Below that the badges give way (they are cut off at
-  // the right) rather than the label (#422).
+  // The model's name wins the space (#522). The width the title needs in
+  // full comes from ModelTitle. While the badges after it at their full width
+  // leave it less than that, they fold to dots (badgeFold.ts); the title then
+  // has the chip's width less the unsaved dot, the BUNDLE tag and the dots.
+  // Only below MIN_TITLE_WIDTH do the dots give way (cut off at the right)
+  // rather than the label (#422).
+  const [needs, setNeeds] = useState(0);
+  const [folded, setFolded] = useState(false);
+  // The badges' width unfolded, as last seen: folded, they can't be measured.
+  const unfoldedWidth = useRef(0);
   useLayoutEffect(() => {
     const chip = chipRef.current;
     if (!chip) return;
     const update = () => {
       let others = 0;
       let count = 0;
+      let badges = 0;
       for (const child of Array.from(chip.children)) {
         count += 1;
         if (child === titleRef.current) continue;
-        others += child === badgesRef.current
-          ? (child as HTMLElement).scrollWidth
-          : (child as HTMLElement).getBoundingClientRect().width;
+        if (child === badgesRef.current) badges = (child as HTMLElement).scrollWidth;
+        else others += (child as HTMLElement).getBoundingClientRect().width;
       }
       const gaps = 6 * Math.max(0, count - 1);
-      setAvailable(Math.max(MIN_TITLE_WIDTH, Math.floor(chip.clientWidth - others - gaps)));
+      const room = chip.clientWidth - others - gaps;
+      if (!folded) unfoldedWidth.current = badges;
+      const fold = needs > 0 && room - unfoldedWidth.current < needs;
+      if (fold !== folded) setFolded(fold);
+      // Until the fold is drawn, the room the dots will leave is a guess:
+      // the title is fitted again once they are.
+      setAvailable(Math.max(MIN_TITLE_WIDTH, Math.floor(room - (fold === folded ? badges : 0))));
     };
     update();
     const ro = new ResizeObserver(update);
@@ -3039,19 +3052,23 @@ function FilePathChip({
         </span>
       )}
       <span ref={titleRef} style={{ display: "flex", flex: "0 0 auto" }}>
-        <ModelTitle filePath={filePath} bundleOrigin={bundleOrigin} available={available} />
+        <ModelTitle filePath={filePath} bundleOrigin={bundleOrigin} available={available} onNeeds={setNeeds} />
       </span>
       {/* Cut off at the right when the window is too narrow for them and the
           title's least width; clipped across only, so a badge's pop-up
           below still shows. */}
       <span
         ref={badgesRef}
+        data-testid="model-badges"
+        data-folded={folded ? "true" : undefined}
         style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: "0 1 auto", overflowX: "clip", overflowY: "visible" }}
       >
-        <FormatBadge />
-        <EditModeBadge />
-        <PnlSourceBadge />
-        <AutosaveStatus />
+        <BadgeFoldContext.Provider value={folded}>
+          <FormatBadge />
+          <EditModeBadge />
+          <PnlSourceBadge />
+          <AutosaveStatus />
+        </BadgeFoldContext.Provider>
       </span>
     </span>
   );
@@ -3087,6 +3104,7 @@ function EditModeBadge() {
   const recheck = useEditLockStore((s) => s.recheck);
   const setMode = useEditLockStore((s) => s.setMode);
   const addNotification = useNotificationStore((s) => s.addNotification);
+  const folded = useBadgesFolded();
 
   useEffect(() => {
     void refresh(filePath);
@@ -3116,16 +3134,18 @@ function EditModeBadge() {
       <span
         data-testid="edit-mode-badge"
         data-rule={rule}
-        title={
+        role={folded ? "img" : undefined}
+        {...fold(
+          folded,
+          "protected permanently",
+          style,
+          "var(--pnv-warning-tag-border)",
           "This model's file says \"# PsyNeuView: protected permanently\" near the top, so PsyNeuView " +
-          "won't change it: the graph, the inspector and the code editor are read only, and there is no " +
-          "unlock here. Moving nodes is still fine. To work on it, use Save a copy as… (the copy starts " +
-          "unprotected). To make this file editable, remove that line in another editor or with git."
-        }
-        style={style}
-      >
-        protected permanently
-      </span>
+            "won't change it: the graph, the inspector and the code editor are read only, and there is no " +
+            "unlock here. Moving nodes is still fine. To work on it, use Save a copy as… (the copy starts " +
+            "unprotected). To make this file editable, remove that line in another editor or with git.",
+        )}
+      />
     );
   }
 
@@ -3138,7 +3158,11 @@ function EditModeBadge() {
       data-testid="edit-mode-badge"
       data-rule={rule ?? "lock"}
       onClick={unlock}
-      title={
+      {...fold(
+        folded,
+        rule === "protected" ? "view only · protected" : "view only",
+        { ...style, cursor: "pointer" },
+        "var(--pnv-warning-tag-border)",
         rule === "protected"
           ? "This model's file says \"# PsyNeuView: protected\" near the top, so it opens read only: the " +
             "graph, the inspector and the code editor can't change it. Moving nodes is still fine. Click to " +
@@ -3148,12 +3172,9 @@ function EditModeBadge() {
               ? "This model is locked (view only) inside your PsyNeuLink checkout: the graph, the inspector " +
                 "and the code editor can't change it, while the checkout's other files stay editable. "
               : "This model is locked: the graph, the inspector and the code editor can't change it. ") +
-            "Moving nodes is still fine. Click to unlock it (also Layout ▸ Unlock this model)."
-      }
-      style={{ ...style, cursor: "pointer" }}
-    >
-      {rule === "protected" ? "view only · protected" : "view only"}
-    </button>
+            "Moving nodes is still fine. Click to unlock it (also Layout ▸ Unlock this model).",
+      )}
+    />
   );
 }
 
@@ -3323,6 +3344,7 @@ function PnlSourceBadge() {
   const refresh = usePnlSourceStore((s) => s.refresh);
   const setProtected = usePnlSourceStore((s) => s.setProtected);
   const addNotification = useNotificationStore((s) => s.addNotification);
+  const folded = useBadgesFolded();
 
   useEffect(() => {
     void refresh(filePath);
@@ -3355,19 +3377,20 @@ function PnlSourceBadge() {
     <button
       data-testid="pnl-source-badge"
       onClick={toggle}
-      title={
+      {...fold(
+        folded,
+        editable ? "your PsyNeuLink checkout · editing" : "your PsyNeuLink checkout · protected",
+        { ...style(editable), cursor: "pointer" },
+        editable ? "var(--pnv-primary-tint-border)" : "var(--pnv-warning-tag-border)",
         editable
           ? locked
             ? `${status.message} ${modelRuleNote(rule, false)} Click here to protect the whole checkout from edits.`
             : `${status.message} Click to protect this checkout from edits.`
           : locked
             ? `${status.message} Click to allow edits. ${modelRuleNote(rule, true)}`
-            : `${status.message} Click to allow edits.`
-      }
-      style={{ ...style(editable), cursor: "pointer" }}
-    >
-      {editable ? "your PsyNeuLink checkout · editing" : "your PsyNeuLink checkout · protected"}
-    </button>
+            : `${status.message} Click to allow edits.`,
+      )}
+    />
   );
 }
 
@@ -3381,6 +3404,7 @@ function PnlSourceBadge() {
  */
 function ManagedSourceBadge({ from, title, style }: { from: string; title?: string; style: React.CSSProperties }) {
   const [open, setOpen] = useState(false);
+  const folded = useBadgesFolded();
   const ref = useRef<HTMLSpanElement | null>(null);
   // Where the note goes: under the tag, kept inside the window. Fixed rather
   // than absolute, because the badges beside the model title are cut off at
@@ -3418,11 +3442,14 @@ function ManagedSourceBadge({ from, title, style }: { from: string; title?: stri
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={toggle}
-        title={`${title ? `${title} ` : ""}Click to see why, and how to work on a copy.`}
-        style={{ ...style, cursor: "pointer" }}
-      >
-        PsyNeuLink from {from} · read only
-      </button>
+        {...fold(
+          folded,
+          `PsyNeuLink from ${from} · read only`,
+          { ...style, cursor: "pointer" },
+          "var(--pnv-warning-tag-border)",
+          `${title ? `${title} ` : ""}Click to see why, and how to work on a copy.`,
+        )}
+      />
       {open && (
         <div
           role="dialog"
@@ -3471,6 +3498,7 @@ function ManagedSourceBadge({ from, title, style }: { from: string; title?: stri
 function FormatBadge() {
   const source = useModelStore((s) => s.source);
   const starConverted = useModelStore((s) => s.starImportConverted);
+  const folded = useBadgesFolded();
 
   if (!source) return null;
 
@@ -3479,31 +3507,36 @@ function FormatBadge() {
   // Free-form is a caution (some editing features may be limited): warning.
   const color = starConverted ? "var(--pnv-primary-deep)" : isStandard ? "var(--pnv-success)" : "var(--pnv-warning)";
 
+  const edge = `color-mix(in srgb, ${color} 27%, transparent)`;
   return (
     <span
-      style={{
-        fontSize: "var(--pnv-fs-9)",
-        fontWeight: 600,
-        color,
-        // The 7% wash and 27% edge the hex alphas 11 and 44 used to give.
-        background: `color-mix(in srgb, ${color} 7%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`,
-        padding: "0px 5px",
-        borderRadius: 3,
-        textTransform: "uppercase",
-        letterSpacing: "0.03em",
-        flexShrink: 0,
-      }}
-      title={
+      data-testid="format-badge"
+      role={folded ? "img" : undefined}
+      {...fold(
+        folded,
+        label,
+        {
+          fontSize: "var(--pnv-fs-9)",
+          fontWeight: 600,
+          color,
+          // The 7% wash and 27% edge the hex alphas 11 and 44 used to give.
+          background: `color-mix(in srgb, ${color} 7%, transparent)`,
+          border: `1px solid ${edge}`,
+          padding: "0px 5px",
+          borderRadius: 3,
+          textTransform: "uppercase",
+          letterSpacing: "0.03em",
+          flexShrink: 0,
+        },
+        // Folded, the dot takes the badge's own colour at half strength.
+        `color-mix(in srgb, ${color} 50%, transparent)`,
         isStandard
           ? "File follows the standardized PsyNeuLink format"
           : starConverted
           ? "Star imports were auto-converted to import psyneulink as pnl"
-          : "Free-form file — some editing features may be limited"
-      }
-    >
-      {label}
-    </span>
+          : "Free-form file — some editing features may be limited",
+      )}
+    />
   );
 }
 

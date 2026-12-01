@@ -93,11 +93,17 @@ export function ModelTitle({
   filePath,
   bundleOrigin,
   available,
+  onNeeds,
 }: {
   filePath: string;
   bundleOrigin?: string | null;
   /** Pixels the title may take; measured by the toolbar chip around it. */
   available: number;
+  /**
+   * Told the width the title needs to show in full (#522), so the chip can
+   * fold the badges beside it before it shortens the title.
+   */
+  onNeeds?: (width: number) => void;
 }) {
   const identity = useModelIdentity(filePath);
   const ensure = useModelIdentityStore((s) => s.ensure);
@@ -145,6 +151,15 @@ export function ModelTitle({
     setFitted({ label: one.label, second: second ? two.label : "", tag: two.tag });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, parts.label, second, parts.tag]);
+
+  // The width of the title in full: its wider line (#522).
+  useLayoutEffect(() => {
+    if (!onNeeds) return;
+    const line1 = big.measure(parts.label, "label");
+    const line2 = second ? small.measure(second, "file") + GAP + small.measure(parts.tag, "tag") : 0;
+    onNeeds(Math.ceil(Math.max(line1, line2)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parts.label, second, parts.tag, onNeeds]);
 
   const shown = fitted ?? { label: parts.label, second, tag: parts.tag };
   const tooltip = identityTooltip(id, bundleOrigin);
