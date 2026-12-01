@@ -41,6 +41,13 @@ On the safe path, the run goes to a fresh process, started ahead and used only o
 
 Every other run keeps its usual speed. If you'd rather have every run sandboxed, tick "Sandbox every model run while the assistant is on (stricter)" in Settings ▸ AI assistant.
 
+!!! note "Safety note"
+    With the assistant on, a model that doesn't touch a file the assistant
+    wrote runs unsandboxed, as models always have, and so can write to
+    PsyNeuView's own files (gap B11). **For the strongest protection while
+    testing**, tick **Sandbox every model run while the assistant is on
+    (stricter)** in Settings ▸ AI assistant. It adds about 0.5 s to each run.
+
 ## Turning it on
 
 1. Open **Settings ▸ Developer**.
