@@ -1,7 +1,7 @@
 /**
  * Rows and sections that fold (#418): the one arrow, turned.
  *
- *  - DisclosureArrow is the mark: the panel-edge chevron (PanelHandle's
+ *  - DisclosureArrow is the mark: the panel-edge chevron (PanelEdgeHandle's
  *    Chevron) in a 16×16 box, pointing right (▸) when closed and down (▾)
  *    when open. `open` picks the chevron's direction, and index.css turns
  *    it (#463). It goes first in the row, inside the control that toggles,
@@ -17,7 +17,7 @@
  */
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Chevron } from "./PanelHandle";
+import { Chevron } from "./PanelEdgeHandle";
 
 export function DisclosureArrow({
   open,

@@ -127,7 +127,7 @@ export function Chevron({ direction, size = 10 }: { direction: Direction; size?:
   );
 }
 
-export interface PanelHandleResize {
+export interface PanelEdgeHandleResize {
   /** The controlled pane's share of the split now, 0–100 (0 when collapsed). */
   valueNow: number;
   valueMin: number;
@@ -148,7 +148,7 @@ export interface PanelHandleResize {
   disabled?: boolean;
 }
 
-export interface PanelHandleProps {
+export interface PanelEdgeHandleProps {
   /** The line's own orientation: "vertical" sits between columns, "horizontal" between rows. */
   orientation: "vertical" | "horizontal";
   /** Where the pane goes when it collapses; the open pane's arrow points this way. */
@@ -163,7 +163,7 @@ export interface PanelHandleProps {
   /** The separator's name, e.g. "Resize the code editor". Omit with no `resize`. */
   resizeLabel?: string;
   /** Present when the line resizes. Without it the line is drawn but only the tab acts. */
-  resize?: PanelHandleResize;
+  resize?: PanelEdgeHandleResize;
   /** Where the tab sits on the line. Default: "start" (the top) on a vertical line, "end" (the right) on a horizontal one. */
   tabAt?: "start" | "end";
   /** Offset of the tab from that end, in px. */
@@ -185,7 +185,7 @@ export interface PanelHandleProps {
   style?: CSSProperties;
 }
 
-export function PanelHandle({
+export function PanelEdgeHandle({
   orientation,
   foldToward,
   expanded,
@@ -205,7 +205,7 @@ export function PanelHandle({
   tabTestId,
   className,
   style,
-}: PanelHandleProps) {
+}: PanelEdgeHandleProps) {
   const vertical = orientation === "vertical";
   // A press in progress: where it began, and whether it has become a drag.
   const press = useRef<PressTracker>(new PressTracker(vertical));

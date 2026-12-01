@@ -8,13 +8,13 @@
  * pane has a minimum. A hidden pane stays mounted at zero size (its state is
  * kept); the other fills the split.
  *
- * One pane is the collapsible one, and the handle on its edge (PanelHandle)
+ * One pane is the collapsible one, and the handle on its edge (PanelEdgeHandle)
  * collapses and restores it. The handle stays on the edge while that pane is
  * collapsed, so it always comes back from where it went.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { PanelHandle, type Direction } from "@/components/common/PanelHandle";
+import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
 
 export interface SplitPaneProps {
   /** "row": side by side, a vertical line between. "column": stacked, a horizontal line. */
@@ -37,7 +37,7 @@ export interface SplitPaneProps {
   onToggle: () => void;
   /** e.g. "the code editor": the tab says "Collapse the code editor" / "Show the code editor". */
   paneName: string;
-  /** Where the tab sits (PanelHandle): its side of the line, offset, and size. */
+  /** Where the tab sits (PanelEdgeHandle): its side of the line, offset, and size. */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
   tabAlong?: number;
@@ -204,7 +204,7 @@ export function SplitPane({
         data-testid={gutter && testId ? `${testId}-gutter` : undefined}
         style={{ flex: `0 0 ${gutter}px`, position: "relative", zIndex: 35 }}
       >
-        <PanelHandle
+        <PanelEdgeHandle
           orientation={row ? "vertical" : "horizontal"}
           foldToward={foldToward}
           expanded={expanded}

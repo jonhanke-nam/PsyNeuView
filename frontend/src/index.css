@@ -161,7 +161,7 @@ button:hover {
   transform: scale(1.5);
 }
 
-/* #418: the panel-edge handle (PanelHandle.tsx), design A. A line with a
+/* #418: the panel-edge handle (PanelEdgeHandle.tsx), design A. A line with a
    small arrow tab: drag the line to resize, click the tab to collapse or
    restore. The wrapper is an 8px band centred on the edge; the line draws
    1px, and 3px primary on hover, focus or drag. It takes no layout space. */
@@ -271,7 +271,7 @@ body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; 
   outline-offset: 1px;
 }
 
-/* #418, #463: the one chevron (Chevron in PanelHandle.tsx). Its direction
+/* #418, #463: the one chevron (Chevron in PanelEdgeHandle.tsx). Its direction
    turns it here and only here; the component sets no transform of its own,
    so nothing inline can override this. Rows pass "right" closed and "down"
    open; a panel tab passes the way its content will move. */

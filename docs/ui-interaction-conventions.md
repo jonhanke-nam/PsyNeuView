@@ -153,7 +153,7 @@ changing what a click does.
 One control for everything that folds, so an arrow means the same thing
 everywhere. Two forms, one arrow:
 
-**Panel edges: `PanelHandle`** (`components/common/PanelHandle.tsx`). The
+**Panel edges: `PanelEdgeHandle`** (`components/common/PanelEdgeHandle.tsx`). The
 splitter is the control: a 1px line with a small rounded tab holding the arrow.
 
 - **Drag the line to resize; click the tab to collapse or restore.** A press
@@ -233,7 +233,7 @@ checks the handles and every listed fold with the mouse and the keyboard.
 - Is the highlight trigger at least as large as the clickable area?
 - If hovering reveals it, does hovering *it* keep it revealed?
 - Repeated element? Use a CSS class, not `onMouseEnter`.
-- Does it fold something? Use `PanelHandle` (a panel edge) or `DisclosureArrow`
+- Does it fold something? Use `PanelEdgeHandle` (a panel edge) or `DisclosureArrow`
   in a button with `aria-expanded` (a row), as above.
 
 ## History

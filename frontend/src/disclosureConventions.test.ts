@@ -2,7 +2,7 @@
  * One standard expand / collapse control (#418).
  *
  * docs/ui-interaction-conventions.md ("Expand and collapse") is the standard:
- * a panel edge is a PanelHandle (a resize line with an arrow tab), and a row
+ * a panel edge is a PanelEdgeHandle (a resize line with an arrow tab), and a row
  * or section that folds shows the same arrow turned (DisclosureArrow, or
  * DisclosureDetails for a native <details>). This reads the frontend's source
  * and fails for:
@@ -141,14 +141,14 @@ describe("expand / collapse controls (#418)", () => {
         if (GLYPH_TERNARY.test(line) || ROTATED_GLYPH.test(line)) problems.push(`${rel(f)}:${i + 1}: ${line.trim()}`);
       });
     }
-    expect(problems, "use DisclosureArrow (rows) or PanelHandle (panel edges)").toEqual([]);
+    expect(problems, "use DisclosureArrow (rows) or PanelEdgeHandle (panel edges)").toEqual([]);
   });
 
   it("the arrow sets no inline transform, so the open state turns it (#463)", () => {
     const common = path.join(SRC, "components", "common");
     const problems: string[] = [];
     // Where the arrow is drawn: the chevron and the row arrow around it.
-    for (const f of [path.join(common, "PanelHandle.tsx"), path.join(common, "Disclosure.tsx")]) {
+    for (const f of [path.join(common, "PanelEdgeHandle.tsx"), path.join(common, "Disclosure.tsx")]) {
       const src = stripComments(readFileSync(f, "utf8"));
       for (const name of ["Chevron", "DisclosureArrow"]) {
         const body = functionBody(src, name);
@@ -165,7 +165,7 @@ describe("expand / collapse controls (#418)", () => {
     }
     expect(problems, "let data-direction turn the arrow (index.css .pnv-chevron)").toEqual([]);
     // Both functions are still there to check.
-    const handle = stripComments(readFileSync(path.join(common, "PanelHandle.tsx"), "utf8"));
+    const handle = stripComments(readFileSync(path.join(common, "PanelEdgeHandle.tsx"), "utf8"));
     const disclosure = stripComments(readFileSync(path.join(common, "Disclosure.tsx"), "utf8"));
     expect(functionBody(handle, "Chevron")).not.toBeNull();
     expect(functionBody(disclosure, "DisclosureArrow")).not.toBeNull();
@@ -179,7 +179,7 @@ describe("expand / collapse controls (#418)", () => {
     expect(problems).toEqual([]);
   });
 
-  it("the panel splitters are PanelHandles, not Allotment sashes", () => {
+  it("the panel splitters are PanelEdgeHandles, not Allotment sashes", () => {
     const users = files.filter((f) => /from\s+["']allotment["']/.test(readFileSync(f, "utf8"))).map(rel);
     expect(users).toEqual([]);
     const app = readFileSync(path.join(SRC, "App.tsx"), "utf8");

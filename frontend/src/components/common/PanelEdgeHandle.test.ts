@@ -11,12 +11,12 @@ import {
   DRAG_THRESHOLD_PX,
   KEY_STEP_LARGE_PX,
   KEY_STEP_PX,
-  PanelHandle,
+  PanelEdgeHandle,
   PressTracker,
   arrowDirection,
   separatorKeyAction,
-  type PanelHandleProps,
-} from "./PanelHandle";
+  type PanelEdgeHandleProps,
+} from "./PanelEdgeHandle";
 import { DisclosureArrow, DisclosureDetails } from "./Disclosure";
 
 const resize = {
@@ -29,9 +29,9 @@ const resize = {
   onStep: () => {},
 };
 
-function render(props: Partial<PanelHandleProps> = {}) {
+function render(props: Partial<PanelEdgeHandleProps> = {}) {
   return renderToStaticMarkup(
-    createElement(PanelHandle, {
+    createElement(PanelEdgeHandle, {
       orientation: "vertical",
       foldToward: "left",
       expanded: true,
@@ -46,7 +46,7 @@ function render(props: Partial<PanelHandleProps> = {}) {
   );
 }
 
-describe("PanelHandle markup", () => {
+describe("PanelEdgeHandle markup", () => {
   it("is a focusable separator with its value, and a separate tab button", () => {
     const html = render();
     expect(html).toMatch(/role="separator"/);

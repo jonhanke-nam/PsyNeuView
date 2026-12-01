@@ -22,7 +22,7 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
 import { Button } from "@/components/common/Button";
-import { PanelHandle } from "@/components/common/PanelHandle";
+import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 
 /** #354: the drag is over, dropped or not. */
@@ -177,7 +177,7 @@ export function PaletteSidebar() {
           small bordered chevron (#414), which sat in the palette buttons'
           column and read as one of them. The panel is not resizable, so only
           the tab acts. */}
-      <PanelHandle
+      <PanelEdgeHandle
         orientation="vertical"
         foldToward="left"
         expanded={!isCompact}

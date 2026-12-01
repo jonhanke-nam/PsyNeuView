@@ -173,7 +173,7 @@ export default function App() {
           {/* #215: with every panel hidden (a choice in Settings), the hint
               covers the pane area; the panels below stay mounted. */}
           <BlankScreen />
-          {/* #418: the splitters are PanelHandles: drag the line to resize, click
+          {/* #418: the splitters are PanelEdgeHandles: drag the line to resize, click
               its arrow tab (or Enter on the focused line) to collapse or restore.
               A collapsed pane keeps its handle on the edge. Hiding is refused for
               the last visible pane, and the shared notice says why (#213). */}
