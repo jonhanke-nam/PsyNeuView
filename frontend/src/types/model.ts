@@ -137,7 +137,8 @@ export interface InputSet {
   kind: "run" | "learn";
   /** Variable name of the composition whose nodes it uses. */
   composition: string;
-  inputs: Record<string, number[][]>;
+  /** A Run set's trial may be a PsyNeuLink label, kept as its text (#539). */
+  inputs: Record<string, Array<number[] | string>>;
   targets?: Record<string, number[][]>;
   epochs?: number;
 }

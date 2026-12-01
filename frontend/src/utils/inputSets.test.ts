@@ -97,3 +97,26 @@ describe("textsFromSet (#330)", () => {
     expect(textsFromSet({ color_input: [[1, 0]], task: [[1], [0]] }, nodes, () => 1)).toBeNull();
   });
 });
+
+describe("sets written with PsyNeuLink labels (#539)", () => {
+  const nodes = [{ name: "color_input", varName: "color_input" }, { name: "task_input", varName: "task_input" }];
+
+  it("puts each label in the Run tab as its text, beside numbers", () => {
+    const out = textsFromSet(
+      { color_input: ["red", [0, 1]], task_input: ["color naming", "word reading"] },
+      nodes,
+      () => 1,
+    );
+    expect(out).toEqual({
+      trials: 2,
+      texts: {
+        color_input: [["red"], ["[0, 1]"]],
+        task_input: [["color naming"], ["word reading"]],
+      },
+    });
+  });
+
+  it("is not laid out one box per element", () => {
+    expect(cellsFromSet({ color_input: ["red"], task_input: [[1, 0]] }, nodes)).toBeNull();
+  });
+});
