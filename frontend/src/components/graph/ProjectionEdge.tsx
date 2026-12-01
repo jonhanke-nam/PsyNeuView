@@ -36,6 +36,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { arrowShaped, reshapeDescription, startShapingArrow } from "@/utils/arrowShapes";
 import { EDGE_LINE_HIGHLIGHT_EXTRA, EDGE_LINE_HOVER_EXTRA, edgeArrowheadScale, useEdgeLineWidth } from "@/stores/edgeLineStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { routerClearance, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useNodeBoxes } from "@/hooks/useNodeBoxes";
 import {
@@ -183,7 +184,8 @@ export function ProjectionEdge({
   const showPortDots = useGraphSettings((s) => s.showPortDots);
   const bundleEdges = useGraphSettings((s) => s.bundleEdges);
   const edgeLaneGap = useGraphSettings((s) => s.edgeLaneGap);
-  const edgeNodeClearance = useGraphSettings((s) => s.edgeNodeClearance);
+  // #525: Settings ▸ Appearance ▸ Gap between lines and other nodes.
+  const edgeNodeClearance = useLineNodeGapStore((s) => s.gap);
   const nodeLookup = useStore((s) => s.nodeLookup);
   // All edges — needed to find the siblings that share this edge's hub so a
   // fan-out can spread its attachment points (lever 2). Reactive to node moves.
@@ -317,7 +319,9 @@ export function ProjectionEdge({
         nodeLookup.forEach((n: any, nid: string) => {
           if (nid === source || n.type === "compositionNode") return;
           const pos = n.internals?.positionAbsolute ?? n.position;
-          if (pos) boxes.push({ x: pos.x, y: pos.y, w: n.measured?.width ?? 150, h: n.measured?.height ?? 60 });
+          // #525: grown by the gap, so the loop keeps it from other nodes too.
+          const g = edgeNodeClearance;
+          if (pos) boxes.push({ x: pos.x - g, y: pos.y - g, w: (n.measured?.width ?? 150) + 2 * g, h: (n.measured?.height ?? 60) + 2 * g });
         });
         return placeSelfLoop(loopOval, lines, onOutline, boxes);
       })()
@@ -407,7 +411,7 @@ export function ProjectionEdge({
   const autoBends = () =>
     curve
       ? curveBends(curve.points)
-      : routeWaypoints({ x: sx, y: sy }, { x: tx, y: ty }, collectObstacles(), { lateralOffset: bowOffset, margin: edgeNodeClearance });
+      : routeWaypoints({ x: sx, y: sy }, { x: tx, y: ty }, collectObstacles(), { lateralOffset: bowOffset, margin: routerClearance(edgeNodeClearance) });
   let edgePath: string;
   if (loop) {
     edgePath = loop.path;
@@ -489,7 +493,7 @@ export function ProjectionEdge({
     // spline = smooth curve, smooth-step = rounded-corner polyline).
     const routed = routeAroundObstacles(
       { x: sx, y: sy }, { x: tx, y: ty }, obstacles,
-      { style: edgeRouting, lateralOffset: bowOffset, margin: edgeNodeClearance },
+      { style: edgeRouting, lateralOffset: bowOffset, margin: routerClearance(edgeNodeClearance) },
     );
     if (routed) edgePath = routed;
   }

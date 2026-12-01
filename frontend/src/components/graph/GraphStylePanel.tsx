@@ -47,7 +47,6 @@ export function GraphStylePanel() {
   // #912: node oval border width (emphasis roles — the visible one).
   // #955/#956: edge spacing knobs, applied live.
   const edgeLaneGap = useGraphSettings((s) => s.edgeLaneGap);
-  const edgeNodeClearance = useGraphSettings((s) => s.edgeNodeClearance);
 
   const apply = () => {
     useGraphSettings.getState().setCustomRoleColors({ ...roleColors });
@@ -144,18 +143,11 @@ export function GraphStylePanel() {
         />
         <span style={{ fontFamily: "var(--pnv-font-mono)", minWidth: 28, textAlign: "right" }}>{edgeLaneGap}</span>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-        <span style={{ minWidth: 110 }}>Edge ↔ node clearance</span>
-        <input
-          type="range"
-          min={4}
-          max={48}
-          step={2}
-          value={edgeNodeClearance}
-          onChange={(e) => useGraphSettings.getState().setEdgeNodeClearance(Number(e.target.value))}
-          style={{ flex: 1 }}
-        />
-        <span style={{ fontFamily: "var(--pnv-font-mono)", minWidth: 28, textAlign: "right" }}>{edgeNodeClearance}</span>
+      {/* One control per setting (#42): the gap between lines and nodes lives in Settings (#525). */}
+      <div style={{ marginBottom: 6 }}>
+        <Button kind="link" data-testid="style-line-node-gap-link" onClick={() => openSettings("appearance")}>
+          Edge ↔ node gap: Settings ▸ Appearance ▸ Lines between nodes
+        </Button>
       </div>
 
       <div style={{ fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 8, marginTop: 12, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 4 }}>

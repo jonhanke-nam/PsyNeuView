@@ -1,0 +1,470 @@
+/**
+ * Keep show_graph's courses a clear gap from nodes they don't connect (#525),
+ * for the Like show_graph layout.
+ *
+ * PsyNeuView draws its nodes a little larger than show_graph's ovals (text at
+ * the app's size), so show_graph's courses, scaled to the canvas, can graze or
+ * clip an outline they only just missed in show_graph's picture (Cohen &
+ * Huston's horse race: WORDS HIDDEN → TASK along the top of COLORS_INPUT).
+ * Design principle 3: a line never passes closer than the gap (Settings ▸
+ * Appearance ▸ Gap between lines and other nodes) to a node it doesn't join.
+ *
+ * Runs after the #389 separation (separateCourses.ts), once per layout, never
+ * while a node is dragged. For each course that comes within the gap of a node:
+ *
+ *   1. **Bow** it away by one smooth hump, as the separation does: zero at both
+ *      ends, peaking where the line comes closest, in one fixed direction (the
+ *      line's normal there, away from the node). Its height is just enough to
+ *      clear every close point on that side, and no more than the gap plus the
+ *      separation's budget (MAX_NUDGE). A line running beside it, that the bow would put it
+ *      on, is bowed the same way by the same height, so the two keep apart.
+ *   2. If no such bow clears it, **reroute** the line around the node with the
+ *      router (edgeRouter.ts), keeping the gap (halved, as #517 does, where
+ *      nodes stand closer than twice the gap), drawn as one smooth spline.
+ *
+ * Either is kept only if it leaves the line clear of every node it doesn't
+ * join, with no wiggles or hooks (#416; a bow also changes direction at most
+ * once more than show_graph's course), and running along no other line for
+ * longer than before (lines on lines, as the nothing-hidden score counts them:
+ * within 5 units for more than 30). Otherwise the line stays as it was.
+ */
+import { resample, smoothness } from "./curveSmoothness";
+import { capHandle, HANDLE_REACH, oneWay, SOFT_TENSION } from "./curveHandles";
+import { routeWaypoints, type Rect } from "./edgeRouter";
+import { boundaryDir } from "./nodeShape";
+import {
+  Grid,
+  MAX_NUDGE,
+  sample,
+  type Cubic,
+  type SolidBox,
+} from "./separateCourses";
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+export interface ClearIn {
+  id: string;
+  /** The course as it stands (after any separation). */
+  pieces: Cubic[];
+  /** show_graph's own course, before any move: its turns are the smoothness reference. */
+  original: Cubic[];
+  /** The nodes at its two ends. */
+  s: string;
+  t: string;
+}
+
+export interface Clearance {
+  /** The courses moved off a node, by id, and how. */
+  moved: Map<string, { pieces: Cubic[]; how: "bowed" | "rerouted" }>;
+  /** Courses still within the gap of a node (none expected; for the record). */
+  left: string[];
+  ms: number;
+}
+
+/** Points this much inside the gap still count as clear (sampling and rounding). */
+const SLACK = 0.25;
+/** Courses are moved this much beyond the gap, so the line as drawn, read back off the screen, still keeps it. */
+const MARGIN = 1;
+/** How finely an outline is drawn for measuring. */
+const OUTLINE_POINTS = 36;
+/** The touching distance, as the separation uses it, and a grid cell just big enough to find it. */
+const GRID_CELL = 10;
+const TOUCH = 5;
+/** Samples (about 3 units apart) within TOUCH of another line that make a run along it: over 30 units. */
+const RUN = 10;
+/** A neighbour's samples this near the bowed line (in x + y) are lifted with it. */
+const BESIDE = 16;
+/** How close to an end a course's closest point may be before only a reroute can clear it. */
+const END_U = 0.06;
+
+interface Outline {
+  box: SolidBox;
+  polys: Point[][];
+  cx: number;
+  cy: number;
+}
+
+/** A node's outline as drawn: its oval, and its shape's outline where that differs (the union is kept clear). */
+export function outlineOf(b: SolidBox): Outline {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = b.w / 2, c = b.h / 2;
+  const oval: Point[] = [];
+  const shaped: Point[] = [];
+  const shape = b.shape ?? "oval";
+  const plain = shape === "oval" || shape === "circle" || shape === "doublecircle";
+  for (let k = 0; k < OUTLINE_POINTS; k++) {
+    const th = (2 * Math.PI * k) / OUTLINE_POINTS;
+    const dx = Math.cos(th), dy = Math.sin(th);
+    oval.push({ x: cx + a * dx, y: cy + c * dy });
+    if (!plain) {
+      const [nx, ny] = boundaryDir(shape, dx, dy);
+      shaped.push({ x: cx + a * nx, y: cy + c * ny });
+    }
+  }
+  return { box: b, polys: plain ? [oval] : [oval, shaped], cx, cy };
+}
+
+function inside(p: Point, poly: Point[]): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
+}
+
+function segDist(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const L = dx * dx + dy * dy;
+  let t = L ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/**
+ * How far `p` is from the node's outline: 0 inside it, and `Infinity` when
+ * plainly further than `within`.
+ */
+export function gapTo(p: Point, o: Outline, within: number): number {
+  const b = o.box;
+  if (p.x < b.x - within || p.x > b.x + b.w + within || p.y < b.y - within || p.y > b.y + b.h + within) return Infinity;
+  // Quick reject: everything within `within` of the oval lies inside the
+  // oval scaled by 1 + within / (its shorter half-axis). Shaped outlines lie
+  // within the box, whose corners this also covers once scaled by √2.
+  const a = b.w / 2, c = b.h / 2;
+  if (a > 0 && c > 0) {
+    const k = (o.polys.length > 1 ? Math.SQRT2 : 1) * (1 + within / Math.min(a, c));
+    if (((p.x - o.cx) / (a * k)) ** 2 + ((p.y - o.cy) / (c * k)) ** 2 > 1) return Infinity;
+  }
+  let best = Infinity;
+  for (const poly of o.polys) {
+    if (inside(p, poly)) return 0;
+    for (let i = 0; i < poly.length; i++) best = Math.min(best, segDist(p, poly[i], poly[(i + 1) % poly.length]));
+  }
+  return best;
+}
+
+/** For each node a line comes within `gap` of (other than its ends): the samples that do, and the closest. */
+function closeTo(pts: Point[], outlines: Outline[], ends: [string, string], gap: number) {
+  const out: { o: Outline; ks: number[]; least: number; at: number }[] = [];
+  if (gap <= 0) return out;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) {
+    if (p.x < x0) x0 = p.x;
+    if (p.x > x1) x1 = p.x;
+    if (p.y < y0) y0 = p.y;
+    if (p.y > y1) y1 = p.y;
+  }
+  for (const o of outlines) {
+    const b = o.box;
+    if (b.id === ends[0] || b.id === ends[1]) continue;
+    if (b.x - gap > x1 || b.x + b.w + gap < x0 || b.y - gap > y1 || b.y + b.h + gap < y0) continue;
+    const ks: number[] = [];
+    let least = Infinity, at = -1;
+    pts.forEach((p, k) => {
+      const d = gapTo(p, o, gap);
+      if (d < gap - SLACK) {
+        ks.push(k);
+        if (d < least) { least = d; at = k; }
+      }
+    });
+    if (ks.length) out.push({ o, ks, least, at });
+  }
+  return out;
+}
+
+/** How far along `n` the point must move to stand `gap` clear of the node, or Infinity within `max`. */
+function exitAlong(p: Point, n: Point, o: Outline, gap: number, max: number): number {
+  const clear = (t: number) => gapTo({ x: p.x + n.x * t, y: p.y + n.y * t }, o, gap + 1) >= gap + 0.5;
+  if (clear(0)) return 0;
+  let lo = 0, hi = -1;
+  for (let t = 2; t <= max + 2; t += 2) {
+    if (clear(t)) { hi = t; break; }
+    lo = t;
+  }
+  if (hi < 0) return Infinity;
+  for (let k = 0; k < 5; k++) {
+    const mid = (lo + hi) / 2;
+    if (clear(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/** A smooth spline through the points as Bézier pieces (Catmull-Rom, handles capped as the router caps them, #416). */
+export function splinePieces(path: Point[]): Cubic[] {
+  if (path.length < 2) return [];
+  if (path.length === 2) {
+    const [a, b] = path;
+    const at = (f: number) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+    return [[a, at(1 / 3), at(2 / 3), b]];
+  }
+  const out: Cubic[] = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const p0 = path[i - 1] ?? path[i], p1 = path[i], p2 = path[i + 1], p3 = path[i + 2] ?? p2;
+    const cap = Math.hypot(p2.x - p1.x, p2.y - p1.y) * HANDLE_REACH;
+    const t = SOFT_TENSION;
+    const o = capHandle({ x: ((p2.x - p0.x) / 6) * t, y: ((p2.y - p0.y) / 6) * t }, cap);
+    const n = capHandle({ x: (-(p3.x - p1.x) / 6) * t, y: (-(p3.y - p1.y) / 6) * t }, cap);
+    const [c1, c2] = oneWay(p1, { x: p1.x + o.x, y: p1.y + o.y }, { x: p2.x + n.x, y: p2.y + n.y }, p2);
+    out.push([p1, c1, c2, p2]);
+  }
+  return out;
+}
+
+/** The longest piece a bow is applied to: short pieces follow the hump closely when their control points move. */
+const PIECE_MAX = 30;
+
+/** Split one Bézier piece at `t` (de Casteljau). */
+function split([p0, p1, p2, p3]: Cubic, t: number): [Cubic, Cubic] {
+  const l = (a: Point, b: Point) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const a = l(p0, p1), b = l(p1, p2), c = l(p2, p3), d = l(a, b), e = l(b, c), f = l(d, e);
+  return [[p0, a, d, f], [f, e, c, p3]];
+}
+
+/** The same curve in pieces no longer than about PIECE_MAX. */
+export function subdivide(pieces: Cubic[], most = PIECE_MAX): Cubic[] {
+  const out: Cubic[] = [];
+  for (const c of pieces) {
+    const est = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y) + Math.hypot(c[2].x - c[1].x, c[2].y - c[1].y) +
+      Math.hypot(c[3].x - c[2].x, c[3].y - c[2].y);
+    let rest = c;
+    for (let n = Math.max(1, Math.ceil(est / most)); n > 1; n--) {
+      const [head, tail] = split(rest, 1 / n);
+      out.push(head);
+      rest = tail;
+    }
+    out.push(rest);
+  }
+  return out;
+}
+
+/**
+ * One hump on [lo, hi] of a line, 1 at `peak`: a quarter sine where it meets
+ * the line's own end (lo 0 or hi 1, as the #389 hump), and easing in with
+ * no corner (sine squared) where it starts or stops partway along.
+ */
+export function bump(u: number, peak: number, lo = 0, hi = 1): number {
+  if (u <= lo || u >= hi) return 0;
+  const q = Math.PI / 2;
+  if (u <= peak) {
+    const t = (u - lo) / (peak - lo);
+    return lo === 0 ? Math.sin(q * t) : Math.sin(q * t) ** 2;
+  }
+  const t = (hi - u) / (hi - peak);
+  return hi === 1 ? Math.sin(q * t) : Math.sin(q * t) ** 2;
+}
+
+/** Shorter humps to try, from the end nearer the closest point. */
+function shortSpans(at: number): [number, number][] {
+  const near = at < 0.5;
+  const d = near ? at : 1 - at;
+  return [2.5, 1.8].map((f) => (near ? [0, Math.min(0.95, d * f)] : [Math.max(0.05, 1 - d * f), 1]) as [number, number]);
+}
+
+const changesOf = (pts: Point[]) => smoothness(resample(pts, 2), { step: 2 });
+
+/**
+ * Move each course that comes within `setting` of a node it doesn't join off
+ * it (see the top of this file). `solid` are the nodes (not frames).
+ * Self-loops aren't counted: the canvas places each loop clear of the lines
+ * as they are finally drawn (#464), and keeps it the gap from other nodes.
+ */
+export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: number): Clearance {
+  const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const moved: Clearance["moved"] = new Map();
+  const left: string[] = [];
+  const courses = [...input].filter((c) => c.pieces.length).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (setting <= 0 || !courses.length) return { moved, left, ms: 0 };
+  const gap = setting + MARGIN;
+  const outlines = solid.map(outlineOf);
+  const sampled = courses.map((c) => sample(c.pieces));
+  const current = sampled.map((s) => s.pts);
+  let grid: Grid | null = null;
+  const gridNow = () => (grid ??= new Grid(current, GRID_CELL));
+
+  const curPieces = courses.map((c) => c.pieces);
+  const ownChanges: (number | undefined)[] = [];
+  const ownOf = (j: number) => (ownChanges[j] ??= changesOf(sample(courses[j].original).pts).changes);
+  // What a line is moved to keep: the gap and a unit (MARGIN), or, where
+  // that can't be had without crowding other lines, the gap itself.
+  let want = gap;
+  const closeLenOf = (j: number, ps: Point[]) => closeTo(ps, outlines, [courses[j].s, courses[j].t], want).reduce((n, v) => n + v.ks.length, 0);
+  /** Course j's pieces moved `height` along `n`, times `shape` (0..1) at each share of the line. */
+  const bowOf = (j: number, n: Point, height: number, shape: (u: number) => number) => {
+    const fine = subdivide(curPieces[j]);
+    const { pieceU } = sample(fine);
+    const pieces = fine.map((c, q) => {
+      const [ua, ub] = pieceU[q];
+      return c.map((p, k) => {
+        const h = height * shape(ua + ((ub - ua) * k) / 3);
+        return { x: p.x + n.x * h, y: p.y + n.y * h };
+      }) as Cubic;
+    });
+    return { pieces, pts: sample(pieces).pts };
+  };
+  const smoothEnough = (j: number, ps: Point[]) => {
+    const sm = changesOf(ps);
+    return !sm.wiggles && !sm.hooks && sm.changes <= ownOf(j) + 1;
+  };
+  /** How much `pts` touches each other line: its samples within TOUCH of it, every other sample counted. */
+  const count = new Int32Array(courses.length);
+  const seen = new Int32Array(courses.length);
+  const touches = (pts: Point[], self: number, g: Grid) => {
+    count.fill(0);
+    seen.fill(-1);
+    for (let k = 0; k < pts.length; k += 2) {
+      g.near(pts[k], self, TOUCH, (e) => {
+        if (seen[e] === k) return;
+        seen[e] = k;
+        count[e]++;
+      });
+    }
+    const out = new Map<number, number>();
+    count.forEach((n, e) => { if (n) out.set(e, n); });
+    return out;
+  };
+  /**
+   * The lines a move puts this one on: a new run along one (over RUN
+   * samples), or a longer run along one it already ran on. A crossing that
+   * shifts by a sample doesn't count, so lines on lines never go up.
+   */
+  const worse = (was: Map<number, number>, now: Map<number, number>) =>
+    [...now].filter(([e, n]) => n > Math.max((was.get(e) ?? 0) + 1, RUN / 2)).map(([e]) => e);
+  const record = (j: number, got: { pieces: Cubic[]; pts: Point[] }, how: "bowed" | "rerouted") => {
+    moved.set(courses[j].id, { pieces: got.pieces, how });
+    curPieces[j] = got.pieces;
+    current[j] = got.pts;
+    grid = null;
+  };
+
+  /** Clear course i if it needs it: false if it couldn't be. */
+  const clearOne = (c: ClearIn, i: number): boolean => {
+    const ends: [string, string] = [c.s, c.t];
+    const pts = current[i];
+    const close = closeTo(pts, outlines, ends, want);
+    if (!close.length) return true;
+    const before = close.reduce((n, v) => n + v.ks.length, 0);
+    const alongBefore = touches(pts, i, gridNow());
+    const u = moved.has(c.id) ? sample(curPieces[i]).u : sampled[i].u;
+
+    // 1. One bow, away from the nearest node. Where that would put the line
+    //    on another running beside it (two lines along one corridor past the
+    //    node), that line is bowed the same way by the same height, so the
+    //    two keep their lanes.
+    //    If that crowds the lines it passes, a shorter hump is tried, from
+    //    the nearer end to a little past the closest point, easing to nothing.
+    const tryBow = (lo = 0, hi = 1): { got: { pieces: Cubic[]; pts: Point[] }; with: { j: number; pieces: Cubic[]; pts: Point[] }[] } | null => {
+      const worst = close.reduce((a, b) => (b.least < a.least ? b : a));
+      const k0 = worst.at;
+      const a = pts[Math.max(0, k0 - 3)], b = pts[Math.min(pts.length - 1, k0 + 3)];
+      const tl = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      let n = { x: -(b.y - a.y) / tl, y: (b.x - a.x) / tl };
+      if (n.x * (pts[k0].x - worst.o.cx) + n.y * (pts[k0].y - worst.o.cy) < 0) n = { x: -n.x, y: -n.y };
+      const budget = setting + MAX_NUDGE;
+      // Every close point, each on the side of its node the move goes, needs lifting clear.
+      const need: { k: number; d: number }[] = [];
+      for (const v of close) {
+        // Every other close sample, and the closest: the hump is smooth between them.
+        for (const k of v.ks.filter((k, q) => q % 2 === 0 || k === v.at)) {
+          const p = pts[k];
+          if (n.x * (p.x - v.o.cx) + n.y * (p.y - v.o.cy) < 0) return null; // a node on the other side: a bow can't clear both
+          const d = exitAlong(p, n, v.o, want, budget);
+          if (!Number.isFinite(d)) return null;
+          need.push({ k, d });
+        }
+      }
+      const top = need.reduce((x, y) => (y.d > x.d ? y : x));
+      const peak = u[top.k];
+      if (peak < END_U || peak > 1 - END_U || peak <= lo || peak >= hi) return null;
+      const humpAt = (uu: number) => bump(uu, peak, lo, hi);
+      let height = 0.5;
+      for (const { k, d } of need) height = Math.max(height, d / Math.max(1e-6, humpAt(u[k])) + 0.25);
+      for (let tries = 0; tries < 3 && height <= budget + 1e-6; tries++, height *= 1.2) {
+        const got = bowOf(i, n, height, humpAt);
+        if (closeLenOf(i, got.pts)) continue;
+        if (!smoothEnough(i, got.pts)) return null;
+        const added = worse(alongBefore, touches(got.pts, i, gridNow()));
+        if (!added.length) return { got, with: [] };
+        // The lines it now runs on: bow each the same way, at least as far as
+        // this one moves wherever the two run together, so they keep apart.
+        const others: { j: number; pieces: Cubic[]; pts: Point[] }[] = [];
+        for (const j of added) {
+          const uj = sample(curPieces[j]).u;
+          let top = { k: -1, d: 0 };
+          const lift: { k: number; d: number }[] = [];
+          current[j].forEach((q, k) => {
+            let best = Infinity, at = -1;
+            for (let m = 0; m < pts.length; m += 2) {
+              const dd = Math.abs(pts[m].x - q.x) + Math.abs(pts[m].y - q.y);
+              if (dd < best) { best = dd; at = m; }
+            }
+            // At its very ends a line joins its node and can't be lifted.
+            if (best > BESIDE || uj[k] < END_U || uj[k] > 1 - END_U) return;
+            const d = height * humpAt(u[at]);
+            lift.push({ k, d });
+            if (d > top.d) top = { k, d };
+          });
+          if (top.k < 0) return null;
+          const pj = uj[top.k];
+          if (pj < END_U || pj > 1 - END_U) return null;
+          // A short hump lifts its neighbour by a short hump too, from the same side.
+          const [ljo, lji] = lo === 0 && hi === 1 ? [0, 1] : shortSpans(pj)[hi - lo > 0.3 ? 0 : 1];
+          const hj = (uu: number) => (pj <= ljo || pj >= lji ? 0 : bump(uu, pj, ljo, lji));
+          let heightJ = 0;
+          for (const { k, d } of lift) heightJ = Math.max(heightJ, d / Math.max(1e-6, hj(uj[k])));
+          if (heightJ > budget + 1e-6) return null;
+          const gj = bowOf(j, n, heightJ, hj);
+          if (closeLenOf(j, gj.pts) > closeLenOf(j, current[j]) || !smoothEnough(j, gj.pts)) return null;
+          others.push({ j, ...gj });
+        }
+        if (!others.length) return null;
+        // Together they may touch other lines no more than before.
+        const group = [i, ...others.map((o) => o.j)];
+        const was = group.map((j) => touches(current[j], j, gridNow()));
+        const after = [...current];
+        after[i] = got.pts;
+        for (const o of others) after[o.j] = o.pts;
+        const g2 = new Grid(after, GRID_CELL);
+        const fine = group.every((j, q) => !worse(was[q], touches(after[j], j, g2)).length);
+        return fine ? { got, with: others } : null;
+      }
+      return null;
+    };
+
+    // 2. Around the node with the router, keeping the gap.
+    const tryRoute = (): { pieces: Cubic[]; pts: Point[] } | null => {
+      const s = curPieces[i][0][0], t = curPieces[i][curPieces[i].length - 1][3];
+      const obstacles: Rect[] = solid.filter((b) => b.id !== c.s && b.id !== c.t).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
+      const way = routeWaypoints(s, t, obstacles, { margin: setting });
+      const pieces = splinePieces([s, ...way, t]);
+      const rp = sample(pieces).pts;
+      if (closeLenOf(i, rp) >= before) return null;
+      const sm = changesOf(rp);
+      if (sm.wiggles || sm.hooks) return null;
+      if (worse(alongBefore, touches(rp, i, gridNow())).length) return null;
+      return { pieces, pts: rp };
+    };
+
+    const bowed = tryBow() ?? shortSpans(u[close.reduce((a, b) => (b.least < a.least ? b : a)).at]).reduce<ReturnType<typeof tryBow>>((got, [lo, hi]) => got ?? tryBow(lo, hi), null);
+    if (bowed) {
+      record(i, bowed.got, "bowed");
+      for (const o of bowed.with) record(o.j, o, "bowed");
+      return true;
+    }
+    const routed = tryRoute();
+    if (!routed) return false;
+    record(i, routed, "rerouted");
+    return !closeLenOf(i, routed.pts);
+  };
+  courses.forEach((c, i) => {
+    want = gap;
+    if (clearOne(c, i)) return;
+    want = setting;
+    if (!clearOne(c, i)) left.push(c.id);
+  });
+  const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
+  return { moved, left, ms: t1 - t0 };
+}

@@ -10,6 +10,9 @@
  * The score counts:
  *   - lines through nodes: a line inside the oval of a node it doesn't
  *     connect to (composition frames are left out: lines enter them on purpose);
+ *   - lines near nodes (#525): a line within the gap (Settings ▸ Appearance ▸
+ *     Gap between lines and other nodes, 8 by default) of the outline of a
+ *     node it doesn't connect to; a node a line's end sits on is one it connects;
  *   - nodes on nodes: node boxes (not frames) that intersect;
  *   - lines on lines: pairs of lines running within TOL of each other for
  *     longer than SUBSTANTIVE (a short crossing doesn't count);
@@ -20,6 +23,8 @@
  */
 
 import { resample, smoothness } from "./curveSmoothness";
+import { gapTo, outlineOf } from "./clearCourses";
+import { DEFAULT_LINE_NODE_GAP } from "@/stores/lineNodeGapStore";
 
 export { resample };
 
@@ -34,6 +39,8 @@ export const TOL = 5; // two strokes this close read as one line
 export const SUBSTANTIVE = 30; // running together longer than this is an overlap
 export const STEP = 2; // sampling step along each line
 export const NODE_INSET = 3; // grace at a node's edge
+/** Read through the screen, a line this much inside the gap still keeps it (#525). */
+export const GAP_SLACK = 0.75;
 
 export interface GeoScore {
   nodes: number;
@@ -41,6 +48,8 @@ export interface GeoScore {
   edgeOverlapPairs: number;
   edgeOverlapLen: number;
   throughNodePairs: number;
+  /** Lines within the gap of a node they don't connect (#525). */
+  nearNodePairs: number;
   nodeOverlapPairs: number;
   /** Line names drawn (#508). */
   names: number;
@@ -75,7 +84,7 @@ const bbox = (pts: P[]) =>
  * Score one picture. Line pairs are compared both ways and the longer run
  * counts, so a short line lying along a long one is caught.
  */
-export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE): GeoScore {
+export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE, gap = DEFAULT_LINE_NODE_GAP): GeoScore {
   const { nodes, edges } = g;
   const worst: { what: string; v: number }[] = [];
   const eb = edges.map((e) => bbox(e.pts));
@@ -125,6 +134,31 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
     }
   }
 
+  // #525: within the gap of a node the line doesn't connect. A node one of
+  // the line's ends sits on is one it connects (a line drawn to a member
+  // inside a frame is labelled with the frame).
+  let nearNodePairs = 0;
+  if (gap > 0) {
+    for (const e of edges) {
+      if (e.pts.length < 2) continue;
+      const first = e.pts[0], last = e.pts[e.pts.length - 1];
+      for (const n of nodes) {
+        if (n.frame || n.id === e.s || n.id === e.t) continue;
+        const o = outlineOf({ id: n.id, x: n.x0, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0 });
+        if (gapTo(first, o, NODE_INSET + 2) <= NODE_INSET + 2 || gapTo(last, o, NODE_INSET + 2) <= NODE_INSET + 2) continue;
+        let near = 0, least = Infinity;
+        for (const p of e.pts) {
+          const d = gapTo(p, o, gap);
+          if (d < gap - GAP_SLACK) { near++; least = Math.min(least, d); }
+        }
+        if (near * STEP >= 4) {
+          nearNodePairs++;
+          worst.push({ what: `${e.s}→${e.t} passes ${least.toFixed(1)} from ${n.id} (gap ${gap})`, v: 800 + near });
+        }
+      }
+    }
+  }
+
   const solid = nodes.filter((n) => !n.frame);
   let nodeOverlapPairs = 0;
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
@@ -168,6 +202,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
     edgeOverlapPairs,
     edgeOverlapLen: Math.round(edgeOverlapLen),
     throughNodePairs,
+    nearNodePairs,
     nodeOverlapPairs,
     overlapPairs,
     worst: worst.slice(0, 6).map((w) => w.what),
@@ -239,6 +274,8 @@ export interface Measured {
   edges: number;
   nodes: number;
   throughNodePairs: number;
+  /** Lines within the gap of a node they don't connect (#525): must be 0. */
+  nearNodePairs?: number;
   nodeOverlapPairs: number;
   edgeOverlapPairs: number;
   edgeOverlapLen: number;
@@ -305,6 +342,7 @@ export function ratchet(
   const improvements: string[] = [];
   for (const [key, m] of Object.entries(measured)) {
     if (m.throughNodePairs > 0) failures.push(`${key}: ${m.throughNodePairs} line(s) through a node (must be 0)`);
+    if ((m.nearNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nearNodePairs} line(s) within the gap of a node they don't connect (must be 0)`);
     if (m.nodeOverlapPairs > 0) failures.push(`${key}: ${m.nodeOverlapPairs} pair(s) of nodes on each other (must be 0)`);
     if ((m.nameNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nameNodePairs} line name(s) on a node (must be 0)`);
     if (m.showGraphAdded?.length) {

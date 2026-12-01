@@ -26,7 +26,8 @@
  * (stores/ioRowsStore.ts), with a word when the open model's layout is one
  * it doesn't apply to. And what the busy wheel looks like (#169): the
  * classic wheel by default, or a PsyNeuLink-style network and others, each
- * shown moving beside its name (stores/busyStore.ts).
+ * shown moving beside its name (stores/busyStore.ts). And the gap a line
+ * keeps from nodes it doesn't connect (#525; stores/lineNodeGapStore.ts).
  */
 
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
@@ -82,6 +83,7 @@ import {
   useEdgeLineStore,
   useEdgeLineWidth,
 } from "@/stores/edgeLineStore";
+import { DEFAULT_LINE_NODE_GAP, LINE_NODE_GAPS, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
 import {
   GRAPH_POINTERS,
   POINTER_SIZES,
@@ -117,6 +119,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="lines-between-nodes" title="Lines between nodes">
         <EdgeLineRow />
+        <div style={{ marginTop: 14 }}>
+          <LineNodeGapRow />
+        </div>
       </Group>
       <Group id="canvas-controls" title="Canvas controls">
         <FitButtonStyleRow />
@@ -736,6 +741,42 @@ function EdgeLineRow() {
         {EDGE_LINE_WIDTHS.map((w) => (
           <option key={w} value={String(w)}>
             {w} px{w === defaultWidth ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #525: the gap a line keeps from nodes it doesn't connect. The router reads
+// it live; Like show_graph works its courses out once per layout, so an
+// automatic Like show_graph layout is laid out again.
+function LineNodeGapRow() {
+  const gap = useLineNodeGapStore((s) => s.gap);
+  const setGap = useLineNodeGapStore((s) => s.setGap);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Gap between lines and other nodes" htmlFor="setting-line-node-gap">
+        How close a line may pass to a node it doesn't connect. Routed lines in
+        Auto Layered and Custom keep at least their usual spacing, more if this
+        is larger; in Like show_graph, a line that comes this close is bent
+        away in one smooth curve, or routed around the node.
+      </SettingLabel>
+      <select
+        id="setting-line-node-gap"
+        data-testid="setting-line-node-gap"
+        value={String(gap)}
+        onChange={(e) => {
+          setGap(Number(e.target.value));
+          if (useGraphSettings.getState().layoutStyle === "showgraph" && useModelStore.getState().autoLayout) {
+            void applyShowGraphLayoutNow();
+          }
+        }}
+        style={selectStyle}
+      >
+        {LINE_NODE_GAPS.map((g) => (
+          <option key={g} value={String(g)}>
+            {g} px{g === DEFAULT_LINE_NODE_GAP ? " (default)" : ""}
           </option>
         ))}
       </select>
