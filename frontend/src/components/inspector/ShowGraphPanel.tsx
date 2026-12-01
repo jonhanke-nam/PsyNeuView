@@ -4,11 +4,22 @@
  * Flow renderer doesn't (yet) support — notably show_pytorch=True, the
  * autodiff-flattened view of an AutodiffComposition.
  *
- * Supports zoom/pan via scroll wheel and buttons.
+ * Supports zoom/pan via scroll wheel and buttons. The picture is fitted to
+ * the panel and centred when it arrives, and re-fitted as the panel changes
+ * size, until the user zooms or pans it themselves (#526).
  */
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
+import {
+  centredPan,
+  fitPlacement,
+  keepCentre,
+  zoomAbout,
+  MIN_ZOOM,
+  MAX_ZOOM,
+  type Size,
+} from "@/utils/showGraphFit";
 
 interface ShowGraphOptions {
   show_cim: boolean;
@@ -65,10 +76,14 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   const [svg, setSvg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(0.5);
+  const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const fetchIdRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Fitted: the view follows the panel (a new picture, a resize). Cleared the
+  // moment the user zooms or pans; then their view is kept (#526).
+  const fittedRef = useRef(true);
 
   const compositionName =
     activeComposition || compositionNames[compositionNames.length - 1] || null;
@@ -109,9 +124,9 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       }
 
       const data = await resp.json();
+      // Placed (fitted, or kept as the user left it) once it is laid out:
+      // see the layout effect below.
       setSvg(data.svg);
-      setZoom(0.5); // Reset zoom on new SVG
-      setPan({ x: 0, y: 0 });
     } catch (e: any) {
       if (fetchId === fetchIdRef.current) {
         setError(e.message || "show_graph request failed");
@@ -149,6 +164,80 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   const panRef = useRef(pan);
   panRef.current = pan;
 
+  // A new model or composition starts fitted again.
+  useEffect(() => {
+    fittedRef.current = true;
+  }, [filePath, compositionName]);
+
+  /** The panel's size and the picture's own (unzoomed) size, in pixels. */
+  const measure = useCallback((): { panel: Size; content: Size } | null => {
+    const el = containerRef.current;
+    const content = contentRef.current;
+    if (!el || !content) return null;
+    return {
+      panel: { w: el.clientWidth, h: el.clientHeight },
+      // offsetWidth/Height are the layout size, which the transform doesn't change.
+      content: { w: content.offsetWidth, h: content.offsetHeight },
+    };
+  }, []);
+
+  const fit = useCallback(() => {
+    const m = measure();
+    const placed = m && fitPlacement(m.content, m.panel);
+    if (!placed) return;
+    fittedRef.current = true;
+    setZoom(placed.zoom);
+    setPan(placed.pan);
+  }, [measure]);
+
+  /** Zoom to `z2` about the panel's centre (the +, - and 100% buttons). */
+  const zoomAboutCentre = useCallback(
+    (z2: number) => {
+      const m = measure();
+      if (!m) return;
+      fittedRef.current = false;
+      const placed = zoomAbout({ zoom: zoomRef.current, pan: panRef.current }, z2, {
+        x: m.panel.w / 2,
+        y: m.panel.h / 2,
+      });
+      setZoom(placed.zoom);
+      setPan(placed.pan);
+    },
+    [measure],
+  );
+
+  // A picture arrives (first load, Refresh, an option toggled): fit it,
+  // unless the user has zoomed or panned since the last one; then keep their
+  // view. Before the paint, so it never shows in the corner first.
+  useLayoutEffect(() => {
+    if (svg && fittedRef.current) fit();
+  }, [svg, fit]);
+
+  // The panel changes size (the panel dragged, the window resized, the tab
+  // shown after being hidden at zero size): re-fit while fitted, otherwise
+  // keep the point at the centre where it was.
+  const panelSizeRef = useRef<Size | null>(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    panelSizeRef.current = { w: el.clientWidth, h: el.clientHeight };
+    const ro = new ResizeObserver(() => {
+      const before = panelSizeRef.current;
+      const after = { w: el.clientWidth, h: el.clientHeight };
+      panelSizeRef.current = after;
+      if (after.w <= 0 || after.h <= 0) return; // hidden: wait until shown
+      if (fittedRef.current || !before || before.w <= 0 || before.h <= 0) {
+        fit();
+        return;
+      }
+      if (before.w === after.w && before.h === after.h) return;
+      const kept = keepCentre({ zoom: zoomRef.current, pan: panRef.current }, before, after);
+      setPan(kept.pan);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [svg, fit]);
+
   // Wheel + trackpad-pinch zoom, anchored at the cursor (#703). Pinch arrives
   // as a wheel event with ctrlKey set, so both paths zoom. Depends on `svg`
   // because the container only mounts once an SVG has rendered.
@@ -161,16 +250,15 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
       const z = zoomRef.current;
-      const z2 = Math.min(3, Math.max(0.1, z - e.deltaY * 0.0015 * z));
+      // A fitted very large picture can sit below the minimum; never jump up to it.
+      const lo = Math.min(MIN_ZOOM, z);
+      const z2 = Math.min(MAX_ZOOM, Math.max(lo, z - e.deltaY * 0.0015 * z));
       if (z2 === z) return;
-      // Keep the content point under the cursor fixed: solve pan so that
-      // (cursor - pan)/z == (cursor - newPan)/z2.
-      const p = panRef.current;
-      setPan({
-        x: cx - ((cx - p.x) / z) * z2,
-        y: cy - ((cy - p.y) / z) * z2,
-      });
-      setZoom(z2);
+      fittedRef.current = false;
+      // Keep the content point under the cursor fixed.
+      const placed = zoomAbout({ zoom: z, pan: panRef.current }, z2, { x: cx, y: cy });
+      setPan(placed.pan);
+      setZoom(placed.zoom);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -197,6 +285,8 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
+      if (dx === 0 && dy === 0) return;
+      fittedRef.current = false;
       setPan((p) => ({ x: p.x + dx, y: p.y + dy }));
     };
     const onUp = () => {
@@ -300,33 +390,40 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
           }}
         >
           <button
-            onClick={() => setZoom((z) => Math.max(0.1, z - 0.1))}
+            data-testid="show-graph-zoom-out"
+            aria-label="Zoom out"
+            onClick={() => zoomAboutCentre(Math.max(Math.min(MIN_ZOOM, zoom), zoom / 1.2))}
             style={zoomBtnStyle}
           >
             -
           </button>
-          <span style={{ minWidth: 42, textAlign: "center" }}>
+          <span data-testid="show-graph-zoom" style={{ minWidth: 42, textAlign: "center" }}>
             {Math.round(zoom * 100)}%
           </span>
           <button
-            onClick={() => setZoom((z) => Math.min(3, z + 0.1))}
+            data-testid="show-graph-zoom-in"
+            aria-label="Zoom in"
+            onClick={() => zoomAboutCentre(Math.min(MAX_ZOOM, zoom * 1.2))}
             style={zoomBtnStyle}
           >
             +
           </button>
           <button
-            onClick={() => {
-              setZoom(0.5);
-              setPan({ x: 0, y: 0 });
-            }}
+            data-testid="show-graph-fit"
+            onClick={fit}
             style={{ ...zoomBtnStyle, width: "auto", padding: "1px 8px" }}
           >
             Fit
           </button>
           <button
+            data-testid="show-graph-actual-size"
             onClick={() => {
+              // Actual size, centred.
+              const m = measure();
+              if (!m) return;
+              fittedRef.current = false;
               setZoom(1);
-              setPan({ x: 0, y: 0 });
+              setPan(centredPan(m.content, m.panel, 1));
             }}
             style={{ ...zoomBtnStyle, width: "auto", padding: "1px 8px" }}
           >
@@ -364,19 +461,30 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       {svg && (
         <div
           ref={containerRef}
+          data-testid="show-graph-viewport"
           style={{
             flex: 1,
+            minHeight: 0,
             overflow: "hidden",
             background: "var(--pnv-surface-muted)",
             cursor: "grab",
             position: "relative",
           }}
         >
+          {/* Out of the flow at the top-left corner and as wide as the SVG,
+              so its layout size is the picture's own size whatever the
+              panel's width; placed only by the transform. */}
           <div
+            ref={contentRef}
+            data-testid="show-graph-picture"
             style={{
+              position: "absolute",
+              left: 0,
+              top: 0,
+              width: "max-content",
+              lineHeight: 0,
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               transformOrigin: "0 0",
-              padding: 8,
             }}
             dangerouslySetInnerHTML={{ __html: svg }}
           />
