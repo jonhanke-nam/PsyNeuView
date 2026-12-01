@@ -2,7 +2,7 @@
 
 After #428 every open took the view the page shows, but the edits (a
 parameter, a port, a node name, saving typed code) still re-read the model
-nested. Under a view menu reading "Flatten (all compositions)" the graph then
+nested. Under a view menu reading "Nested (all compositions)" the graph then
 came back nested after each edit until the next reload.
 """
 

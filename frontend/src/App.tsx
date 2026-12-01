@@ -173,7 +173,7 @@ export default function App() {
           {/* #215: with every panel hidden (a choice in Settings), the hint
               covers the pane area; the panels below stay mounted. */}
           <BlankScreen />
-          {/* #418: the splitters are PanelHandles: drag the line to resize, click
+          {/* #418: the splitters are PanelEdgeHandles: drag the line to resize, click
               its arrow tab (or Enter on the focused line) to collapse or restore.
               A collapsed pane keeps its handle on the edge. Hiding is refused for
               the last visible pane, and the shared notice says why (#213). */}
@@ -191,12 +191,7 @@ export default function App() {
             paneName="the code editor"
             onToggle={() => setPanelVisibleOrExplain("code", !codeVisible)}
             handleTestId="code-pane-handle"
-            // Its tab sits right of the line in the graph toolbar's 12px left
-            // margin, before the palette toggle and above the canvas (#418).
-            tabSide="after"
-            tabOffset={2}
-            tabAlong={28}
-            tabCross={12}
+            // Its tab hangs off the editor's right edge, centred top to bottom (#530).
             tabTestId="code-pane-toggle"
             first={
               /* Stable handle for the editor pane: the guided walkthroughs point at it (#1310). */
@@ -219,11 +214,8 @@ export default function App() {
                 paneName="the Inspector panel"
                 onToggle={() => setPanelVisibleOrExplain("bottom", !bottomVisible)}
                 handleTestId="bottom-panel-handle"
-                // Its tab hangs below the line into the tab bar's empty right
-                // end; collapsed, a 16px gutter at the foot holds it (#418).
-                tabSide="after"
-                tabCross={14}
-                tabAlong={40}
+                // Its tab hangs off the panel's top edge, centred left to right;
+                // collapsed, a 16px gutter at the foot holds it (#418, #530).
                 collapsedGutter={16}
                 tabTestId="bottom-panel-collapse"
                 first={<GraphCanvas />}

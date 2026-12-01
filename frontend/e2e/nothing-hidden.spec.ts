@@ -6,6 +6,8 @@
  * Layered with the direction fixed at Bottom-Up, and Auto Like show_graph).
  * Fits each to the window and scores it in flow units (src/utils/nothingHidden.ts):
  *   - lines through nodes and nodes on nodes: must be 0;
+ *   - lines within the gap of a node they don't connect (#525; the default
+ *     gap, Settings ▸ Appearance ▸ Gap between lines and other nodes): must be 0;
  *   - lines on lines (pairs, and their length), wiggles and hooks (#416):
  *     may not go up from docs/testing-coverage/nothing-hidden-baseline.json;
  *   - in Like show_graph, the canvas may draw show_graph's own overlaps but
@@ -53,13 +55,15 @@ const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright t
 // EGO in its nested, flattened and PyTorch views, a learning model, a
 // composition inside another), plus Botvinick for its pairs of opposite arrows
 // and Kalanthroff, whose Layered view stacks nodes closer than a line's
-// clearance (#513).
+// clearance (#513), and Cohen & Huston's horse race, whose show_graph courses
+// graze COLORS_INPUT at the canvas's node sizes (#525).
 const MODELS = [
   "reference_models/stroop_reference_basic.py",
   "reference_models/Giallanza2024_ego_study2.py",
   "reference_models/MontagueDayanSejnowski96.py",
   "reference_models/Botvinick_conflict_monitoring_model.py",
   "reference_models/Kalanthroff_PCTC_2018.py",
+  "reference_models/Cohen_Huston1994_horse_race.py",
   "demos/nested_compositions.py",
 ];
 
@@ -88,7 +92,7 @@ const LINE_NAMES_BUDGET_MS = 30;
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
 const viewSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const loaded = (page: Page) =>
   page.waitForResponse((r) => r.url().includes("/api/model/load") && r.ok(), { timeout: 60000 });
 
@@ -201,6 +205,7 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
     edges: s.edges,
     nodes: s.nodes,
     throughNodePairs: s.throughNodePairs,
+    nearNodePairs: s.nearNodePairs,
     nodeOverlapPairs: s.nodeOverlapPairs,
     edgeOverlapPairs: s.edgeOverlapPairs,
     edgeOverlapLen: s.edgeOverlapLen,
@@ -328,7 +333,8 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
           about:
             "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, " +
             "lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. " +
-            "Lines through nodes, nodes on nodes and line names on nodes (#508, measured with Line names on) must be 0 whatever this says; " +
+            "Lines through nodes, lines within the gap of a node they don't connect (#525), nodes on nodes and line names on nodes " +
+            "(#508, measured with Line names on) must be 0 whatever this says; " +
             "pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
           regenerate: UPDATE_COMMAND,
           measured: new Date().toISOString().slice(0, 10),

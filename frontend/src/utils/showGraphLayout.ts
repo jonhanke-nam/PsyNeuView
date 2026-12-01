@@ -30,6 +30,8 @@ import type { Point, ShowGraphCurve } from "@/stores/showGraphCurvesStore";
 import { LEARNED_PROJECTION_NODE } from "@/utils/learnedProjections";
 import { boundaryDir, nodeShapeFor, onShapeBoundary, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
 import { separateCourses, type SolidBox } from "@/utils/separateCourses";
+import { clearCourses } from "@/utils/clearCourses";
+import { currentLineNodeGap } from "@/stores/lineNodeGapStore";
 import { selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
 import { samplePath } from "@/utils/curveSmoothness";
 
@@ -754,7 +756,7 @@ function selfLoopLines(edges: Edge[], placed: Placed): Point[][] {
   return out;
 }
 
-/** The User Timing measure each separation pass records (#389). */
+/** The User Timing measure each separation pass records, with the clearance pass after it (#389, #525). */
 export const SEPARATION_MEASURE = "pnv-separate-courses";
 
 /**
@@ -807,17 +809,33 @@ function edgeCurves(edges: Edge[], placement: ShowGraphPlacement, placed: Placed
     const n = byId.get(id);
     if (n && n.type !== "compositionNode") solid.push({ id, ...b, shape: nodeShapeFor(n.data as ShapedNodeData | undefined) });
   }
+  const loops = selfLoopLines(edges, placed);
+  const original = Object.fromEntries(Object.entries(curves).map(([id, c]) => [id, c.pieces]));
   const { moved, ms } = separateCourses(
     Object.entries(curves).map(([id, c]) => ({ id, pieces: c.pieces, s: c.ends![0], t: c.ends![1] })),
     solid,
-    selfLoopLines(edges, placed),
+    loops,
   );
   for (const [id, pieces] of moved) {
     curves[id] = { ...curves[id], pieces, points: samplePieces(pieces), separated: true };
   }
-  // Its cost, for the performance panel and the e2e checks (#389: under ~20 ms on EGO).
+  // #525: then keep every course the gap (Settings ▸ Appearance) clear of the
+  // nodes it doesn't join: one smooth bow, or a reroute around the node.
+  const cleared = clearCourses(
+    Object.entries(curves).map(([id, c]) => ({
+      id, pieces: c.pieces, original: original[id], s: c.ends![0], t: c.ends![1],
+    })),
+    solid,
+    currentLineNodeGap(),
+  );
+  for (const [id, { pieces, how }] of cleared.moved) {
+    curves[id] = { ...curves[id], pieces, points: samplePieces(pieces), separated: true, cleared: how };
+  }
+  // Its cost, separation and clearance together, for the performance panel
+  // and the e2e checks (#389, #525: well under 20 ms on EGO).
+  const took = ms + cleared.ms;
   try {
-    performance.measure(SEPARATION_MEASURE, { start: performance.now() - ms, duration: ms });
+    performance.measure(SEPARATION_MEASURE, { start: performance.now() - took, duration: took });
   } catch {
     // No User Timing here (an old browser, or a test without it).
   }

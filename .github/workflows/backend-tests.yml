@@ -280,6 +280,18 @@ jobs:
           version: "0.9.11"
           enable-cache: false
 
+      # PsyNeuLink has two branches whose names differ only in case
+      # (models/EGO/testing and models/ego/testing). When uv can't resolve the
+      # commit through GitHub's API it fetches every branch, and git 2.52+ on
+      # a Mac's case-insensitive disk refuses to store them with its default
+      # ("files") ref storage. The "reftable" storage holds them both, and uv
+      # makes its copy of the repo with a plain `git init`, which takes this
+      # default. Needs git 2.45+ (the runner has 2.56).
+      - name: Let git store branch names that differ only in case
+        run: |
+          git --version
+          git config --global init.defaultRefFormat reftable
+
       - name: Install backend from the lock
         working-directory: backend
         run: |

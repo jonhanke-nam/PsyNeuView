@@ -1,0 +1,27 @@
+# Element names for stroop_with_labels.py (#534).
+#
+# PsyNeuView's own names for each number in a value (one name per unit).
+# PsyNeuLink never reads this file; the model runs the same without it.
+# Compare with the model's PsyNeuLink labels, which name a whole value
+# ('red' = [1, 0]), and its port names (COLOR, CHOICE), which name a port.
+
+color_input:
+  element_names: [red_ink, green_ink]
+
+word_input:
+  element_names: [red_word, green_word]
+
+task_input:
+  element_names: [color_task, word_task]
+
+color_hidden:
+  element_names: [red_from_color, green_from_color]
+
+word_hidden:
+  element_names: [red_from_word, green_from_word]
+
+output:
+  element_names: [evidence_red, evidence_green]
+
+response:
+  element_names: [say_red, say_green]

@@ -24,7 +24,7 @@ async function openNested(page: any, file = fixturePath("nested_minimal"), label
 function viewSelect(page: any) {
   return page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+    .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
     .first();
 }
 async function setFlatView(page: any) {

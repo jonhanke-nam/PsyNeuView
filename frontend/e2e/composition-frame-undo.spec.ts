@@ -52,9 +52,9 @@ async function openFromPath(page: Page, file: string) {
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
 
-/** The view menu: Flatten (all compositions), the compositions, PyTorch. */
+/** The view menu: Nested (all compositions), the compositions, PyTorch. */
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 
 /** Press a frame button by its aria-label and wait for the rebuild it starts. */
 async function press(page: Page, name: RegExp) {

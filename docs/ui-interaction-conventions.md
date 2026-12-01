@@ -153,7 +153,7 @@ changing what a click does.
 One control for everything that folds, so an arrow means the same thing
 everywhere. Two forms, one arrow:
 
-**Panel edges: `PanelHandle`** (`components/common/PanelHandle.tsx`). The
+**Panel edges: `PanelEdgeHandle`** (`components/common/PanelEdgeHandle.tsx`). The
 splitter is the control: a 1px line with a small rounded tab holding the arrow.
 
 - **Drag the line to resize; click the tab to collapse or restore.** A press
@@ -162,15 +162,18 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
 - **A collapsed pane keeps its handle on the edge**, with the arrow turned
   round, so it always comes back from where it went. No pane can vanish
   leaving nothing on screen.
-- **Tab placement:** the top of a vertical edge, the right end of a horizontal
-  one, and **never over the graph canvas** or another control. Each tab sits
-  wholly on one side of its line:
-  - the code pane's in the graph toolbar's 12px left margin, before the palette
-    toggle (open or collapsed);
-  - the bottom panel's below its line, in the tab bar's empty right end; when
-    the panel is collapsed, a 16px gutter at the window's foot holds it, so the
-    canvas ends above it;
-  - the Components panel's inside the panel, in the strip's right margin.
+- **Tab placement (#530):** centred along the edge, and **hanging off the
+  panel** on the side it expands into, like a tab attached to the panel's
+  outer edge: its attached side is square, its outer corners round. The line
+  runs the edge's full length. The tab moves with the edge and its arrow turns
+  round when the panel opens. It is drawn above the canvas.
+  - the code editor's off its right edge, centred top to bottom (open or
+    collapsed);
+  - the bottom panel's off its top edge, centred left to right; when the panel
+    is collapsed, a 16px gutter at the window's foot holds it, so the canvas
+    ends above it;
+  - the Components panel's off its right edge, centred top to bottom, as the
+    strip and open in full.
 - **Keyboard and ARIA, the WAI-ARIA "window splitter" pattern:** the line is
   `role="separator"`, focusable, with `aria-valuenow` (the pane's share, in
   percent). The arrow keys along its axis resize it (10px, Shift for 50px),
@@ -233,7 +236,7 @@ checks the handles and every listed fold with the mouse and the keyboard.
 - Is the highlight trigger at least as large as the clickable area?
 - If hovering reveals it, does hovering *it* keep it revealed?
 - Repeated element? Use a CSS class, not `onMouseEnter`.
-- Does it fold something? Use `PanelHandle` (a panel edge) or `DisclosureArrow`
+- Does it fold something? Use `PanelEdgeHandle` (a panel edge) or `DisclosureArrow`
   in a button with `aria-expanded` (a row), as above.
 
 ## History

@@ -281,7 +281,7 @@ export const CompositionNode = memo(function CompositionNode({
             <button
               onClick={onCollapse}
               title={flattened
-                ? "Collapse this composition to a single node (shows the model nested, not flattened)"
+                ? "Collapse this composition to a single node (leaves Nested (all compositions) for the composition's own view)"
                 : "Collapse this composition to a single node"}
               aria-label={`Collapse composition ${d.label}`}
               // #418: − stays its own symbol (a graph operation), but says the composition is open.

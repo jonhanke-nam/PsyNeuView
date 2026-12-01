@@ -11,6 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { openSettings } from "@/components/common/settings/sections";
+import { chip, useBadgesCompact } from "./badgeChip";
 import { currentAutosaveInputs, useAutosave } from "@/hooks/useAutosave";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { useEditLockStore } from "@/stores/editLockStore";
@@ -20,6 +21,8 @@ import { usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { autosaveBlock, autosaveStatus, autosaveTooltip } from "@/utils/autosave";
 
 export function AutosaveStatus() {
+  // A chip in the badge column beside the model title (#522).
+  const compact = useBadgesCompact();
   useAutosave();
 
   const enabled = useAutosaveStore((s) => s.enabled);
@@ -63,6 +66,7 @@ export function AutosaveStatus() {
     now: Math.max(now, lastAt ?? 0),
   });
   if (!status) return null;
+  const tone = status.tone === "warning" ? "var(--pnv-warning)" : "var(--pnv-text-hint)";
 
   return (
     <button
@@ -70,21 +74,13 @@ export function AutosaveStatus() {
       data-testid="autosave-status"
       data-tone={status.tone}
       onClick={() => openSettings("general")}
-      title={autosaveTooltip(seconds, block)}
-      style={{
-        flexShrink: 0,
-        marginLeft: 6,
-        padding: "0 4px",
-        border: "none",
-        background: "none",
-        fontSize: "var(--pnv-fs-11)",
-        fontFamily: "inherit",
-        whiteSpace: "nowrap",
-        cursor: "pointer",
-        color: status.tone === "warning" ? "var(--pnv-warning)" : "var(--pnv-text-hint)",
-      }}
-    >
-      {status.text}
-    </button>
+      {...chip(
+        compact,
+        status.text,
+        undefined,
+        { background: "none", cursor: "pointer", color: tone },
+        autosaveTooltip(seconds, block),
+      )}
+    />
   );
 }

@@ -74,9 +74,9 @@ async function openFromPath(page: Page, file: string) {
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
 
-/** The view menu: Flatten (all compositions), the compositions, PyTorch. */
+/** The view menu: Nested (all compositions), the compositions, PyTorch. */
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 
 /** Show the model nested (the view that folds and opens compositions). */
 async function showNested(page: Page) {

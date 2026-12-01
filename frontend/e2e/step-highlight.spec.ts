@@ -168,7 +168,7 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
     // (#428). EM folds to one node in the nested view, so switch to it.
     const viewMenu = page
       .locator("select")
-      .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+      .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
       .first();
     const nested = await viewMenu.locator("option").filter({ hasText: /^EGO$/ }).first().getAttribute("value");
     await Promise.all([

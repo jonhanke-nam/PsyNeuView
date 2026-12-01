@@ -2,7 +2,7 @@
  * However a model is opened, it shows in the view the view menu names (#428).
  *
  * Opened from the Open menu's Reference Models section, EGO showed its EM
- * composition folded while the view menu read "Flatten (all compositions)",
+ * composition folded while the view menu read "Nested (all compositions)",
  * and EM's Expand reloaded the model but left it folded. That open (with the
  * demo, PsyNeuLink example, project and upload opens) did not send the view,
  * so the backend built the model nested, its default; and Expand, reading only
@@ -32,9 +32,9 @@ const loaded = (page: Page) =>
 const openMenu = (page: Page) => page.getByTestId("open-menu").click();
 const menuList = (page: Page) => page.getByTestId("open-menu-list");
 
-/** The view menu: Flatten (all compositions), PyTorch, the compositions. */
+/** The view menu: Nested (all compositions), PyTorch, the compositions. */
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 /** EM drawn as a frame, open, with its members inside. */

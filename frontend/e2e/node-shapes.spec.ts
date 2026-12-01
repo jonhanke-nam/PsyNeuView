@@ -43,7 +43,7 @@ async function openModel(page: Page, file: string, label: string) {
 async function nestedView(page: Page) {
   const viewSelect = page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+    .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
     .first();
   await expect(viewSelect).toBeVisible({ timeout: 30_000 });
   const values = await viewSelect.locator("option").evaluateAll((os) =>

@@ -234,14 +234,23 @@ export function GraphToolbar() {
           const laid = applyLayout(style, nodes, edges, { direction });
           setNodes(laid);
         }}
+        data-testid="layout-style"
+        data-applies={autoLayout ? "now" : "in-auto"}
         style={{
           fontSize: "var(--pnv-fs-11)",
           padding: "2px 4px",
           border: "1px solid var(--pnv-border)",
           borderRadius: 4,
           background: "var(--pnv-surface)",
+          // #524: in Custom the saved layout is shown, not this style: the
+          // picker looks inactive, and says so beside it and on hover.
+          ...(autoLayout ? {} : { color: "var(--pnv-text-hint)", borderStyle: "dashed" }),
         }}
-        title="Auto-layout engine (Layered = Dagre DAG; Radial/Force ignore direction; Like show_graph = PsyNeuLink's show_graph arrangement)"
+        title={
+          autoLayout
+            ? "Auto-layout engine (Layered = Dagre DAG; Radial/Force ignore direction; Like show_graph = PsyNeuLink's show_graph arrangement)"
+            : "Layout: Custom shows your saved layout, not this style. The style is what Auto draws, and what Reset Custom Layout lays out; picking one here rearranges the nodes once without saving."
+        }
       >
         {LAYOUT_STYLES.map((o) => (
           <option key={o.id} value={o.id} title={o.hint}>
@@ -249,6 +258,14 @@ export function GraphToolbar() {
           </option>
         ))}
       </select>
+      {!autoLayout && (
+        <span
+          data-testid="layout-style-applies"
+          style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-hint)", whiteSpace: "nowrap" }}
+        >
+          applies in Auto
+        </span>
+      )}
 
       <span style={{ width: 1, height: 20, background: "var(--pnv-border-light)", margin: "0 4px" }} />
 

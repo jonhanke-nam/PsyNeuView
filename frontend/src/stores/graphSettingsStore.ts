@@ -88,9 +88,9 @@ interface GraphSettings {
   bundleEdges: boolean;
   // #955/#956 spacing knobs, tunable live:
   //   edgeLaneGap       — px between parallel/fanned edges (hub spread + bow).
-  //   edgeNodeClearance — px a routed edge keeps clear of node boxes it detours.
+  // The clearance between a line and the nodes it detours is its own
+  // setting since #525 (stores/lineNodeGapStore.ts).
   edgeLaneGap: number;
-  edgeNodeClearance: number;
   // Arrow appearance (#319). Global across all projection edges. The line
   // width is its own setting since #107 (stores/edgeLineStore.ts).
   arrowheadSize: number;           // chevron half-length, px
@@ -142,7 +142,6 @@ interface GraphSettings {
   setAvoidNodes: (v: boolean) => void;
   setFloatingPorts: (v: boolean) => void;
   setEdgeLaneGap: (v: number) => void;
-  setEdgeNodeClearance: (v: number) => void;
   setArrowheadSize: (v: number) => void;
   setArrowheadPosition: (v: number) => void;
   setNodeBorderWidth: (v: number) => void;
@@ -186,7 +185,6 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   floatingPorts: true,
   bundleEdges: true,
   edgeLaneGap: 16,
-  edgeNodeClearance: 20,
   // #912: seeded from the rendering-defaults config (show_graph parity),
   // runtime-overridable via /rendering-defaults.json.
   arrowheadSize: RENDERING_DEFAULTS.arrowheadSize,
@@ -199,7 +197,7 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   showCIMs: false,
   showFullTypes: false,
   showPortDots: loadShowPorts(),
-  // #48: open in Flatten (all compositions), like show_graph draws nested
+  // #48: open in Nested (all compositions), like show_graph draws nested
   // compositions in place by default.
   flat: true,
   pytorch: false,
@@ -232,7 +230,6 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   setFloatingPorts: (v) => set({ floatingPorts: v }),
   setBundleEdges: (v) => set({ bundleEdges: v }),
   setEdgeLaneGap: (v) => set({ edgeLaneGap: v }),
-  setEdgeNodeClearance: (v) => set({ edgeNodeClearance: v }),
   setArrowheadSize: (v) => set({ arrowheadSize: v }),
   setArrowheadPosition: (v) => set({ arrowheadPosition: v }),
   setNodeBorderWidth: (v) => set({ nodeBorderWidth: v }),

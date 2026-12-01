@@ -22,7 +22,7 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
 import { Button } from "@/components/common/Button";
-import { PanelHandle } from "@/components/common/PanelHandle";
+import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 
 /** #354: the drag is over, dropped or not. */
@@ -171,13 +171,12 @@ export function PaletteSidebar() {
         transition: "width 0.15s ease",
       }}
     >
-      {/* #418: the fold between the full panel and the icon strip is the
-          panel-edge handle on the right edge, its tab at the top: › in the
-          strip shows the full panel, ‹ folds it back. It replaced the strip's
-          small bordered chevron (#414), which sat in the palette buttons'
-          column and read as one of them. The panel is not resizable, so only
-          the tab acts. */}
-      <PanelHandle
+      {/* #418, #530: the fold between the full panel and the icon strip is
+          the panel-edge handle on the right edge, its tab centred top to
+          bottom and hanging off the edge: › on the strip shows the full
+          panel, ‹ folds it back. The panel is not resizable, so only the tab
+          acts. */}
+      <PanelEdgeHandle
         orientation="vertical"
         foldToward="left"
         expanded={!isCompact}
@@ -187,12 +186,10 @@ export function PaletteSidebar() {
         expandLabel="Show the full Components panel"
         testId="palette-handle"
         tabTestId={isCompact ? "palette-strip-expand" : "palette-fold"}
-        tabOffset={6}
-        // Inside the panel, in the strip's 7px right margin, never over the canvas (#418).
-        tabSide="before"
-        tabCross={7}
+        // Off the panel's right edge, drawn above the canvas (#530).
+        tabSide="after"
         // Over the panel's own border, so the line and the border are one.
-        style={{ left: "calc(100% - 1px)" }}
+        style={{ left: "100%" }}
       />
       {/* Header: the full panel only; the strip has none (#418). */}
       {!isCompact && (

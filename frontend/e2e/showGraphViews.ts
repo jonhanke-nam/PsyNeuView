@@ -27,7 +27,7 @@ export const REFERENCE_MODELS = [
 ].map((f) => `reference_models/${f}`);
 
 export const viewSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 
 /** Open a model by its path relative to backend/, or by an absolute path (a Library model's, #425). */
 export async function openModel(page: Page, model: string) {

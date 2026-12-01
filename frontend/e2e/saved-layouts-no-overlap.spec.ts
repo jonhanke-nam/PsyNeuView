@@ -64,7 +64,7 @@ async function openSaved(page: Page, file: string) {
   // is the nested view's, under the outermost composition.
   const view = page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+    .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
     .first();
   if ((await view.count()) && (await view.inputValue()) === "__flat__") {
     const outer = await view.locator('optgroup[label="Composition"] option').first().getAttribute("value");

@@ -35,7 +35,7 @@ function egoCopy(): { model: string; layout: string } {
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const layoutMenu = (page: Page) => page.locator('select:has(option[value="showgraph"])').first();
 const toggle = (page: Page) => page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
 const prediction = (page: Page) => canvas(page).locator('.react-flow__node[data-id="PREDICTION"]');

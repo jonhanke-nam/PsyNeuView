@@ -806,7 +806,7 @@ export function InspectorPanel() {
                 <div><strong>Import style:</strong> {diagnostics.importStyle}</div>
               )}
               {diagnostics.isStandardized !== undefined && (
-                <div><strong>Format:</strong> {diagnostics.isStandardized ? "standardized" : "free-form"}</div>
+                <div><strong>Format:</strong> {diagnostics.isStandardized ? "Standard format" : "Python script"}</div>
               )}
             </div>
             {diagnostics.lineage && (
@@ -1520,7 +1520,7 @@ export function InspectorPanel() {
             fontSize: s(11),
             color: "var(--pnv-text-secondary)",
           }}
-          title="The nested composition path this node was flattened out of"
+          title="The nested composition this node was inlined from"
         >
           <span style={{ color: "var(--pnv-text-hint)", letterSpacing: 0.3 }}>FROM </span>
           {data.compPath.map((c) => c.replace(/-\d+$/, "")).join("  ›  ")}
@@ -2416,6 +2416,7 @@ function PortRow({
           flexWrap: "wrap",
         }}
         title="Element labels (from PsyNeuLink element_names; sidecar overrides if set)"
+        data-testid="port-element-names"
       >
         <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>elements:</span>
         {elementNames.map((label, i) => (

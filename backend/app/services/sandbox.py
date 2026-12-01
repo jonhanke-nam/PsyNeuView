@@ -197,9 +197,10 @@ class WarmWorker:
 
             elapsed = time.time() - t0
             if ready_line == "###READY###":
-                logger.info(f"[perf] Warm worker started in {elapsed:.2f}s (PID {proc.pid})")
+                # Named by kind (#518): a pool worker is the safe path, so the log says which ran.
+                logger.info(f"[perf] {self.NAME} started in {elapsed:.2f}s (PID {proc.pid})")
             else:
-                logger.warning(f"Warm worker sent unexpected ready signal: {ready_line!r}")
+                logger.warning(f"{self.NAME} sent unexpected ready signal: {ready_line!r}")
             self._notify_ready(True, elapsed)
             return proc
         except Exception as e:
@@ -379,7 +380,7 @@ class WarmWorker:
                         self._restart()
                         return {"error": "Worker closed connection"}
                     elapsed = time.time() - t0
-                    logger.info(f"[perf] warm worker {task}: {elapsed:.2f}s")
+                    logger.info(f"[perf] {self.NAME.lower()} {task}: {elapsed:.2f}s")
                     try:
                         return json.loads(result_line)
                     except json.JSONDecodeError as e:

@@ -21,6 +21,62 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## PsyNeuLink's case-clashing branches broke the macOS install (2026-12-01)
+
+**Caught by:** `backend-tests` → "macOS PyTorch runs (#458)", at "Install
+backend from the lock", on #532, #537, #547 and the 0.6.18-rc2 batch (#549).
+A CI-environment catch, not a product bug.
+
+PsyNeuLink has branches whose names differ only in case:
+`models/EGO/testing` and `models/ego/testing` (and `models/ego/*` beside
+`models/EGO/*`). When uv can't resolve a commit through GitHub's API, it
+fetches every branch. The macOS runner's git is now 2.56, and since git 2.52 a
+fetch on a case-insensitive disk with the default ("files") ref storage
+refuses such names and fails. Every attempt failed the same way, so it was not
+a flake. Older git (Apple's 2.50) fetched them silently and kept only one of
+each pair.
+
+**Fix:** the macOS job runs `git config --global init.defaultRefFormat
+reftable` before the install. uv makes its copy of the repo with a plain
+`git init`, which takes that default, and reftable stores both names (checked
+locally: uv's copy came out as reftable, and a full branch fetch into a
+reftable repo kept both `models/EGO/testing` and `models/ego/testing`).
+`test_ci_macos_git_reftable.py` fails if a macOS job installs PsyNeuLink from
+git without that step first.
+
+## The toolbar grew 1 px with a model open, on Linux fonts (2026-12-01)
+
+**Caught by:** `e2e` → `toolbar-title-room.spec.ts` ("the toolbar's height
+does not change"), on #529's own CI and again on the 0.6.18-rc2 batch (#549),
+both attempts; it passes on macOS
+
+The model's title and its badges stood in two fixed lines, 15 px and 12 px:
+27 px. On macOS the toolbar's 12 px-text buttons are 27 px tall too, so the
+row didn't change; with CI's Linux fonts they are 26 px, so opening a model
+made the toolbar 44 px instead of 43. The block is now a fixed 26 px (14 px
+and 12 px lines, one constant in `badgeChip.ts`, with explicit line heights
+and `box-sizing`), never taller than the row whatever the fonts, and the
+source badge's wrapper no longer adds a line-box strut. The spec now also
+checks the block is 26 px and that no title line or chip is cut off. #529's
+own branch needs the same fix.
+
+## A write guard and a hit sweep met two 0.6.18-rc2 changes (2026-12-01)
+
+**Caught by:** `backend pytest` → `test_model_writes_registered.py`, and
+`e2e` → `graph-hit-areas.spec.ts`, both red on the PRs' own CI (#545, #536)
+and again locally on the 0.6.18-rc2 batch
+
+- **#545 (the stale reference layout notice, #524)** writes its answers file
+  and the layout sidecars directly. Neither is a model's source, but the guard
+  from #450 rightly asks every direct write to be listed with its reason. Both
+  are now listed in `NOT_MODEL_WRITES`.
+- **#536 (panel tabs hang off the panel, #530)**: with the view zoomed in
+  three steps, EGO's Output_CIM lay at the canvas's bottom edge under the
+  bottom panel's tab, so the sweep found the tab where the node should be.
+  Zoomed in or out, a node can lie at or past the canvas's edge; there the
+  tab is like the edge itself, so the sweep allows it. In the fitted view
+  nothing may lie under a tab, and the sweep still checks that.
+
 ## A line name covered two nodes stacked closer than a name is tall (2026-12-01)
 
 **Caught by:** `e2e` → `nothing-hidden.spec.ts` (the ratchet), run locally on

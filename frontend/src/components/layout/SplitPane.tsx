@@ -8,13 +8,13 @@
  * pane has a minimum. A hidden pane stays mounted at zero size (its state is
  * kept); the other fills the split.
  *
- * One pane is the collapsible one, and the handle on its edge (PanelHandle)
+ * One pane is the collapsible one, and the handle on its edge (PanelEdgeHandle)
  * collapses and restores it. The handle stays on the edge while that pane is
  * collapsed, so it always comes back from where it went.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { PanelHandle, type Direction } from "@/components/common/PanelHandle";
+import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
 
 export interface SplitPaneProps {
   /** "row": side by side, a vertical line between. "column": stacked, a horizontal line. */
@@ -37,7 +37,11 @@ export interface SplitPaneProps {
   onToggle: () => void;
   /** e.g. "the code editor": the tab says "Collapse the code editor" / "Show the code editor". */
   paneName: string;
-  /** Where the tab sits (PanelHandle): its side of the line, offset, and size. */
+  /**
+   * Where the tab sits (PanelEdgeHandle): its side of the line, offset, and
+   * size. By default it hangs off the collapsible pane on the side that pane
+   * expands into, centred along the edge (#530).
+   */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
   tabAlong?: number;
@@ -151,6 +155,13 @@ export function SplitPane({
 
   const gutter = collapsedGutter && collapsible === "second" && !secondVisible && firstVisible ? collapsedGutter : 0;
 
+  // The tab lies outside the collapsible pane, on the side it expands into
+  // (#530); on the window's own edge (the other pane hidden) it turns inward,
+  // so it stays on screen.
+  const at = gutter ? undefined : edgeAt(firstVisible, secondVisible);
+  const side =
+    tabSide ?? (at === "start" ? "after" : at === "end" ? "before" : collapsible === "first" ? "after" : "before");
+
   const foldToward: Direction =
     collapsible === "first" ? (row ? "left" : "up") : row ? "right" : "down";
 
@@ -204,7 +215,7 @@ export function SplitPane({
         data-testid={gutter && testId ? `${testId}-gutter` : undefined}
         style={{ flex: `0 0 ${gutter}px`, position: "relative", zIndex: 35 }}
       >
-        <PanelHandle
+        <PanelEdgeHandle
           orientation={row ? "vertical" : "horizontal"}
           foldToward={foldToward}
           expanded={expanded}
@@ -216,11 +227,15 @@ export function SplitPane({
           resize={resize}
           testId={handleTestId}
           tabTestId={tabTestId}
-          tabSide={tabSide}
+          tabSide={side}
           tabOffset={tabOffset}
           tabAlong={tabAlong}
           tabCross={tabCross}
-          at={gutter ? undefined : edgeAt(firstVisible, secondVisible)}
+          at={at}
+          // A collapsed second pane's edge is the gutter's far side (a pixel
+          // in, so its line shows): the tab hangs off it into the gutter,
+          // never over the first pane.
+          style={gutter ? (row ? { left: "calc(100% - 1px)" } : { top: "calc(100% - 1px)" }) : undefined}
         />
       </div>
       <div id={collapsible === "second" ? paneId : undefined} style={paneStyle(secondMin, secondVisible, false)}>

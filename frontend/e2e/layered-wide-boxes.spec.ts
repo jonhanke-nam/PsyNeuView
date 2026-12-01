@@ -145,7 +145,7 @@ for (const [style, name] of [
         .locator("select")
         .filter({
           has: page.locator("option", {
-            hasText: "Flatten (all compositions)",
+            hasText: "Nested (all compositions)",
           }),
         })
         .first();

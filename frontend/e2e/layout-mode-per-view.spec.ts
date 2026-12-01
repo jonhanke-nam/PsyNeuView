@@ -3,7 +3,7 @@
  *
  * The nested view and the flat view keep separate saved positions (#719). A
  * model with positions saved only for the nested view opens in Custom; before
- * #47, switching to Flatten (all compositions) stayed in Custom although the
+ * #47, switching to Nested (all compositions) stayed in Custom although the
  * flat view had nothing saved, so the automatic layout (e.g. Like show_graph)
  * was never applied there. Switching views now re-picks the mode from that
  * view's saved positions, as a fresh open does.
@@ -17,7 +17,7 @@ import path from "path";
 function viewSelect(page: any) {
   return page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+    .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
     .first();
 }
 

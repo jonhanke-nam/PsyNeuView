@@ -54,6 +54,7 @@ change after which it wouldn't build is not written. Output labels can be added
 on the first output port only, for now: PsyNeuLink fails on output labels given
 per port unless each port has exactly two, an upstream bug, so PsyNeuView writes
 them as the shorthand until it is fixed.
+See [Labels](../labels.md) for what labels are and how runs use them.
 
 ---
 

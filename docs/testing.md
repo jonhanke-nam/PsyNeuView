@@ -94,7 +94,7 @@ silently drift from the app. See [tutorials/README.md](tutorials/README.md).
 ### Nothing hidden on the graph (a ratchet) {#nothing-hidden}
 
 Design principle 3 says nothing on the graph is hidden or confusing (#389).
-`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens six
+`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens seven
 models, each on a freshly loaded page:
 
 - the basic Stroop reference;
@@ -102,6 +102,7 @@ models, each on a freshly loaded page:
 - MontagueDayanSejnowski96;
 - Botvinick, for its pairs of opposite arrows;
 - Kalanthroff, whose Layered view stacks nodes closer than a line's clearance (#513);
+- Cohen & Huston's horse race, whose show_graph courses graze COLORS_INPUT at the canvas's node sizes (#525);
 - `demos/nested_compositions.py`.
 
 Each view is measured in every layout it offers: Custom (where it has saved
@@ -113,12 +114,13 @@ scored in flow units, so zoom doesn't matter. The scoring is `src/utils/nothingH
 | Check | Rule |
 |---|---|
 | Lines through nodes | A line inside the oval of a node it doesn't connect to, for 4 units or more. Composition frames don't count. **Must be 0.** |
+| Lines near nodes (#525) | A line within the gap (the setting's default, 8 units) of the oval of a node it doesn't connect to, for 4 units or more; a node one of the line's ends sits on is one it connects. **Must be 0.** |
 | Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
 | Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
 | Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
 | Line names on nodes (#508) | A line name's box that intersects a node's box (not a frame's). **Must be 0.** |
 | Line names on names (#508) | Pairs of line-name boxes that intersect. **May not go up** (0 in every view today). Placing the names must take under 30 ms (under 5 ms on EGO). |
-| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and that pass must take under 100 ms (about 15 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
+| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and keeps every course the gap clear of nodes it doesn't join (#525); the two passes together must take under 100 ms (well under 20 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
 
 The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
 `model | view | layout`. It also records how many nodes and lines each view

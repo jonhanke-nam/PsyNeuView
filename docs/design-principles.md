@@ -67,6 +67,16 @@ misread what connects to what because one thing sits on top of another.
   ([#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464)).
 - **Arrows never pass behind or through nodes they don't connect to.** An
   arrow routes around any node in its way.
+- **Arrows keep a clear gap from nodes they don't connect to.** An arrow
+  never passes closer than the gap to such a node, so it never touches or
+  crosses its outline. The gap is a setting, *Settings ▸ Appearance ▸ Gap
+  between lines and other nodes* (8 px by default, 0–24). Routed arrows keep
+  at least their usual 20 px from node boxes, or the gap if it is larger,
+  and half of that where two nodes stand closer than twice it
+  ([#517](https://github.com/jonhanke-nam/PsyNeuView/issues/517)). In Like
+  show_graph, an arrow that comes within the gap is bowed away by one smooth
+  bend, or rerouted around the node when a bend can't clear it
+  ([#525](https://github.com/jonhanke-nam/PsyNeuView/issues/525)).
 - **Nodes never overlap.** This holds in every layout, Custom included, after
   moves, additions and expanded compositions.
 - **Labels stay readable.** Arrow labels and port names don't sit on top of
@@ -81,7 +91,13 @@ line, never a ripple, and no more than one extra change of direction
 ([#389](https://github.com/jonhanke-nam/PsyNeuView/issues/389)). This is done
 once when the layout is made, not while a node is dragged. So in a few
 places the canvas departs slightly from show_graph's picture to keep every
-arrow visible.
+arrow visible. The same pass then keeps every course the gap clear of nodes
+it doesn't join: PsyNeuView's nodes are drawn a little larger than
+show_graph's ovals, so a course that just misses an oval in show_graph's
+picture can graze the canvas's node. Such a course is bowed away by one
+smooth bend, by no more than the gap plus the 12 units, or, if no bend
+clears it, rerouted around the node
+([#525](https://github.com/jonhanke-nam/PsyNeuView/issues/525)).
 
 The first application is a second arrow dragged between two nodes that are
 already connected, which was drawn exactly on top of the first
@@ -93,8 +109,8 @@ work, a "nothing hidden" check across every reference model and view, is
 arrow, node or label end up on top of another, or an arrow behind a node?
 
 **What CI checks:** `e2e/nothing-hidden.spec.ts` measures representative
-models in every view and layout. It fails on any arrow through a node or any
-node on another. It also fails if overlapping arrows, wiggles or hooks rise
+models in every view and layout. It fails on any arrow through a node, any
+arrow within the gap of a node it doesn't connect to, or any node on another. It also fails if overlapping arrows, wiggles or hooks rise
 above the committed baseline, `docs/testing-coverage/nothing-hidden-baseline.json`.
 In Like show_graph, it fails on an overlap that show_graph's own picture
 doesn't have; the canvas may have fewer than show_graph, since it nudges

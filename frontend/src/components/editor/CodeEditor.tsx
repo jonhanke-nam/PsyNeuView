@@ -1050,6 +1050,7 @@ export function CodeEditor() {
                 </optgroup>
               </select>
               <span
+                data-testid="code-editor-side-file-count"
                 style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap", flexShrink: 0 }}
                 title={`This model is one .py source plus ${bundle.length - 1} associated sidecar file(s)`}
               >
