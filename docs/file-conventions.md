@@ -185,13 +185,41 @@ source tag. The parts, in priority order:
 3. the source tag: Reference, Library, Example, Demo or Your file;
 4. the folder, shortened to its last two names (the user's own file only).
 
-**When space runs out**, parts go from the end: the folder first, then the
-tag, then the file name. Then the title is shortened in the middle, keeping
-its start and its author/year end ("Stroop — Bidi… (Cohen & Huston 1994)");
-when even that does not fit, its start and its last characters. The title
-is never hidden: it keeps at least 120 px, and the badges after it (format,
-read only, autosave) are cut off before it goes below that. The title never
-wraps and never changes the toolbar's height.
+**The badges beside the title** (#522): the file's format, read only, the
+PsyNeuLink source and autosave. They are compact chips in words, in two rows
+beside the title's two lines, one badge to a row and each centred on its
+line ("Python script · not standard format" by the model's name, "PsyNeuLink
+from GitHub · read only" by the file name); a third badge starts a second
+column. They never change the toolbar's height.
+
+**The title wins the toolbar's space** (#522). When the badges in their full
+words would leave the title less than it needs to show in full, they switch
+to their compact words first ("Python script", "GitHub · read only"; the full
+words stay in the hover text and the accessible name), and only then is the
+title shortened. The Mac app's update notice ("Updated to …", "… is
+available") is not in the toolbar while a model is open: it sits at the
+right end of the model's bar under the toolbar, beside "Watching for
+changes". So at the common window widths (1440, 1728 and 2000 px) a
+Reference Model's title shows in full: "Conflict Monitoring — Stroop
+(Botvinick et al. 2001)", "Stroop — Bidirectional (Cohen & Huston 1994)" and
+"TD Learning / dopamine (Montague, Dayan & Sejnowski 1996)" do at 1440 px
+(`e2e/toolbar-title-room.spec.ts`); at 1280 px the longest of them is
+shortened.
+
+**When space still runs out**, parts go from the end: the folder first, then
+the tag, then the file name. Then the title is shortened, keeping its start,
+which is what tells two models apart, in this order:
+
+1. its start and its whole author/year end, when that keeps at least 16
+   characters of start: "Stroop — Bidirect… (Cohen & Huston 1994)";
+2. its start and its author/year end cut to first author and year, when that
+   keeps at least 10: "Stroop — Bidirection… (Cohen 1994)";
+3. its start alone: "Stroop — Bidirect…";
+4. for a title with no author/year end, its start and its last characters.
+
+The title is never hidden: it keeps at least 120 px, and the folded badges
+are cut off before it goes below that. The title never wraps and never
+changes the toolbar's height.
 
 Each line is shortened by this rule: the title's line on its own, and the
 second line drops the tag before it shortens the file name (or folder).
@@ -200,6 +228,17 @@ Everything is shown in full on hover, and in the **model card** a click on
 the title opens: title, file, full path, where it came from, the working
 copy and the file it was made from, and the PsyNeuLink in use, with Copy
 path. The window or tab title is the model's title.
+
+The model card also says the file's **format**, in plain words (#523):
+"Standard format" for a file that starts with the `# PsyNeuLink Model File`
+header, otherwise "Python script", with what that means (it opens, runs and
+edits as usual; where PsyNeuView can't follow the code an edit may be view
+only, and Model Diagnostics lists any) and Convert to Standard Format, which
+asks first and keeps the original as `.original.py`. The toolbar's format
+badge says the same in words, "Python script · not standard format" or
+"Standard format", and a click on it opens the explanation and Convert. It
+was an orange FREE-FORM tag, which read like a warning and said nothing
+until hovered (`frontend/src/utils/modelFormat.ts`).
 
 ### One model, one file name
 

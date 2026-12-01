@@ -90,6 +90,7 @@ Escape, which every row has.
 | Open PsyNeuLink test as model | dialog | `common/DeveloperTestsModal.tsx` | `developer-tests-modal` | Open ▾ Developer / Tests… (developer mode) | ×, click outside, Cancel, Open | trap |
 | Save a copy as… | dialog | `layout/Toolbar.tsx` | `save-copy-dialog` | the toolbar's Save a copy as… | ×, click outside, Cancel, Save (not while saving) | trap |
 | Why this file is read only | dialog | `layout/Toolbar.tsx` | `pnl-read-only-note` | the "PsyNeuLink from … · read only" tag beside the model name (a managed PsyNeuLink) | ×, click outside, the tag again, Save a copy as… | no trap |
+| Python script / Standard format (the file's format) | dialog | `layout/Toolbar.tsx` | `format-note` | the format tag beside the model name, "Python script · not standard format" or "Standard format" (#523) | ×, Escape, click outside, the tag again, Convert to Standard Format | no trap |
 | This model (the model card) | dialog | `layout/ModelTitle.tsx` | `model-card` | the model title in the toolbar (#422) | ×, click outside, the title again | no trap |
 | Layout menu | menu | `layout/Toolbar.tsx` | `layout-menu-list` | Layout ▾ | the Layout button, click outside, a pick | leaves focus |
 | Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs | the Tutorials button, click outside, a pick | leaves focus |
@@ -108,7 +109,7 @@ Escape, which every row has.
 | Changes since save | dialog | `common/ChangesSinceSaveDialog.tsx` | `changes-since-save` | the orange unsaved dot beside the model name; History ▸ Changes since save… | ×, click outside, Close | trap |
 | Leave the tutorial? / Start in a new window? / Save your changes first? / Resume at step N? | dialog | `common/TutorialChoiceDialog.tsx` | `tutorial-choice` | opening another model during a walkthrough; starting one with something in progress; either replacing unsaved work here; starting one left part-way | ×, click outside, Stay here or Cancel, its other answers | trap |
 | Revert the file to this save | dialog | `common/RevertToSaveDialog.tsx` | `revert-to-save` | History ▸ a save marker ▸ Revert the file to this save…; History's "You've undone to" line | ×, click outside, Cancel, Revert the file (not while reverting) | trap |
-| Convert to Standard Format? | dialog | `common/DiagnosticPanel.tsx` | `convert-confirm-dialog` | Convert to Standard Format, in the diagnostics panel | ×, click outside, Cancel, Convert | trap |
+| Convert to Standard Format? | dialog | `common/DiagnosticPanel.tsx` | `convert-confirm-dialog` | Convert to Standard Format, in the diagnostics panel or the model card (#523) | ×, click outside, Cancel, Convert | trap |
 | Snippet menu | menu | `editor/CodeEditor.tsx` | `snippet-menu` | + Snippet in the editor header | the Snippet button, click outside, a pick | leaves focus |
 | Sidecar placement | menu | `editor/SidecarPlacementPicker.tsx` | `sidecar-placement-menu` | Files: in the editor header | the button, click outside, a pick | leaves focus |
 | Sidecar variant | menu | `editor/SidecarVariantPicker.tsx` | `sidecar-variant-menu` | Layout: / Labels: in the editor header | the button, click outside, a pick | takes focus |

@@ -13,9 +13,14 @@
  *   4. the folder (the user's own file only).
  *
  * When they don't fit, parts go from the end: the folder first, then the tag,
- * then the file name. Then the label is shortened in the middle, keeping its
- * start and its author/year end. The label is never hidden entirely. The
- * full text is always on hover and in the model card. Written down in
+ * then the file name. Then the label is shortened, keeping its start and its
+ * author/year end (cut to first author and year, then dropped, if need be).
+ * The label is never hidden entirely. The full text is always on hover and
+ * in the model card.
+ *
+ * The label comes before everything else in the toolbar row (#522): the
+ * badges after it switch to compact words first, and the app-update notice sits in the
+ * bar under the toolbar, so at common window widths it is not shortened. Written down in
  * docs/file-conventions.md ("Which model is open").
  */
 
@@ -89,19 +94,54 @@ export function titleParts(id: ModelIdentity): TitleParts {
 const AUTHOR_END = /\s*\([^()]*\)$/;
 
 /**
- * The label shortened to at most `max` characters, in the middle: its start
- * and its author/year end stay. Never empty — at worst its first character
- * and an ellipsis.
+ * The least of the label's start kept before its author/year end (#522): the
+ * start is what tells two models apart ("Stroop — Bidirectional", "Stroop —
+ * Horse Race"), so it wins over co-authors. With the whole end it keeps at
+ * least MIN_START_FULL_END characters; with the end cut to first author and
+ * year, at least MIN_START.
+ */
+const MIN_START_FULL_END = 16;
+const MIN_START = 10;
+
+/**
+ * The author/year end cut to its first author and year (#522):
+ * "(Botvinick et al. 2001)" → "(Botvinick 2001)". Null when it has no year
+ * or is already that short.
+ */
+export function shortAuthorEnd(end: string): string | null {
+  const m = end.match(/^\(\s*([^\s,&]+)[^()]*?(\d{4}[a-z]?)\s*\)$/);
+  if (!m) return null;
+  const short = `(${m[1]} ${m[2]})`;
+  return short.length < end.length ? short : null;
+}
+
+/**
+ * The label shortened to at most `max` characters (#422, #522). In order,
+ * the first that fits:
+ *
+ *   1. its start, an ellipsis and its whole author/year end, when that
+ *      leaves at least MIN_START_FULL_END characters of start:
+ *      "Conflict Monitoring… (Botvinick et al. 2001)";
+ *   2. the same with the end cut to first author and year, when that leaves
+ *      at least MIN_START: "Stroop — Bidirection… (Cohen 1994)";
+ *   3. with an author/year end, its start alone: "Stroop — Bidirect…";
+ *   4. without one, its start and its last characters, about half each.
+ *
+ * Never empty — at worst its first character and an ellipsis.
  */
 export function shortenLabel(label: string, max: number): string {
   if (label.length <= max) return label;
   const keep = Math.max(1, max - 1); // room for the ellipsis
   const end = label.match(AUTHOR_END)?.[0].trim() ?? "";
-  // Keep the whole author/year end when it leaves at least 4 characters of start.
-  if (end && keep - end.length - 1 >= 4) {
-    const head = label.slice(0, keep - end.length - 1).trimEnd();
-    return `${head}… ${end}`;
+  const ends: [string | null, number][] = [[end, MIN_START_FULL_END], [end ? shortAuthorEnd(end) : null, MIN_START]];
+  for (const [e, least] of ends) {
+    if (e && keep - e.length - 1 >= least) {
+      const head = label.slice(0, keep - e.length - 1).trimEnd();
+      return `${head}… ${e}`;
+    }
   }
+  // With an author/year end, the start alone: it says which model (#522).
+  if (end) return `${label.slice(0, keep).trimEnd()}…`;
   const headLen = Math.ceil(keep / 2);
   const tailLen = keep - headLen;
   return `${label.slice(0, headLen).trimEnd()}…${tailLen > 0 ? label.slice(-tailLen).trimStart() : ""}`;

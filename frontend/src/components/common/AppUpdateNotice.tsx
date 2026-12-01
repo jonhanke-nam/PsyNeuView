@@ -3,16 +3,19 @@
  * or just installed (PsyNeuView-MacApp#79), and the one-time question whether
  * to install updates automatically (#79: consent first, default off).
  *
- * Inside the Mac app, a small notice in the toolbar says a newer version is
- * ready. Install… opens the app's own update window; Later hides it for that
+ * Inside the Mac app, a small notice says a newer version is ready: in the
+ * bar under the toolbar while a model is open, so the toolbar's room goes to
+ * the model's name (#522), and in the toolbar otherwise. Install… opens the app's own update window; Later hides it for that
  * version for a day. The app supplies the state through its settings bridge
  * (`appUpdate`), so this works only inside the app; in a browser, or with an
  * app from before #6, nothing shows.
  */
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/common/Button";
 import { useNotificationStore } from "@/stores/notificationStore";
+import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import {
   answerAutoInstallOffer,
   dismissJustUpdated,
@@ -49,6 +52,8 @@ export function AppUpdateNotice() {
   const [offerClosed, setOfferClosed] = useState(false);
   const [dismissal, setDismissal] = useState<Dismissal | null>(() => loadDismissal());
   const addNotification = useNotificationStore((s) => s.addNotification);
+  // The bar under the toolbar, while a model is open (#522).
+  const slot = useStatusBarSlotStore((s) => s.el);
 
   useEffect(() => {
     if (!hasSettingsBridge()) return;
@@ -74,6 +79,7 @@ export function AppUpdateNotice() {
   const update = shown?.appUpdate ?? null;
   const kind = noticeKind(update, shown?.justUpdated, dismissal, Date.now());
   const notesURL = kind === "updated" ? shown?.justUpdated?.releaseNotesURL : update?.releaseNotesURL;
+  const wrap = (node: React.ReactNode) => (slot ? createPortal(node, slot) : node);
   const fail = (what: string) => (e: any) => addNotification("error", `${what}: ${e?.message || e}`);
 
   return (
@@ -88,8 +94,8 @@ export function AppUpdateNotice() {
             .catch(fail("Couldn't save your choice"));
         }}
       />
-      {kind && (
-        <div role="status" data-testid="app-update-notice" data-kind={kind} style={noticeStyle}>
+      {kind && wrap(
+        <div role="status" data-testid="app-update-notice" data-kind={kind} data-place={slot ? "bar" : "toolbar"} style={slot ? inBarStyle : noticeStyle}>
           <span
             data-testid="app-update-text"
             title={kind !== "updated" && update?.releasedAt ? `Released ${new Date(update.releasedAt).toLocaleString()}` : undefined}
@@ -106,13 +112,14 @@ export function AppUpdateNotice() {
             </a>
           )}
           {kind === "ready" && (
-            <Button kind="small" data-testid="app-update-restart" onClick={() => installAndRelaunch().catch(fail("Couldn't restart"))}>
+            <Button kind={slot ? "link" : "small"} style={slot ? ON_TINT : undefined} data-testid="app-update-restart" onClick={() => installAndRelaunch().catch(fail("Couldn't restart"))}>
               Restart now
             </Button>
           )}
           {kind === "available" && (
             <Button
-              kind="small"
+              kind={slot ? "link" : "small"}
+              style={slot ? ON_TINT : undefined}
               data-testid="app-update-install"
               onClick={() => installMacAppUpdate().catch(fail("Couldn't open the update"))}
             >
@@ -142,7 +149,7 @@ export function AppUpdateNotice() {
               Later
             </Button>
           )}
-        </div>
+        </div>,
       )}
     </>
   );
@@ -160,6 +167,17 @@ const noticeStyle: React.CSSProperties = {
   border: "1px solid var(--pnv-primary-tint-border)",
   borderRadius: 4,
   whiteSpace: "nowrap",
+};
+
+// In the bar under the toolbar: that bar's text size, and no taller than its
+// line, so the bar keeps its height (#522).
+const inBarStyle: React.CSSProperties = {
+  ...noticeStyle,
+  fontSize: "var(--pnv-fs-11)",
+  padding: "0 2px 0 8px",
+  lineHeight: "14px",
+  maxHeight: 16,
+  marginRight: 10,
 };
 
 // On the notice's blue tint the primary blue reads below WCAG AA (3.9:1);

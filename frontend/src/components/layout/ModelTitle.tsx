@@ -27,6 +27,9 @@ import {
   type TitleParts,
 } from "@/utils/modelTitle";
 import { pnlSourceName, type PsyNeuLinkInfo } from "@/utils/pnlSources";
+import { ConvertButton } from "@/components/common/DiagnosticPanel";
+import { useModelStore } from "@/stores/modelStore";
+import { FORMAT_EXPLANATION, FORMAT_NAME, modelFormat } from "@/utils/modelFormat";
 
 const GAP = 6;
 
@@ -93,11 +96,17 @@ export function ModelTitle({
   filePath,
   bundleOrigin,
   available,
+  onNeeds,
 }: {
   filePath: string;
   bundleOrigin?: string | null;
   /** Pixels the title may take; measured by the toolbar chip around it. */
   available: number;
+  /**
+   * Told the width the title needs to show in full (#522), so the chip can
+   * fold the badges beside it before it shortens the title.
+   */
+  onNeeds?: (width: number) => void;
 }) {
   const identity = useModelIdentity(filePath);
   const ensure = useModelIdentityStore((s) => s.ensure);
@@ -145,6 +154,15 @@ export function ModelTitle({
     setFitted({ label: one.label, second: second ? two.label : "", tag: two.tag });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, parts.label, second, parts.tag]);
+
+  // The width of the title in full: its wider line (#522).
+  useLayoutEffect(() => {
+    if (!onNeeds) return;
+    const line1 = big.measure(parts.label, "label");
+    const line2 = second ? small.measure(second, "file") + GAP + small.measure(parts.tag, "tag") : 0;
+    onNeeds(Math.ceil(Math.max(line1, line2)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parts.label, second, parts.tag, onNeeds]);
 
   const shown = fitted ?? { label: parts.label, second, tag: parts.tag };
   const tooltip = identityTooltip(id, bundleOrigin);
@@ -224,6 +242,11 @@ function ModelCard({
 }) {
   const [pnl, setPnl] = useState<PsyNeuLinkInfo | null>(null);
   const [copied, setCopied] = useState(false);
+  // Whether the file is in the standard format (#523): the open model's text.
+  const source = useModelStore((s) => s.source);
+  const starConverted = useModelStore((s) => s.starImportConverted);
+  const openPath = useModelStore((s) => s.filePath);
+  const format = modelFormat(source, starConverted);
   useEffect(() => {
     let live = true;
     fetch("/api/settings/info")
@@ -265,6 +288,19 @@ function ModelCard({
         <Row name="Name" testId="model-card-label">{identity.title ?? identity.file}</Row>
         <Row name="File"><span style={{ fontFamily: "var(--pnv-font-mono)" }}>{identity.file}</span></Row>
         <Row name="From" testId="model-card-source">{SOURCE_DESCRIPTION[identity.source]}</Row>
+        {format && (
+          <Row name="Format" testId="model-card-format">
+            <strong style={{ fontWeight: 600 }}>{FORMAT_NAME[format]}</strong>
+            <span style={{ display: "block", marginTop: 2, color: "var(--pnv-text-secondary)", wordBreak: "normal", lineHeight: 1.45 }}>
+              {FORMAT_EXPLANATION[format]}
+            </span>
+            {format !== "standard" && openPath && (
+              <span style={{ display: "block", marginTop: 6 }}>
+                <ConvertButton filePath={openPath} compact />
+              </span>
+            )}
+          </Row>
+        )}
         <Row name="Full path" testId="model-card-path">{abbreviateHome(path)}</Row>
         {identity.workingCopy && identity.original && (
           <Row name="Working copy" testId="model-card-working-copy">
