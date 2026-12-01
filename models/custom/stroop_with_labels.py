@@ -25,6 +25,20 @@ Here
 - ``task_input`` takes 'color naming' or 'word reading';
 - ``response`` reports 'red' or 'green'.
 
+Three kinds of names, side by side
+----------------------------------
+This model also shows the two other ways a model's parts get names, so all
+three can be compared on one model (see docs/design/naming-layers.md):
+
+- port names (PsyNeuLink, in this file): the input ports are called COLOR,
+  WORD and TASK, and ``response``'s output port is CHOICE, instead of the
+  default InputPort-0 and RESULT;
+- labels (PsyNeuLink, in this file): a name for a whole value, as above;
+- element names (PsyNeuView, in the side file
+  ``stroop_with_labels.elements.yaml``): a name for each number in a value,
+  such as red_ink and green_ink for ``color_input``'s two units. PsyNeuLink
+  never sees these.
+
 An output label is matched only when the value equals its vector (to
 within rounding), so ``response`` picks the winner of ``output`` with a
 one-hot function: its value is always exactly [1, 0] or [0, 1]. ``output``
@@ -43,19 +57,19 @@ import numpy as np
 
 # Inputs, each with labels for its two values
 color_input = pnl.ProcessingMechanism(
-    input_shapes=2,
+    input_ports=[{pnl.NAME: 'COLOR', pnl.VARIABLE: [0, 0]}],
     params={pnl.INPUT_LABELS_DICT: {'red': [1, 0], 'green': [0, 1]}},
     name='color_input',
 )
 
 word_input = pnl.ProcessingMechanism(
-    input_shapes=2,
+    input_ports=[{pnl.NAME: 'WORD', pnl.VARIABLE: [0, 0]}],
     params={pnl.INPUT_LABELS_DICT: {'red': [1, 0], 'green': [0, 1]}},
     name='word_input',
 )
 
 task_input = pnl.ProcessingMechanism(
-    input_shapes=2,
+    input_ports=[{pnl.NAME: 'TASK', pnl.VARIABLE: [0, 0]}],
     params={pnl.INPUT_LABELS_DICT: {'color naming': [1, 0], 'word reading': [0, 1]}},
     name='task_input',
 )
@@ -84,6 +98,7 @@ output = pnl.TransferMechanism(
 response = pnl.ProcessingMechanism(
     input_shapes=2,
     function=pnl.OneHot(mode=pnl.MAX_INDICATOR),
+    output_ports=[{pnl.NAME: 'CHOICE'}],
     params={pnl.OUTPUT_LABELS_DICT: {'red': [1, 0], 'green': [0, 1]}},
     name='response',
 )
