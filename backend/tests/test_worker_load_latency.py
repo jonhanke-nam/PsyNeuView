@@ -20,9 +20,9 @@ from app.main import app
 # live backend reuses a single worker across loads.
 client = TestClient(app)
 
-# Warm introspection is ~0.5–3s (EGO ~2s). The budget sits well under the 30s
-# INTROSPECT_TIMEOUT so a wedge / near-timeout trips it, with headroom for a cold
-# worker + slow CI.
+# Warm introspection is ~0.5–3s (EGO ~2s). The budget sits well under the open's
+# time limit (120s, open_limits; it was 30s before #509) so a wedge or a
+# ballooning introspection trips it, with headroom for a cold worker + slow CI.
 BUDGET_S = 25
 
 

@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Optional
 
+from app.services import open_limits
 from app.services.stderr_summary import (
     count_warnings as count_stderr_warnings,
     summarize as summarize_stderr,
@@ -34,9 +35,14 @@ logger = logging.getLogger(__name__)
 # tight, it is to be FINITE — see _start().
 WORKER_READY_TIMEOUT = 120
 
-# Default timeouts in seconds
-INTROSPECT_TIMEOUT = 30
+# Default timeouts in seconds. Opening (building) a model has its own limit,
+# 120 s unless PSYNEUVIEW_OPEN_SECONDS says otherwise: see open_limits (#509).
+# It was 30 s here, which a slow or busy computer could exceed.
 RUN_TIMEOUT = 300  # 5 minutes for execution runs
+
+# Tasks that run the model rather than only build it: they keep RUN_TIMEOUT
+# and are never stopped by Cancel on an open.
+_RUN_TASKS = ("run", "learn")
 
 # Path to the worker script
 WORKER_PATH = str(Path(__file__).parent / "sandbox_worker.py")
@@ -59,6 +65,10 @@ class WarmWorker:
         self._stderr_thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._on_ready = on_ready
+        # The open the person may cancel (#509): set while a user-requested
+        # build is with the worker, read without the lock by cancel_open().
+        self._cancellable = False
+        self._cancel = threading.Event()
         self._start()
 
     def _notify_ready(self, ok: bool, elapsed: float) -> None:
@@ -195,90 +205,134 @@ class WarmWorker:
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
+    def cancel_open(self) -> bool:
+        """Stop the open the worker is building now, if the person asked for
+        it (#509). Returns whether there was one. Runs without the lock (the
+        task holds it): it ends the worker process, and the task, seeing the
+        flag, restarts it and answers ``cancelled``."""
+        proc = self._proc
+        if not self._cancellable or proc is None:
+            return False
+        self._cancel.set()
+        try:
+            proc.kill()
+        except Exception:  # noqa: BLE001 - it ended on its own
+            pass
+        logger.info("Open cancelled: stopped the model runner's build")
+        return True
+
+    def _stopped(self, error: str) -> dict:
+        """The worker ended mid-task: say it was cancelled if it was. Caller
+        holds the lock and has restarted the worker."""
+        if self._cancel.is_set():
+            return {"error": open_limits.CANCELLED_MESSAGE, "open_stopped": open_limits.CANCELLED}
+        return {"error": error}
+
     def send_task(
         self,
         task: str,
         params: dict,
         timeout: int,
         on_progress: Optional[Callable[[dict], None]] = None,
+        cancellable: bool = False,
     ) -> dict:
         """Send a task to the warm worker and wait for the result.
 
         ``on_progress`` receives each progress line the task emits, parsed
         (#357); without it they are collected like any other output.
+        ``cancellable`` lets ``cancel_open()`` stop it (#509).
         """
         with self._lock:
-            if not self.is_alive():
-                self._restart()
-            if not self.is_alive():
-                return {"error": "Warm worker failed to start"}
-
-            payload = json.dumps({"task": task, "params": params})
-            t0 = time.time()
-
+            self._cancel.clear()
+            self._cancellable = cancellable
             try:
-                # Send the task
-                self._proc.stdin.write(payload + "\n")
-                self._proc.stdin.flush()
+                return self._send_task(task, params, timeout, on_progress)
+            finally:
+                self._cancellable = False
+                self._cancel.clear()
 
-                # Poll stdout with a short inner timeout so the deadline check
-                # actually fires when the worker is stuck and producing no output.
-                # Plain readline() is blocking, so the previous loop never
-                # re-checked the deadline once the worker stopped writing.
-                sel = selectors.DefaultSelector()
-                sel.register(self._proc.stdout, selectors.EVENT_READ)
+    def _send_task(self, task, params, timeout, on_progress) -> dict:
+        """``send_task``'s body. Caller holds the lock."""
+        if not self.is_alive():
+            self._restart()
+        if not self.is_alive():
+            return {"error": "Warm worker failed to start"}
 
-                output_lines = []
-                deadline = time.time() + timeout
-                try:
-                    while True:
-                        remaining = deadline - time.time()
-                        if remaining <= 0:
-                            logger.warning(
-                                f"Warm worker timed out after {timeout}s, restarting..."
-                            )
-                            self._restart()
-                            return {
-                                "error": f"Script execution timed out after {timeout} seconds. "
-                                f"This may indicate an infinite loop or a very long computation."
-                            }
+        payload = json.dumps({"task": task, "params": params})
+        t0 = time.time()
 
-                        if self._proc.poll() is not None:
-                            self._restart()
-                            return {"error": "Worker process died during execution"}
+        try:
+            # Send the task
+            self._proc.stdin.write(payload + "\n")
+            self._proc.stdin.flush()
 
-                        if not sel.select(timeout=min(0.5, remaining)):
-                            continue
+            # Poll stdout with a short inner timeout so the deadline check
+            # actually fires when the worker is stuck and producing no output.
+            # Plain readline() is blocking, so the previous loop never
+            # re-checked the deadline once the worker stopped writing.
+            sel = selectors.DefaultSelector()
+            sel.register(self._proc.stdout, selectors.EVENT_READ)
 
-                        line = self._proc.stdout.readline()
-                        if not line:
-                            self._restart()
-                            return {"error": "Worker closed connection"}
+            output_lines = []
+            deadline = time.time() + timeout
+            try:
+                while True:
+                    remaining = deadline - time.time()
+                    if remaining <= 0:
+                        logger.warning(
+                            f"Warm worker timed out after {timeout}s, restarting..."
+                        )
+                        self._restart()
+                        return _timed_out(task, timeout)
 
-                        line = line.rstrip("\n")
-                        if on_progress is not None and line.startswith(PROGRESS_MARKER):
-                            try:
-                                on_progress(json.loads(line[len(PROGRESS_MARKER):]))
-                            except Exception:
-                                pass  # a garbled progress line never fails the task
-                            continue
-                        if line == RESULT_MARKER:
-                            result_line = self._proc.stdout.readline().rstrip("\n")
-                            elapsed = time.time() - t0
-                            logger.info(f"[perf] warm worker {task}: {elapsed:.2f}s")
-                            try:
-                                return json.loads(result_line)
-                            except json.JSONDecodeError as e:
-                                return {"error": f"Failed to parse worker output: {e}"}
-                        else:
-                            output_lines.append(line)
-                finally:
-                    sel.close()
+                    if self._proc.poll() is not None:
+                        self._restart()
+                        return self._stopped("Worker process died during execution")
 
-            except (BrokenPipeError, OSError) as e:
-                logger.warning(f"Warm worker pipe error: {e}, restarting...")
-                self._restart()
-                return {"error": f"Worker communication error: {e}"}
+                    if not sel.select(timeout=min(0.5, remaining)):
+                        continue
+
+                    line = self._proc.stdout.readline()
+                    if not line:
+                        self._restart()
+                        return self._stopped("Worker closed connection")
+
+                    line = line.rstrip("\n")
+                    if on_progress is not None and line.startswith(PROGRESS_MARKER):
+                        try:
+                            on_progress(json.loads(line[len(PROGRESS_MARKER):]))
+                        except Exception:
+                            pass  # a garbled progress line never fails the task
+                        continue
+                    if line == RESULT_MARKER:
+                        result_line = self._proc.stdout.readline().rstrip("\n")
+                        elapsed = time.time() - t0
+                        logger.info(f"[perf] warm worker {task}: {elapsed:.2f}s")
+                        try:
+                            return json.loads(result_line)
+                        except json.JSONDecodeError as e:
+                            return {"error": f"Failed to parse worker output: {e}"}
+                    else:
+                        output_lines.append(line)
+            finally:
+                sel.close()
+
+        except (BrokenPipeError, OSError) as e:
+            logger.warning(f"Warm worker pipe error: {e}, restarting...")
+            self._restart()
+            return self._stopped(f"Worker communication error: {e}")
+
+
+def _timed_out(task: str, timeout: int) -> dict:
+    """The answer for a task stopped at its time limit. A build says which
+    limit and how to raise it (#509); a run keeps its own words."""
+    if task in _RUN_TASKS:
+        return {
+            "error": f"Script execution timed out after {timeout} seconds. "
+            f"This may indicate an infinite loop or a very long computation."
+        }
+    return {"error": open_limits.time_limit_message(timeout), "open_stopped": open_limits.TIME,
+            "time_limit": timeout}
 
 
 # Global warm worker instance — started on first use
@@ -367,6 +421,16 @@ def _user_task():
             _user_tasks_cond.notify_all()
 
 
+def cancel_open() -> bool:
+    """Stop the model a person is opening, if one is being built (#509).
+
+    Only a user-requested build is stopped: never a run, and never the
+    background work that gives way (the examples probe)."""
+    with _warm_worker_lock:
+        worker = _warm_worker
+    return worker.cancel_open() if worker is not None else False
+
+
 # A request that asked for fresh builds (#473): the worker then neither uses
 # nor keeps a built model or an introspection answer for it. For tests and
 # diagnostics; set by the ``fresh`` field of a load or run request, or the
@@ -388,10 +452,10 @@ def run_in_sandbox(
     if timeout is None:
         # introspect with developer_mode=True actually runs the script's
         # .run/.learn calls (#273 / #249), so it needs the longer run-timeout.
-        if task in ("run", "learn") or (task == "introspect" and params.get("developer_mode")):
+        if task in _RUN_TASKS or (task == "introspect" and params.get("developer_mode")):
             timeout = RUN_TIMEOUT
         else:
-            timeout = INTROSPECT_TIMEOUT
+            timeout = open_limits.open_seconds()
 
     if fresh_builds.get():
         params = {**params, "fresh": True}
@@ -405,7 +469,11 @@ def run_in_sandbox(
     else:
         with _user_task():
             worker = _get_warm_worker()
-            result = worker.send_task(task, params, timeout, **extra)
+            result = worker.send_task(task, params, timeout, cancellable=task not in _RUN_TASKS, **extra)
+
+    # A build the limit or the person stopped is not retried elsewhere.
+    if result.get("open_stopped"):
+        return result
 
     # If the warm worker failed, try a cold-start fallback
     if "error" in result and "Worker" in result["error"]:
@@ -466,10 +534,7 @@ def _run_cold(task: str, params: dict, timeout: int) -> dict:
         return json.loads(json_str)
 
     except subprocess.TimeoutExpired:
-        return {
-            "error": f"Script execution timed out after {timeout} seconds. "
-            f"This may indicate an infinite loop or a very long computation."
-        }
+        return _timed_out(task, timeout)
     except json.JSONDecodeError as e:
         return {"error": f"Failed to parse worker output: {e}"}
     except Exception as e:

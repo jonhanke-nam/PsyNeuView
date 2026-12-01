@@ -68,7 +68,10 @@ def test_sandbox_timeout():
     try:
         result = run_in_sandbox("introspect", {"file_path": path}, timeout=2)
         assert "error" in result
-        assert "timed out" in result["error"]
+        # A build stopped at its limit says which limit and how to raise it (#509).
+        assert result["open_stopped"] == "time"
+        assert "stopped after 2 seconds" in result["error"]
+        assert "PSYNEUVIEW_OPEN_SECONDS" in result["error"]
     finally:
         Path(path).unlink(missing_ok=True)
 
