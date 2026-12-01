@@ -102,6 +102,24 @@ test.describe("the model's name wins the toolbar's space (#522)", { tag: "@ci" }
       expect(await toolbar.locator('[data-testid="app-update-notice"]').count()).toBe(0);
       // The toolbar's height does not change.
       expect((await toolbar.boundingBox())!.height).toBe(emptyHeight);
+      // Because the title and its badges are a fixed 26 px block, the height
+      // of a row of 12 px-text buttons with Linux fonts (27 on macOS): no
+      // font's metrics can make it taller (CI's Linux fonts once made it 27,
+      // the toolbar 1 px taller). And nothing in it is cut off top or bottom.
+      expect((await page.getByTestId("model-name").boundingBox())!.height).toBe(26);
+      const cut = await page.evaluate(() => {
+        const out: string[] = [];
+        const block = document.querySelector('[data-testid="model-title"]')!.getBoundingClientRect();
+        for (const id of ["model-title-label", "model-title-file"]) {
+          const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+          if (r.top < block.top - 0.5 || r.bottom > block.bottom + 0.5) out.push(`${id} outside the title`);
+        }
+        for (const el of Array.from(document.querySelectorAll('[data-testid="model-badges"] button')) as HTMLElement[]) {
+          if (el.scrollHeight > el.clientHeight + 0.5) out.push(`${el.dataset.testid} text taller than its chip`);
+        }
+        return out;
+      });
+      expect(cut).toEqual([]);
     }
 
     // A folded badge still opens its note.

@@ -30,6 +30,7 @@ import { pnlSourceName, type PsyNeuLinkInfo } from "@/utils/pnlSources";
 import { ConvertButton } from "@/components/common/DiagnosticPanel";
 import { useModelStore } from "@/stores/modelStore";
 import { FORMAT_EXPLANATION, FORMAT_NAME, modelFormat } from "@/utils/modelFormat";
+import { CHIP_HEIGHT, TITLE_BLOCK_HEIGHT, TITLE_LINE_HEIGHT } from "./badgeChip";
 
 const GAP = 6;
 
@@ -187,6 +188,9 @@ export function ModelTitle({
           alignItems: "flex-start",
           justifyContent: "center",
           minWidth: 0,
+          boxSizing: "border-box",
+          height: TITLE_BLOCK_HEIGHT,
+          lineHeight: `${TITLE_LINE_HEIGHT}px`,
           overflow: "hidden",
           background: "none",
           border: "none",
@@ -195,11 +199,11 @@ export function ModelTitle({
           textAlign: "left",
         }}
       >
-        <span style={{ display: "flex", alignItems: "center", lineHeight: "15px", height: 15 }}>
+        <span style={{ display: "flex", alignItems: "center", lineHeight: `${TITLE_LINE_HEIGHT}px`, height: TITLE_LINE_HEIGHT, flexShrink: 0 }}>
           <span data-testid="model-title-label" style={{ ...ONE_LINE, ...STYLE.label }}>{shown.label}</span>
         </span>
         {(shown.second || shown.tag) && (
-          <span style={{ display: "flex", gap: GAP, alignItems: "center", lineHeight: "12px", height: 12 }}>
+          <span style={{ display: "flex", gap: GAP, alignItems: "center", lineHeight: `${CHIP_HEIGHT}px`, height: CHIP_HEIGHT, flexShrink: 0 }}>
             {shown.second && (
               <span
                 data-testid={`model-title-${secondKind}`}

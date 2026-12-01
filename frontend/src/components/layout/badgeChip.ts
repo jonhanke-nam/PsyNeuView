@@ -27,8 +27,18 @@ export function useBadgesCompact(): boolean {
 
 /** A chip's height: the title's second line, so the two rows line up with its two lines. */
 export const CHIP_HEIGHT = 12;
+/** The title's first line (the model's name, 12 px text). */
+export const TITLE_LINE_HEIGHT = 14;
+/**
+ * The whole title-and-badges block: its two lines, 26 px. Fixed, with
+ * explicit line heights, so no font's metrics can make it taller than the
+ * toolbar's row of 12 px-text buttons (26 px with Linux fonts, 27 on macOS):
+ * the toolbar keeps its height with a model open (#522; 15 px here made it
+ * 1 px taller on CI's Linux fonts).
+ */
+export const TITLE_BLOCK_HEIGHT = TITLE_LINE_HEIGHT + CHIP_HEIGHT;
 /** The rows the badges stand in: the title's two lines (ModelTitle.tsx). */
-export const BADGE_ROWS = "15px 12px";
+export const BADGE_ROWS = `${TITLE_LINE_HEIGHT}px ${CHIP_HEIGHT}px`;
 
 const VISUALLY_HIDDEN: CSSProperties = {
   position: "absolute",

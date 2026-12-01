@@ -21,6 +21,22 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The toolbar grew 1 px with a model open, on Linux fonts (2026-12-01)
+
+**Caught by:** `e2e` → `toolbar-title-room.spec.ts` ("the toolbar's height
+does not change"), on #529's own CI and again on the 0.6.18-rc2 batch (#549),
+both attempts; it passes on macOS
+
+The model's title and its badges stood in two fixed lines, 15 px and 12 px:
+27 px. On macOS the toolbar's 12 px-text buttons are 27 px tall too, so the
+row didn't change; with CI's Linux fonts they are 26 px, so opening a model
+made the toolbar 44 px instead of 43. The block is now a fixed 26 px (14 px
+and 12 px lines, one constant in `badgeChip.ts`, with explicit line heights
+and `box-sizing`), never taller than the row whatever the fonts, and the
+source badge's wrapper no longer adds a line-box strut. The spec now also
+checks the block is 26 px and that no title line or chip is cut off. #529's
+own branch needs the same fix.
+
 ## A write guard and a hit sweep met two 0.6.18-rc2 changes (2026-12-01)
 
 **Caught by:** `backend pytest` → `test_model_writes_registered.py`, and

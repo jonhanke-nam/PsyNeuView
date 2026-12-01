@@ -6,7 +6,7 @@ import { DisclosureArrow } from "@/components/common/Disclosure";
 import { Z_MENU, DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { ModelTitle } from "./ModelTitle";
-import { BADGE_ROWS, BadgeCompactContext, chip, useBadgesCompact } from "./badgeChip";
+import { BADGE_ROWS, BadgeCompactContext, TITLE_BLOCK_HEIGHT, chip, useBadgesCompact } from "./badgeChip";
 import { FORMAT_BADGE, FORMAT_EXPLANATION, FORMAT_NAME, modelFormat } from "@/utils/modelFormat";
 import { ConvertButton } from "@/components/common/DiagnosticPanel";
 import { useLayoutUpdateStore } from "@/stores/layoutUpdateStore";
@@ -3014,6 +3014,10 @@ function FilePathChip({
         display: "flex",
         alignItems: "center",
         gap: 6,
+        // A fixed height, the title's two lines (badgeChip.ts): never taller
+        // than the toolbar's row, whatever the fonts (#522).
+        boxSizing: "border-box",
+        height: TITLE_BLOCK_HEIGHT,
         // A fixed starting width, not the title's own (#422): the toolbar wraps
         // whole controls onto a second row when they don't fit, so a long
         // label must shorten rather than push the chip onto a new row. The
@@ -3075,6 +3079,7 @@ function FilePathChip({
         style={{
           display: "grid",
           gridTemplateRows: BADGE_ROWS,
+          height: TITLE_BLOCK_HEIGHT,
           gridAutoFlow: "column",
           gridAutoColumns: "max-content",
           columnGap: 6,
@@ -3457,7 +3462,7 @@ function ManagedSourceBadge({ from, title, style }: { from: string; title?: stri
   };
 
   return (
-    <span ref={ref} style={{ position: "relative", display: "inline-block" }}>
+    <span ref={ref} style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
         data-testid="pnl-source-badge"
