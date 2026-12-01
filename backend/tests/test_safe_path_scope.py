@@ -193,3 +193,42 @@ def test_the_safe_paths_workers_are_started_ahead_and_never_forked_on_macos(st):
         assert sandbox._fork_server is not None
     if sys.platform == "darwin":
         assert sandbox.isolation_mode() == "pool" or os.environ.get("PSYNEUVIEW_WORKER_ISOLATION") == "fork"
+
+
+def test_cancel_ends_a_sandboxed_open_and_everything_it_started(st):
+    """#509 with the assistant on: an open on the safe path, in a fresh
+    sandboxed worker, is cancelled, and the worker and the process the model
+    started are ended."""
+    import threading
+    import time
+
+    folder = st["models"]  # beside the unreviewed file: the safe path
+    pids = folder / "pids.txt"
+    model = folder / "slow_and_spawning.py"
+    model.write_text(
+        "import os, subprocess, sys, time\n"
+        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+        f"open({str(pids)!r}, 'w').write(f'{{os.getpid()}} {{child.pid}}')\n"
+        "time.sleep(120)\n" + PSY)
+    assert os_sandbox.wanted(str(model))[0]
+    answer: dict = {}
+    opener = threading.Thread(target=lambda: answer.setdefault("resp", load(model)), daemon=True)
+    opener.start()
+    deadline = time.time() + 60
+    while time.time() < deadline and not (pids.exists() and pids.read_text().strip()):
+        time.sleep(0.1)
+    worker_pid, child_pid = (int(p) for p in pids.read_text().split())
+    assert client.post("/api/model/cancel-open").json() == {"cancelled": True}
+    opener.join(60)
+    assert not opener.is_alive()
+    assert answer["resp"].status_code == 409 and answer["resp"].json()["reason"] == "open_cancelled"
+    time.sleep(1)
+    for pid in (worker_pid, child_pid):
+        try:
+            os.kill(pid, 0)
+            alive = True
+        except ProcessLookupError:
+            alive = False
+        except PermissionError:
+            alive = True
+        assert not alive, f"process {pid} outlived the cancelled open"
