@@ -296,6 +296,17 @@ def test_mcp_server_in_process(page, tmp_path):
     assert pending and pending[-1]["state"] == "pending" and pending[-1]["kind"] == "app_edit"
 
 
+def test_mcp_server_names_psyneuview_s_version():
+    """A Claude client is told which PsyNeuView it is talking to (the
+    server's version in the handshake was empty)."""
+    from app import __version__
+
+    async def transport(method: str, path: str, body):
+        return 200, {}
+
+    assert build_server(transport).version == __version__
+
+
 def test_mcp_server_reports_a_bad_token(page, tmp_path):
     from mcp import Client
 
