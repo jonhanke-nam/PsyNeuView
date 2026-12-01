@@ -7,7 +7,7 @@ import path from "path";
 function viewSelect(page: any) {
   return page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+    .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
     .first();
 }
 

@@ -86,7 +86,7 @@
    "showGraphOverlapPairs": 1,
    "showGraphOverlapLen": 36
   },
-  "Giallanza2024_ego_study2.py | Flatten (all compositions) | Layered, Bottom-Up": {
+  "Giallanza2024_ego_study2.py | Nested (all compositions) | Layered, Bottom-Up": {
    "edges": 31,
    "nodes": 21,
    "throughNodePairs": 0,
@@ -99,7 +99,7 @@
    "nameNamePairs": 0,
    "nameNodePairs": 0
   },
-  "Giallanza2024_ego_study2.py | Flatten (all compositions) | Like show_graph": {
+  "Giallanza2024_ego_study2.py | Nested (all compositions) | Like show_graph": {
    "edges": 31,
    "nodes": 21,
    "throughNodePairs": 0,
@@ -224,7 +224,7 @@
    "showGraphOverlapPairs": 1,
    "showGraphOverlapLen": 276
   },
-  "nested_compositions.py | Flatten (all compositions) | Layered, Bottom-Up": {
+  "nested_compositions.py | Nested (all compositions) | Layered, Bottom-Up": {
    "edges": 3,
    "nodes": 4,
    "throughNodePairs": 0,
@@ -237,7 +237,7 @@
    "nameNamePairs": 0,
    "nameNodePairs": 0
   },
-  "nested_compositions.py | Flatten (all compositions) | Like show_graph": {
+  "nested_compositions.py | Nested (all compositions) | Like show_graph": {
    "edges": 3,
    "nodes": 4,
    "throughNodePairs": 0,

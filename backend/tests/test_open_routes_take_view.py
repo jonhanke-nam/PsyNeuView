@@ -3,7 +3,7 @@
 The page opens models flattened; the backend's default is nested. Only
 /model/load took the view, so a model opened from the Reference Models section
 (and the demo, example, project, MDF and save-as opens) came back nested under
-a view menu reading "Flatten (all compositions)", and EGO's EM showed folded.
+a view menu reading "Nested (all compositions)", and EGO's EM showed folded.
 """
 
 import pytest

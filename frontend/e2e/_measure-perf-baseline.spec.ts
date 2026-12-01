@@ -139,7 +139,7 @@ async function measureOnce(page: Page, label: string): Promise<Sample> {
     // shows EM folded in the flattened view, where Expand reloads but changes
     // nothing (see docs/performance.md, open questions); so fold in the nested
     // view and come back afterwards.
-    const viewMenu = page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+    const viewMenu = page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
     const viewBefore = await viewMenu.inputValue();
     if (viewBefore === "__flat__") {
       // The outermost composition: the first option after Flatten and PyTorch.

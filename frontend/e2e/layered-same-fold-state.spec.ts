@@ -28,7 +28,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
 const loaded = (page: Page) =>

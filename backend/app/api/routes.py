@@ -760,7 +760,7 @@ class ModelViewRequest(BaseModel):
 
     The page opens models flattened by default while the backend's default is
     nested, so an open that left these out came back nested under a view menu
-    reading "Flatten (all compositions)": EGO's EM showed folded, and Expand
+    reading "Nested (all compositions)": EGO's EM showed folded, and Expand
     could not open it. Every route that opens a model takes them, and so does
     every route that edits one and sends it back re-read (#431): a parameter, a
     port, a node name, saving typed code, converting the file.

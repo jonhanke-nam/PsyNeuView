@@ -3,7 +3,7 @@
  *
  * With a local PsyNeuLink checkout, the PsyNeuLink-code watcher tells every
  * window when PsyNeuLink's code changes. It used to send one graph built in
- * the backend's default view, nested, so EGO in "Flatten (all compositions)"
+ * the backend's default view, nested, so EGO in "Nested (all compositions)"
  * turned nested, with EM folded into one node, while the menu still read
  * Flatten. Now the message says only that the code changed, and each window
  * reads the model again itself, in the view it shows (as #442 did for an
@@ -31,7 +31,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const emFrame = (page: Page) =>
   canvas(page).locator('.react-flow__node-compositionNode[data-id="EM"], .react-flow__node-compositionNode[data-id="cluster::EM"]');
 const emFolded = (page: Page) => canvas(page).locator('.react-flow__node-mechanismNode[data-id="EM"]');

@@ -30,7 +30,7 @@ test.describe("nested cluster frames", { tag: "@ci" }, () => {
     // Flatten via the composition selector.
     const sel = page
       .locator("select")
-      .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+      .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
       .first();
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/model/load") && r.request().method() === "POST"),

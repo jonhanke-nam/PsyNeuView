@@ -40,7 +40,7 @@ test.describe("nested-composition CIM edges (#644)", { tag: "@ci" }, () => {
     // CIM edges belong to the nested view; models open flattened (#48).
     const viewSelect = page
       .locator("select")
-      .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+      .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
       .first();
     await expect(viewSelect).toBeVisible({ timeout: 30000 });
     const values = await viewSelect.locator("option").evaluateAll((os) =>
