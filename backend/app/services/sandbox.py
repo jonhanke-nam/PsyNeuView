@@ -975,6 +975,21 @@ def _isolated_worker() -> _IsolatedFallback:
     return _IsolatedFallback()
 
 
+def prewarm_safe_path() -> None:
+    """Start the safe path's workers ahead (#518): with the experimental
+    assistant on, one or two fresh workers wait with Python and PsyNeuLink
+    imported and no model loaded, so a run that must be sandboxed doesn't
+    also wait for an interpreter to start. On macOS they are new
+    interpreters (the pool), never forks (#458). Never raises."""
+    try:
+        if isolation_mode() == "pool":
+            _get_pool()
+        else:
+            _get_fork_server()
+    except Exception:  # noqa: BLE001
+        logger.exception("Couldn't start the sandboxed workers ahead")
+
+
 def _get_fork_server() -> ForkServer:
     """The fork server, started on first use while something is tracked."""
     global _fork_server

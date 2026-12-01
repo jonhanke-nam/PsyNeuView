@@ -125,6 +125,11 @@ async def lifespan(app: FastAPI):
     # out to `gh auth token` and probes api.github.com (seconds, worst case),
     # which otherwise lands on the first Settings-dialog open (#563).
     threading.Thread(target=github_auth.get_auth, name="github-auth-warm", daemon=True).start()
+    # With the experimental assistant on, the safe path's fresh workers are
+    # started ahead too (#518), after the warm worker, in the background.
+    if experimental.started_on():
+        from app.services.sandbox import prewarm_safe_path
+        threading.Thread(target=prewarm_safe_path, name="safe-path-warm", daemon=True).start()
     # From here uvicorn answers /health: the whole start, from process launch.
     startup_phases.ready()
     # Where the MCP command finds this backend, whatever port it is on (#201),

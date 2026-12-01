@@ -179,3 +179,17 @@ def test_reach_by_module_name_path_string_and_dynamic_import(tmp_path):
     (home / "mine.py").write_text("import helper\n")
     assert reach.reaches(model("import mine\n"), u)
     assert not reach.reaches(model("import mine\n"), [])
+
+
+def test_the_safe_paths_workers_are_started_ahead_and_never_forked_on_macos(st):
+    """With the assistant on, the start begins the safe path's workers in the
+    background (#518): on macOS the pool of new interpreters (#458)."""
+    import sys
+
+    sandbox.prewarm_safe_path()
+    if sandbox.isolation_mode() == "pool":
+        assert sandbox._pool is not None and sandbox._pool.size >= 1
+    else:
+        assert sandbox._fork_server is not None
+    if sys.platform == "darwin":
+        assert sandbox.isolation_mode() == "pool" or os.environ.get("PSYNEUVIEW_WORKER_ISOLATION") == "fork"
