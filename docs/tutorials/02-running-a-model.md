@@ -43,6 +43,8 @@ until it is fixed. Run passes the label itself to PsyNeuLink, as
 `Composition.run(inputs={color_input: ["red", ...]})`, and a saved run keeps
 it. With the per-element grid on, a labelled port has a label picker before
 its boxes; choosing a label fills them, and **numbers** makes them editable.
+[Labels](../labels.md) explains labels in one place, with an example model,
+`models/custom/stroop_with_labels.py`, to try them on.
 
 ### Inputs a model declares
 
