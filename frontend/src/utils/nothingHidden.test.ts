@@ -54,6 +54,25 @@ describe("nothing-hidden score (#389)", () => {
   });
 });
 
+describe("line names in the score (#508)", () => {
+  it("counts names on names and names on nodes, but not names merely touching or inside a frame", () => {
+    const nodes = [box("A", 0, 0), box("Frame", 0, 100, 600, 400, true)];
+    const edges = [line("e1", "A", "B", [{ x: 0, y: 0 }, { x: 0, y: 300 }]), line("e2", "C", "D", [{ x: 40, y: 0 }, { x: 40, y: 300 }])];
+    const labels = [
+      { id: "e1", x0: -20, y0: 100, x1: 60, y1: 120 },
+      { id: "e2", x0: 10, y0: 110, x1: 90, y1: 130 }, // on e1's name
+      { id: "x", x0: 60, y0: 100, x1: 100, y1: 120 }, // touches e1's name only
+      { id: "y", x0: -10, y0: 5, x1: 50, y1: 25 }, // on node A
+    ];
+    const s = scoreGeometry({ nodes, edges, labels });
+    expect(s.names).toBe(4);
+    expect(s.nameNamePairs).toBe(2); // e1/e2, and e2/x
+    expect(s.nameNodePairs).toBe(1);
+    expect(s.worst[0]).toContain("covers A");
+    expect(s.worst.some((w) => w.includes("line names overlap: A→B / C→D"))).toBe(true);
+  });
+});
+
 describe("smoothness over all lines (#389)", () => {
   it("leaves out self-loops, which turn back by design", () => {
     // In along a straight, round a tight loop, and back out.
@@ -116,6 +135,15 @@ describe("the ratchet (#389)", () => {
     const worse = { ...base, edgeOverlapPairs: 9, wiggles: 5 };
     expect(ratchet({ k: worse }, { k: base }, new Set(["k"])).failures).toEqual([]);
     expect(ratchet({ k: { ...worse, throughNodePairs: 1 } }, { k: base }, new Set(["k"])).failures).toHaveLength(1);
+  });
+
+  it("always fails a line name on a node, and holds names on names to the baseline (#508)", () => {
+    const named = { ...base, names: 12, nameNamePairs: 2, nameNodePairs: 0 };
+    expect(ratchet({ k: named }, { k: named }).failures).toEqual([]);
+    expect(ratchet({ k: { ...named, nameNodePairs: 1 } }, { k: { ...named, nameNodePairs: 1 } }).failures).toHaveLength(1);
+    expect(ratchet({ k: { ...named, nameNamePairs: 3 } }, { k: named }).failures).toHaveLength(1);
+    expect(ratchet({ k: { ...named, nameNamePairs: 0 } }, { k: named }).improvements).toHaveLength(1);
+    expect(ratchet({ k: { ...named, names: 11 } }, { k: named }).failures).toHaveLength(1);
   });
 
   it("fails when a view is missing either side, or draws a different number of lines", () => {

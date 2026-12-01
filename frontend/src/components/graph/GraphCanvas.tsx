@@ -81,6 +81,7 @@ import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
 import { ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
 import { noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
 import { FIT_SETTLE_MS, noteGraphShown, noteUserViewMove, registerViewFit } from "@/utils/viewFit";
+import { LineNamePlacer } from "./LineNamePlacer";
 
 /** How long after a model opens (or the view switches) the graph may still settle and be re-fitted (#346). */
 
@@ -1489,6 +1490,8 @@ export function GraphCanvas() {
               proOptions={{ hideAttribution: true }}
             >
               <Background />
+              {/* #508: line names placed clear of each other and the nodes. */}
+              <LineNamePlacer />
               {armed?.viaKeyboard && (
                 <KeyboardPlacer
                   // A new pick starts afresh.

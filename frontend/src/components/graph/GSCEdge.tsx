@@ -22,11 +22,14 @@ import {
   type EdgeProps,
   type InternalNode,
 } from "@xyflow/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { routeAroundObstacles, type Rect } from "@/utils/edgeRouter";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useNodeBoxes } from "@/hooks/useNodeBoxes";
+import { useLineNames } from "@/stores/lineNamesStore";
+import { pointOnLine } from "@/utils/lineNamePlacement";
+import { linePoints } from "./LineNamePlacer";
 
 /** A secondary click on a scheduling arrow's label opens the arrow's menu (#261). */
 export const EDGE_MENU_EVENT = "pnv:edge-menu";
@@ -134,10 +137,20 @@ export function GSCEdge({
     );
     if (routed) edgePath = routed;
   }
-  const labelX = (sx + tx) / 2;
-  const labelY = (sy + ty) / 2;
-
   const isRemove = gscType === "RemoveEdgeFrom";
+  // #508: the badge is placed with the line names, clear of every other name
+  // and every node, on this line as drawn.
+  const badgeText = `${isRemove ? "✕ " : ""}${label ?? ""}`;
+  const setNamedLine = useLineNames((s) => s.setLine);
+  useEffect(() => {
+    setNamedLine(id, { d: edgePath, text: badgeText, badge: true });
+  }, [id, edgePath, badgeText, setNamedLine]);
+  useEffect(() => () => setNamedLine(id, null), [id, setNamedLine]);
+  const place = useLineNames((s) => s.places[id]);
+  const at = pointOnLine(linePoints(edgePath), place?.t ?? 0.5, place?.off ?? 0);
+  const labelX = at.x;
+  const labelY = at.y;
+
   // #984: the label is clickable (pointerEvents: "all", cursor: pointer) but
   // is a div, so it misses the global `button:hover` rule and had no hover
   // feedback at all — it only changed once already selected.
@@ -199,6 +212,8 @@ export function GSCEdge({
           data-testid="gsc-edge-badge"
           data-edge-id={id}
           data-selected={isSelected ? "true" : "false"}
+          data-shortened={place?.short ? "true" : undefined}
+          title={place?.short ? badgeText : undefined}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           // #261: the label is the arrow too: its menu, from a secondary click.
@@ -210,7 +225,7 @@ export function GSCEdge({
             window.dispatchEvent(new CustomEvent(EDGE_MENU_EVENT, { detail: { edgeId: id, x: e.clientX, y: e.clientY } }));
           }}
         >
-          {isRemove ? "✕ " : ""}{label}
+          {place?.short ?? badgeText}
         </div>
       </EdgeLabelRenderer>
     </>

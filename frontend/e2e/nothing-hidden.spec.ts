@@ -17,21 +17,28 @@
  *     units (#389, utils/separateCourses.ts), so it may be below them; that
  *     pass must stay cheap (SEPARATION_BUDGET_MS, a guard against blowups:
  *     it takes about 15 ms on EGO).
+ *   - with Line names on (#508), names on nodes: must be 0; names on names:
+ *     may not go up from the baseline. Placing the names must stay cheap too
+ *     (LINE_NAMES_BUDGET_MS).
  * When something improves, the test says so and how to lower the baseline:
  *
  *   PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts
  *
  * The full study, every reference model with marked screenshots, is in the
- * review notes for #389; this is its CI-sized part.
+ * review notes for #389; this is its CI-sized part. To score every reference
+ * model and view without the ratchet (the study, #508):
+ *
+ *   PNV_NH_STUDY=1 npx playwright test e2e/nothing-hidden.spec.ts
  */
 import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Page, Response } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { execSync } from "child_process";
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { SEPARATION_MEASURE } from "../src/utils/showGraphLayout";
+import { LINE_NAMES_MEASURE } from "../src/utils/lineNamePlacement";
 import { addedOverlaps, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
 import { readGeometry, showGraphGeometry } from "./nothingHiddenRead";
 
@@ -39,6 +46,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = path.resolve(__dirname, "..", "..", "backend");
 const BASELINE = path.resolve(__dirname, "..", "..", "docs", "testing-coverage", "nothing-hidden-baseline.json");
 const UPDATE = process.env.PNV_NH_UPDATE_BASELINE === "1";
+const STUDY = process.env.PNV_NH_STUDY === "1";
 const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts";
 
 // The show_graph agreement batch's representative models (the basic Stroop,
@@ -55,6 +63,13 @@ const MODELS = [
   "demos/nested_compositions.py",
 ];
 
+// The study (PNV_NH_STUDY=1): every reference model.
+const ALL_REFERENCE_MODELS = () =>
+  readdirSync(path.join(BACKEND_DIR, "reference_models"))
+    .filter((f) => f.endsWith(".py"))
+    .sort()
+    .map((f) => `reference_models/${f}`);
+
 // Measurements whose layout changes from run to run, so their counts can't be
 // held to a baseline: still measured, and still held to the rules that need
 // none (nothing through a node, no nodes on nodes).
@@ -65,6 +80,10 @@ const UNSTEADY: Record<string, string> = {};
 // The most one separation pass may take, in the browser (#389). It is about
 // 15 ms on EGO's flattened view; this only catches a pass gone badly wrong.
 const SEPARATION_BUDGET_MS = 100;
+
+// The most one placement of the line names may take, in the browser (#508).
+// Under 10 ms on EGO's views; this only catches a pass gone badly wrong.
+const LINE_NAMES_BUDGET_MS = 30;
 
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
@@ -90,7 +109,7 @@ async function settled(page: Page) {
   const read = () =>
     page
       .getByTestId("graph-canvas")
-      .locator(".react-flow__node, path.react-flow__edge-path")
+      .locator(".react-flow__node, path.react-flow__edge-path, [data-testid=line-name]")
       .evaluateAll((els) =>
         els.map((el) => {
           // A line's whole course, not just its box: the router can redraw a
@@ -123,7 +142,16 @@ async function openModel(page: Page, model: string) {
     prompt.press("Enter"),
   ]);
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
+  await namesOn(page);
   await settled(page);
+}
+
+/** #508: the names are scored with Line names on. */
+async function namesOn(page: Page) {
+  await page.getByTestId("graph-view-options-button").click();
+  const box = page.getByTestId("graph-view-option-line-names");
+  if (!(await box.isChecked())) await box.check();
+  await page.keyboard.press("Escape");
 }
 
 async function views(page: Page): Promise<{ value: string; label: string }[]> {
@@ -178,8 +206,18 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
     edgeOverlapLen: s.edgeOverlapLen,
     wiggles: sm.wiggles,
     hooks: sm.hooks,
+    names: s.names,
+    nameNamePairs: s.nameNamePairs,
+    nameNodePairs: s.nameNodePairs,
     worst: [...s.worst, ...sm.worst],
   };
+  const placing = await page.evaluate((name) => performance.getEntriesByName(name).map((e) => e.duration), LINE_NAMES_MEASURE);
+  if (placing.length) {
+    const slowest = Math.max(...placing);
+    m.worst.push(`placing the line names took ${slowest.toFixed(1)} ms at most (${placing.length} passes)`);
+    expect(slowest, `placing the line names takes under ${LINE_NAMES_BUDGET_MS} ms`).toBeLessThan(LINE_NAMES_BUDGET_MS);
+    await page.evaluate((name) => performance.clearMeasures(name), LINE_NAMES_MEASURE);
+  }
   if (dots?.all.length) {
     // The description that draws most of the canvas's nodes, the latest on a tie.
     const names = new Set(geo.nodes.filter((n) => !n.frame).map((n) => n.id));
@@ -228,7 +266,7 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
   // PNV_NH_MODELS=a.py,b.py narrows the models while working on one (the
   // ratchet then reports the rest as not measured).
   const only = process.env.PNV_NH_MODELS?.split(",").filter(Boolean);
-  for (const model of MODELS.filter((m) => !only?.length || only.some((o) => m.endsWith(o)))) {
+  for (const model of (STUDY ? ALL_REFERENCE_MODELS() : MODELS).filter((m) => !only?.length || only.some((o) => m.endsWith(o)))) {
     // Each model on a freshly loaded page, so what was open before can't
     // change how it is laid out (Layered places EGO's PyTorch view
     // differently after another model has been open).
@@ -261,6 +299,17 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
     }
   }
 
+  if (STUDY) {
+    // The study reports; the ratchet holds only the representative models.
+    const totals = Object.values(results).reduce(
+      (t, m) => ({ nameNamePairs: t.nameNamePairs + (m.nameNamePairs ?? 0), nameNodePairs: t.nameNodePairs + (m.nameNodePairs ?? 0) }),
+      { nameNamePairs: 0, nameNodePairs: 0 },
+    );
+    console.log(`\nStudy: ${Object.keys(results).length} measurements; line names on names ${totals.nameNamePairs}, on nodes ${totals.nameNodePairs}`);
+    if (process.env.PNV_NH_STUDY_OUT) writeFileSync(process.env.PNV_NH_STUDY_OUT, JSON.stringify(results, null, 1) + "\n");
+    return;
+  }
+
   if (UPDATE) {
     const commit = (() => { try { return execSync("git rev-parse --short=10 HEAD").toString().trim(); } catch { return ""; } })();
     // Counts only: a pair show_graph keeps apart is a failure whatever the baseline says.
@@ -279,7 +328,8 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
           about:
             "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, " +
             "lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. " +
-            "Lines through nodes and nodes on nodes must be 0 whatever this says. Lower these in the pull request that improves them.",
+            "Lines through nodes, nodes on nodes and line names on nodes (#508, measured with Line names on) must be 0 whatever this says; " +
+            "pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
           regenerate: UPDATE_COMMAND,
           measured: new Date().toISOString().slice(0, 10),
           commit,

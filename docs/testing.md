@@ -106,8 +106,8 @@ models, each on a freshly loaded page:
 
 Each view is measured in every layout it offers: Custom (where it has saved
 positions), Layered with the direction fixed at Bottom-Up, and Like
-show_graph. Each is fitted to the window and scored in flow units, so zoom
-doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
+show_graph, with Line names turned on (#508). Each is fitted to the window and
+scored in flow units, so zoom doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
 `nothingHidden.test.ts`.
 
 | Check | Rule |
@@ -116,11 +116,17 @@ doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
 | Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
 | Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
 | Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
+| Line names on nodes (#508) | A line name's box that intersects a node's box (not a frame's). **Must be 0.** |
+| Line names on names (#508) | Pairs of line-name boxes that intersect. **May not go up** (0 in every view today). Placing the names must take under 30 ms (under 5 ms on EGO). |
 | Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and that pass must take under 100 ms (about 15 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
 
 The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
 `model | view | layout`. It also records how many nodes and lines each view
-drew, so a view that stops drawing can't pass by having nothing to overlap.
+drew, and how many line names, so a view that stops drawing can't pass by
+having nothing to overlap.
+
+**The study.** `PNV_NH_STUDY=1` scores every reference model and view instead
+(no ratchet), and `PNV_NH_STUDY_OUT=<file>` writes the numbers to a file.
 
 **When a number improves**, the test passes and prints which numbers improved.
 Lower the baseline in the same pull request, so the gain is locked in:
