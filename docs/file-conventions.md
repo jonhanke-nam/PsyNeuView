@@ -185,13 +185,33 @@ source tag. The parts, in priority order:
 3. the source tag: Reference, Library, Example, Demo or Your file;
 4. the folder, shortened to its last two names (the user's own file only).
 
-**When space runs out**, parts go from the end: the folder first, then the
-tag, then the file name. Then the title is shortened in the middle, keeping
-its start and its author/year end ("Stroop — Bidi… (Cohen & Huston 1994)");
-when even that does not fit, its start and its last characters. The title
-is never hidden: it keeps at least 120 px, and the badges after it (format,
-read only, autosave) are cut off before it goes below that. The title never
-wraps and never changes the toolbar's height.
+**The title wins the toolbar's space** (#522). The badges after it (format,
+read only, PsyNeuLink source, autosave) fold to small dots in their own
+colours whenever, at full width, they would leave the title less than it
+needs to show in full; a folded badge keeps its words in its hover text and
+its accessible name, and a click does what it did before. The Mac app's
+update notice ("Updated to …", "… is available") is not in the toolbar
+while a model is open: it sits at the right end of the model's bar under
+the toolbar, beside "Watching for changes". So at the common window widths
+(1280, 1440, 1728 and 2000 px) a Reference Model's title shows in full:
+"Conflict Monitoring — Stroop (Botvinick et al. 2001)" and "Stroop —
+Bidirectional (Cohen & Huston 1994)" do at 1440 px
+(`e2e/toolbar-title-room.spec.ts`).
+
+**When space still runs out**, parts go from the end: the folder first, then
+the tag, then the file name. Then the title is shortened, keeping its start,
+which is what tells two models apart, in this order:
+
+1. its start and its whole author/year end, when that keeps at least 16
+   characters of start: "Stroop — Bidirect… (Cohen & Huston 1994)";
+2. its start and its author/year end cut to first author and year, when that
+   keeps at least 10: "Stroop — Bidirection… (Cohen 1994)";
+3. its start alone: "Stroop — Bidirect…";
+4. for a title with no author/year end, its start and its last characters.
+
+The title is never hidden: it keeps at least 120 px, and the folded badges
+are cut off before it goes below that. The title never wraps and never
+changes the toolbar's height.
 
 Each line is shortened by this rule: the title's line on its own, and the
 second line drops the tag before it shortens the file name (or folder).
