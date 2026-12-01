@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitTitle, shortFolder, shortenLabel, titleParts, windowTitle, type ModelIdentity } from "./modelTitle";
+import { fitTitle, shortAuthorEnd, shortFolder, shortenLabel, titleParts, windowTitle, type ModelIdentity } from "./modelTitle";
 
 const CH: ModelIdentity = {
   source: "reference",
@@ -55,11 +55,29 @@ describe("shortening the label (#422)", () => {
   });
 
   it("keeps the start and the author/year end", () => {
-    const s = shortenLabel(CH.title!, 30);
-    expect(s.length).toBeLessThanOrEqual(30);
+    const s = shortenLabel(CH.title!, 40);
+    expect(s).toBe("Stroop — Bidirect… (Cohen & Huston 1994)");
+    expect(s.length).toBeLessThanOrEqual(40);
     expect(s.startsWith("Stroop")).toBe(true);
     expect(s.endsWith("(Cohen & Huston 1994)")).toBe(true);
     expect(s).toContain("…");
+  });
+
+  it("then cuts the author/year end to first author and year, keeping what tells models apart (#522)", () => {
+    expect(shortAuthorEnd("(Cohen & Huston 1994)")).toBe("(Cohen 1994)");
+    expect(shortAuthorEnd("(Botvinick et al. 2001)")).toBe("(Botvinick 2001)");
+    expect(shortAuthorEnd("(Kalanthroff, Davelaar & Usher 2018)")).toBe("(Kalanthroff 2018)");
+    expect(shortAuthorEnd("(Cohen 1994)")).toBeNull();
+    expect(shortAuthorEnd("(no year)")).toBeNull();
+    // The start wins over co-authors: "Bidirection" says which Stroop model.
+    expect(shortenLabel(CH.title!, 34)).toBe("Stroop — Bidirection… (Cohen 1994)");
+    expect(shortenLabel("Conflict Monitoring — Stroop (Botvinick et al. 2001)", 36)).toBe(
+      "Conflict Monitorin… (Botvinick 2001)",
+    );
+  });
+
+  it("then keeps the start alone, which says which model it is (#522)", () => {
+    expect(shortenLabel(CH.title!, 18)).toBe("Stroop — Bidirect…");
   });
 
   it("shortens in the middle when there is no author/year end", () => {
@@ -95,9 +113,9 @@ describe("fitting the title to the room (#422)", () => {
   });
 
   it("then shortens the label, keeping its author/year end, never hiding it", () => {
-    const out = fitTitle(titleParts(CH), 30 * 7, measure, 0);
+    const out = fitTitle(titleParts(CH), 40 * 7, measure, 0);
     expect(out.file).toBeNull();
-    expect(out.label.length).toBeLessThanOrEqual(30);
+    expect(out.label.length).toBeLessThanOrEqual(40);
     expect(out.label.endsWith("(Cohen & Huston 1994)")).toBe(true);
     const tiny = fitTitle(titleParts(CH), 0, measure, 0);
     expect(tiny.label.length).toBeGreaterThan(0);
