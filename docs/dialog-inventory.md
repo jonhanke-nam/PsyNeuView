@@ -90,6 +90,7 @@ Escape, which every row has.
 | Open PsyNeuLink test as model | dialog | `common/DeveloperTestsModal.tsx` | `developer-tests-modal` | Open ▾ Developer / Tests… (developer mode) | ×, click outside, Cancel, Open | trap |
 | Save a copy as… | dialog | `layout/Toolbar.tsx` | `save-copy-dialog` | the toolbar's Save a copy as… | ×, click outside, Cancel, Save (not while saving) | trap |
 | Why this file is read only | dialog | `layout/Toolbar.tsx` | `pnl-read-only-note` | the "PsyNeuLink from … · read only" tag beside the model name (a managed PsyNeuLink) | ×, click outside, the tag again, Save a copy as… | no trap |
+| Python script / Standard format (the file's format) | dialog | `layout/Toolbar.tsx` | `format-note` | the format tag beside the model name, "Python script · not standard format" or "Standard format" (#523) | ×, Escape, click outside, the tag again, Convert to Standard Format | no trap |
 | This model (the model card) | dialog | `layout/ModelTitle.tsx` | `model-card` | the model title in the toolbar (#422) | ×, click outside, the title again | no trap |
 | Layout menu | menu | `layout/Toolbar.tsx` | `layout-menu-list` | Layout ▾ | the Layout button, click outside, a pick | leaves focus |
 | Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs | the Tutorials button, click outside, a pick | leaves focus |

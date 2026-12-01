@@ -8,8 +8,10 @@
  * ordinary Python script: it opens, runs and edits as usual, and only where
  * PsyNeuView can't follow its code is an edit from the graph or the
  * Inspector view only (Model Diagnostics lists those). This used to be an
- * orange FREE-FORM tag in the toolbar, which read like a warning; it is now a
- * line in the model card (click the model's name).
+ * orange FREE-FORM tag in the toolbar, which read like a warning and said
+ * nothing until hovered. Now the toolbar's badge says it in words ("Python
+ * script · not standard format"), a click on it explains it and offers
+ * Convert, and the model card has the same line.
  */
 
 export type ModelFormat = "standard" | "script" | "converted";
@@ -28,6 +30,13 @@ export const FORMAT_NAME: Record<ModelFormat, string> = {
   standard: "Standard format",
   script: "Python script",
   converted: "Python script",
+};
+
+/** The toolbar badge's words, and its compact words when the title needs the room (#522). */
+export const FORMAT_BADGE: Record<ModelFormat, { text: string; short: string }> = {
+  standard: { text: "Standard format", short: "Standard" },
+  script: { text: "Python script · not standard format", short: "Python script" },
+  converted: { text: "Python script · not standard format", short: "Python script" },
 };
 
 /** What it means, and what to do. */
