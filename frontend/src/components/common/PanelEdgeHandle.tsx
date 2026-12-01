@@ -19,9 +19,12 @@
  * `aria-controls`. It is the line's sibling, not its child, because a
  * separator's children are presentational and would hide the button.
  *
- * Tab placement (the owner's accepted defaults): the top of a vertical
- * edge and the right end of a horizontal one. The visible tab is 14×36 or
- * 40×14; its hit area is padded to at least 24×24, wide rather than tall.
+ * Tab placement (#530, the owner's request): centred along the edge, and
+ * hanging off the panel on the side it expands into, like a tab attached
+ * to the panel's outer edge (`tabSide` "before" or "after"). The line runs
+ * the edge's full length; the tab moves with the edge and its arrow turns
+ * round when the panel opens. The visible tab is 14×40 or 44×14; its hit
+ * area is at least 24 along the line, wide rather than tall.
  * Styling is in index.css (`.pnv-handle…`), all colour tokens.
  *
  * docs/ui-interaction-conventions.md ("Expand and collapse") is the standard.
@@ -164,9 +167,9 @@ export interface PanelEdgeHandleProps {
   resizeLabel?: string;
   /** Present when the line resizes. Without it the line is drawn but only the tab acts. */
   resize?: PanelEdgeHandleResize;
-  /** Where the tab sits on the line. Default: "start" (the top) on a vertical line, "end" (the right) on a horizontal one. */
-  tabAt?: "start" | "end";
-  /** Offset of the tab from that end, in px. */
+  /** Where the tab sits along the line. Default "center" (#530); "start" / "end" put it `tabOffset` from that end. */
+  tabAt?: "start" | "center" | "end";
+  /** Offset of the tab from its end, in px (with tabAt "start" or "end"). */
   tabOffset?: number;
   /**
    * Which side of the line the tab sits on: centred across it, or wholly
@@ -271,11 +274,11 @@ export function PanelEdgeHandle({
     resize.onStep(action);
   };
 
-  const placement = tabAt ?? (vertical ? "start" : "end");
+  const placement = tabAt ?? "center";
   // The tab's place is set in CSS from a class and a custom property, so the
   // button carries no style of its own.
   const rootStyle = { ...style, ["--handle-tab-offset" as string]: `${tabOffset}px`,
-    ["--tab-along" as string]: `${tabAlong ?? (vertical ? 36 : 40)}px`,
+    ["--tab-along" as string]: `${tabAlong ?? (vertical ? 40 : 44)}px`,
     ["--tab-cross" as string]: `${tabCross}px` } as CSSProperties;
   const label = expanded ? collapseLabel : expandLabel;
 

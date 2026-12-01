@@ -229,6 +229,9 @@ body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; 
 .pnv-handle--v.pnv-handle--tab-end .pnv-handle__tab { bottom: var(--handle-tab-offset, 8px); }
 .pnv-handle--h.pnv-handle--tab-start .pnv-handle__tab { left: var(--handle-tab-offset, 8px); }
 .pnv-handle--h.pnv-handle--tab-end .pnv-handle__tab { right: var(--handle-tab-offset, 8px); }
+/* #530: centred along the edge (the default). */
+.pnv-handle--v.pnv-handle--tab-center .pnv-handle__tab { top: calc(50% - var(--tab-along, 40px) / 2); }
+.pnv-handle--h.pnv-handle--tab-center .pnv-handle__tab { left: calc(50% - var(--tab-along, 44px) / 2); }
 /* On the window's edge (a pane hidden), the band and the tab stay inside it. */
 .pnv-handle--v[data-at="start"] { margin-left: 0; }
 .pnv-handle--v[data-at="end"] { margin-left: -8px; }
@@ -242,11 +245,11 @@ body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; 
 .pnv-handle__tab::before { content: ""; position: absolute; }
 .pnv-handle--v .pnv-handle__tab::before { inset: 0 -5px; }
 .pnv-handle--h .pnv-handle__tab::before { inset: -5px 0; }
-/* A tab on one side of its line (#418) lies wholly over that side, never over
-   the pane beyond it (the graph canvas): the code pane's tab in the graph
-   toolbar's left margin, the bottom panel's in its tab bar, the Components
-   panel's inside the panel. Its target is the tab itself, 24px or more
-   along the line and as thick as the room on its side allows. */
+/* A tab on one side of its line hangs off the panel there (#418, #530): it
+   lies wholly outside the panel, on the side the panel expands into, like a
+   tab on the panel's outer edge. Its target is the tab itself, 24px or more
+   along the line. Its attached side is square and its outer corners round,
+   so it reads as part of the panel's frame, not as something on the canvas. */
 .pnv-handle.pnv-handle--v.pnv-handle--side-after .pnv-handle__tab { left: 50%; right: auto; margin-left: 0; }
 .pnv-handle.pnv-handle--v.pnv-handle--side-before .pnv-handle__tab { left: auto; right: 50%; margin-left: 0; }
 .pnv-handle.pnv-handle--h.pnv-handle--side-after .pnv-handle__tab { top: 50%; bottom: auto; margin-top: 0; }
@@ -255,6 +258,10 @@ body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; 
 .pnv-handle.pnv-handle--h.pnv-handle--side-after[data-at="start"] .pnv-handle__tab { top: 0; }
 .pnv-handle--side-before .pnv-handle__tab::before,
 .pnv-handle--side-after .pnv-handle__tab::before { inset: 0; }
+.pnv-handle--v.pnv-handle--side-after .pnv-handle__tab { border-radius: 0 6px 6px 0; }
+.pnv-handle--v.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 0 0 6px; }
+.pnv-handle--h.pnv-handle--side-after .pnv-handle__tab { border-radius: 0 0 6px 6px; }
+.pnv-handle--h.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 6px 0 0; }
 /* A collapsed bottom panel leaves a slim gutter at the window's foot for its tab (SplitPane). */
 .pnv-split-gutter {
   background: var(--pnv-surface-muted);

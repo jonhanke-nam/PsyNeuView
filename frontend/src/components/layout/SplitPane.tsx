@@ -37,7 +37,11 @@ export interface SplitPaneProps {
   onToggle: () => void;
   /** e.g. "the code editor": the tab says "Collapse the code editor" / "Show the code editor". */
   paneName: string;
-  /** Where the tab sits (PanelEdgeHandle): its side of the line, offset, and size. */
+  /**
+   * Where the tab sits (PanelEdgeHandle): its side of the line, offset, and
+   * size. By default it hangs off the collapsible pane on the side that pane
+   * expands into, centred along the edge (#530).
+   */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
   tabAlong?: number;
@@ -151,6 +155,9 @@ export function SplitPane({
 
   const gutter = collapsedGutter && collapsible === "second" && !secondVisible && firstVisible ? collapsedGutter : 0;
 
+  // The tab lies outside the collapsible pane, on the side it expands into (#530).
+  const side = tabSide ?? (collapsible === "first" ? "after" : "before");
+
   const foldToward: Direction =
     collapsible === "first" ? (row ? "left" : "up") : row ? "right" : "down";
 
@@ -216,11 +223,14 @@ export function SplitPane({
           resize={resize}
           testId={handleTestId}
           tabTestId={tabTestId}
-          tabSide={tabSide}
+          tabSide={side}
           tabOffset={tabOffset}
           tabAlong={tabAlong}
           tabCross={tabCross}
-          at={gutter ? undefined : edgeAt(firstVisible, secondVisible)}
+          // A collapsed second pane's edge is the gutter's far side: the tab
+          // hangs off it into the gutter, never over the first pane.
+          at={gutter ? "end" : edgeAt(firstVisible, secondVisible)}
+          style={gutter ? (row ? { left: "100%" } : { top: "100%" }) : undefined}
         />
       </div>
       <div id={collapsible === "second" ? paneId : undefined} style={paneStyle(secondMin, secondVisible, false)}>

@@ -191,12 +191,7 @@ export default function App() {
             paneName="the code editor"
             onToggle={() => setPanelVisibleOrExplain("code", !codeVisible)}
             handleTestId="code-pane-handle"
-            // Its tab sits right of the line in the graph toolbar's 12px left
-            // margin, before the palette toggle and above the canvas (#418).
-            tabSide="after"
-            tabOffset={2}
-            tabAlong={28}
-            tabCross={12}
+            // Its tab hangs off the editor's right edge, centred top to bottom (#530).
             tabTestId="code-pane-toggle"
             first={
               /* Stable handle for the editor pane: the guided walkthroughs point at it (#1310). */
@@ -219,11 +214,8 @@ export default function App() {
                 paneName="the Inspector panel"
                 onToggle={() => setPanelVisibleOrExplain("bottom", !bottomVisible)}
                 handleTestId="bottom-panel-handle"
-                // Its tab hangs below the line into the tab bar's empty right
-                // end; collapsed, a 16px gutter at the foot holds it (#418).
-                tabSide="after"
-                tabCross={14}
-                tabAlong={40}
+                // Its tab hangs off the panel's top edge, centred left to right;
+                // collapsed, a 16px gutter at the foot holds it (#418, #530).
                 collapsedGutter={16}
                 tabTestId="bottom-panel-collapse"
                 first={<GraphCanvas />}
