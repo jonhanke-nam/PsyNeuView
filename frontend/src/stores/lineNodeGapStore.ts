@@ -6,7 +6,9 @@
  * never passes closer than this to a node it doesn't join, so it never
  * touches or crosses that node's outline.
  *  - Auto Layered and Custom: the router keeps this clearance from node
- *    boxes, halving it where two nodes sit closer than twice the gap (#517).
+ *    boxes, but never less than its usual ROUTER_CLEARANCE, so the setting
+ *    only adds room for routed lines; it halves it where two nodes sit
+ *    closer than twice that (#517).
  *  - Like show_graph: a course that comes within the gap of a node is bowed
  *    away by one smooth bend, or rerouted around the node
  *    (utils/separateCourses.ts, `clearCourses`).
@@ -25,6 +27,14 @@ export const LINE_NODE_GAP_MAX = 24;
 export const DEFAULT_LINE_NODE_GAP = 8;
 /** The gaps offered. */
 export const LINE_NODE_GAPS: number[] = [0, 2, 4, 6, 8, 10, 12, 16, 20, 24];
+
+/** The room routed lines kept before the setting (the Style tab's old default): they never get less. */
+export const ROUTER_CLEARANCE = 20;
+
+/** The clearance the router keeps for a gap: the gap, but at least ROUTER_CLEARANCE. */
+export function routerClearance(gap: number): number {
+  return Math.max(gap, ROUTER_CLEARANCE);
+}
 
 /** A whole-pixel gap inside the range, or null. */
 export function toLineNodeGap(value: unknown): number | null {

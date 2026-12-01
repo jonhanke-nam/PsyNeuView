@@ -71,8 +71,8 @@ misread what connects to what because one thing sits on top of another.
   never passes closer than the gap to such a node, so it never touches or
   crosses its outline. The gap is a setting, *Settings ▸ Appearance ▸ Gap
   between lines and other nodes* (8 px by default, 0–24). Routed arrows keep
-  it from node boxes, and keep half of it where two nodes stand closer than
-  twice the gap
+  at least their usual 20 px from node boxes, or the gap if it is larger,
+  and half of that where two nodes stand closer than twice it
   ([#517](https://github.com/jonhanke-nam/PsyNeuView/issues/517)). In Like
   show_graph, an arrow that comes within the gap is bowed away by one smooth
   bend, or rerouted around the node when a bend can't clear it

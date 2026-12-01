@@ -757,10 +757,10 @@ function LineNodeGapRow() {
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Gap between lines and other nodes" htmlFor="setting-line-node-gap">
-        How close a line may pass to a node it doesn't connect. Routed lines
-        go around nodes at this distance (half of it where two nodes are
-        closer than twice the gap); in Like show_graph, a line that comes this
-        close is bent away in one smooth curve, or routed around the node.
+        How close a line may pass to a node it doesn't connect. Routed lines in
+        Auto Layered and Custom keep at least their usual spacing, more if this
+        is larger; in Like show_graph, a line that comes this close is bent
+        away in one smooth curve, or routed around the node.
       </SettingLabel>
       <select
         id="setting-line-node-gap"

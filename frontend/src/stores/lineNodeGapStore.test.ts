@@ -38,6 +38,13 @@ describe("gap between lines and other nodes", () => {
     expect(m.currentLineNodeGap()).toBe(0);
   });
 
+  it("never gives routed lines less than their usual 20 px", async () => {
+    const m = await freshStore();
+    expect(m.routerClearance(8)).toBe(20);
+    expect(m.routerClearance(0)).toBe(20);
+    expect(m.routerClearance(24)).toBe(24);
+  });
+
   it("ignores a stored value that isn't a number", async () => {
     localStorage.setItem("psyneuview.graph.lineNodeGap", "wide");
     expect((await freshStore()).currentLineNodeGap()).toBe(8);

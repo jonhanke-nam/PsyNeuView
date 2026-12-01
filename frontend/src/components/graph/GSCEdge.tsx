@@ -25,7 +25,7 @@ import {
 import { useEffect, useState } from "react";
 import { routeAroundObstacles, type Rect } from "@/utils/edgeRouter";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
-import { useLineNodeGapStore } from "@/stores/lineNodeGapStore";
+import { routerClearance, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useNodeBoxes } from "@/hooks/useNodeBoxes";
 import { useLineNames } from "@/stores/lineNamesStore";
@@ -135,7 +135,7 @@ export function GSCEdge({
     // Scheduler edges have no routing mode and read as straight ordering marks;
     // keep hard taut-string corners on the detour (#939 style API).
     const routed = routeAroundObstacles(
-      { x: sx, y: sy }, { x: tx, y: ty }, obstacles, { style: "straight", margin: edgeNodeClearance },
+      { x: sx, y: sy }, { x: tx, y: ty }, obstacles, { style: "straight", margin: routerClearance(edgeNodeClearance) },
     );
     if (routed) edgePath = routed;
   }

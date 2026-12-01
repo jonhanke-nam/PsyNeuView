@@ -584,14 +584,15 @@ settings:
     notes: >-
       How close a line may pass to a node it doesn't connect (#525, design
       principle 3): 0–24 px, 8 by default. Routed lines (Auto Layered,
-      Custom) keep this clearance from node boxes, halving it where two
-      nodes stand closer than twice the gap (#517). In Like show_graph, a
+      Custom) keep the larger of this and their usual 20 px from node
+      boxes, so the setting only adds room for them, halving it where two
+      nodes stand closer than twice that (#517). In Like show_graph, a
       course that comes within the gap of a node is bowed away by one
       smooth bend (within the gap plus the #389 separation's 12 px), or
       rerouted around the node when a bend can't clear it; changing the
       gap lays an automatic Like show_graph layout out again. Replaces the
-      Style tab's Edge ↔ node clearance slider (20 px before), which now
-      links here.
+      Style tab's Edge ↔ node clearance slider (20 px), which now links
+      here.
 
   - id: graph-fit-button-style
     label: Appearance ▸ Canvas controls ▸ Fit button
