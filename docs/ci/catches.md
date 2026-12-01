@@ -21,6 +21,23 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A write guard and a hit sweep met two 0.6.18-rc2 changes (2026-12-01)
+
+**Caught by:** `backend pytest` → `test_model_writes_registered.py`, and
+`e2e` → `graph-hit-areas.spec.ts`, both red on the PRs' own CI (#545, #536)
+and again locally on the 0.6.18-rc2 batch
+
+- **#545 (the stale reference layout notice, #524)** writes its answers file
+  and the layout sidecars directly. Neither is a model's source, but the guard
+  from #450 rightly asks every direct write to be listed with its reason. Both
+  are now listed in `NOT_MODEL_WRITES`.
+- **#536 (panel tabs hang off the panel, #530)**: with the view zoomed in
+  three steps, EGO's Output_CIM lay at the canvas's bottom edge under the
+  bottom panel's tab, so the sweep found the tab where the node should be.
+  Zoomed in or out, a node can lie at or past the canvas's edge; there the
+  tab is like the edge itself, so the sweep allows it. In the fitted view
+  nothing may lie under a tab, and the sweep still checks that.
+
 ## A line name covered two nodes stacked closer than a name is tall (2026-12-01)
 
 **Caught by:** `e2e` → `nothing-hidden.spec.ts` (the ratchet), run locally on

@@ -222,6 +222,10 @@ test.describe("graph hit areas (#250)", { tag: "@ci" }, () => {
               if (!inPane(x, y)) continue;
               const hit = document.elementFromPoint(x, y);
               if (hit?.closest(".react-flow__node") === node || hit?.closest('[data-testid="edge-port-dot"]')) continue;
+              // Zoomed in or out, the view is the user's, and a node can come
+              // to lie at the canvas's edge, where a panel's tab hangs over it
+              // (#530), as it can lie past the edge. Fitted, nothing may.
+              if (zoom !== "fit" && hit?.closest(".pnv-handle__tab")) continue;
               out.push(`${zoom} node ${node.dataset.id} ${a}@${Math.round((t * 180) / Math.PI)}°: ${describe(hit)}`);
             }
             // And, on a fine grid over the whole oval, no arrow's grab strip is
