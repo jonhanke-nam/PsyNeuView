@@ -3044,11 +3044,12 @@ function FilePathChip({
       {/* Cut off at the right when the window is too narrow for them and the
           title's least width; clipped across only, so a badge's pop-up
           below still shows. */}
+      {/* The file's format is not a tag here: it is a line in the model card,
+          in plain words (#523). */}
       <span
         ref={badgesRef}
         style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: "0 1 auto", overflowX: "clip", overflowY: "visible" }}
       >
-        <FormatBadge />
         <EditModeBadge />
         <PnlSourceBadge />
         <AutosaveStatus />
@@ -3464,45 +3465,6 @@ function ManagedSourceBadge({ from, title, style }: { from: string; title?: stri
           </div>
         </div>
       )}
-    </span>
-  );
-}
-
-function FormatBadge() {
-  const source = useModelStore((s) => s.source);
-  const starConverted = useModelStore((s) => s.starImportConverted);
-
-  if (!source) return null;
-
-  const isStandard = source.trimStart().startsWith("# PsyNeuLink Model File");
-  const label = starConverted ? "converted" : isStandard ? "standard" : "free-form";
-  // Free-form is a caution (some editing features may be limited): warning.
-  const color = starConverted ? "var(--pnv-primary-deep)" : isStandard ? "var(--pnv-success)" : "var(--pnv-warning)";
-
-  return (
-    <span
-      style={{
-        fontSize: "var(--pnv-fs-9)",
-        fontWeight: 600,
-        color,
-        // The 7% wash and 27% edge the hex alphas 11 and 44 used to give.
-        background: `color-mix(in srgb, ${color} 7%, transparent)`,
-        border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`,
-        padding: "0px 5px",
-        borderRadius: 3,
-        textTransform: "uppercase",
-        letterSpacing: "0.03em",
-        flexShrink: 0,
-      }}
-      title={
-        isStandard
-          ? "File follows the standardized PsyNeuLink format"
-          : starConverted
-          ? "Star imports were auto-converted to import psyneulink as pnl"
-          : "Free-form file — some editing features may be limited"
-      }
-    >
-      {label}
     </span>
   );
 }
