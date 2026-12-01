@@ -4,7 +4,9 @@
 for PsyNeuLink's own labels (#459). These tests pin what the docs say about
 it: its inputs take 'red', 'green', 'color naming' and 'word reading', a run
 written in labels gives the same results as the same run in numbers, and
-``response`` is reported as 'red' or 'green' on every trial.
+``response`` is reported as 'red' or 'green' on every trial. The model also
+names its ports and has an element-names side file, the other two kinds of
+names it is there to show.
 """
 
 from pathlib import Path
@@ -47,6 +49,18 @@ def test_model_loads_with_each_nodes_labels():
     assert labels("task_input", "input") == {"color naming": COLOR, "word reading": WORD}
     assert labels("response", "output") == {"red": RED, "green": GREEN}
     assert "labelsDicts" not in nodes["output"]
+    # Port names: the labels sit on the named ports.
+    assert nodes["color_input"]["labelsDicts"]["input"][0]["portName"] == "COLOR"
+    assert nodes["response"]["labelsDicts"]["output"][0]["portName"] == "CHOICE"
+
+
+def test_element_names_come_from_the_side_file():
+    # The third kind of name: PsyNeuView's element names, beside the model.
+    from app.services.labels import load_labels
+
+    names = load_labels(MODEL)
+    assert names["color_input"]["element_names"] == ["red_ink", "green_ink"]
+    assert names["response"]["element_names"] == ["say_red", "say_green"]
 
 
 def _run(inputs):
