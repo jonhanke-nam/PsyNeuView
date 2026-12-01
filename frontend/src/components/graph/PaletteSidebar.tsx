@@ -189,7 +189,7 @@ export function PaletteSidebar() {
         // Off the panel's right edge, drawn above the canvas (#530).
         tabSide="after"
         // Over the panel's own border, so the line and the border are one.
-        style={{ left: "calc(100% - 1px)" }}
+        style={{ left: "100%" }}
       />
       {/* Header: the full panel only; the strip has none (#418). */}
       {!isCompact && (

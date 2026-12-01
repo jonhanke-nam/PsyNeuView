@@ -155,8 +155,12 @@ export function SplitPane({
 
   const gutter = collapsedGutter && collapsible === "second" && !secondVisible && firstVisible ? collapsedGutter : 0;
 
-  // The tab lies outside the collapsible pane, on the side it expands into (#530).
-  const side = tabSide ?? (collapsible === "first" ? "after" : "before");
+  // The tab lies outside the collapsible pane, on the side it expands into
+  // (#530); on the window's own edge (the other pane hidden) it turns inward,
+  // so it stays on screen.
+  const at = gutter ? undefined : edgeAt(firstVisible, secondVisible);
+  const side =
+    tabSide ?? (at === "start" ? "after" : at === "end" ? "before" : collapsible === "first" ? "after" : "before");
 
   const foldToward: Direction =
     collapsible === "first" ? (row ? "left" : "up") : row ? "right" : "down";
@@ -227,10 +231,11 @@ export function SplitPane({
           tabOffset={tabOffset}
           tabAlong={tabAlong}
           tabCross={tabCross}
-          // A collapsed second pane's edge is the gutter's far side: the tab
-          // hangs off it into the gutter, never over the first pane.
-          at={gutter ? "end" : edgeAt(firstVisible, secondVisible)}
-          style={gutter ? (row ? { left: "100%" } : { top: "100%" }) : undefined}
+          at={at}
+          // A collapsed second pane's edge is the gutter's far side (a pixel
+          // in, so its line shows): the tab hangs off it into the gutter,
+          // never over the first pane.
+          style={gutter ? (row ? { left: "calc(100% - 1px)" } : { top: "calc(100% - 1px)" }) : undefined}
         />
       </div>
       <div id={collapsible === "second" ? paneId : undefined} style={paneStyle(secondMin, secondVisible, false)}>
