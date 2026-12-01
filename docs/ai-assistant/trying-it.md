@@ -1,0 +1,151 @@
+# Trying the experimental AI assistant
+
+This page is for developers testing release candidates. It covers what the
+assistant does, how to turn it on, how to connect Claude, how to report a
+problem, and how to turn it off again.
+
+!!! warning "Not yet security-reviewed"
+    The AI assistant is **experimental**. Its outside security review hasn't
+    happened yet. While it is on:
+
+    - a language model reads what you let it read: the open model, and files
+      in the folders you pick;
+    - what it reads is sent to that model's service.
+
+    Use it only with models and folders you're comfortable sharing. Leave it
+    off on a computer that holds data you mustn't send anywhere.
+
+## What it does
+
+The assistant lets a language model look at the open model and propose
+changes. Each proposal appears in the **Assistant** tab, where you accept it
+or reject it. Examples are a parameter edit, a new node, or a file written in
+a folder you allowed.
+
+The assistant never runs anything on its own:
+
+- PsyNeuView records any Python the assistant writes as **unreviewed**.
+- An unreviewed file isn't opened, run or exported until you have read and
+  approved that exact text.
+
+While the assistant is on, model runs are held to its limits: memory, processor time, and how many processes a run can start.
+
+**Sandboxing.** A run that may reach a file the assistant wrote takes the safe path, from the moment the file is written until you review it. A run reaches such a file when its model:
+
+- is that file;
+- sits beside it;
+- imports it;
+- names its path.
+
+On the safe path, the run goes to a fresh process, started ahead and used only once, in which the operating system confines what the model can read and write. Each such run builds the model afresh, so it is slower: Stroop takes about 0.7 s instead of 0.2 s, and EGO about 3.2 s instead of 0.4 s.
+
+Every other run keeps its usual speed. If you'd rather have every run sandboxed, tick "Sandbox every model run while the assistant is on (stricter)" in Settings ▸ AI assistant.
+
+!!! note "Safety note"
+    With the assistant on, a model that doesn't touch a file the assistant
+    wrote runs unsandboxed, as models always have, and so can write to
+    PsyNeuView's own files (gap B11). **For the strongest protection while
+    testing**, tick **Sandbox every model run while the assistant is on
+    (stricter)** in Settings ▸ AI assistant. It adds about 0.5 s to each run.
+
+## Turning it on
+
+1. Open **Settings ▸ Developer**.
+2. Under **AI assistant (experimental)**, tick **AI assistant (experimental,
+   not yet security-reviewed)**.
+3. Read the warning, then press **Turn on**. **Cancel** leaves it off.
+4. **Restart PsyNeuView.** Quit the Mac app and open it again, or restart the
+   server you started. The assistant isn't loaded until then, and Settings
+   says so.
+
+After the restart, PsyNeuView has an **Assistant** tab beside the others, and
+an **AI assistant** section in Settings. You connect a model there.
+
+The assistant itself starts **off**. Turning it on in **Settings ▸ AI
+assistant** asks once more, and shows what is shared and with whom.
+
+## Connecting Claude
+
+In **Settings ▸ AI assistant ▸ Which agent**, choose one of these.
+
+### With your Claude subscription (Claude Code or Claude Desktop)
+
+Choose **Claude (your subscription, via Claude Desktop or Claude Code)**.
+
+- PsyNeuView doesn't call Claude itself here. Claude Code or Claude Desktop,
+  signed in with your subscription, connects to PsyNeuView and uses its
+  assistant tools.
+- Your subscription pays for the use, and PsyNeuView keeps no API key.
+
+Steps:
+
+1. Turn on **Use an AI assistant**.
+2. Copy the setup for the program you use:
+   - **Claude Code:** Settings shows a `claude mcp add psyneuview …` line.
+     Run it once in Terminal. Then `claude mcp list` should show
+     `psyneuview … ✓ Connected`.
+   - **Claude Desktop:** in Claude Desktop, open **Settings ▸ Developer ▸
+     Edit Config**. Add the `"psyneuview"` entry from PsyNeuView's Settings,
+     then restart Claude Desktop.
+3. Talk to Claude in Claude Code or Claude Desktop. Its changes arrive in
+   PsyNeuView's Assistant tab as proposals.
+
+The setup contains a **connection token**. Copy it from Settings rather than
+typing it. **Replace token** in Settings disconnects every client set up with
+the old one.
+
+The full details are in [Claude over MCP](mcp.md).
+
+### With an Anthropic API key
+
+1. Choose **Anthropic (Claude), with your API key**.
+2. Paste your key, which PsyNeuView keeps in the macOS login Keychain, never
+   in a file.
+3. Press **Test connection**, then pick a model from the list.
+
+PsyNeuView then calls Anthropic's service itself. Use is billed to that key.
+
+### With another model
+
+**An OpenAI-compatible server** works with a local model, such as Ollama on
+this computer, or with a remote one over `https`.
+
+## Reporting a problem
+
+Please report anything that looks wrong, and especially anything that
+surprises you about what the assistant could read, write or run.
+
+1. Gather the diagnostics bundle:
+   - **In the Mac app:** **Help ▸ Report a Problem…**. It gathers versions,
+     settings, and what happened, and sends or saves them.
+   - **In a browser:** **Settings ▸ About ▸ Download diagnostics**.
+
+   The bundle holds no model contents. It does say whether the assistant is
+   on and which kind of agent is chosen; it never includes your API key or
+   connection token.
+2. Open an issue on the PsyNeuView repository, attach the bundle, and say
+   what you asked the assistant and what it did. Mention **#179** in the
+   issue.
+
+## Turning it off
+
+1. Open **Settings ▸ Developer**.
+2. Untick **AI assistant (experimental, not yet security-reviewed)**.
+
+This takes effect at once:
+
+- the Assistant tab and the AI assistant section go away;
+- the assistant can't be reached;
+- Claude Code or Claude Desktop can no longer connect.
+
+The next time PsyNeuView starts, the assistant isn't loaded at all.
+
+The assistant's own "on" is cleared too. If you turn the feature on again
+later, nothing is sent until you turn the assistant on again in Settings ▸ AI
+assistant, with its confirmation.
+
+Files the assistant wrote that you never approved stay blocked while it is
+off. To review them, turn the assistant on again.
+
+If you set up Claude Code, you can remove PsyNeuView from it with
+`claude mcp remove psyneuview --scope user`.

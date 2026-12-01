@@ -23,6 +23,10 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import os
+
+from app.services import bounded_run, os_sandbox, run_limits
+from app.services.assistant import review as assistant_review
 from app.services.sandbox import WORKER_PATH, RESULT_MARKER
 
 logger = logging.getLogger(__name__)
@@ -174,11 +178,30 @@ class JobManager:
             del self._jobs[j.id]
 
     def _run(self, job: Job, task: str, task_params: dict):
+        # The sandbox decision follows the job's model (#200).
+        with os_sandbox.for_model(task_params.get("file_path")):
+            return self._run_for_model(job, task, task_params)
+
+    def _run_for_model(self, job: Job, task: str, task_params: dict):
         if job._cancel_requested:
             job.finish("canceled")
             return
 
-        payload = json.dumps({"task": task, "params": task_params})
+        # The import guard's state travels with every task (#179), as it does
+        # for the warm worker; the worker checks the model's path itself too.
+        # Under the operating-system sandbox (#311) the job's worker applies
+        # the policy before anything else; the task names it, so a worker
+        # without it refuses the job.
+        refused = os_sandbox.refusal()
+        if refused:
+            job.finish("error", error=refused)
+            return
+        if os_sandbox.active():
+            os_sandbox.sweep_survivors()
+        policy = os_sandbox.policy(model_path=task_params.get("file_path")) if os_sandbox.active() else None
+        extras = {"os_sandbox_key": policy["key"]} if policy else {}
+        payload = json.dumps({"task": task, "params": task_params, **assistant_review.worker_payload_extras(), **extras,
+                              **run_limits.payload(True)})
         try:
             proc = subprocess.Popen(
                 [sys.executable, WORKER_PATH],
@@ -188,23 +211,46 @@ class JobManager:
                 text=True,
                 bufsize=1,
                 cwd=str(Path(task_params.get("file_path", ".")).parent),
+                env=os_sandbox.launch_env(policy),
+                # Its own session: nothing a model starts can join one of the
+                # user's process groups (#311, U1).
+                start_new_session=True,
             )
         except Exception as e:
+            if policy:
+                os_sandbox.discard_scratch(policy["scratch"])
             job.finish("error", error=f"Failed to start job worker: {e}")
             return
+        try:
+            self._watch(job, proc, payload, policy)
+        finally:
+            if policy:
+                os_sandbox.discard_scratch(policy["scratch"])
+                os_sandbox.sweep_survivors()
 
+    def _watch(self, job: Job, proc: subprocess.Popen, payload: str, policy: dict | None = None) -> None:
         job._proc = proc
+        # A cancel that came while the worker was being started (building the
+        # sandbox policy takes a moment, #311) found no process to end.
+        if job._cancel_requested:
+            proc.kill()
+            proc.wait()
+            job.finish("canceled")
+            return
         job.status = "running"
         watchdog = threading.Timer(JOB_TIMEOUT, lambda: proc.poll() is None and proc.kill())
         watchdog.daemon = True
         watchdog.start()
+        # The run's memory, processor-time and process limits (#179, B3).
+        limit_watch = run_limits.Watch(lambda: proc.pid, lambda pid: proc.kill())
 
         try:
             proc.stdin.write(payload)
             proc.stdin.close()
 
             result_str = None
-            for line in proc.stdout:
+            lines = _lines_until_exit(proc)
+            for line in lines:
                 stripped = line.rstrip("\n")
                 if stripped.startswith(PROGRESS_MARKER):
                     try:
@@ -213,7 +259,15 @@ class JobManager:
                         continue
                     job.add_progress(ev)
                 elif stripped.strip() == RESULT_MARKER:
-                    result_str = proc.stdout.read()
+                    # The rest from the same reader (it may hold the answer
+                    # already), capped (#311, U4).
+                    rest, size = [], 0
+                    for more in lines:
+                        size += len(more)
+                        if size > bounded_run.OUTPUT_CAP:
+                            break
+                        rest.append(more)
+                    result_str = "".join(rest)
                     break
 
             returncode = proc.wait()
@@ -223,12 +277,17 @@ class JobManager:
             return
         finally:
             watchdog.cancel()
+            limit_reason = limit_watch.stop()
 
         if job._cancel_requested:
             job.finish("canceled")
             return
+        limit_reason = limit_watch.reason or limit_reason or run_limits.exit_reason(returncode)
+        if limit_reason:
+            job.finish("error", error=run_limits.message(limit_reason))
+            return
         if returncode != 0 or result_str is None:
-            stderr = proc.stderr.read() if proc.stderr else ""
+            stderr = _available(proc.stderr)
             tail = "\n".join(
                 l for l in stderr.strip().splitlines() if "Warning" not in l
             )[-2000:]
@@ -236,19 +295,85 @@ class JobManager:
             return
 
         try:
-            result = json.loads(result_str)
+            result = os_sandbox.check_applied(json.loads(result_str), policy)
         except json.JSONDecodeError as e:
             job.finish("error", error=f"Failed to parse job result: {e}")
             return
 
-        if isinstance(result, dict) and "error" in result:
-            job.finish("error", error=result["error"])
+        if isinstance(result, dict) and result.get("unreviewed_import"):
+            # The worker's own check refused the model (#187): the job ends in
+            # an error that names the file to review, as the route's 409 does.
+            reason = (assistant_review.REASON_UNREADABLE if result.get("unreviewed_state")
+                      else assistant_review.REASON)
+            job.finish("error", result={"unreviewed_import": result["unreviewed_import"], "reason": reason},
+                       error=result.get("error"))
+        elif isinstance(result, dict) and "error" in result:
+            job.finish("error", error=run_limits.explain(result)["error"])
         else:
             # The request's mode is what was asked for; record what actually
             # trained too, since a plain Composition resolves to Python (#997).
             if isinstance(result, dict) and result.get("executionMode"):
                 job.provenance["effectiveExecutionMode"] = result["executionMode"]
             job.finish("done", result=result)
+
+
+def _available(stream) -> str:
+    """What a stream has now, up to the cap, without waiting for a process a
+    model left holding it (#311, U4)."""
+    if stream is None:
+        return ""
+    fd, out = stream.fileno(), bytearray()
+    os.set_blocking(fd, False)
+    while len(out) < bounded_run.OUTPUT_CAP:
+        try:
+            data = os.read(fd, 65536)
+        except (BlockingIOError, OSError):
+            break
+        if not data:
+            break
+        out += data
+    return out[:bounded_run.OUTPUT_CAP].decode("utf-8", "replace")
+
+
+def _lines_until_exit(proc: subprocess.Popen, limit: int | None = None):
+    """The worker's output lines, as they come, until the worker has exited
+    and a moment after; never waiting for a process it left holding the
+    pipe, and never keeping more than ``limit`` characters (#311, U4)."""
+    import selectors
+    import time as _time
+
+    fd = proc.stdout.fileno()
+    os.set_blocking(fd, False)
+    sel = selectors.DefaultSelector()
+    sel.register(fd, selectors.EVENT_READ)
+    pending, total, stop_at = b"", 0, None
+    try:
+        while True:
+            if stop_at is None and proc.poll() is not None:
+                stop_at = _time.monotonic() + bounded_run.GRACE
+            if stop_at is not None and _time.monotonic() > stop_at:
+                break
+            if not sel.select(timeout=0.05):
+                continue
+            try:
+                data = os.read(fd, 65536)
+            except BlockingIOError:
+                continue
+            if not data:
+                break
+            pending += data
+            while b"\n" in pending:
+                line, pending = pending.split(b"\n", 1)
+                total += len(line) + 1
+                if limit is not None and total > limit:
+                    return
+                yield line.decode("utf-8", "replace") + "\n"
+            if len(pending) > bounded_run.OUTPUT_CAP:
+                pending = b""
+    finally:
+        sel.close()
+    if pending and (limit is None or total + len(pending) <= limit):
+        yield pending.decode("utf-8", "replace")
 
 
 def build_provenance(file_path: str, config: dict) -> dict:

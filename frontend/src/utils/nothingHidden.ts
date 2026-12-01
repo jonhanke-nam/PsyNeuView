@@ -14,7 +14,9 @@
  *   - lines on lines: pairs of lines running within TOL of each other for
  *     longer than SUBSTANTIVE (a short crossing doesn't count);
  *   - wiggles (ripples) and hooks (a line turning back on itself), from
- *     `smoothness` in curveSmoothness.ts (#416).
+ *     `smoothness` in curveSmoothness.ts (#416);
+ *   - with Line names on (#508), names on names and names on nodes: line-name
+ *     boxes that intersect each other, or a node's box (not a frame's).
  */
 
 import { resample, smoothness } from "./curveSmoothness";
@@ -24,7 +26,9 @@ export { resample };
 export type P = { x: number; y: number };
 export interface NBox { id: string; x0: number; y0: number; x1: number; y1: number; frame?: boolean }
 export interface NEdge { id: string; s: string; t: string; pts: P[] }
-export interface Geometry { nodes: NBox[]; edges: NEdge[] }
+/** A line's name as drawn, by its line's id. */
+export interface LBox { id: string; x0: number; y0: number; x1: number; y1: number }
+export interface Geometry { nodes: NBox[]; edges: NEdge[]; labels?: LBox[] }
 
 export const TOL = 5; // two strokes this close read as one line
 export const SUBSTANTIVE = 30; // running together longer than this is an overlap
@@ -38,6 +42,12 @@ export interface GeoScore {
   edgeOverlapLen: number;
   throughNodePairs: number;
   nodeOverlapPairs: number;
+  /** Line names drawn (#508). */
+  names: number;
+  /** Pairs of line names on each other. */
+  nameNamePairs: number;
+  /** Line names on nodes (a name and a node, each pair). */
+  nameNodePairs: number;
   /** Each pair of lines on lines, by their ends ("A→B / C→D", the two sorted). */
   overlapPairs: string[];
   /** The worst findings, by name, for a failure message. */
@@ -125,8 +135,34 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE)
     }
   }
 
+  // #508: names on names, and names on nodes. More than a unit each way, so
+  // two names that merely touch don't count.
+  const cross = (a: { x0: number; y0: number; x1: number; y1: number }, b: typeof a) =>
+    Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+  const names = g.labels ?? [];
+  const lineOf = new Map(edges.map((e) => [e.id, `${e.s}→${e.t}`]));
+  const nameOf = (l: LBox) => lineOf.get(l.id) ?? l.id;
+  let nameNamePairs = 0, nameNodePairs = 0;
+  for (let i = 0; i < names.length; i++) {
+    for (let j = i + 1; j < names.length; j++) {
+      if (cross(names[i], names[j])) {
+        nameNamePairs++;
+        worst.push({ what: `line names overlap: ${nameOf(names[i])} / ${nameOf(names[j])}`, v: 500 });
+      }
+    }
+    for (const n of solid) {
+      if (cross(names[i], n)) {
+        nameNodePairs++;
+        worst.push({ what: `the name of ${nameOf(names[i])} covers ${n.id}`, v: 1500 });
+      }
+    }
+  }
+
   worst.sort((a, b) => b.v - a.v);
   return {
+    names: names.length,
+    nameNamePairs,
+    nameNodePairs,
     nodes: solid.length,
     edges: edges.length,
     edgeOverlapPairs,
@@ -208,6 +244,12 @@ export interface Measured {
   edgeOverlapLen: number;
   wiggles: number;
   hooks: number;
+  /** Line names drawn, with Line names on (#508). */
+  names?: number;
+  /** Pairs of line names on each other: may not go up. */
+  nameNamePairs?: number;
+  /** Line names on nodes: must be 0. */
+  nameNodePairs?: number;
   /**
    * Like show_graph only: show_graph's own picture's lines on lines, scored at
    * the canvas's scale (`fitToCanvas`) and twice the tolerance.
@@ -264,6 +306,7 @@ export function ratchet(
   for (const [key, m] of Object.entries(measured)) {
     if (m.throughNodePairs > 0) failures.push(`${key}: ${m.throughNodePairs} line(s) through a node (must be 0)`);
     if (m.nodeOverlapPairs > 0) failures.push(`${key}: ${m.nodeOverlapPairs} pair(s) of nodes on each other (must be 0)`);
+    if ((m.nameNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nameNodePairs} line name(s) on a node (must be 0)`);
     if (m.showGraphAdded?.length) {
       failures.push(`${key}: lines on each other that show_graph's own picture keeps apart: ${m.showGraphAdded.join("; ")}`);
     }
@@ -278,6 +321,9 @@ export function ratchet(
           "if the model changed on purpose, regenerate the baseline",
       );
     }
+    if (b.names !== undefined && m.names !== b.names) {
+      failures.push(`${key}: measured ${m.names ?? 0} line names, the baseline has ${b.names}; regenerate the baseline if that's on purpose`);
+    }
     if (unsteady.has(key)) continue;
     // In Like show_graph, drawing show_graph's own overlaps is never a
     // regression: whether to separate them is a decision still open (#389).
@@ -286,9 +332,10 @@ export function ratchet(
       ["edgeOverlapLen", "length of lines on each other", LEN_SLACK, m.showGraphOverlapLen],
       ["wiggles", "wiggles", 0, undefined],
       ["hooks", "hooks", 0, undefined],
+      ["nameNamePairs", "pairs of line names on each other", 0, undefined],
     ];
     for (const [k, what, slack, showGraphs] of counts) {
-      const now = m[k] as number, was = b[k] as number;
+      const now = (m[k] as number | undefined) ?? 0, was = (b[k] as number | undefined) ?? 0;
       const allowed = Math.max(was, showGraphs ?? 0);
       if (now > allowed + slack) {
         failures.push(

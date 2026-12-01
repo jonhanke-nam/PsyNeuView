@@ -225,12 +225,17 @@ def apply_function_change(
     return updated_source
 
 
-def write_model_source(path: Path | str, source: str) -> None:
+def write_model_source(path: Path | str, source: str, *, write=None) -> None:
     """Write model source to disk, telling the file watcher it was us.
 
     Every write to a model `.py` goes through here. The watcher records the
     content so the watchdog event for our own write is recognised as an echo
     rather than reported as an external edit (#926).
+
+    ``write``, when given, makes the write instead of a plain
+    ``write_text``: the AI assistant's file proposals land by an atomic
+    rename inside a folder held open, which a path write can't match
+    (#179). The checks and the watcher's notice are the same either way.
     """
     path = Path(path)
     # A file of the active PsyNeuLink is written only when its source allows
@@ -243,7 +248,10 @@ def write_model_source(path: Path | str, source: str) -> None:
     # before we have recorded the content looks like an external edit. Doing it
     # first closes the race in the only direction that matters.
     file_watcher.note_internal_write(str(path), source)
-    write_text_atomically(path, source)
+    if write is None:
+        write_text_atomically(path, source)
+    else:
+        write()
 
 
 def write_text_atomically(path: Path | str, text: str) -> None:

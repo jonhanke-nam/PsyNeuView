@@ -69,6 +69,15 @@ export interface Shortcut {
    * every one of them (#1263).
    */
   run?: () => boolean | void;
+  /** Listed and bound only while the experimental AI assistant is on (#200). */
+  needsAssistant?: boolean;
+}
+
+let assistantShortcutsShown = false;
+
+/** Whether the AI assistant's shortcuts are listed and bound (#200): only while it is on. */
+export function setAssistantShortcutsShown(shown: boolean): void {
+  assistantShortcutsShown = shown;
 }
 
 export interface ResolvedShortcut extends Shortcut {
@@ -184,6 +193,18 @@ export const SHORTCUTS: Shortcut[] = [
     scope: "codeEditorToo",
   },
   {
+    id: "assistant.stop",
+    label: "Stop the assistant",
+    needsAssistant: true,
+    // There is no Run menu among the areas (#292); Edit is where Stop sits in
+    // most editors' menus beside Undo and Redo.
+    group: "Edit",
+    defaultBinding: "Mod+.",
+    // Stop has to be reachable while typing in the assistant's text box, so
+    // it fires everywhere; it declines when no turn is running.
+    scope: "always",
+  },
+  {
     id: "gesture.cancel",
     label: "Cancel the current gesture",
     group: "Graph",
@@ -232,6 +253,7 @@ export function resolveShortcuts(
   const resolved: ResolvedShortcut[] = [];
   const errors: string[] = [];
   for (const shortcut of shortcuts) {
+    if (shortcut.needsAssistant && !assistantShortcutsShown) continue;
     const fallbackSpec = defaultBindingFor(shortcut, platform);
     const spec = overrides[shortcut.id] ?? fallbackSpec;
     const parsed = parseBinding(spec);

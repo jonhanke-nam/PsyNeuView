@@ -17,7 +17,7 @@ Frontend workflow run.
 
 | Suite | Location | What it validates | How |
 | --- | --- | --- | --- |
-| **Backend pytest** | `backend/tests/` (~57 files, ~695 tests) | Backend behavior end-to-end: introspector, executor, MDF round-trips, file/sidecar handling, debugger snapshots, and **reference-model equivalence**; one source guard reaches into the frontend (`test_show_graph_palette.py`: the INPUT and OUTPUT role colours in `palette.css` are show_graph's, read from PsyNeuLink and resolved as Graphviz draws them, #190) | In-process Python assertions against PsyNeuLink |
+| **Backend pytest** | `backend/tests/` (~57 files, ~695 tests) | Backend behavior end-to-end: introspector, executor, MDF round-trips, file/sidecar handling, debugger snapshots, and **reference-model equivalence**; one source guard reaches into the frontend (`test_show_graph_palette.py`: the INPUT and OUTPUT role colours in `palette.css` are show_graph's, read from PsyNeuLink and resolved as Graphviz draws them, #190). The 3.13 job also runs `test_assistant_runner_guard.py` again with `PSYNEUVIEW_WORKER_ISOLATION=pool`, so both ways of giving a task a fresh process (the fork server and the worker pool, #187) are tested | In-process Python assertions against PsyNeuLink |
 | **Tutorials (e2e)** | `frontend/e2e/tutorials/*.tutorial.spec.ts` | The user-facing workflows in the [tutorials](tutorials/README.md) | Drives the real app in headless Chromium, asserts the workflow, and regenerates the doc screenshots |
 | **Broader e2e** | `frontend/e2e/*.spec.ts` | App smoke + feature surfaces, incl. the **reference-model runnability gate** (`reference-models-runnable.spec.ts`): loads + runs *every* bundled reference model and fails on a white screen / uncaught error | Same Playwright engine as tutorials |
 | **Performance** | `frontend/e2e/_measure-perf-baseline.spec.ts` (local), `frontend/e2e/perf-smoke.spec.ts` (@ci) | How long opening, switching, running, stepping, dragging, typing and folding take for each reference model; CI holds a few key timings to generous budgets | Same Playwright engine; see [performance.md](performance.md) |
@@ -94,19 +94,20 @@ silently drift from the app. See [tutorials/README.md](tutorials/README.md).
 ### Nothing hidden on the graph (a ratchet) {#nothing-hidden}
 
 Design principle 3 says nothing on the graph is hidden or confusing (#389).
-`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens five
+`e2e/nothing-hidden.spec.ts` (`@ci`, about 1.5 minutes) checks it. It opens six
 models, each on a freshly loaded page:
 
 - the basic Stroop reference;
 - EGO, in its nested, flattened and PyTorch views;
 - MontagueDayanSejnowski96;
 - Botvinick, for its pairs of opposite arrows;
+- Kalanthroff, whose Layered view stacks nodes closer than a line's clearance (#513);
 - `demos/nested_compositions.py`.
 
 Each view is measured in every layout it offers: Custom (where it has saved
 positions), Layered with the direction fixed at Bottom-Up, and Like
-show_graph. Each is fitted to the window and scored in flow units, so zoom
-doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
+show_graph, with Line names turned on (#508). Each is fitted to the window and
+scored in flow units, so zoom doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
 `nothingHidden.test.ts`.
 
 | Check | Rule |
@@ -115,11 +116,17 @@ doesn't matter. The scoring is `src/utils/nothingHidden.ts`, unit-tested in
 | Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
 | Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
 | Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
+| Line names on nodes (#508) | A line name's box that intersects a node's box (not a frame's). **Must be 0.** |
+| Line names on names (#508) | Pairs of line-name boxes that intersect. **May not go up** (0 in every view today). Placing the names must take under 30 ms (under 5 ms on EGO). |
 | Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and that pass must take under 100 ms (about 15 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
 
 The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
 `model | view | layout`. It also records how many nodes and lines each view
-drew, so a view that stops drawing can't pass by having nothing to overlap.
+drew, and how many line names, so a view that stops drawing can't pass by
+having nothing to overlap.
+
+**The study.** `PNV_NH_STUDY=1` scores every reference model and view instead
+(no ratchet), and `PNV_NH_STUDY_OUT=<file>` writes the numbers to a file.
 
 **When a number improves**, the test passes and prints which numbers improved.
 Lower the baseline in the same pull request, so the gain is locked in:
@@ -247,6 +254,17 @@ in `~/.cache/ms-playwright` are cached under `playwright-<OS>-<Playwright
 version>`; a hit skips only the download, never the apt deps. The cache is saved
 right after the download rather than at job end, so a job that later fails or is
 cancelled still fills it.
+
+### The experimental AI assistant, off and on (#200, #458) {#assistant-states}
+
+The AI assistant ships as an experimental feature, off by default. So CI tests both states.
+
+- **Backend.**
+  - `backend pytest` (and 3.14) runs with `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0`, as users have it. `tests/conftest.py` skips the assistant's own test files then, and `tests/test_assistant_experimental.py` proves the assistant is absent.
+  - **`backend pytest (assistant on)`** runs the whole suite with it on. It then runs the runner guard under the worker pool, and the guard's and the sandbox's attacks with every run sandboxed.
+  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox. A run that makes macOS write a Python crash report fails.
+- **Browser.** The e2e shards run `@ci` with the assistant off. The specs that stub the assistant also stub the switch, so they run there too; those that need the real backend's assistant skip. A fourth matrix entry, **`e2e shard assistant on`**, runs `--grep @assistant` with it on.
+- **Locally**, set `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1` for pytest or Playwright to run the "on" state. Leave it unset or `0` for "off". The suite fixes it to `0` when unset, so your own Settings never decides it.
 
 ### The e2e shards {#e2e-shards}
 

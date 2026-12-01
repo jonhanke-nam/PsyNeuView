@@ -107,7 +107,7 @@ export function routeAroundObstacles(
   const off = opts.lateralOffset ?? 0;
   const tension = opts.tension ?? SOFT_TENSION;
 
-  const { vis, path } = solveRoute(s, t, obstacles, margin, off);
+  const { vis, path } = solveRouteTight(s, t, obstacles, margin, off);
   // Direct line already clear (or no node anywhere near): bow it into its lane
   // if asked, else defer to the caller's own path.
   if (path === "clear") {
@@ -144,6 +144,25 @@ function obstaclesNear(pts: Pt[], obstacles: Rect[], pad: number): Rect[] {
  * an edge detour sideways straight through a node the router never saw). The
  * set only grows, so this ends after at most one pass per obstacle.
  */
+/** The least clearance tried before a line is left to run through a node (#513). */
+const MIN_MARGIN = 2;
+
+/**
+ * #513: solveRoute, and where no route keeps the full clearance (two nodes
+ * closer together than it, so a line's end sits inside the other node's
+ * margin), again with half the clearance, and half again, down to
+ * MIN_MARGIN. A line close to a node is better than one through it.
+ */
+function solveRouteTight(
+  s: Pt, t: Pt, obstacles: Rect[], margin: number, lateralOffset: number,
+): { vis: Rect[]; path: Pt[] | "clear" | null } {
+  let solved = solveRoute(s, t, obstacles, margin, lateralOffset);
+  for (let m = margin / 2; solved.path === null && m >= MIN_MARGIN; m /= 2) {
+    solved = solveRoute(s, t, obstacles, m, lateralOffset);
+  }
+  return solved;
+}
+
 function solveRoute(
   s: Pt, t: Pt, obstacles: Rect[], margin: number, lateralOffset: number,
 ): { vis: Rect[]; path: Pt[] | "clear" | null } {
@@ -218,7 +237,7 @@ export function routeWaypoints(s: Pt, t: Pt, obstacles: Rect[], opts: RouteOptio
   // the lateral lane-bow midpoint — these are "forced" (geometry-driven) bends.
   // The UI shows them as distinct, promotable dots (#966), so no bend is ever
   // handle-less. #962: bowed to coincide with the rendered edge.
-  const { vis, path } = solveRoute(s, t, obstacles, margin, off);
+  const { vis, path } = solveRouteTight(s, t, obstacles, margin, off);
   if (path === "clear") return off ? bow([s, t], off, vis).slice(1, -1) : [];
   if (!path) return [];
   return (off ? bow(path, off, vis) : path).slice(1, -1);

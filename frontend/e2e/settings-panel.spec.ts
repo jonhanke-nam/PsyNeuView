@@ -81,6 +81,7 @@ test.describe("Settings: sections", { tag: "@ci" }, () => {
       "Tutorials and Voice",
       "Open menu",
       "Folders",
+      // No "AI assistant": an experimental feature, off by default (#200).
       "Keyboard shortcuts",
       "Developer (advanced)",
     ]);

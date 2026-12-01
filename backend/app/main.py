@@ -7,11 +7,15 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.api.assistant_review_routes import router as assistant_review_router
+from app.api.assistant_mcp_routes import client_router as assistant_mcp_client_router
+from app.api.assistant_mcp_routes import page_router as assistant_mcp_page_router
+from app.api.assistant_routes import router as assistant_router
 from app.api.routes import router
 from app.api.ws import handle_websocket
 from app.frontend_files import FrontendFiles
@@ -28,8 +32,14 @@ from app.services import (
     startup_phases,
     working_copies,
 )
+from app.services.assistant import import_guard, mcp_link, page_secret, review as assistant_review
+from app.services import experimental
 from app.services.open_limits import OpenStopped
 from app.services.sandbox import _get_warm_worker
+
+# The assistant's page secret (#381), read now, before any worker starts:
+# the variables that carry it leave the environment the workers inherit.
+page_secret.load()
 
 
 def _configure_app_logging() -> None:
@@ -117,9 +127,23 @@ async def lifespan(app: FastAPI):
     # out to `gh auth token` and probes api.github.com (seconds, worst case),
     # which otherwise lands on the first Settings-dialog open (#563).
     threading.Thread(target=github_auth.get_auth, name="github-auth-warm", daemon=True).start()
+    # With the experimental assistant on, the safe path's fresh workers are
+    # started ahead too (#518), after the warm worker, in the background.
+    if experimental.started_on():
+        from app.services.sandbox import prewarm_safe_path
+        threading.Thread(target=prewarm_safe_path, name="safe-path-warm", daemon=True).start()
     # From here uvicorn answers /health: the whole start, from process launch.
     startup_phases.ready()
+    # Where the MCP command finds this backend, whatever port it is on (#201),
+    # when Claude over MCP is the chosen agent.
+    if experimental.started_on():
+        mcp_link.claim_at_start()
+    # The one-time link a browser opens to hold the assistant's page secret
+    # (#381). Not printed when the Mac app passed it: the app injects it.
+    _announce_page_link()
     yield
+    if experimental.started_on():
+        mcp_link.release()
     pnl_updates.stop()
 
 
@@ -134,6 +158,15 @@ def _announce_what_is_running() -> None:
         print(running_from.summary_line(running_from.describe()), flush=True)
     except Exception:  # noqa: BLE001 — a report must never stop the start
         logger.exception("Couldn't say what is running")
+
+
+def _announce_page_link() -> None:
+    try:
+        line = page_secret.announce(mcp_link.startup_port())
+        if line:
+            print(line, flush=True)
+    except Exception:  # noqa: BLE001 — a report must never stop the start
+        logger.exception("Couldn't print the page link")
 
 
 def _prewarm_model_runner() -> None:
@@ -169,6 +202,61 @@ def _prewarm_model_runner() -> None:
 
 app = FastAPI(title="PsyNeuView", version=__version__, lifespan=lifespan)
 
+
+def _review_409(path: str, message: str, reason: str) -> JSONResponse:
+    # A refusal to run code nobody approved is one of the decisions the
+    # assistant's log keeps (#179, B5).
+    from app.services.assistant import log as _assistant_log
+    _assistant_log.decision(action="run_refused_unreviewed", allowed=False, args={"path": path, "reason": reason},
+                            summary="Refused to run assistant-written code that isn't approved", approved_by="")
+    return JSONResponse(status_code=409, content={
+        "detail": message, "reason": reason, "path": path,
+        # The page asks /status for the content and its hash, shows it, and
+        # approves exactly that hash.
+        "approve": {"method": "POST", "url": "/api/assistant/review/approve",
+                    "body": {"path": path, "content_hash": "<sha256 of the content shown>"},
+                    "status": {"method": "POST", "url": "/api/assistant/review/status", "body": {"path": path}}},
+    })
+
+
+class _UnreviewedImportAs409:
+    """The import guard's own refusal, wherever it surfaces in a route (#187).
+
+    ``UnreviewedImport`` is deliberately not an ``Exception``, so a model
+    can't catch it, and so the app's exception handlers don't see it either.
+    The in-process loaders turn it into ``UnreviewedAssistantCode`` (the
+    usual 409); if that step was skipped or replaced, the refusal still
+    stands, and this answers it as the same 409 instead of a failed request.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def sending(message):
+            nonlocal started
+            if message.get("type") == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, sending)
+        except import_guard.UnreviewedImport as exc:
+            if started:
+                raise
+            reason = assistant_review.REASON_UNREADABLE if exc.state_unreadable else assistant_review.REASON
+            await _review_409(exc.path, str(exc), reason)(scope, receive, send)
+
+
+# First added, so innermost: right around the routes, where the guard's
+# refusal comes from.
+app.add_middleware(_UnreviewedImportAs409)
+
 # Allow frontend dev servers on any port (SLOT-based multi-branch testing)
 app.add_middleware(
     CORSMiddleware,
@@ -194,6 +282,24 @@ async def _fresh_builds_header(request, call_next):
 app.include_router(router, prefix="/api")
 
 
+async def _assistant_is_live() -> None:
+    """Every assistant route, first: 404 once the experimental feature has
+    been turned off, before the restart that unregisters them (#179, #200)."""
+    if not experimental.live():
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+# The AI assistant is an experimental developer feature, off by default
+# (#179, #200): with it off, none of its routes exist.
+if experimental.started_on():
+    _live = [Depends(_assistant_is_live)]
+    app.include_router(assistant_router, prefix="/api", dependencies=_live)
+    # Claude over MCP (#201): the page's routes (same site) and the MCP command's (token checked).
+    app.include_router(assistant_mcp_page_router, prefix="/api", dependencies=_live)
+    app.include_router(assistant_mcp_client_router, prefix="/api", dependencies=_live)
+    app.include_router(assistant_review_router, prefix="/api", dependencies=_live)
+
+
 @app.exception_handler(pnl_source_guard.PsyNeuLinkFileIsProtected)
 async def _pnl_file_is_protected(request, exc: pnl_source_guard.PsyNeuLinkFileIsProtected):
     """A write refused because the file belongs to the active PsyNeuLink (#1225).
@@ -204,6 +310,24 @@ async def _pnl_file_is_protected(request, exc: pnl_source_guard.PsyNeuLinkFileIs
         "detail": exc.ownership["message"], "reason": "psyneulink_source_protected",
         "path": exc.path, "kind": exc.ownership["kind"], "root": exc.ownership["root"],
     })
+
+from app.services import os_sandbox as _os_sandbox  # noqa: E402
+from app.services import run_limits as _run_limits  # noqa: E402
+
+
+@app.exception_handler(_os_sandbox.SandboxRefused)
+async def _sandbox_refused(request, exc: _os_sandbox.SandboxRefused):
+    """A run that must be sandboxed and can't be (#311): refused, never run
+    unsandboxed, with the reason."""
+    return JSONResponse(status_code=409, content={"detail": str(exc), "reason": "sandbox_required"})
+
+
+@app.exception_handler(_run_limits.RunStopped)
+async def _run_stopped(request, exc: _run_limits.RunStopped):
+    """A model run stopped by its memory, processor-time or process limit
+    (#179, B3): 422 with the plain-English reason, not a crash."""
+    return JSONResponse(status_code=422, content={"detail": str(exc), "reason": "run_limit", "limit": exc.reason})
+
 
 @app.exception_handler(edit_lock.ModelIsViewOnly)
 async def _model_is_view_only(request, exc: edit_lock.ModelIsViewOnly):
@@ -232,6 +356,14 @@ async def _open_stopped(request, exc: OpenStopped):
     return JSONResponse(status_code=409 if cancelled else 422, content={
         "detail": str(exc), "reason": "open_cancelled" if cancelled else "open_time_limit",
     })
+
+@app.exception_handler(assistant_review.UnreviewedAssistantCode)
+async def _assistant_code_unreviewed(request, exc: assistant_review.UnreviewedAssistantCode):
+    """A route refused to execute assistant-written content the user hasn't
+    approved (#179). 409 with a reason the page recognises, and the route that
+    approves it, from wherever the execution began: open, reload, run, learn,
+    show_graph, export, import."""
+    return _review_409(exc.path, str(exc), exc.reason)
 
 @app.exception_handler(Exception)
 async def _unhandled_error(request, exc: Exception):

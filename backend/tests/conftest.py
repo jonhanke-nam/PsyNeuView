@@ -1,12 +1,32 @@
 """Shared test utilities."""
 
 import os
+from pathlib import Path
 import re
 
 import pytest
 
 # FastAPI's test client calls itself "testserver".
 os.environ.setdefault("PSYNEUVIEW_ALLOWED_HOSTS", "testserver")
+
+# The AI assistant is an experimental feature, off by default (#200). The
+# suite runs in one state per run: off unless PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1
+# (CI runs both). Fixed here, before the app is imported, so a developer's own
+# preferences file never decides it.
+os.environ.setdefault("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL", "0")
+
+# The assistant's page secret (#381) is fixed for the run, so the tests' own
+# page client (tests/assistant_page.py) can send it.
+from app.services.assistant import page_secret as _page_secret  # noqa: E402
+
+try:
+    from tests.assistant_page import PAGE_SECRET as _PAGE_SECRET  # noqa: E402
+except ModuleNotFoundError:
+    # A copy of this conftest run outside the backend folder
+    # (test_app_config.py's pytester run): no page client there.
+    _PAGE_SECRET = None
+if _PAGE_SECRET:
+    _page_secret.use_for_tests(_PAGE_SECRET)
 
 # For the test of the real-preferences-file guard below (#1292).
 pytest_plugins = ["pytester"]
@@ -54,7 +74,12 @@ def _isolate_user_preferences(tmp_path, monkeypatch):
     """
     from app.services.app_config import CONFIG_ENV
 
-    monkeypatch.setenv(CONFIG_ENV, str(tmp_path / "user-prefs.json"))
+    # Beside the test's folder, not in it: the settings file is protected
+    # under the OS sandbox (#311), and on Linux a declared output folder
+    # holding a protected file takes no new files at its top.
+    prefs = _beside(tmp_path, "prefs")
+    prefs.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv(CONFIG_ENV, str(prefs / "user-prefs.json"))
     # And no PsyNeuLink update checks (#9). A test that starts the app with its
     # lifespan (TestClient) started the check scheduler, whose first check
     # finished a network round trip later, inside some other test, and wrote
@@ -99,6 +124,41 @@ def _guard_real_preferences_file(request):
         "(If PsyNeuView itself was running and changed the file during the run, "
         "run the test again.)"
     )
+
+
+def _beside(tmp_path, kind: str) -> Path:
+    """A folder for this test beside its tmp_path, inside the session's
+    temporary root (``<basetemp>/<kind>/<test>``). Not a sibling of the root
+    itself: another pytest session started by the same user removes
+    ``pytest-*`` folders it doesn't recognise, which took the review record
+    away mid-test (#311, T4)."""
+    return tmp_path.parent / f"zz-{kind}" / tmp_path.name
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _sandboxed_models_may_write_in_test_folders(tmp_path_factory):
+    """Under the operating-system sandbox (#311) a model may write only in
+    its task folder and the declared output folders. Tests' models write
+    markers in their temporary folders, so those are declared; the review
+    state inside them stays unwritable (it is protected by name)."""
+    from app.services import os_sandbox
+
+    os.environ[os_sandbox.WRITE_FOLDERS_ENV] = str(tmp_path_factory.getbasetemp().resolve())
+
+
+@pytest.fixture(autouse=True)
+def _isolate_assistant_state(tmp_path, monkeypatch):
+    """The AI assistant's state (#179) lives under ``~/.psyneuview`` by default:
+    the review state, previous versions of files it wrote, and its log. Every
+    test gets its own, so no test writes there."""
+    # Beside the test's folder, not in it: under the OS sandbox (#311) the
+    # test folders are declared output folders, and on Linux a folder that
+    # holds a protected path (the review state) can't have new files made
+    # directly in it, which is where tests' models write their markers.
+    state = _beside(tmp_path, "assistant-state")
+    monkeypatch.setenv("PSYNEUVIEW_ASSISTANT_REVIEW_FILE", str(state / "review.json"))
+    monkeypatch.setenv("PSYNEUVIEW_ASSISTANT_STATE_DIR", str(state))
+    monkeypatch.setenv("PSYNEUVIEW_ASSISTANT_LOG", str(state / "log.jsonl"))
 
 
 @pytest.fixture(autouse=True)
@@ -188,3 +248,36 @@ def find_projection(projections: list, base_name: str) -> dict:
         if clean_name(p["name"]) == base_name:
             return p
     raise KeyError(f"Projection '{base_name}' not found")
+
+
+#: Test files that exercise the assistant itself: run only with it on (#200).
+#: With it off, tests/test_assistant_experimental.py proves it is absent.
+ASSISTANT_ONLY = (
+    "test_assistant_",
+    "test_run_limits.py",
+    # Runs while assistant-written files are tracked: fresh processes and the
+    # OS sandbox apply only with the assistant on.
+    "test_os_sandbox_routes.py",
+)
+ASSISTANT_ONLY_TESTS: tuple[str, ...] = ()
+
+
+def pytest_collection_modifyitems(config, items):
+    from app.services import experimental
+
+    if experimental.started_on():
+        return
+    skip = pytest.mark.skip(reason="the experimental AI assistant is off in this run (PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0)")
+    for item in items:
+        name = Path(str(item.fspath)).name
+        if name == "test_assistant_experimental.py":
+            continue
+        if any(name.startswith(prefix) or name == prefix for prefix in ASSISTANT_ONLY):
+            item.add_marker(skip)
+        elif any(f"{name}::{item.name}" == t for t in ASSISTANT_ONLY_TESTS):
+            item.add_marker(skip)
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "default_scope: run with the assistant's default sandbox scope, not the stricter option (#518)")

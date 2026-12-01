@@ -32,6 +32,21 @@ APP_DIR = Path(__file__).resolve().parent.parent / "app"
 # (file, function, kind of write) -> why it is not a write of a model file.
 # A write of a model's own source must go through write_model_source instead.
 NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
+    # The AI assistant (#179): its own state, never a model's source written
+    # around the watcher. A model file it writes goes through
+    # write_model_source(write=...) with its atomic rename (files.py).
+    ("api/assistant_mcp_routes.py", "mcp_client", "Path.touch"): "a call to mcp_link.touch (the client's last-seen time), not a file",
+    ("services/assistant/files.py", "_keep_previous", "open"): "a kept previous version, in the assistant's state folder",
+    ("services/assistant/files.py", "_keep_previous", "write_text"): "the kept version's origin.txt, in the assistant's state folder",
+    ("services/assistant/files.py", "_write_model_file", "open"): "the temporary file beside the target; the rename into place goes through write_model_source(write=...)",
+    ("services/assistant/files.py", "_write_model_file", "os.rename"): "the rename itself, the `write` handed to write_model_source",
+    ("services/assistant/mcp_discovery.py", "write", "os.replace"): "the MCP discovery file (mcp-backend.json)",
+    ("services/assistant/review.py", "_note_written", "write_text"): "the assistant's 'has written files' marker",
+    ("services/assistant/review.py", "_save", "os.replace"): "the review state (assistant-review.json)",
+    ("services/assistant/review.py", "_save", "write_text"): "the review state (assistant-review.json)",
+    ("services/os_sandbox.py", "_mark_paths", "open"): "the OS sandbox's run and control marks, in its scratch folder (#311)",
+    ("services/os_sandbox.py", "policy", "open"): "a task's mark file, in the sandbox's scratch folder (#311)",
+    ("services/os_sandbox_apply.py", "probe", "open"): "the sandbox probe's test files, in a temporary folder (#311)",
     # The one sanctioned direct write: write_model_source tells the watcher
     # first, then writes through write_text_atomically (#490).
     ("services/file_writer.py", "write_text_atomically", "open"): "the helper itself",

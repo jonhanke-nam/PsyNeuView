@@ -52,6 +52,12 @@ class FreshSourceLoader(importlib.machinery.SourceFileLoader):
 
     def get_code(self, fullname):
         path = self.get_filename(fullname)
+        # The AI assistant's import guard (#179), when installed, vets every
+        # source module before it is compiled; this override would bypass
+        # its wrapper on SourceFileLoader.get_code, so ask it directly.
+        vet = importlib.machinery.SourceFileLoader.get_code.__dict__.get("vet")
+        if vet is not None:
+            vet(path)
         data = self.get_data(path)
         if self._track:
             _remember(fullname, path, data)

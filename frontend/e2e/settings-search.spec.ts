@@ -74,8 +74,10 @@ test.describe("Settings search (#271)", { tag: "@ci" }, () => {
     await expect(result(page, "autosave-delay").getByTestId("settings-search-shown-when")).toContainText("Autosave is on");
   });
 
-  test("every inventoried setting is reachable from search", async ({ page }) => {
+  test("every inventoried setting is reachable from search", async ({ page, request }) => {
     test.setTimeout(240_000);
+    const feature = await (await request.get("/api/settings/experimental")).json().catch(() => ({}));
+    const assistantOn = Boolean(feature?.assistant?.active);
     const inventory = (
       yaml.load(readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../docs/settings-inventory.yaml"), "utf8")) as {
         settings: {
@@ -83,7 +85,10 @@ test.describe("Settings search (#271)", { tag: "@ci" }, () => {
           simple_control?: string; simple_section?: string; shown_when?: string;
         }[];
       }
-    ).settings.filter((e) => e.home === "settings");
+    ).settings
+      .filter((e) => e.home === "settings")
+      // The experimental AI assistant's own settings exist only while it is on (#200).
+      .filter((e) => assistantOn || !e.id.startsWith("assistant-"));
     await openSettings(page);
     const unreachable: string[] = [];
     for (const e of inventory) {
