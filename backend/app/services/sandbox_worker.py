@@ -479,7 +479,9 @@ def load_module_resilient(file_path, run_user_code=False):
                 )
                 exec(code, module.__dict__)
             except Exception as e:
-                skipped.append({"line": getattr(node, "lineno", None), "error": str(e)})
+                # Named when the exception has no text: a MemoryError says
+                # nothing, and the run limits read the name (#179, B3).
+                skipped.append({"line": getattr(node, "lineno", None), "error": str(e) or type(e).__name__})
     finally:
         sys.argv = saved_argv
         for restore_fn in patches:

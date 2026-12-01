@@ -140,7 +140,9 @@ MODELS = {"memory": HOG, "cpu": SPIN, "processes": FORKS}
 
 @pytest.fixture
 def low_limits(monkeypatch):
-    monkeypatch.setenv(run_limits.MEMORY_ENV, "1536")  # above a warm worker that has run many models
+    # Above a warm worker that has run many models and keeps their builds
+    # (#473): on Linux CI it passed 1536 MB. The memory model asks for 4 GB.
+    monkeypatch.setenv(run_limits.MEMORY_ENV, "3072")
     monkeypatch.setenv(run_limits.CPU_ENV, "4")
     monkeypatch.setenv(run_limits.PROCESSES_ENV, "16")
     yield monkeypatch
