@@ -180,10 +180,12 @@ export function AssistantSection() {
         <SandboxState status={sandbox} />
         <Check
           input={<input data-testid="setting-assistant-sandbox-all-runs" type="checkbox" checked={settings.sandbox.all_runs} disabled={saving} onChange={(e) => change({ sandbox: { ...settings.sandbox, all_runs: e.target.checked } })} style={{ marginTop: 3 }} />}
-          title="Sandbox every model run while the assistant is on"
+          title="Sandbox every model run while the assistant is on (stricter)"
         >
-          Opening any model runs its code, so every run is sandboxed, not only while files the assistant wrote are
-          waiting for review (those always are). The sandbox costs no noticeable time.
+          Off (the default), only a run that may reach a file the assistant wrote is sandboxed, in a fresh process,
+          until you review that file; every other run keeps its usual speed. On, every run is sandboxed: opening any
+          model runs its code. Each sandboxed run builds its model afresh, so it is slower (Stroop about 0.6 s instead
+          of 0.15 s).
         </Check>
         <Check
           input={<input data-testid="setting-assistant-sandbox-require" type="checkbox" checked={settings.sandbox.require} disabled={saving} onChange={(e) => change({ sandbox: { ...settings.sandbox, require: e.target.checked } })} style={{ marginTop: 3 }} />}
@@ -430,7 +432,7 @@ function TurnOnConsent({ next }: { next: AssistantSettings }) {
         <li>
           <b>What it can do:</b> {AUTONOMY_LABELS[next.autonomy].toLowerCase()}. Nothing changes until you accept a
           proposal, and nothing it writes runs until you have reviewed it.
-          {next.sandbox.all_runs ? " Model runs are sandboxed while it is on." : " Model runs are sandboxed only while something it wrote is unreviewed."}
+          {next.sandbox.all_runs ? " Model runs are sandboxed while it is on." : " A model run is sandboxed when it may reach a file the assistant wrote, until you review it."}
         </li>
         <li>
           <b>Folders:</b>{" "}

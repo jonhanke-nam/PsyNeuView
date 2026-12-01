@@ -38,7 +38,7 @@ const DEFAULTS = {
   visibility: { model: true, selection: true, errors: true, results: false, files: false },
   limits: { tool_calls: 25, minutes: 10, max_tokens: 100000 },
   keep_log: true,
-  sandbox: { all_runs: true, require: true },
+  sandbox: { all_runs: false, require: true },
   model_aliases: {} as Record<string, string>,
 };
 

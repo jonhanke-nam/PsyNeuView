@@ -1013,14 +1013,16 @@ settings:
       Local only (GET /api/assistant/log). Prompts, replies and source stay out of problem reports.
 
   - id: assistant-sandbox-all-runs
-    label: AI assistant ▸ Sandbox for model runs ▸ Sandbox every model run while the assistant is on
+    label: AI assistant ▸ Sandbox for model runs ▸ Sandbox every model run while the assistant is on (stricter)
     home: settings
     section: assistant
     storage: backend (GET/PUT /api/assistant/settings; docs/ai-assistant/os-sandbox.md); never this browser
     control: setting-assistant-sandbox-all-runs
     notes: >-
-      Default on (#311). Off: runs are sandboxed only while files the assistant wrote are tracked. Turning it
-      off saves directly (#369). The state (on, unavailable and why) is shown above it from GET
+      Default off since #518 (#200): a run is sandboxed, in a fresh single-use worker, only when its model may
+      reach a file the assistant wrote that isn't reviewed yet (it is, sits beside, imports or names one);
+      every other run keeps the warm worker and its built-model cache. On, the stricter option: every model
+      run is sandboxed. Changing it saves directly (#369). The state (on, unavailable and why) is shown above it from GET
       /api/assistant/sandbox; PSYNEUVIEW_OS_SANDBOX=on|off overrides it.
 
   - id: assistant-sandbox-require

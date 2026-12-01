@@ -172,17 +172,30 @@ can't signal or inspect one outside its sandbox; on Linux Landlock forbids
 a base policy could also be applied to the parent; that is a possible
 hardening, not done, to keep one design.
 
-### Every model run, or only while assistant code is tracked
+### Which runs: only what the assistant touched, or every run
 
-Sandboxed **always while anything the assistant wrote is tracked** (or the
-review record can't be read), and, with the assistant on, **for every run**
-(the setting "Sandbox every model run while the assistant is on", default
-on). Opening any model runs its code, so a model someone shared can be as
-hostile as one the assistant wrote, and the cost is invisible (timing
-below). With the assistant off and nothing tracked, nothing changes for
-users who never use it: the warm worker runs as before.
-`PSYNEUVIEW_OS_SANDBOX=on|off`, read once at start, overrides both (for
-measuring and debugging; `off` is visible in Settings and About).
+Since #518, with the experimental assistant on (#200), the default is **only a run that may reach a file the assistant wrote that hasn't been reviewed yet**.
+The rules for "may reach" are in `backend/app/services/assistant/reach.py`. A model reaches such a file when it:
+
+- is the file;
+- sits in the same folder or below it;
+- imports it by any name it could be imported as, from any folder, directly or through the model's own helpers;
+- names its path in a string;
+- loads code by a name or path that isn't written out.
+
+The file stays on the safe path from the moment the assistant writes it until the user approves that exact content. An approved file edited afterwards goes back on the safe path.
+
+**The safe path.** The run goes to a fresh worker under this sandbox. How the worker is made depends on the platform:
+- **macOS.** The pool keeps `PSYNEUVIEW_WORKER_POOL_SIZE` (default 2) workers started ahead, with Python and PsyNeuLink imported and no model loaded. Each worker is a new interpreter (`subprocess`, never a fork, #458), used for one run, then ended and replaced.
+- **Linux.** The fork server forks a clean child for each run from a parent that has run no model code. The pool is used where forking isn't usable.
+
+**The fast path.** Every other run stays in the warm worker, with its built-model cache. The cache is keyed on content, so a kept build is never used after a file it read changes. When the review record can't be read, every run takes the safe path.
+
+**What the default can't see.** A path or module name built at run time from pieces that don't spell it. The import guard, which runs in every worker, still refuses such a file the moment it would load. But a model on the fast path isn't under the OS sandbox.
+
+**The stricter option.** "Sandbox every model run while the assistant is on (stricter)" puts every run on the safe path, because opening any shared model runs its code. It was the default before #518.
+
+With the assistant off, nothing is sandboxed and every run uses the warm worker. `PSYNEUVIEW_OS_SANDBOX=on|off` is read once at start and overrides all of this. It is meant for measuring and debugging; `off` is visible in Settings and About.
 
 ### Denying reads of unapproved files at the OS level
 

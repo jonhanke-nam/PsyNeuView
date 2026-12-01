@@ -40,9 +40,10 @@ export interface AssistantSettings {
   limits: { tool_calls: number; minutes: number; max_tokens: number };
   keep_log: boolean;
   /**
-   * The operating-system sandbox for model runs (#311). all_runs: every model
-   * run while the assistant is on, not only while something it wrote is
-   * tracked. require: the assistant won't turn on where no sandbox holds.
+   * The operating-system sandbox for model runs (#311). all_runs (the
+   * stricter option, off by default since #518): every model run while the
+   * assistant is on; off, only a run that may reach an unreviewed file it
+   * wrote. require: the assistant won't turn on where no sandbox holds.
    */
   sandbox: { all_runs: boolean; require: boolean };
   /** A short name of the user's own per model id (#370); the real id is what is sent. */
@@ -134,7 +135,7 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
   visibility: { model: true, selection: true, errors: true, results: false, files: false },
   limits: { tool_calls: 25, minutes: 10, max_tokens: 100000 },
   keep_log: true,
-  sandbox: { all_runs: true, require: true },
+  sandbox: { all_runs: false, require: true },
   model_aliases: {},
 };
 

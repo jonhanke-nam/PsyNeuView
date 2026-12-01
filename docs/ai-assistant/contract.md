@@ -51,14 +51,15 @@ is. The rules behind it are in issue #179; the threat model is in
   "visibility": {"model": true, "selection": true, "errors": true, "results": false, "files": false},
   "limits": {"tool_calls": 25, "minutes": 10, "max_tokens": 100000},
   "keep_log": true,
-  "sandbox": {"all_runs": true, "require": true},
+  "sandbox": {"all_runs": false, "require": true},
   "model_aliases": {"claude-haiku-5": "fast"}
 }
 ```
 
-- `sandbox.all_runs`: every model run is sandboxed while the assistant is
-  on, not only while something it wrote is tracked (those always are).
-  Turning it off saves directly (#369); the summary shows it.
+- `sandbox.all_runs` (default false since #518): every model run is
+  sandboxed while the assistant is on. Off, only a run that may reach a
+  file the assistant wrote that isn't reviewed yet is (`os-sandbox.md`).
+  Changing it saves directly (#369); the summary shows it.
 - `sandbox.require`: turning the assistant on fails with 400
   `{"reason": "sandbox_required", "message"}` where no sandbox can be
   applied. Turning it off saves directly (#369); turning the assistant on
@@ -334,8 +335,8 @@ files or the code later tasks import (a process it starts can). The guard stops
 assistant-written code running by accident or through ordinary paths; it
 is not a sandbox against model code that deliberately acts as the user.
 **In-process protection covers memory only.** Behind it is the
-**operating-system sandbox** (#311, `os-sandbox.md`): while anything is
-tracked, and for every run while the assistant is on (`sandbox.all_runs`),
+**operating-system sandbox** (#311, `os-sandbox.md`): for a run that may
+reach an unreviewed assistant-written file (and every run with `sandbox.all_runs`),
 each task's process applies a policy before any model code runs, so the
 kernel refuses reading unapproved files and secrets, writing outside the
 task's folder and the declared output folders (never the review record,
