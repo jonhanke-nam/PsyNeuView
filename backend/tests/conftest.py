@@ -270,3 +270,8 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
         elif any(f"{name}::{item.name}" == t for t in ASSISTANT_ONLY_TESTS):
             item.add_marker(skip)
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "default_scope: run with the assistant's default sandbox scope, not the stricter option (#518)")

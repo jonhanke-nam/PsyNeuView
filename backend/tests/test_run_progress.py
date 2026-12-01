@@ -64,7 +64,7 @@ def test_a_run_in_a_fresh_process_streams_too(mode, monkeypatch):
     from app.services import sandbox
     from app.services.assistant import review as assistant_review
     monkeypatch.setenv("PSYNEUVIEW_WORKER_ISOLATION", mode)
-    monkeypatch.setattr(assistant_review, "worker_must_be_fresh", lambda: True)
+    monkeypatch.setattr(assistant_review, "worker_must_be_fresh", lambda *a, **k: True)
     events = []
     result = run_model(TEST_MODEL, "stroop_model", THREE_TRIALS, on_progress=events.append)
     assert "error" not in result, result

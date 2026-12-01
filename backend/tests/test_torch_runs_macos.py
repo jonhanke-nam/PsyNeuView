@@ -72,7 +72,7 @@ def test_torch_models_run_and_learn_in_every_worker_without_a_crash(mode, monkey
         # Each task in a fresh process, as while the assistant has written
         # something (or under the sandbox).
         monkeypatch.setenv("PSYNEUVIEW_WORKER_ISOLATION", mode)
-        monkeypatch.setattr(assistant_review, "worker_must_be_fresh", lambda: True)
+        monkeypatch.setattr(assistant_review, "worker_must_be_fresh", lambda *a, **k: True)
     before = _reports()
     _torch_tasks(_via_executor)
     if mode != "warm":

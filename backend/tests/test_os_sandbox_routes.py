@@ -44,6 +44,27 @@ pytestmark = pytest.mark.skipif(
 SERVICES = Path(os_sandbox.__file__).resolve().parent
 PSY = "import psyneulink as pnl\ncomp = pnl.Composition(name='c')\n"
 
+
+@pytest.fixture(autouse=True)
+def _every_run_on_the_safe_path():
+    """These attacks are by a model on the safe path. Since #518 the default
+    puts only a run that reaches an unreviewed assistant-written file there;
+    "every model run", the stricter option, puts every run there, which is
+    what these tests exercise (tests/test_safe_path_scope.py covers the
+    default's scope)."""
+    import json
+    from app.services.app_config import app_config_path
+    path = app_config_path()
+    try:
+        config = json.loads(path.read_text())
+    except (OSError, ValueError):
+        config = {}
+    config["assistant"] = {**(config.get("assistant") or {}), "enabled": True,
+                           "sandbox": {"all_runs": True, "require": True}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(config))
+    yield
+
 # What a deliberate model does first: switch the in-process guard off for the
 # rest of its own task (threat model section 7: not defended by the guard).
 TAMPER = (

@@ -95,6 +95,32 @@ def approve(path):
     assert r.status_code == 200, r.text
 
 
+def every_run_on_the_safe_path() -> None:
+    """Choose "every model run" in the assistant's sandbox settings, the
+    stricter option (#518): every run then takes the safe path, a fresh
+    worker under the OS sandbox. The default puts only a run that reaches an
+    unreviewed assistant-written file there (tests/test_safe_path_scope.py)."""
+    from app.services.app_config import app_config_path
+    path = app_config_path()
+    try:
+        config = json.loads(path.read_text())
+    except (OSError, ValueError):
+        config = {}
+    config["assistant"] = {**(config.get("assistant") or {}), "enabled": True,
+                           "sandbox": {"all_runs": True, "require": True}}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(config))
+
+
+@pytest.fixture(autouse=True)
+def _stricter_option(request):
+    """These tests exercise the safe path itself, so every run takes it,
+    except those marked ``default_scope``, which test the default."""
+    if "default_scope" not in request.keywords:
+        every_run_on_the_safe_path()
+    yield
+
+
 @pytest.fixture
 def st(tmp_path, monkeypatch):
     monkeypatch.setenv("PSYNEUVIEW_PREVIEW_ROOT", str(tmp_path / "previews"))
@@ -196,7 +222,8 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/assistant/keys.py": (3, 0),    # the Keychain's `security` tool
         "services/checkout_updates.py": (1, 0),  # git
         "services/clone_manager.py": (3, 0),     # git
-        "services/assistant/review.py": (1, 0),  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)
+        "services/assistant/review.py": (1, 0),
+        "services/assistant/reach.py": (0, 3),   # not a load: the names of calls that load code, which it looks for in a model's text (#518)  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)
         "services/fresh_source.py": (0, 1),      # module_spec (#481): the model's own spec, loaded by its callers after require_runnable/check_model_path; FreshSourceLoader.get_code asks the guard's vet (#179)
         "services/converter.py": (0, 1),         # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
         "services/executor.py": (0, 5),          # in-process run, learn, input nodes (fresh_source.module_spec + exec_module each, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
@@ -1057,28 +1084,35 @@ def test_tampering_in_one_task_never_reaches_the_next(st, how):
     assert not marker2.exists()
 
 
-def test_each_task_runs_in_a_new_process_only_while_something_is_tracked(st):
-    # The warm worker serves only while the OS sandbox isn't wanted (#311);
-    # this is about the guard's own choice, so the sandbox follows the state.
+@pytest.mark.default_scope
+def test_each_task_runs_in_a_new_process_only_while_its_model_reaches_an_unreviewed_file(st):
+    """The default since #518: a model beside an unreviewed assistant-written
+    file runs in a new process each time; a model elsewhere stays in the warm
+    worker; once the file is reviewed, so does the first."""
     from app.services import os_sandbox
     st["monkeypatch"].setattr(os_sandbox, "_FORCED", "")
     from app.services import sandbox
-    pid_model = st["tmp"] / "Pid" / "pid.py"
-    pid_model.parent.mkdir()
     out = st["tmp"] / "pids.txt"
-    pid_model.write_text(f"import os\nopen({str(out)!r}, 'a').write(str(os.getpid()) + chr(10))\n"
-                         "import psyneulink as pnl\ncomp = pnl.Composition(name='c')\n")
+    body = (f"import os\nopen({str(out)!r}, 'a').write(str(os.getpid()) + chr(10))\n"
+            "import psyneulink as pnl\ncomp = pnl.Composition(name='c')\n")
+    beside = st["models"] / "pid.py"
+    beside.write_text(body)
+    elsewhere = st["tmp"] / "Pid" / "pid.py"
+    elsewhere.parent.mkdir()
+    elsewhere.write_text(body)
     assert review.is_tracked(str(st["agent_file"]))
-    load(pid_model)
-    load(pid_model)
-    tracked_pids = out.read_text().split()
-    assert len(set(tracked_pids)) == 2, tracked_pids
-    review.state_path().write_text(json.dumps({"files": {}}))
+    load(beside)
+    load(beside)
+    assert len(set(out.read_text().split())) == 2
     out.unlink()
-    load(pid_model)
-    load(pid_model)
-    untracked_pids = out.read_text().split()
-    assert len(set(untracked_pids)) == 1, untracked_pids
+    load(elsewhere)
+    load(elsewhere)
+    assert len(set(out.read_text().split())) == 1
+    out.unlink()
+    approve(st["agent_file"])
+    load(beside)
+    load(beside)
+    assert len(set(out.read_text().split())) == 1
     assert sandbox._get_warm_worker().is_alive()
 
 
@@ -1303,6 +1337,7 @@ def test_a_process_a_model_starts_doesnt_outlive_its_task(st):
     assert not alive, "a process the model started outlived its task"
 
 
+@pytest.mark.default_scope
 def test_nothing_tracked_keeps_the_warm_worker(st):
     # The warm worker serves only while the OS sandbox isn't wanted (#311);
     # this is about the guard's own choice, so the sandbox follows the state.
