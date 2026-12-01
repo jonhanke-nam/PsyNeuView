@@ -82,6 +82,24 @@ def test_a_model_beside_an_unreviewed_file_runs_sandboxed_in_fresh_workers(st, t
             os.kill(pid, 0)  # single use: ended after its run
 
 
+def test_the_log_names_the_worker_that_ran_each_task(st, tmp_path, caplog):
+    """The log says which kind of worker ran a task, so a run on the safe
+    path can be told from one on the fast path by reading it (#518): the
+    pool's single-use workers used to log as "warm worker" too."""
+    import logging
+    import re
+
+    caplog.set_level(logging.INFO, logger="app.services.sandbox")
+    mine = tmp_path / "Mine" / "mine_log.py"
+    _pid_model(mine, tmp_path / "a.txt")
+    beside = st["models"] / "beside_log.py"
+    _pid_model(beside, tmp_path / "b.txt")
+    assert load(mine).status_code == 200
+    assert load(beside).status_code == 200
+    assert re.search(r"\[perf\] warm worker \w+: ", caplog.text)
+    assert re.search(r"\[perf\] (pool worker|fork server) \w+: ", caplog.text), caplog.text
+
+
 def test_a_model_the_assistant_wrote_is_refused_until_reviewed(st):
     marker = st["marker"]
     r = load(st["agent_file"])
