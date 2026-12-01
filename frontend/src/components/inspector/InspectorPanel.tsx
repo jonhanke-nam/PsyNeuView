@@ -806,7 +806,7 @@ export function InspectorPanel() {
                 <div><strong>Import style:</strong> {diagnostics.importStyle}</div>
               )}
               {diagnostics.isStandardized !== undefined && (
-                <div><strong>Format:</strong> {diagnostics.isStandardized ? "standardized" : "free-form"}</div>
+                <div><strong>Format:</strong> {diagnostics.isStandardized ? "Standard format" : "Python script"}</div>
               )}
             </div>
             {diagnostics.lineage && (

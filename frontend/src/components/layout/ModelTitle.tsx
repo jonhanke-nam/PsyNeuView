@@ -27,6 +27,9 @@ import {
   type TitleParts,
 } from "@/utils/modelTitle";
 import { pnlSourceName, type PsyNeuLinkInfo } from "@/utils/pnlSources";
+import { ConvertButton } from "@/components/common/DiagnosticPanel";
+import { useModelStore } from "@/stores/modelStore";
+import { FORMAT_EXPLANATION, FORMAT_NAME, modelFormat } from "@/utils/modelFormat";
 
 const GAP = 6;
 
@@ -239,6 +242,11 @@ function ModelCard({
 }) {
   const [pnl, setPnl] = useState<PsyNeuLinkInfo | null>(null);
   const [copied, setCopied] = useState(false);
+  // Whether the file is in the standard format (#523): the open model's text.
+  const source = useModelStore((s) => s.source);
+  const starConverted = useModelStore((s) => s.starImportConverted);
+  const openPath = useModelStore((s) => s.filePath);
+  const format = modelFormat(source, starConverted);
   useEffect(() => {
     let live = true;
     fetch("/api/settings/info")
@@ -280,6 +288,19 @@ function ModelCard({
         <Row name="Name" testId="model-card-label">{identity.title ?? identity.file}</Row>
         <Row name="File"><span style={{ fontFamily: "var(--pnv-font-mono)" }}>{identity.file}</span></Row>
         <Row name="From" testId="model-card-source">{SOURCE_DESCRIPTION[identity.source]}</Row>
+        {format && (
+          <Row name="Format" testId="model-card-format">
+            <strong style={{ fontWeight: 600 }}>{FORMAT_NAME[format]}</strong>
+            <span style={{ display: "block", marginTop: 2, color: "var(--pnv-text-secondary)", wordBreak: "normal", lineHeight: 1.45 }}>
+              {FORMAT_EXPLANATION[format]}
+            </span>
+            {format !== "standard" && openPath && (
+              <span style={{ display: "block", marginTop: 6 }}>
+                <ConvertButton filePath={openPath} compact />
+              </span>
+            )}
+          </Row>
+        )}
         <Row name="Full path" testId="model-card-path">{abbreviateHome(path)}</Row>
         {identity.workingCopy && identity.original && (
           <Row name="Working copy" testId="model-card-working-copy">
