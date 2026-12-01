@@ -8,8 +8,12 @@
  *   2. failing that, set it just beside the line, on either side;
  *   3. failing that, make room by moving one name already placed, if that
  *      name then finds a free spot of its own;
- *   4. as a last resort, shorten it (the full name shows on hover), and try
- *      again; if even the shortest doesn't fit, it goes where it covers least.
+ *   4. failing that, shorten it (the full name shows on hover), and try
+ *      again;
+ *   5. failing that (a line too short for any name, between two nodes closer
+ *      than a name is tall, #513), move it further off to one side of the
+ *      line, out past the nodes, to the nearest free spot;
+ *   6. if even that finds nothing, it goes where it covers least.
  * Short lines go first, as they have the least room. The result depends only
  * on the lines, the names and the nodes, so the same layout always puts the
  * names in the same places. It runs once per layout, not during a drag
@@ -54,6 +58,9 @@ export const NAME_GAP = 2;
 const MIN_CHARS = 4;
 /** How far, at most, a name sits off its line beyond touching it. */
 const BESIDE_GAP = 2;
+/** Step 5: how far further off a name may go, and in what steps. */
+const FAR_MAX = 600;
+const FAR_STEP = 6;
 
 // The label badge (ProjectionEdge.tsx): 10px monospace, 2px 6px padding, a
 // 1px border, 14px line height.
@@ -234,6 +241,20 @@ export function placeLineNames(lines: LineToName[], nodes: Box[], gap = NAME_GAP
     }
     return null;
   };
+  // Step 5: further off to one side, the nearest free spot first.
+  const farOff = (l: Prepared, w: number): Spot | null => {
+    for (let extra = FAR_STEP; extra <= FAR_MAX; extra += FAR_STEP) {
+      for (const t of TS) {
+        const [nx, ny] = normalAt(l.pts, l.cum, l.total * t);
+        const off = (Math.abs(nx) * w) / 2 + (Math.abs(ny) * h) / 2 + BESIDE_GAP + extra;
+        for (const s of [1, -1]) {
+          const box = boxAt(pointOnLine(l.pts, t, s * off, l.cum), w, h);
+          if (free(box)) return { t, off: s * off, box };
+        }
+      }
+    }
+    return null;
+  };
   const byId = new Map(prepared.map((l) => [l.id, l]));
   const fit = (l: Prepared, text: string) => {
     const w = widthOf(text, l);
@@ -248,6 +269,10 @@ export function placeLineNames(lines: LineToName[], nodes: Box[], gap = NAME_GAP
         got = fit(l, s);
         if (got) { short = s; break; }
       }
+    }
+    if (!got) {
+      got = farOff(l, widthOf(l.text, l));
+      if (got) short = undefined;
     }
     if (!got) {
       // Nowhere free: the shortest form, where it covers least.

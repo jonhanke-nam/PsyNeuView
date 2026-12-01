@@ -21,6 +21,23 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A line name covered two nodes stacked closer than a name is tall (2026-12-01)
+
+**Caught by:** `e2e` → `nothing-hidden.spec.ts` (the ratchet), run locally on
+the 0.6.18-rc1 batch, where #517 (lines round a node closer than their
+clearance, #513) and #512 (line names never overlap, #508) first met
+
+#517 added Kalanthroff to the ratchet's models, because its Layered view
+stacks nodes closer than a line's clearance; #512 had never measured it. In
+Layered, Bottom-Up, the line from COLOR_LAYER to RESPONSE_LAYER is shorter
+than a name is tall, so no spot on or just beside it was free, shortening the
+name didn't help (its height was the problem), and the last resort put the
+name over both nodes. Names on nodes must be 0. The placement now has one more
+step before that last resort: it moves the full name further off to one side
+of its line, out past the nodes, to the nearest free spot. Unit test in
+`lineNamePlacement.test.ts`; the ratchet now holds Kalanthroff at 0 names on
+nodes in all three layouts.
+
 ## A learning diamond "still showing" was the test reading too soon (2026-11-30)
 
 **Caught by:** `e2e` → `show-graph-shapes.spec.ts`, "with learning shown",

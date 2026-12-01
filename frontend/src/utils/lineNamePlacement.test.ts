@@ -108,6 +108,23 @@ describe("line name placement (#508)", () => {
   });
 });
 
+describe("line name placement between nodes closer than a name is tall (#513)", () => {
+  it("moves the name off to one side, clear of both nodes, rather than over them", () => {
+    // Two wide nodes stacked 10 units apart (less than a name's height), the
+    // line running straight between them.
+    const nodes: Box[] = [
+      { x0: -100, y0: -40, x1: 100, y1: 0 },
+      { x0: -100, y0: 10, x1: 100, y1: 50 },
+    ];
+    const l = line("a", { x: 0, y: 0 }, { x: 0, y: 10 }, "MappingProjection from COLOR to RESPONSE");
+    const places = placeLineNames([l], nodes);
+    const box = nameBox(l, places);
+    for (const n of nodes) expect(overlapArea(box, n)).toBe(0);
+    // The full name, since it was moved rather than shortened.
+    expect(places.a.short).toBeUndefined();
+  });
+});
+
 describe("line name placement, making room (#508)", () => {
   it("moves a name already placed beside its line to make room for a pair's other name", () => {
     // Botvinick: a pair of short lines 18 apart between two nodes 32 apart.
