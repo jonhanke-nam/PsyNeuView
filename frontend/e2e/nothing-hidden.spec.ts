@@ -88,7 +88,7 @@ const LINE_NAMES_BUDGET_MS = 30;
 const layoutSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
 const viewSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const loaded = (page: Page) =>
   page.waitForResponse((r) => r.url().includes("/api/model/load") && r.ok(), { timeout: 60000 });
 

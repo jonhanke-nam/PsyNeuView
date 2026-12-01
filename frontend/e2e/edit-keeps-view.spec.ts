@@ -3,7 +3,7 @@
  *
  * After #428 every open built the model in the view the view menu names, but
  * the edit routes (a parameter, a port, a node name, saving typed code) still
- * re-read it nested. In "Flatten (all compositions)" an Inspector edit on EGO
+ * re-read it nested. In "Nested (all compositions)" an Inspector edit on EGO
  * then drew the nested graph, with EM folded into one node, while the menu
  * still read Flatten.
  *
@@ -25,7 +25,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const emFrame = (page: Page) =>
   canvas(page).locator('.react-flow__node-compositionNode[data-id="EM"], .react-flow__node-compositionNode[data-id="cluster::EM"]');
 const emFolded = (page: Page) => canvas(page).locator('.react-flow__node-mechanismNode[data-id="EM"]');

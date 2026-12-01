@@ -526,7 +526,7 @@ test("representative models agree with show_graph in every view", { tag: "@ci" }
   for (const r of results) console.log(`${r.model} — ${r.view}: ${summaryLine(r)}`);
   expect(results.length, "views measured").toBeGreaterThanOrEqual(REPRESENTATIVE.length + 2);
   // The fold step ran for EGO in the flattened and PyTorch views (#323).
-  for (const view of ["Flatten (all compositions)", "PyTorch view"]) {
+  for (const view of ["Nested (all compositions)", "PyTorch view"]) {
     expect(
       results.some((r) => r.model === "Giallanza2024_ego_study2.py" && r.view === `${view} · compositions folded`),
       `EGO folded in ${view} measured`,

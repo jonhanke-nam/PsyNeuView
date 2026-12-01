@@ -105,8 +105,10 @@ steps:
 - Quote node names that contain brackets: `node: "1 [QUERY]"`.
 - `view:` is the graph view the steps were written against, as the view menu
   names it: `nested` (each composition on its own, nested ones folded on
-  first sight, #395), `flattened` ("Flatten (all compositions)", every
-  composition a frame) or `pytorch`. A step that selects a nested
+  first sight, #395), `flattened` ("Nested (all compositions)", every
+  composition a frame) or `pytorch`. The values are older than the menu's
+  wording (#775): `nested` is a composition's own view, and `flattened` is
+  the one the menu calls Nested (all compositions). A step that selects a nested
   composition's node needs `nested`: flattened, the composition is a frame,
   and the bar says the node "isn't in the model you have open". Every shipped
   walkthrough declares one (a unit test checks), and all of today's say

@@ -36,7 +36,7 @@ async function openModel(page: any, file: string, label: string) {
 function viewSelect(page: any) {
   return page
     .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) })
+    .filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) })
     .first();
 }
 

@@ -3,7 +3,7 @@
  *
  * When another program saves the open file, the file watcher tells every
  * window following it. It used to send one graph built in the backend's
- * default view, nested, so EGO in "Flatten (all compositions)" turned nested
+ * default view, nested, so EGO in "Nested (all compositions)" turned nested
  * after a save from an editor beside the app, with EM folded into one node,
  * while the menu still read Flatten. Now the watcher sends only the new text,
  * and each window reads the graph itself in the view it shows.
@@ -26,7 +26,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const emFrame = (page: Page) =>
   canvas(page).locator('.react-flow__node-compositionNode[data-id="EM"], .react-flow__node-compositionNode[data-id="cluster::EM"]');
 const emFolded = (page: Page) => canvas(page).locator('.react-flow__node-mechanismNode[data-id="EM"]');

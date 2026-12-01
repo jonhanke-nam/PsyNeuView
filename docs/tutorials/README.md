@@ -43,7 +43,7 @@ DOCS_SHOTS=1 DOCS_SHOTS_DIR=../docs/assets/what-you-can-edit \
 | 08 | [Configuring the PsyNeuLink source](08-configuring-psyneulink-source.md) | #670 |
 | 09 | [Incomplete / broken state handling](09-incomplete-state.md) | #671 |
 | 10 | [Saving & exporting a model](10-saving-exporting.md) | #687 |
-| 11 | [Viewing options & the flat view](11-viewing-options.md) | #688 |
+| 11 | [Viewing options & the Nested (all compositions) view](11-viewing-options.md) | #688 |
 | 12 | [Training a learning model](12-training-a-model.md) | #689 |
 | 13 | [The sync check](13-sync-check.md) | #1035 |
 | 14 | [Starting a model (two-editor)](14-starting-a-model.md) | #1036 |

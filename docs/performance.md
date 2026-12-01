@@ -270,7 +270,7 @@ before-and-after measurement; items 1 and 2 have had theirs (#468).
    goes today.
 
 Also found (not about speed): opened from the Open menu, EGO shows EM folded
-while the view menu reads "Flatten (all compositions)", and its Expand button
+while the view menu reads "Nested (all compositions)", and its Expand button
 reloads the model but leaves EM folded. Chosen from the view menu, the EGO
 composition's own view expands it as it should. Opened from a path, EGO shows EM open, as
 `composition-frame-buttons.spec.ts` expects. The baseline times folding in

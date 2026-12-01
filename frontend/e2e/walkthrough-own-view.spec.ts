@@ -29,9 +29,9 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 // The course is hidden by default (#136); EGO's walkthrough is in it.
 test.beforeEach(async ({ page }) => showCourse(page));
 
-/** The view menu: Flatten (all compositions), PyTorch, the compositions. */
+/** The view menu: Nested (all compositions), PyTorch, the compositions. */
 const viewMenu = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Flatten (all compositions)" }) }).first();
+  page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const emFolded = (page: Page) => page.getByTestId("graph-canvas").locator('.react-flow__node-mechanismNode[data-id="EM"]');
 const emFrame = (page: Page) =>
   page.getByTestId("graph-canvas").locator('.react-flow__node-compositionNode[data-id="EM"], .react-flow__node-compositionNode[data-id="cluster::EM"]');
