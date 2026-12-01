@@ -11,12 +11,12 @@ import {
   DRAG_THRESHOLD_PX,
   KEY_STEP_LARGE_PX,
   KEY_STEP_PX,
-  PanelHandle,
+  PanelEdgeHandle,
   PressTracker,
   arrowDirection,
   separatorKeyAction,
-  type PanelHandleProps,
-} from "./PanelHandle";
+  type PanelEdgeHandleProps,
+} from "./PanelEdgeHandle";
 import { DisclosureArrow, DisclosureDetails } from "./Disclosure";
 
 const resize = {
@@ -29,9 +29,9 @@ const resize = {
   onStep: () => {},
 };
 
-function render(props: Partial<PanelHandleProps> = {}) {
+function render(props: Partial<PanelEdgeHandleProps> = {}) {
   return renderToStaticMarkup(
-    createElement(PanelHandle, {
+    createElement(PanelEdgeHandle, {
       orientation: "vertical",
       foldToward: "left",
       expanded: true,
@@ -46,7 +46,7 @@ function render(props: Partial<PanelHandleProps> = {}) {
   );
 }
 
-describe("PanelHandle markup", () => {
+describe("PanelEdgeHandle markup", () => {
   it("is a focusable separator with its value, and a separate tab button", () => {
     const html = render();
     expect(html).toMatch(/role="separator"/);
@@ -95,9 +95,10 @@ describe("PanelHandle markup", () => {
     expect(render()).toMatch(/pnv-handle--side-center/);
   });
 
-  it("puts the tab at the top of a vertical edge and the right end of a horizontal one", () => {
-    expect(render()).toMatch(/pnv-handle--tab-start/);
-    expect(render({ orientation: "horizontal", foldToward: "down" })).toMatch(/pnv-handle--tab-end/);
+  it("centres the tab along the edge by default, on either orientation (#530)", () => {
+    expect(render()).toMatch(/pnv-handle--tab-center/);
+    expect(render({ orientation: "horizontal", foldToward: "down" })).toMatch(/pnv-handle--tab-center/);
+    expect(render({ tabAt: "start" })).toMatch(/pnv-handle--tab-start/);
   });
 });
 

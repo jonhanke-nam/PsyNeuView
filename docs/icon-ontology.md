@@ -276,7 +276,7 @@ listed here. The standard is in
 
 | Mark | Drawn by | Means | Where |
 |---|---|---|---|
-| chevron `‹ › ˄ ˅` on a tab on a line | `PanelHandle` (`Chevron`, an SVG polyline) | collapse or restore the pane; it points the way the content will move | the code pane, the bottom panel, the Components panel's right edge |
+| chevron `‹ › ˄ ˅` on a tab on a line | `PanelEdgeHandle` (`Chevron`, an SVG polyline) | collapse or restore the pane; it points the way the content will move | the code pane, the bottom panel, the Components panel's right edge |
 | chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspector, Run, Run State, Settings, Components tree, Open and Tutorials menus, Validation, Diagnostics, Developer tests, History |
 | trailing text `▾` after a label | the label itself | opens a menu (not a fold) | Layout ▾, Help ▾, Open ▾, pickers |
 | `−` / `+` in a square on a composition | `CompositionNode`, `MechanismNode` | collapse the composition to a node / expand it again (graph operations) | the graph |
