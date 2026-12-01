@@ -1199,6 +1199,17 @@ def _keep_show_graph_answers(file_path: str, answers: list | None) -> None:
             show_graph_cache.put(key, a["answer"])
 
 
+@router.post("/model/cancel-open")
+def cancel_model_open():
+    """Stop the model being opened (#509): the status bar's Cancel on a slow
+    open. Ends the model runner's build of it, so the open answers 409
+    (``open_cancelled``) and the runner restarts ready for the next. Never
+    stops a run, or the background work that gives way. ``cancelled`` says
+    whether there was a build to stop."""
+    from app.services.sandbox import cancel_open
+    return {"cancelled": cancel_open()}
+
+
 @router.post("/model/load", response_model=LoadModelResponse)
 def load_model(request: LoadModelRequest):
     """Load a .py model file: execute it, introspect the PsyNeuLink objects,

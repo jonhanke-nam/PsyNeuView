@@ -25,6 +25,7 @@ from app.services import (
     edit_lock,
     github_auth,
     managed_layouts,
+    open_limits,
     pnl_source_guard,
     pnl_updates,
     running_from,
@@ -33,6 +34,7 @@ from app.services import (
 )
 from app.services.assistant import import_guard, mcp_link, page_secret, review as assistant_review
 from app.services import experimental
+from app.services.open_limits import OpenStopped
 from app.services.sandbox import _get_warm_worker
 
 # The assistant's page secret (#381), read now, before any worker starts:
@@ -342,6 +344,17 @@ async def _model_is_view_only(request, exc: edit_lock.ModelIsViewOnly):
         # (the lock), "model_protected" and "model_protected_permanently" (the
         # protection line in the file) — all subclasses of ModelIsViewOnly.
         "detail": str(exc), "reason": exc.reason, "path": exc.model_path,
+    })
+
+@app.exception_handler(OpenStopped)
+async def _open_stopped(request, exc: OpenStopped):
+    """An open stopped before the model was built (#509): by the person's
+    Cancel (409, reason ``open_cancelled``) or by the time limit (422, reason
+    ``open_time_limit``, with the message naming the limit and how to raise
+    it). From whichever open route was building it."""
+    cancelled = exc.reason == open_limits.CANCELLED
+    return JSONResponse(status_code=409 if cancelled else 422, content={
+        "detail": str(exc), "reason": "open_cancelled" if cancelled else "open_time_limit",
     })
 
 @app.exception_handler(assistant_review.UnreviewedAssistantCode)

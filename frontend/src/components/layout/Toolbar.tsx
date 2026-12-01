@@ -839,7 +839,7 @@ export function Toolbar() {
     setDropdownOpen(false);
     clearNotifications();
     const fileName = bundlePath.split("/").pop() || bundlePath;
-    setStatus(`Opening bundle: ${fileName}…`);
+    setStatus(`Opening bundle: ${fileName}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
     const failedOpen = (why: unknown) => reportFailedOpen(fileName, why, () => void loadFromPath(bundlePath));
     try {
@@ -910,7 +910,7 @@ export function Toolbar() {
     clearNotifications();
     const fileName = path.split("/").pop() || path;
     const t0 = performance.now();
-    setStatus(`Loading model: ${fileName}…`);
+    setStatus(`Loading model: ${fileName}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
     const failedOpen = (why: unknown) => reportFailedOpen(fileName, why, () => void loadFromPath(path, { fresh }));
     try {
@@ -1016,7 +1016,7 @@ export function Toolbar() {
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
-    setStatus(`Loading demo: ${demo.title}…`);
+    setStatus(`Loading demo: ${demo.title}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
     const failedOpen = (why: unknown) => reportFailedOpen(demo.title, why, () => void loadDemo(demo, { byTutorial }));
     const t0 = performance.now();
@@ -1210,7 +1210,7 @@ export function Toolbar() {
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
-    setStatus(`Loading reference model: ${rm.title}…`);
+    setStatus(`Loading reference model: ${rm.title}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
     const failedOpen = (why: unknown) => reportFailedOpen(rm.title, why, () => void loadReference(rm, { restore, byTutorial }));
     const t0 = performance.now();
@@ -1301,7 +1301,7 @@ export function Toolbar() {
     }
     setDropdownOpen(false);
     clearNotifications();
-    setStatus(`Loading PsyNeuLink example: ${m.title}…`);
+    setStatus(`Loading PsyNeuLink example: ${m.title}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
     const failedOpen = (why: unknown) => reportFailedOpen(m.title, why, () => void loadPnlExample(m));
     const t0 = performance.now();
@@ -1399,7 +1399,7 @@ export function Toolbar() {
     clearNotifications();
     const basename = file.path.split("/").pop() || "github_file.py";
     const stem = basename.replace(/\.py$/, "") || "github_file";
-    setStatus(`Loading ${basename} from ${file.repo}@${file.ref}…`);
+    setStatus(`Loading ${basename} from ${file.repo}@${file.ref}…`, { opening: true });
     const ticket = beginModelOpen(); // #386
     try {
       let attempt = 0;
@@ -1463,7 +1463,7 @@ export function Toolbar() {
     clearNotifications();
     const baseName = extracted.suggested_filename;
     const stem = baseName.replace(/\.py$/, "") || "extracted_test";
-    setStatus(`Extracting ${extracted.qualified_name}…`);
+    setStatus(`Extracting ${extracted.qualified_name}…`, { opening: true });
     const ticket = beginModelOpen(); // #386
     try {
       let attempt = 0;
@@ -1558,7 +1558,7 @@ export function Toolbar() {
     if (!(await guardOpen({ kind: "file", name: file.name }))) return;
 
     clearNotifications();
-    setStatus(`Importing MDF: ${file.name}…`);
+    setStatus(`Importing MDF: ${file.name}…`, { opening: true });
     const ticket = beginModelOpen(); // #386
     try {
       const formData = new FormData();

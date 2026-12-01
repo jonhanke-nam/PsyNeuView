@@ -26,6 +26,8 @@ from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from typing import Callable, Optional
 
+from app.services import open_limits
+
 from app.services.stderr_summary import (
     count_warnings as count_stderr_warnings,
     summarize as summarize_stderr,
@@ -39,8 +41,13 @@ logger = logging.getLogger(__name__)
 WORKER_READY_TIMEOUT = 120
 
 # Default timeouts in seconds
-INTROSPECT_TIMEOUT = 30
+# Opening (building) a model has its own limit, 120 s unless
+# PSYNEUVIEW_OPEN_SECONDS says otherwise: see open_limits (#509).
 RUN_TIMEOUT = 300  # 5 minutes for execution runs
+
+# Tasks that run the model rather than only build it: they keep RUN_TIMEOUT
+# and are never stopped by Cancel on an open (#509).
+_RUN_TASKS = ("run", "learn")
 
 # Path to the worker script
 WORKER_PATH = str(Path(__file__).parent / "sandbox_worker.py")
@@ -62,6 +69,8 @@ class WarmWorker:
         self._proc: subprocess.Popen | None = None
         self._stderr_thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        # The open the person may cancel (#509), while one is with a worker.
+        self._cancellable = False
         self._on_ready = on_ready
         self._start()
 
@@ -235,27 +244,35 @@ class WarmWorker:
         params: dict,
         timeout: int,
         on_progress: Optional[Callable[[dict], None]] = None,
+        cancellable: bool = False,
     ) -> dict:
         """Send a task to the warm worker and wait for the result.
 
         ``on_progress`` receives each progress line the task emits, parsed
         (#357); without it they are collected like any other output.
+        ``cancellable`` lets ``cancel_open()`` stop it (#509), wherever it runs.
 
-        While anything the assistant wrote is tracked (or the review state
-        can't be read), the task goes to the fork server instead, so it runs
-        in a process no earlier model touched (#187). Decided here, from the
+        A run that may reach a file the assistant wrote that isn't reviewed
+        (or any run, while the review state can't be read) goes to a process
+        no earlier model touched instead (#187, #518). Decided here, from the
         state the server reads itself, never from anything in a worker."""
-        # Under the operating-system sandbox too (#311): each task applies
-        # its own policy, which a process can do only once.
-        model = params.get("file_path")
-        if assistant_review.worker_must_be_fresh(model) or os_sandbox.active(model):
-            return _isolated_worker().send_task(task, params, timeout, on_progress=on_progress)
-        with self._lock:
-            if not self.is_alive():
-                self._restart()
-            if not self.is_alive():
-                return {"error": f"{self.NAME} failed to start"}
-            return self._send(task, params, timeout, on_progress)
+        self._cancellable = cancellable
+        _task_kind.cancellable = cancellable
+        try:
+            # Under the operating-system sandbox too (#311): each task applies
+            # its own policy, which a process can do only once.
+            model = params.get("file_path")
+            if assistant_review.worker_must_be_fresh(model) or os_sandbox.active(model):
+                return _isolated_worker().send_task(task, params, timeout, on_progress=on_progress)
+            with self._lock:
+                if not self.is_alive():
+                    self._restart()
+                if not self.is_alive():
+                    return {"error": f"{self.NAME} failed to start"}
+                return self._send(task, params, timeout, on_progress)
+        finally:
+            self._cancellable = False
+            _task_kind.cancellable = False
 
     def _before_payload(self, deadline: float) -> dict | None:
         """A step before the task is written; an error dict stops the task."""
@@ -294,12 +311,23 @@ class WarmWorker:
 
     def _send(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
         """Send one task, watched against the run's limits (#179, B3): a run
-        stopped by one answers with a plain-English reason."""
+        stopped by one answers with a plain-English reason. A build the
+        person may cancel (#509) is registered, so ``cancel_open()`` ends its
+        process and everything it started, in whichever worker it runs."""
+        self._current_task = task
+        cancellable = _cancellable_now()
+        if cancellable:
+            _open_started(self)
         watch = run_limits.Watch(self._task_pid, self._end_task)
         try:
             result = self._send_unwatched(task, params, timeout, on_progress)
         finally:
             reason = watch.stop()
+            if cancellable:
+                _open_finished(self)
+        if cancellable and _cancel_requested.is_set() and isinstance(result, dict) and result.get("error") \
+                and not result.get("open_stopped"):
+            return {"error": open_limits.CANCELLED_MESSAGE, "open_stopped": open_limits.CANCELLED}
         return run_limits.explain(result, reason)
 
     def _send_unwatched(self, task: str, params: dict, timeout: int, on_progress=None) -> dict:
@@ -329,10 +357,7 @@ class WarmWorker:
                 if remaining <= 0:
                     logger.warning(f"{self.NAME} timed out after {timeout}s")
                     self._on_timeout()
-                    return {
-                        "error": f"Script execution timed out after {timeout} seconds. "
-                        f"This may indicate an infinite loop or a very long computation."
-                    }
+                    return _timed_out(task, timeout)
                 try:
                     line = lines.next(min(deadline, time.time() + 0.5))
                 except EOFError:
@@ -371,6 +396,64 @@ class WarmWorker:
             logger.warning(f"Warm worker pipe error: {e}, restarting...")
             self._restart()
             return {"error": f"Worker communication error: {e}"}
+
+
+def _timed_out(task: str, timeout: int) -> dict:
+    """The answer for a task stopped at its time limit. A build says which
+    limit and how to raise it (#509); a run keeps its own words."""
+    if task in _RUN_TASKS:
+        return {
+            "error": f"Script execution timed out after {timeout} seconds. "
+            f"This may indicate an infinite loop or a very long computation."
+        }
+    return {"error": open_limits.time_limit_message(timeout), "open_stopped": open_limits.TIME,
+            "time_limit": timeout}
+
+
+# ── Cancel on an open (#509) ────────────────────────────────────────────
+# The open a person is waiting for may be cancelled, wherever it runs: the
+# warm worker, or (with the experimental assistant on) a sandboxed fresh
+# worker or fork-server child. Cancel ends that task's process and what it
+# started; a run is never cancelled this way.
+
+_task_kind = threading.local()
+_open_lock = threading.Lock()
+_open_worker: "WarmWorker | None" = None
+_cancel_requested = threading.Event()
+
+
+def _cancellable_now() -> bool:
+    return bool(getattr(_task_kind, "cancellable", False))
+
+
+def _open_started(worker: "WarmWorker") -> None:
+    global _open_worker
+    with _open_lock:
+        _open_worker = worker
+        _cancel_requested.clear()
+
+
+def _open_finished(worker: "WarmWorker") -> None:
+    global _open_worker
+    with _open_lock:
+        if _open_worker is worker:
+            _open_worker = None
+
+
+def cancel_open() -> bool:
+    """Stop the model a person is opening, if one is being built (#509).
+    Returns whether there was one. Only a user-requested build: never a run,
+    and never the background work that gives way."""
+    with _open_lock:
+        worker = _open_worker
+        if worker is None:
+            return False
+        _cancel_requested.set()
+    pid = worker._task_pid()
+    if pid:
+        worker._end_task(pid)
+    logger.info("Open cancelled: stopped the model runner's build")
+    return True
 
 
 #: The longest line read from a worker; an answer is one line of JSON.
@@ -643,8 +726,7 @@ class ForkServer(WarmWorker):
             # The parent is stuck: start a new one.
             self.failures += 1
             self._restart()
-        return {"error": f"Script execution timed out after {timeout} seconds. "
-                         f"This may indicate an infinite loop or a very long computation."}
+        return _timed_out(getattr(self, "_current_task", "run"), timeout)
 
     def _on_timeout(self) -> None:
         """The child ran too long: end it (and its process group, which the
@@ -1133,10 +1215,10 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
     if timeout is None:
         # introspect with developer_mode=True actually runs the script's
         # .run/.learn calls (#273 / #249), so it needs the longer run-timeout.
-        if task in ("run", "learn") or (task == "introspect" and params.get("developer_mode")):
+        if task in _RUN_TASKS or (task == "introspect" and params.get("developer_mode")):
             timeout = RUN_TIMEOUT
         else:
-            timeout = INTROSPECT_TIMEOUT
+            timeout = open_limits.open_seconds()
 
     if fresh_builds.get():
         params = {**params, "fresh": True}
@@ -1150,7 +1232,13 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
     else:
         with _user_task():
             worker = _get_warm_worker()
-            result = worker.send_task(task, params, timeout, **extra)
+            # A build the person is waiting for may be cancelled (#509),
+            # in whichever worker it ends up.
+            result = worker.send_task(task, params, timeout, cancellable=task not in _RUN_TASKS, **extra)
+
+    # A build the limit or the person stopped is not retried elsewhere (#509).
+    if isinstance(result, dict) and result.get("open_stopped"):
+        return result
 
     # If the warm worker failed, try a cold-start fallback
     # Not when a limit stopped it (#179, B3): the same model would only be run again.
@@ -1245,10 +1333,7 @@ def _run_cold_unwatched(task, params, timeout, payload, policy, started, t0) -> 
         return os_sandbox.check_applied(json.loads(json_str), policy)
 
     except subprocess.TimeoutExpired:
-        return {
-            "error": f"Script execution timed out after {timeout} seconds. "
-            f"This may indicate an infinite loop or a very long computation."
-        }
+        return _timed_out(task, timeout)
     except json.JSONDecodeError as e:
         return {"error": f"Failed to parse worker output: {e}"}
     except Exception as e:
