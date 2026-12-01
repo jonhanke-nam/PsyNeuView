@@ -50,6 +50,7 @@ import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
 import { FailedOpenBanner, useFailedOpenShowing } from "./FailedOpenBanner";
+import { LayoutUpdateNotice, useLayoutUpdateShowing } from "./LayoutUpdateNotice";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { TraceControls } from "./TraceControls";
 import { ValidationPanel } from "./ValidationPanel";
@@ -407,6 +408,8 @@ export function GraphCanvas() {
   // #401: the failed-open strip takes its height from the canvas, so the
   // graph is fitted again when it comes and goes, and no node is cut off.
   const failedOpenShowing = useFailedOpenShowing();
+  // #524: so does the updated-layout strip.
+  const layoutUpdateShowing = useLayoutUpdateShowing();
   const didMountRef = useRef(false);
   useEffect(() => {
     if (!didMountRef.current) {
@@ -417,7 +420,7 @@ export function GraphCanvas() {
     // Wait for the panel layout reflow to settle before measuring.
     const t = setTimeout(fitGraph, 120);
     return () => clearTimeout(t);
-  }, [codeVisible, graphVisible, bottomVisible, failedOpenShowing, fitGraph]);
+  }, [codeVisible, graphVisible, bottomVisible, failedOpenShowing, layoutUpdateShowing, fitGraph]);
 
   // Per-node shift table for the current view state (refs #288). The
   // table is rebuilt whenever the node set or a label-affecting toggle
@@ -1326,6 +1329,8 @@ export function GraphCanvas() {
       <GraphToolbar />
       {/* #401: a strip above the canvas, never a layer over the graph. */}
       <FailedOpenBanner />
+      {/* #524: an older saved layout of a reference model; asks, changes nothing itself. */}
+      <LayoutUpdateNotice />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <PaletteSidebar />
         <div

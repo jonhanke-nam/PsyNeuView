@@ -115,6 +115,7 @@ Escape, which every row has.
 | Sidecar variant | menu | `editor/SidecarVariantPicker.tsx` | `sidecar-variant-menu` | Layout: / Labels: in the editor header | the button, click outside, a pick | takes focus |
 | The file changed on disk | dialog | `common/ExternalChangeModal.tsx` | `external-change-modal` | an external editor saves the open file while there are unsaved edits here | × (Keep my changes), either answer; no click outside — a stray click is not an answer | trap |
 | Couldn't open X (a failed open) | notice | `graph/FailedOpenBanner.tsx` | `failed-open-dismiss` | opening a model that fails outright: a missing file, a server error (#401). A strip between the graph toolbar and the canvas, never over the graph; the open model stays | the × (Dismiss), Escape, Try again, opening any model | none |
+| This model's layout was saved on … (an updated reference layout) | notice | `graph/LayoutUpdateNotice.tsx` | `layout-update-dismiss` | opening a Reference Model, or the Library model declared as one, whose saved layout is older than and differs from the one PsyNeuView ships (#524). A strip between the graph toolbar and the canvas, never over the graph | the × (until the next open), Use the updated layout, Keep mine, opening any model | none |
 | Toasts | notice | `common/NotificationBar.tsx` | `notification-dismiss` | an error, warning or message; one with a `key` replaces the last with that key in place, so a burst (undo, #1377) is one notice | the × on each; no Escape, on purpose | none |
 
 ## Drawn on top, but not a dialog

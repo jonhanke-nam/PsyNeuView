@@ -152,6 +152,26 @@ For a bundled reference model the layout resolves user → curated → auto (#10
 a user's layout is never overwritten by the shipped one, the shipped one seeds
 only when absent, and with neither the auto-layout runs.
 
+**When the shipped layout is newer** (#524). A user's layout kept this way
+can be an older arrangement than the one PsyNeuView now ships. When the
+saved default layout of a Reference Model's working copy, or of the Library
+model declared as that Reference Model, places things differently from the
+shipped one, and the shipped one is the newer file, opening the model shows a
+strip above the canvas: "This model's layout was saved on Oct 6; the
+reference layout has since been updated", with **Use the updated layout**,
+**Keep mine** and ×. Nothing changes without an answer:
+
+- *Keep mine* records the answer in `.reference-layouts.json` in the
+  working-copies folder (keyed by the layout file, holding the shipped
+  layout's hash), so it isn't asked again until the shipped layout changes;
+- *Use the updated layout* saves the user's layout as the named layout
+  `Mine-<date>` (in the code editor's Layout list) and puts the shipped one in
+  its place, keeping the lock and value-display settings;
+- × hides it until the model is next opened.
+
+It isn't asked while a named layout is the active one, or when the user's
+layout was saved after the shipped one (`backend/app/services/reference_layout.py`).
+
 ## Which model is open: the title and the file name (#422)
 
 Every model has two names:

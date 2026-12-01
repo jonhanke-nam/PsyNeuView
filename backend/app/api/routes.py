@@ -80,7 +80,7 @@ from app.services.model_warnings import (
     classify as classify_model_warnings,
     split as split_model_warnings,
 )
-from app.services import edit_lock, pnl_source_guard, protection_line
+from app.services import edit_lock, pnl_source_guard, protection_line, reference_layout
 from app.services.settings_info import active_psyneulink_package_dir, get_psyneulink_info, get_settings_info
 from app.services.pnl_freshness import check as check_pnl_freshness
 from app.services.execution_modes import get_execution_modes, DEFAULT_LEARN_MODE, DEFAULT_RUN_MODE
@@ -832,6 +832,11 @@ class LoadModelResponse(BaseModel):
     # #422: which model this is, as the menus name it — title, file, source.
     # Set by every route that opens a model, so the toolbar never guesses.
     identity: dict | None = None
+    # #524: set when this model is a Reference Model (or the Library model
+    # declared as one) whose saved layout is older than, and differs from, the
+    # layout PsyNeuView ships: {savedAt, savedFile}. The page asks whether to
+    # use the updated one; nothing changes without an answer.
+    layoutUpdate: dict | None = None
 
 
 class GetSidecarRequest(BaseModel):
@@ -1294,6 +1299,7 @@ def load_model(request: LoadModelRequest):
         timings=_load_timings((t2 - t1) * 1000, t0, misc_ms=(t3 - t2) * 1000),
         file_path=str(path),
         identity=model_identity(path).model_dump(),
+        layoutUpdate=_layout_update(path),
     )
 
 
@@ -3357,6 +3363,7 @@ def load_reference_model(request: LoadReferenceRequest):
         file_path=str(working),
         timings=_load_timings(introspect_ms, t0),
         identity=model_identity(working).model_dump(),
+        layoutUpdate=_layout_update(working),
     )
 
 
@@ -3620,6 +3627,53 @@ def model_identity(file_path: str | Path) -> ModelIdentity:
             original=str(scripts / name) if scripts else None, workingCopy=working,
         )
     return ModelIdentity(source="user", title=None, file=name, path=str(path))
+
+
+def _bundled_layout_for(file_path: str | Path) -> Path | None:
+    """The layout PsyNeuView ships for the model at ``file_path`` (#524): a
+    Reference Model's working copy, or the Library model declared as one."""
+    path = Path(file_path)
+    identity = model_identity(path)
+    name = None
+    if identity.source == "reference" and identity.workingCopy:
+        name = path.stem
+    elif identity.source == "library":
+        name = next((e["name"] for e in REFERENCE_MODELS if (e.get("library") or "").lower() == path.stem.lower()), None)
+    return REFERENCE_DIR / f"{name}{LAYOUT_SUFFIX}" if name else None
+
+
+def _layout_update(file_path: str | Path) -> dict | None:
+    """Whether to ask about an updated reference layout (#524); never raises."""
+    try:
+        bundled = _bundled_layout_for(file_path)
+        if bundled is None:
+            return None
+        return reference_layout.check(str(file_path), bundled, working_copies.working_copies_dir())
+    except Exception:  # noqa: BLE001 — a question must never fail an open
+        return None
+
+
+class ReferenceLayoutAnswer(BaseModel):
+    file_path: str
+    choice: Literal["keep", "use"]
+
+
+@router.post("/model/reference-layout")
+def answer_reference_layout(request: ReferenceLayoutAnswer):
+    """The user's answer to "the reference layout has been updated" (#524).
+
+    ``keep``: nothing changes, and the question isn't asked again until the
+    bundled layout changes. ``use``: the user's layout is kept as a named
+    layout (returned as ``kept``) and the bundled one becomes the default.
+    The page reloads the model to show it.
+    """
+    bundled = _bundled_layout_for(request.file_path)
+    if bundled is None or _layout_update(request.file_path) is None:
+        raise HTTPException(status_code=409, detail="There is no updated reference layout to answer for.")
+    try:
+        return reference_layout.answer(request.file_path, bundled, working_copies.working_copies_dir(), request.choice)
+    except (OSError, ValueError) as e:
+        raise HTTPException(status_code=500, detail=f"Couldn't change the layout: {e}")
 
 
 @router.get("/model/identity", response_model=ModelIdentity)
