@@ -253,11 +253,12 @@ test.describe("AI assistant, for real (#179)", { tag: ["@ci", "@assistant"] }, (
     await expect(page.getByTestId("assistant-raise-confirm")).toContainText("What is shared:");
     await allowIfAsked(page);
     await expect(page.getByTestId("setting-assistant-enabled")).toBeChecked();
-    // Model runs are sandboxed by the operating system now (#311): macOS and
-    // Linux (CI) both have one, so the state is "on" and there is no warning.
-    await expect(page.getByTestId("assistant-sandbox-status")).toHaveAttribute("data-state", "on");
+    // The operating-system sandbox (#311) is ready (macOS and Linux CI both
+    // have one) and, by default since #518, used only for a run that reaches
+    // a file the assistant wrote, until it is reviewed: "available", no warning.
+    await expect(page.getByTestId("assistant-sandbox-status")).toHaveAttribute("data-state", "available");
     await expect(page.getByTestId("assistant-sandbox-warning")).toHaveCount(0);
-    await expect(page.getByTestId("setting-assistant-sandbox-all-runs")).toBeChecked();
+    await expect(page.getByTestId("setting-assistant-sandbox-all-runs")).not.toBeChecked();
     await expect(page.getByTestId("setting-assistant-sandbox-require")).toBeChecked();
 
     // The agent: an OpenAI-compatible server on this machine.
