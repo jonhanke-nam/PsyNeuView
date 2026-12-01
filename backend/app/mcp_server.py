@@ -39,6 +39,7 @@ from mcp import MCPError
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
 
+from app import __version__
 from app.services.assistant import mcp_discovery
 
 URL_ENV = "PSYNEUVIEW_URL"
@@ -175,6 +176,7 @@ def build_server(transport: Transport, on_client: Callable[[str], None] = lambda
 
     return Server(
         "psyneuview",
+        version=__version__,
         title="PsyNeuView",
         instructions=FALLBACK_INSTRUCTIONS,
         on_list_tools=list_tools,
