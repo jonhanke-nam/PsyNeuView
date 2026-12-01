@@ -1,8 +1,8 @@
 {
  "about": "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. Lines through nodes, nodes on nodes and line names on nodes (#508, measured with Line names on) must be 0 whatever this says; pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
  "regenerate": "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts",
- "measured": "2026-11-30",
- "commit": "629bcff588",
+ "measured": "2026-12-01",
+ "commit": "e76fae3408",
  "views": {
   "Botvinick_conflict_monitoring_model.py | the model | Custom": {
    "edges": 15,
@@ -141,6 +141,47 @@
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 32,
    "showGraphOverlapLen": 3946
+  },
+  "Kalanthroff_PCTC_2018.py | the model | Custom": {
+   "edges": 16,
+   "nodes": 8,
+   "throughNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 0,
+   "edgeOverlapLen": 0,
+   "wiggles": 0,
+   "hooks": 0,
+   "names": 16,
+   "nameNamePairs": 0,
+   "nameNodePairs": 0
+  },
+  "Kalanthroff_PCTC_2018.py | the model | Layered, Bottom-Up": {
+   "edges": 16,
+   "nodes": 8,
+   "throughNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 0,
+   "edgeOverlapLen": 0,
+   "wiggles": 0,
+   "hooks": 0,
+   "names": 16,
+   "nameNamePairs": 0,
+   "nameNodePairs": 0
+  },
+  "Kalanthroff_PCTC_2018.py | the model | Like show_graph": {
+   "edges": 16,
+   "nodes": 8,
+   "throughNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 0,
+   "edgeOverlapLen": 0,
+   "wiggles": 0,
+   "hooks": 0,
+   "names": 16,
+   "nameNamePairs": 0,
+   "nameNodePairs": 0,
+   "showGraphOverlapPairs": 1,
+   "showGraphOverlapLen": 32
   },
   "MontagueDayanSejnowski96.py | the model | Custom": {
    "edges": 6,
