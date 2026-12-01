@@ -2416,6 +2416,7 @@ function PortRow({
           flexWrap: "wrap",
         }}
         title="Element labels (from PsyNeuLink element_names; sidecar overrides if set)"
+        data-testid="port-element-names"
       >
         <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>elements:</span>
         {elementNames.map((label, i) => (
