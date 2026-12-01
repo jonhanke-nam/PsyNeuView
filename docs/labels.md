@@ -101,8 +101,9 @@ targets are turned into numbers before they are sent, since PsyNeuLink requires
 numeric targets.
 
 A model may also declare its own inputs in labels, as the example's
-`congruent_and_incongruent` does; it runs as written in Python. (The Run tab's
-**From** menu offers only declared inputs written in numbers, for now.)
+`congruent_and_incongruent` does. The Run tab offers it in its **From** menu
+and opens with it, each label shown as its text with its value beside it
+(#539). A Learn tab training set must be written in numbers.
 
 ## How this stays accurate
 
