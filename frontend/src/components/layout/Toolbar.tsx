@@ -6,6 +6,7 @@ import { DisclosureArrow } from "@/components/common/Disclosure";
 import { Z_MENU, DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { ModelTitle } from "./ModelTitle";
+import { useLayoutUpdateStore } from "@/stores/layoutUpdateStore";
 import { useModelIdentityStore } from "@/stores/modelIdentityStore";
 import { errorDetail } from "@/utils/errorDetail";
 import { Button } from "@/components/common/Button";
@@ -944,6 +945,8 @@ export function Toolbar() {
       // #422: a working copy from before each source had its own folder opens
       // where it is now; Recent follows it.
       const opened: string = data.file_path ?? path;
+      // #524: an open (not a reload of the same file) asks about an updated reference layout.
+      if (!isReload) useLayoutUpdateStore.getState().noteOpen(opened, data.layoutUpdate);
       if (opened !== path) removeRecentPath(path);
       setFilePath(opened);
       setSource(data.source);
@@ -1243,6 +1246,7 @@ export function Toolbar() {
       const workingPath =
         data.file_path ?? rm.pristine_path.replace("/reference_models/", "/");
       noteModelOrigin(workingPath, { kind: "reference", section: "references" });
+      useLayoutUpdateStore.getState().noteOpen(workingPath, data.layoutUpdate); // #524
       setFilePath(workingPath);
       if (tutorial) noteTutorialModel(workingPath, { copy: true, source: data.source });
       // setFilePath cleared currentReference; re-arm it so the Open dropdown
