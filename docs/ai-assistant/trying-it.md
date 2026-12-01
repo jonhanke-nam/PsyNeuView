@@ -28,9 +28,18 @@ The assistant never runs anything on its own:
 - An unreviewed file isn't opened, run or exported until you have read and
   approved that exact text.
 
-While the assistant is on, model runs are also held to its limits: memory,
-processor time, and how many processes a run can start. On macOS and Linux,
-the operating system confines what a run can read and write.
+While the assistant is on, model runs are held to its limits: memory, processor time, and how many processes a run can start.
+
+**Sandboxing.** A run that may reach a file the assistant wrote takes the safe path, from the moment the file is written until you review it. A run reaches such a file when its model:
+
+- is that file;
+- sits beside it;
+- imports it;
+- names its path.
+
+On the safe path, the run goes to a fresh process, started ahead and used only once, in which the operating system confines what the model can read and write. Each such run builds the model afresh, so it is slower: Stroop takes about 0.7 s instead of 0.2 s, and EGO about 3.2 s instead of 0.4 s.
+
+Every other run keeps its usual speed. If you'd rather have every run sandboxed, tick "Sandbox every model run while the assistant is on (stricter)" in Settings ▸ AI assistant.
 
 ## Turning it on
 
