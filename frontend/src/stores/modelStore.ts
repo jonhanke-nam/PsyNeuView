@@ -1165,12 +1165,21 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // Stash sidecar labels as soon as a load comes in; the resolver in
     // utils/labels.ts is the single consumer. Null overrides preserve the
     // "no labels" state on reload (#361 Layer 3).
+    //
+    // #538: most edits (a label, a parameter, a port, a save, a preview) reload
+    // the same file and send only the model, not its side files. Leaving the
+    // element names and the side-file list out means "unchanged", not "none":
+    // clearing them made the element names and the "+1 file" badge vanish
+    // after every such edit, until the model was opened again. A different
+    // model still starts clean.
+    const keepSideFiles = !switchedModel;
     set({
-      modelLabels: sidecarLabels ?? null,
+      modelLabels:
+        sidecarLabels !== undefined ? sidecarLabels ?? null : keepSideFiles ? get().modelLabels : null,
       // #407: bundle list + reset the picker back to source on every load
       // (a newly opened file probably isn't the same as whatever the user
       // had selected before).
-      bundle: bundle ?? [],
+      bundle: bundle !== undefined ? bundle : keepSideFiles ? get().bundle : [],
       // #483: merged variant view. Undefined (older callers) leaves the
       // previous view; explicit null clears it.
       ...(sidecars !== undefined ? { sidecars } : {}),
