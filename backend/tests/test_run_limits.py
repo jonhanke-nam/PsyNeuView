@@ -186,6 +186,8 @@ def test_the_warm_worker_stops_a_model_over_a_limit(low_limits, tmp_path, what):
 @pytest.mark.parametrize("mode", ["fork", "pool"])
 @pytest.mark.parametrize("what", sorted(MODELS))
 def test_a_fresh_process_per_task_stops_a_model_over_a_limit(low_limits, st, mode, what):
+    from tests.test_assistant_runner_guard import every_run_on_the_safe_path
+    every_run_on_the_safe_path()  # this model reaches nothing the assistant wrote (#518)
     st["monkeypatch"].setenv("PSYNEUVIEW_WORKER_ISOLATION", mode)
     _only(low_limits, what)
     t0 = time.time()
@@ -209,3 +211,11 @@ def test_the_sandboxed_converter_stops_a_spin(low_limits, tmp_path):
     r = client.post("/api/model/convert", json={"file_path": str(model), "backup": False})
     assert r.status_code == 422 and r.json()["limit"] == "cpu", r.text[:400]
     assert time.time() - t0 < 60
+
+
+def test_a_statement_the_memory_limit_stopped_is_explained():
+    """Linux: the memory limit is set in the process, so the model's own
+    allocation raises MemoryError, which has no text, at a statement the
+    resilient load then skips (#615). The skipped statement names it."""
+    out = run_limits.explain({"compositions": [{}], "skippedStatements": [{"line": 3, "error": "MemoryError"}]})
+    assert out["run_limit"] == "memory"

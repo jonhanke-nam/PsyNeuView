@@ -184,7 +184,11 @@ def explain(result, reason: str | None = None) -> dict:
     if reason is None:
         # The error, or a notice: a load whose module-level code failed can
         # still find the model's definitions, and says so as a notice.
-        texts = [result.get("error")] + list(result.get("notices") or [])
+        # And the statements a load skipped (a MemoryError at a statement is
+        # skipped by the resilient load, #615, where the memory limit is set
+        # in the process, on Linux).
+        skipped = [st.get("error") for st in (result.get("skippedStatements") or []) if isinstance(st, dict)]
+        texts = [result.get("error")] + list(result.get("notices") or []) + skipped
         text = "\n".join(t for t in texts if isinstance(t, str))
         reason = next((r for signs, r in _SIGNS if all(x in text for x in signs)), None)
         if reason is None:

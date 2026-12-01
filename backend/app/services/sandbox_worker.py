@@ -1179,7 +1179,7 @@ def task_introspect(params):
     try:
         module = load_module(file_path, run_user_code=developer_mode)
     except Exception as e:
-        execution_error = str(e)
+        execution_error = str(e) or type(e).__name__
         # Degrade gracefully (#615). A normal load aborts at the first failing
         # statement, so a single broken one — e.g. a half-finished projection
         # mid-edit referencing an undefined endpoint — stops the Composition
