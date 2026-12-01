@@ -95,9 +95,10 @@ describe("PanelEdgeHandle markup", () => {
     expect(render()).toMatch(/pnv-handle--side-center/);
   });
 
-  it("puts the tab at the top of a vertical edge and the right end of a horizontal one", () => {
-    expect(render()).toMatch(/pnv-handle--tab-start/);
-    expect(render({ orientation: "horizontal", foldToward: "down" })).toMatch(/pnv-handle--tab-end/);
+  it("centres the tab along the edge by default, on either orientation (#530)", () => {
+    expect(render()).toMatch(/pnv-handle--tab-center/);
+    expect(render({ orientation: "horizontal", foldToward: "down" })).toMatch(/pnv-handle--tab-center/);
+    expect(render({ tabAt: "start" })).toMatch(/pnv-handle--tab-start/);
   });
 });
 

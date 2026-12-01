@@ -33,17 +33,20 @@ async function drag(page: Page, x: number, y: number, dx: number, dy: number) {
 }
 
 /**
- * A tab's hit box lies over nothing it shouldn't (#418): not the graph
- * canvas's pane, not the graph toolbar's palette toggle, and no other control.
- * The hit box is the tab itself (index.css, .pnv-handle--side-*).
+ * A tab's hit box lies over nothing it shouldn't (#418, #530): no graph node,
+ * not the graph toolbar's palette toggle, and no other control. It may hang
+ * over the canvas's empty edge, drawn above it. The hit box is the tab itself
+ * (index.css, .pnv-handle--side-*).
  */
 async function expectTabClear(page: Page, tab: Locator) {
   const hit = (await tab.boundingBox())!;
   expect(hit.width >= 24 || hit.height >= 24, "the target is 24px or more along the line").toBe(true);
   const meets = (b: { x: number; y: number; width: number; height: number }) =>
     hit.x < b.x + b.width - 0.5 && b.x < hit.x + hit.width - 0.5 && hit.y < b.y + b.height - 0.5 && b.y < hit.y + hit.height - 0.5;
-  const canvas = await page.locator(".react-flow__pane").boundingBox();
-  if (canvas) expect(meets(canvas), "the tab's hit box overlaps the graph canvas").toBe(false);
+  for (const node of await page.locator(".react-flow__node").all()) {
+    const b = await node.boundingBox();
+    if (b) expect(meets(b), "the tab's hit box overlaps a graph node").toBe(false);
+  }
   const toggle = await page.getByTestId("palette-toggle").boundingBox();
   if (toggle) expect(meets(toggle), "the tab's hit box overlaps the palette toggle").toBe(false);
   const tabId = await tab.getAttribute("data-testid");
@@ -99,10 +102,10 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     await expect(tab).toHaveAttribute("aria-expanded", "true");
     await expect(tab).toHaveAttribute("aria-controls", "pnv-pane-code");
     await expect(tab).toHaveAccessibleName("Collapse the code editor");
-    // The tab sits at the top of the vertical edge, and is at least 24px across where it is pressed.
+    // The tab sits at the middle of the vertical edge (#530), and is at least 24px along it.
     const lineBox = (await line.boundingBox())!;
     const tabBox = (await tab.boundingBox())!;
-    expect(tabBox.y - lineBox.y).toBeLessThan(20);
+    expect(Math.abs(tabBox.y + tabBox.height / 2 - (lineBox.y + lineBox.height / 2))).toBeLessThanOrEqual(2);
     expect(tabBox.height).toBeGreaterThanOrEqual(24);
 
     // Drag the line: the pane follows, and nothing collapses.
@@ -183,7 +186,7 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     await expect(tab).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("the bottom panel: its tab is at the right end, and it can never vanish without a handle", async ({ page }) => {
+  test("the bottom panel: its tab is centred on its edge, and it can never vanish without a handle", async ({ page }) => {
     await openStroop(page);
     const tabs = page.getByTestId("tab-inspector");
     const line = page.getByTestId("bottom-panel-handle").getByRole("separator", { name: "Resize the Inspector panel" });
@@ -192,7 +195,7 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     await expect(tab).toHaveAttribute("aria-expanded", "true");
     const lineBox = (await line.boundingBox())!;
     const tabBox = (await tab.boundingBox())!;
-    expect(lineBox.x + lineBox.width - (tabBox.x + tabBox.width)).toBeLessThan(40);
+    expect(Math.abs(tabBox.x + tabBox.width / 2 - (lineBox.x + lineBox.width / 2))).toBeLessThanOrEqual(2);
     expect(tabBox.width).toBeGreaterThanOrEqual(24);
     await expect(tab.locator("svg")).toHaveAttribute("data-direction", "down");
 
@@ -226,7 +229,7 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
   test("no tab lies over the graph canvas or a control, open or collapsed", async ({ page }) => {
     await openStroop(page);
     // With the Components panel closed the canvas reaches the code pane's edge;
-    // with it as the strip or open in full, the panel's own tab must stay inside it.
+    // with it as the strip or open in full, its own tab hangs off its right edge.
     await closePalette(page);
     const code = page.getByTestId("code-pane-toggle");
     const bottom = page.getByTestId("bottom-panel-collapse");
@@ -263,11 +266,12 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     const fold = palette.getByTestId("palette-fold");
     await expect(fold).toHaveAttribute("aria-expanded", "true");
     await expect(fold).toHaveAttribute("aria-controls", "pnv-palette-body");
-    // On the panel's right edge, not in its column of buttons.
+    // Off the panel's right edge, centred top to bottom, not in its column of buttons (#530).
     const p = (await palette.boundingBox())!;
     const f = (await fold.boundingBox())!;
-    expect(Math.abs(f.x + f.width - (p.x + p.width))).toBeLessThanOrEqual(2.5);
-    expect(f.x).toBeGreaterThanOrEqual(p.x);
+    expect(f.x).toBeGreaterThanOrEqual(p.x + p.width - 1.5);
+    expect(f.x).toBeLessThanOrEqual(p.x + p.width + 1);
+    expect(Math.abs(f.y + f.height / 2 - (p.y + p.height / 2))).toBeLessThanOrEqual(2);
     // The panel doesn't resize, so the line itself is no separator.
     await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveCount(0);
 
