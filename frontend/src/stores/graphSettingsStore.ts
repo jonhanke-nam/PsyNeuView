@@ -199,7 +199,7 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   showCIMs: false,
   showFullTypes: false,
   showPortDots: loadShowPorts(),
-  // #48: open in Flatten (all compositions), like show_graph draws nested
+  // #48: open in Nested (all compositions), like show_graph draws nested
   // compositions in place by default.
   flat: true,
   pytorch: false,

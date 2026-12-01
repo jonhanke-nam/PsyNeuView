@@ -1220,7 +1220,7 @@ export function Toolbar() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // #428: opened in the view the menu shows, as every open is. Left out,
-        // the model came back nested under "Flatten (all compositions)".
+        // the model came back nested under "Nested (all compositions)".
         body: JSON.stringify({
           ...(tutorial ? { name: rm.name, tutorial } : { name: rm.name, restore_pristine: restore }),
           ...modelViewOptions(),
@@ -2497,7 +2497,7 @@ export function Toolbar() {
           }}
         >
           <optgroup label="View">
-            <option value="__flat__">Flatten (all compositions)</option>
+            <option value="__flat__">Nested (all compositions)</option>
             {activeIsAutodiff && <option value="__pytorch__">PyTorch view</option>}
           </optgroup>
           <optgroup label="Composition">

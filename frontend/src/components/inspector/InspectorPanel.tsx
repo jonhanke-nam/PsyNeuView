@@ -1520,7 +1520,7 @@ export function InspectorPanel() {
             fontSize: s(11),
             color: "var(--pnv-text-secondary)",
           }}
-          title="The nested composition path this node was flattened out of"
+          title="The nested composition this node was inlined from"
         >
           <span style={{ color: "var(--pnv-text-hint)", letterSpacing: 0.3 }}>FROM </span>
           {data.compPath.map((c) => c.replace(/-\d+$/, "")).join("  ›  ")}
