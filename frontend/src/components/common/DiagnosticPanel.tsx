@@ -13,6 +13,7 @@ import { DialogHeader } from "./dialog/DialogHeader";
 import { useDismiss } from "./dialog/useDismiss";
 import { Button } from "./Button";
 import { SyncIndicator } from "./SyncIndicator";
+import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
@@ -71,6 +72,8 @@ export function DiagnosticPanel() {
   const [collapsed, setCollapsed] = useState(true);
   const [showTiming, setShowTiming] = useState(false);
   const loadTiming = useLoadTimingStore((s) => s.last);
+  // Where the app-update notice goes while a model is open (#522).
+  const setSlot = useStatusBarSlotStore((s) => s.setEl);
   // #515: show the composition's canonical display label (name= attribute),
   // not its Python variable name, matching the selector and breadcrumb.
   const compKey = activeComposition || compositionNames[0];
@@ -143,7 +146,8 @@ export function DiagnosticPanel() {
         </button>
         {/* #103: the file-watch status lives here, not in a row of its own,
             at the right end of the bar. */}
-        <span style={{ marginLeft: "auto", display: "flex" }}>
+        <span style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
+          <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
           <SyncIndicator />
         </span>
       </div>
@@ -161,7 +165,8 @@ export function DiagnosticPanel() {
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
         <span style={{ fontWeight: 600, color: "var(--pnv-text-body)" }}>Model Diagnostics</span>
-        <span style={{ marginLeft: "auto" }}>
+        <span style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
+          <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
           <SyncIndicator />
         </span>
         <button
