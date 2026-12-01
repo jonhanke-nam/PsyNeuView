@@ -54,6 +54,29 @@ describe("nothing-hidden score (#389)", () => {
   });
 });
 
+describe("lines near nodes (#525)", () => {
+  // A at the left, B at the right, C between them, its top at y = 85.
+  const nodes = [box("A", 0, 100), box("B", 300, 100), box("C", 150, 100, 80, 30)];
+  it("counts a line within the gap of a node it doesn't connect, not one that keeps it", () => {
+    const grazing = scoreGeometry({ nodes, edges: [line("e", "A", "B", [{ x: 30, y: 82 }, { x: 270, y: 82 }])] });
+    expect(grazing.nearNodePairs).toBe(1);
+    expect(grazing.throughNodePairs).toBe(0);
+    const clear = scoreGeometry({ nodes, edges: [line("e", "A", "B", [{ x: 30, y: 75 }, { x: 270, y: 75 }])] });
+    expect(clear.nearNodePairs).toBe(0);
+  });
+
+  it("follows the gap, and 0 turns it off", () => {
+    const g = { nodes, edges: [line("e", "A", "B", [{ x: 30, y: 75 }, { x: 270, y: 75 }])] };
+    expect(scoreGeometry(g, undefined, undefined, 16).nearNodePairs).toBe(1);
+    expect(scoreGeometry({ nodes, edges: [line("e", "A", "B", [{ x: 30, y: 84 }, { x: 270, y: 84 }])] }, undefined, undefined, 0).nearNodePairs).toBe(0);
+  });
+
+  it("doesn't count a node the line ends on, even under another name (a frame's member)", () => {
+    const g = { nodes, edges: [line("e", "FRAME", "B", [{ x: 150, y: 85 }, { x: 270, y: 85 }])] };
+    expect(scoreGeometry(g).nearNodePairs).toBe(0);
+  });
+});
+
 describe("line names in the score (#508)", () => {
   it("counts names on names and names on nodes, but not names merely touching or inside a frame", () => {
     const nodes = [box("A", 0, 0), box("Frame", 0, 100, 600, 400, true)];
@@ -103,6 +126,11 @@ describe("the ratchet (#389)", () => {
   it("allows overlap length to move by a sample or two, not more", () => {
     expect(ratchet({ k: { ...base, edgeOverlapLen: 408 } }, { k: base }).failures).toEqual([]);
     expect(ratchet({ k: { ...base, edgeOverlapLen: 450 } }, { k: base }).failures).toHaveLength(1);
+  });
+
+  it("always fails a line within the gap of a node (#525)", () => {
+    const bad = { ...base, nearNodePairs: 1 };
+    expect(ratchet({ k: bad }, { k: bad }).failures).toHaveLength(1);
   });
 
   it("always fails a line through a node or nodes on nodes, even when the baseline has them", () => {
