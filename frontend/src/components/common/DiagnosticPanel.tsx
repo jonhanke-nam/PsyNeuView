@@ -374,7 +374,11 @@ function RevertButton({ filePath }: { filePath: string }) {
   );
 }
 
-function ConvertButton({ filePath }: { filePath: string }) {
+/**
+ * Convert to Standard Format, with its confirmation. In the diagnostics
+ * panel, and since #523 in the model card too (`compact`).
+ */
+export function ConvertButton({ filePath, compact = false }: { filePath: string; compact?: boolean }) {
   const [converting, setConverting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // The confirmation closes the shared ways (#1289): ×, Escape, click outside, Cancel.
@@ -409,11 +413,12 @@ function ConvertButton({ filePath }: { filePath: string }) {
   return (
     <>
       <Button
-        kind="secondary"
-        size="tall"
+        kind={compact ? "small" : "secondary"}
+        size={compact ? undefined : "tall"}
+        data-testid={compact ? "model-card-convert" : undefined}
         onClick={() => setConfirmOpen(true)}
         disabled={converting}
-        style={{ marginTop: 6 }}
+        style={compact ? undefined : { marginTop: 6 }}
       >
         {converting ? "Converting…" : "Convert to Standard Format"}
       </Button>
