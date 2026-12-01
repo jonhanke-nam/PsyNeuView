@@ -427,7 +427,7 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     expect(stub.accepted).toEqual(["p1"]);
     await expect(page.locator(".cm-content")).toContainText("slope=2");
     await expect(page.locator(".cm-content")).not.toContainText("import os");
-    await expect(page.getByTestId("undo-button")).toHaveAttribute("title", "Undo: Assistant: Set the slope of sender_mech to 2 (⌘Z)");
+    await expect(page.getByTestId("undo-button")).toHaveAttribute("title", /^Undo: Assistant: Set the slope of sender_mech to 2 \((⌘Z|Ctrl\+Z)\)$/);
 
     await page.getByTestId("undo-button").click();
     await expect(page.locator(".cm-content")).not.toContainText("slope=2");
