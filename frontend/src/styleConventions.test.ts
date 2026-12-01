@@ -45,7 +45,8 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/common/ValueGrid.tsx": { count: 1, what: "the list / grid segments beside a layer's values (#1387)" },
   "components/common/dialog/DialogHeader.tsx": { count: 2, what: "the × at its full/compact size, and inline" },
   "components/common/SyncIndicator.tsx": { count: 1, what: "the file-watch status in the diagnostics bar, which opens its popover (#103)" },
-  "components/layout/AutosaveStatus.tsx": { count: 1, what: "the autosave status beside the model name, which opens Settings" },
+  // AutosaveStatus.tsx: the autosave status beside the model name is now a
+  // chip styled by layout/badgeChip.ts, like the other badges there (#522).
   "components/inspector/InspectorPanel.tsx": { count: 1, what: "the STANDARD / EXACT_TIME scheduler-mode badge, a toggle drawn as a pill" },
   "components/inspector/RunPanel.tsx": {
     count: 8,
@@ -54,11 +55,11 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
       "the Show N warnings fold on a failed run; a trial card's ×N steps fold; a debugger-snapshot category chip",
   },
   "components/layout/Toolbar.tsx": {
-    count: 37,
+    count: 34,
     what:
       "toolbar-sized buttons and menu triggers (⚙, Open ▾, Save, Save a copy as…, Layout ▾, Tutorials ▾: 6); " +
       "the Open menu's rows (actions, catalog models, a folder heading, recent files: 14) and a section's fold heading and ⇅ reorder (2); " +
-      "the Layout and Tutorials menus' rows (7, with Tidy inputs and outputs, #219, and Fit / Actual size, #289; Settings… left the Layout menu, #109) and a Tutorials section's fold heading (1); the tags beside the model name (the unsaved dot, view only, the checkout tag, the managed PsyNeuLink's read-only tag (#50), Reset to Original for a demo and for a reference model: 6); " +
+      "the Layout and Tutorials menus' rows (7, with Tidy inputs and outputs, #219, and Fit / Actual size, #289; Settings… left the Layout menu, #109) and a Tutorials section's fold heading (1); the unsaved dot beside the model name, and Reset to Original for a demo and for a reference model (3; the badges beside the name are chips styled by layout/badgeChip.ts, #522); " +
       "the reminder's quiet Don't remind me (1)",
   },
   "components/layout/ModelTitle.tsx": { count: 1, what: "the model title, which opens the model card (#422)" },

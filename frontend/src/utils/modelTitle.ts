@@ -19,7 +19,7 @@
  * in the model card.
  *
  * The label comes before everything else in the toolbar row (#522): the
- * badges after it fold to dots first, and the app-update notice sits in the
+ * badges after it switch to compact words first, and the app-update notice sits in the
  * bar under the toolbar, so at common window widths it is not shortened. Written down in
  * docs/file-conventions.md ("Which model is open").
  */

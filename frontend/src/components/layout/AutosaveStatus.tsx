@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react";
 import { openSettings } from "@/components/common/settings/sections";
-import { fold, useBadgesFolded } from "./badgeFold";
+import { chip, useBadgesCompact } from "./badgeChip";
 import { currentAutosaveInputs, useAutosave } from "@/hooks/useAutosave";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { useEditLockStore } from "@/stores/editLockStore";
@@ -21,8 +21,8 @@ import { usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { autosaveBlock, autosaveStatus, autosaveTooltip } from "@/utils/autosave";
 
 export function AutosaveStatus() {
-  // Folded to a dot beside the model title when it needs the room (#522).
-  const folded = useBadgesFolded();
+  // A chip in the badge column beside the model title (#522).
+  const compact = useBadgesCompact();
   useAutosave();
 
   const enabled = useAutosaveStore((s) => s.enabled);
@@ -74,22 +74,11 @@ export function AutosaveStatus() {
       data-testid="autosave-status"
       data-tone={status.tone}
       onClick={() => openSettings("general")}
-      {...fold(
-        folded,
+      {...chip(
+        compact,
         status.text,
-        {
-          flexShrink: 0,
-          marginLeft: 6,
-          padding: "0 4px",
-          border: "none",
-          background: "none",
-          fontSize: "var(--pnv-fs-11)",
-          fontFamily: "inherit",
-          whiteSpace: "nowrap",
-          cursor: "pointer",
-          color: tone,
-        },
-        tone,
+        undefined,
+        { background: "none", cursor: "pointer", color: tone },
         autosaveTooltip(seconds, block),
       )}
     />
