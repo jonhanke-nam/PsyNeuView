@@ -201,6 +201,15 @@ the title opens: title, file, full path, where it came from, the working
 copy and the file it was made from, and the PsyNeuLink in use, with Copy
 path. The window or tab title is the model's title.
 
+The model card also says the file's **format**, in plain words (#523):
+"Standard format" for a file that starts with the `# PsyNeuLink Model File`
+header, otherwise "Python script", with what that means (it opens, runs and
+edits as usual; where PsyNeuView can't follow the code an edit may be view
+only, and Model Diagnostics lists any) and Convert to Standard Format, which
+asks first and keeps the original as `.original.py`. The toolbar has no
+format tag: an orange FREE-FORM tag there read like a warning
+(`frontend/src/utils/modelFormat.ts`).
+
 ### One model, one file name
 
 A model is named by its file name, so two different models never share one,
