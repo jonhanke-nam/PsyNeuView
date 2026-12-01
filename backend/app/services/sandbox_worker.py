@@ -713,9 +713,48 @@ def _trials(values):
     return None
 
 
-def _node_trials(mapping, nodes):
+def _labelled_trials(values):
+    """A per-node input list written with PsyNeuLink labels (#539).
+
+    ``['red', 'green']`` (one label per trial, as ``Composition.run`` takes
+    them), with numbers allowed beside labels (``['red', [0, 1]]``) and a
+    label wrapped for the node's one port (``[['red'], ['green']]``). Labels
+    are kept as their text, so the Run tab shows ``red`` and turns it into
+    its value itself; numbers become one flat vector per trial, as in
+    ``_trials``. Returns None when no trial is a label, or a trial is neither.
+    PsyNeuView doesn't check the label here: the Run tab flags a word that
+    isn't one of the port's labels, and PsyNeuLink refuses it on a run.
+    """
+    if isinstance(values, str) or not isinstance(values, (list, tuple)):
+        return None
+    out, any_label = [], False
+    for trial in values:
+        if isinstance(trial, (list, tuple)) and len(trial) == 1 and isinstance(trial[0], str):
+            trial = trial[0]
+        if isinstance(trial, str):
+            out.append(trial)
+            any_label = True
+            continue
+        try:
+            arr = np.asarray(trial, dtype=float)
+        except (TypeError, ValueError):
+            return None
+        if arr.ndim == 0:
+            out.append([float(arr)])
+        elif arr.ndim == 1:
+            out.append([float(v) for v in arr])
+        elif arr.ndim == 2 and arr.shape[0] == 1:
+            out.append([float(v) for v in arr[0]])
+        else:
+            return None
+    return out if any_label else None
+
+
+def _node_trials(mapping, nodes, labels=False):
     """``{Mechanism: trials}`` → ``{node name: trials}`` if every key is one of
-    ``nodes`` and every value parses, else None."""
+    ``nodes`` and every value parses, else None. ``labels`` also accepts
+    trials written as PsyNeuLink labels (#539): Run inputs only, since a
+    Learn grid holds numbers."""
     if not isinstance(mapping, dict) or not mapping:
         return None
     out = {}
@@ -723,6 +762,8 @@ def _node_trials(mapping, nodes):
         if not any(key is n for n in nodes):
             return None
         trials = _trials(values)
+        if trials is None and labels:
+            trials = _labelled_trials(values)
         if trials is None:
             return None
         out[key.name] = trials
@@ -748,7 +789,7 @@ def _find_input_sets(module, all_comps):
             continue
         for comp_var, comp in all_comps.items():
             nodes = list(comp.nodes)
-            run = _node_trials(value, nodes)
+            run = _node_trials(value, nodes, labels=True)
             if run is not None:
                 found.append({"name": var_name, "kind": "run", "composition": comp_var, "inputs": run})
                 break
