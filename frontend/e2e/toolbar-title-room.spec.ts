@@ -3,14 +3,15 @@
  *
  * With every badge showing (the file's format, "PsyNeuLink from GitHub ·
  * read only") and the Mac app's "Updated to …" notice, a 1440 px window
- * shows a reference model's whole title: the badges fold to small dots, with
- * their words on hover and their pop-ups still a click away, and the update
- * notice sits in the bar under the toolbar, not in it. The toolbar keeps its
- * height. The Mac app's bridge and the PsyNeuLink-source answer are stubbed,
+ * shows a reference model's whole title. The badges stand in two rows beside
+ * the title's two lines, each centred on its line, in words (shortened to
+ * compact words before the title is), and the update notice sits in the bar
+ * under the toolbar, not in it. The toolbar keeps its height. The Mac app's bridge and the PsyNeuLink-source answer are stubbed,
  * as in app-update-notice.spec.ts.
  *
  * The second test is not a test: with PNV_TOOLBAR_REVIEW_DIR set it saves the
- * toolbar at four window widths for the owner to look at.
+ * toolbar at four window widths, and a close-up of the title and badges at
+ * 1440, for the owner to look at.
  */
 import { mkdirSync } from "fs";
 import type { Page } from "@playwright/test";
@@ -76,10 +77,25 @@ test.describe("the model's name wins the toolbar's space (#522)", { tag: "@ci" }
         return box.right > outer.right + 0.5 || el.scrollWidth > el.clientWidth + 0.5;
       });
       expect(clipped).toBe(false);
-      // The badges are still there, folded to dots if need be, saying what they are.
+      // The badges say what they are, in words.
       const source = page.getByTestId("pnl-source-badge");
       await expect(source).toBeVisible();
-      await expect(source).toHaveAccessibleName(/PsyNeuLink from GitHub · read only/);
+      await expect(source).toHaveAccessibleName("PsyNeuLink from GitHub · read only");
+      const format = page.getByTestId("format-badge");
+      await expect(format).toHaveAccessibleName("Python script · not standard format");
+      await expect(source).toContainText("GitHub · read only");
+      await expect(format).toContainText("Python script");
+      // Stacked: one badge to a row, each centred on the title line beside it.
+      const centre = async (sel: string) => {
+        const b = (await page.locator(sel).first().boundingBox())!;
+        return b.y + b.height / 2;
+      };
+      const line1 = await centre('[data-testid="model-title-label"]');
+      const line2 = await centre('[data-testid="model-title-file"]');
+      const f = await centre('[data-testid="format-badge"]');
+      const p = await centre('[data-testid="pnl-source-badge"]');
+      expect(Math.abs(f - line1)).toBeLessThanOrEqual(2);
+      expect(Math.abs(p - line2)).toBeLessThanOrEqual(2);
       // The update notice is under the toolbar, not in it.
       const notice = page.getByTestId("app-update-notice");
       await expect(notice).toContainText("Updated to 0.6.18-rc1");
@@ -122,6 +138,16 @@ test.describe("toolbar title review shots (#522)", () => {
         });
       }
       await page.setViewportSize({ width: 1440, height: 900 });
+      // A close-up of the title and its badges at 1440.
+      await page.mouse.move(720, 600);
+      const t = (await page.getByTestId("model-title").boundingBox())!;
+      const b = (await page.getByTestId("model-badges").boundingBox())!;
+      const x = Math.max(0, t.x - 12);
+      await page.screenshot({
+        path: `${out}/${prefix}-${String(++n).padStart(2, "0")}-${m.file.replace(".py", "")}-1440-closeup.png`,
+        clip: { x, y: 0, width: Math.min(1440 - x, b.x + b.width - x + 24), height: 44 },
+        scale: "device",
+      });
     }
   });
 });

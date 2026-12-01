@@ -1,11 +1,12 @@
 /**
- * Whether a file is in the standard format is said in plain words, in the
- * model card, not as an orange FREE-FORM tag in the toolbar (#523).
+ * Whether a file is in the standard format is said in plain words, not as an
+ * orange FREE-FORM tag (#523).
  *
- * A reference model that is an ordinary Python script: the toolbar has no
- * format tag; the model card (click the model's name) says "Python script",
- * what that means and what is limited, and offers Convert to Standard
- * Format, which asks first. A file in the standard format says so.
+ * A reference model that is an ordinary Python script: the toolbar's tag says
+ * "Python script · not standard format", and a click on it says what that
+ * means and offers Convert to Standard Format, which asks first; the model
+ * card (click the model's name) says the same. A file in the standard format
+ * says "Standard format".
  *
  * The second test is not a test: with PNV_FORMAT_REVIEW_DIR set it saves the
  * toolbar and the explanation for the owner to look at.
@@ -30,9 +31,15 @@ test.describe("the file's format, in plain words (#523)", { tag: "@ci" }, () => 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
     await openReference(page, SCRIPT);
-    // No tag in the toolbar, of any colour.
+    // The toolbar's tag says what it is in words; no FREE-FORM.
     await expect(page.getByTestId("app-toolbar").getByText(/free-form/i)).toHaveCount(0);
-    await expect(page.getByTestId("format-badge")).toHaveCount(0);
+    const tag = page.getByTestId("format-badge");
+    await expect(tag).toHaveAccessibleName("Python script · not standard format");
+    await tag.click();
+    await expect(page.getByTestId("format-note")).toContainText("not in PsyNeuView's standard format");
+    await expect(page.getByTestId("format-note").getByTestId("model-card-convert")).toBeVisible();
+    await page.getByTestId("format-note").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("format-note")).toHaveCount(0);
 
     await page.getByTestId("model-title").click();
     const row = page.getByTestId("model-card-format");
@@ -49,6 +56,7 @@ test.describe("the file's format, in plain words (#523)", { tag: "@ci" }, () => 
     await openReference(page, STANDARD);
     await page.getByTestId("model-title").click();
     await expect(page.getByTestId("model-card-format")).toContainText("Standard format");
+    await expect(page.getByTestId("format-badge")).toHaveAccessibleName("Standard format");
     await expect(page.getByTestId("model-card-convert")).toHaveCount(0);
   });
 });
