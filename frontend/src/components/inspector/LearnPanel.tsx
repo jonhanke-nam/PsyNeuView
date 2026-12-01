@@ -67,7 +67,8 @@ const choiceKey = (varName: string, trial: number, port: number) => `${varName}|
 const gridWidth = (node: LearnNodeInfo) => node.sizes.reduce((a, b) => a + b, 0);
 
 /** A declared set with each multi-port trial laid out one box per element. */
-function flatSet(values: Record<string, number[][]>): Record<string, number[][]> {
+// Learn sets hold numbers only (the backend offers no label-written one, #539).
+function flatSet(values: Record<string, Array<number[] | string>>): Record<string, number[][]> {
   return Object.fromEntries(
     Object.entries(values).map(([k, rows]) => [k, (rows as unknown[]).map((r) => flatTrial(r) as number[])]),
   );

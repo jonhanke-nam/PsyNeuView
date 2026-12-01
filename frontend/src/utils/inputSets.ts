@@ -28,7 +28,7 @@ export function setsFor(
 }
 
 /** The set's entry for a node: its exact name, or the name plus a session suffix. */
-function entryFor(values: Record<string, number[][]>, name: string): number[][] | undefined {
+function entryFor<T>(values: Record<string, T[]>, name: string): T[] | undefined {
   if (values[name]) return values[name];
   const key = Object.keys(values).find((k) => name.startsWith(`${k}-`));
   return key ? values[key] : undefined;
@@ -39,7 +39,7 @@ function entryFor(values: Record<string, number[][]>, name: string): number[][] 
  * cover every node (a partial set would leave cells the panel can't fill).
  */
 export function cellsFromSet(
-  values: Record<string, number[][]>,
+  values: Record<string, Array<number[] | string>>,
   nodes: GridNode[],
 ): { cells: Record<string, string[][]>; trials: number } | null {
   if (nodes.length === 0) return null;
@@ -48,9 +48,11 @@ export function cellsFromSet(
   for (const node of nodes) {
     const rows = entryFor(values, node.name);
     if (!rows) return null;
+    // One box per element: a trial written as a label doesn't fit (#539).
+    if (rows.some((row) => typeof row === "string")) return null;
     if (trials === -1) trials = rows.length;
     if (rows.length !== trials) return null;
-    cells[node.varName] = rows.map((row) => row.map((v) => String(v)));
+    cells[node.varName] = (rows as number[][]).map((row) => row.map((v) => String(v)));
   }
   return { cells, trials };
 }
@@ -69,7 +71,7 @@ export function textsFromSet(
   const texts: Record<string, string[][]> = {};
   let trials = -1;
   for (const node of nodes) {
-    const rows = entryFor(values as Record<string, number[][]>, node.name) as unknown[] | undefined;
+    const rows = entryFor(values, node.name);
     if (!rows) return null;
     if (trials === -1) trials = rows.length;
     if (rows.length !== trials) return null;

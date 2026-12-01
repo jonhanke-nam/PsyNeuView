@@ -93,3 +93,38 @@ def test_the_course_demos_declare_their_experiments(tmp_path, monkeypatch):
     assert [(s["name"], s["kind"], s.get("epochs")) for s in gates["inputSets"]] == [
         ("and_gate", "learn", 50), ("or_gate", "learn", 50), ("xor_gate", "learn", 50),
     ]
+
+
+# #539: a run dict written with PsyNeuLink labels is offered too, each label
+# kept as its text so the Run tab shows it (and turns it into its value).
+def test_a_run_dict_written_with_labels_keeps_its_labels(tmp_path):
+    from pathlib import Path
+
+    model = Path(__file__).resolve().parents[2] / "models" / "custom" / "stroop_with_labels.py"
+    resp = client.post("/api/model/load", json={"file_path": str(model)})
+    assert resp.status_code == 200, resp.text
+    sets = {s["name"]: s for s in resp.json()["model"].get("inputSets", [])}
+    assert sets["congruent_and_incongruent"]["kind"] == "run"
+    assert sets["congruent_and_incongruent"]["inputs"] == {
+        "color_input": ["red", "red", "green", "red"],
+        "word_input": ["red", "green", "green", "green"],
+        "task_input": ["color naming", "color naming", "word reading", "word reading"],
+    }
+
+
+def test_labels_beside_numbers_and_wrapped_for_one_port(tmp_path):
+    sets = _sets(tmp_path, """
+        mixed = {a: ['on', [0], ['off']], b: [[1, 0], 'left', [[0, 1]]]}
+    """)
+    assert sets["mixed"]["inputs"] == {
+        "a": ["on", [0.0], "off"],
+        "b": [[1.0, 0.0], "left", [0.0, 1.0]],
+    }
+
+
+def test_a_learn_dict_written_with_labels_is_not_offered(tmp_path):
+    # The Learn grid holds numbers, one box per element.
+    sets = _sets(tmp_path, """
+        train = {"inputs": {a: ['on', 'off']}, "targets": {b: [[1, 0], [0, 1]]}, "epochs": 2}
+    """)
+    assert "train" not in sets
