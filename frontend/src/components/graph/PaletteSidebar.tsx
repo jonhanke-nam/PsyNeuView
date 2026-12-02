@@ -58,7 +58,6 @@ export function PaletteSidebar() {
   const loadModelFromServer = useModelStore((s) => s.loadModelFromServer);
   const addNotification = useNotificationStore((s) => s.addNotification);
 
-  const isOpen = usePaletteStore((s) => s.isOpen);
   const isCompact = usePaletteStore((s) => s.isCompact);
   const searchQuery = usePaletteStore((s) => s.searchQuery);
   const favorites = usePaletteStore((s) => s.favorites);
@@ -106,7 +105,8 @@ export function PaletteSidebar() {
     [showPorts],
   );
 
-  if (!isOpen) return null;
+  // #553: never hidden. Folded, it is the icon strip, and the edge tab is
+  // always there to open it again.
 
   const handleAdd = (item: PnlObjectDef, viaKeyboard = false) => {
     if (!filePath) return;
@@ -175,12 +175,13 @@ export function PaletteSidebar() {
           the panel-edge handle on the right edge, its tab centred top to
           bottom and hanging off the edge: › on the strip shows the full
           panel, ‹ folds it back. The panel is not resizable, so only the tab
-          acts. */}
+          acts. #553: the strip is the folded panel, never hidden, so the tab
+          is always there; ◧ and ⌘4 do the same as it. */}
       <PanelEdgeHandle
         orientation="vertical"
         foldToward="left"
         expanded={!isCompact}
-        onToggle={() => usePaletteStore.getState().toggleCompact()}
+        onToggle={() => usePaletteStore.getState().toggleOpen()}
         controls="pnv-palette-body"
         collapseLabel="Fold the Components panel to the icon strip"
         expandLabel="Show the full Components panel"
@@ -202,17 +203,14 @@ export function PaletteSidebar() {
             justifyContent: "space-between",
             gap: 4,
             flexShrink: 0,
+            // The height it had with the ✕ (22px) in it, so nothing below moves (#553).
+            minHeight: 39,
+            boxSizing: "border-box",
           }}
         >
           <span style={{ fontSize: "var(--pnv-fs-12)", fontWeight: 600, color: "var(--pnv-text-body)" }}>Components</span>
-          <div style={{ display: "flex", gap: 2 }}>
-            <IconButton
-              title="Close palette"
-              onClick={() => usePaletteStore.getState().setOpen(false)}
-            >
-              {"\u2715"}
-            </IconButton>
-          </div>
+          {/* #553: no ✕ here. It hid the panel with no tab left to bring it
+              back; the edge tab is the panel's one control. */}
         </div>
       )}
 
@@ -819,41 +817,6 @@ function StripDivider() {
       aria-label="Recent and favourite components"
       style={{ margin: "2px 4px 4px", borderTop: "1px solid var(--pnv-border)" }}
     />
-  );
-}
-
-function IconButton({
-  children,
-  title,
-  onClick,
-}: {
-  children: React.ReactNode;
-  title: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      style={{
-        width: 22,
-        height: 22,
-        border: "1px solid var(--pnv-border)",
-        borderRadius: 3,
-        background: "var(--pnv-surface)",
-        cursor: "pointer",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontSize: "var(--pnv-fs-10)",
-        color: "var(--pnv-text-muted)",
-        padding: 0,
-        lineHeight: 1,
-      }}
-    >
-      {children}
-    </button>
   );
 }
 

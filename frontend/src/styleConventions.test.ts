@@ -94,9 +94,9 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   },
   "App.tsx": { count: 1, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418)" },
   "components/graph/PaletteSidebar.tsx": {
-    count: 5,
+    count: 4,
     what:
-      "a category's fold heading; the header's ✕ icon square (the ◀ / › fold is the edge handle, #418); the compact flyout's breadcrumb segments, " +
+      "a category's fold heading (the ◀ / › fold is the edge handle, #418; the header's ✕ is gone, #553); the compact flyout's breadcrumb segments, " +
       "its ✕ and a sub-category row",
   },
   "components/common/DeveloperTestsModal.tsx": { count: 1, what: "a test file's fold heading, sticky above its tests (#418)" },
