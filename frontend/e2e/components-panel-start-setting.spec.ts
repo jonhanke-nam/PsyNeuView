@@ -2,9 +2,9 @@
  * How the Components panel opens is a setting: Settings ▸ Appearance (#113).
  *
  * "Starts as the icon strip" is the default (#345); "Starts open, as the word
- * list" opens the search box and sections. The panel's own ◀/› button
- * switches it for the session only, so a reload comes back as the setting
- * says. The harness seeds the word list for the rest of the suite.
+ * list" opens the search box and sections. The panel's own ◀/› tab
+ * switches it without changing the setting; a fold is remembered (#553).
+ * The harness seeds the word list for the rest of the suite.
  */
 import { readOnlyTest as test, expect } from "./test-base";
 
@@ -46,7 +46,7 @@ test.describe("Components panel opening setting (#113)", { tag: "@ci" }, () => {
     await expect(palette.getByPlaceholder("Search components…")).toHaveCount(0);
   });
 
-  test("◀ collapses it for the session only; a reload comes back open", async ({ page }) => {
+  test("◀ folds it to the strip, and a reload remembers the fold (#553)", async ({ page }) => {
     await page.goto("/");
     const palette = page.getByTestId("palette-sidebar");
     await expect(palette.getByPlaceholder("Search components…")).toBeVisible();
@@ -68,8 +68,16 @@ test.describe("Components panel opening setting (#113)", { tag: "@ci" }, () => {
     await expect(expand).toHaveAttribute("aria-expanded", "false");
     await expect(expand.locator("svg")).toHaveAttribute("data-direction", "right");
 
+    // Remembered, as the other panels remember theirs (#553); the setting is unchanged.
     await page.reload();
     await expect(palette).toBeVisible();
+    await expect(palette.getByTestId("palette-strip-expand")).toBeVisible();
+    await expect(palette.getByPlaceholder("Search components…")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("psyneuview.components.start"))).toBe("open");
+
+    // Opened again, it opens next time too.
+    await palette.getByTestId("palette-strip-expand").click();
+    await page.reload();
     await expect(palette.getByPlaceholder("Search components…")).toBeVisible();
     await expect(palette.getByTestId("palette-fold")).toBeVisible();
   });

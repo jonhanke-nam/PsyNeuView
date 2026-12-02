@@ -3,11 +3,18 @@
  * Manages favorites, recently-used, search, and UI collapse state.
  * Persists user preferences to localStorage.
  *
- * Whether the panel is the word list or the icon strip is not remembered: it
- * starts as Settings ▸ Appearance ▸ Components panel says (#113), and the
- * panel's ◀/▶ button changes it for this session only, so nobody is left
- * stuck on the strip. The old remembered value (psyneuview_palette_compact)
- * is no longer read.
+ * #553: the Components panel has two states, like the code editor and the
+ * bottom panel have two: open (the word list) and folded (the icon strip).
+ * It is never hidden outright, so its edge tab is always there to bring it
+ * back. Every control does the same thing through `setOpen` / `toggleOpen`:
+ * the edge tab, the graph toolbar's ◧ button, Layout ▸ Components panel and
+ * its key (⌘4), the layout presets and the walkthroughs. `isCompact` is
+ * always `!isOpen`; both names are kept for their callers.
+ *
+ * How it opens: as Settings ▸ Appearance ▸ Components panel says (#113),
+ * unless it was folded when last used, which is remembered
+ * (psyneuview_palette_open, the key that used to remember it hidden). The
+ * old remembered strip (psyneuview_palette_compact) is no longer read.
  */
 
 import { create } from "zustand";
@@ -87,8 +94,24 @@ function loadBool(key: string, fallback: boolean): boolean {
 // is the fallback for when nothing is stored, not an override.
 const DEFAULT_EXPANDED: string[] = [];
 
+/** #553: open is the word list, folded is the icon strip; never hidden. */
+function openState(open: boolean): { isOpen: boolean; isCompact: boolean } {
+  return { isOpen: open, isCompact: !open };
+}
+
+/** Remember the fold (#553), as the other panels remember theirs. */
+function storeOpen(open: boolean) {
+  try {
+    localStorage.setItem(LS_OPEN, String(open));
+  } catch {
+    // Storage blocked: the panel holds its state for this page.
+  }
+}
+
 interface PaletteState {
+  /** Open as the word list (true) or folded to the icon strip (false). */
   isOpen: boolean;
+  /** Always `!isOpen` (#553): the icon strip is the folded panel. */
   isCompact: boolean;
   searchQuery: string;
   expandedNodes: Set<string>; // set of node IDs that are expanded
@@ -146,8 +169,7 @@ interface PaletteState {
 }
 
 export const usePaletteStore = create<PaletteState>((set, get) => ({
-  isOpen: loadBool(LS_OPEN, true),
-  isCompact: loadComponentsStart() === "strip",
+  ...openState(loadComponentsStart() === "open" && loadBool(LS_OPEN, true)),
   searchQuery: "",
   expandedNodes: new Set(loadJson<string[]>(LS_EXPANDED, DEFAULT_EXPANDED)),
   favorites: loadJson<string[]>(LS_FAVORITES, []),
@@ -179,18 +201,14 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   draggingFunction: null,
   setDraggingFunction: (draggingFunction) => set({ draggingFunction }),
 
+  // #553: one state, open or folded to the strip, whichever control asks.
   setOpen: (open) => {
-    localStorage.setItem(LS_OPEN, String(open));
-    set({ isOpen: open });
+    storeOpen(open);
+    set(openState(open));
   },
-  toggleOpen: () => {
-    const next = !get().isOpen;
-    localStorage.setItem(LS_OPEN, String(next));
-    set({ isOpen: next });
-  },
-  // For this session only: the setting decides how the panel starts (#113).
-  setCompact: (compact) => set({ isCompact: compact }),
-  toggleCompact: () => set({ isCompact: !get().isCompact }),
+  toggleOpen: () => get().setOpen(!get().isOpen),
+  setCompact: (compact) => get().setOpen(!compact),
+  toggleCompact: () => get().setOpen(!get().isOpen),
   setSearchQuery: (query) => set({ searchQuery: query }),
   toggleNode: (nodeId) => {
     const s = new Set(get().expandedNodes);

@@ -42,10 +42,11 @@ freshProfileTest.describe("the default layout (#189)", { tag: "@ci" }, () => {
 
     // Nothing stored: this really is a first run, and the default is the graph
     // with no code editor and no bottom panel. The Components panel keeps its
-    // own start setting (#113), which is open.
+    // own start setting (#113), the icon strip (#345): folded, with its tab (#553).
     expect(await page.evaluate((k) => localStorage.getItem(k), LAYOUT_CODE_VISIBLE_KEY)).toBeNull();
     expect(await page.evaluate((k) => localStorage.getItem(k), LAYOUT_BOTTOM_VISIBLE_KEY)).toBeNull();
-    await expectPanels(page, { ...GRAPH_ONLY, palette: true });
+    await expectPanels(page, GRAPH_ONLY);
+    await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
 
     // The Layout menu agrees, and still offers each panel.
     await page.getByTestId("layout-menu-button").click();
@@ -76,7 +77,8 @@ freshProfileTest.describe("the default layout (#189)", { tag: "@ci" }, () => {
       [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY] as const,
     );
     await openApp(page);
-    await expectPanels(page, EVERYTHING);
+    // The Components panel as its start setting says, the strip (#345, #553).
+    await expectPanels(page, { ...EVERYTHING, palette: false });
   });
 });
 
@@ -101,7 +103,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
       "Show or hide the graph",
       "Show or hide the code editor",
       "Show or hide the Inspector panel",
-      "Show or hide the Components panel",
+      "Open or fold the Components panel",
     ]) {
       await expect(list.getByText(label)).toBeVisible();
     }

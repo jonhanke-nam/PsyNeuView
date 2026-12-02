@@ -28,7 +28,9 @@ const ANCHORS: Record<keyof Panels, string> = {
   code: "code-editor-pane",
   graph: "graph-canvas",
   bottom: "tab-inspector",
-  palette: "palette-sidebar",
+  // #553: the panel is never hidden, only folded to its strip; open is the
+  // full panel, whose edge tab is the fold (the strip's is palette-strip-expand).
+  palette: "palette-fold",
 };
 
 /** Whether the element with this test id is really on screen at its centre. */
