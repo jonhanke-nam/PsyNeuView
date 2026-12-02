@@ -33,8 +33,10 @@ The graph toolbar controls how the model is drawn:
 
 ## Which panels show
 
-The **Layout** menu shows or hides the graph, the code editor, the Inspector
-panel and the Components panel, and each has its own key. One of the graph, the
+The **Layout** menu shows or hides the graph, the code editor and the
+Inspector panel, and opens or folds the Components panel, and each has its own
+key. The Components panel is never hidden: folded, it is the icon strip, and
+the arrow tab on its right edge (or ◧ above the graph) opens it again. One of the graph, the
 code editor and the Inspector panel normally stays on screen; a notice says so
 if you try to hide the last one.
 

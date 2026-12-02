@@ -53,7 +53,7 @@ Canvas controls, #289), not a shortcut.
 | Show or hide the graph | `layout.toggleGraph` | ⌘1 | Ctrl+1 | View | Xcode: ⌘1–⌘9 show its navigators ([#191](https://github.com/jonhanke-nam/PsyNeuView/issues/191)). A browser keeps it |
 | Show or hide the code editor | `layout.toggleCode` | ⌘2 | Ctrl+2 | View | As above |
 | Show or hide the Inspector panel | `layout.toggleBottom` | ⌘3 | Ctrl+3 | View | As above |
-| Show or hide the Components panel | `layout.togglePalette` | ⌘4 | Ctrl+4 | View | As above |
+| Open or fold the Components panel | `layout.togglePalette` | ⌘4 | Ctrl+4 | View | As above. Does what the panel's edge tab does: opens it, or folds it to the icon strip; it never hides it ([#553](https://github.com/jonhanke-nam/PsyNeuView/issues/553)) |
 | Fit the graph to the window | `view.fitGraph` | ⌘9 | Ctrl+9 | View | Preview: View ▸ Zoom to Fit ([#289](https://github.com/jonhanke-nam/PsyNeuView/issues/289)). A browser keeps it |
 | Fit the graph to the window (second key) | `view.fitGraphShift` | ⇧1 | Shift+1 | View | Figma, Sketch: the key that reaches the page in a browser. Matches the physical 1 key; never while typing |
 | Show the graph at actual size (100%) | `view.actualSize` | ⌘0 | Ctrl+0 | View | Preview: View ▸ Actual Size. A browser keeps it; inside the Mac app it reaches the graph, since the window's own Actual Size is ⌥⌘0 (below) |

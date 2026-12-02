@@ -162,6 +162,10 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
 - **A collapsed pane keeps its handle on the edge**, with the arrow turned
   round, so it always comes back from where it went. No pane can vanish
   leaving nothing on screen.
+- **One control per panel (#553).** Whatever else opens or collapses a panel
+  (a toolbar button, a Layout menu row, a key, a preset) does exactly what
+  its tab does. The Components panel has two states, open and folded to the
+  icon strip, and is never hidden: the strip keeps its tab.
 - **Tab placement (#530):** centred along the edge, and **hanging off the
   panel** on the side it expands into, like a tab attached to the panel's
   outer edge: its attached side is square, its outer corners round. The line

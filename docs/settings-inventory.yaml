@@ -734,10 +734,14 @@ settings:
       Starts as the icon strip (default since #345, listed first) or Starts
       open, as the word list (#113). A stored choice is kept.
       Decides how the Components panel opens. The arrow tab on the panel's
-      right edge (‹ on the full panel, › on the strip, #418) collapses or opens it for the current session without changing this
-      setting; it is no longer remembered, and the old remembered value
-      (psyneuview_palette_compact) is not read, so nobody stays stuck on the
-      strip. Which sections are unfolded is still remembered by the panel.
+      right edge (‹ on the full panel, › on the strip, #418) folds or opens it
+      without changing this setting, and so do ◧ above the graph and Layout ▸
+      Components panel (⌘4), #553. The panel is never hidden: the strip is
+      its folded state, and its tab is always on its edge. A fold is
+      remembered (psyneuview_palette_open), so a panel folded to the strip
+      opens folded next time; otherwise it opens as this setting says. The
+      old remembered value (psyneuview_palette_compact) is not read. Which
+      sections are unfolded is still remembered by the panel.
 
   - id: components-strip-shortcuts
     label: Appearance ▸ Components panel ▸ Show favourite and recently used components in the icon strip
@@ -1071,7 +1075,9 @@ elsewhere:
       of graph, code and Inspector panel always stays; hiding the last is
       refused and the key says so, unless Settings ▸ Appearance ▸ Allow a
       blank screen is on (allow-blank-screen, #215). How the Components panel
-      starts is its own setting (components-start, #113). A walkthrough shows
+      starts is its own setting (components-start, #113); it is never hidden,
+      and its row here (and a preset) opens it or folds it to the icon strip,
+      as its edge tab does (#553). A walkthrough shows
       every panel while it runs and puts the stored layout back afterwards
       (psyneuview_layout_before_walkthrough holds it meanwhile); a blank
       layout comes back as the graph if the setting went off meanwhile.
