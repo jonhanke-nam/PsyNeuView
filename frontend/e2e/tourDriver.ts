@@ -296,8 +296,10 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     // Components palette onto the receiver, then click the sender.
     await fitGraph(page);
     const palette = page.getByTestId("palette-sidebar");
-    if (!(await palette.isVisible())) await page.getByTitle("Show object palette").click();
-    await expect(palette).toBeVisible();
+    // Folded to the icon strip (#553): open it from its edge tab.
+    const open = palette.getByTestId("palette-strip-expand");
+    if (await open.isVisible()) await open.click();
+    await expect(palette.getByTestId("palette-fold")).toBeVisible();
     await palette.getByPlaceholder("Search components…").fill("MappingProjection");
     const item = palette.locator('[data-testid="palette-item"][data-type="MappingProjection"]').first();
     await item.dragTo(canvasNode(page, receiver).first());

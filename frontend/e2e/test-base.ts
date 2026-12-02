@@ -233,22 +233,23 @@ export {
 };
 
 /**
- * Dismiss the Components palette, if it's showing.
+ * Fold the Components panel to its icon strip, if it's open.
  *
- * The palette defaults to open (`isOpen: loadBool(LS_OPEN, true)`) and is an
- * overlay on the canvas, so depending on how the loaded layout zooms the graph
- * it can land directly on top of a node a test wants to click. Playwright then
- * reports the node as "visible, enabled and stable" while the palette div
- * intercepts every pointer event, and the click burns its whole actionTimeout
- * (#160). Closing unmounts it entirely (`if (!isOpen) return null`).
+ * The suite opens the panel in full (260px), which takes room from the
+ * canvas, so depending on how the loaded layout zooms the graph a node a test
+ * wants to click can sit by the panel (#160). The panel is never hidden now
+ * (#553): folded, it is the 48px strip, with its tab on its edge, as a person
+ * would fold it.
  *
  * Call this in any spec that clicks canvas nodes and doesn't need the palette.
  */
 export async function closePalette(page: import("@playwright/test").Page) {
   const palette = page.getByTestId("palette-sidebar");
-  if (!(await palette.isVisible().catch(() => false))) return;
-  await page.getByTitle("Close palette").click();
-  await expect(palette).toBeHidden({ timeout: 5000 });
+  const fold = palette.getByTestId("palette-fold");
+  if (!(await fold.isVisible().catch(() => false))) return;
+  await fold.click();
+  await expect(palette.getByTestId("palette-strip-expand")).toBeVisible({ timeout: 5000 });
+  await expect.poll(async () => (await palette.boundingBox())?.width ?? 0, { timeout: 5000 }).toBe(48);
 }
 
 /**
