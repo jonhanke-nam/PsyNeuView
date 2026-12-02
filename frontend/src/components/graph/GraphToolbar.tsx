@@ -2,7 +2,8 @@
  * Compact toolbar above the graph canvas: the essentials only.
  * Extracted from the former NodePalette.tsx.
  *
- * On the bar: the Components panel toggle, Layout: Auto / Custom, Reset
+ * On the bar: the Components panel's open / fold button (the same as its
+ * edge tab, #553), Layout: Auto / Custom, Reset
  * Custom Layout and the layout engine. Every view option — what nodes and
  * lines show, the Layered direction, the flips, Expand / Collapse All, and
  * the parts that rebuild the graph (Controller, Learning, CIMs, Inactive),
@@ -148,7 +149,8 @@ export function GraphToolbar() {
         alignItems: "center",
       }}
     >
-      {/* Palette toggle button */}
+      {/* The Components panel's button (#553): does what the panel's edge tab
+          does, opens it or folds it to the icon strip. It never hides it. */}
       <button
         onClick={() => usePaletteStore.getState().toggleOpen()}
         style={{
@@ -162,8 +164,8 @@ export function GraphToolbar() {
           fontWeight: 600,
           lineHeight: 1,
         }}
-        title={paletteOpen ? "Hide object palette" : "Show object palette"}
-        // #418: it shows and hides a panel, so it says whether that panel is open.
+        title={paletteOpen ? "Fold the Components panel to the icon strip" : "Show the full Components panel"}
+        // #418: it opens and folds a panel, so it says whether that panel is open.
         aria-expanded={paletteOpen}
         data-testid="palette-toggle"
       >

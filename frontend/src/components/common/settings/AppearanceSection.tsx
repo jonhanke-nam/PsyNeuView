@@ -338,7 +338,8 @@ function ComponentsStartRow() {
         The Components panel on the left of the graph view. Open, it shows the
         search box and the list of sections; as the icon strip, it is a narrow
         column of icons. Either way, the arrow tab on the panel's right edge
-        (‹ when open, › in the strip) switches it until you next open PsyNeuView.
+        (‹ when open, › in the strip) switches it, as do ◧ above the graph and
+        Layout ▸ Components panel. Folded to the strip, it opens that way next time.
       </SettingLabel>
       <select
         id="setting-components-start"
