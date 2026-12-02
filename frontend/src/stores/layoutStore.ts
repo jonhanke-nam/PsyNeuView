@@ -9,8 +9,10 @@
  *
  * Invariant: at least one of these three is always visible, so the user can
  * never reach a fully-empty workspace. The Components panel (the palette) is a
- * fourth panel, but its visibility lives in paletteStore (single source of
- * truth); presets here drive it through that store.
+ * fourth panel, but its state lives in paletteStore (single source of
+ * truth); presets here drive it through that store. It is never hidden
+ * (#553): `palette: false` folds it to the icon strip, whose edge tab opens
+ * it again.
  *
  * Except by choice (#215): Settings ▸ Appearance ▸ Allow a blank screen, off
  * by default, lets all three be hidden. While it is on, hiding the last panel

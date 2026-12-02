@@ -52,16 +52,50 @@ describe("Components panel opening state (#113)", () => {
     expect(usePaletteStore.getState().isCompact).toBe(true);
   });
 
-  it("the ◀/› button switches the panel for the session without remembering it", async () => {
+  it("the ◀/› tab switches the panel without changing the setting", async () => {
     const { COMPONENTS_START_KEY, usePaletteStore } = await load();
     usePaletteStore.getState().toggleCompact();
     expect(usePaletteStore.getState().isCompact).toBe(false);
     usePaletteStore.getState().setCompact(false);
     expect(localStorage.getItem(COMPONENTS_START_KEY)).toBeNull();
     expect(localStorage.getItem("psyneuview_palette_compact")).toBeNull();
-    // A fresh start comes back as the strip.
+    // Opened while the setting says the strip: a fresh start comes back as the strip.
     const again = await load();
     expect(again.usePaletteStore.getState().isCompact).toBe(true);
+  });
+
+  it("is open or folded, never hidden, and every control is the same one (#553)", async () => {
+    const { usePaletteStore } = await load();
+    const s = () => usePaletteStore.getState();
+    for (const act of [() => s().toggleOpen(), () => s().toggleCompact(), () => s().setOpen(!s().isOpen), () => s().setCompact(s().isOpen)]) {
+      const was = s().isOpen;
+      act();
+      expect(s().isOpen).toBe(!was);
+      // The strip is the folded panel: one state, two names.
+      expect(s().isCompact).toBe(!s().isOpen);
+    }
+  });
+
+  it("remembers a fold, as the other panels remember theirs (#553)", async () => {
+    localStorage.setItem("psyneuview.components.start", "open");
+    const { usePaletteStore } = await load();
+    expect(usePaletteStore.getState().isOpen).toBe(true);
+    usePaletteStore.getState().toggleOpen();
+    expect(localStorage.getItem("psyneuview_palette_open")).toBe("false");
+    // Folded last time: it opens folded, whatever the setting says.
+    const again = await load();
+    expect(again.usePaletteStore.getState().isOpen).toBe(false);
+    expect(again.usePaletteStore.getState().isCompact).toBe(true);
+    again.usePaletteStore.getState().toggleOpen();
+    const third = await load();
+    expect(third.usePaletteStore.getState().isOpen).toBe(true);
+  });
+
+  it("an old remembered hide opens the panel as the strip, never hidden (#553)", async () => {
+    localStorage.setItem("psyneuview.components.start", "open");
+    localStorage.setItem("psyneuview_palette_open", "false");
+    const { usePaletteStore } = await load();
+    expect(usePaletteStore.getState().isCompact).toBe(true);
   });
 
   it("setStart remembers the choice", async () => {
