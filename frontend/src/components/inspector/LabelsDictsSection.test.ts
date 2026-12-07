@@ -36,7 +36,7 @@ describe("LabelsDictsSection (#459)", () => {
     expect(text(html)).toContain("Input labels (3)");
     expect(html).toContain('data-testid="labels-input-port-0"');
     expect(html).toContain('data-testid="labels-input-port-1"');
-    expect(text(html)).toContain("RED_taskport 0");
+    expect(text(html)).toContain("RED_taskfirst port");
     expect(text(html)).toContain("name_colour = [1, 0]");
     expect(text(html)).toContain("on = [1]");
     // The ▸/▾ fold, open by default.
@@ -44,7 +44,7 @@ describe("LabelsDictsSection (#459)", () => {
     expect(html).toMatch(/<details[^>]*open/);
   });
 
-  it("marks the port-0 shorthand, and a key that names no port", () => {
+  it("names the port the node's own labels go to in plain words, and a key that names no port", () => {
     const html = render({
       input: [
         { portIndex: 0, portName: "InputPort-0", fromShorthand: true,
@@ -57,7 +57,10 @@ describe("LabelsDictsSection (#459)", () => {
           labels: [{ label: "odd", value: null, valueText: "[<object>]" }] },
       ],
     });
-    expect(text(html)).toContain("port 0 (shorthand)");
+    // #544: "first port", not "port 0 (shorthand)"; the detail is in the tooltip.
+    expect(text(html)).toContain("first port");
+    expect(text(html)).not.toContain("shorthand");
+    expect(html).toContain("given to the node itself");
     expect(text(html)).toContain("red = [[1, 0, 0]]");
     expect(html).toContain('data-testid="labels-input-port-key-NOPE"');
     expect(text(html)).toContain("no such port");
