@@ -41,7 +41,7 @@ import { setPanelVisibleOrExplain } from "./shortcuts/lastPanel";
 import { useAppShortcuts } from "./shortcuts/useAppShortcuts";
 import { useModelStore } from "./stores/modelStore";
 import { useNotificationStore } from "./stores/notificationStore";
-import { DEFAULT_INNER_SIZES, DEFAULT_OUTER_SIZES, useLayoutStore } from "./stores/layoutStore";
+import { DEFAULT_INNER_SIZES, DEFAULT_OUTER_SIZES, useLayoutStore, type BottomDock } from "./stores/layoutStore";
 import { importModelFiles } from "./utils/importModelFiles";
 import { installDiagnostics, noteUiFact } from "./utils/diagnostics";
 // #111: loading the store puts the remembered text size on <html> at startup.
@@ -62,6 +62,13 @@ export default function App() {
   // #533: the trace bar's height while it is docked in the bottom panel; the
   // panel grows by it, so its own content keeps the room it had.
   const [traceBarHeight, setTraceBarHeight] = useState(0);
+  // #533: the bottom panel can dock on the right instead (Settings ▸
+  // Appearance ▸ Panels, or the dock button on its tab bar).
+  const bottomDock = useLayoutStore((s) => s.bottomDock);
+  const rightSizes = useLayoutStore((s) => s.rightSizes);
+  const setRightSizes = useLayoutStore((s) => s.setRightSizes);
+  const setBottomDock = useLayoutStore((s) => s.setBottomDock);
+  const dockedRight = bottomDock === "right";
   const { pendingChange, acceptPendingChange, dismissPendingChange } = useFileWatcher();
   useShowGraphLayout();
   useLayeredLayoutFit();
@@ -209,23 +216,30 @@ export default function App() {
             }
             second={
               <SplitPane
-                direction="column"
+                // #533: docked on the right, the panel sits beside the graph,
+                // which keeps the full height; its edge tab moves to the
+                // panel's left edge. Each dock keeps its own split. (No key:
+                // switching must not remount the graph or the panel's tabs.)
+                direction={dockedRight ? "row" : "column"}
                 testId="split-inner"
-                sizes={innerSizes ?? DEFAULT_INNER_SIZES}
-                onSizesChange={setInnerSizes}
+                sizes={dockedRight ? rightSizes : innerSizes ?? DEFAULT_INNER_SIZES}
+                onSizesChange={dockedRight ? setRightSizes : setInnerSizes}
                 firstVisible={graphVisible}
                 secondVisible={bottomVisible}
                 firstMin={200}
-                secondMin={100}
+                secondMin={dockedRight ? 300 : 100}
                 collapsible="second"
                 paneId="pnv-pane-bottom"
                 paneName="the Inspector panel"
                 onToggle={() => setPanelVisibleOrExplain("bottom", !bottomVisible)}
                 handleTestId="bottom-panel-handle"
-                // Its tab hangs off the panel's top edge, centred left to right;
-                // collapsed, a 16px gutter at the foot holds it (#418, #530).
+                // Its tab hangs off the panel's top edge, centred left to right
+                // (its left edge, centred top to bottom, when docked on the
+                // right); collapsed, a 16px gutter at the foot (or the right
+                // side) holds it (#418, #530, #533).
                 collapsedGutter={16}
-                secondExtra={bottomVisible ? traceBarHeight : 0}
+                // Only at the bottom: on the right the panel has the full height.
+                secondExtra={bottomVisible && !dockedRight ? traceBarHeight : 0}
                 tabTestId="bottom-panel-collapse"
                 first={
                   /* #533: with the bottom panel collapsed, the trace bar is a
@@ -254,6 +268,8 @@ export default function App() {
                             data-pnv-where="Bottom tabs"
                             style={{
                               display: "flex",
+                              // Docked on the right the panel is narrower: the tabs wrap.
+                              flexWrap: "wrap",
                               alignItems: "center",
                               borderBottom: "1px solid var(--pnv-border-faint)",
                               background: "var(--pnv-surface-muted)",
@@ -314,6 +330,7 @@ export default function App() {
                                 onClick={() => setBottomTab("assistant")}
                               />
                             )}
+                            <PanelDockButton dock={bottomDock} onDock={setBottomDock} />
                           </div>
                           {/* Tab content — both panels stay mounted to preserve state */}
                           <div style={{ flex: 1, overflow: "auto", position: "relative" }}>
@@ -376,6 +393,47 @@ export default function App() {
         <OrientationOffer />
       </div>
     </ReactFlowProvider>
+  );
+}
+
+/**
+ * The panel's dock button (#533): moves the panel to the other dock, Bottom
+ * or Right. A shortcut to Settings ▸ Appearance ▸ Panels ▸ Inspector panel
+ * position, the same setting. Its picture is the window with the panel where
+ * the press will put it.
+ */
+function PanelDockButton({ dock, onDock }: { dock: BottomDock; onDock: (d: BottomDock) => void }) {
+  const to: BottomDock = dock === "right" ? "bottom" : "right";
+  const label = to === "right" ? "Dock this panel on the right" : "Dock this panel at the bottom";
+  return (
+    <button
+      data-testid="bottom-panel-dock"
+      data-dock={dock}
+      onClick={() => onDock(to)}
+      title={`${label} (Settings ▸ Appearance ▸ Panels)`}
+      aria-label={label}
+      style={{
+        marginLeft: "auto",
+        marginRight: 6,
+        padding: "3px 6px",
+        display: "inline-flex",
+        alignItems: "center",
+        background: "none",
+        border: "1px solid transparent",
+        borderRadius: 4,
+        color: "var(--pnv-text-muted)",
+        cursor: "pointer",
+      }}
+    >
+      <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="15" height="11" rx="1.5" fill="none" stroke="currentColor" />
+        {to === "right" ? (
+          <rect x="10" y="1" width="5" height="10" fill="currentColor" opacity="0.55" />
+        ) : (
+          <rect x="1" y="7" width="14" height="4" fill="currentColor" opacity="0.55" />
+        )}
+      </svg>
+    </button>
   );
 }
 
