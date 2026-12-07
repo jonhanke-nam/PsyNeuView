@@ -1,0 +1,76 @@
+/**
+ * The canvas re-fits when its space changes (#533), as the show_graph tab
+ * does (#528).
+ *
+ * A panel opened, closed or resized, the window resized, a strip coming or
+ * going above or below the canvas (the trace bar with the bottom panel
+ * folded, the failed-open strip, the walkthrough bar): each changes the
+ * canvas's size. Without this the graph kept its old zoom and position and
+ * was squeezed into a corner or cut off by the panel.
+ *
+ * - The view is the app's (nobody has panned or zoomed since the last fit):
+ *   it is fitted again, clear of the overlays.
+ * - The view is the user's: their zoom and position are kept. Only when
+ *   something they could see is now covered (off the canvas, or under an
+ *   overlay) is it nudged back into view, at the same zoom, by the shortest
+ *   pan (utils/canvasFreeSpace.ts, nudgeIntoView).
+ *
+ * It acts once the size has stopped changing for a moment, so a drag of a
+ * divider re-fits when the drag pauses or ends, not on every pixel.
+ */
+
+import { useEffect } from "react";
+import { useReactFlow, useStoreApi, type Viewport } from "@xyflow/react";
+import { FIT_MARGIN_PX, overlayBoxes } from "@/hooks/useFitGraph";
+import { nudgeIntoView, visibleNodes } from "@/utils/canvasFreeSpace";
+import { isViewUsers } from "@/utils/viewFit";
+
+/** How long the size must hold still before the view follows it. */
+export const SPACE_SETTLE_MS = 80;
+
+export function useRefitOnSpaceChange(fitGraph: () => void): void {
+  const store = useStoreApi();
+  const { setViewport, getNodes, getNodesBounds } = useReactFlow();
+
+  useEffect(() => {
+    const now = store.getState();
+    // The space and the view as they were before the change began.
+    let settled = { w: now.width, h: now.height, transform: now.transform };
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const follow = () => {
+      timer = null;
+      const s = store.getState();
+      const before = settled;
+      settled = { w: s.width, h: s.height, transform: s.transform };
+      if (s.width === 0 || s.height === 0) return;
+      if (!isViewUsers()) {
+        fitGraph();
+        return;
+      }
+      const rects = getNodes()
+        .filter((n) => !n.hidden)
+        .map((n) => getNodesBounds([n]));
+      const was: Viewport = { x: before.transform[0], y: before.transform[1], zoom: before.transform[2] };
+      const seen = before.w > 0 && before.h > 0 ? visibleNodes(rects, was, before.w, before.h) : [];
+      const cur: Viewport = { x: s.transform[0], y: s.transform[1], zoom: s.transform[2] };
+      const origin = s.domNode?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const next = nudgeIntoView(cur, seen, s.width, s.height, overlayBoxes(s.domNode, origin), FIT_MARGIN_PX);
+      if (next !== cur) void setViewport(next);
+    };
+
+    const unsubscribe = store.subscribe((s) => {
+      if (s.width === settled.w && s.height === settled.h) {
+        // Same space: keep up with the user's pans and zooms.
+        if (!timer) settled.transform = s.transform;
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(follow, SPACE_SETTLE_MS);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [store, fitGraph, setViewport, getNodes, getNodesBounds]);
+}
