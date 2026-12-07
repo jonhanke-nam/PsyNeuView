@@ -491,6 +491,17 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     expect(stub.accepted).toEqual([]);
   });
 
+  test("the stricter sandbox option says it is slower without exact timings (#559)", async ({ page }) => {
+    await stubAssistant(page, { enabled: true });
+    await page.goto("/");
+    await openSettings(page);
+    await page.getByTestId("settings-section-assistant").click();
+    const option = page.locator("label").filter({ has: page.getByTestId("setting-assistant-sandbox-all-runs") });
+    await expect(option).toContainText("takes noticeably longer");
+    // Seconds figures drift with the machine and the release; the docs carry the measurements.
+    expect(await option.innerText()).not.toMatch(/\d\s*(s|ms|seconds?)\b/);
+  });
+
   test("Stop ends the turn, from the button and from the shortcut", async ({ page }) => {
     const stub = await stubAssistant(page, { enabled: true });
     await page.goto("/");

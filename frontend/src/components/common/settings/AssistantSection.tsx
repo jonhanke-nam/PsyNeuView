@@ -184,8 +184,8 @@ export function AssistantSection() {
         >
           Off (the default), only a run that may reach a file the assistant wrote is sandboxed, in a fresh process,
           until you review that file; every other run keeps its usual speed. On, every run is sandboxed: opening any
-          model runs its code. Each sandboxed run builds its model afresh, so it is slower (Stroop about 0.6 s instead
-          of 0.15 s).
+          model runs its code. A sandboxed run can't reuse a model already built, so opening or running a model you
+          haven't changed since takes noticeably longer; a model you've just changed takes about as long either way.
         </Check>
         <Check
           input={<input data-testid="setting-assistant-sandbox-require" type="checkbox" checked={settings.sandbox.require} disabled={saving} onChange={(e) => change({ sandbox: { ...settings.sandbox, require: e.target.checked } })} style={{ marginTop: 3 }} />}
