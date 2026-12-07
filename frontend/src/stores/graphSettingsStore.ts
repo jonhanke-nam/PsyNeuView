@@ -191,8 +191,11 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   arrowheadPosition: RENDERING_DEFAULTS.arrowheadPosition,
   nodeBorderWidth: RENDERING_DEFAULTS.nodeBorderWidth,
   nodeBorderWidthEmphasis: RENDERING_DEFAULTS.nodeBorderWidthEmphasis,
+  // #527: one Learning and one Controller choice for the canvas and the
+  // show_graph tab. Learning starts shown, as the canvas always drew a
+  // learning pathway's nodes; so show_graph's Learning box starts ticked.
   showController: true,
-  showLearning: false,
+  showLearning: true,
   showInactive: false,
   showCIMs: false,
   showFullTypes: false,

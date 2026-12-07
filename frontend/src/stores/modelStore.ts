@@ -41,6 +41,7 @@ import { record } from "@/utils/activityLog";
 import { useNotificationStore } from "./notificationStore";
 import { blameGraphEdit, GRAPH_EDIT_BROKE_KEY, type GraphEdit, type GraphEditKind } from "@/utils/graphEditBlame";
 import { paletteColor } from "@/utils/paletteColor";
+import { addHidden, hiddenPartsOf, isHidden, NOTHING_HIDDEN, type HiddenCounts } from "@/utils/viewParts";
 import { LEARNED_PROJECTION_NODE, learnedProjectionsFor, placeLearnedProjections, splitLearnedProjections, type ShowGraphLearning } from "@/utils/learnedProjections";
 import { LINE_DASH, lookFromShowGraph, projectionLookFor, showGraphEdgesByPair, type ShowGraphEdge } from "@/utils/projectionLook";
 
@@ -521,6 +522,12 @@ interface ModelState {
    */
   graphIsStale: boolean;
   /**
+   * How many learning and controller nodes the graph leaves out because the
+   * shared Learning / Controller choice is off (#527), for the one-line
+   * notice above the canvas: nothing is hidden without saying so.
+   */
+  hiddenViewParts: HiddenCounts;
+  /**
    * The source that produced the graph currently on screen (#1154).
    *
    * Only PsyNeuView can answer "what code is this diagram of" — an IDE's local
@@ -819,6 +826,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   modelError: null,
   modelErrorLine: null,
   graphIsStale: false,
+  hiddenViewParts: NOTHING_HIDDEN,
   lastGoodSource: null,
   lastGoodAt: null,
   shownSkippedErrors: [],
@@ -1385,6 +1393,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
       return { x: autoX, y: autoY };
     };
 
+    // #527: one Learning and one Controller choice, shared with the
+    // show_graph tab; what they leave out is counted for the notice.
+    const viewChoices = {
+      showLearning: useGraphSettings.getState().showLearning,
+      showController: useGraphSettings.getState().showController,
+    };
+    let hiddenCounts: HiddenCounts = NOTHING_HIDDEN;
+    const hasNode = (id: string) => nodes.some((n) => n.id === id);
+
     // Recursively process a composition's nodes and edges.
     // Top-level: left-to-right flow. Inside groups: top-to-bottom flow.
     const processComposition = (
@@ -1393,8 +1410,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
       offsetX: number,
       offsetY: number
     ) => {
-      const compNodes = comp.nodes || [];
-      const compProjs = comp.projections || [];
+      // #527: the learning and controller parts the shared Learning /
+      // Controller choice leaves out, as show_graph leaves them out, with
+      // every projection to or from them.
+      const hidden = hiddenPartsOf(comp, viewChoices);
+      hiddenCounts = addHidden(hiddenCounts, hidden);
+      const compNodes = (comp.nodes || []).filter((n: any) => !isHidden(hidden, n.name));
+      const compProjs = (comp.projections || []).filter(
+        (p: any) => !isHidden(hidden, p.sender?.mechanism ?? "") && !isHidden(hidden, p.receiver?.mechanism ?? ""),
+      );
       const isNested = !!parentId;
 
       // Topological sort
@@ -1565,7 +1589,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
       if (!comp.controller || !showController) continue;
       const ctrl = comp.controller;
       const ctrlMech = ctrl.mechanism;
-      if (!ctrlMech) continue;
+      if (!ctrlMech || hasNode(ctrlMech.name)) continue;
 
       // Find rightmost node position for controller placement
       const maxX = nodes.reduce((mx, n) => Math.max(mx, n.position.x), 0);
@@ -1590,8 +1614,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
         },
       });
 
-      // Objective mechanism node
-      if (ctrl.objectiveMechanism) {
+      // Objective mechanism node. Usually a node of the composition already
+      // (role CONTROLLER_OBJECTIVE), drawn there; never twice (#527).
+      if (ctrl.objectiveMechanism && !hasNode(ctrl.objectiveMechanism.name)) {
         const objMech = ctrl.objectiveMechanism;
         nodes.push({
           id: objMech.name,
@@ -1641,6 +1666,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
         for (const proj of ctrl.monitorProjections || []) {
           const sourceId = proj.sender?.mechanism;
           if (!sourceId || !nodes.find((n) => n.id === sourceId)) continue;
+          // #527: often the composition's own projection, drawn already; once.
+          const own = edges.findIndex((e) => e.id === proj.name);
+          if (own >= 0) edges.splice(own, 1);
           edges.push({
             id: proj.name,
             source: sourceId,
@@ -1693,6 +1721,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
       // Learning mechanism nodes
       let ly = minY;
       for (const mech of learning.mechanisms || []) {
+        // #527: a learning pathway's mechanisms are nodes of the composition,
+        // drawn there already; never twice.
+        if (hasNode(mech.name)) continue;
         nodes.push({
           id: mech.name,
           type: "mechanismNode",
@@ -2277,6 +2308,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
       modelErrorLine: modelData.errorLine || null,
       // Built, so the canvas is the file again (#1030).
       graphIsStale: false,
+      hiddenViewParts: hiddenCounts,
       // ...and, when it built cleanly, this is the source it was built from
       // (#1154). Guarded: this path is also reached by a model that failed
       // with no previous graph to hold, and recording that as "the last
