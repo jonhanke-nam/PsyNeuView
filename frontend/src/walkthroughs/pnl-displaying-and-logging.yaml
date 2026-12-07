@@ -72,7 +72,7 @@ steps:
     anchor:
       testid: trace-next-step
     instruct: >-
-      The trace bar on the canvas steps through the run one execution at a
+      The trace bar, at the top of the bottom panel, steps through the run one execution at a
       time, the Primer's time_step, and counts the steps and the trials as
       it goes. Press ▶ to take a step.
     say: >-
