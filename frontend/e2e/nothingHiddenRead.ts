@@ -13,7 +13,7 @@ export async function readGeometry(page: Page): Promise<Geometry> {
     const anyPath = canvas.querySelector("path.react-flow__edge-path") as SVGPathElement | null;
     const inv = anyPath?.getScreenCTM()?.inverse();
     const toFlow = (x: number, y: number) => (inv ? new DOMPoint(x, y).matrixTransform(inv) : new DOMPoint(x, y));
-    const nodes: { id: string; x0: number; y0: number; x1: number; y1: number; frame: boolean }[] = [];
+    const nodes: { id: string; x0: number; y0: number; x1: number; y1: number; frame: boolean; shape?: string }[] = [];
     canvas.querySelectorAll(".react-flow__node").forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || getComputedStyle(el).visibility === "hidden") return;
@@ -22,6 +22,8 @@ export async function readGeometry(page: Page): Promise<Geometry> {
         id: el.getAttribute("data-id") ?? "",
         x0: a.x, y0: a.y, x1: b.x, y1: b.y,
         frame: el.classList.contains("react-flow__node-compositionNode"),
+        // #572: a learned projection's diamond is measured by its own outline.
+        ...(el.classList.contains("react-flow__node-learnedProjectionNode") ? { shape: "diamond" } : {}),
       });
     });
     const ids = new Set(nodes.map((n) => n.id));
