@@ -63,7 +63,10 @@ the "shorthand". A node with several ports can give labels per port,
   matches an output label has the label beside it: `response [1, 0]  red`.
   The CSV export has a `label` column.
 - **Run State** shows each node's values by element name when the model has
-  them, not by label (see the [design note](design/naming-layers.md)).
+  them (see the [design note](design/naming-layers.md)), and, as the trial
+  cards do, a value that matches an output label has the label beside it
+  (`response [[1,0]]  red`). An input node shows the label its trial was
+  given in the Run tab (`task_input [[1,0]]  color naming`).
 - **show_graph** is PsyNeuLink's own drawing; it does not draw labels.
 
 ## How to add or change a label

@@ -14,6 +14,8 @@
  * labels, and on runs from before #459, so every reader here copes with that.
  */
 
+import type { PortLabel, TrialInput } from "@/utils/pnlLabels";
+
 export interface LabelledTrial {
   trial: number;
   output: unknown;
@@ -109,4 +111,46 @@ export function resultsCsv(results: LabelledResults): string {
     lines.push([row.trial, row.output, row.label, ...row.values].map(csvCell).join(","));
   }
   return `${lines.join("\n")}\n`;
+}
+
+function numbers(value: unknown): number[] | null {
+  const flat = flatNumbers(value);
+  return flat.every((n) => typeof n === "number" && Number.isFinite(n)) ? (flat as number[]) : null;
+}
+
+/** PsyNeuLink's test for a value matching a label: numpy's `allclose`, same length. */
+function allClose(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 1e-8 + 1e-5 * Math.abs(b[i]));
+}
+
+/**
+ * The output labels a port's value matches, as the backend matches them
+ * (#540): every label whose value equals this one to within rounding. Run
+ * State uses it for the value at a step, which inside a trial need not be
+ * the value the trial ends with.
+ */
+export function matchingLabels(value: unknown, labels: PortLabel[]): string[] {
+  const nums = numbers(value);
+  if (!nums || nums.length === 0) return [];
+  return labels.filter((l) => l.value !== null && allClose(nums, numbers(l.value) ?? [])).map((l) => l.label);
+}
+
+/**
+ * The label typed for each of a node's input ports on one trial (#540), from
+ * the inputs the run was sent: `["red"]` for a one-port node given `red`,
+ * `[null, "go"]` when only the second of two ports was given a label. Null
+ * when the trial was given no label at all.
+ */
+export function typedInputLabels(
+  sent: TrialInput[] | undefined,
+  trialPos: number,
+  nPorts: number,
+): (string | null)[] | null {
+  const value = sent?.[trialPos];
+  if (value === undefined) return null;
+  const perPort: (string | null)[] =
+    nPorts > 1 && Array.isArray(value)
+      ? value.map((v) => (typeof v === "string" ? v : null))
+      : [typeof value === "string" ? value : null];
+  return perPort.some((l) => l !== null) ? perPort : null;
 }

@@ -521,6 +521,8 @@ export function RunPanel() {
         data.sourceHash = sourceHash;
         data.compositionName = compositionName;
         data.chosenComposition = useModelStore.getState().activeComposition;
+        // #540: what each trial was given, labels as typed, for Run State.
+        data.trialInputs = inputs;
         outcome = "ok";
         setResults(data);
         setModelWarnings(data.model_warnings ?? null);
