@@ -4,7 +4,7 @@
 
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { Z_MENU, DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { ModelTitle } from "./ModelTitle";
 import { BADGE_ROWS, BadgeCompactContext, TITLE_BLOCK_HEIGHT, chip, useBadgesCompact } from "./badgeChip";
 import { FORMAT_BADGE, FORMAT_EXPLANATION, FORMAT_NAME, modelFormat } from "@/utils/modelFormat";
@@ -163,6 +163,8 @@ interface DemoModel {
   name: string;
   title: string;
   pristine_path: string;
+  /** #543: "examples" for the models in the install's models/custom. */
+  group?: string;
 }
 
 interface UserModel {
@@ -2134,16 +2136,35 @@ export function Toolbar() {
                 {demos.length === 0 && (
                   <div style={{ padding: "8px 12px", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-faint)" }}>No demos found</div>
                 )}
-                {demos.map((demo) => (
-                  <button
-                    key={demo.name}
-                    data-catalog-label={demo.title}
-                    onClick={() => loadDemo(demo)}
-                    style={itemStyle}
-                  >
-                    {demo.title}
-                  </button>
-                ))}
+                {/* #543: the examples in models/custom, which ship with the
+                    app, come after the demos under their own heading, listed
+                    here wherever the models folder is. */}
+                {demos.map((demo, i) => {
+                  const example = demo.group === "examples";
+                  const firstExample = example && demos[i - 1]?.group !== "examples";
+                  return (
+                    <Fragment key={demo.name}>
+                      {firstExample && (
+                        <div
+                          data-testid="open-menu-examples-heading"
+                          title="Example models that ship with PsyNeuView (its models/custom folder). They open as your own copy."
+                          style={{ padding: "6px 12px 2px", fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)" }}
+                        >
+                          Examples
+                        </div>
+                      )}
+                      <button
+                        data-catalog-label={demo.title}
+                        data-testid={example ? `open-menu-example-${demo.name}` : undefined}
+                        onClick={() => loadDemo(demo)}
+                        style={itemStyle}
+                        title={example ? `${demo.title}: an example that ships with PsyNeuView (models/custom). Opens as your own copy.` : undefined}
+                      >
+                        {demo.title}
+                      </button>
+                    </Fragment>
+                  );
+                })}
               </>
             )}
                 </div>

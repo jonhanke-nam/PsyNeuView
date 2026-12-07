@@ -3081,6 +3081,27 @@ def convert_model(request: ConvertRequest):
 
 DEMOS_DIR = Path(__file__).resolve().parent.parent.parent / "demos"
 
+#: The examples in the install's ``models/custom/`` (#543), such as
+#: ``stroop_with_labels.py``. A checkout has them beside ``backend/``, and the
+#: Mac app copies ``models/`` into its bundle beside ``backend/`` too, so they
+#: are found wherever the user's models folder is. They are listed with the
+#: demos and open the same way: as a working copy, never the bundled file.
+CUSTOM_EXAMPLES_DIR = Path(__file__).resolve().parent.parent.parent.parent / "models" / "custom"
+
+#: A demo's or example's name: a file stem, never a path.
+_DEMO_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]*$")
+
+
+def _demo_pristine(name: str) -> Path | None:
+    """The bundled file for a demo or a ``models/custom`` example, or None."""
+    if not _DEMO_NAME.match(name or ""):
+        return None
+    for folder in (DEMOS_DIR, CUSTOM_EXAMPLES_DIR):
+        path = folder / f"{name}.py"
+        if path.is_file():
+            return path
+    return None
+
 
 def _demo_working_dir() -> Path:
     """Where the working copy of an included model goes: a Demo (reset on
@@ -3133,6 +3154,19 @@ async def list_demos():
             "title": _format_title(f.stem),
             "pristine_path": str(f),
         })
+    # #543: the examples in models/custom, after the demos, marked so the
+    # Open menu can list them under their own heading.
+    names = {d["name"] for d in demos}
+    if CUSTOM_EXAMPLES_DIR.is_dir():
+        for f in sorted(CUSTOM_EXAMPLES_DIR.glob("*.py")):
+            if f.stem.startswith("_") or f.stem in names or not _DEMO_NAME.match(f.stem):
+                continue
+            demos.append({
+                "name": f.stem,
+                "title": _format_title(f.stem),
+                "pristine_path": str(f),
+                "group": "examples",
+            })
     return {"demos": demos}
 
 
@@ -3144,9 +3178,9 @@ class ResetDemoRequest(ModelViewRequest):
 
 @router.post("/demos/reset", response_model=LoadModelResponse)
 def reset_demo(request: ResetDemoRequest):
-    """Reset a demo model to its pristine state."""
-    pristine = DEMOS_DIR / f"{request.demo_name}.py"
-    if not pristine.exists():
+    """Reset a demo model, or a models/custom example (#543), to its pristine state."""
+    pristine = _demo_pristine(request.demo_name)
+    if pristine is None:
         raise HTTPException(status_code=404, detail=f"Demo not found: {request.demo_name}")
 
     # Working copy lives in the configured working dir (default: backend/),
@@ -3154,6 +3188,11 @@ def reset_demo(request: ResetDemoRequest):
     folder = _tutorial_working_dir(request.tutorial) if request.tutorial else working_copies.demo_copies_dir()
     working = folder / f"{request.demo_name}.py"
     write_model_source(working, pristine.read_text())
+    # #543: an example's element names come with it (stroop_with_labels.elements.yaml).
+    if pristine.parent == CUSTOM_EXAMPLES_DIR:
+        elements = pristine.with_name(f"{request.demo_name}.elements.yaml")
+        if elements.is_file():
+            shutil.copyfile(elements, working.with_name(elements.name))
 
     # Stamp the sidecar with demo_origin so the "Reset to Demo" affordance
     # survives close-and-reopen of the working file (issue #40). This also
@@ -3187,8 +3226,8 @@ async def demo_pristine_source(name: str):
     the dialog needs the pristine source to drive the modified-vs-original
     check that gates the "Reset to Demo" button.
     """
-    pristine = DEMOS_DIR / f"{name}.py"
-    if not pristine.exists():
+    pristine = _demo_pristine(name)
+    if pristine is None:
         raise HTTPException(status_code=404, detail=f"Demo not found: {name}")
     return DemoPristineResponse(source=pristine.read_text())
 
@@ -3613,6 +3652,16 @@ def model_identity(file_path: str | Path) -> ModelIdentity:
         return ModelIdentity(
             source="demo", title=_format_title(stem), file=name, path=str(path),
             original=str(DEMOS_DIR / name), workingCopy=working,
+        )
+    # #543: a models/custom example, opened from the Open menu as a working copy.
+    if (
+        not in_examples
+        and _within(path, working_copies.demo_copies_dir(create=False))
+        and (CUSTOM_EXAMPLES_DIR / name).exists()
+    ):
+        return ModelIdentity(
+            source="demo", title=_format_title(stem), file=name, path=str(path),
+            original=str(CUSTOM_EXAMPLES_DIR / name), workingCopy=working,
         )
     lib = _library_models_dir()
     if _within(path, lib):

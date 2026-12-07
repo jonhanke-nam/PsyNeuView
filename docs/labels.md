@@ -5,10 +5,10 @@ for `[1, 0]`, `'color naming'` for `[1, 0]` on the task input. These are
 PsyNeuLink's own **labels**. PsyNeuView shows them, lets you edit them, and
 lets you run a model by typing them.
 
-To see them at work, open the example
-`models/custom/stroop_with_labels.py` in a checkout of PsyNeuView, with
-**Open ▾ → Open from path…**. (It is listed under **custom** in the Open menu
-only when your models folder is the checkout's own `models/`.) It is a small Stroop model whose inputs and response all have
+To see them at work, open the example **Stroop With Labels** from
+**Open ▾ → Demos → Examples** (the file is
+`models/custom/stroop_with_labels.py`, which ships with the app). It opens
+as your own copy, like a demo. It is a small Stroop model whose inputs and response all have
 labels. It also names its ports and has element names, the two other kinds of
 names a model can have; [Naming layers](design/naming-layers.md) compares the
 three.

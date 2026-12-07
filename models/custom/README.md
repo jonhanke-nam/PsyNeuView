@@ -4,10 +4,20 @@ A low-friction home for PsyNeuLink models that are useful inside
 PsyNeuView but that are *not* part of the upstream PsyNeuLink approved
 devel model set.
 
-Models added here are committed to the repository and are
-**automatically discovered at runtime** by PsyNeuView's Load Model
-scanner — they appear under a **custom** folder in the Load Model
-dropdown alongside any ad-hoc user models in `../`.
+Models added here are committed to the repository and ship with the app
+(the Mac app copies `models/` into its bundle beside `backend/`). They are
+listed in the **Open** menu under **Demos → Examples**, wherever your
+models folder is, and open the way a demo does: as your own working copy
+(with its `<model>.elements.yaml`, if it has one), never the file here
+(#543).
+
+If your models folder is this checkout's own `models/`, they also appear
+under a **custom** folder in your models, as the files themselves. That is
+the only setup in which this folder is scanned as user models; on a Mac the
+default models folder is `~/Documents/PsyNeuView-My-Models`.
+
+Everything here is listed, so keep intentionally broken models clearly
+titled, or start their file name with `_` to leave them out of the menu.
 
 ## What belongs here
 
