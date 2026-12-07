@@ -221,7 +221,7 @@ def test_every_spawn_and_exec_site_is_listed():
         "api/routes.py": (1, 0),                 # git (subprocess.check_output)
         "services/assistant/keys.py": (3, 0),    # the Keychain's `security` tool
         "services/checkout_updates.py": (1, 0),  # git
-        "services/clone_manager.py": (3, 0),     # git
+        "services/clone_manager.py": (4, 0),     # git, and `git --version` to pick the ref format (#551)
         "services/assistant/review.py": (1, 0),
         "services/assistant/mcp_discovery.py": (1, 0),  # `ps` for the user's own processes, to tell "not running" from "assistant off" (#558); no model code
         "services/assistant/reach.py": (0, 3),   # not a load: the names of calls that load code, which it looks for in a model's text (#518)  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)

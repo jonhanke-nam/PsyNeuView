@@ -21,19 +21,25 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
-## The write guard met the custom examples' element names (2026-12-07)
+## Two guards met two 0.6.18-rc3 changes (2026-12-07)
 
 **Caught by:** `backend pytest` → `test_model_writes_registered.py`, red on
-#566's own CI (all three backend jobs) and again locally on the 0.6.18-rc3
-batch
+#566's own CI (all three backend jobs), and `backend pytest (assistant on)` →
+`test_assistant_runner_guard.py`, red on #561's own CI; both again locally on
+the 0.6.18-rc3 batch
 
-#566 (custom examples in the Open menu, #543) opens an example as a working
-copy and copies its element names (`<model>.elements.yaml`) beside it with
-`shutil.copyfile`. The model's source itself goes through
-`write_model_source`, as it should, but the guard from #450 rightly asks every
-other direct write to be listed with its reason. The sidecar copy is not a
-model's source, so it is now listed in `NOT_MODEL_WRITES`. #566's own branch
-needs the same line.
+- **#561 (source clones survive case-clashing branch names, #551)** reads
+  `git --version` to choose the clone's ref format. That is a fourth process
+  start in `clone_manager.py`, and the runner guard lists every one (with the
+  assistant on, each must be known). Its count is now 4, with the reason.
+  #561's own branch needs the same line.
+- **#566 (custom examples in the Open menu, #543)** opens an example as a
+  working copy and copies its element names (`<model>.elements.yaml`) beside
+  it with `shutil.copyfile`. The model's source itself goes through
+  `write_model_source`, as it should, but the guard from #450 rightly asks
+  every other direct write to be listed with its reason. The sidecar copy is
+  not a model's source, so it is now listed in `NOT_MODEL_WRITES`. #566's own
+  branch needs the same line.
 
 ## PsyNeuLink's case-clashing branches broke the macOS install (2026-12-01)
 
