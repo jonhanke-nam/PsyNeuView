@@ -11,6 +11,10 @@
  *
  * Semantic labels for vector dimensions will render here once #356 / #361
  * lands — the per-node values table is the primary consumer.
+ *
+ * PsyNeuLink labels (#540), as the Run tab's trial cards show them: a value
+ * that matches one of its port's output labels has the label beside it, and
+ * an input node shows the label its trial was given in the Run tab.
  */
 
 import { DisclosureDetails } from "@/components/common/Disclosure";
@@ -24,6 +28,10 @@ import {
 } from "@/utils/labels";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
+import { useRunResults } from "@/stores/runResultsStore";
+import { portLabels } from "@/utils/pnlLabels";
+import { matchingLabels, typedInputLabels } from "@/utils/resultLabels";
+import { InputLabelTag, OutputLabelTag } from "@/components/inspector/OutputLabelTag";
 
 export function RunStatePanel() {
   const traceStep = useModelStore((s) => s.traceStep);
@@ -50,6 +58,9 @@ export function RunStatePanel() {
     }
     return map;
   }, [nodes]);
+
+  // #540: the inputs the run was sent, for the label each trial was given.
+  const trialInputs = useRunResults((s) => s.results?.trialInputs);
 
   const totalSteps = executionTrace.length;
   const hasTrialNav = trialBoundaries.length > 1;
@@ -242,6 +253,16 @@ export function RunStatePanel() {
             <tbody>
               {Object.entries(valuesAtStep).map(([node, entry]) => {
                 const meta = nodesByName.get(node);
+                const key = node.replace(/-\d+$/, "");
+                // #540: a port's output label for the value at this step, and
+                // the input label this trial was given (input nodes).
+                const outLabels = (value: unknown, port: number) =>
+                  matchingLabels(value, portLabels(meta?.labelsDicts, "output", port));
+                const typed = typedInputLabels(
+                  (meta?.varName && trialInputs?.[meta.varName]) || trialInputs?.[key],
+                  currentTrial ?? 0,
+                  meta?.inputPorts?.length ?? 1,
+                );
                 // #401: split multi-port values into per-port rows so a
                 // mechanism like LC (one output port per modulated target)
                 // doesn't get smashed into one ellipsized string. Single-port
@@ -259,7 +280,7 @@ export function RunStatePanel() {
                         {node}
                       </td>
                       <td style={{ padding: "3px 6px", color: "var(--pnv-trace-value)", wordBreak: "break-all" }}>
-                        {ports.map((p) => (
+                        {ports.map((p, pi) => (
                           <div key={p.portName} style={{ display: "flex", gap: 8, lineHeight: 1.5 }}>
                             {/* #404: when a sidecar display_name is set,
                                 surface it as the port row's label and put
@@ -274,6 +295,10 @@ export function RunStatePanel() {
                             <span title={formatTraceValue(p.value, 1000)}>
                               {formatLabeledValue(p.value, p.labels, { maxLen: 1000 })}
                             </span>
+                            <OutputLabelTag labels={outLabels(p.value, pi)} testId={`runstate-label-${key}-${pi}`} />
+                            {typed && typed.length === ports.length && (
+                              <InputLabelTag label={typed[pi]} testId={`runstate-input-label-${key}-${pi}`} />
+                            )}
                           </div>
                         ))}
                       </td>
@@ -296,6 +321,8 @@ export function RunStatePanel() {
                     value={entry.value}
                     text={formatLabeledValue(entry.value, labels, { maxLen: 1000 })}
                     scaleFrom={pooledByNode.get(node)}
+                    outputLabels={outLabels(entry.value, 0)}
+                    inputLabel={typed?.[0] ?? null}
                   />
                 );
               })}
@@ -441,12 +468,18 @@ function SingleValueRow({
   value,
   text,
   scaleFrom,
+  outputLabels,
+  inputLabel,
 }: {
   node: string;
   meta: MechanismData | undefined;
   value: unknown;
   text: string;
   scaleFrom?: number[];
+  /** #540: the PsyNeuLink output labels the value matches. */
+  outputLabels?: string[];
+  /** #540: the input label this trial was given, for an input node. */
+  inputLabel?: string | null;
 }) {
   const declared = meta?.outputPorts?.[0]?.shape;
   const { view, grid, size } = useNodeGrid([node, meta?.label, meta?.varName], value, declared, scaleFrom);
@@ -475,11 +508,17 @@ function SingleValueRow({
           <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
             <ValueGrid grid={grid} cell={14} node={key} testId={`runstate-value-grid-${key}`} />
             <GridLegend scale={grid.scale} testId={`runstate-value-legend-${key}`} />
+            <OutputLabelTag labels={outputLabels} testId={`runstate-label-${key}`} />
+            <InputLabelTag label={inputLabel} testId={`runstate-input-label-${key}`} />
           </div>
         ) : (
           /* #401: no hard char cap — let the cell wrap. The title attribute
              still carries the full string for a quick hover-copy if needed. */
-          text
+          <>
+            {text}
+            <OutputLabelTag labels={outputLabels} testId={`runstate-label-${key}`} />
+            <InputLabelTag label={inputLabel} testId={`runstate-input-label-${key}`} />
+          </>
         )}
       </td>
     </tr>

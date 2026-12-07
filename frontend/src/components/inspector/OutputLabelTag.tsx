@@ -25,3 +25,25 @@ export function OutputLabelTag({ labels, testId }: { labels?: string[] | null; t
     </span>
   );
 }
+
+/**
+ * The PsyNeuLink input label a trial was given, shown beside the numbers it
+ * stood for (#540): `[1, 0]  red`, as typed in the Run tab.
+ */
+export function InputLabelTag({ label, testId }: { label?: string | null; testId?: string }) {
+  if (!label) return null;
+  return (
+    <span
+      data-testid={testId ?? "run-input-label"}
+      title={`PsyNeuLink input label: this trial was given "${label}"`}
+      style={{
+        marginLeft: 8,
+        color: "var(--pnv-primary-text)",
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {label}
+    </span>
+  );
+}
