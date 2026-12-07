@@ -4,6 +4,14 @@
  * Appears after a model run with execution trace data.
  * Allows stepping forward/backward through the execution,
  * highlighting active nodes at each step.
+ *
+ * #533: the bar is a strip of the layout, never a layer over the graph. It
+ * used to float over the foot of the canvas and covered the input nodes
+ * while stepping (design principle 3). Now it docks to the top edge of the
+ * bottom panel, as part of its frame, under the panel's edge tab (#530); with
+ * the panel collapsed it is a strip at the foot of the graph pane, above the
+ * collapsed panel's gutter. Either way it takes its own room: nothing is
+ * drawn under it.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,7 +19,16 @@ import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
 import { AUTO_PLAY_TOOLTIP, autoPlayButtonLabel } from "./traceAutoPlay";
 
-export function TraceControls() {
+export interface TraceControlsProps {
+  /**
+   * Where the bar is docked (#533): "panel", the top of the bottom panel's
+   * frame (a rule below it, over the tabs); "canvas", the foot of the graph
+   * pane (a rule above it).
+   */
+  dock: "panel" | "canvas";
+}
+
+export function TraceControls({ dock }: TraceControlsProps) {
   const executionTrace = useModelStore((s) => s.executionTrace);
   const traceStep = useModelStore((s) => s.traceStep);
   const setTraceStep = useModelStore((s) => s.setTraceStep);
@@ -191,18 +208,20 @@ export function TraceControls() {
 
   return (
     <div
+      data-testid="trace-bar"
+      data-dock={dock}
+      data-pnv-where="Trace bar"
+      role="toolbar"
+      aria-label="Trace"
       style={{
-        position: "absolute",
-        bottom: 12,
-        left: "50%",
-        transform: "translateX(-50%)",
-        zIndex: 10,
+        flex: "0 0 auto",
         background: "var(--pnv-surface)",
-        border: "1px solid var(--pnv-border-light)",
-        borderRadius: 8,
-        boxShadow: "var(--pnv-shadow-node-raised)",
-        padding: "6px 12px",
+        borderTop: dock === "canvas" ? "1px solid var(--pnv-border-faint)" : undefined,
+        borderBottom: dock === "panel" ? "1px solid var(--pnv-border-faint)" : undefined,
+        padding: "5px 12px",
         display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "center",
         alignItems: "center",
         gap: 8,
         userSelect: "none",

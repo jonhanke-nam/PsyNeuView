@@ -52,7 +52,6 @@ import { GSCLegend } from "./GSCLegend";
 import { FailedOpenBanner, useFailedOpenShowing } from "./FailedOpenBanner";
 import { LayoutUpdateNotice, useLayoutUpdateShowing } from "./LayoutUpdateNotice";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
-import { TraceControls } from "./TraceControls";
 import { ValidationPanel } from "./ValidationPanel";
 import { FocusBreadcrumb } from "./FocusBreadcrumb";
 import { GraphToolbar } from "./GraphToolbar";
@@ -1354,7 +1353,6 @@ export function GraphCanvas() {
           onDrop={onDrop}
         >
           <GSCLegend />
-          <TraceControls />
           <ValidationPanel />
           <FocusBreadcrumb />
           {ready && <OffscreenNodesIndicator />}
