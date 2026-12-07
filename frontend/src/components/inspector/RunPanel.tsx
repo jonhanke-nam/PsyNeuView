@@ -852,7 +852,8 @@ export function RunPanel() {
             view while stepping should not stop short of it. */}
         <div
           className="pnv-run-inputs"
-          style={{ minWidth: 250, ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
+          // #533: stacked, each column takes the panel's width and no more.
+          style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
         >
           {/* Header + Run Model button live in a sticky strip at the top of
               the Run panel so the button is always reachable without scrolling
@@ -875,6 +876,8 @@ export function RunPanel() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                // #533: in the narrower right-hand dock the controls wrap.
+                flexWrap: dockedRight ? "wrap" : undefined,
                 gap: 8,
                 marginBottom: 6,
               }}
@@ -1157,7 +1160,7 @@ export function RunPanel() {
 
         {/* Results */}
         {results && (
-          <div style={{ flex: 1, minWidth: 300 }}>
+          <div style={dockedRight ? { width: "100%", minWidth: 0 } : { flex: 1, minWidth: 300 }}>
             <div
               style={{
                 fontSize: "var(--pnv-fs-12)",
