@@ -174,11 +174,12 @@ export function visibleNodes(nodes: Rect[], v: Viewport, width: number, height: 
 
 /**
  * The canvas's space changed while the view was the user's (#533): their
- * zoom and position are kept, unless something they could see is now
- * covered (off the canvas or under an overlay). Then the view is nudged, at
- * the same zoom and by the shortest pan, to bring back into view `seen`, the
- * nodes (graph units) they could see before. Returns `v` itself when nothing
- * needs to move.
+ * zoom and position are kept, unless the change hid something they could
+ * see: a node of `seen` (graph units, wholly on the canvas before) is now
+ * off it. Then the view is nudged, at the same zoom and by the shortest pan,
+ * to bring `seen` back into view, clear of the overlays where it fits. A node
+ * the user had left under an overlay themselves is their choice and moves
+ * nothing. Returns `v` itself when nothing needs to move.
  */
 export function nudgeIntoView(
   v: Viewport,
@@ -191,9 +192,7 @@ export function nudgeIntoView(
   if (seen.length === 0 || width <= 0 || height <= 0) return v;
   const canvas: Box = { x0: 0, y0: 0, x1: width, y1: height };
   const screen = seen.map((n) => toScreen(n, v));
-  const covered = screen.some(
-    (s) => s.x0 < -0.5 || s.y0 < -0.5 || s.x1 > width + 0.5 || s.y1 > height + 0.5 || overlays.some((o) => overlaps(s, o)),
-  );
+  const covered = screen.some((s) => s.x0 < -0.5 || s.y0 < -0.5 || s.x1 > width + 0.5 || s.y1 > height + 0.5);
   if (!covered) return v;
   const keep: Box = {
     x0: Math.min(...screen.map((s) => s.x0)),

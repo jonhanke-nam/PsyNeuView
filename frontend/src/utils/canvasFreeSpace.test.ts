@@ -130,11 +130,22 @@ describe("nudgeIntoView (#533)", () => {
     expect(Math.min(...s.map((b) => b.y0))).toBeGreaterThanOrEqual(0);
   });
 
-  it("moves what they saw out from under an overlay", () => {
+  it("leaves a node the user had under an overlay where it is", () => {
     const over: Box = { x0: 80, y0: 30, x1: 240, y1: 120 };
-    const n = nudgeIntoView(v, seen, W, H, [over]);
-    const s = seen.map((r, i) => ({ id: String(i), ...toScreen(r, n) }));
-    expect(nodesUnderOverlays(s, [over])).toEqual([]);
+    expect(nudgeIntoView(v, seen, W, H, [over])).toBe(v);
+  });
+
+  it("brings what the change hid back clear of the overlays", () => {
+    // The canvas lost its foot, and the zoom controls sit in the new corner.
+    const near = [
+      { x: 0, y: 100, width: 100, height: 40 },
+      { x: 300, y: 300, width: 100, height: 40 },
+    ];
+    const controls: Box = { x0: 15, y0: 250, x1: 41, y1: 345 };
+    const n = nudgeIntoView(v, near, W, 360, [controls]);
+    const s = near.map((r, i) => ({ id: String(i), ...toScreen(r, n) }));
+    expect(nodesUnderOverlays(s, [controls])).toEqual([]);
+    expect(Math.max(...s.map((b) => b.y1))).toBeLessThanOrEqual(360);
     expect(n.zoom).toBe(1);
   });
 
