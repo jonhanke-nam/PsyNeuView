@@ -340,3 +340,38 @@ describe("a blank screen by choice (#215)", () => {
     expect([after.codeVisible, after.graphVisible, after.bottomVisible]).toEqual([false, true, false]);
   });
 });
+
+describe("the bottom panel's dock (#533)", () => {
+  beforeEach(() => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is the bottom by default", async () => {
+    const { useLayoutStore } = await freshStore();
+    expect(useLayoutStore.getState().bottomDock).toBe("bottom");
+  });
+
+  it("remembers Right, and reads anything else as the bottom", async () => {
+    let { useLayoutStore } = await freshStore();
+    useLayoutStore.getState().setBottomDock("right");
+    expect(localStorage.getItem("psyneuview.layout.bottomDock")).toBe("right");
+    ({ useLayoutStore } = await freshStore());
+    expect(useLayoutStore.getState().bottomDock).toBe("right");
+    localStorage.setItem("psyneuview.layout.bottomDock", "left");
+    ({ useLayoutStore } = await freshStore());
+    expect(useLayoutStore.getState().bottomDock).toBe("bottom");
+  });
+
+  it("keeps the right-hand split apart from the bottom one", async () => {
+    const { useLayoutStore, DEFAULT_INNER_SIZES } = await freshStore();
+    useLayoutStore.getState().setRightSizes([900, 500]);
+    expect(useLayoutStore.getState().rightSizes).toEqual([900, 500]);
+    expect(useLayoutStore.getState().innerSizes).toEqual(DEFAULT_INNER_SIZES);
+  });
+});

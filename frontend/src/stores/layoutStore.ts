@@ -56,6 +56,13 @@ const LS_INNER_SIZES = "psyneuview_layout_inner_sizes";
 export const LS_BEFORE_WALKTHROUGH = "psyneuview_layout_before_walkthrough";
 /** Settings ▸ Appearance ▸ Allow a blank screen (#215): "true" or absent. */
 export const LS_ALLOW_BLANK = "psyneuview.layout.allowBlank";
+/**
+ * Settings ▸ Appearance ▸ Panels ▸ Inspector panel position (#533): "right",
+ * or absent / anything else for the bottom (the default).
+ */
+export const LS_BOTTOM_DOCK = "psyneuview.layout.bottomDock";
+/** The split between the graph and the panel docked on the right (#533). */
+const LS_RIGHT_SIZES = "psyneuview_layout_right_sizes";
 /** The panels a model opens onto a blank screen (#215): a JSON list of panel ids. */
 export const LS_BLANK_LOAD_PANELS = "psyneuview.layout.blankLoadPanels";
 
@@ -91,6 +98,24 @@ function loadSizes(key: string): number[] | undefined {
 // always wins over these.
 export const DEFAULT_OUTER_SIZES = [25, 75];
 export const DEFAULT_INNER_SIZES = [78, 22];
+// #533: docked on the right, the panel takes about a third of the width.
+export const DEFAULT_RIGHT_SIZES = [66, 34];
+
+/** Where the bottom panel (Inspector, Run, …) sits (#533). Bottom by default. */
+export type BottomDock = "bottom" | "right";
+export const DEFAULT_BOTTOM_DOCK: BottomDock = "bottom";
+
+export function isBottomDock(v: unknown): v is BottomDock {
+  return v === "bottom" || v === "right";
+}
+
+function loadBottomDock(): BottomDock {
+  try {
+    return localStorage.getItem(LS_BOTTOM_DOCK) === "right" ? "right" : DEFAULT_BOTTOM_DOCK;
+  } catch {
+    return DEFAULT_BOTTOM_DOCK;
+  }
+}
 
 export type LayoutPanel = "code" | "graph" | "bottom";
 /** Every panel the Layout menu and the shortcuts can show or hide. */
@@ -207,6 +232,10 @@ interface LayoutState {
   bottomVisible: boolean;
   outerSizes: number[] | undefined;
   innerSizes: number[] | undefined;
+  /** The split between the graph and the panel docked on the right (#533). */
+  rightSizes: number[];
+  /** Where the bottom panel sits (#533): at the bottom (default) or on the right. */
+  bottomDock: BottomDock;
   /** Settings ▸ Appearance ▸ Allow a blank screen (#215). Off by default. */
   allowBlank: boolean;
   /** The panels a model opens onto a blank screen (#215). The graph by default. */
@@ -246,6 +275,9 @@ interface LayoutState {
   applyPreset: (preset: LayoutPreset) => void;
   setOuterSizes: (sizes: number[]) => void;
   setInnerSizes: (sizes: number[]) => void;
+  setRightSizes: (sizes: number[]) => void;
+  /** Dock the bottom panel at the bottom or on the right (#533); remembered. */
+  setBottomDock: (dock: BottomDock) => void;
   /**
    * A walkthrough is starting (#189): remember the layout as it is, then show
    * every panel. Idempotent while a layout is remembered, so a walkthrough that
@@ -342,6 +374,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
     bottomVisible: stored.bottom,
     outerSizes: loadSizes(LS_OUTER_SIZES) ?? DEFAULT_OUTER_SIZES,
     innerSizes: loadSizes(LS_INNER_SIZES) ?? DEFAULT_INNER_SIZES,
+    rightSizes: loadSizes(LS_RIGHT_SIZES) ?? DEFAULT_RIGHT_SIZES,
+    bottomDock: loadBottomDock(),
     allowBlank,
     blankLoadPanels: loadBlankLoadPanels(),
 
@@ -418,6 +452,20 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
     setInnerSizes: (sizes) => {
       localStorage.setItem(LS_INNER_SIZES, JSON.stringify(sizes));
       set({ innerSizes: sizes });
+    },
+    setRightSizes: (sizes) => {
+      localStorage.setItem(LS_RIGHT_SIZES, JSON.stringify(sizes));
+      set({ rightSizes: sizes });
+    },
+    setBottomDock: (dock) => {
+      if (!isBottomDock(dock) || dock === get().bottomDock) return;
+      try {
+        localStorage.setItem(LS_BOTTOM_DOCK, dock);
+      } catch {
+        // Storage blocked: the choice holds for this page.
+      }
+      recordSettingChanged("bottom-panel-dock", dock);
+      set({ bottomDock: dock });
     },
   };
 });
