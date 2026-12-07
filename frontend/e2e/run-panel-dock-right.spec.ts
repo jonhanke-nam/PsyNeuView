@@ -103,9 +103,10 @@ test.describe("the Run panel docks on the right (#533)", { tag: "@ci" }, () => {
     expect(nodesUnderOverlays(before.nodes, before.overlays)).toEqual([]);
 
     // Drag the line between them: the panel widens and the graph re-fits.
-    const line = await box(page, "bottom-panel-handle");
-    const x = line.x + line.width / 2;
-    const y = line.y + line.height * 0.25;
+    // On the line itself, the panel's left edge, well away from the tab.
+    const edge = (await page.locator("#pnv-pane-bottom").boundingBox())!;
+    const x = edge.x;
+    const y = edge.y + edge.height * 0.25;
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x - 100, y, { steps: 4 });
