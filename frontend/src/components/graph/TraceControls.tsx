@@ -26,9 +26,32 @@ export interface TraceControlsProps {
    * pane (a rule above it).
    */
   dock: "panel" | "canvas";
+  /**
+   * Told the bar's height whenever it changes, and 0 when it goes (#533):
+   * the bottom panel grows by it, so the panel's own content keeps its room.
+   */
+  onHeight?: (px: number) => void;
 }
 
-export function TraceControls({ dock }: TraceControlsProps) {
+export function TraceControls({ dock, onHeight }: TraceControlsProps) {
+  // #533: report the bar's height (0 while there is no bar).
+  const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!onHeight) return;
+    if (!barEl) {
+      onHeight(0);
+      return;
+    }
+    const report = () => onHeight(Math.round(barEl.getBoundingClientRect().height));
+    report();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(report);
+    ro.observe(barEl);
+    return () => {
+      ro.disconnect();
+      onHeight(0);
+    };
+  }, [barEl, onHeight]);
   const executionTrace = useModelStore((s) => s.executionTrace);
   const traceStep = useModelStore((s) => s.traceStep);
   const setTraceStep = useModelStore((s) => s.setTraceStep);
@@ -208,6 +231,7 @@ export function TraceControls({ dock }: TraceControlsProps) {
 
   return (
     <div
+      ref={setBarEl}
       data-testid="trace-bar"
       data-dock={dock}
       data-pnv-where="Trace bar"
