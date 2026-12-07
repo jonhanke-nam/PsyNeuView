@@ -89,6 +89,15 @@ describe("the parts each choice covers (#527)", () => {
     expect(learningPartNames(STROOP_CONTROL).size).toBe(0);
   });
 
+  it("learning: none for an AutodiffComposition, whose target and loss show_graph always draws", () => {
+    const ego = {
+      isAutodiff: true,
+      nodes: [mech("STATE", ["INPUT"]), mech("LOSS for PREDICTION", ["LEARNING_OBJECTIVE", "TERMINAL"])],
+      learning: { mechanisms: [mech("LOSS for PREDICTION", []), mech("STATE", [])] },
+    };
+    expect(learningPartNames(ego).size).toBe(0);
+  });
+
   it("controller: the controller and its objective mechanism, not an ordinary control mechanism", () => {
     expect([...controllerPartNames(STROOP_CONTROL)].sort()).toEqual(["CONTROL", "Conflict Monitor"]);
     expect(controllerPartNames(GILZENRAT).size).toBe(0);
@@ -123,8 +132,8 @@ describe("the canvas follows the choices (#527)", () => {
     useGraphSettings.setState({ showLearning: true, showController: true });
   });
 
-  it("starts with learning shown, as the canvas always drew it", () => {
-    expect(useGraphSettings.getInitialState().showLearning).toBe(true);
+  it("starts as show_graph starts: learning hidden, the controller shown", () => {
+    expect(useGraphSettings.getInitialState().showLearning).toBe(false);
     expect(useGraphSettings.getInitialState().showController).toBe(true);
   });
 

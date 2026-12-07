@@ -31,6 +31,7 @@ export const CONTROLLER_ROLES: ReadonlySet<string> = new Set(["CONTROLLER", "CON
 
 /** The parts of a serialized composition this needs (see sandbox_worker.serialize_composition). */
 export interface CompositionParts {
+  isAutodiff?: boolean;
   nodes?: { name: string; kind?: string; roles?: string[] }[];
   learning?: { mechanisms?: { name: string }[] } | null;
   controller?: { mechanism?: { name: string } | null; objectiveMechanism?: { name: string } | null } | null;
@@ -49,9 +50,15 @@ export interface HiddenParts {
 
 const hasRole = (roles: string[] | undefined, set: ReadonlySet<string>) => (roles ?? []).some((r) => set.has(r));
 
-/** The names of a composition's learning parts: its own nodes, and the mechanisms it lists. */
+/**
+ * The names of a composition's learning parts: its own nodes, and the
+ * mechanisms it lists. None for an AutodiffComposition: it learns in PyTorch,
+ * and show_graph draws its target and loss nodes (EGO's STATE and LOSS for
+ * PREDICTION) whatever `show_learning` says, so the canvas does too.
+ */
 export function learningPartNames(comp: CompositionParts): Set<string> {
   const names = new Set<string>();
+  if (comp.isAutodiff) return names;
   for (const m of comp.learning?.mechanisms ?? []) names.add(m.name);
   for (const n of comp.nodes ?? []) {
     if (n.kind !== "composition" && hasRole(n.roles, LEARNING_ROLES)) names.add(n.name);
