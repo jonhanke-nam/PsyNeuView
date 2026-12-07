@@ -23,6 +23,8 @@ export function FocusBreadcrumb() {
 
   return (
     <div
+      // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
+      data-pnv-canvas-overlay="focus-breadcrumb"
       style={{
         position: "absolute",
         top: 12,
