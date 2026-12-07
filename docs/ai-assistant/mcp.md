@@ -73,15 +73,25 @@ under the tools button in a new chat.
 ### Finding PsyNeuView
 
 The Mac app may start PsyNeuView's backend on a different port each time, so
-the setup names no address. Instead, while Claude over MCP is the chosen
-agent, the backend writes a small **discovery file** with its port and
-process id, `~/.psyneuview/mcp-backend.json`, readable by you only. The
-command reads it on every request, so it keeps working after PsyNeuView
-restarts on another port, with no need to copy the setup again.
+the setup names no address. Instead, while the assistant is **on** with
+Claude over MCP chosen, the backend keeps a small **discovery file** with its
+port and process id, `~/.psyneuview/mcp-backend.json`, readable by you only.
+It is written when you turn the assistant on (or at a start that finds it
+on) and removed as soon as you turn it off or choose another agent: while the
+assistant is off there is no file at all (#557). The command reads it on
+every request, so it keeps working after PsyNeuView restarts on another port,
+with no need to copy the setup again.
 
-If PsyNeuView isn't running, Claude sees a plain reason, such as
-"PsyNeuView isn't running (the last one, process 12345, has stopped). Start
-PsyNeuView and try again."
+When there's no file, Claude sees a plain reason, and the two cases are told
+apart (#558):
+
+- PsyNeuView isn't running: "PsyNeuView isn't running. Start PsyNeuView and
+  try again."
+- PsyNeuView is running with its assistant off, or another agent chosen: it
+  says so, and how to turn the assistant on (Settings ▸ AI assistant: choose
+  Claude under Which agent, then turn on Use an AI assistant). The command
+  tells this from your own processes' command lines; it sends nothing to
+  them.
 
 The command refuses a discovery file that another account could read or
 write, a link instead of a file, or one naming another machine.

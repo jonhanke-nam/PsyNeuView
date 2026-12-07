@@ -37,7 +37,16 @@ While the assistant is on, model runs are held to its limits: memory, processor 
 - imports it;
 - names its path.
 
-On the safe path, the run goes to a fresh process, started ahead and used only once, in which the operating system confines what the model can read and write. Each such run builds the model afresh, so it is slower: Stroop takes about 0.7 s instead of 0.2 s, and EGO about 3.2 s instead of 0.4 s.
+On the safe path, the run goes to a fresh process, started ahead and used only once, in which the operating system confines what the model can read and write. Such a run can't reuse a model already built, so opening or running a model you haven't changed since takes noticeably longer. A model you've just changed takes about as long either way, since it is built afresh on both paths.
+
+Measured on 2026-12-07 on an Apple M4 Max (macOS 26.7), opening `stroop_reference_basic.py` through `POST /api/model/load` with the assistant on (median of 10, after a warm-up, alternating the two settings):
+
+| | Fast path | Every run sandboxed |
+|---|---|---|
+| Unchanged since the last open | 0.03 s (reused) | 1.1 s (0.7 to 1.8 s) |
+| Changed before each open | 0.8 s | 0.8 s |
+
+Timings vary with the machine and with what else it is doing. A sandboxed open that finds no ready worker waits for one to start, which is the spread in the first row.
 
 Every other run keeps its usual speed. If you'd rather have every run sandboxed, tick "Sandbox every model run while the assistant is on (stricter)" in Settings ▸ AI assistant.
 
@@ -46,7 +55,8 @@ Every other run keeps its usual speed. If you'd rather have every run sandboxed,
     wrote runs unsandboxed, as models always have, and so can write to
     PsyNeuView's own files (gap B11). **For the strongest protection while
     testing**, tick **Sandbox every model run while the assistant is on
-    (stricter)** in Settings ▸ AI assistant. It adds about 0.5 s to each run.
+    (stricter)** in Settings ▸ AI assistant. Opening or running a model
+    you haven't changed then takes noticeably longer (see above).
 
 ## Turning it on
 

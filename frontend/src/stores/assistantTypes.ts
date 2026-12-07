@@ -146,7 +146,8 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
  * approved. `open_file`: the agent asks; only the user opens it.
  */
 export type ProposalKind = "app_edit" | "file_write" | "open_file";
-export type ProposalState = "pending" | "accepted" | "rejected" | "stale";
+/** `cannot_apply`: fails the write's own checks, so there is nothing to approve (#556). */
+export type ProposalState = "pending" | "accepted" | "rejected" | "stale" | "cannot_apply";
 
 export interface ProposalOp {
   op: string;
@@ -165,6 +166,8 @@ export interface Proposal {
   after: string | null;
   freeform_python: boolean;
   warnings: string[];
+  /** Why it can't be applied, when `state` is `cannot_apply` (#556). */
+  cannot_apply?: string | null;
 }
 
 export type AssistantEvent = { seq: number; t: string } & (

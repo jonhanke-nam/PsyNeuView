@@ -408,13 +408,14 @@ def test_discovery_refuses_a_file_others_can_read_or_write(discovery):
         mcp_discovery.find_url()
 
 
-def test_discovery_says_plainly_when_psyneuview_has_stopped(discovery):
+def test_discovery_says_plainly_when_psyneuview_has_stopped(discovery, monkeypatch):
     import os
 
     from app.mcp_server import BackendError, discovered_url
     from app.services.assistant import mcp_discovery
 
-    with pytest.raises(BackendError, match="doesn't seem to be running"):
+    monkeypatch.setattr(mcp_discovery, "server_running", lambda: False)
+    with pytest.raises(BackendError, match="PsyNeuView isn't running. Start PsyNeuView"):
         discovered_url()
     dead = _dead_pid()
     mcp_discovery.write(8393, pid=dead, force=True)
@@ -425,6 +426,43 @@ def test_discovery_says_plainly_when_psyneuview_has_stopped(discovery):
     os.chmod(discovery, 0o600)
     with pytest.raises(BackendError, match="not this machine"):
         discovered_url()
+
+
+def test_running_with_the_assistant_off_is_told_apart_from_not_running(discovery, monkeypatch):
+    """#558: no discovery file while PsyNeuView runs with its assistant off.
+    The command says so, and how to turn it on, not "isn't running"."""
+    from app.mcp_server import BackendError, discovered_url
+    from app.services.assistant import mcp_discovery
+
+    monkeypatch.setattr(mcp_discovery, "server_running", lambda: True)
+    with pytest.raises(BackendError) as e:
+        discovered_url()
+    message = str(e.value)
+    assert "PsyNeuView is running" in message and "isn't running" not in message
+    assert "Settings ▸ AI assistant" in message and "Claude over MCP" in message and "Use an AI assistant" in message
+    # A stale file from a backend that stopped, while another runs with its assistant off: the same.
+    mcp_discovery.write(8393, pid=_dead_pid(), force=True)
+    with pytest.raises(BackendError, match="PsyNeuView is running"):
+        discovered_url()
+    monkeypatch.setattr(mcp_discovery, "server_running", lambda: False)
+    with pytest.raises(BackendError, match="PsyNeuView isn't running"):
+        discovered_url()
+
+
+def test_server_running_finds_a_psyneuview_server_of_this_user(monkeypatch):
+    """#558: told by the user's own processes' command lines."""
+    import subprocess as sp
+
+    from app.services.assistant import mcp_discovery
+
+    class Done:
+        def __init__(self, out):
+            self.stdout = out
+
+    monkeypatch.setattr(sp, "run", lambda *a, **k: Done("  101 /x/python -m uvicorn app.main:app --port 65200\n  102 zsh\n"))
+    assert mcp_discovery.server_running() is True
+    monkeypatch.setattr(sp, "run", lambda *a, **k: Done("  102 zsh\n  103 /x/python -m pytest\n"))
+    assert mcp_discovery.server_running() is False
 
 
 def test_one_live_holder_and_a_stale_one_is_replaced(discovery):
@@ -446,8 +484,31 @@ def test_one_live_holder_and_a_stale_one_is_replaced(discovery):
     assert not discovery.exists()
 
 
+def test_no_file_before_the_assistant_is_on_and_none_after_it_is_off(page, tmp_path, monkeypatch, discovery):
+    """#557: with Claude over MCP chosen and the assistant off, neither the
+    start nor showing the setup writes the file. Turning it on writes it;
+    turning it off, or choosing another agent, removes it at once."""
+    r = page.put("/api/assistant/settings", json={"enabled": False, "agent": {"type": "claude_mcp"}})
+    assert r.status_code == 200 and r.json()["agent"]["type"] == "claude_mcp" and not r.json()["enabled"]
+    assert not discovery.exists()
+    monkeypatch.setattr("sys.argv", ["uvicorn", "app.main:app", "--port", "8393"])
+    with TestClient(app, base_url="http://127.0.0.1", client=LOCAL):
+        assert not discovery.exists()
+        token_of(page)  # the setup, shown while off
+        assert not discovery.exists()
+    turn_on_mcp(page, tmp_path)
+    assert discovery.exists()
+    assert page.put("/api/assistant/settings", json={"enabled": False, "agent": {"type": "claude_mcp"}}).status_code == 200
+    assert not discovery.exists()
+    turn_on_mcp(page, tmp_path)
+    assert discovery.exists()
+    r = page.put("/api/assistant/settings", json={"enabled": True, "agent": {"type": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1"}, "confirm_raise": True})
+    assert r.status_code == 200, r.text
+    assert not discovery.exists()
+
+
 def test_the_backend_claims_the_file_at_start_and_releases_it(page, tmp_path, monkeypatch, discovery):
-    """With Claude over MCP chosen, starting the app writes the file and stopping it removes it."""
+    """With the assistant on and Claude over MCP chosen, starting the app writes the file and stopping it removes it."""
     turn_on_mcp(page, tmp_path)
     monkeypatch.setattr("sys.argv", ["uvicorn", "app.main:app", "--port", "8393"])
     with TestClient(app, base_url="http://127.0.0.1", client=LOCAL):

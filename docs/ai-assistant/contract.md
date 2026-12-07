@@ -399,11 +399,16 @@ every request, so the setup names no address (`mcp_discovery.py`):
 
 - The backend writes a discovery file, `{pid, port, host, version,
   started}`, made `0600` (never widened, whatever the umask) and moved into
-  place whole. It writes it at start when `agent.type` is `claude_mcp`
-  (port from uvicorn's `--port`, `--port=` or `UVICORN_PORT`), and the
-  page's `setup` and (while active) `status` routes rewrite it with the port
-  the request really came in on. It removes it at shutdown if it still
-  names this process.
+  place whole. It exists only while the assistant is on with `agent.type`
+  `claude_mcp` (#557): written at start when that holds (port from
+  uvicorn's `--port`, `--port=` or `UVICORN_PORT`) and by `PUT /settings`
+  when a change makes it hold; removed by `PUT /settings` when a change
+  turns the assistant off or picks another agent, and at shutdown, if it
+  still names this process. While it holds, the page's `setup` and `status`
+  routes rewrite it with the port the request really came in on.
+- With no file, the command tells "not running" from "running with the
+  assistant off" (#558) by whether a process of the user's runs
+  `app.main:app`, and says how to turn the assistant on.
 - Where: `PSYNEUVIEW_MCP_DISCOVERY_FILE`; else `mcp-backend.json` beside a
   redirected preferences file (`PSYNEUVIEW_CONFIG_FILE`), and the setup then
   names it in `PSYNEUVIEW_MCP_DISCOVERY_FILE`; else
@@ -427,7 +432,7 @@ backend, so a checkout that borrows another's environment runs its own code.
 
 | Route | Does |
 |---|---|
-| `GET /api/assistant/mcp/setup` | `{url, command, args, env_names, discovery_file, claude_code, claude_desktop, token}`: the `claude mcp add` line and the `claude_desktop_config.json` snippet, with the token, made on first use, and no address (`url` is this backend's, for information only). Writes the discovery file. Works with the assistant off, outside `container` and `hosted` |
+| `GET /api/assistant/mcp/setup` | `{url, command, args, env_names, discovery_file, claude_code, claude_desktop, token}`: the `claude mcp add` line and the `claude_desktop_config.json` snippet, with the token, made on first use, and no address (`url` is this backend's, for information only). Rewrites the discovery file only while the assistant is on with `claude_mcp` (#557). Works with the assistant off, outside `container` and `hosted` |
 | `POST /api/assistant/mcp/token` | A new token, same shape; any client set up with the old one gets 401 from then on |
 | `GET /api/assistant/mcp/status` | `{connected, last_seen, seconds_ago, client, active, session_id, tool_calls: {used, limit, minutes}}`. `connected`: heard from in the last 90 s (the command says hello every 30 s). `client`: the connected program's own name and version, as it gave them to the MCP command. `tool_calls.used`: calls in the current `limits.minutes` window, the count the limit applies to. `session_id`: the MCP session, while `active` (on, with `claude_mcp` chosen); while active it also rewrites the discovery file if needed |
 | `PUT /api/assistant/mcp/context` | `{context}`, as with a message; filtered by `visibility` on arrival. Needs the assistant on |
