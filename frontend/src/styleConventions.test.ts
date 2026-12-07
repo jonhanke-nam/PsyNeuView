@@ -92,7 +92,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
     count: 8,
     what: "the trace bar's ⏮ ◀ ▶ ⏭ (4), its run / trial segments (2), ▶ Auto-play / ⏸ Pause (1, #338) and ✕ clear (1), at the bar's size",
   },
-  "App.tsx": { count: 1, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418)" },
+  "App.tsx": { count: 2, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418), and the panel's dock button (#533)" },
   "components/graph/PaletteSidebar.tsx": {
     count: 4,
     what:

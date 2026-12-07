@@ -34,6 +34,7 @@ import {
   type TrialInput,
 } from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
+import { useLayoutStore } from "@/stores/layoutStore";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
@@ -179,6 +180,7 @@ interface SubmittedInput {
 }
 
 export function RunPanel() {
+  const dockedRight = useLayoutStore((s) => s.bottomDock === "right");
   const filePath = useModelStore((s) => s.filePath);
   // #1029: run what the user is looking at. While the buffer has unsaved
   // edits this is the preview file, not the model on disk.
@@ -837,7 +839,12 @@ export function RunPanel() {
         fontSize: "var(--pnv-fs-13)",
       }}
     >
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", padding: "12px 0" }}>
+      {/* #533: docked on the right, the inputs and the results stack in one column. */}
+      <div
+        data-testid="run-columns"
+        data-stacked={dockedRight ? "true" : "false"}
+        style={{ display: "flex", flexDirection: dockedRight ? "column" : "row", gap: 16, flexWrap: "wrap", padding: "12px 0" }}
+      >
         {/* Input configuration. #357: anything in it scrolled into view — a
             node's header, a focused trial input — stops below the sticky Run
             row, not under it. Only this column: the row is sticky inside it,
