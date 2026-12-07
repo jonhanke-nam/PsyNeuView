@@ -1107,15 +1107,16 @@ elsewhere:
     home: graph toolbar ▸ Advanced Graph View Options ▸ What the graph shows ▸ Learning (data-testid graph-view-option-learning), and the show_graph tab's Learning box (data-testid show-graph-option-show_learning); one value, #527
     storage: page memory (graphSettingsStore showLearning); not remembered between launches
     notes: >-
-      Shown by default (#527): the canvas always drew a learning pathway's
-      nodes, so the show_graph tab's Learning box starts ticked to match.
-      One value for both views: either control changes the canvas and the
-      show_graph picture. Off, the canvas leaves out the learning parts
+      Hidden by default, as in show_graph (#527). One value for both views:
+      either control changes the canvas and the show_graph picture. Off,
+      the canvas leaves out the learning parts
       (the learning mechanisms, the comparator or prediction error, the
       TARGET input, and the learned projections' diamonds and learning
       projections), as show_graph does, and a one-line notice above the
       canvas says so, with Show learning. A custom layout keeps the
-      positions of the hidden nodes for when they are shown again.
+      positions of the hidden nodes for when they are shown again. An
+      AutodiffComposition has no parts to leave out: show_graph draws its
+      target and loss nodes either way, and so does the canvas.
 
   - id: graph-show-controller
     label: Controller (what the graph shows)

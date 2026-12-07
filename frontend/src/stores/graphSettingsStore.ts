@@ -192,10 +192,12 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   nodeBorderWidth: RENDERING_DEFAULTS.nodeBorderWidth,
   nodeBorderWidthEmphasis: RENDERING_DEFAULTS.nodeBorderWidthEmphasis,
   // #527: one Learning and one Controller choice for the canvas and the
-  // show_graph tab. Learning starts shown, as the canvas always drew a
-  // learning pathway's nodes; so show_graph's Learning box starts ticked.
+  // show_graph tab, starting as show_graph starts: controller shown,
+  // learning hidden (the canvas says so, with Show learning). Learning shown
+  // by default would put the learned projection's diamond on TD Learning's
+  // default view, where Like show_graph runs a line through it.
   showController: true,
-  showLearning: true,
+  showLearning: false,
   showInactive: false,
   showCIMs: false,
   showFullTypes: false,
