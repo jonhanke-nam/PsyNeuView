@@ -36,6 +36,7 @@ import {
   drawnShapes,
   enterView,
   openModel,
+  setOption,
   toggleOption,
   views,
 } from "./showGraphViews";
@@ -279,7 +280,7 @@ test("with learning shown: each projection that learns is show_graph's diamond, 
     const theirs = [...placed.nodes].filter(([, n]) => n.shape === "diamond").map(([n]) => n);
     expect(theirs.length, `${name}: show_graph draws a diamond`).toBeGreaterThan(0);
 
-    await toggleOption(page, "Learning");
+    await setOption(page, "Learning", true);
     for (const mode of ["Auto", "Like show_graph", "Custom"] as const) {
       await chooseLayout(page, mode);
       const drawn = await drawnShapes(page);
@@ -303,8 +304,8 @@ test("with learning shown: each projection that learns is show_graph's diamond, 
       }
     }
     await chooseLayout(page, "Auto");
-    await toggleOption(page, "Learning");
-    // Learning hidden again: no diamonds.
+    await setOption(page, "Learning", false);
+    // Learning hidden: no diamonds.
     expect([...(await drawnShapes(page)).values()].filter((d) => d.shape === "diamond"), `${name}: learning hidden`).toEqual([]);
   }
   console.log(`diamonds compared: ${diamonds}`);
