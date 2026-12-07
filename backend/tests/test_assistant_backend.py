@@ -339,6 +339,38 @@ def test_stop_ends_the_turn_at_once(client, tmp_path, fake):
     assert not any(e["type"] == "tool_result" for e in events)
 
 
+def test_stop_answers_before_the_reply_comes_back_and_drops_it(client, tmp_path, fake):
+    """#555: Stop says "stopped" at once, while the agent's service is still
+    answering, and the reply that arrives after is dropped whole: its text,
+    its tool calls and its proposal never appear, and it isn't added to the
+    conversation."""
+    turn_on(client, tmp_path)
+    edit = {"summary": "late", "ops": [{"op": "rename_node", "args": {"var_name": "a", "new_name": "b"}}]}
+    agent = FakeAgent([("late text", [("propose_app_edit", edit)])])
+    agent.release.clear()
+    fake["agent"] = agent
+    sid = client.post("/api/assistant/sessions").json()["id"]
+    client.post(f"/api/assistant/sessions/{sid}/messages", json={"text": "go"})
+    t0 = time.monotonic()
+    client.post(f"/api/assistant/sessions/{sid}/stop")
+    r = client.get(f"/api/assistant/sessions/{sid}/events?after=0").json()
+    assert r["running"] is False and r["events"][-1] == {**r["events"][-1], "type": "done", "reason": "stopped"}
+    assert time.monotonic() - t0 < 1.0
+    seen = r["next"]
+    # The reply comes back now, with text and a proposal: none of it lands.
+    agent.release.set()
+    session = sessions.get_session(sid)
+    session._thread.join(5)
+    assert not session._thread.is_alive() and agent.calls
+    after = client.get(f"/api/assistant/sessions/{sid}/events?after={seen}").json()
+    assert after["events"] == [] and after["running"] is False
+    assert not session._proposals
+    assert [h["role"] for h in session._history] == ["user"]
+    # A new turn starts cleanly after it.
+    _, events = run_turn(client, fake, [], text="again")
+    assert events[-1]["reason"] == "finished"
+
+
 def test_visibility_filter(client, tmp_path, fake):
     turn_on(client, tmp_path)
     context = {"file_path": "/m.py", "source": "SRC", "selection": ["a"], "errors": ["e"], "results": {"x": 1}, "token": "nope"}

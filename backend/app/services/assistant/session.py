@@ -3,8 +3,10 @@
 A turn runs in a background thread and never blocks the server. The page
 polls events. Limits on tool calls, time and tokens (the spending the
 service reports, summed over the session) are enforced here, in the loop,
-not by anything said to the agent; Stop ends the turn at the next step, and
-a turn already waiting on the agent is discarded when it comes back.
+not by anything said to the agent. Stop ends the turn at once (#555): the
+turn is reported stopped straight away, and a reply the agent's service
+sends back afterwards is dropped whole, so nothing in it (text, tool calls,
+proposals) is shown, run or added to the conversation.
 
 The prompt is kept plain. File contents and tool results are handed to the
 agent as data, marked untrusted, but that marking is never relied on: the
@@ -130,9 +132,26 @@ class Session:
         return turn_id
 
     def stop(self) -> None:
+        """End the running turn now (#555). The turn's thread may still be
+        waiting on the agent's service; whatever it gets back is dropped,
+        since the turn it belonged to is no longer the current one."""
         self._stop.set()
+        with self._lock:
+            if not self._running:
+                return
+            self._running = False
+            self.turn_id = None
+        self.emit("done", reason="stopped")
+
+    def _current(self, turn_id: str | None) -> bool:
+        """Whether ``turn_id`` is still the running turn (not stopped, and
+        no later turn started)."""
+        with self._lock:
+            return turn_id is not None and self._running and self.turn_id == turn_id
 
     def _run_turn(self, agent: agents.Agent, settings: dict, context: dict) -> None:
+        with self._lock:
+            turn_id = self.turn_id
         reason = "finished"
         deadline = time.monotonic() + settings["limits"]["minutes"] * 60
         calls_left = settings["limits"]["tool_calls"]
@@ -151,8 +170,9 @@ class Session:
                     self.emit("refused", tool="", reason=f"the session's spending limit is reached ({self.tokens_used} of {max_tokens} tokens)")
                     break
                 reply = agent.reply(system=SYSTEM_PROMPT, history=list(self._history), tools=assistant_tools.TOOL_DEFINITIONS)
+                # Spent whether or not it is used, so it counts to the limit.
                 self.tokens_used += max(0, int(getattr(reply, "tokens", 0) or 0))
-                if self._stop.is_set():
+                if self._stop.is_set() or not self._current(turn_id):
                     reason = "stopped"
                     break
                 self._history.append({"role": "assistant", "text": reply.text, "raw_message": reply.raw_message})
@@ -162,7 +182,7 @@ class Session:
                     break
                 results = []
                 for call in reply.tool_calls:
-                    if self._stop.is_set():
+                    if self._stop.is_set() or not self._current(turn_id):
                         reason = "stopped"
                         break
                     if calls_left <= 0:
@@ -175,14 +195,20 @@ class Session:
                     break
                 self._history.append({"role": "tool_results", "results": results})
         except agents.AgentError as e:
-            self.emit("error", message=str(e))
+            if self._current(turn_id):
+                self.emit("error", message=str(e))
         except Exception as e:  # never let a turn take the server down
             logger.exception("assistant turn failed")
-            self.emit("error", message=f"the assistant failed: {type(e).__name__}")
+            if self._current(turn_id):
+                self.emit("error", message=f"the assistant failed: {type(e).__name__}")
         finally:
-            self.emit("done", reason=reason)
+            # A turn Stop ended was reported then; it says nothing more.
             with self._lock:
-                self._running = False
+                current = self._running and self.turn_id == turn_id
+                if current:
+                    self._running = False
+            if current:
+                self.emit("done", reason=reason)
 
     def _run_tool(self, call: agents.ToolCall, context: dict) -> dict:
         ok, content = self.call_tool(call.name, call.args, context)
