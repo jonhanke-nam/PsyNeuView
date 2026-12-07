@@ -23,8 +23,10 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Callable, Optional
@@ -68,6 +70,76 @@ _PNV_ARTIFACT_SUFFIXES = (
 
 class CloneError(Exception):
     """Surface-level error suitable for showing in the gear panel."""
+
+
+class CaseClashError(CloneError):
+    """A fetch git refused because two branch names differ only in case (#551).
+
+    PrincetonUniversity/PsyNeuLink has ``models/EGO/testing`` beside
+    ``models/ego/testing``. On a case-insensitive disk (every default Mac
+    disk) git 2.52+ won't write both with its default ("files") ref storage
+    and fails the fetch; the "reftable" storage holds both.
+    """
+
+
+# git's own wording for that refusal (git 2.52+, refs/files-backend).
+_CASE_CLASH_MARKER = "only differ in casing"
+
+# Versions that matter for #551:
+#   2.45 — ``git clone --ref-format=reftable``
+#   2.46 — ``git refs migrate --ref-format=reftable`` (refuses if reflogs exist)
+#   2.48 — ``git refs migrate`` carries reflogs across
+_REFTABLE_CLONE_MIN = (2, 45)
+_REFS_MIGRATE_MIN = (2, 46)
+_REFS_MIGRATE_REFLOGS_MIN = (2, 48)
+
+# Branches PsyNeuView always wants when it has to fall back to a narrow fetch.
+_ALWAYS_FETCH_BRANCHES = ("devel",)
+
+# Keep this many trailing output lines of a failed git command, to classify it.
+_ERROR_TAIL_LINES = 200
+
+
+def _parse_git_version(text: str) -> Optional[tuple[int, int, int]]:
+    """``git version 2.50.1 (Apple Git-155)`` → ``(2, 50, 1)``.
+
+    Also handles ``2.45.0.windows.1`` and two-part ``2.46``. None when the
+    text holds no version.
+    """
+    m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", text)
+    if not m:
+        return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+
+
+@lru_cache(maxsize=1)
+def git_version() -> Optional[tuple[int, int, int]]:
+    """The installed git's version, or None if it can't be read. Cached:
+    clear with ``git_version.cache_clear()`` (tests do)."""
+    try:
+        out = subprocess.check_output(
+            ["git", "--version"], text=True, stderr=subprocess.DEVNULL
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return _parse_git_version(out)
+
+
+def _git_at_least(minimum: tuple[int, int]) -> bool:
+    v = git_version()
+    return v is not None and v[:2] >= minimum
+
+
+def _version_text() -> str:
+    v = git_version()
+    return ".".join(str(p) for p in v) if v else "unknown"
+
+
+def _clone_args() -> list[str]:
+    """Extra ``git clone`` arguments: reftable ref storage on git 2.45+ (#551),
+    so branch names that differ only in case can both be stored. Older git
+    clones as before."""
+    return ["--ref-format=reftable"] if _git_at_least(_REFTABLE_CLONE_MIN) else []
 
 
 def _redact(line: str) -> str:
@@ -156,11 +228,19 @@ def _git(
         bufsize=1,
     )
     assert proc.stdout is not None
+    tail: list[str] = []
     for line in proc.stdout:
-        on_line(_redact(line.rstrip("\n")))
+        redacted = _redact(line.rstrip("\n"))
+        on_line(redacted)
+        tail.append(redacted)
+        if len(tail) > _ERROR_TAIL_LINES:
+            del tail[0]
     code = proc.wait()
     if code != 0:
-        raise CloneError(f"git {' '.join(args)} failed with exit code {code}")
+        message = f"git {' '.join(args)} failed with exit code {code}"
+        if any(_CASE_CLASH_MARKER in line for line in tail):
+            raise CaseClashError(message)
+        raise CloneError(message)
 
 
 def _git_capture(args: list[str], cwd: Path) -> str:
@@ -172,13 +252,21 @@ def _git_capture(args: list[str], cwd: Path) -> str:
 
 
 def ensure_clone(
-    repo: str, token: Optional[str], on_line: Callable[[str], None]
+    repo: str,
+    token: Optional[str],
+    on_line: Callable[[str], None],
+    ref: Optional[str] = None,
 ) -> Path:
     """Make sure a clone of ``repo`` exists under :func:`clone_root`.
 
-    - If the directory is missing: ``git clone`` (paying the one-time cost).
+    - If the directory is missing: ``git clone`` (paying the one-time cost),
+      with reftable ref storage on git 2.45+ (#551).
     - If it exists with the right origin: ``git fetch`` to pick up new
-      commits and any deleted refs (``--prune``).
+      commits and any deleted refs (``--prune``). If git refuses the fetch
+      because two branch names differ only in case, the clone is moved to
+      reftable storage and the fetch retried; failing that, only ``devel``
+      and ``ref`` (the branch about to be checked out) are fetched
+      (:func:`_fetch_with_case_clash_recovery`).
     - If it exists with a *different* origin: refuse — surfacing a clear
       message lets the user resolve manually rather than silently clobber.
 
@@ -190,7 +278,10 @@ def ensure_clone(
 
     if not path.exists():
         on_line(f"Cloning {url} → {path}")
-        _git(["clone", "--quiet", url, str(path)], cwd=None, on_line=on_line, token=token)
+        _git(
+            ["clone", "--quiet", *_clone_args(), url, str(path)],
+            cwd=None, on_line=on_line, token=token,
+        )
         return path
 
     # Existing clone — confirm the remote matches before we touch it.
@@ -208,8 +299,133 @@ def ensure_clone(
         )
 
     on_line(f"Fetching origin in {path}")
-    _git(["fetch", "--prune", "origin"], cwd=path, on_line=on_line, token=token)
+    _fetch_with_case_clash_recovery(path, token, on_line, ref)
     return path
+
+
+def _fetch_with_case_clash_recovery(
+    path: Path,
+    token: Optional[str],
+    on_line: Callable[[str], None],
+    ref: Optional[str],
+) -> None:
+    """``git fetch --prune origin``, recovering from the #551 case clash.
+
+    1. Fetch everything. Usually that's the end of it.
+    2. If git refused because two branch names differ only in case, move
+       the clone to reftable ref storage (``git refs migrate``, git 2.46+)
+       and fetch everything again.
+    3. If the move isn't possible (older git, or it failed), fetch only the
+       branches PsyNeuView needs right now — ``devel`` and ``ref`` — which
+       can't clash.
+    4. If even that fails, say so in plain words.
+
+    The clone's origin is never touched (see :func:`ensure_clone`).
+    """
+    try:
+        _git(["fetch", "--prune", "origin"], cwd=path, on_line=on_line, token=token)
+        return
+    except CaseClashError:
+        pass
+
+    on_line(
+        "PsyNeuLink has branch names that differ only in upper/lower case, and "
+        "git can't store both of them in this clone's current format."
+    )
+    if _migrate_to_reftable(path, on_line):
+        on_line("Fetching origin again")
+        try:
+            _git(["fetch", "--prune", "origin"], cwd=path, on_line=on_line, token=token)
+            return
+        except CaseClashError:
+            pass
+
+    on_line("Fetching only the branches PsyNeuView needs")
+    try:
+        _fetch_needed_branches(path, token, on_line, ref)
+    except CloneError as e:
+        raise CloneError(_case_clash_help(path)) from e
+
+
+def _migrate_to_reftable(path: Path, on_line: Callable[[str], None]) -> bool:
+    """Move the clone's refs to reftable storage. True on success.
+
+    git 2.46 and 2.47 refuse to migrate a repository that has reflogs; a
+    managed clone's reflogs hold nothing PsyNeuView or the user needs, so
+    they are removed first there. Older git can't migrate at all.
+    """
+    if not _git_at_least(_REFS_MIGRATE_MIN):
+        on_line(
+            f"git {_version_text()} can't convert the clone (that needs git 2.46 or later)"
+        )
+        return False
+    if not _git_at_least(_REFS_MIGRATE_REFLOGS_MIN):
+        _drop_reflogs(path, on_line)
+    on_line("Converting the clone to git's reftable format, which can store both")
+    try:
+        _git(["refs", "migrate", "--ref-format=reftable"], cwd=path, on_line=on_line)
+    except CloneError:
+        on_line("Converting the clone failed")
+        return False
+    return True
+
+
+def _drop_reflogs(path: Path, on_line: Callable[[str], None]) -> None:
+    try:
+        git_dir = Path(_git_capture(["rev-parse", "--absolute-git-dir"], cwd=path).strip())
+    except subprocess.CalledProcessError:
+        return
+    logs = git_dir / "logs"
+    if logs.is_dir():
+        on_line("Removing the clone's reflogs so git can convert it")
+        shutil.rmtree(logs, ignore_errors=True)
+
+
+def _fetch_needed_branches(
+    path: Path,
+    token: Optional[str],
+    on_line: Callable[[str], None],
+    ref: Optional[str],
+) -> None:
+    """Fetch ``devel`` and ``ref`` only, into their usual ``origin/`` names.
+
+    ``ref`` may be a branch, a tag or a commit. Tried first as a branch;
+    if origin has no such branch, ``devel`` (with tags) is fetched and then
+    ``ref`` by itself, which covers a tag or a commit.
+    """
+    branches = list(_ALWAYS_FETCH_BRANCHES)
+    if ref and ref not in branches:
+        branches.append(ref)
+
+    def refspec(branch: str) -> str:
+        return f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
+
+    try:
+        _git(
+            ["fetch", "--tags", "origin", *(refspec(b) for b in branches)],
+            cwd=path, on_line=on_line, token=token,
+        )
+        return
+    except CloneError:
+        if len(branches) == len(_ALWAYS_FETCH_BRANCHES):
+            raise
+    # ``ref`` isn't a branch on origin: a tag or a commit.
+    _git(
+        ["fetch", "--tags", "origin", *(refspec(b) for b in _ALWAYS_FETCH_BRANCHES)],
+        cwd=path, on_line=on_line, token=token,
+    )
+    _git(["fetch", "origin", ref], cwd=path, on_line=on_line, token=token)
+
+
+def _case_clash_help(path: Path) -> str:
+    return (
+        "Couldn't update PsyNeuLink's source: its repository has branch names "
+        "that differ only in upper/lower case (such as models/EGO/testing and "
+        "models/ego/testing). Your Mac's disk treats those as the same name, "
+        f"and git {_version_text()} can't store both in this clone. To fix it, "
+        "update git to 2.46 or later and try again, or delete "
+        f"{path} so PsyNeuView makes a fresh copy."
+    )
 
 
 def clone_into(
@@ -229,7 +445,10 @@ def clone_into(
     """
     url = _https_url(repo)
     on_line(f"Downloading {url} → {target}")
-    _git(["clone", "--quiet", url, str(target)], cwd=None, on_line=on_line, token=token)
+    _git(
+        ["clone", "--quiet", *_clone_args(), url, str(target)],
+        cwd=None, on_line=on_line, token=token,
+    )
 
 
 def is_dirty(path: Path) -> bool:

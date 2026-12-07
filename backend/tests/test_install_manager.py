@@ -509,7 +509,7 @@ def _stub_clone_manager_for_route_tests(monkeypatch):
     thread spawned by manager.start() runs for real, so we can't let it
     fire actual git/pip subprocesses.
     """
-    monkeypatch.setattr(im.clone_manager, "ensure_clone", lambda repo, token, on_line: Path("/tmp/fake-clone"))
+    monkeypatch.setattr(im.clone_manager, "ensure_clone", lambda repo, token, on_line, ref=None: Path("/tmp/fake-clone"))
     monkeypatch.setattr(im.clone_manager, "checkout", lambda path, ref, on_line: "deadbeef" * 5)
     monkeypatch.setattr(
         im.clone_manager,
@@ -597,7 +597,7 @@ def _stub_clone_manager(
         "mark_installed": [],
     }
 
-    def fake_ensure_clone(repo, token, on_line):
+    def fake_ensure_clone(repo, token, on_line, ref=None):
         calls["ensure_clone"].append((repo, token))
         for line in ensure_clone_lines:
             on_line(line)
@@ -699,7 +699,7 @@ def test_github_flow_marks_failed_when_clone_manager_raises(monkeypatch):
     callback_calls: list[bool] = []
     manager.register_on_success(lambda: callback_calls.append(True))
 
-    def raise_clone_error(repo, token, on_line):
+    def raise_clone_error(repo, token, on_line, ref=None):
         raise clone_manager.CloneError("origin mismatch at /x")
 
     monkeypatch.setattr(im.clone_manager, "ensure_clone", raise_clone_error)

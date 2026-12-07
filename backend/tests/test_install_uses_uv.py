@@ -213,7 +213,7 @@ def test_a_kept_release_downloads_with_pip_and_installs_with_uv(uv, runs, tmp_pa
 def test_a_managed_clone_installs_editable_with_uv(uv, runs, monkeypatch):
     calls, _ = runs
     clone = Path("/tmp/managed-clone-fake")
-    monkeypatch.setattr(clone_manager, "ensure_clone", lambda repo, token, on_line: clone)
+    monkeypatch.setattr(clone_manager, "ensure_clone", lambda repo, token, on_line, ref=None: clone)
     monkeypatch.setattr(clone_manager, "checkout", lambda path, ref, on_line: "a" * 40)
     monkeypatch.setattr(
         clone_manager, "editable_state",

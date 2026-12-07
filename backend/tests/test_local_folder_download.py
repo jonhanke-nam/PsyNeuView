@@ -301,6 +301,8 @@ def test_a_folder_that_fills_up_during_the_download_is_not_touched(monkeypatch, 
 def test_clone_into_uses_the_managed_clones_git_and_token(monkeypatch, tmp_path):
     seen = []
     monkeypatch.setattr(clone_manager, "_git", lambda args, cwd, on_line, token=None: seen.append((args, cwd, token)))
+    # Reftable ref storage on newer git (#551) is covered in test_clone_manager_case_refs.
+    monkeypatch.setattr(clone_manager, "_clone_args", lambda: [])
     clone_manager.clone_into("PrincetonUniversity/PsyNeuLink", tmp_path / "x", "tok", lambda line: None)
     assert seen == [(["clone", "--quiet", "https://github.com/PrincetonUniversity/PsyNeuLink.git", str(tmp_path / "x")], None, "tok")]
 
