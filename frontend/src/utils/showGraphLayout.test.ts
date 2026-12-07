@@ -116,6 +116,24 @@ describe("Like show_graph layout (#19)", () => {
     for (let i = 1; i < row.length; i++) expect(row[i] - row[i - 1]).toBeGreaterThanOrEqual(190);
   });
 
+  it("grows the picture until a learned projection's diamond is no larger than show_graph's (#572)", () => {
+    // show_graph's diamond 754 by 36 points; PsyNeuView's, its name in the
+    // canvas's font inside, 1067 by 51: show_graph's lines just past its tips
+    // would run through them unless the picture grows by the larger of
+    // 1067 / 754 and 51 / 36.
+    const diamond = { id: "P", type: "learnedProjectionNode", position: { x: 0, y: 0 }, data: {}, measured: { width: 1067, height: 51 } } as Node;
+    const other = mech("A", 100, 40);
+    const placement = {
+      signature: "",
+      nodes: new Map([["P", { x: 431, y: 100, w: 754, h: 36, shape: "diamond" }], ["A", { x: 431, y: 300, w: 80, h: 36 }]]),
+      clusters: new Map(),
+      edges: [],
+    };
+    expect(scaleFor([diamond, other], placement).sx).toBeCloseTo(Math.max(1067 / 754, 51 / 36), 3);
+    // Without the diamond, no growth beyond the rows' own need.
+    expect(scaleFor([other], placement).sx).toBeLessThan(1.2);
+  });
+
   it("enlarges the picture so no two boxes overlap", async () => {
     const W = 260;
     const H = 90;

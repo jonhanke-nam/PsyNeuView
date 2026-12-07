@@ -391,6 +391,19 @@ export function scaleFor(
     (rows.get(key) ?? rows.set(key, []).get(key)!).push(p);
   }
   let scale = MIN_SCALE * spacing;
+  // #572: a learned projection's diamond is far flatter than an oval, and
+  // show_graph runs lines just past its tips. PsyNeuView draws it larger than
+  // show_graph does (its name in the canvas's font must fit inside), so the
+  // picture grows until each diamond is no larger, at the picture's scale,
+  // than show_graph's own: then show_graph's lines clear it as they clear
+  // show_graph's, and no line runs through its tips.
+  for (const n of nodes) {
+    if (n.type !== LEARNED_PROJECTION_NODE) continue;
+    const o = placement.nodes.get(n.id);
+    if (!o || !(o.w > 0) || !(o.h > 0)) continue;
+    const { w, h } = nodeSize(n);
+    scale = Math.max(scale, w / o.w, h / o.h);
+  }
   for (const row of rows.values()) {
     row.sort((a, b) => a.x - b.x);
     for (let i = 1; i < row.length; i++) {
