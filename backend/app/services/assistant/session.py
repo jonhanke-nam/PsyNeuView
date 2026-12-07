@@ -87,7 +87,10 @@ class Session:
             "id": uuid.uuid4().hex,
             "kind": fields["kind"],
             "summary": fields["summary"],
-            "state": "pending",
+            # A proposal that fails the write's own checks can't be applied
+            # (#556): it says why, and there is nothing to approve.
+            "state": "cannot_apply" if fields.get("cannot_apply") else "pending",
+            "cannot_apply": fields.get("cannot_apply") or None,
             "base_hash": fields.get("base_hash"),
             "ops": fields.get("ops") or [],
             "path": fields.get("path"),

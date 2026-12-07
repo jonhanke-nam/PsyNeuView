@@ -504,6 +504,36 @@ def _keep_previous(real: Path, fd: int) -> Path:
     return kept
 
 
+def check_text(path: str, text, *, new: bool) -> None:
+    """The checks on what is written, apart from where (``PathRefused`` when
+    one fails): text, not too large, and for a new file, a model file by its
+    content too. The write makes them, and so does the proposal (#556), so a
+    proposal that could never be written says why at once instead of
+    offering an Approve that is then refused."""
+    if not isinstance(text, str):
+        raise PathRefused(path, "not_text", "The proposed content isn't text.")
+    data = text.encode("utf-8")
+    if len(data) > MAX_FILE_BYTES:
+        raise PathRefused(path, "too_large", f"Larger than {MAX_FILE_BYTES // (1024 * 1024)} MiB: {Path(path).name}")
+    if not new:
+        return
+    name = Path(path).name
+    if _is_layout(name):
+        try:
+            json.loads(text)
+        except ValueError:
+            raise PathRefused(path, "wrong_type", "A layout file must be JSON.")
+        return
+    # A new file has to be a model file by content too, not just by name: a
+    # .py that doesn't use PsyNeuLink is a module, not a model, and MDF has
+    # to classify as MDF.
+    c = classify_upload(name, data)
+    if c.file_type not in (FileType.PNL_PYTHON, FileType.MDF_JSON, FileType.MDF_YAML):
+        raise PathRefused(path, "wrong_type", c.error or f"Not a model file: {name}")
+    if c.file_type is FileType.PNL_PYTHON and not imports_psyneulink(text):
+        raise PathRefused(path, "wrong_type", f"Not a PsyNeuLink model (no psyneulink import): {name}")
+
+
 def write_model_file(path: str, text: str, *, base_hash: str | None) -> Path:
     # A process an earlier model left running must not be there to read what
     # the assistant writes now (#311, T3): end any first.
@@ -525,30 +555,14 @@ def _write_model_file(path: str, text: str, *, base_hash: str | None) -> Path:
     ``previous_versions_dir()``; the write lands by atomic rename; and the
     result is marked unreviewed, so it doesn't run until approved.
     """
-    if not isinstance(text, str):
-        raise PathRefused(path, "not_text")
+    check_text(path, text, new=False)
     data = text.encode("utf-8")
-    if len(data) > MAX_FILE_BYTES:
-        raise PathRefused(path, "too_large")
     fd, parent_fd, name, real, _access = _open_allowed(path, write=True, must_exist=False)
     try:
         if fd is None:
             if base_hash is not None:
                 raise PathRefused(path, "stale", f"{name} no longer exists; look again before writing.")
-            if _is_layout(name):
-                try:
-                    json.loads(text)
-                except ValueError:
-                    raise PathRefused(path, "wrong_type", "A layout file must be JSON.")
-            else:
-                # A new file has to be a model file by content too, not just
-                # by name: a .py that doesn't use PsyNeuLink is a module, not
-                # a model, and MDF has to classify as MDF.
-                c = classify_upload(name, data)
-                if c.file_type not in (FileType.PNL_PYTHON, FileType.MDF_JSON, FileType.MDF_YAML):
-                    raise PathRefused(path, "wrong_type", c.error or f"Not a model file: {name}")
-                if c.file_type is FileType.PNL_PYTHON and not imports_psyneulink(text):
-                    raise PathRefused(path, "wrong_type", f"Not a PsyNeuLink model (no psyneulink import): {name}")
+            check_text(path, text, new=True)
         else:
             _file_kind(real)
             current = _read_fd(fd, path)

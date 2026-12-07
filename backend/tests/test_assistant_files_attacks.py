@@ -257,7 +257,7 @@ def test_oversized_refused(folders):
         files.read_model_file(str(big))
     with pytest.raises(PathRefused):
         files.write_model_file(str(big), "x", base_hash=None)
-    with pytest.raises(PathRefused, match="too_large"):
+    with pytest.raises(PathRefused, match="too_large|Larger"):
         files.write_model_file(str(folders["rw"] / "new.py"), "x" * (files.MAX_FILE_BYTES + 1), base_hash=None)
     assert all(f["name"] != "big.py" for f in files.list_model_files())
 

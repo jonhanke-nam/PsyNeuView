@@ -427,6 +427,28 @@ def test_file_write_accept_keeps_previous_and_marks_unreviewed(client, tmp_path,
     assert new_text not in json.dumps(log)
 
 
+def test_a_proposal_that_cant_be_written_says_why_and_cant_be_accepted(client, tmp_path, fake):
+    """#556: a new .py without ``import psyneulink`` is refused by the write.
+    The proposal says so when it is made (state ``cannot_apply``, with the
+    reason), the agent is told, and accepting it is refused, nothing written."""
+    folder = turn_on(client, tmp_path)
+    client.put("/api/assistant/settings", json={"confirm_raise": True, "visibility": {"files": True},
+                                                "folders": [{"path": str(folder), "access": "read_write"}]})
+    target = folder / "helper.py"
+    _, events = run_turn(client, fake, [("", [("propose_file_write", {"path": str(target), "text": "x = 1\n", "summary": "Add a helper"})])])
+    proposal = [e for e in events if e["type"] == "proposal"][0]["proposal"]
+    assert proposal["state"] == "cannot_apply"
+    assert "Not a PsyNeuLink model" in proposal["cannot_apply"]
+    told = fake["agent"].calls[-1]["history"][-1]["results"][0]["content"]
+    assert "cannot_apply" in told and "Not a PsyNeuLink model" in told
+    r = client.post(f"/api/assistant/proposals/{proposal['id']}/accept", json={"current_hash": None})
+    assert r.status_code == 409 and not target.exists()
+    # A real model in the same place is offered as before.
+    _, events = run_turn(client, fake, [("", [("propose_file_write", {"path": str(target), "text": "import psyneulink as pnl\n", "summary": "Add a model"})])])
+    proposal = [e for e in events if e["type"] == "proposal"][0]["proposal"]
+    assert proposal["state"] == "pending" and proposal["cannot_apply"] is None
+
+
 def test_reject_and_no_accept_tool(client, tmp_path, fake):
     turn_on(client, tmp_path)
     _, events = run_turn(client, fake, [("", [("propose_app_edit", {"summary": "s", "ops": [{"op": "rename_node", "args": {"var_name": "a", "new_name": "b"}}]})])])

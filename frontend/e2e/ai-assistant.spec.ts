@@ -466,6 +466,31 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     expect(stub.accepted).toEqual([]);
   });
 
+  test("a proposal that can't be applied says why and offers no Approve (#556)", async ({ page }) => {
+    const stub = await stubAssistant(page, { enabled: true });
+    await page.goto("/");
+    await page.getByTestId("tab-assistant").click();
+    await sendMessage(page, "Write a helper module");
+    reply(stub, [
+      {
+        t: "",
+        type: "proposal",
+        proposal: {
+          id: "p3", kind: "file_write", summary: "Write helper.py", state: "cannot_apply", base_hash: null,
+          ops: [], path: "/Users/me/Models/helper.py", before: null, after: "x = 1\n", freeform_python: true,
+          warnings: [], cannot_apply: "Not a PsyNeuLink model (no psyneulink import): helper.py",
+        },
+      },
+    ]);
+    const card = page.getByTestId("assistant-proposal");
+    await expect(card.getByTestId("assistant-proposal-cannot-apply")).toContainText("Not a PsyNeuLink model");
+    await expect(card.getByTestId("assistant-proposal-state")).toHaveText("Can't be applied");
+    await expect(card.getByTestId("assistant-proposal-accept")).toHaveCount(0);
+    await expect(card.getByTestId("assistant-proposal-reject")).toHaveCount(0);
+    await shot(page, "07-cannot-apply");
+    expect(stub.accepted).toEqual([]);
+  });
+
   test("Stop ends the turn, from the button and from the shortcut", async ({ page }) => {
     const stub = await stubAssistant(page, { enabled: true });
     await page.goto("/");
