@@ -53,9 +53,12 @@ the "shorthand". A node with several ports can give labels per port,
 ## Where PsyNeuView shows them
 
 - **Inspector.** Select a node: **Input labels** and **Output labels** list
-  each port's labels, under the port's name (`COLOR port 0 (shorthand)`), as
-  `red = [1, 0]`.
-- **Run tab.** Each input field takes a label as well as numbers. It suggests
+  each port's labels, under the port's name and place (`COLOR first port`),
+  as `red = [1, 0]`. Labels given to the node itself, not to a named port, go
+  to its first port, as PsyNeuLink applies them; the tooltip says so.
+- **Run tab.** A node with one input port that the model names is shown with
+  its port's name too (`color_input · COLOR`). Each input field takes a label
+  as well as numbers. It suggests
   the port's labels as you type and shows the value beside the field,
   `= [1, 0]`. A word that is not one of the port's labels is flagged, and Run
   waits until it is fixed.
