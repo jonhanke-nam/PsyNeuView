@@ -21,6 +21,20 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The write guard met the custom examples' element names (2026-12-07)
+
+**Caught by:** `backend pytest` → `test_model_writes_registered.py`, red on
+#566's own CI (all three backend jobs) and again locally on the 0.6.18-rc3
+batch
+
+#566 (custom examples in the Open menu, #543) opens an example as a working
+copy and copies its element names (`<model>.elements.yaml`) beside it with
+`shutil.copyfile`. The model's source itself goes through
+`write_model_source`, as it should, but the guard from #450 rightly asks every
+other direct write to be listed with its reason. The sidecar copy is not a
+model's source, so it is now listed in `NOT_MODEL_WRITES`. #566's own branch
+needs the same line.
+
 ## PsyNeuLink's case-clashing branches broke the macOS install (2026-12-01)
 
 **Caught by:** `backend-tests` → "macOS PyTorch runs (#458)", at "Install
