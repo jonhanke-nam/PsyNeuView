@@ -34,6 +34,7 @@ import {
   type TrialInput,
 } from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
+import { namedSinglePort } from "@/utils/portWording";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
@@ -1848,7 +1849,8 @@ function InputNodeEditor({
           zIndex: 1,
         }}
       >
-        {node.name}{" "}
+        {node.name}
+        <PortNameTag node={node} />{" "}
         <span style={{ color: "var(--pnv-text-faint)" }}>
           {node.inputPorts.length > 1
             ? `[${node.inputPorts.length} ports: ${node.inputPorts
@@ -1937,6 +1939,26 @@ function InputNodeEditor({
 function elementNames(labels: string[], cellGrid: boolean): string {
   if (cellGrid || labels.length === 0 || labels.every((l, i) => l === `[${i}]`)) return "";
   return `: ${labels.join(", ")}`;
+}
+
+/**
+ * ` · COLOR`: the model's name for a node's one input port, shown after the
+ * node's name in the Run tab (#544). Nothing for PsyNeuLink's default port
+ * names, or for a node with several ports, whose fields are named by port.
+ */
+function PortNameTag({ node }: { node: InputNodeInfo }) {
+  const port = namedSinglePort(node.inputPorts, node.name);
+  if (!port) return null;
+  return (
+    <span
+      data-testid={`run-input-port-name-${node.name}`}
+      title={`${node.name}'s input port is called ${port}`}
+      style={{ color: "var(--pnv-text-faint)" }}
+    >
+      {" · "}
+      {port}
+    </span>
+  );
 }
 
 /** `[_, _]`: the shape a port expects, as a placeholder (#330, #332). */
@@ -2332,32 +2354,45 @@ function TrialGroupedEditor({
               ✕
             </Button>
           </div>
+          {/* #544: names and fields in two columns, so the fields line up
+              however long a node's name and its port's name are. */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "max-content minmax(0, 1fr)",
+              columnGap: 6,
+              rowGap: 3,
+              alignItems: "center",
+              marginBottom: 3,
+            }}
+          >
           {nodes.map((node) => {
             const labels = labelsByVar[node.varName] || [];
             const names = elementNames(labels, cellGrid);
             return (
-              <div
-                key={node.varName}
-                style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}
-              >
+              <div key={node.varName} style={{ display: "contents" }}>
                 <span
                   style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", minWidth: 70 }}
                   title={names ? `${node.name}${names}` : undefined}
                 >
                   {node.name}
+                  <PortNameTag node={node} />
                 </span>
-                <TrialPorts
-                  node={node}
-                  trial={t}
-                  labels={labels}
-                  texts={(cells[node.varName] || [])[t] || []}
-                  parsed={(parsed[node.varName] || [])[t] || []}
-                  cellGrid={cellGrid}
-                  onCell={onCell}
-                />
+                <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+                  <TrialPorts
+                    node={node}
+                    trial={t}
+                    labels={labels}
+                    texts={(cells[node.varName] || [])[t] || []}
+                    parsed={(parsed[node.varName] || [])[t] || []}
+                    cellGrid={cellGrid}
+                    onCell={onCell}
+                  />
+                </div>
               </div>
             );
           })}
+          </div>
         </div>
       ))}
     </div>
