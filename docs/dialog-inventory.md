@@ -130,7 +130,6 @@ needs a ×.
 | The walkthrough's spotlight and pointer | `graph/TourOverlay.tsx` | pointer-events none; the walkthrough bar (a real row, not an overlay) has Stop |
 | The canvas gesture hints and the stale-graph banner | `graph/GraphCanvas.tsx` | status; Escape there cancels the gesture, which runs before the stack |
 | The GSC legend | `graph/GSCLegend.tsx` | canvas furniture with its own hide button and a remembered position |
-| The trace step strip | `graph/TraceControls.tsx` | a control strip; Escape inside its step field cancels the edit |
 | The dangling-projection notice | `graph/ValidationPanel.tsx` | folds, never closes: the problems are still there |
 | The busy wheel, over the graph or the workspace | `common/BusyIndicator.tsx` | status (#38, #220); one at a time, pointer-events none, and it goes when the work is done |
 | The focus breadcrumb and the off-screen nodes button | `graph/FocusBreadcrumb.tsx`, `graph/OffscreenNodesIndicator.tsx` | canvas furniture |

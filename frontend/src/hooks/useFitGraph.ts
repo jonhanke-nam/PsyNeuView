@@ -20,6 +20,7 @@
 import { useCallback } from "react";
 import { useReactFlow, useStoreApi, type Rect, type Viewport } from "@xyflow/react";
 import { useShowGraphCurves, type Point } from "@/stores/showGraphCurvesStore";
+import { fitAvoidingOverlays, fitInBox, type Box } from "@/utils/canvasFreeSpace";
 
 /** The margin Fit leaves on every side, in screen pixels. */
 export const FIT_MARGIN_PX = 24;
@@ -52,18 +53,7 @@ export function fitViewport(
   height: number,
   { margin = FIT_MARGIN_PX, minZoom = 0, maxZoom = Infinity }: { margin?: number; minZoom?: number; maxZoom?: number } = {},
 ): Viewport {
-  const mx = Math.min(margin, width * 0.1);
-  const my = Math.min(margin, height * 0.1);
-  const zx = bounds.width > 0 ? (width - 2 * mx) / bounds.width : Infinity;
-  const zy = bounds.height > 0 ? (height - 2 * my) / bounds.height : Infinity;
-  let zoom = Math.min(zx, zy);
-  if (!Number.isFinite(zoom)) zoom = 1;
-  zoom = Math.min(Math.max(zoom, minZoom), maxZoom);
-  return {
-    x: width / 2 - (bounds.x + bounds.width / 2) * zoom,
-    y: height / 2 - (bounds.y + bounds.height / 2) * zoom,
-    zoom,
-  };
+  return fitInBox(bounds, { x0: 0, y0: 0, x1: width, y1: height }, { margin, minZoom, maxZoom });
 }
 
 /** `a` grown to take in `b`. */
@@ -114,6 +104,26 @@ export function drawnBounds(
   return { x: toX(x0), y: toY(y0), width: (x1 - x0) / zoom, height: (y1 - y0) / zoom };
 }
 
+/**
+ * What is drawn over the canvas and must not cover the graph (#533): the zoom
+ * controls, and whatever is marked `data-pnv-canvas-overlay` (the Legend, the
+ * focus breadcrumb, the validation strip).
+ */
+export const CANVAS_OVERLAY_SELECTOR = ".react-flow__controls, [data-pnv-canvas-overlay]";
+
+/** The canvas's overlays as boxes from the canvas's top left (`origin`). */
+export function overlayBoxes(domNode: Element | null | undefined, origin: { left: number; top: number }): Box[] {
+  const scope = domNode?.parentElement;
+  if (!scope) return [];
+  const out: Box[] = [];
+  for (const el of scope.querySelectorAll(CANVAS_OVERLAY_SELECTOR)) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    out.push({ x0: r.left - origin.left, y0: r.top - origin.top, x1: r.right - origin.left, y1: r.bottom - origin.top });
+  }
+  return out;
+}
+
 export function useFitGraph(): () => void {
   const { setViewport, getNodes, getNodesBounds } = useReactFlow();
   const store = useStoreApi();
@@ -127,6 +137,14 @@ export function useFitGraph(): () => void {
       boundsWithPoints(getNodesBounds(nodes), curves.flatMap((c) => c.points)),
       drawnBounds(domNode, transform, origin),
     );
-    void setViewport(fitViewport(bounds, width, height, { minZoom, maxZoom }));
+    // #533: inside the space the overlays leave free, when they would cover a node.
+    const nodeRects = nodes.filter((n) => !n.hidden).map((n) => getNodesBounds([n]));
+    void setViewport(
+      fitAvoidingOverlays(bounds, nodeRects, width, height, overlayBoxes(domNode, origin), {
+        margin: FIT_MARGIN_PX,
+        minZoom,
+        maxZoom,
+      }),
+    );
   }, [setViewport, getNodes, getNodesBounds, store]);
 }

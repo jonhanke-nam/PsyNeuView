@@ -27,6 +27,8 @@ export function ValidationPanel() {
   return (
     <div
       data-testid="validation-panel"
+      // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
+      data-pnv-canvas-overlay="validation"
       style={{
         position: "absolute",
         top: 10,

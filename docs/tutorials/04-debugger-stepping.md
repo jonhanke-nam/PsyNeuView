@@ -20,7 +20,9 @@ How to step through a run and inspect each node's state as execution unfolds.
 ## 1. Run the model
 
 Run the model as usual (Run tab → **Run Model**). Once it completes, a **TRACE**
-stepper appears beneath the canvas.
+stepper appears beneath the canvas, docked to the top of the bottom panel
+(or at the foot of the graph when the panel is folded away), so it never
+covers a node.
 
 ![The TRACE stepper after a run](assets/debugger/01-trace-bar.png)
 
