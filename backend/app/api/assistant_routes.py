@@ -13,7 +13,7 @@ import hashlib
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.services import deployment_mode
@@ -51,7 +51,7 @@ async def get_settings():
 
 
 @router.put("/settings")
-async def put_settings(body: dict = Body(...)):
+async def put_settings(request: Request, body: dict = Body(...)):
     available()
     confirm = bool(body.get("confirm_raise", False))
     try:
@@ -64,6 +64,12 @@ async def put_settings(body: dict = Body(...)):
         raise HTTPException(status_code=400, detail={"reason": "sandbox_required", "message": str(e)})
     except assistant_settings.SettingsError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    # The MCP discovery file follows the change at once (#557): written when
+    # the assistant is turned on with Claude over MCP, removed when it is
+    # turned off or another agent is chosen.
+    from app.services.assistant import mcp_link
+    server = request.scope.get("server")
+    mcp_link.sync(new, int(server[1]) if server and len(server) > 1 and server[1] else None)
     return {**new, "available": True}
 
 

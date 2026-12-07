@@ -208,15 +208,34 @@ def _holds_file() -> bool:
     return False
 
 
-def claim_at_start() -> None:
-    """At start, when Claude over MCP is the chosen agent. Never raises."""
-    try:
+def wanted(settings: dict | None = None) -> bool:
+    """Whether the discovery file should exist (#557): only while the
+    assistant is on with Claude over MCP chosen. Off means absent, so
+    nothing is written before the user has turned the assistant on."""
+    if settings is None:
         from app.services.assistant import settings as assistant_settings
+        settings = assistant_settings.get_settings()
+    return bool(settings.get("enabled")) and (settings.get("agent") or {}).get("type") == AGENT_TYPE
 
-        if assistant_settings.get_settings()["agent"]["type"] == AGENT_TYPE:
-            claim(startup_port())
-    except Exception:  # never stop the start
-        logger.exception("couldn't write the MCP discovery file")
+
+def sync(settings: dict | None = None, port: int | None = None) -> bool:
+    """Write the file or remove it to match the settings now (#557): after
+    every settings change, so turning the assistant on writes it and
+    turning it off, or choosing another agent, removes it at once. Never
+    raises. True when this backend holds the file afterwards."""
+    try:
+        if wanted(settings):
+            return claim(port if port is not None else (_claimed_port or startup_port()))
+        release()
+    except Exception:  # noqa: BLE001 - a settings change never fails on this
+        logger.exception("couldn't update the MCP discovery file")
+    return False
+
+
+def claim_at_start() -> None:
+    """At start, only while the assistant is on with Claude over MCP chosen
+    (#557). Never raises."""
+    sync(port=startup_port())
 
 
 def release() -> None:
