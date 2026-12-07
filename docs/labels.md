@@ -58,7 +58,9 @@ the "shorthand". A node with several ports can give labels per port,
 - **Run tab.** Each input field takes a label as well as numbers. It suggests
   the port's labels as you type and shows the value beside the field,
   `= [1, 0]`. A word that is not one of the port's labels is flagged, and Run
-  waits until it is fixed.
+  waits until it is fixed. While you are still typing a label (`co`, on the
+  way to `color naming`), the field shows the labels it may become instead,
+  and is flagged only when you pause or leave the field.
 - **Results.** In each trial card and in the **Results table**, a value that
   matches an output label has the label beside it: `response [1, 0]  red`.
   The CSV export has a `label` column.
