@@ -74,7 +74,7 @@ export function separatorKeyAction(
 export class PressTracker {
   private start: { x: number; y: number; id: number } | null = null;
   dragging = false;
-  constructor(private readonly vertical: boolean) {}
+  constructor(readonly vertical: boolean) {}
   down(x: number, y: number, id: number) {
     this.start = { x, y, id };
     this.dragging = false;
@@ -211,7 +211,11 @@ export function PanelEdgeHandle({
 }: PanelEdgeHandleProps) {
   const vertical = orientation === "vertical";
   // A press in progress: where it began, and whether it has become a drag.
+  // Rebuilt when the orientation changes: the bottom panel's handle turns
+  // from horizontal to vertical when the panel docks on the right (#533), and
+  // a tracker kept from before measured the drag along the wrong axis.
   const press = useRef<PressTracker>(new PressTracker(vertical));
+  if (press.current.vertical !== vertical) press.current = new PressTracker(vertical);
   // Set when a press turned into a drag, so the click that may follow is not a toggle.
   const suppressClick = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
