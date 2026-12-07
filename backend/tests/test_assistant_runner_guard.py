@@ -223,6 +223,7 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/checkout_updates.py": (1, 0),  # git
         "services/clone_manager.py": (3, 0),     # git
         "services/assistant/review.py": (1, 0),
+        "services/assistant/guard_integrity.py": (1, 0),  # not a start: it names sandbox_worker.py among the guard modules it hashes (#560)
         "services/assistant/reach.py": (0, 3),   # not a load: the names of calls that load code, which it looks for in a model's text (#518)  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)
         "services/fresh_source.py": (0, 1),      # module_spec (#481): the model's own spec, loaded by its callers after require_runnable/check_model_path; FreshSourceLoader.get_code asks the guard's vet (#179)
         "services/converter.py": (0, 1),         # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
