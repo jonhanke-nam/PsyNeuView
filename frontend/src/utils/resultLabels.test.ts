@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   hasResultLabels,
+  matchingLabels,
+  typedInputLabels,
   nodeTrialLabels,
   outputLabelText,
   outputLabelTitle,
@@ -60,5 +62,38 @@ describe("result labels (#459)", () => {
     const csv = resultsCsv({ results: [{ trial: 0, output: [[1]], labels: [["a, b"]] }] });
     expect(csv).toContain('"a, b"');
     expect(csv).toContain("output[0]");
+  });
+});
+
+describe("matchingLabels (#540)", () => {
+  const labels = [
+    { label: "red", value: [1, 0] },
+    { label: "warm", value: [1, 0] },
+    { label: "green", value: [0, 1] },
+    { label: "odd", value: null },
+  ];
+  it("finds every label whose value equals this one, to within rounding", () => {
+    expect(matchingLabels([[1, 0]], labels)).toEqual(["red", "warm"]);
+    expect(matchingLabels([0, 1 + 1e-9], labels)).toEqual(["green"]);
+  });
+  it("finds none for a value between labels, a wrong length, or no numbers", () => {
+    expect(matchingLabels([0.5, 0.5], labels)).toEqual([]);
+    expect(matchingLabels([1, 0, 0], labels)).toEqual([]);
+    expect(matchingLabels("red", labels)).toEqual([]);
+    expect(matchingLabels([1, 0], [])).toEqual([]);
+  });
+});
+
+describe("typedInputLabels (#540)", () => {
+  it("reads a one-port node's typed label for a trial", () => {
+    expect(typedInputLabels(["red", [0, 1]], 0, 1)).toEqual(["red"]);
+    expect(typedInputLabels(["red", [0, 1]], 1, 1)).toBeNull();
+  });
+  it("reads each port's label for a node with several", () => {
+    expect(typedInputLabels([[[1, 0], "go"]], 0, 2)).toEqual([null, "go"]);
+  });
+  it("is null when the run sent nothing for the trial", () => {
+    expect(typedInputLabels(undefined, 0, 1)).toBeNull();
+    expect(typedInputLabels(["red"], 3, 1)).toBeNull();
   });
 });
