@@ -57,6 +57,7 @@ async function leaveOnStep2(page: Page, edit: string) {
     return s.source === s.savedSource && s.source.includes(edit);
   }).toBe(true);
   await selectNode(page, "color_hidden");
+  await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
   await expect(page.getByTestId("tour-bar")).toContainText("step 2 of 2", { timeout: 10_000 });
   await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), PROGRESS_KEY)).toContain('"step":1');
   await page.getByTestId("tour-dismiss").click();
@@ -71,6 +72,7 @@ async function expectResumed(page: Page, edit: string) {
   await expect.poll(async () => (await tourState(page)).savedSource, { timeout: 30_000 }).toContain(edit);
   // And the step carries on from there.
   await selectNode(page, "word_hidden");
+  await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
   await expect(page.getByTestId("tour-bar")).toContainText("complete", { timeout: 10_000 });
 }
 

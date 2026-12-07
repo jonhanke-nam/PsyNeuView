@@ -14,6 +14,7 @@ test.describe("Walkthrough steps inside a menu", { tag: "@ci" }, () => {
     const bar = page.getByTestId("tour-bar");
     await expect(bar).toContainText("step 1 of", { timeout: 30_000 });
     await page.getByTestId("open-menu").click();
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(bar).toContainText("step 2 of", { timeout: 10_000 });
 
     const list = page.getByTestId("open-menu-list");

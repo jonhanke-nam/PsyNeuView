@@ -73,6 +73,8 @@ test.describe("Course walkthroughs open their model", () => {
 
     // The demo itself passes it.
     await openFromMenu(page, EGO);
+    await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-done", "true", { timeout: 30_000 });
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of", { timeout: 30_000 });
   });
 });

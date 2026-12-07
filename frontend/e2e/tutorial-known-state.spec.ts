@@ -350,6 +350,7 @@ test.describe("A leftover selection", { tag: "@ci" }, () => {
     await page.goto("/");
     await startSelecting(page);
     await selectColorHidden(page);
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of 2", { timeout: 10_000 });
     // Started again with color_hidden still selected: step 1 waits for the learner.
     await startSelecting(page);
@@ -412,6 +413,7 @@ test.describe("A way back when a step goes wrong", { tag: "@ci" }, () => {
     await expect.poll(async () => (await tourState(page)).filePath, { timeout: 60_000 }).toBe(modelPath);
     await expect(page.getByTestId("tour-off-model")).toHaveCount(0);
     await selectColorHidden(page);
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of 2", { timeout: 10_000 });
   });
 

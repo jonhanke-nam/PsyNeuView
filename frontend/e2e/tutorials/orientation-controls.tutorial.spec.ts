@@ -241,6 +241,7 @@ test.describe("The walkthrough bar's controls", () => {
 
     // The next step's caption is read as it shows.
     await page.getByTestId("settings-button").click();
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-instruction")).toHaveText(part.steps[1].instruct, { timeout: 5_000 });
     // Spoken with pronunciations.yaml's respellings (#1407); the caption on screen keeps the real word.
     const said = (text: string) => text.replace(/PsyNeuLink/g, "Sigh-new-link");

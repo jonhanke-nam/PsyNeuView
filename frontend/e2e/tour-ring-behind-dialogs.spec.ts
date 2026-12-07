@@ -32,6 +32,7 @@ test.describe("Walkthrough ring and dialogs", { tag: "@ci" }, () => {
     const general = page.getByTestId("settings-section-general");
     await expect(general).toBeVisible();
     // Opening Settings does step 1; the walkthrough then moves to General.
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of", { timeout: 10_000 });
     const ring = page.getByTestId("tour-highlight");
     await expect(ring).toBeVisible();
