@@ -1,0 +1,18 @@
+{
+  "about": "sha256 of each guard module, checked when PsyNeuView starts with the assistant on (#560). Regenerate with: python -m app.services.assistant.guard_integrity --write",
+  "files": {
+    "services/assistant/import_guard.py": "6f20840b647459ff08560cd4c10258ea3ccff4d52c6fb789540747c795a79e63",
+    "services/assistant/guard_integrity.py": "a7646d1d0b30a8fdd8f70010dcc198f6d7179632f500ae2e674288f4b1610b8d",
+    "services/assistant/reach.py": "9cdbf8c6252efbb6f293039124a9b355efef1364ed324a929aa03922a0a98751",
+    "services/assistant/review.py": "db68ffe209c9f4d4f81382138f46e897bdaeb26dad0ac83a51b5fc59415e0c32",
+    "services/os_sandbox_apply.py": "2147b512a0ca29e03cb083b3d5421c922c5a6343989fc55a7244a10b388bdc93",
+    "services/os_sandbox.py": "a7850efcdad41d03224a3c52ef8b159fa403afae42ea371dd303cf31bb9e0d9f",
+    "services/show_graph_guard.py": "3859ecb929d285aa982046f9c78ca3bcdc795a7dffbada45fede404741d80a54",
+    "services/sandbox_worker.py": "7d137a518fd5c288c65a0cb926cd43bb46407eae1b57035af7f308a933a4a0c0",
+    "services/sandbox.py": "be97d29f2bb4d8e67eb486a96ee67fbbc0a044a3b61e350f436f0a68541e241b",
+    "services/fresh_source.py": "429719c4f3d00e6a71135bac60bf25bc8775f3d90aed874bbef1d8c196597939",
+    "services/model_folder.py": "796a57e3bab0a67052ac4e61896521099d3de9d7cbba971e6a1b33e9844e98fc",
+    "services/model_env.py": "08437ccd9cd67d7b6c334fe8d1bf87532d5dfbb49c1cb798c9f8a071f0a0cfe5",
+    "services/run_limits.py": "52560a51a3d048e53669b12eeb551a004e6c60ef35933158754919561f33c8cc"
+  }
+}

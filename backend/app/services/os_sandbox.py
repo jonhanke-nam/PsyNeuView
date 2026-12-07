@@ -197,7 +197,17 @@ def refusal() -> str | None:
     """Why a run must not go ahead now, or None. While the sandbox is
     wanted (the assistant on, or anything it wrote tracked) and it can't be
     applied, runs are refused, unless "Require the sandbox" is off or the
-    server was started with ``PSYNEUVIEW_OS_SANDBOX_ALLOW_UNSANDBOXED=1``."""
+    server was started with ``PSYNEUVIEW_OS_SANDBOX_ALLOW_UNSANDBOXED=1``.
+
+    While the experimental assistant is on, a guard module changed on disk
+    refuses every run, whatever the settings (#560): the decision below, and
+    the sandbox itself, rely on them."""
+    from app.services import experimental
+    if experimental.live():
+        from app.services.assistant import guard_integrity
+        tampered = guard_integrity.check()
+        if tampered:
+            return tampered
     want, why = wanted()
     if not want or available():
         return None
@@ -759,6 +769,47 @@ def launch_env(p: dict | None = None) -> dict:
     env[_apply.POLICY_ENV] = json.dumps(p)
     if p.get("mark"):
         env[_apply.MARK_ENV] = p["mark"]
+    return env
+
+
+def fast_path_protected() -> list[str]:
+    """What a fast-path worker may not write while the assistant is on
+    (#560): the app's code and built page, the Python install and its
+    packages, PsyNeuLink, the review record and the app's settings. Like
+    ``_protected_from_writes`` but not the whole checkout, so a model kept
+    in it may still write beside itself."""
+    from app.services.assistant import review
+    app_dir = Path(__file__).resolve().parents[1]
+    out = [str(app_dir), str(app_dir.parents[1] / "frontend" / "dist")]
+    # Not the checkout as a whole (the app and the page are above), nor the
+    # folder holding the review record (~/.psyneuview, where previews and
+    # working copies are run from): the record's own files are listed.
+    broad = {_real(Path(__file__).resolve().parents[3]), _real(review.state_path().parent)}
+    out += [p for p in _protected_from_writes() if p not in broad]
+    out += assistant_stores()
+    try:
+        out += [str(review.state_path()), str(review.backup_path())]
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import importlib.util
+        spec = importlib.util.find_spec("psyneulink")
+        if spec and spec.origin:
+            out.append(str(Path(spec.origin).resolve().parent))
+    except Exception:  # noqa: BLE001 - not installed: nothing to protect
+        pass
+    return sorted({_real(p) for p in out if p})
+
+
+def fast_path_env() -> dict:
+    """The environment for a worker with no task policy (the warm worker,
+    the one-shot fallback): ``launch_env(None)``, plus, while the
+    experimental assistant is on, on macOS, the paths it must not write
+    (#560), which the worker applies to itself first thing."""
+    env = launch_env(None)
+    from app.services import experimental
+    if sys.platform == "darwin" and experimental.live() and available():
+        env[_apply.PROTECT_ENV] = json.dumps(fast_path_protected())
     return env
 
 

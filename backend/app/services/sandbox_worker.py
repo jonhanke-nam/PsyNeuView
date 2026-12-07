@@ -39,6 +39,14 @@ if __name__ == "__main__":
         print(json.dumps({"error": f"The model sandbox couldn't be applied, so nothing was run: {_e}",
                           "os_sandbox_refused": True}), flush=True)
         sys.exit(0)
+    # A fast-path worker (no task policy) while the assistant is on: the
+    # app's code, PsyNeuLink and Python can't be written by its models
+    # (#560). Never in the fork server, whose children apply their own.
+    if _os_sandbox.applied() is None and "--fork-server" not in sys.argv and "--fork-child" not in sys.argv:
+        _protect = _os_sandbox.protect_install_from_env()
+        if _protect is not None and not _protect.get("protected"):
+            print(f"[guard] the install couldn't be write-protected: {_protect.get('reason')}", file=sys.stderr,
+                  flush=True)
 import re
 import warnings
 

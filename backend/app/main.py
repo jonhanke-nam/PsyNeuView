@@ -121,6 +121,11 @@ async def lifespan(app: FastAPI):
         else:
             update_phase.skip(outcome.get("detail") or "nothing ready")
 
+    if experimental.started_on():
+        # The guard modules checked against the hashes shipped with them,
+        # and kept as this server's baseline (#560), before any worker loads them.
+        from app.services.assistant import guard_integrity
+        guard_integrity.at_start()
     logger.info("Pre-warming PsyNeuLink worker...")
     _prewarm_model_runner()
     # Resolve GitHub auth in the background: the first get_auth() call shells
