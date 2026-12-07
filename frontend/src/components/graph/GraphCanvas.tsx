@@ -51,6 +51,7 @@ import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
 import { FailedOpenBanner, useFailedOpenShowing } from "./FailedOpenBanner";
 import { LayoutUpdateNotice, useLayoutUpdateShowing } from "./LayoutUpdateNotice";
+import { HiddenPartsNotice } from "./HiddenPartsNotice";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { TraceControls } from "./TraceControls";
 import { ValidationPanel } from "./ValidationPanel";
@@ -1331,6 +1332,8 @@ export function GraphCanvas() {
       <FailedOpenBanner />
       {/* #524: an older saved layout of a reference model; asks, changes nothing itself. */}
       <LayoutUpdateNotice />
+      {/* #527: learning or controller parts left out by the shared choice, said in one line. */}
+      <HiddenPartsNotice />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <PaletteSidebar />
         <div
