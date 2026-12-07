@@ -499,6 +499,8 @@ export interface BarReading {
   step: number | "complete";
   /** The instruction as shown, whitespace collapsed. */
   text: string;
+  /** Done and waiting for Next (#569): the words stay the step's own. */
+  done: boolean;
 }
 
 /**
@@ -512,12 +514,12 @@ export async function readBar(page: Page): Promise<BarReading | null> {
     const bar = document.querySelector('[data-testid="tour-bar"]');
     if (!bar) return null;
     const words = bar.querySelector('[data-testid="tour-instruction"]');
-    return { step: bar.getAttribute("data-step") ?? "", text: words?.textContent ?? "" };
+    return { step: bar.getAttribute("data-step") ?? "", text: words?.textContent ?? "", done: bar.getAttribute("data-done") === "true" };
   });
   lastHeard.set(page, Date.now());
   if (!reading) return null;
   const step = reading.step === "complete" ? "complete" : Number(reading.step);
-  return { step, text: reading.text.replace(/\s+/g, " ").trim() };
+  return { step, text: reading.text.replace(/\s+/g, " ").trim(), done: reading.done };
 }
 
 const DONE = "✓ Done.";
@@ -778,7 +780,7 @@ export async function runWalkthrough(
             bar === null ||
             bar.step === "complete" ||
             bar.step > index + 1 ||
-            (bar.step === index + 1 && bar.text === DONE),
+            (bar.step === index + 1 && (bar.text === DONE || bar.done)),
           `step "${step.id}" (${index + 1} of ${steps.length}) should complete after its action`,
           timeout,
         );
@@ -790,6 +792,13 @@ export async function runWalkthrough(
       during = "waiting for it to complete";
       since = Date.now();
       await untilDone(COMPLETE_TIMEOUT);
+
+      // A finished step waits for Next (#569); a learner presses it.
+      const held = await readBar(page);
+      if (held && held.step === index + 1 && held.done) {
+        during = "pressing Next after it was done";
+        await page.getByTestId("tour-continue").click();
+      }
     } catch (error) {
       throw await explain(page, walkthrough, index, during, error, since);
     }

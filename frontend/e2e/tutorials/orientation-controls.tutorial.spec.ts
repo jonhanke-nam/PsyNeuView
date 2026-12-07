@@ -152,11 +152,38 @@ test.describe("The Tutorials menu", () => {
 });
 
 test.describe("The walkthrough bar's controls", () => {
+  test("a finished step keeps its words and waits for Next (#569)", async ({ page }) => {
+    const part = loadWalkthrough("orientation-settings");
+    await page.goto(`/?tour=${part.id}`);
+    const instruction = page.getByTestId("tour-instruction");
+    const bar = page.getByTestId("tour-bar");
+    await expect(instruction).toHaveText(part.steps[0].instruct, { timeout: 15_000 });
+    await expect(page.getByTestId("tour-continue")).toHaveCount(0);
+
+    // Do the step: it is marked done, its words stay, and it waits.
+    await page.getByTestId("settings-button").click();
+    await expect(page.getByTestId("tour-done")).toBeVisible();
+    await expect(bar).toHaveAttribute("data-done", "true");
+    await page.waitForTimeout(2000);
+    await expect(instruction).toHaveText(part.steps[0].instruct);
+    await expect(bar).toContainText("step 1 of");
+
+    // Next: it moves on.
+    await page.getByTestId("tour-continue").click();
+    await expect(instruction).toHaveText(part.steps[1].instruct, { timeout: 5_000 });
+    await expect(bar).toContainText("step 2 of");
+    await expect(bar).toHaveAttribute("data-done", "false");
+  });
+
   test("Pause holds a finished step; Resume lets it advance; Skip moves on; Replay sends the pointer again", async ({ page }) => {
     // Part 7 is all in Settings, which needs no model: quick to start.
     const part = loadWalkthrough("orientation-settings");
     // The arrow is a setting, off by default (#100); this checks it when on.
-    await page.addInitScript(() => localStorage.setItem("psyneuview.tour.showArrow", "on"));
+    // Pause matters only when steps move on by themselves (#569).
+    await page.addInitScript(() => {
+      localStorage.setItem("psyneuview.tour.showArrow", "on");
+      localStorage.setItem("psyneuview.tour.moveOn", "on");
+    });
     await page.goto(`/?tour=${part.id}`);
     const instruction = page.getByTestId("tour-instruction");
     await expect(instruction).toHaveText(part.steps[0].instruct, { timeout: 15_000 });
