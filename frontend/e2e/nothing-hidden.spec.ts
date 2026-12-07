@@ -56,11 +56,16 @@ const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright t
 // composition inside another), plus Botvinick for its pairs of opposite arrows
 // and Kalanthroff, whose Layered view stacks nodes closer than a line's
 // clearance (#513), and Cohen & Huston's horse race, whose show_graph courses
-// graze COLORS_INPUT at the canvas's node sizes (#525).
+// graze COLORS_INPUT at the canvas's node sizes (#525). TD Learning is
+// measured twice: as it opens (learning hidden, #527) and with learning shown,
+// where its learned projection is drawn as a diamond that is a node like any
+// other (#572).
+const LEARNING_SHOWN = " (learning shown)";
 const MODELS = [
   "reference_models/stroop_reference_basic.py",
   "reference_models/Giallanza2024_ego_study2.py",
   "reference_models/MontagueDayanSejnowski96.py",
+  `reference_models/MontagueDayanSejnowski96.py${LEARNING_SHOWN}`,
   "reference_models/Botvinick_conflict_monitoring_model.py",
   "reference_models/Kalanthroff_PCTC_2018.py",
   "reference_models/Cohen_Huston1994_horse_race.py",
@@ -147,6 +152,16 @@ async function openModel(page: Page, model: string) {
   ]);
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
   await namesOn(page);
+  await settled(page);
+}
+
+/** Show learning (#527: it starts hidden); the model reloads with it. */
+async function showLearning(page: Page) {
+  await page.getByTestId("graph-view-options-button").click();
+  const box = page.getByTestId("graph-view-option-learning");
+  if (!(await box.isChecked())) await Promise.all([loaded(page), box.click()]);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".react-flow__node-learnedProjectionNode").first()).toBeVisible({ timeout: 30000 });
   await settled(page);
 }
 
@@ -271,15 +286,18 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
   // PNV_NH_MODELS=a.py,b.py narrows the models while working on one (the
   // ratchet then reports the rest as not measured).
   const only = process.env.PNV_NH_MODELS?.split(",").filter(Boolean);
-  for (const model of (STUDY ? ALL_REFERENCE_MODELS() : MODELS).filter((m) => !only?.length || only.some((o) => m.endsWith(o)))) {
+  for (const entry of (STUDY ? ALL_REFERENCE_MODELS() : MODELS).filter((m) => !only?.length || only.some((o) => m.replace(LEARNING_SHOWN, "").endsWith(o)))) {
+    const learning = entry.endsWith(LEARNING_SHOWN);
+    const model = entry.replace(LEARNING_SHOWN, "");
     // Each model on a freshly loaded page, so what was open before can't
     // change how it is laid out (Layered places EGO's PyTorch view
     // differently after another model has been open).
     await page.goto("/");
     await closePalette(page);
     await openModel(page, model);
+    if (learning) await showLearning(page);
     for (const view of await views(page)) {
-      const key = (layout: string) => `${path.basename(model)} | ${view.label} | ${layout}`;
+      const key = (layout: string) => `${path.basename(model)}${learning ? LEARNING_SHOWN : ""} | ${view.label} | ${layout}`;
       const from = captured.all.length;
       const select = viewSelect(page);
       if (view.value && (await select.inputValue()) !== view.value) {
