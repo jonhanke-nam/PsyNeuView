@@ -43,10 +43,22 @@ Every other run keeps its usual speed. If you'd rather have every run sandboxed,
 
 !!! note "Safety note"
     With the assistant on, a model that doesn't touch a file the assistant
-    wrote runs unsandboxed, as models always have, and so can write to
-    PsyNeuView's own files (gap B11). **For the strongest protection while
-    testing**, tick **Sandbox every model run while the assistant is on
-    (stricter)** in Settings ▸ AI assistant. It adds about 0.5 s to each run.
+    wrote runs without the full sandbox, as models always have. Two things
+    stop it changing PsyNeuView's own safety code (gap B11, #560):
+
+    - **On macOS**, such a run can't write PsyNeuView's own code, PsyNeuLink,
+      Python's packages or the review record. Everything else it may do as
+      before.
+    - **Everywhere**, PsyNeuView checks its safety code against the
+      fingerprints it shipped with, when it starts and before every model
+      run. If any of it has changed, model runs and turning the assistant on
+      are refused until it is restored and PsyNeuView restarted.
+
+    On Linux and Windows the first isn't available, so such a run could
+    still change the code; the second would catch it. **For the strongest
+    protection while testing**, tick **Sandbox every model run while the
+    assistant is on (stricter)** in Settings ▸ AI assistant. It adds about
+    0.5 s to each run.
 
 ## Turning it on
 
