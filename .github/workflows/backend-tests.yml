@@ -303,6 +303,13 @@ jobs:
       - name: Install Graphviz
         run: brew install graphviz
 
+      # #551: the managed PsyNeuLink source clones against two branches that
+      # differ only in case, with this runner's real git (2.52+) on its
+      # case-insensitive disk. The Linux jobs skip the real-git part.
+      - name: Source clones with branch names that differ only in case (#551)
+        working-directory: backend
+        run: .venv/bin/python -m pytest tests/test_clone_manager_case_refs.py -q -ra
+
       - name: PyTorch runs with the assistant off
         working-directory: backend
         env:

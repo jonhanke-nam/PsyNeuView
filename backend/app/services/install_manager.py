@@ -845,7 +845,7 @@ class InstallManager:
             token = github_auth.get_auth().token
 
             with timer.step("clone/fetch"):
-                clone_path = clone_manager.ensure_clone(repo, token, on_line)
+                clone_path = clone_manager.ensure_clone(repo, token, on_line, ref=ref)
             with timer.step(f"checkout {ref}"):
                 sha = clone_manager.checkout(clone_path, ref, on_line)
             on_line(f"Resolved {repo}@{ref} → {sha[:10]}")
