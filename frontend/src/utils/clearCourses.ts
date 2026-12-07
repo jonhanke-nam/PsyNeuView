@@ -87,7 +87,13 @@ interface Outline {
   cy: number;
 }
 
-/** A node's outline as drawn: its oval, and its shape's outline where that differs (the union is kept clear). */
+/**
+ * A node's outline as drawn: its oval, and its shape's outline where that
+ * differs (the union is kept clear). A diamond (a projection that learns,
+ * learning shown) lies inside its box's oval, which isn't drawn: it is its
+ * own outline alone, so a line may pass close by its long, thin tips as it
+ * passes close by any outline, never through them (#572).
+ */
 export function outlineOf(b: SolidBox): Outline {
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = b.w / 2, c = b.h / 2;
   const oval: Point[] = [];
@@ -103,7 +109,7 @@ export function outlineOf(b: SolidBox): Outline {
       shaped.push({ x: cx + a * nx, y: cy + c * ny });
     }
   }
-  return { box: b, polys: plain ? [oval] : [oval, shaped], cx, cy };
+  return { box: b, polys: plain ? [oval] : shape === "diamond" ? [shaped] : [oval, shaped], cx, cy };
 }
 
 function inside(p: Point, poly: Point[]): boolean {

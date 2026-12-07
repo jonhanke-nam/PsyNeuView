@@ -94,3 +94,34 @@ describe("clearCourses (#525)", () => {
     expect(ps[1][3]).toEqual(P(100, 0));
   });
 });
+
+// #572: a learned projection's diamond (learning shown) is a node like any
+// other. TD Learning in miniature: a wide, flat diamond D whose right tip
+// pokes past the course from S up to T (Action Selection → PredictionError).
+describe("clearCourses: a learned projection's diamond (#572)", () => {
+  const D: SolidBox = { id: "D", x: 0, y: 100, w: 600, h: 40, shape: "diamond" };
+  const S: SolidBox = { id: "S", x: 400, y: 260, w: 100, h: 40 };
+  const T: SolidBox = { id: "T", x: 560, y: -60, w: 120, h: 40 };
+
+  it("a line through the diamond's tip is moved the gap clear of it, smoothly", () => {
+    const through = straight(P(470, 260), P(610, -20)); // 60 inside the tip, at its row
+    expect(least(through, D)).toBe(0);
+    const { moved, left } = clearCourses([{ id: "e", pieces: through, original: through, s: "S", t: "T" }], [D, S, T], 8);
+    expect(left).toEqual([]);
+    const got = moved.get("e")!;
+    expect(got).toBeDefined();
+    expect(least(got.pieces, D)).toBeGreaterThanOrEqual(7.5);
+    const sm = smoothness(resample(sample(got.pieces).pts, 2), { step: 2 });
+    expect(sm.wiggles).toBe(0);
+    expect(sm.hooks).toBe(0);
+  });
+
+  it("is measured by its own outline: a line clear of the diamond is left alone, inside its box's oval or not", () => {
+    // 12 above the diamond where the line is closest, 4 from the oval round its box (which isn't drawn).
+    const A: SolidBox = { id: "A", x: 380, y: 80, w: 100, h: 40 };
+    const B: SolidBox = { id: "B", x: 620, y: 80, w: 100, h: 40 };
+    const past = straight(P(480, 100), P(620, 100));
+    expect(least(past, D)).toBeGreaterThan(9);
+    expect(clearCourses([{ id: "e", pieces: past, original: past, s: "A", t: "B" }], [D, A, B], 8).moved.size).toBe(0);
+  });
+});
