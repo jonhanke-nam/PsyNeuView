@@ -228,8 +228,8 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
 
   test("no tab lies over the graph canvas or a control, open or collapsed", async ({ page }) => {
     await openStroop(page);
-    // With the Components panel closed the canvas reaches the code pane's edge;
-    // with it as the strip or open in full, its own tab hangs off its right edge.
+    // With the Components panel folded to the strip (it is never hidden, #553)
+    // or open in full, its own tab hangs off its right edge.
     await closePalette(page);
     const code = page.getByTestId("code-pane-toggle");
     const bottom = page.getByTestId("bottom-panel-collapse");
@@ -246,7 +246,7 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     const gutter = (await page.getByTestId("split-inner-gutter").boundingBox())!;
     const canvas = (await page.locator(".react-flow__pane").boundingBox())!;
     expect(canvas.y + canvas.height).toBeLessThanOrEqual(gutter.y + 0.5);
-    // The Components panel's tab, as the strip and open in full.
+    // The Components panel's tab, as the strip and open in full (◧ opens it, as the tab does).
     await page.getByTestId("palette-toggle").click();
     const palette = page.getByTestId("palette-sidebar");
     await expectTabClear(page, palette.getByTestId("palette-fold"));

@@ -97,7 +97,8 @@ async function check(page: Page, files: string[], size: (typeof SIZES)[number]) 
   await page.setViewportSize(size.viewport);
   await page.goto("/");
   if (size.closePanel) {
-    await page.getByText("Components", { exact: true }).locator("xpath=..").getByRole("button").last().click();
+    // Folded to its strip: the panel is never hidden (#553).
+    await page.getByTestId("palette-fold").click();
   }
   for (const file of files) {
     await openLikeShowGraph(page, file);

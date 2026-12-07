@@ -162,7 +162,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   {
     id: "layout.togglePalette",
-    label: "Show or hide the Components panel",
+    label: "Open or fold the Components panel",
     group: "View",
     defaultBinding: "Mod+4",
     scope: "codeEditorToo",

@@ -70,8 +70,9 @@ steps:
     pointer: true
     instruct: >-
       The Components palette lists PsyNeuLink's mechanisms and functions. Click
-      one, then click the canvas where it should go, or drag it there. Close it
-      with its × when you want the room.
+      one, then click the canvas where it should go, or drag it there. Fold it
+      to a strip of icons with the ‹ tab on its right edge when you want the
+      room; the › tab opens it again.
     say: >-
       The palette is where new parts come from.
     done:

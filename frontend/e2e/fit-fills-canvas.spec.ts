@@ -22,8 +22,10 @@ test("Fit: a wide graph fills the canvas's width and is centred (#54)", { tag: "
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1800, height: 1100 });
   await page.goto("/");
-  // Close the Components panel, for a canvas big enough to see the margins.
-  await page.getByText("Components", { exact: true }).locator("xpath=..").getByRole("button").last().click();
+  // Fold the Components panel to its strip, for a canvas big enough to see
+  // the margins (it is never hidden, #553).
+  await page.getByTestId("palette-fold").click();
+  await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
 
   await page.getByRole("button", { name: /Open/ }).first().click();
   await page.getByRole("button", { name: "Open from path…" }).click();
