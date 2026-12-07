@@ -9,8 +9,10 @@
  * size, until the user zooms or pans it themselves (#526).
  */
 
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
+import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { rebuildGraph } from "@/utils/graphView";
 import {
   centredPan,
   fitPlacement,
@@ -32,10 +34,13 @@ interface ShowGraphOptions {
   show_pytorch: boolean;
 }
 
-const DEFAULT_OPTIONS: ShowGraphOptions = {
+// show_controller and show_learning are not this panel's own: they are the
+// graph's Controller and Learning choices, one value for both views (#527).
+type OwnOptions = Omit<ShowGraphOptions, "show_controller" | "show_learning">;
+const SHARED_OPTIONS = new Set<keyof ShowGraphOptions>(["show_controller", "show_learning"]);
+
+const DEFAULT_OPTIONS: OwnOptions = {
   show_cim: false,
-  show_controller: true,
-  show_learning: false,
   show_node_structure: false,
   show_types: false,
   show_dimensions: false,
@@ -72,7 +77,13 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   const compositionMeta = useModelStore((s) => s.compositionMeta);
   const nodes = useModelStore((s) => s.nodes);
 
-  const [options, setOptions] = useState<ShowGraphOptions>(DEFAULT_OPTIONS);
+  const [ownOptions, setOwnOptions] = useState<OwnOptions>(DEFAULT_OPTIONS);
+  const showController = useGraphSettings((s) => s.showController);
+  const showLearning = useGraphSettings((s) => s.showLearning);
+  const options: ShowGraphOptions = useMemo(
+    () => ({ ...ownOptions, show_controller: showController, show_learning: showLearning }),
+    [ownOptions, showController, showLearning],
+  );
   const [svg, setSvg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -305,7 +316,16 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   }, [svg]);
 
   const toggleOption = (key: keyof ShowGraphOptions) => {
-    setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
+    if (SHARED_OPTIONS.has(key)) {
+      // The graph's own choice (#527): set it, and draw the graph again
+      // with it, as Advanced Graph View Options does.
+      const gs = useGraphSettings.getState();
+      if (key === "show_learning") gs.setShowLearning(!gs.showLearning);
+      else gs.setShowController(!gs.showController);
+      void rebuildGraph();
+      return;
+    }
+    setOwnOptions((prev) => ({ ...prev, [key as keyof OwnOptions]: !prev[key as keyof OwnOptions] }));
   };
 
   if (!filePath) {
@@ -352,6 +372,8 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
             >
               <input
                 type="checkbox"
+                data-testid={`show-graph-option-${key}`}
+                title={SHARED_OPTIONS.has(key) ? "Shared with the graph's Advanced Graph View Options: changes both views" : undefined}
                 checked={options[key]}
                 onChange={() => toggleOption(key)}
                 style={{ margin: 0 }}
