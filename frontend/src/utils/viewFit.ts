@@ -17,15 +17,33 @@ export const FIT_SETTLE_MS = 1500;
 
 let shown: { key: string; at: number; touched: boolean } | null = null;
 let fitView: (() => void) | null = null;
+// #533: whether the view is the user's (panned or zoomed since the last fit),
+// for the re-fit when the canvas's space changes.
+let viewIsUsers = false;
 
 /** The canvas showed a new graph (`key`) and fitted the view to it. */
 export function noteGraphShown(key: string, at: number = Date.now()): void {
   shown = { key, at, touched: false };
+  viewIsUsers = false;
 }
 
 /** The user panned or zoomed the canvas. */
 export function noteUserViewMove(): void {
   if (shown) shown.touched = true;
+  viewIsUsers = true;
+}
+
+/**
+ * The view was fitted (Fit, ⌘9, the canvas menu, or the app's own fit): it
+ * is the app's again, so a change of space re-fits it (#533).
+ */
+export function noteViewFitted(): void {
+  viewIsUsers = false;
+}
+
+/** The user has panned or zoomed since the view was last fitted (#533). */
+export function isViewUsers(): boolean {
+  return viewIsUsers;
 }
 
 /** The canvas's fit, for `fitShownGraph`. Returns the unregister function. */

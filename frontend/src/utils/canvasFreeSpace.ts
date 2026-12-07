@@ -142,3 +142,74 @@ export function fitAvoidingOverlays(
   }
   return best ? best.v : plain;
 }
+
+/**
+ * The pan, at the same zoom, that brings `keep` (screen) inside `free` with
+ * `margin` px to spare (less on a box too small for it), moving as little as
+ * it can. Along an axis where `keep` is larger than the room, it is centred.
+ */
+function panInto(keep: Box, free: Box, margin: number): { dx: number; dy: number } {
+  const axis = (a0: number, a1: number, f0: number, f1: number) => {
+    const m = Math.min(margin, (f1 - f0) * 0.1);
+    const lo = f0 + m;
+    const hi = f1 - m;
+    if (a1 - a0 > hi - lo) return (lo + hi) / 2 - (a0 + a1) / 2;
+    if (a0 < lo) return lo - a0;
+    if (a1 > hi) return hi - a1;
+    return 0;
+  };
+  return { dx: axis(keep.x0, keep.x1, free.x0, free.x1), dy: axis(keep.y0, keep.y1, free.y0, free.y1) };
+}
+
+/**
+ * The nodes (graph units) wholly on a `width` × `height` canvas under
+ * viewport `v`: what the person could see.
+ */
+export function visibleNodes(nodes: Rect[], v: Viewport, width: number, height: number): Rect[] {
+  return nodes.filter((n) => {
+    const s = toScreen(n, v);
+    return s.x0 >= -0.5 && s.y0 >= -0.5 && s.x1 <= width + 0.5 && s.y1 <= height + 0.5;
+  });
+}
+
+/**
+ * The canvas's space changed while the view was the user's (#533): their
+ * zoom and position are kept, unless something they could see is now
+ * covered (off the canvas or under an overlay). Then the view is nudged, at
+ * the same zoom and by the shortest pan, to bring back into view `seen`, the
+ * nodes (graph units) they could see before. Returns `v` itself when nothing
+ * needs to move.
+ */
+export function nudgeIntoView(
+  v: Viewport,
+  seen: Rect[],
+  width: number,
+  height: number,
+  overlays: Box[],
+  margin = 24,
+): Viewport {
+  if (seen.length === 0 || width <= 0 || height <= 0) return v;
+  const canvas: Box = { x0: 0, y0: 0, x1: width, y1: height };
+  const screen = seen.map((n) => toScreen(n, v));
+  const covered = screen.some(
+    (s) => s.x0 < -0.5 || s.y0 < -0.5 || s.x1 > width + 0.5 || s.y1 > height + 0.5 || overlays.some((o) => overlaps(s, o)),
+  );
+  if (!covered) return v;
+  const keep: Box = {
+    x0: Math.min(...screen.map((s) => s.x0)),
+    y0: Math.min(...screen.map((s) => s.y0)),
+    x1: Math.max(...screen.map((s) => s.x1)),
+    y1: Math.max(...screen.map((s) => s.y1)),
+  };
+  // The free rectangle that takes the shortest pan, among those that hold it;
+  // when none does, the canvas.
+  let best: { dx: number; dy: number } | null = null;
+  for (const f of freeBoxes(width, height, overlays)) {
+    if (keep.x1 - keep.x0 > f.x1 - f.x0 || keep.y1 - keep.y0 > f.y1 - f.y0) continue;
+    const p = panInto(keep, f, margin);
+    if (!best || Math.hypot(p.dx, p.dy) < Math.hypot(best.dx, best.dy)) best = p;
+  }
+  const { dx, dy } = best ?? panInto(keep, canvas, margin);
+  if (dx === 0 && dy === 0) return v;
+  return { x: v.x + dx, y: v.y + dy, zoom: v.zoom };
+}
