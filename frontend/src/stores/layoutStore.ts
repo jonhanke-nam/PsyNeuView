@@ -39,6 +39,13 @@
  * Pane *sizes* (the split proportions, SplitPane.tsx) are persisted too, so a
  * restored layout keeps its shape, not just which panes are on.
  *
+ * Layout ▸ Reset panel layout (and the button beside it in Settings ▸
+ * Appearance ▸ Panels) puts every panel back as on a new install: which
+ * panels show, their sizes, and the Components panel as its starting
+ * setting says (`resetPanelLayout`). It returns how things were, so the
+ * notice that says what was reset can put them back (`restorePanelLayout`);
+ * panel layout is not part of the model's Undo history.
+ *
  * Drag-to-rearrange and user-savable *named* layouts remain the stretch goal
  * (#226 phase 3); this is the predefined-preset slice.
  */
@@ -201,6 +208,24 @@ function loadBeforeWalkthrough(): PanelLayout | null {
   return null;
 }
 
+/**
+ * Everything Reset panel layout puts back, as it was just before: what a
+ * notice's Undo restores.
+ *
+ * HOOK for #578 (the bottom panel docked on the right): once its store is on
+ * devel, add `bottomDock` and `rightSizes` here, in `snapshot()`, in the
+ * reset (its default dock and DEFAULT_RIGHT_SIZES, forgetting LS_BOTTOM_DOCK
+ * and LS_RIGHT_SIZES) and in `restorePanelLayout`. layoutStore.test.ts
+ * checks every field here is reset, so the test names what to add.
+ */
+export interface PanelLayoutSnapshot extends PanelLayout {
+  outerSizes: number[];
+  innerSizes: number[];
+}
+
+/** The storage keys a reset forgets, so the next launch starts as a new install would. */
+const PANEL_LAYOUT_KEYS = [LS_CODE_VISIBLE, LS_GRAPH_VISIBLE, LS_BOTTOM_VISIBLE, LS_OUTER_SIZES, LS_INNER_SIZES];
+
 interface LayoutState {
   codeVisible: boolean;
   graphVisible: boolean;
@@ -257,6 +282,15 @@ interface LayoutState {
    * back and forget it. Does nothing when none is remembered.
    */
   restoreLayoutAfterWalkthrough: () => void;
+  /**
+   * Layout ▸ Reset panel layout: every panel as on a new install. The code
+   * editor and the bottom panel hidden, the graph shown, the default sizes,
+   * and the Components panel as its starting setting says. Returns the
+   * layout from just before, for `restorePanelLayout`.
+   */
+  resetPanelLayout: () => PanelLayoutSnapshot;
+  /** Put back a layout `resetPanelLayout` returned (the notice's Undo). */
+  restorePanelLayout: (before: PanelLayoutSnapshot) => void;
 }
 
 export const useLayoutStore = create<LayoutState>((set, get) => {
@@ -322,6 +356,15 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       graph: s.graphVisible,
       bottom: s.bottomVisible,
       palette: usePaletteStore.getState().isOpen,
+    };
+  };
+
+  const snapshot = (): PanelLayoutSnapshot => {
+    const s = get();
+    return {
+      ...currentLayout(),
+      outerSizes: [...(s.outerSizes ?? DEFAULT_OUTER_SIZES)],
+      innerSizes: [...(s.innerSizes ?? DEFAULT_INNER_SIZES)],
     };
   };
 
@@ -409,6 +452,32 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       // A walkthrough started from a blank screen ends on one, unless the
       // setting was turned off meanwhile: then the graph (#215).
       applyLayout(withGraphUnlessBlankAllowed(before));
+    },
+
+    resetPanelLayout: () => {
+      const before = snapshot();
+      try {
+        for (const key of PANEL_LAYOUT_KEYS) localStorage.removeItem(key);
+      } catch {
+        // Storage blocked: the reset holds for this page.
+      }
+      set({
+        codeVisible: DEFAULT_CODE_VISIBLE,
+        graphVisible: DEFAULT_GRAPH_VISIBLE,
+        bottomVisible: DEFAULT_BOTTOM_VISIBLE,
+        outerSizes: [...DEFAULT_OUTER_SIZES],
+        innerSizes: [...DEFAULT_INNER_SIZES],
+      });
+      // HOOK for #578: reset the bottom panel's dock and its right-hand sizes here.
+      usePaletteStore.getState().resetOpen();
+      recordSettingChanged("panel-layout", "reset");
+      return before;
+    },
+    restorePanelLayout: (before) => {
+      applyLayout(withGraphUnlessBlankAllowed(before));
+      get().setOuterSizes(before.outerSizes);
+      get().setInnerSizes(before.innerSizes);
+      // HOOK for #578: put the bottom panel's dock and right-hand sizes back here.
     },
 
     setOuterSizes: (sizes) => {
