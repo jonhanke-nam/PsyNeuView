@@ -77,4 +77,21 @@ describe("the composition button size setting (#594)", () => {
     expect(m.useCompositionButtonSizeStore.getState().size).toBe("medium");
     expect(m.compositionButtonDims("huge" as never)).toEqual(m.compositionButtonDims("medium"));
   });
+
+  it("stops shrinking at 20 px on screen when zoomed out, and scales normally otherwise", async () => {
+    const m = await load();
+    expect(m.COMPOSITION_BUTTON_MIN_SCREEN).toBe(20);
+    for (const { dims } of m.COMPOSITION_BUTTON_SIZES) {
+      // At 100% and zoomed in: as the zoom makes it.
+      expect(m.compositionButtonCounterScale(dims.height, 1)).toBe(1);
+      expect(m.compositionButtonCounterScale(dims.height, 2)).toBe(1);
+      // EGO fitted, and further out: at least 20 px on screen, and not much more.
+      for (const zoom of [0.371, 0.2, 0.1]) {
+        const onScreen = dims.height * zoom * m.compositionButtonCounterScale(dims.height, zoom);
+        expect(onScreen).toBeGreaterThanOrEqual(20);
+        expect(onScreen).toBeLessThan(20.5);
+      }
+    }
+    expect(m.compositionButtonCounterScale(30, 0)).toBe(1);
+  });
 });

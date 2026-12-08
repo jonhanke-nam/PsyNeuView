@@ -100,6 +100,27 @@ export const useCompositionButtonSizeStore = create<CompositionButtonSizeState>(
   },
 }));
 
+/**
+ * The least a button is on screen, in pixels, however far the canvas is zoomed
+ * out (#594). Below it the buttons stop shrinking: they are drawn larger than
+ * the zoom would make them, as an overlay at the header's right end (or, for
+ * Expand, at the collapsed composition's right edge), so they never push the
+ * layout. Zoomed in, they scale as everything else does.
+ */
+export const COMPOSITION_BUTTON_MIN_SCREEN = 20;
+
+/**
+ * How much larger than the zoom makes it to draw a button `height` px tall at
+ * 100%, so it is at least COMPOSITION_BUTTON_MIN_SCREEN px on screen: 1 when
+ * the zoom already makes it that big. Rounded to hundredths, so a component
+ * that reads it while the canvas zooms draws again only when it changes.
+ */
+export function compositionButtonCounterScale(height: number, zoom: number): number {
+  if (!(zoom > 0) || !(height > 0)) return 1;
+  const k = COMPOSITION_BUTTON_MIN_SCREEN / (height * zoom);
+  return k <= 1 ? 1 : Math.ceil(k * 100) / 100;
+}
+
 /** The buttons' box and symbol size in force, for a component. */
 export function useCompositionButtonDims(): CompositionButtonDims {
   return compositionButtonDims(useCompositionButtonSizeStore((s) => s.size));
