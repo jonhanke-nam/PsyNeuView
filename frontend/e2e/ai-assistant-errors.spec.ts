@@ -36,6 +36,9 @@ async function send(page: Page, text: string) {
   await page.getByTestId("assistant-send").click();
 }
 
+// A tall page, so the whole conversation is in view in the screenshots.
+test.use({ viewport: { width: 1280, height: 1400 } });
+
 // ── against a stubbed backend ────────────────────────────────────────────
 
 const STUB_SETTINGS = {
