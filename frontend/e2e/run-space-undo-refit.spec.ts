@@ -106,4 +106,70 @@ test.describe("Undo takes back an automatic re-fit (#533)", { tag: "@ci" }, () =
     await page.keyboard.press("ControlOrMeta+z");
     await expect(page.locator(".cm-content")).not.toContainText("# typed before the re-fit", { timeout: 30_000 });
   });
+
+  // #533, found in the rc4 smoke test: typing, then resizing within a few
+  // seconds (before the preview rebuilds the model). ⌘Z took back the typing
+  // and left the re-fit; and once the preview landed, the re-fit could not be
+  // undone at all. Undo goes back in time order: the re-fit, then the typing.
+  for (const waitForPreview of [false, true]) {
+    test(`a resize right after typing: ⌘Z undoes the re-fit, then the typing (${waitForPreview ? "preview landed" : "before the preview"})`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const MODEL = scratchModel();
+      await page.addInitScript(() => {
+        localStorage.setItem("psyneuview_layout_code_visible", "true");
+        localStorage.setItem("psyneuview_layout_bottom_visible", "true");
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto("/");
+      await page.getByRole("button", { name: /Open/ }).first().click();
+      await page.getByRole("button", { name: "Open from path…" }).click();
+      const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
+      await prompt.fill(MODEL);
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/api/model/load") && r.ok(), { timeout: 60_000 }),
+        prompt.press("Enter"),
+      ]);
+      await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
+      await closePalette(page);
+      await page.locator(".react-flow__controls-fitview").click();
+      const viewBefore = await settledView(page);
+
+      // Type, and resize straight away, before the preview.
+      const undo = page.getByTestId("undo-button");
+      await page.locator(".cm-content").click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.insertText("\n# typed just before the resize\n");
+      const line = (await page.getByTestId("bottom-panel-handle").boundingBox())!;
+      const x = line.x + line.width * 0.25;
+      const y = line.y + line.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y - 120, { steps: 3 });
+      await page.mouse.move(x, y - 250, { steps: 3 });
+      await page.mouse.up();
+      const refitted = await settledView(page);
+      expect(refitted).not.toEqual(viewBefore);
+      if (waitForPreview) {
+        // The preview's step lands after the re-fit: the re-fit is still the one to undo.
+        await expect.poll(() => useHistoryDepth(page), { timeout: 30_000 }).toBeGreaterThan(0);
+      }
+      await expect(undo).toHaveAttribute("title", /^Undo re-fit/);
+
+      // ⌘Z: the re-fit; the typing stays.
+      await page.keyboard.press("ControlOrMeta+z");
+      expect(await settledView(page)).toEqual(viewBefore);
+      await expect(page.getByText(/Undid the re-fit/)).toBeVisible();
+      await expect(page.locator(".cm-content")).toContainText("# typed just before the resize");
+      // ⌘Z again: the typing.
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(page.locator(".cm-content")).not.toContainText("# typed just before the resize", { timeout: 30_000 });
+    });
+  }
 });
+
+/** How many steps History holds past the first (the number beside ↩ ↪). */
+async function useHistoryDepth(page: Page): Promise<number> {
+  const t = await page.getByTestId("undo-button").locator("xpath=..").innerText();
+  const n = parseInt(t.replace(/[^0-9]/g, ""), 10);
+  return Number.isNaN(n) ? 0 : n;
+}

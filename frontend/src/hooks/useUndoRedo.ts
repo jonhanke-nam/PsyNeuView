@@ -17,7 +17,7 @@ import { record } from "@/utils/activityLog";
 import { recordAction } from "@/utils/history";
 import { applyView, captureView, rebuildGraph, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
-import { redoRefit, undoRefit } from "@/utils/viewUndo";
+import { redoRefit, refitIsNewerThanTyping, undoRefit } from "@/utils/viewUndo";
 import { noteViewFitted, noteViewRestoredByUndo } from "@/utils/viewFit";
 import {
   continuingBurst,
@@ -81,8 +81,11 @@ export function historyMoveCount(): number {
  */
 export function applyHistoryStep(redo: boolean): Promise<void> {
   if (!redo) {
-    // Code typed but not yet a step is newer than any re-fit: it goes first.
-    recordPendingCodeEdit();
+    // Undo goes back in time order (#533): code typed after the re-fit is
+    // newer and goes first (it is taken as a step, which leaves the re-fit
+    // for the next press); code typed before it, its preview not landed yet,
+    // waits until the re-fit is undone.
+    if (!refitIsNewerThanTyping()) recordPendingCodeEdit();
     if (undoRefit()) {
       noteViewRestoredByUndo();
       showRefitNotice("undo");

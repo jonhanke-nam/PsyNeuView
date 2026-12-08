@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Viewport } from "@xyflow/react";
 import { useHistoryStore, type Snapshot } from "@/stores/historyStore";
+import { useModelStore } from "@/stores/modelStore";
 import {
   MERGE_MS,
   clearViewUndo,
   recordRefit,
   redoRefit,
   noteLayoutAction,
+  refitIsNewerThanTyping,
   registerViewport,
   resetLayoutAction,
   undoRefit,
@@ -35,6 +37,7 @@ describe("undoing an automatic re-fit (#533)", () => {
     useHistoryStore.getState().setRestoring(false);
     useHistoryStore.setState({ lastPushTime: 0 });
     useHistoryStore.getState().pushSnapshot(step("Opened", "a = 1"));
+    useModelStore.setState({ source: "a = 1" });
     clearViewUndo();
     // The re-fits here follow a layout action, unless a test says otherwise.
     noteLayoutAction(1000);
@@ -125,5 +128,47 @@ describe("undoing an automatic re-fit (#533)", () => {
   it("a re-fit that changed nothing is not recorded", () => {
     recordRefit(A, { ...A }, 1000);
     expect(useViewUndoStore.getState().undo).toHaveLength(0);
+  });
+
+  describe("code typed but not yet a step (#533)", () => {
+    const TYPED = "a = 1\n# typed";
+
+    it("typed before the re-fit: the re-fit is undone first", () => {
+      useModelStore.setState({ source: TYPED });
+      recordRefit(A, B, 1000);
+      view = B;
+      expect(refitIsNewerThanTyping()).toBe(true);
+      expect(undoRefit()).toBe(true);
+      expect(view).toEqual(A);
+    });
+
+    it("typed after the re-fit: the typing is newer, and goes first", () => {
+      recordRefit(A, B, 1000);
+      view = B;
+      useModelStore.setState({ source: TYPED });
+      expect(refitIsNewerThanTyping()).toBe(false);
+    });
+
+    it("its preview landing after the re-fit does not make the re-fit stale", () => {
+      useModelStore.setState({ source: TYPED });
+      recordRefit(A, B, 1000);
+      view = B;
+      useHistoryStore.setState({ lastPushTime: 0 });
+      useHistoryStore.getState().pushSnapshot(step("Model updated", TYPED));
+      expect(undoableRefit()).not.toBeNull();
+      expect(undoRefit()).toBe(true);
+      expect(view).toEqual(A);
+      // Then the preview's step is next, as before.
+      expect(useHistoryStore.getState().undoDescription()).toBe("Model updated");
+    });
+
+    it("a different edit landing after the re-fit does make it stale", () => {
+      useModelStore.setState({ source: TYPED });
+      recordRefit(A, B, 1000);
+      view = B;
+      useHistoryStore.setState({ lastPushTime: 0 });
+      useHistoryStore.getState().pushSnapshot(step("Changed gain", "a = 2"));
+      expect(undoableRefit()).toBeNull();
+    });
   });
 });
