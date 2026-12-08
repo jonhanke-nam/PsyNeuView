@@ -181,6 +181,18 @@ button:hover {
 /* While a handle is dragged: no text selection, and the resize cursor everywhere. */
 body.pnv-resizing-col, body.pnv-resizing-col * { cursor: col-resize !important; user-select: none; }
 body.pnv-resizing-row, body.pnv-resizing-row * { cursor: row-resize !important; user-select: none; }
+
+/* #533: the bottom panel's grip, the empty part of its tab bar. Press and drag
+   to dock the panel at the bottom or on the right; the move cursor and a tint
+   under the pointer say it can be moved. */
+.pnv-panel-grip {
+  flex: 1 1 24px;
+  align-self: stretch;
+  min-width: 24px;
+  cursor: move;
+}
+.pnv-panel-grip:hover { background: var(--pnv-surface-sunken); }
+body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; user-select: none; }
 .pnv-handle__line {
   position: absolute;
   inset: 0;
