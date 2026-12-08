@@ -382,6 +382,12 @@ export interface Walkthrough {
    * way in the nested view (#428). Others keep the nested view's default (#395).
    */
   compositions?: Record<string, WalkthroughFold>;
+  /**
+   * `shown` for a walkthrough about learning (#527): the graph starts with a
+   * model's learning parts hidden, as show_graph does, and these steps point
+   * at them. Starting it shows them; the learner's choice comes back after.
+   */
+  learning?: "shown";
   steps: TourStep[];
 }
 
@@ -546,7 +552,7 @@ function sameTrials(wanted: TrialInputs, actual: Record<string, unknown[]>): boo
 export function parseWalkthrough(text: string): Walkthrough {
   const raw = yaml.load(text) as Partial<Walkthrough> | undefined;
   if (!raw || typeof raw !== "object") throw new Error("walkthrough: not a mapping");
-  const { id, title, model, course, orientation, psyneulink, docs, developerMode, minutes, view, compositions, steps } = raw;
+  const { id, title, model, course, orientation, psyneulink, docs, developerMode, minutes, view, compositions, learning, steps } = raw;
   if (!id || !title) throw new Error("walkthrough: needs id and title");
   if (!Array.isArray(steps) || steps.length === 0) throw new Error("walkthrough: needs steps");
   steps.forEach((step, i) => {
@@ -611,6 +617,9 @@ export function parseWalkthrough(text: string): Walkthrough {
   if (view !== undefined && !(WALKTHROUGH_VIEWS as readonly unknown[]).includes(view)) {
     throw new Error(`walkthrough "${id}": view must be one of ${WALKTHROUGH_VIEWS.join(", ")}, got ${JSON.stringify(view)}`);
   }
+  if (learning !== undefined && learning !== "shown") {
+    throw new Error(`walkthrough "${id}": learning must be shown, got ${JSON.stringify(learning)}`);
+  }
   if (compositions !== undefined) {
     if (!compositions || typeof compositions !== "object" || Array.isArray(compositions)) {
       throw new Error(`walkthrough "${id}": compositions must map a composition's name to folded or open`);
@@ -636,6 +645,7 @@ export function parseWalkthrough(text: string): Walkthrough {
     minutes,
     view,
     compositions,
+    learning,
     steps,
   };
 }

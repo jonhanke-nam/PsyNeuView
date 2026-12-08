@@ -31,7 +31,7 @@ import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Page } from "@playwright/test";
 import { writeFileSync } from "fs";
 import path from "path";
-import { BACKEND_DIR, LEARNING_MODELS, REFERENCE_MODELS, enterView, openModel, toggleOption, views } from "./showGraphViews";
+import { BACKEND_DIR, LEARNING_MODELS, REFERENCE_MODELS, enterView, openModel, setOption, views } from "./showGraphViews";
 
 /** show_graph's colour names, by their X11 values (as styles/showGraphColours.test.ts). */
 const X11: Record<string, string> = {
@@ -202,6 +202,9 @@ test("every reference model and Library Gilzenrat, every view: colours, projecti
 
   for (const model of models) {
     await openModel(page, model.open);
+    // Compared with show_graph's plain picture, so learning hidden on the
+    // canvas too (the default; a spec earlier in the page may have shown it).
+    await setOption(page, "Learning", false);
     const composition = outermost(lastModel);
     expect(composition, `${model.name}: its outermost composition`).toBeTruthy();
     const resp = await page.request.post("/api/model/show-graph", {
@@ -351,7 +354,7 @@ test("with learning shown: each projection that learns is a diamond joined as sh
     });
     expect(resp.ok(), `${name}: show_graph with learning shown`).toBe(true);
     const sg = parseDot(((await resp.json()) as { dot?: string }).dot ?? "");
-    await toggleOption(page, "Learning");
+    await setOption(page, "Learning", true);
     const where = { model: name, view: "learning shown" };
     const canvas = await drawn(page);
 
@@ -395,7 +398,6 @@ test("with learning shown: each projection that learns is a diamond joined as sh
       clicked++;
       await page.keyboard.press("Escape");
     }
-    await toggleOption(page, "Learning");
   }
 
   if (found.length) {

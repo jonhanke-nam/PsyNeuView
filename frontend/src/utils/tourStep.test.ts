@@ -494,6 +494,12 @@ steps:
     expect(w.steps[0].done.selectedNode).toBe("n");
   });
 
+  it("reads learning: shown, and refuses anything else there (#527)", () => {
+    expect(parseWalkthrough(good.replace("model: M", "model: M\nlearning: shown")).learning).toBe("shown");
+    expect(parseWalkthrough(good).learning).toBeUndefined();
+    expect(() => parseWalkthrough(good.replace("model: M", "model: M\nlearning: hidden"))).toThrow(/learning must be shown/);
+  });
+
   it("refuses a walkthrough with no steps", () => {
     expect(() => parseWalkthrough("id: t\ntitle: T\nmodel: M\nsteps: []\n")).toThrow(/needs steps/);
   });

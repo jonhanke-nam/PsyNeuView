@@ -226,6 +226,8 @@ export function GSCLegend() {
         onClick={toggleVisible}
         title="Show legend"
         data-testid="gsc-legend-show"
+        // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
+        data-pnv-canvas-overlay="legend"
         style={{
           position: "absolute",
           top: 12,
@@ -266,6 +268,8 @@ export function GSCLegend() {
     <div
       ref={legendRef}
       data-testid="gsc-legend"
+      // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
+      data-pnv-canvas-overlay="legend"
       onMouseDown={onMouseDown}
       style={{
         position: "absolute",

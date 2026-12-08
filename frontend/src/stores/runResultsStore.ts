@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { TrialInput } from "@/utils/pnlLabels";
 
 // The latest completed run's results, hoisted out of RunPanel's local state so
 // other surfaces (e.g. the Inspector's per-node Trajectory card #465) can read
@@ -11,6 +12,11 @@ export interface RunResults {
   outputNames?: string[];
   logs: Record<string, { trials: number[]; values: number[][][] }>;
   numTrials: number;
+  // #459: each labelled node's output labels, per trial and output port.
+  nodeOutputLabels?: Record<string, string[][][]>;
+  // #540: the inputs the run was sent, by input node varName: numbers, or the
+  // label typed for a trial. Set by the Run panel, not the backend.
+  trialInputs?: Record<string, TrialInput[]>;
   // #337: which version of the model this run ran — a hash of the source text
   // at run time, and the composition. Set by the Run panel, not the backend.
   sourceHash?: string;

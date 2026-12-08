@@ -9,6 +9,7 @@ import {
   portSendValue,
   resolveTrialLabels,
   unquote,
+  unfinishedLabel,
 } from "./pnlLabels";
 
 // The fixture model's two labelled nodes (backend/tests/fixtures/value_labels.py).
@@ -102,5 +103,24 @@ describe("PsyNeuLink labels as inputs (#459)", () => {
     }
     expect(inputText("red")).toBe("red");
     expect(unquote("'on'")).toBe("on");
+  });
+});
+
+describe("a label still being typed (#542)", () => {
+  const task = [
+    { label: "color naming", value: [1, 0] },
+    { label: "word reading", value: [0, 1] },
+  ];
+  it("lists the labels the text may still become", () => {
+    const r = parseLabeledPortInput("co", [2], task);
+    expect(r.ok).toBe(false);
+    expect(unfinishedLabel(r)).toEqual(["color naming"]);
+    expect(unfinishedLabel(parseLabeledPortInput("color nam", [2], task))).toEqual(["color naming"]);
+  });
+  it("lists none once no label begins with the text, or when it's valid", () => {
+    expect(unfinishedLabel(parseLabeledPortInput("cx", [2], task))).toEqual([]);
+    expect(unfinishedLabel(parseLabeledPortInput("Color", [2], task))).toEqual([]);
+    expect(unfinishedLabel(parseLabeledPortInput("color naming", [2], task))).toEqual([]);
+    expect(unfinishedLabel(parseLabeledPortInput("[1, 0]", [2], task))).toEqual([]);
   });
 });

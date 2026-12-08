@@ -11,7 +11,7 @@
  *    LearningProjection to that arrow's matrix;
  *  - a learning mechanism dropped on a mechanism is refused, with the reason.
  */
-import { readOnlyTest as test, expect, closePalette } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, fitGraph } from "./test-base";
 import { writeFileSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -63,7 +63,13 @@ async function open(page: Page, file: string) {
   await prompt.fill(file);
   await prompt.press("Enter");
   await page.getByRole("button", { name: /^Skip$/ }).click({ timeout: 5000 }).catch(() => {});
+  // The graph starts with learning parts hidden, as show_graph does (#527);
+  // the notice above the canvas shows them. Showing them reloads the graph
+  // without refitting it (#346), so fit it to bring every node into view.
+  await expect(node(page, "a")).toBeVisible({ timeout: 90_000 });
+  await page.getByTestId("hidden-parts-show-learning").click();
   await expect(node(page, LM)).toBeVisible({ timeout: 90_000 });
+  await fitGraph(page);
 }
 
 const node = (page: Page, id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);

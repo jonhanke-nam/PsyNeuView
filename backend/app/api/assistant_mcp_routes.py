@@ -59,7 +59,9 @@ async def get_setup(request: Request):
         token = mcp_link.get_or_create_token()
     except keys.NoSecureStore as e:
         raise HTTPException(status_code=501, detail=str(e))
-    mcp_link.claim(_port(request))
+    # The discovery file only while the assistant is on (#557).
+    if mcp_link.wanted():
+        mcp_link.claim(_port(request))
     return {**mcp_link.setup(token, _port(request)), "token": token}
 
 

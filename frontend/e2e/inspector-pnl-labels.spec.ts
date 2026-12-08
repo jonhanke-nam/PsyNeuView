@@ -39,7 +39,7 @@ test("the Inspector shows a node's PsyNeuLink labels per port", { tag: "@ci" }, 
   // Screenshots only: a tall window so the Inspector shows whole sections.
   if (SHOTS) await page.setViewportSize({ width: 1600, height: 2000 });
 
-  // Shorthand: port 0, called out, input and output.
+  // Labels given to the node itself: its first port, input and output.
   await page.locator('.react-flow__node[data-id="color_input"]').click();
   await page.getByTestId("tab-inspector").click();
   const input = inspector.getByTestId("labels-input-section");
@@ -47,7 +47,10 @@ test("the Inspector shows a node's PsyNeuLink labels per port", { tag: "@ci" }, 
   await expect(inspector.getByTestId("labels-input-summary")).toHaveAttribute("aria-expanded", "true");
   await expect(inspector.getByTestId("labels-input-summary")).toContainText("Input labels (3)");
   const port0 = input.getByTestId("labels-input-port-0");
-  await expect(port0).toContainText("port 0 (shorthand)");
+  // #544: plain words, with the detail in the tooltip.
+  await expect(port0).toContainText("first port");
+  await expect(port0).not.toContainText("shorthand");
+  await expect(port0.getByTestId("labels-input-port-position-0")).toHaveAttribute("title", /given to the node itself/);
   await expect(port0.getByTestId("labels-input-row")).toHaveText([
     "red = [1, 0, 0]", "green = [0, 1, 0]", "blue = [0, 0, 1]",
   ]);

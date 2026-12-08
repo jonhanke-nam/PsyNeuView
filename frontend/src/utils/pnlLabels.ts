@@ -39,7 +39,9 @@ export interface PortLabel {
 /** A port's text, checked: numbers, or a label with the numbers it stands for. */
 export type LabeledParse =
   | { ok: true; value: Tensor; label?: string }
-  | { ok: false; error: string };
+  // `completions`: the port's labels that begin with the text, when it may be
+  // a label still being typed (#542).
+  | { ok: false; error: string; completions?: string[] };
 
 /** A trial's input for one node as sent to PsyNeuLink: numbers, or label text. */
 export type TrialInput = number | string | TrialInput[];
@@ -105,7 +107,12 @@ export function checkLabel(name: string, labels: PortLabel[], declared: number[]
   const found = labels.find((l) => l.label === name);
   if (!found) {
     if (labels.length === 0) return { ok: false, error: `"${name}" isn't a number, and this port has no labels` };
-    return { ok: false, error: `"${name}" isn't a label of this port (${labelList(labels)})` };
+    const completions = name ? labels.filter((l) => l.label.startsWith(name)).map((l) => l.label) : [];
+    return {
+      ok: false,
+      error: `"${name}" isn't a label of this port (${labelList(labels)})`,
+      ...(completions.length > 0 ? { completions } : {}),
+    };
   }
   if (found.value === null) return { ok: false, error: `"${name}" doesn't stand for numbers` };
   const fit = parsePortInput(formatTensor(found.value), declared);
@@ -170,4 +177,13 @@ export function inputText(value: unknown): string {
 export function labelValueText(parsed: LabeledParse | undefined): string | null {
   if (!parsed || !parsed.ok || parsed.label === undefined) return null;
   return formatTensor(parsed.value);
+}
+
+/**
+ * The labels a field's text may still become (#542): the port's labels that
+ * begin with it, when the text isn't valid yet. Empty when it's valid, or
+ * when no label begins with it (then it's wrong however it goes on).
+ */
+export function unfinishedLabel(parsed: LabeledParse | undefined): string[] {
+  return parsed && !parsed.ok && parsed.completions ? parsed.completions : [];
 }

@@ -15,6 +15,7 @@
  * into the model code by the backend in the form the user wrote.
  */
 
+import { portPosition } from "@/utils/portWording";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
 import { DisclosureDetails } from "@/components/common/Disclosure";
@@ -190,12 +191,13 @@ function PortGroup({
           </span>
         ) : (
           <span
+            data-testid={`labels-${kind}-port-position-${portId}`}
             style={{ fontSize: s(11), color: "var(--pnv-text-faint)" }}
             title={group.fromShorthand
-              ? "Written as plain label: value entries, which PsyNeuLink applies to port 0 only."
-              : `Labels for ${kind} port ${group.portIndex}.`}
+              ? `These labels are given to the node itself, not to one of its ports. PsyNeuLink applies them to its first ${kind} port (index 0).`
+              : `Labels for the ${portPosition(group.portIndex ?? 0)} of the node's ${kind} ports (index ${group.portIndex}).`}
           >
-            port {group.portIndex}{group.fromShorthand ? " (shorthand)" : ""}
+            {portPosition(group.portIndex ?? 0)}
           </span>
         )}
       </div>

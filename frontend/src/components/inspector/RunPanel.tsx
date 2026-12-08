@@ -7,7 +7,7 @@ import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosu
 import { readOutputNames } from "@/utils/outputNames";
 import { nodeTrialLabels, resultVectorLabels, resultsCsv } from "@/utils/resultLabels";
 import { OutputLabelTag } from "./OutputLabelTag";
-import { useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import {
   defaultPortText,
@@ -29,11 +29,13 @@ import {
   parseLabeledPortInput,
   portSendValue,
   resolveTrialLabels,
+  unfinishedLabel,
   type LabeledParse,
   type PortLabel,
   type TrialInput,
 } from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
+import { namedSinglePort } from "@/utils/portWording";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
@@ -178,6 +180,34 @@ interface SubmittedInput {
   trials: Tensor[];
 }
 
+/**
+ * A label still being typed isn't flagged as wrong (#542). The field being
+ * typed in is "typing" until it loses focus or the typing pauses for
+ * LABEL_PAUSE_MS; while it is, text that some label of its port begins with
+ * (`co`, on the way to `color naming`) shows those labels as a hint instead
+ * of an error. Text no label begins with is flagged at once. Run stays off
+ * until every input is valid, with the reason shown either way.
+ */
+const LABEL_PAUSE_MS = 1000;
+
+interface LabelTyping {
+  /** The field being typed in, as `cellKey` gives it, or null. */
+  cell: string | null;
+  /** Mark a field as being typed in (restarting the pause), or null on blur. */
+  typing: (cell: string | null) => void;
+}
+
+const LabelTypingContext = createContext<LabelTyping>({ cell: null, typing: () => {} });
+
+function cellKey(varName: string, trial: number, port: number): string {
+  return `${varName}|${trial}|${port}`;
+}
+
+/** True when this field's text may be a label still being typed. */
+function heldWhileTyping(parsed: LabeledParse | undefined, key: string, typingCell: string | null): boolean {
+  return typingCell === key && unfinishedLabel(parsed).length > 0;
+}
+
 export function RunPanel() {
   const filePath = useModelStore((s) => s.filePath);
   // #1029: run what the user is looking at. While the buffer has unsaved
@@ -225,6 +255,16 @@ export function RunPanel() {
     watchRunStaleness();
   }, []);
   const [submitted, setSubmitted] = useState<SubmittedInput[] | null>(null);
+  // #542: the field being typed in, for holding a half-typed label's error.
+  const [typingCell, setTypingCell] = useState<string | null>(null);
+  const pauseTimer = useRef<number | undefined>(undefined);
+  const typing = useCallback((cell: string | null) => {
+    window.clearTimeout(pauseTimer.current);
+    setTypingCell(cell);
+    if (cell) pauseTimer.current = window.setTimeout(() => setTypingCell(null), LABEL_PAUSE_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(pauseTimer.current), []);
+  const labelTyping = useMemo(() => ({ cell: typingCell, typing }), [typingCell, typing]);
   const [running, setRunning] = useState(false);
   // #764: execution backend for the forward run. Mirrors the Learn panel's
   // selector, but gates on `available` only — every available backend can
@@ -521,6 +561,8 @@ export function RunPanel() {
         data.sourceHash = sourceHash;
         data.compositionName = compositionName;
         data.chosenComposition = useModelStore.getState().activeComposition;
+        // #540: what each trial was given, labels as typed, for Run State.
+        data.trialInputs = inputs;
         outcome = "ok";
         setResults(data);
         setModelWarnings(data.model_warnings ?? null);
@@ -814,6 +856,18 @@ export function RunPanel() {
     () => Object.values(parsedInputs).some((rows) => rows.some((ports) => ports.some((r) => !r.ok))),
     [parsedInputs],
   );
+  // #542: an invalid input that is flagged, as opposed to a label still being
+  // typed. When the only invalid input is one being typed, Run says why it is
+  // off without anything showing as wrong.
+  const hasFlagged = useMemo(
+    () =>
+      Object.entries(parsedInputs).some(([varName, rows]) =>
+        rows.some((ports, t) =>
+          ports.some((r, p) => !r.ok && !heldWhileTyping(r, cellKey(varName, t, p), typingCell)),
+        ),
+      ),
+    [parsedInputs, typingCell],
+  );
 
   if (!filePath) {
     return (
@@ -824,6 +878,7 @@ export function RunPanel() {
   }
 
   return (
+    <LabelTypingContext.Provider value={labelTyping}>
     <div
       data-testid="run-panel"
       style={{
@@ -948,7 +1003,13 @@ export function RunPanel() {
                   kind="primary" size="compact"
                   onClick={handleRun}
                   disabled={running || hasInvalid}
-                  title={hasInvalid ? "Fix the highlighted inputs first" : undefined}
+                  title={
+                    hasFlagged
+                      ? "Fix the highlighted inputs first"
+                      : hasInvalid
+                        ? "Finish typing the label first"
+                        : undefined
+                  }
                   style={{ whiteSpace: "nowrap" }}
                 >
                   {running
@@ -1072,9 +1133,17 @@ export function RunPanel() {
             )}
               </div>
             )}
-            {hasInvalid && !error && (
+            {hasFlagged && !error && (
               <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-danger)", marginTop: 2 }}>
                 Some inputs don't fit their node: fix the highlighted ones to run.
+              </div>
+            )}
+            {hasInvalid && !hasFlagged && !error && (
+              <div
+                data-testid="run-inputs-unfinished"
+                style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-muted)", marginTop: 2 }}
+              >
+                Finish typing the label to run.
               </div>
             )}
             {removedTrials.length > 0 && (
@@ -1303,6 +1372,7 @@ export function RunPanel() {
 
       <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} />
     </div>
+    </LabelTypingContext.Provider>
   );
 }
 
@@ -1848,7 +1918,8 @@ function InputNodeEditor({
           zIndex: 1,
         }}
       >
-        {node.name}{" "}
+        {node.name}
+        <PortNameTag node={node} />{" "}
         <span style={{ color: "var(--pnv-text-faint)" }}>
           {node.inputPorts.length > 1
             ? `[${node.inputPorts.length} ports: ${node.inputPorts
@@ -1939,6 +2010,26 @@ function elementNames(labels: string[], cellGrid: boolean): string {
   return `: ${labels.join(", ")}`;
 }
 
+/**
+ * ` · COLOR`: the model's name for a node's one input port, shown after the
+ * node's name in the Run tab (#544). Nothing for PsyNeuLink's default port
+ * names, or for a node with several ports, whose fields are named by port.
+ */
+function PortNameTag({ node }: { node: InputNodeInfo }) {
+  const port = namedSinglePort(node.inputPorts, node.name);
+  if (!port) return null;
+  return (
+    <span
+      data-testid={`run-input-port-name-${node.name}`}
+      title={`${node.name}'s input port is called ${port}`}
+      style={{ color: "var(--pnv-text-faint)" }}
+    >
+      {" · "}
+      {port}
+    </span>
+  );
+}
+
 /** `[_, _]`: the shape a port expects, as a placeholder (#330, #332). */
 function shapePlaceholder(shape: number[]): string {
   const sh = portShape(shape);
@@ -1978,10 +2069,16 @@ function TrialPorts({
   const portLabels = multi ? portElementLabels(modelLabels, node.name, node.inputPorts, "input") : null;
   // PsyNeuLink's labels for each port's whole value (#459).
   const valueLabels = inputLabelsOf(node);
+  const { cell: typingCell, typing } = useContext(LabelTypingContext);
   const fields = shapes.map((shape, p) => {
         const text = texts[p] ?? "";
         const check = parsed[p];
-        const error = check && !check.ok ? check.error : null;
+        // #542: a label still being typed shows the labels it may become,
+        // not an error, until the field loses focus or the typing pauses.
+        const key = cellKey(node.varName, trial, p);
+        const held = heldWhileTyping(check, key, typingCell);
+        const error = check && !check.ok && !held ? check.error : null;
+        const hint = held ? unfinishedLabel(check) : [];
         const id = multi ? `${node.name}-${trial + 1}-${portName(p)}` : `${node.name}-${trial + 1}`;
         const what = multi ? `${node.name} ${portName(p)}` : node.name;
         // The error message's element id: no spaces, so aria-describedby reads it as one id.
@@ -2067,7 +2164,13 @@ function TrialPorts({
               placeholder={placeholder}
               spellCheck={false}
               autoComplete="off"
-              onChange={(ev) => onCell(node.varName, trial, p, ev.target.value)}
+              onChange={(ev) => {
+                typing(key);
+                onCell(node.varName, trial, p, ev.target.value);
+              }}
+              onBlur={() => {
+                if (typingCell === key) typing(null);
+              }}
               title={error ?? `${what}, trial ${trial + 1}: ${placeholder.replace(/_/g, "number")}`}
               style={{
                 // Sized to its text in the monospace font, so a short vector
@@ -2089,6 +2192,15 @@ function TrialPorts({
                 style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)", whiteSpace: "nowrap" }}
               >
                 = {stands}
+              </span>
+            )}
+            {hint.length > 0 && (
+              <span
+                data-testid={`run-trial-input-hint-${id}`}
+                title="Labels of this port that begin with what you've typed"
+                style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)", whiteSpace: "nowrap" }}
+              >
+                … {hint.join(", ")}
               </span>
             )}
             {error && (
@@ -2332,32 +2444,45 @@ function TrialGroupedEditor({
               ✕
             </Button>
           </div>
+          {/* #544: names and fields in two columns, so the fields line up
+              however long a node's name and its port's name are. */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "max-content minmax(0, 1fr)",
+              columnGap: 6,
+              rowGap: 3,
+              alignItems: "center",
+              marginBottom: 3,
+            }}
+          >
           {nodes.map((node) => {
             const labels = labelsByVar[node.varName] || [];
             const names = elementNames(labels, cellGrid);
             return (
-              <div
-                key={node.varName}
-                style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}
-              >
+              <div key={node.varName} style={{ display: "contents" }}>
                 <span
                   style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", minWidth: 70 }}
                   title={names ? `${node.name}${names}` : undefined}
                 >
                   {node.name}
+                  <PortNameTag node={node} />
                 </span>
-                <TrialPorts
-                  node={node}
-                  trial={t}
-                  labels={labels}
-                  texts={(cells[node.varName] || [])[t] || []}
-                  parsed={(parsed[node.varName] || [])[t] || []}
-                  cellGrid={cellGrid}
-                  onCell={onCell}
-                />
+                <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+                  <TrialPorts
+                    node={node}
+                    trial={t}
+                    labels={labels}
+                    texts={(cells[node.varName] || [])[t] || []}
+                    parsed={(parsed[node.varName] || [])[t] || []}
+                    cellGrid={cellGrid}
+                    onCell={onCell}
+                  />
+                </div>
               </div>
             );
           })}
+          </div>
         </div>
       ))}
     </div>

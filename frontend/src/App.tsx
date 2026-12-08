@@ -13,6 +13,7 @@ import { RunPanel } from "./components/inspector/RunPanel";
 import { LearnPanel } from "./components/inspector/LearnPanel";
 import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
 import { RunStatePanel } from "./components/inspector/RunStatePanel";
+import { TraceControls } from "./components/graph/TraceControls";
 import { GraphStylePanel } from "./components/graph/GraphStylePanel";
 import { SchedulerPanel } from "./components/scheduler/SchedulerPanel";
 import { AssistantPanel } from "./components/assistant/AssistantPanel";
@@ -58,6 +59,9 @@ export default function App() {
   const innerSizes = useLayoutStore((s) => s.innerSizes);
   const setOuterSizes = useLayoutStore((s) => s.setOuterSizes);
   const setInnerSizes = useLayoutStore((s) => s.setInnerSizes);
+  // #533: the trace bar's height while it is docked in the bottom panel; the
+  // panel grows by it, so its own content keeps the room it had.
+  const [traceBarHeight, setTraceBarHeight] = useState(0);
   const { pendingChange, acceptPendingChange, dismissPendingChange } = useFileWatcher();
   useShowGraphLayout();
   useLayeredLayoutFit();
@@ -217,8 +221,19 @@ export default function App() {
                 // Its tab hangs off the panel's top edge, centred left to right;
                 // collapsed, a 16px gutter at the foot holds it (#418, #530).
                 collapsedGutter={16}
+                secondExtra={bottomVisible ? traceBarHeight : 0}
                 tabTestId="bottom-panel-collapse"
-                first={<GraphCanvas />}
+                first={
+                  /* #533: with the bottom panel collapsed, the trace bar is a
+                     strip at the graph pane's foot (the canvas ends above it);
+                     open, it docks to the top of the panel's frame instead. */
+                  <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+                    <div style={{ flex: 1, minHeight: 0 }}>
+                      <GraphCanvas />
+                    </div>
+                    {!bottomVisible && <TraceControls dock="canvas" />}
+                  </div>
+                }
                 second={
                         <div
                           style={{
@@ -227,6 +242,9 @@ export default function App() {
                             flexDirection: "column",
                           }}
                         >
+                          {/* #533: the trace bar, docked to the top of the
+                              panel's frame, under its edge tab. */}
+                          {bottomVisible && <TraceControls dock="panel" onHeight={setTraceBarHeight} />}
                           {/* Tab bar */}
                           <div
                             data-pnv-where="Bottom tabs"

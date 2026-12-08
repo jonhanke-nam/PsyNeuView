@@ -42,6 +42,9 @@ view: nested                    # the view it was written for: nested, flattened
                                 #   or pytorch (every shipped walkthrough says, #428)
 compositions:                   # optional, nested view only: fold or open these
   EM: folded                    #   compositions by name (folded | open)
+learning: shown                 # optional: show the learning parts while it runs
+                                #   (the graph hides them by default, as show_graph
+                                #   does, #527); for walkthroughs about learning
 
 steps:
   - id: learn-and               # unique within the file

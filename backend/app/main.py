@@ -135,7 +135,7 @@ async def lifespan(app: FastAPI):
     # From here uvicorn answers /health: the whole start, from process launch.
     startup_phases.ready()
     # Where the MCP command finds this backend, whatever port it is on (#201),
-    # when Claude over MCP is the chosen agent.
+    # only while the assistant is on with Claude over MCP chosen (#557).
     if experimental.started_on():
         mcp_link.claim_at_start()
     # The one-time link a browser opens to hold the assistant's page secret

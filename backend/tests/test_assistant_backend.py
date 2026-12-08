@@ -339,6 +339,38 @@ def test_stop_ends_the_turn_at_once(client, tmp_path, fake):
     assert not any(e["type"] == "tool_result" for e in events)
 
 
+def test_stop_answers_before_the_reply_comes_back_and_drops_it(client, tmp_path, fake):
+    """#555: Stop says "stopped" at once, while the agent's service is still
+    answering, and the reply that arrives after is dropped whole: its text,
+    its tool calls and its proposal never appear, and it isn't added to the
+    conversation."""
+    turn_on(client, tmp_path)
+    edit = {"summary": "late", "ops": [{"op": "rename_node", "args": {"var_name": "a", "new_name": "b"}}]}
+    agent = FakeAgent([("late text", [("propose_app_edit", edit)])])
+    agent.release.clear()
+    fake["agent"] = agent
+    sid = client.post("/api/assistant/sessions").json()["id"]
+    client.post(f"/api/assistant/sessions/{sid}/messages", json={"text": "go"})
+    t0 = time.monotonic()
+    client.post(f"/api/assistant/sessions/{sid}/stop")
+    r = client.get(f"/api/assistant/sessions/{sid}/events?after=0").json()
+    assert r["running"] is False and r["events"][-1] == {**r["events"][-1], "type": "done", "reason": "stopped"}
+    assert time.monotonic() - t0 < 1.0
+    seen = r["next"]
+    # The reply comes back now, with text and a proposal: none of it lands.
+    agent.release.set()
+    session = sessions.get_session(sid)
+    session._thread.join(5)
+    assert not session._thread.is_alive() and agent.calls
+    after = client.get(f"/api/assistant/sessions/{sid}/events?after={seen}").json()
+    assert after["events"] == [] and after["running"] is False
+    assert not session._proposals
+    assert [h["role"] for h in session._history] == ["user"]
+    # A new turn starts cleanly after it.
+    _, events = run_turn(client, fake, [], text="again")
+    assert events[-1]["reason"] == "finished"
+
+
 def test_visibility_filter(client, tmp_path, fake):
     turn_on(client, tmp_path)
     context = {"file_path": "/m.py", "source": "SRC", "selection": ["a"], "errors": ["e"], "results": {"x": 1}, "token": "nope"}
@@ -393,6 +425,28 @@ def test_file_write_accept_keeps_previous_and_marks_unreviewed(client, tmp_path,
     log = client.get("/api/assistant/log").json()["entries"]
     assert log[-1]["tool"] == "accept_file_write" and log[-1]["approved_by"] == "user"
     assert new_text not in json.dumps(log)
+
+
+def test_a_proposal_that_cant_be_written_says_why_and_cant_be_accepted(client, tmp_path, fake):
+    """#556: a new .py without ``import psyneulink`` is refused by the write.
+    The proposal says so when it is made (state ``cannot_apply``, with the
+    reason), the agent is told, and accepting it is refused, nothing written."""
+    folder = turn_on(client, tmp_path)
+    client.put("/api/assistant/settings", json={"confirm_raise": True, "visibility": {"files": True},
+                                                "folders": [{"path": str(folder), "access": "read_write"}]})
+    target = folder / "helper.py"
+    _, events = run_turn(client, fake, [("", [("propose_file_write", {"path": str(target), "text": "x = 1\n", "summary": "Add a helper"})])])
+    proposal = [e for e in events if e["type"] == "proposal"][0]["proposal"]
+    assert proposal["state"] == "cannot_apply"
+    assert "Not a PsyNeuLink model" in proposal["cannot_apply"]
+    told = fake["agent"].calls[-1]["history"][-1]["results"][0]["content"]
+    assert "cannot_apply" in told and "Not a PsyNeuLink model" in told
+    r = client.post(f"/api/assistant/proposals/{proposal['id']}/accept", json={"current_hash": None})
+    assert r.status_code == 409 and not target.exists()
+    # A real model in the same place is offered as before.
+    _, events = run_turn(client, fake, [("", [("propose_file_write", {"path": str(target), "text": "import psyneulink as pnl\n", "summary": "Add a model"})])])
+    proposal = [e for e in events if e["type"] == "proposal"][0]["proposal"]
+    assert proposal["state"] == "pending" and proposal["cannot_apply"] is None
 
 
 def test_reject_and_no_accept_tool(client, tmp_path, fake):

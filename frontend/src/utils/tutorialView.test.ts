@@ -193,3 +193,30 @@ describe("no redraw when the views draw the same graph (#428)", () => {
     expect(reloadView).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a walkthrough about learning shows the learning parts (#527)", () => {
+  beforeEach(() => {
+    resetTutorialViewForTests();
+    useGraphSettings.setState(useGraphSettings.getInitialState());
+    useCatalogOpener.setState({ reloadView });
+    reloadView.mockClear();
+    useModelStore.setState({ filePath: "/t.py", source: "a", savedSource: "a", ...PLAIN_MODEL });
+  });
+
+  it("learning: shown turns Learning on as it opens its model, and the learner's choice comes back", () => {
+    expect(g().showLearning).toBe(false);
+    applyTutorialView({ view: "nested", learning: "shown" });
+    expect(g().showLearning).toBe(true);
+    applyTutorialViewModes({ view: "nested", learning: "shown" });
+    expect(g().showLearning).toBe(true);
+    restoreTutorialView();
+    expect(g().showLearning).toBe(false);
+  });
+
+  it("a walkthrough that says nothing about learning leaves it as a fresh window has it", () => {
+    useGraphSettings.setState({ showLearning: true });
+    applyTutorialView({ view: "nested" });
+    applyTutorialViewModes({ view: "nested" });
+    expect(g().showLearning).toBe(false);
+  });
+});

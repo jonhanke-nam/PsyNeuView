@@ -59,6 +59,7 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("api/routes.py", "save_copy", "write_text"): "an MDF export (.json/.yaml), not .py",
     ("api/routes.py", "save_project", "write_text"): "a project manifest.json",
     ("api/routes.py", "load_reference_model", "shutil.copy2"): "seeds layout sidecars beside a working copy",
+    ("api/routes.py", "reset_demo", "shutil.copyfile"): "an example's element-names sidecar (.elements.yaml), beside its working copy (#543)",
     ("services/bundle.py", "write_bundle", "write_bytes"): "a .pnlproject bundle (zip), not .py",
     ("services/bundle.py", "write_bundle", "os.replace"): "a .pnlproject bundle (zip), not .py",
     ("services/bundle.py", "extract_bundle", "write_text"): "a bundle's manifest.json beside its working copy",

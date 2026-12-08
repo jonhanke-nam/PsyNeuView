@@ -120,6 +120,17 @@ export async function toggleOption(page: Page, label: string) {
   await settledBoxes(page);
 }
 
+/**
+ * Set one of the graph's show_graph options to `on`, reloading only when it
+ * changes: a spec that wants a state says which rather than flipping.
+ */
+export async function setOption(page: Page, label: string, on: boolean) {
+  await page.getByTestId("graph-view-options-button").click();
+  const checked = await page.getByTestId(VIEW_OPTION_IDS[label]).isChecked();
+  await page.keyboard.press("Escape");
+  if (checked !== on) await toggleOption(page, label);
+}
+
 /** The bundled models that learn, for the checks with learning shown (#469): TD learning and backpropagation. */
 export const LEARNING_MODELS = ["reference_models/MontagueDayanSejnowski96.py", "demos/xor_learning.py"];
 

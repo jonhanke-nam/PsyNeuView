@@ -1,8 +1,8 @@
 {
  "about": "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. Lines through nodes, lines within the gap of a node they don't connect (#525), nodes on nodes and line names on nodes (#508, measured with Line names on) must be 0 whatever this says; pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
  "regenerate": "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts",
- "measured": "2026-12-01",
- "commit": "9bf9255e6b",
+ "measured": "2026-12-07",
+ "commit": "a5e945c20f",
  "views": {
   "Botvinick_conflict_monitoring_model.py | the model | Custom": {
    "edges": 15,
@@ -241,8 +241,8 @@
    "showGraphOverlapLen": 32
   },
   "MontagueDayanSejnowski96.py | the model | Custom": {
-   "edges": 6,
-   "nodes": 5,
+   "edges": 1,
+   "nodes": 2,
    "throughNodePairs": 0,
    "nearNodePairs": 0,
    "nodeOverlapPairs": 0,
@@ -250,13 +250,13 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "names": 6,
+   "names": 1,
    "nameNamePairs": 0,
    "nameNodePairs": 0
   },
   "MontagueDayanSejnowski96.py | the model | Layered, Bottom-Up": {
-   "edges": 6,
-   "nodes": 5,
+   "edges": 1,
+   "nodes": 2,
    "throughNodePairs": 0,
    "nearNodePairs": 0,
    "nodeOverlapPairs": 0,
@@ -264,13 +264,13 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "names": 6,
+   "names": 1,
    "nameNamePairs": 0,
    "nameNodePairs": 0
   },
   "MontagueDayanSejnowski96.py | the model | Like show_graph": {
-   "edges": 6,
-   "nodes": 5,
+   "edges": 1,
+   "nodes": 2,
    "throughNodePairs": 0,
    "nearNodePairs": 0,
    "nodeOverlapPairs": 0,
@@ -278,11 +278,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
-   "names": 6,
+   "names": 1,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
-   "showGraphOverlapPairs": 1,
-   "showGraphOverlapLen": 276
+   "showGraphOverlapPairs": 0,
+   "showGraphOverlapLen": 0
   },
   "nested_compositions.py | Nested (all compositions) | Layered, Bottom-Up": {
    "edges": 3,

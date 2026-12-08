@@ -32,6 +32,7 @@ docs:
 # AutodiffComposition that trains it in PyTorch. The last step says so.
 
 view: nested                    # the view it was written for (#428)
+learning: shown                 # its steps point at the learning parts (#527)
 
 steps:
   - id: open-the-demo

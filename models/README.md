@@ -15,9 +15,10 @@ This folder serves two related purposes:
   the repository. Not subject to upstream PsyNeuLink approval. See
   `custom/README.md`.
 
-Models under `custom/` are picked up by the runtime scanner just like
-ad-hoc user models, and appear in the Load Model dropdown under a
-**custom** folder.
+Models under `custom/` ship with the app and are listed in the Open menu
+under **Demos → Examples** wherever the models folder is (#543). When the
+models folder is this `models/` folder itself, they also appear as files
+under a **custom** folder.
 
 ## What does *not* live here
 

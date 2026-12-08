@@ -5,10 +5,10 @@ for `[1, 0]`, `'color naming'` for `[1, 0]` on the task input. These are
 PsyNeuLink's own **labels**. PsyNeuView shows them, lets you edit them, and
 lets you run a model by typing them.
 
-To see them at work, open the example
-`models/custom/stroop_with_labels.py` in a checkout of PsyNeuView, with
-**Open ▾ → Open from path…**. (It is listed under **custom** in the Open menu
-only when your models folder is the checkout's own `models/`.) It is a small Stroop model whose inputs and response all have
+To see them at work, open the example **Stroop With Labels** from
+**Open ▾ → Demos → Examples** (the file is
+`models/custom/stroop_with_labels.py`, which ships with the app). It opens
+as your own copy, like a demo. It is a small Stroop model whose inputs and response all have
 labels. It also names its ports and has element names, the two other kinds of
 names a model can have; [Naming layers](design/naming-layers.md) compares the
 three.
@@ -53,17 +53,25 @@ the "shorthand". A node with several ports can give labels per port,
 ## Where PsyNeuView shows them
 
 - **Inspector.** Select a node: **Input labels** and **Output labels** list
-  each port's labels, under the port's name (`COLOR port 0 (shorthand)`), as
-  `red = [1, 0]`.
-- **Run tab.** Each input field takes a label as well as numbers. It suggests
+  each port's labels, under the port's name and place (`COLOR first port`),
+  as `red = [1, 0]`. Labels given to the node itself, not to a named port, go
+  to its first port, as PsyNeuLink applies them; the tooltip says so.
+- **Run tab.** A node with one input port that the model names is shown with
+  its port's name too (`color_input · COLOR`). Each input field takes a label
+  as well as numbers. It suggests
   the port's labels as you type and shows the value beside the field,
   `= [1, 0]`. A word that is not one of the port's labels is flagged, and Run
-  waits until it is fixed.
+  waits until it is fixed. While you are still typing a label (`co`, on the
+  way to `color naming`), the field shows the labels it may become instead,
+  and is flagged only when you pause or leave the field.
 - **Results.** In each trial card and in the **Results table**, a value that
   matches an output label has the label beside it: `response [1, 0]  red`.
   The CSV export has a `label` column.
 - **Run State** shows each node's values by element name when the model has
-  them, not by label (see the [design note](design/naming-layers.md)).
+  them (see the [design note](design/naming-layers.md)), and, as the trial
+  cards do, a value that matches an output label has the label beside it
+  (`response [[1,0]]  red`). An input node shows the label its trial was
+  given in the Run tab (`task_input [[1,0]]  color naming`).
 - **show_graph** is PsyNeuLink's own drawing; it does not draw labels.
 
 ## How to add or change a label

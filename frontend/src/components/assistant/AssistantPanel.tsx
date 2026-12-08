@@ -216,7 +216,7 @@ function EventLine({
 function ProposalCard({ proposal, onAccept, onReject }: { proposal: Proposal; onAccept: (id: string) => void; onReject: (id: string) => void }) {
   const p = proposal;
   const pending = p.state === "pending";
-  const border = p.state === "stale" ? "var(--pnv-warning-border)" : p.freeform_python ? "var(--pnv-danger-border)" : "var(--pnv-border)";
+  const border = p.state === "stale" || p.state === "cannot_apply" ? "var(--pnv-warning-border)" : p.freeform_python ? "var(--pnv-danger-border)" : "var(--pnv-border)";
   return (
     <div data-testid="assistant-proposal" data-state={p.state} style={{ margin: "8px 0", border: `1px solid ${border}`, borderRadius: 6, overflow: "hidden" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 10px", background: "var(--pnv-surface-muted)", borderBottom: "1px solid var(--pnv-border-faint)" }}>
@@ -236,6 +236,11 @@ function ProposalCard({ proposal, onAccept, onReject }: { proposal: Proposal; on
       {p.state === "stale" && (
         <div data-testid="assistant-proposal-stale" style={{ padding: "6px 10px", background: "var(--pnv-warning-tint)", color: "var(--pnv-warning-text-on-tint)", fontSize: "var(--pnv-fs-12)" }}>
           {p.kind === "file_write" ? "The file" : "The model"} changed since the assistant read it, so this can't be applied as is. Ask it to look again.
+        </div>
+      )}
+      {p.state === "cannot_apply" && (
+        <div data-testid="assistant-proposal-cannot-apply" style={{ padding: "6px 10px", background: "var(--pnv-warning-tint)", color: "var(--pnv-warning-text-on-tint)", fontSize: "var(--pnv-fs-12)" }}>
+          This can't be applied: <SafeText text={p.cannot_apply ?? "it fails the checks a write makes"} />. The assistant has been told why.
         </div>
       )}
       {p.kind === "open_file" && (
@@ -271,14 +276,16 @@ function ProposalCard({ proposal, onAccept, onReject }: { proposal: Proposal; on
         // edit routes on accept. The text is never applied as source.
         <Side label="Changes" text={p.ops.length ? (p.after ?? describeOps(p)) : "(no changes)"} testId="assistant-proposal-after" />
       )}
-      <div style={{ display: "flex", gap: 8, padding: "6px 10px", borderTop: "1px solid var(--pnv-border-faint)" }}>
-        <Button kind="primary" size="compact" data-testid="assistant-proposal-accept" disabled={!pending} onClick={() => onAccept(p.id)}>
-          {p.freeform_python ? "Approve and apply" : p.kind === "open_file" ? "Open" : "Accept"}
-        </Button>
-        <Button kind="secondary" size="compact" data-testid="assistant-proposal-reject" disabled={p.state !== "pending" && p.state !== "stale"} onClick={() => onReject(p.id)}>
-          Reject
-        </Button>
-      </div>
+      {p.state !== "cannot_apply" && (
+        <div style={{ display: "flex", gap: 8, padding: "6px 10px", borderTop: "1px solid var(--pnv-border-faint)" }}>
+          <Button kind="primary" size="compact" data-testid="assistant-proposal-accept" disabled={!pending} onClick={() => onAccept(p.id)}>
+            {p.freeform_python ? "Approve and apply" : p.kind === "open_file" ? "Open" : "Accept"}
+          </Button>
+          <Button kind="secondary" size="compact" data-testid="assistant-proposal-reject" disabled={p.state !== "pending" && p.state !== "stale"} onClick={() => onReject(p.id)}>
+            Reject
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -298,6 +305,7 @@ const STATE_WORDS: Record<Proposal["state"], string> = {
   accepted: "Accepted",
   rejected: "Rejected",
   stale: "Out of date",
+  cannot_apply: "Can't be applied",
 };
 
 /** Code shown for review: invisible and direction-changing characters are made visible, and said. */

@@ -406,6 +406,14 @@ def propose_file_write(ctx: ToolContext, args: dict) -> dict:
         except OSError as e:
             raise ToolRefused(f"couldn't read the file: {e.strerror or e}") from None
     freeform = resolved.suffix.lower() == ".py"
+    # The write's own content checks, now (#556): a proposal that could never
+    # be written is shown with the reason and no Approve, and the agent is
+    # told why so it can try again. The write checks again on accept.
+    try:
+        files.check_text(str(resolved), text, new=before is None)
+        cannot_apply = None
+    except PathRefused as e:
+        cannot_apply = str(e)
     proposal = ctx.session.add_proposal(
         kind="file_write",
         summary=summary,
@@ -416,8 +424,12 @@ def propose_file_write(ctx: ToolContext, args: dict) -> dict:
         after=text,
         freeform_python=freeform,
         warnings=python_warnings(text) if freeform else [],
+        cannot_apply=cannot_apply,
     )
-    return {"proposal_id": proposal["id"], "state": proposal["state"], "warnings": proposal["warnings"]}
+    out = {"proposal_id": proposal["id"], "state": proposal["state"], "warnings": proposal["warnings"]}
+    if cannot_apply:
+        out["cannot_apply"] = cannot_apply
+    return out
 
 
 def propose_open_file(ctx: ToolContext, args: dict) -> dict:
