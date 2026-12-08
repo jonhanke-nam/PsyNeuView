@@ -305,7 +305,7 @@ step a `say_phonemes:`: the same words as `say:`, with phonemes in `[[ ]]`
 where the stress is wrong, e.g. `where the model has [[ bˈɪn ]]`. A finished step
 shows **✓ Done** and waits for **Next ▸**, with its words still up, since they
 often describe what the learner's click has just revealed (#569); Settings ▸
-Tutorials and Voice ▸ **Move on by itself** brings back the old behaviour of
+Tutorials and Voice ▸ Highlight ▸ **Move on by itself** brings back the old behaviour of
 moving on after a beat. **Pause** stops
 the walkthrough moving on by itself (a step finished while paused waits for
 Resume) and pauses the voice; **Replay** sends the pointer again and re-reads

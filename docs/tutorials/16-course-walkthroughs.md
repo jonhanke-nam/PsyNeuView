@@ -59,7 +59,7 @@ works either way.
 The instruction sits in a bar along the bottom of the window, and a ring marks
 what to use. When you've done it, the bar says **✓ Done** and keeps the step's words up
 so you can look at what it describes; press **Next ▸** to go on (or turn on
-Settings ▸ Tutorials and Voice ▸ **Move on by itself**). **End** leaves
+Settings ▸ Tutorials and Voice ▸ Highlight ▸ **Move on by itself**). **End** leaves
 the walkthrough at any point.
 
 ---
