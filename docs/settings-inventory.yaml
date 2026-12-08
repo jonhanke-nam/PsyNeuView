@@ -784,7 +784,9 @@ settings:
       the graph keeps the window's full height and Run's inputs and results
       stack in one column. The panel's edge tab moves to its left edge. The
       small dock button on the panel's tab bar (bottom-panel-dock) switches
-      the same setting; it is a shortcut to it, not a second setting. Only
+      the same setting, and so does dragging the empty part of the tab bar
+      (bottom-panel-grip) to the right or bottom edge; both are ways to it,
+      not second settings. The dock button is the keyboard way. Only
       "right" counts as Right.
 
   - id: allow-blank-screen
