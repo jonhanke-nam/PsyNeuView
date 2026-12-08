@@ -60,7 +60,8 @@ describe("busy indicator styles (#169)", () => {
         }
       }
     }
-    const reduced = css.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.pnv-busy-anim\s*\{\s*animation:\s*none;?\s*\}/);
+    // Reduced motion is the class Settings ▸ Appearance ▸ Motion puts on <html> (#637).
+    const reduced = css.match(/html\.pnv-reduce-motion \.pnv-busy-anim\s*\{\s*animation:\s*none;?\s*\}/);
     expect(reduced, "index.css: .pnv-busy-anim { animation: none } under reduced motion").not.toBeNull();
   });
 });

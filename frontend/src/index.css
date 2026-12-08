@@ -431,7 +431,7 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 
 /* The walkthrough ring's pulse (#100): a halo in the ring's own colour
    (currentColor) that spreads and fades. Strong spreads further and faster.
-   Off for anyone whose system asks for reduced motion. */
+   Off while motion is reduced (#637). */
 @keyframes pnv-tour-ring-pulse {
   0% { box-shadow: 0 0 0 0 currentColor; }
   70% { box-shadow: 0 0 0 var(--pnv-tour-pulse-spread, 8px) transparent; }
@@ -439,10 +439,8 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 }
 .pnv-tour-ring-pulse-gentle { animation: pnv-tour-ring-pulse 1.8s ease-out infinite; --pnv-tour-pulse-spread: 8px; }
 .pnv-tour-ring-pulse-strong { animation: pnv-tour-ring-pulse 1.1s ease-out infinite; --pnv-tour-pulse-spread: 16px; }
-@media (prefers-reduced-motion: reduce) {
-  .pnv-tour-ring-pulse-gentle,
-  .pnv-tour-ring-pulse-strong { animation: none; }
-}
+html.pnv-reduce-motion .pnv-tour-ring-pulse-gentle,
+html.pnv-reduce-motion .pnv-tour-ring-pulse-strong { animation: none; }
 
 
 /* The spinning wheel of patience (#38, BusyIndicator): twelve spokes that
@@ -472,9 +470,7 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
   from { transform: translateX(-8px); }
   to { transform: translateX(24px); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pnv-busy-anim { animation: none; }
-}
+html.pnv-reduce-motion .pnv-busy-anim { animation: none; }
 html.pnv-busy,
 html.pnv-busy * {
   cursor: progress !important;
@@ -560,15 +556,13 @@ html.pnv-busy * {
   opacity: 0.6;
   animation: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .pnv-connect-target::after,
-  .pnv-connect-arrow-halo {
-    animation: none;
-    opacity: 1;
-  }
-  .pnv-connect-arrow-halo.pnv-connect-locked {
-    opacity: 0.6;
-  }
+html.pnv-reduce-motion .pnv-connect-target::after,
+html.pnv-reduce-motion .pnv-connect-arrow-halo {
+  animation: none;
+  opacity: 1;
+}
+html.pnv-reduce-motion .pnv-connect-arrow-halo.pnv-connect-locked {
+  opacity: 0.6;
 }
 
 /* Settings search (#271): the control a search result took you to. */
@@ -705,4 +699,19 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-step-pending,
 .pnv-step-pending * {
   color: var(--pnv-step-pending-text) !important;
+}
+
+/* Reduce motion (#637): Settings ▸ Appearance ▸ Motion, which follows the
+   system's request by default (stores/reduceMotionStore.ts puts the class on
+   <html>). Nothing animates or glides: spinners and pulses stand still,
+   notices and the walkthrough's pointer appear in place, hover tints and
+   folding arrows change at once, scrolls jump. !important, so it also wins
+   over the animations and transitions written inline on components. The
+   rules above for particular things stay, for what each shows when still. */
+html.pnv-reduce-motion *,
+html.pnv-reduce-motion *::before,
+html.pnv-reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
