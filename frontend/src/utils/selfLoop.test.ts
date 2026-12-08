@@ -171,3 +171,17 @@ describe("a self-loop's direction", () => {
     expect(loopContact(pathPoints(loop.path, 3), [], [box]).inNodes).toBe(0);
   });
 });
+
+describe("a self-loop's place doesn't depend on its direction", () => {
+  it("scores the same either way round, so the setting never moves it", () => {
+    const tall = { cx: 100, cy: 100, a: 60, b: 30 };
+    // A line arriving at the node's lower right, as in a Bottom-Up layout.
+    const lines = [pathPoints("M 150 400 L 150 125"), pathPoints("M 240 60 L 400 60")];
+    const down = placeSelfLoop(tall, lines, undefined, [], "down");
+    const up = placeSelfLoop(tall, lines, undefined, [], "up");
+    expect(up.side).toBe(down.side);
+    expect(up.size).toBe(down.size);
+    expect(up.apex.x).toBeCloseTo(down.apex.x, 6);
+    expect(up.apex.y).toBeCloseTo(down.apex.y, 6);
+  });
+});

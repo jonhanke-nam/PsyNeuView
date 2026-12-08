@@ -202,8 +202,10 @@ const segDist = (p: Point, a: Point, b: Point) => {
 export function loopContact(loop: Point[], lines: Point[][], boxes: Box[] = [], clearance = LOOP_LINE_CLEARANCE) {
   let onLines = 0, inNodes = 0;
   for (let k = 1; k < loop.length; k++) {
-    const p = loop[k];
-    const len = Math.hypot(p.x - loop[k - 1].x, p.y - loop[k - 1].y);
+    // Each piece by its middle, so a loop scores the same whichever way it
+    // travels (#597: the direction setting never moves a loop).
+    const p = { x: (loop[k].x + loop[k - 1].x) / 2, y: (loop[k].y + loop[k - 1].y) / 2 };
+    const len = Math.hypot(loop[k].x - loop[k - 1].x, loop[k].y - loop[k - 1].y);
     let near = false;
     for (const line of lines) {
       for (let j = 1; j < line.length && !near; j++) if (segDist(p, line[j - 1], line[j]) < clearance) near = true;
