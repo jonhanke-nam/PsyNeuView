@@ -8,6 +8,11 @@ import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Handle, Position, useStore, ViewportPortal, type NodeProps } from "@xyflow/react";
 import { toggleCompositionCollapse, focusComposition, toggleCompositionInset } from "@/utils/nodeActions";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import {
+  COMPOSITION_HEADER_ROW,
+  useCompositionButtonDims,
+  type CompositionButtonDims,
+} from "@/stores/compositionButtonSizeStore";
 
 interface CompositionPort {
   name: string;
@@ -23,25 +28,29 @@ interface CompositionData {
   outputPorts?: CompositionPort[];
 }
 
-// The frame's three buttons (#194). The size of the canvas's zoom and Fit
-// controls (26 px), so they are as easy to see and press as those; they were
-// 22 x 16 px before, too small to find on a big model and to hit at low zoom.
-const controlStyle: React.CSSProperties = {
-  cursor: "pointer",
-  fontSize: 15,
-  lineHeight: 1,
-  minWidth: 28,
-  height: 26,
-  padding: "0 6px",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  border: "1px solid var(--pnv-composition-control-border)",
-  borderRadius: 4,
-  background: "var(--pnv-surface)",
-  color: "var(--pnv-composition-control-text)",
-  fontWeight: 600,
-};
+// The frame's three buttons (#194). They were 28 x 26 px, the size of the
+// canvas's zoom and Fit controls, and 22 x 16 px before that; their size is
+// now a setting, Medium (32 x 30 px) by default (#594,
+// stores/compositionButtonSizeStore.ts).
+function controlStyle(dims: CompositionButtonDims): React.CSSProperties {
+  return {
+    cursor: "pointer",
+    fontSize: dims.glyph,
+    lineHeight: 1,
+    minWidth: dims.width,
+    height: dims.height,
+    padding: "0 6px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid var(--pnv-composition-control-border)",
+    borderRadius: 4,
+    background: "var(--pnv-surface)",
+    color: "var(--pnv-composition-control-text)",
+    fontWeight: 600,
+    boxSizing: "border-box",
+  };
+}
 
 // Distribute N handles evenly along an edge, leaving margins at the corners.
 function portOffsetPct(i: number, count: number): string {
@@ -85,6 +94,9 @@ export const CompositionNode = memo(function CompositionNode({
   // The flattened and PyTorch views: every composition is a frame of its own
   // there, which changes what two of the buttons can do (#194).
   const flattened = useGraphSettings((s) => s.flat || s.pytorch);
+  // #594: Settings ▸ Appearance ▸ Canvas controls ▸ Composition button size.
+  const dims = useCompositionButtonDims();
+  const buttonStyle = controlStyle(dims);
 
   const onCollapse = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -225,9 +237,12 @@ export const CompositionNode = memo(function CompositionNode({
         )}
         {/* The buttons' room in the row, so the name stops short of them. They
             are drawn above the canvas (below), exactly here. */}
+        {/* #594: as wide as the buttons, but always the row's own height, so
+            a larger size never makes the row (or the frame) taller; the
+            buttons grow upwards from its foot instead (below). */}
         <div ref={slotRef} aria-hidden style={{ display: "flex", flexShrink: 0, gap: CONTROLS_GAP, marginLeft: "auto", visibility: "hidden" }}>
           {["⤵", ...(flattened ? [] : ["▣"]), "−"].map((glyph) => (
-            <span key={glyph} style={{ ...controlStyle, boxSizing: "border-box" }}>{glyph}</span>
+            <span key={glyph} style={{ ...buttonStyle, height: COMPOSITION_HEADER_ROW }}>{glyph}</span>
           ))}
         </div>
       </div>
@@ -243,7 +258,10 @@ export const CompositionNode = memo(function CompositionNode({
               position: "absolute",
               left: 0,
               top: 0,
-              transform: `translate(${positionAbsoluteX + slot.x}px, ${positionAbsoluteY + slot.y}px)`,
+              // #594: bottoms level with the row's foot, as they always were;
+              // a taller button reaches up into the room above the row.
+              transform: `translate(${positionAbsoluteX + slot.x}px, ${positionAbsoluteY + slot.y + COMPOSITION_HEADER_ROW - dims.height}px)`,
+              alignItems: "flex-end",
               zIndex: CONTROLS_Z_INDEX,
               display: "flex",
               gap: CONTROLS_GAP,
@@ -254,7 +272,7 @@ export const CompositionNode = memo(function CompositionNode({
               onClick={onFocus}
               title="Enter this composition: show only what is inside it (the breadcrumb leads back out)"
               aria-label={`Enter composition ${d.label}`}
-              style={controlStyle}
+              style={buttonStyle}
             >
               ⤵
             </button>
@@ -269,7 +287,7 @@ export const CompositionNode = memo(function CompositionNode({
                 aria-label={`Inset composition ${d.label}`}
                 aria-pressed={!!d.inset}
                 style={{
-                  ...controlStyle,
+                  ...buttonStyle,
                   border: `1px solid ${d.inset ? "var(--pnv-composition-inset)" : "var(--pnv-composition-control-border)"}`,
                   background: d.inset ? "var(--pnv-composition-inset)" : "var(--pnv-surface)",
                   color: d.inset ? "var(--pnv-on-primary)" : "var(--pnv-composition-control-text)",
@@ -287,7 +305,7 @@ export const CompositionNode = memo(function CompositionNode({
               // #418: − stays its own symbol (a graph operation), but says the composition is open.
               aria-expanded={true}
               data-testid="composition-collapse"
-              style={controlStyle}
+              style={buttonStyle}
             >
               −
             </button>

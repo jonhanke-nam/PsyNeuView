@@ -30,11 +30,19 @@ import {
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
 import { optionKeyName } from "@/shortcuts/keyLabels";
+import { useCompositionButtonDims } from "@/stores/compositionButtonSizeStore";
 
 /** #409: Option-drag on a Mac, Alt-drag elsewhere — the same key (`altKey`). */
 const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node`;
 
-/** A collapsed composition's Expand button: the frame buttons' 28 px (#194), and its gap from the edge. */
+/**
+ * The room a collapsed composition keeps for its Expand button at its right
+ * edge (and the same on its left, so the name stays centred): the frame
+ * buttons' 28 px (#194) and a gap either side. The button's size is a setting
+ * now (#594) but the room is not, so no size changes the node or moves
+ * anything: a larger button keeps its gap from the edge and reaches into the
+ * gap between the room and the name (padX, at least 8 px).
+ */
 const EXPAND_BUTTON_WIDTH = 28;
 const EXPAND_BUTTON_GAP = 6;
 const EXPAND_BUTTON_ROOM = EXPAND_BUTTON_WIDTH + 2 * EXPAND_BUTTON_GAP;
@@ -468,6 +476,8 @@ export const MechanismNode = memo(function MechanismNode({
   // edge, out of its middle, so a click on the node selects it rather than
   // opening it. The same room on the left keeps the name centred.
   const expandRoom = isCollapsedComposition ? EXPAND_BUTTON_ROOM : 0;
+  // #594: Settings ▸ Appearance ▸ Canvas controls ▸ Composition button size.
+  const expandDims = useCompositionButtonDims();
   const nameBox = useMemo(
     () => shapedBoxFor(d.label || "", shape, outline, 2 * expandRoom),
     [d.label, shape, outline, expandRoom],
@@ -785,18 +795,19 @@ export const MechanismNode = memo(function MechanismNode({
           // #418: + stays its own symbol, but says the composition is collapsed.
           aria-expanded={false}
           data-testid="composition-expand"
-          // The size of the frame's buttons (#194), so Expand is as easy
-          // to find and press as the Collapse it undoes.
+          // The size of the frame's buttons (#194, #594), so Expand is as
+          // easy to find and press as the Collapse it undoes.
           style={{
             position: "absolute",
             right: EXPAND_BUTTON_GAP,
             top: "50%",
             transform: "translateY(-50%)",
             cursor: "pointer",
-            fontSize: 15,
+            fontSize: expandDims.glyph,
             lineHeight: 1,
-            minWidth: 28,
-            height: 26,
+            minWidth: expandDims.width,
+            height: expandDims.height,
+            boxSizing: "border-box",
             padding: "0 6px",
             display: "inline-flex",
             alignItems: "center",
