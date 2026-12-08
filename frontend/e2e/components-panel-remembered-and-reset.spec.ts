@@ -20,6 +20,7 @@ import { EVERYTHING, GRAPH_ONLY, expectPanels } from "./panels";
 const ORIENTATION_OFFER_KEY = "psyneuview.orientation.offer";
 const START_KEY = "psyneuview.components.start";
 const OUTER_SIZES_KEY = "psyneuview_layout_outer_sizes";
+const DOCK_KEY = "psyneuview.layout.bottomDock";
 
 test.beforeEach(async ({ page }) => {
   // A first run offers the orientation; this is about the panels.
@@ -86,16 +87,19 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
   });
 
   test("Layout ▸ Reset panel layout returns the defaults, says so, and its Undo puts them back", async ({ page }) => {
-    await page.addInitScript((key) => {
+    await page.addInitScript(([sizesKey, dockKey]) => {
       if (sessionStorage.getItem("seeded") === null) {
-        localStorage.setItem(key, JSON.stringify([500, 700]));
+        localStorage.setItem(sizesKey, JSON.stringify([500, 700]));
+        // The Inspector panel docked on the right (#578): the reset puts it back at the bottom.
+        localStorage.setItem(dockKey, "right");
         sessionStorage.setItem("seeded", "1");
       }
-    }, OUTER_SIZES_KEY);
+    }, [OUTER_SIZES_KEY, DOCK_KEY]);
     await openApp(page);
     await page.getByTestId("layout-menu-button").click();
     await page.getByTestId("layout-menu-list").getByRole("button", { name: "Everything", exact: true }).click();
     await expectPanels(page, EVERYTHING);
+    await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "right");
 
     await layoutMenu(page, "layout-menu-reset-panels");
     await expectPanels(page, GRAPH_ONLY);
@@ -104,17 +108,24 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
       "Panel layout reset: the graph alone at the default sizes, and the Components panel folded to the icon strip.",
     );
     expect(await page.evaluate((k) => localStorage.getItem(k), OUTER_SIZES_KEY)).toBeNull();
+    expect(await page.evaluate((k) => localStorage.getItem(k), DOCK_KEY)).toBeNull();
 
-    // The notice's Undo puts every panel back as it was.
+    // The notice's Undo puts every panel back as it was, on the right again.
     await page.getByTestId("reset-panel-layout-undo").click();
     await expectPanels(page, EVERYTHING);
     expect(await page.evaluate((k) => localStorage.getItem(k), OUTER_SIZES_KEY)).toBe("[500,700]");
+    await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "right");
+    expect(await page.evaluate((k) => localStorage.getItem(k), DOCK_KEY)).toBe("right");
 
     // Reset again, and a reload starts as a new install would.
     await layoutMenu(page, "layout-menu-reset-panels");
     await expectPanels(page, GRAPH_ONLY);
     await reload(page);
     await expectPanels(page, GRAPH_ONLY);
+    // Shown again, the Inspector panel is at the bottom.
+    await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("layout-menu-list").getByRole("button", { name: "Everything", exact: true }).click();
+    await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "bottom");
   });
 
   test("after a reset the panel starts as its starting setting says", async ({ page }) => {
