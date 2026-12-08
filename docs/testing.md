@@ -116,6 +116,7 @@ scored in flow units, so zoom doesn't matter. The scoring is `src/utils/nothingH
 | Lines through nodes | A line inside the oval of a node it doesn't connect to, for 4 units or more. Composition frames don't count. **Must be 0.** |
 | Lines near nodes (#525) | A line within the gap (the setting's default, 8 units) of the oval of a node it doesn't connect to, for 4 units or more; a node one of the line's ends sits on is one it connects. **Must be 0.** |
 | Nodes on nodes | Node boxes (not frames) that intersect. **Must be 0.** |
+| Line ends sharing a point (#587) | Two lines' ends on the same node within 5 units of each other, where a reader sees one end. **Must be 0**; in Like show_graph, no more than show_graph's own picture has (scored at its double tolerance). |
 | Lines on lines | Pairs of lines within 5 units of each other for more than 30 units (a crossing doesn't count), and the total length. **May not go up.** Length may move by 12 units, a sample or two. |
 | Wiggles and hooks (#416) | Ripples shorter than 80 units between two changes of direction, and a line turning back on itself by more than 150°. **May not go up.** |
 | Line names on nodes (#508) | A line name's box that intersects a node's box (not a frame's). **Must be 0.** |

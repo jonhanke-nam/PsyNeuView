@@ -19,6 +19,9 @@
  *   - nodes on nodes: node boxes (not frames) that intersect;
  *   - lines on lines: pairs of lines running within TOL of each other for
  *     longer than SUBSTANTIVE (a short crossing doesn't count);
+ *   - line ends sharing a point (#587): two lines' ends on the same node
+ *     within TOL of each other, where a reader sees one end, not two
+ *     (principle 3, #388/#403);
  *   - wiggles (ripples) and hooks (a line turning back on itself), from
  *     `smoothness` in curveSmoothness.ts (#416);
  *   - with Line names on (#508), names on names and names on nodes: line-name
@@ -55,6 +58,8 @@ export interface GeoScore {
   /** Lines within the gap of a node they don't connect (#525). */
   nearNodePairs: number;
   nodeOverlapPairs: number;
+  /** Pairs of line ends on one node within TOL of each other (#587). */
+  sharedEndPairs: number;
   /** Line names drawn (#508). */
   names: number;
   /** Pairs of line names on each other. */
@@ -166,6 +171,28 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE,
     }
   }
 
+  // #587: line ends on one node that sit on one point. Each line has an end
+  // on the node it leaves and on the node it reaches; a self-loop's two ends
+  // are both on its node.
+  let sharedEndPairs = 0;
+  const endsOn = new Map<string, { p: P; line: NEdge }[]>();
+  for (const e of edges) {
+    if (e.pts.length < 2) continue;
+    for (const [node, p] of [[e.s, e.pts[0]], [e.t, e.pts[e.pts.length - 1]]] as const) {
+      if (!node) continue;
+      (endsOn.get(node) ?? endsOn.set(node, []).get(node)!).push({ p, line: e });
+    }
+  }
+  for (const [node, ends] of endsOn) {
+    for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+      const d = Math.hypot(ends[i].p.x - ends[j].p.x, ends[i].p.y - ends[j].p.y);
+      if (d < tol) {
+        sharedEndPairs++;
+        worst.push({ what: `two line ends share a point on ${node} (${d.toFixed(1)} apart): ${ends[i].line.s}→${ends[i].line.t} / ${ends[j].line.s}→${ends[j].line.t}`, v: 600 });
+      }
+    }
+  }
+
   const solid = nodes.filter((n) => !n.frame);
   let nodeOverlapPairs = 0;
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
@@ -211,6 +238,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE,
     throughNodePairs,
     nearNodePairs,
     nodeOverlapPairs,
+    sharedEndPairs,
     overlapPairs,
     worst: worst.slice(0, 6).map((w) => w.what),
   };
@@ -284,6 +312,11 @@ export interface Measured {
   /** Lines within the gap of a node they don't connect (#525): must be 0. */
   nearNodePairs?: number;
   nodeOverlapPairs: number;
+  /**
+   * Pairs of line ends sharing a point on a node (#587): must be 0, or in
+   * Like show_graph no more than show_graph's own picture has.
+   */
+  sharedEndPairs?: number;
   edgeOverlapPairs: number;
   edgeOverlapLen: number;
   wiggles: number;
@@ -300,6 +333,8 @@ export interface Measured {
    */
   showGraphOverlapPairs?: number;
   showGraphOverlapLen?: number;
+  /** Like show_graph only: show_graph's own picture's line ends sharing a point. */
+  showGraphSharedEndPairs?: number;
   /**
    * Like show_graph only: pairs of lines on lines that show_graph's own
    * picture doesn't have, even at twice the tolerance (`addedOverlaps`).
@@ -351,6 +386,14 @@ export function ratchet(
     if (m.throughNodePairs > 0) failures.push(`${key}: ${m.throughNodePairs} line(s) through a node (must be 0)`);
     if ((m.nearNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nearNodePairs} line(s) within the gap of a node they don't connect (must be 0)`);
     if (m.nodeOverlapPairs > 0) failures.push(`${key}: ${m.nodeOverlapPairs} pair(s) of nodes on each other (must be 0)`);
+    // #587: no two line ends on one point, beyond what show_graph's own
+    // picture has (Like show_graph draws show_graph's courses).
+    if ((m.sharedEndPairs ?? 0) > (m.showGraphSharedEndPairs ?? 0)) {
+      failures.push(
+        `${key}: ${m.sharedEndPairs} pair(s) of line ends sharing a point on a node (must be 0` +
+          (m.showGraphSharedEndPairs ? `, or no more than show_graph's own ${m.showGraphSharedEndPairs}` : "") + ")",
+      );
+    }
     if ((m.nameNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nameNodePairs} line name(s) on a node (must be 0)`);
     if (m.showGraphAdded?.length) {
       failures.push(`${key}: lines on each other that show_graph's own picture keeps apart: ${m.showGraphAdded.join("; ")}`);
