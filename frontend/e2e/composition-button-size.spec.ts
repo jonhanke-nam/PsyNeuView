@@ -312,8 +312,16 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
     // Double-click, away from the + button.
     await Promise.all([loaded(page), button(page, /^Collapse composition EM$/).click()]);
     await expect(folded).toBeVisible({ timeout: 15_000 });
-    await expect(body).toHaveAttribute("title", /^EM: double-click or press \+ to expand\./);
-    const box = (await body.boundingBox())!;
+    await expect(body).toHaveAttribute("title", /^Collapsed composition: .*Double-click or press \+ to expand\..* Name: EM\./);
+    // Wait for the view to settle after the rebuild, so the clicks land on EM.
+    let box = (await body.boundingBox())!;
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(250);
+      const now = (await body.boundingBox())!;
+      const still = Math.abs(now.x - box.x) + Math.abs(now.y - box.y) + Math.abs(now.width - box.width) < 0.5;
+      box = now;
+      if (still) break;
+    }
     await Promise.all([loaded(page), page.mouse.dblclick(box.x + box.width * 0.2, box.y + box.height / 2)]);
     await expect(frame(page)).toBeVisible({ timeout: 15_000 });
     await expect(folded).toHaveCount(0);
