@@ -100,7 +100,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
       "its ✕ and a sub-category row",
   },
   "components/common/DeveloperTestsModal.tsx": { count: 1, what: "a test file's fold heading, sticky above its tests (#418)" },
-  "components/common/DiagnosticPanel.tsx": { count: 2, what: "the quiet collapse; the auto-conversion's Undo chip, 10px in a line of 11px text" },
+  "components/common/DiagnosticPanel.tsx": { count: 1, what: "the auto-conversion's Undo chip, 10px in a line of 11px text (#638 removed the quiet collapse)" },
   "components/common/TourBar.tsx": {
     count: 16,
     what:
