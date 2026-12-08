@@ -41,7 +41,7 @@
  *
  * Layout ▸ Reset panel layout (and the button beside it in Settings ▸
  * Appearance ▸ Panels) puts every panel back as on a new install: which
- * panels show, their sizes, the graph Legend in its default corner (#593),
+ * panels show, their sizes, the graph Legend in the corner Settings chooses (#593),
  * and the Components panel as its starting setting says (`resetPanelLayout`). It returns how things were, so the
  * notice that says what was reset can put them back (`restorePanelLayout`);
  * panel layout is not part of the model's Undo history.
@@ -247,8 +247,11 @@ export interface PanelLayoutSnapshot extends PanelLayout {
   innerSizes: number[];
   rightSizes: number[];
   bottomDock: BottomDock;
-  /** Where the graph's Legend sits (#593, stores/legendAnchorStore.ts). */
-  legendAnchor: LegendAnchor;
+  /**
+   * Where the person put the graph's Legend (#593, stores/legendAnchorStore.ts),
+   * or null when it sits in the corner Settings chooses.
+   */
+  legendAnchor: LegendAnchor | null;
 }
 
 /** The storage keys a reset forgets, so the next launch starts as a new install would. */
@@ -410,7 +413,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       innerSizes: [...(s.innerSizes ?? DEFAULT_INNER_SIZES)],
       rightSizes: [...s.rightSizes],
       bottomDock: s.bottomDock,
-      legendAnchor: { ...useLegendAnchorStore.getState().anchor },
+      legendAnchor: useLegendAnchorStore.getState().placed,
     };
   };
 
@@ -529,7 +532,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       get().setInnerSizes(before.innerSizes);
       get().setRightSizes(before.rightSizes);
       get().setBottomDock(before.bottomDock);
-      useLegendAnchorStore.getState().setAnchor(before.legendAnchor);
+      useLegendAnchorStore.getState().restorePlaced(before.legendAnchor);
     },
 
     setOuterSizes: (sizes) => {

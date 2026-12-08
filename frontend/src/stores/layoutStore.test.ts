@@ -416,6 +416,7 @@ describe("Reset panel layout (#582)", () => {
     expect(usePaletteStore.getState().isOpen).toBe(false);
     // The graph's Legend back in its default corner (#593).
     expect(useLegendAnchorStore.getState().anchor).toEqual({ corner: "tl", dx: 12, dy: 12 });
+    expect(useLegendAnchorStore.getState().placed).toBeNull();
     for (const key of [
       "psyneuview_layout_code_visible",
       "psyneuview_layout_graph_visible",
@@ -459,7 +460,7 @@ describe("Reset panel layout (#582)", () => {
       innerSizes: DEFAULT_INNER_SIZES,
       rightSizes: DEFAULT_RIGHT_SIZES,
       bottomDock: DEFAULT_BOTTOM_DOCK,
-      legendAnchor: { corner: "tl", dx: 12, dy: 12 },
+      legendAnchor: null,
     });
   });
 
