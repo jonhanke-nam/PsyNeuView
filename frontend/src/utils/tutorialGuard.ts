@@ -305,6 +305,30 @@ export async function undoStepEdits(): Promise<boolean> {
   return useModelStore.getState().savedSource === start.source;
 }
 
+/**
+ * Back (#568): return to an earlier step with its model as it was when that
+ * step began, through Save, as Undo my edits does. A step this run has no
+ * code for (before a resume, or before the model opened) is just shown.
+ */
+export async function goBackToStep(index: number): Promise<void> {
+  const { stepIndex, stepStarts, goToStep } = useTourStore.getState();
+  if (index < 0 || index >= stepIndex) return;
+  const start = stepStarts[index];
+  const store = useModelStore.getState();
+  if (start && store.filePath === start.filePath && (store.source !== start.source || store.savedSource !== start.source)) {
+    store.setSource(start.source);
+    recordAction(`Went back to tutorial step ${index + 1}`);
+    const heard = await requestSave({ source: start.source });
+    if (!heard) {
+      useNotificationStore
+        .getState()
+        .addNotification("error", "Couldn't go back: the code editor isn't open, so the step's code couldn't be saved.");
+      return;
+    }
+  }
+  goToStep(index);
+}
+
 /** Start the tutorial over (#172): step 1, and a fresh copy of its model. */
 export function startTutorialOver(): void {
   const { activeTourId, startTour } = useTourStore.getState();

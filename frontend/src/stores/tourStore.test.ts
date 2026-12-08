@@ -97,3 +97,36 @@ describe("useTourStore — playback (#1310)", () => {
     expect(localStorage.getItem(NARRATION_KEY)).toBe("off");
   });
 });
+
+describe("Back (#568)", () => {
+  it("remembers each step's code, and goes back only to a step already reached", () => {
+    const s = useTourStore.getState();
+    s.startTour("demo");
+    s.setStepStart({ key: "a", filePath: "/m.py", source: "one" });
+    s.advance();
+    s.setStepStart({ key: "b", filePath: "/m.py", source: "two" });
+    s.advance();
+    expect(useTourStore.getState().stepStarts).toEqual({
+      0: { filePath: "/m.py", source: "one" },
+      1: { filePath: "/m.py", source: "two" },
+    });
+
+    const before = useTourStore.getState().backCount;
+    useTourStore.getState().goToStep(0);
+    let now = useTourStore.getState();
+    expect(now.stepIndex).toBe(0);
+    expect(now.wentBack).toBe(true);
+    expect(now.stepStart).toBeNull();
+    expect(now.backCount).toBe(before + 1);
+
+    // Never forward: Back can't skip ahead.
+    now.goToStep(5);
+    expect(useTourStore.getState().stepIndex).toBe(0);
+
+    useTourStore.getState().advance();
+    now = useTourStore.getState();
+    expect(now.wentBack).toBe(false);
+    useTourStore.getState().startTour("demo");
+    expect(useTourStore.getState().stepStarts).toEqual({});
+  });
+});

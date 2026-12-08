@@ -309,7 +309,10 @@ Tutorials and Voice ▸ **Move on by itself** brings back the old behaviour of
 moving on after a beat. **Pause** stops
 the walkthrough moving on by itself (a step finished while paused waits for
 Resume) and pauses the voice; **Replay** sends the pointer again and re-reads
-the caption; **Skip** moves on without the step being done. The bar and the
+the caption; **Skip** moves on without the step being done; **◂ Back**, or a done step's
+dot, returns to an earlier step with its model put back as it was when that
+step began (#568; only steps reached in this run, not before a resume), and
+the step waits for Next even with Move on by itself on. The bar and the
 ring are drawn above Settings and the other dialogs, so a walkthrough about
 Settings keeps its controls while Settings is open, and the Open menu stays
 open while the bar's buttons are used.
