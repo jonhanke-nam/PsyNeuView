@@ -18,7 +18,7 @@ export const RESET_PANEL_LAYOUT_NOTICE_KEY = "reset-panel-layout";
 /** What the notice says was reset, naming how the Components panel now starts. */
 export function resetPanelLayoutMessage(): string {
   const components = loadComponentsStart() === "open" ? "open" : "folded to the icon strip";
-  return `Panel layout reset: the graph alone at the default sizes, and the Components panel ${components}.`;
+  return `Panel layout reset: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel ${components}.`;
 }
 
 export function resetPanelLayout(): void {

@@ -396,11 +396,13 @@ describe("Reset panel layout (#582)", () => {
     s().setInnerSizes([50, 50]);
     s().setRightSizes([70, 30]);
     s().setBottomDock("right");
-    return { ...store, usePaletteStore, s };
+    const { useLegendAnchorStore } = await import("./legendAnchorStore");
+    useLegendAnchorStore.getState().setAnchor({ corner: "br", dx: 30, dy: 40 });
+    return { ...store, usePaletteStore, useLegendAnchorStore, s };
   }
 
   it("puts every panel back as on a new install, and forgets the stored layout", async () => {
-    const { s, usePaletteStore, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES, DEFAULT_RIGHT_SIZES } = await moved();
+    const { s, usePaletteStore, useLegendAnchorStore, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES, DEFAULT_RIGHT_SIZES } = await moved();
     s().resetPanelLayout();
     expect(s().codeVisible).toBe(false);
     expect(s().graphVisible).toBe(true);
@@ -412,6 +414,8 @@ describe("Reset panel layout (#582)", () => {
     expect(s().rightSizes).toEqual(DEFAULT_RIGHT_SIZES);
     // The Components panel follows its starting setting: the icon strip by default.
     expect(usePaletteStore.getState().isOpen).toBe(false);
+    // The graph's Legend back in its default corner (#593).
+    expect(useLegendAnchorStore.getState().anchor).toEqual({ corner: "tl", dx: 12, dy: 12 });
     for (const key of [
       "psyneuview_layout_code_visible",
       "psyneuview_layout_graph_visible",
@@ -421,6 +425,7 @@ describe("Reset panel layout (#582)", () => {
       "psyneuview_layout_right_sizes",
       "psyneuview.layout.bottomDock",
       "psyneuview_palette_open",
+      "psyneuview.graph.legendAnchor",
     ]) {
       expect(localStorage.getItem(key), key).toBeNull();
     }
@@ -454,6 +459,7 @@ describe("Reset panel layout (#582)", () => {
       innerSizes: DEFAULT_INNER_SIZES,
       rightSizes: DEFAULT_RIGHT_SIZES,
       bottomDock: DEFAULT_BOTTOM_DOCK,
+      legendAnchor: { corner: "tl", dx: 12, dy: 12 },
     });
   });
 
@@ -469,6 +475,7 @@ describe("Reset panel layout (#582)", () => {
       innerSizes: [50, 50],
       rightSizes: [70, 30],
       bottomDock: "right",
+      legendAnchor: { corner: "br", dx: 30, dy: 40 },
     });
     s().restorePanelLayout(before);
     expect(s().codeVisible).toBe(true);
@@ -482,5 +489,8 @@ describe("Reset panel layout (#582)", () => {
     expect(localStorage.getItem("psyneuview_layout_code_visible")).toBe("true");
     expect(localStorage.getItem("psyneuview_palette_open")).toBe("true");
     expect(localStorage.getItem("psyneuview.layout.bottomDock")).toBe("right");
+    const { useLegendAnchorStore } = await import("./legendAnchorStore");
+    expect(useLegendAnchorStore.getState().anchor).toEqual({ corner: "br", dx: 30, dy: 40 });
+    expect(localStorage.getItem("psyneuview.graph.legendAnchor")).toBe(JSON.stringify({ corner: "br", dx: 30, dy: 40 }));
   });
 });

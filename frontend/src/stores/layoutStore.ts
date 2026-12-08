@@ -41,8 +41,8 @@
  *
  * Layout ▸ Reset panel layout (and the button beside it in Settings ▸
  * Appearance ▸ Panels) puts every panel back as on a new install: which
- * panels show, their sizes, and the Components panel as its starting
- * setting says (`resetPanelLayout`). It returns how things were, so the
+ * panels show, their sizes, the graph Legend in its default corner (#593),
+ * and the Components panel as its starting setting says (`resetPanelLayout`). It returns how things were, so the
  * notice that says what was reset can put them back (`restorePanelLayout`);
  * panel layout is not part of the model's Undo history.
  *
@@ -53,6 +53,8 @@
 import { create } from "zustand";
 import { recordSettingChanged } from "@/utils/activityLog";
 import { usePaletteStore } from "./paletteStore";
+import { useLegendAnchorStore } from "./legendAnchorStore";
+import type { LegendAnchor } from "@/utils/legendAnchor";
 
 const LS_CODE_VISIBLE = "psyneuview_layout_code_visible";
 const LS_GRAPH_VISIBLE = "psyneuview_layout_graph_visible";
@@ -245,6 +247,8 @@ export interface PanelLayoutSnapshot extends PanelLayout {
   innerSizes: number[];
   rightSizes: number[];
   bottomDock: BottomDock;
+  /** Where the graph's Legend sits (#593, stores/legendAnchorStore.ts). */
+  legendAnchor: LegendAnchor;
 }
 
 /** The storage keys a reset forgets, so the next launch starts as a new install would. */
@@ -406,6 +410,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       innerSizes: [...(s.innerSizes ?? DEFAULT_INNER_SIZES)],
       rightSizes: [...s.rightSizes],
       bottomDock: s.bottomDock,
+      legendAnchor: { ...useLegendAnchorStore.getState().anchor },
     };
   };
 
@@ -514,6 +519,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
         bottomDock: DEFAULT_BOTTOM_DOCK,
       });
       usePaletteStore.getState().resetOpen();
+      useLegendAnchorStore.getState().reset();
       recordSettingChanged("panel-layout", "reset");
       return before;
     },
@@ -523,6 +529,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       get().setInnerSizes(before.innerSizes);
       get().setRightSizes(before.rightSizes);
       get().setBottomDock(before.bottomDock);
+      useLegendAnchorStore.getState().setAnchor(before.legendAnchor);
     },
 
     setOuterSizes: (sizes) => {
