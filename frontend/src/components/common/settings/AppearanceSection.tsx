@@ -38,7 +38,7 @@ import {
   useComponentsStartStore,
 } from "@/stores/componentsPanelStartStore";
 import { usePaletteStore } from "@/stores/paletteStore";
-import { BLANK_LOAD_PANEL_OPTIONS, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
+import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
 import {
   DEFAULT_SCHEDULING_ARROWS,
   SCHEDULING_ARROWS,
@@ -157,7 +157,10 @@ export function AppearanceSection() {
         </div>
       </Group>
       <Group id="panels" title="Panels">
-        <AllowBlankScreenRow />
+        <BottomDockRow />
+        <div style={{ marginTop: 14 }}>
+          <AllowBlankScreenRow />
+        </div>
         {/* Indented under the setting it depends on, in line with that setting's words. */}
         <div style={{ marginTop: 14, marginLeft: 21 }}>
           <BlankLoadPanelsRow />
@@ -413,6 +416,37 @@ function StripHeadingsRow() {
         </span>
       </span>
     </label>
+  );
+}
+
+// #533: where the Inspector panel (Inspector, Run, Run State…) docks. The
+// small dock button on the panel's tab bar changes the same setting.
+function BottomDockRow() {
+  const dock = useLayoutStore((s) => s.bottomDock);
+  const setDock = useLayoutStore((s) => s.setBottomDock);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Inspector panel position" htmlFor="setting-bottom-panel-dock">
+        Where the panel with the Inspector, Run and Run State tabs sits. On
+        the right, the graph keeps the window's full height and Run's inputs
+        and results stack in one column, which suits a wide screen and
+        stepping through a run. Drag the line between them to resize. The dock
+        button on the panel's tab bar switches it too, and so does dragging
+        the empty part of the tab bar to the right or bottom edge.
+      </SettingLabel>
+      <select
+        id="setting-bottom-panel-dock"
+        data-testid="setting-bottom-panel-dock"
+        value={dock}
+        onChange={(e) => {
+          if (isBottomDock(e.target.value)) setDock(e.target.value);
+        }}
+        style={selectStyle}
+      >
+        <option value="bottom">Bottom (default)</option>
+        <option value="right">Right</option>
+      </select>
+    </div>
   );
 }
 
