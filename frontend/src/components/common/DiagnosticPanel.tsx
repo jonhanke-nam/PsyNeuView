@@ -1,7 +1,8 @@
 /**
  * Diagnostic panel — shows a summary of what the GUI found in the loaded file.
  * Displays counts, editability status, and warnings.
- * Collapsible, shown after file load.
+ * Collapsible, shown after file load: one bar whose arrow and summary open
+ * and close it in the same place (#638), with the details below when open.
  */
 
 import { DisclosureArrow } from "@/components/common/Disclosure";
@@ -91,97 +92,84 @@ export function DiagnosticPanel() {
   // cleanly, or one with only informational notices, needs no colour.
   const barColours = diagnosticsBarColours(hasIssues);
 
-  if (collapsed) {
-    return (
-      <div
-        className="diagnostics-collapsed-bar"
-        data-tone={hasIssues ? "attention" : "neutral"}
-        // #109: the bar says it expands on hover, not in a line of text.
-        title="Model Diagnostics: click to expand"
-        style={{
-          padding: "3px 12px",
-          ...barColours,
-          fontSize: "var(--pnv-fs-11)",
-          color: "var(--pnv-text-muted)",
-          display: "flex",
-          gap: 8,
-        }}
-      >
-        {/* #418: a real button, so the keyboard reaches it and it says it is
-            folded. It fills the bar up to the file-watch status, which is a
-            control of its own. */}
-        <button
-          type="button"
-          className="diagnostics-toggle"
-          data-testid="diagnostics-toggle"
-          aria-expanded={false}
-          aria-controls="pnv-model-diagnostics"
-          onClick={() => setCollapsed(false)}
-          title="Model Diagnostics: click to expand"
-        >
-        <DisclosureArrow open={false} small />
-        <span>
-          {compLabel}: {diagnostics.mechanismCount} mechanisms, {diagnostics.projectionCount} projections
-        </span>
-        {loadTiming && (
-          <span style={{ color: "var(--pnv-text-faint)", fontVariantNumeric: "tabular-nums" }}>
-            · loaded in {fmtLoadSeconds(loadTiming.total)}
-          </span>
-        )}
-        {hasIssues && (
-          <span data-testid="diagnostics-warning-count" style={{
-            color: "var(--pnv-on-primary)",
-            background: "var(--pnv-warning-badge)",
-            fontSize: "var(--pnv-fs-10)",
-            fontWeight: 700,
-            padding: "0 5px",
-            borderRadius: 8,
-            minWidth: 16,
-            textAlign: "center",
-            lineHeight: "16px",
-          }}>
-            {diagnostics.warnings.length}
-          </span>
-        )}
-        </button>
-        {/* #103: the file-watch status lives here, not in a row of its own,
-            at the right end of the bar. */}
-        <span style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
-          <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
-          <SyncIndicator />
-        </span>
-      </div>
-    );
-  }
-
-  return (
+  // #638: one bar, open or closed. Its arrow and summary are one toggle, ▸
+  // to open and ▾ to close, in the same place; the file-watch status at its
+  // right end stays put. The open panel's details go below it. (There was a
+  // separate "collapse" word at the far right of the open panel, which moved
+  // the file-watch status when it appeared.)
+  const bar = (
     <div
-      id="pnv-model-diagnostics"
+      className="diagnostics-collapsed-bar"
+      data-tone={hasIssues ? "attention" : "neutral"}
+      // #109: the bar says it expands on hover, not in a line of text.
+      title={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
       style={{
-        padding: "8px 12px",
-        ...barColours,
-        fontSize: "var(--pnv-fs-12)",
+        padding: "3px 12px",
+        // Open, the edge goes under the details instead.
+        ...(collapsed ? barColours : {}),
+        fontSize: "var(--pnv-fs-11)",
+        color: "var(--pnv-text-muted)",
+        display: "flex",
+        gap: 8,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-        <span style={{ fontWeight: 600, color: "var(--pnv-text-body)" }}>Model Diagnostics</span>
-        <span style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
-          <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
-          <SyncIndicator />
+      {/* #418: a real button, so the keyboard reaches it and it says whether
+          it is open. It fills the bar up to the file-watch status, which is a
+          control of its own. */}
+      <button
+        type="button"
+        className="diagnostics-toggle"
+        data-testid="diagnostics-toggle"
+        aria-expanded={!collapsed}
+        aria-controls="pnv-model-diagnostics"
+        onClick={() => setCollapsed((c) => !c)}
+        title={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
+      >
+      <DisclosureArrow open={!collapsed} small />
+      <span>
+        {compLabel}: {diagnostics.mechanismCount} mechanisms, {diagnostics.projectionCount} projections
+      </span>
+      {loadTiming && (
+        <span style={{ color: "var(--pnv-text-faint)", fontVariantNumeric: "tabular-nums" }}>
+          · loaded in {fmtLoadSeconds(loadTiming.total)}
         </span>
-        <button
-          onClick={() => setCollapsed(true)}
-          aria-expanded={true}
-          aria-controls="pnv-model-diagnostics"
-          data-testid="diagnostics-toggle"
-          style={{
-            fontSize: "var(--pnv-fs-10)", border: "none", background: "none",
-            color: "var(--pnv-text-faint)", cursor: "pointer",
-          }}
-        >
-          collapse
-        </button>
-      </div>
+      )}
+      {hasIssues && (
+        <span data-testid="diagnostics-warning-count" style={{
+          color: "var(--pnv-on-primary)",
+          background: "var(--pnv-warning-badge)",
+          fontSize: "var(--pnv-fs-10)",
+          fontWeight: 700,
+          padding: "0 5px",
+          borderRadius: 8,
+          minWidth: 16,
+          textAlign: "center",
+          lineHeight: "16px",
+        }}>
+          {diagnostics.warnings.length}
+        </span>
+      )}
+      </button>
+      {/* #103: the file-watch status lives here, not in a row of its own,
+          at the right end of the bar. */}
+      <span style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
+        <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
+        <SyncIndicator />
+      </span>
+    </div>
+  );
+
+  if (collapsed) return bar;
+
+  return (
+    <div style={barColours}>
+      {bar}
+      <div
+        id="pnv-model-diagnostics"
+        data-testid="diagnostics-details"
+        style={{ padding: "4px 12px 8px", fontSize: "var(--pnv-fs-12)" }}
+      >
+      <div style={{ fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 4 }}>Model Diagnostics</div>
 
       {/* Summary */}
       <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", marginBottom: 4 }}>
@@ -313,6 +301,7 @@ export function DiagnosticPanel() {
       {source.trimStart().startsWith("# PsyNeuLink Model File") && filePath && (
         <RevertButton filePath={filePath} />
       )}
+      </div>
     </div>
   );
 }
