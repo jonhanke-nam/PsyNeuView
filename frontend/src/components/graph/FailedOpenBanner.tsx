@@ -20,6 +20,7 @@
  */
 
 import { Button } from "@/components/common/Button";
+import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { DialogCloseButton } from "@/components/common/dialog/DialogHeader";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { useFailedOpenStore } from "@/stores/failedOpenStore";
@@ -67,6 +68,7 @@ export function FailedOpenBanner() {
             {" "}Still showing <b>{still}</b>.
           </>
         ) : null}
+        <ErrorDetailsToggle errorId={failed.errorId} />
       </span>
       <Button
         kind="small"

@@ -5,6 +5,7 @@
  * Ctrl+S / Cmd+S saves the code to the file and re-introspects the model.
  */
 
+import { ModelErrorDetails, useModelHasErrorDetails } from "@/components/common/ErrorDetailsToggle";
 import { useLivePreviewStore } from "@/stores/livePreviewStore";
 import { BACKGROUND_HEADER } from "@/stores/busyStore";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
@@ -1697,6 +1698,7 @@ function ModelErrorBanner() {
   const modelErrorLine = useModelStore((s) => s.modelErrorLine);
   const partialExecution = useModelStore((s) => s.partialExecution);
   const revealModelError = useModelStore((s) => s.revealModelError);
+  const hasDetails = useModelHasErrorDetails();
 
   if (!modelError) return null;
 
@@ -1728,6 +1730,7 @@ function ModelErrorBanner() {
         fontSize: "var(--pnv-fs-12)",
         color: partialExecution ? "var(--pnv-warning-tag-text)" : "var(--pnv-danger)",
         display: "flex",
+        flexWrap: hasDetails ? "wrap" : undefined,
         gap: 8,
         alignItems: "center",
         cursor: canJump ? "pointer" : undefined,
@@ -1742,6 +1745,12 @@ function ModelErrorBanner() {
         <span style={{ marginLeft: "auto", fontSize: "var(--pnv-fs-11)", opacity: 0.75, whiteSpace: "nowrap" }}>
           Go to line {modelErrorLine} →
         </span>
+      )}
+      {/* #633: the full traceback, on its own line when shown. */}
+      {hasDetails && (
+        <div style={{ flexBasis: "100%", marginTop: -6 }}>
+          <ModelErrorDetails />
+        </div>
       )}
     </div>
   );

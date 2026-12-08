@@ -4,6 +4,7 @@
  * Handles: drag layout saving, new connections → projections, node deletion.
  */
 
+import { ModelErrorDetails } from "@/components/common/ErrorDetailsToggle";
 import { CanvasContextMenu, EdgeContextMenu } from "./GraphMenus";
 import { arrowShaped, reshapeDescription, startShapingArrow } from "@/utils/arrowShapes";
 import { PortChooser, type ConnectionOption } from "./PortChooser";
@@ -1631,6 +1632,7 @@ function StaleGraphBanner() {
           {modelErrorLine ? ` (line ${modelErrorLine})` : ""}
         </div>
       ) : null}
+      {modelError ? <ModelErrorDetails /> : null}
       {lastGoodSource !== null && (
         <button
           onClick={(e) => {
@@ -1710,6 +1712,7 @@ function EmptyGraphMessage() {
               Go to line {modelErrorLine} →
             </div>
           )}
+          <ModelErrorDetails />
         </div>
       ) : filePath ? (
         <div style={{ color: "var(--pnv-node-text-dim)" }}>

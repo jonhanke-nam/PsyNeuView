@@ -3,6 +3,7 @@
  * Holds the model graph, source code, selected node, and connection state.
  */
 
+import type { ErrorDetails } from "@/utils/errorDetails";
 import { create } from "zustand";
 import { MarkerType, type Node, type Edge } from "@xyflow/react";
 import { applyLayout, drawnBox } from "@/utils/layout";
@@ -508,6 +509,9 @@ interface ModelState {
   // Model errors and diagnostics (from introspection)
   modelError: string | null;
   modelErrorLine: number | null;
+  /** The error's full traceback (#633), and the id the server keeps it under. */
+  modelErrorDetails: ErrorDetails | null;
+  modelErrorId: string | null;
   /**
    * The graph on screen is the last one that built, not the current file
    * (#1030).
@@ -825,6 +829,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
   steppingSupport: null,
   modelError: null,
   modelErrorLine: null,
+  modelErrorDetails: null,
+  modelErrorId: null,
   graphIsStale: false,
   hiddenViewParts: NOTHING_HIDDEN,
   lastGoodSource: null,
@@ -971,6 +977,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
       set({
         modelError: broken.error,
         modelErrorLine: broken.line,
+        modelErrorDetails: null,
+        modelErrorId: null,
         graphIsStale: true,
         previewPath,
       });
@@ -1161,6 +1169,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
       set({
         modelError: modelData.error,
         modelErrorLine: modelData.errorLine || null,
+        modelErrorDetails: modelData.errorDetails || null,
+        modelErrorId: modelData.errorId || null,
         graphIsStale: true,
         // Still the buffer's baseline: the file on disk is what we were handed,
         // broken or not, so the editor must not come back marked dirty against
@@ -2306,6 +2316,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
       schedulerConfig: allSchedulerConfig,
       modelError: modelData.error || null,
       modelErrorLine: modelData.errorLine || null,
+      modelErrorDetails: (modelData.error && modelData.errorDetails) || null,
+      modelErrorId: (modelData.error && modelData.errorId) || null,
       // Built, so the canvas is the file again (#1030).
       graphIsStale: false,
       hiddenViewParts: hiddenCounts,

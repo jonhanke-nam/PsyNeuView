@@ -2,6 +2,7 @@
  * Top toolbar with file operations, model browser, and demo models.
  */
 
+import { ERROR_ID_HEADER } from "@/utils/errorDetails";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { Z_MENU, DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
@@ -848,7 +849,7 @@ export function Toolbar() {
     const fileName = bundlePath.split("/").pop() || bundlePath;
     setStatus(`Opening bundle: ${fileName}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(fileName, why, () => void loadFromPath(bundlePath));
+    const failedOpen = (why: unknown, errorId?: string | null) => reportFailedOpen(fileName, why, () => void loadFromPath(bundlePath), errorId);
     try {
       const resp = await fetch("/api/model/open-project", {
         method: "POST",
@@ -859,7 +860,7 @@ export function Toolbar() {
       if (!isNewestModelOpen(ticket)) return;
       if (!resp.ok) {
         const detail = await errorDetail(resp);
-        failedOpen(detail);
+        failedOpen(detail, resp.headers.get(ERROR_ID_HEADER));
         return;
       }
       const data = await resp.json();
@@ -919,7 +920,7 @@ export function Toolbar() {
     const t0 = performance.now();
     setStatus(`Loading model: ${fileName}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(fileName, why, () => void loadFromPath(path, { fresh }));
+    const failedOpen = (why: unknown, errorId?: string | null) => reportFailedOpen(fileName, why, () => void loadFromPath(path, { fresh }), errorId);
     try {
       const resp = await fetch("/api/model/load", {
         method: "POST",
@@ -938,7 +939,7 @@ export function Toolbar() {
         // Nothing was opened, so the open model stays, and the error says so
         // (#386). Not marked fresh yet: its layout mode and undo history stay.
         const detail = await errorDetail(resp);
-        failedOpen(detail);
+        failedOpen(detail, resp.headers.get(ERROR_ID_HEADER));
         return;
       }
       const data = await resp.json();
@@ -1027,7 +1028,7 @@ export function Toolbar() {
     clearNotifications();
     setStatus(`Loading demo: ${demo.title}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(demo.title, why, () => void loadDemo(demo, { byTutorial }));
+    const failedOpen = (why: unknown, errorId?: string | null) => reportFailedOpen(demo.title, why, () => void loadDemo(demo, { byTutorial }), errorId);
     const t0 = performance.now();
     const ticket = beginModelOpen(); // #386
     try {
@@ -1044,7 +1045,7 @@ export function Toolbar() {
       if (!isNewestModelOpen(ticket)) return;
       if (!resp.ok) {
         const detail = await errorDetail(resp);
-        failedOpen(detail);
+        failedOpen(detail, resp.headers.get(ERROR_ID_HEADER));
         return;
       }
       const data = await resp.json();
@@ -1221,7 +1222,7 @@ export function Toolbar() {
     clearNotifications();
     setStatus(`Loading reference model: ${rm.title}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(rm.title, why, () => void loadReference(rm, { restore, byTutorial }));
+    const failedOpen = (why: unknown, errorId?: string | null) => reportFailedOpen(rm.title, why, () => void loadReference(rm, { restore, byTutorial }), errorId);
     const t0 = performance.now();
     const ticket = beginModelOpen(); // #386
     try {
@@ -1239,7 +1240,7 @@ export function Toolbar() {
       if (!isNewestModelOpen(ticket)) return;
       if (!resp.ok) {
         const detail = await errorDetail(resp);
-        failedOpen(detail);
+        failedOpen(detail, resp.headers.get(ERROR_ID_HEADER));
         return;
       }
       const data = await resp.json();
@@ -1313,7 +1314,7 @@ export function Toolbar() {
     clearNotifications();
     setStatus(`Loading PsyNeuLink example: ${m.title}…`, { opening: true });
     // #401: nothing new opened; marked over the graph, with Try again.
-    const failedOpen = (why: unknown) => reportFailedOpen(m.title, why, () => void loadPnlExample(m));
+    const failedOpen = (why: unknown, errorId?: string | null) => reportFailedOpen(m.title, why, () => void loadPnlExample(m), errorId);
     const t0 = performance.now();
     const ticket = beginModelOpen(); // #386
     try {
@@ -1326,7 +1327,7 @@ export function Toolbar() {
       if (!isNewestModelOpen(ticket)) return;
       if (!resp.ok) {
         const detail = await errorDetail(resp);
-        failedOpen(detail);
+        failedOpen(detail, resp.headers.get(ERROR_ID_HEADER));
         return;
       }
       const data = await resp.json();

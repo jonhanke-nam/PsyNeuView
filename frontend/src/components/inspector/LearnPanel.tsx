@@ -16,6 +16,7 @@
  * merge into RunPanel is follow-up work on #534.
  */
 
+import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import Plot from "react-plotly.js";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
@@ -201,6 +202,8 @@ export function LearnPanel() {
   const [progress, setProgress] = useState<ProgressEvent[]>([]);
   const [result, setResult] = useState<JobResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // #633: the id of the failed job's full traceback, for Show details.
+  const [errorId, setErrorId] = useState<string | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
   // Publish each completed training (#47): the one place both completion paths
   // (the event stream and its polling fallback) meet.
@@ -229,6 +232,7 @@ export function LearnPanel() {
     setProgress([]);
     setResult(null);
     setError(null);
+    setErrorId(null);
   }, [filePath, closeStream]);
 
   useEffect(() => closeStream, [closeStream]);
@@ -437,6 +441,7 @@ export function LearnPanel() {
         } else {
           recordActivity("learn", "Learning failed", { outcome: "failed", durationMs: learnElapsed(), reason: String(ev.error || "Training failed").slice(0, 300) });
           setError(ev.error || "Training failed");
+          setErrorId(ev.errorId || null);
           setPhase("error");
         }
       };
@@ -454,6 +459,7 @@ export function LearnPanel() {
               setPhase("done");
             } else if (snap.status === "error") {
               setError(snap.error || "Training failed");
+              setErrorId(snap.result?.errorId || null);
               setPhase("error");
             } else if (snap.status === "canceled") {
               setPhase("canceled");
@@ -779,6 +785,7 @@ export function LearnPanel() {
           {phase === "error" && (
             <span style={{ color: "var(--pnv-danger)", whiteSpace: "pre-wrap" }}>{error}</span>
           )}
+          {phase === "error" && errorId && <ErrorDetailsToggle key={errorId} errorId={errorId} />}
         </div>
       )}
 
