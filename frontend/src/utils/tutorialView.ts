@@ -32,7 +32,7 @@ import { useCatalogOpener } from "@/stores/catalogOpenerStore";
 import type { Walkthrough } from "@/utils/tourStep";
 
 /** What a walkthrough says about its view (#428). */
-export type TutorialViewSpec = Pick<Walkthrough, "view" | "compositions"> | null | undefined;
+export type TutorialViewSpec = Pick<Walkthrough, "view" | "compositions" | "learning"> | null | undefined;
 
 /** The flat and PyTorch settings for a walkthrough's view; none when it names none. */
 export function viewModesFor(spec: TutorialViewSpec): { flat: boolean; pytorch: boolean } | null {
@@ -173,6 +173,13 @@ export function applyTutorialView(spec?: TutorialViewSpec, { opensOnStart = fals
   useGraphSettings.getState().resetCollapseSeed();
   applyFolds(spec);
 
+  // A walkthrough about learning shows the learning parts (#527). The graph
+  // draws them from its next load, which such a walkthrough's opening does.
+  if (spec?.learning === "shown") {
+    if (!(MODE_VIEW_KEYS[0] in before)) Object.assign(before, pick(MODE_VIEW_KEYS, now()));
+    useGraphSettings.setState({ showLearning: true });
+  }
+
   const modes = viewModesFor(spec);
   if (!modes || opensOnStart) return;
   const g = useGraphSettings.getState();
@@ -206,6 +213,8 @@ export function applyTutorialViewModes(spec?: TutorialViewSpec): void {
   // The view it was written for, not a fresh window's (#428).
   const modes = viewModesFor(spec);
   if (modes) useGraphSettings.setState(modes);
+  // Learning shown for a walkthrough about learning (#527).
+  if (spec?.learning === "shown") useGraphSettings.setState({ showLearning: true });
   applyFolds(spec);
 }
 
