@@ -263,3 +263,51 @@ for (const model of MODELS) {
     });
   });
 }
+
+/** Settings ▸ Appearance ▸ Canvas controls ▸ Legend starts in. */
+async function chooseStartCorner(page: Page, corner: string) {
+  await page.getByTestId("settings-button").click();
+  await expect(page.getByTestId("settings-panel")).toBeVisible();
+  await page.getByTestId("settings-section-appearance").click();
+  const setting = page.getByTestId("setting-graph-legend-start-corner");
+  await setting.scrollIntoViewIfNeeded();
+  await setting.selectOption(corner);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("settings-panel")).toBeHidden();
+}
+
+test.describe("the corner the Legend starts in is a setting (#593)", { tag: "@ci" }, () => {
+  test("a dragged Legend keeps its place over a setting change; Reset puts it in the chosen corner", async ({ page }) => {
+    test.setTimeout(180_000);
+    await start(page, MODELS[0].file);
+    await legendButton(page).click();
+
+    // Dragged to the bottom-right.
+    const handle = (await page.getByTestId("gsc-legend-handle").boundingBox())!;
+    const c = await canvasBox(page);
+    await page.mouse.move(handle.x + 10, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(c.x1 - 150, c.y1 - 120, { steps: 8 });
+    await page.mouse.up();
+    await expectInCorner(page, legendPanel(page), "br", "dragged", 200);
+
+    // The setting changes: the dragged Legend stays where it was put.
+    await chooseStartCorner(page, "tr");
+    await expectInCorner(page, legendPanel(page), "br", "after the setting changed", 200);
+
+    // Reset panel layout: in the chosen corner, wholly on screen, and the notice says so.
+    await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("layout-menu-reset-panels").click();
+    await expect(page.getByTestId("notification-message").filter({ hasText: "Panel layout reset" })).toContainText(
+      "the Legend in the top-right corner",
+    );
+    const shown = await shownLegend(page);
+    await expectInCorner(page, shown, "tr", "after Reset panel layout");
+    await expectOnScreen(page, shown, "after Reset panel layout");
+
+    // Not moved by hand now: a setting change moves it there at once.
+    await chooseStartCorner(page, "bl");
+    await expectInCorner(page, await shownLegend(page), "bl", "after choosing Bottom left");
+    await expectOnScreen(page, await shownLegend(page), "after choosing Bottom left");
+  });
+});
