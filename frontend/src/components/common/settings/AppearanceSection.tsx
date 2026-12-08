@@ -95,6 +95,7 @@ import {
   pointerCursorImage,
   pointerCursorValue,
   isPointerSize,
+  isSystemPointer,
 } from "@/utils/graphCursor";
 import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSizeStore } from "@/stores/textSizeStore";
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
@@ -669,6 +670,10 @@ function GraphPointerRow() {
         fields and dividers keep their own cursors. The crosshair and the
         circle click at their centre, drawn as a dot, turn heavier while the
         button is held over a node or edge, and show over handles and dots too.
+        System arrow and hand uses your computer's own pointers and none of
+        PsyNeuView's: the arrow over the canvas, the pointing hand over what
+        you can click, the closed hand while you drag, and an arrow with a
+        plus while a component waits to be placed.
       </SettingLabel>
       <select
         id="setting-graph-pointer"
@@ -692,9 +697,13 @@ function PointerSizeRow() {
   const size = useGraphPointerStore((s) => s.size);
   const setSize = useGraphPointerStore((s) => s.setSize);
   const pointer = useGraphPointerStore((s) => s.pointer);
-  const image = pointerCursorImage(pointer, size);
+  // #640: the system's own pointers have no image of ours to size, so the
+  // control is held at its value and switched off, and the preview shows the
+  // computer's own pointer.
+  const system = isSystemPointer(pointer);
+  const image = system ? null : pointerCursorImage(pointer, size);
   // The arrow has one look; the others change while the button is held (the hand closes).
-  const pressed = pointer === "arrow" ? null : pointerCursorImage(pointer, size, true);
+  const pressed = system || pointer === "arrow" ? null : pointerCursorImage(pointer, size, true);
   const name = GRAPH_POINTERS.find((p) => p.id === pointer)!.label.toLowerCase();
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
@@ -702,12 +711,21 @@ function PointerSizeRow() {
         The size of the pointer in the graph view — the arrow, the hand, the
         crosshair or the circle, and the grabbing hand while you drag. Window
         zoom ({windowZoomKeys()}) doesn't change it; this does.
+        {system && (
+          <>
+            {" "}The system's own pointers are the size your computer gives them
+            (on a Mac, System Settings ▸ Accessibility ▸ Display ▸ Pointer
+            size), so this applies again only if you choose one of
+            PsyNeuView's pointers.
+          </>
+        )}
       </SettingLabel>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
         <select
           id="setting-graph-pointer-size"
           data-testid="setting-graph-pointer-size"
           value={size}
+          disabled={system}
           onChange={(e) => isPointerSize(e.target.value) && setSize(e.target.value)}
           style={selectStyle}
         >
@@ -736,7 +754,11 @@ function PointerSizeRow() {
             cursor: pointerCursorValue(pointer, size),
           }}
         >
-          <img src={image.url} width={image.px} height={image.px} alt={`The ${name} at ${image.px} pixels`} draggable={false} />
+          {image ? (
+            <img src={image.url} width={image.px} height={image.px} alt={`The ${name} at ${image.px} pixels`} draggable={false} />
+          ) : (
+            <span style={mutedStyle}>Your computer's pointer</span>
+          )}
           {pressed && (
             <img
               data-testid="graph-pointer-preview-pressed"
@@ -748,7 +770,7 @@ function PointerSizeRow() {
               draggable={false}
             />
           )}
-          <span style={mutedStyle}>{image.px} px</span>
+          {image && <span style={mutedStyle}>{image.px} px</span>}
         </div>
       </div>
     </div>
