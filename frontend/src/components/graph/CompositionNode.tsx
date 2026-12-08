@@ -10,6 +10,7 @@ import { toggleCompositionCollapse, focusComposition, toggleCompositionInset } f
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import {
   COMPOSITION_HEADER_ROW,
+  compositionButtonCounterScale,
   useCompositionButtonDims,
   type CompositionButtonDims,
 } from "@/stores/compositionButtonSizeStore";
@@ -97,6 +98,12 @@ export const CompositionNode = memo(function CompositionNode({
   // #594: Settings ▸ Appearance ▸ Canvas controls ▸ Composition button size.
   const dims = useCompositionButtonDims();
   const buttonStyle = controlStyle(dims);
+  // Zoomed out, the buttons stop shrinking at 20 px on screen (#594): drawn
+  // larger by this much, from the header's right end and the row's foot, so
+  // they overlay the frame's top edge rather than push anything. 1 at 100% and
+  // zoomed in; it changes only while zoomed out, so zooming redraws this frame
+  // only then.
+  const counterScale = useStore((s) => compositionButtonCounterScale(dims.height, s.transform[2]));
 
   const onCollapse = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -225,6 +232,7 @@ export const CompositionNode = memo(function CompositionNode({
         {showNodeNames && (
           <span
             title={d.label}
+            data-testid="composition-frame-name"
             style={{ fontSize: 13, fontWeight: 600, color: "var(--pnv-node-text-strong)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           >
             {d.label}
@@ -260,7 +268,9 @@ export const CompositionNode = memo(function CompositionNode({
               top: 0,
               // #594: bottoms level with the row's foot, as they always were;
               // a taller button reaches up into the room above the row.
-              transform: `translate(${positionAbsoluteX + slot.x}px, ${positionAbsoluteY + slot.y + COMPOSITION_HEADER_ROW - dims.height}px)`,
+              // Scaled (zoomed out) about the bottom right, the header's right end.
+              transform: `translate(${positionAbsoluteX + slot.x}px, ${positionAbsoluteY + slot.y + COMPOSITION_HEADER_ROW - dims.height}px)${counterScale > 1 ? ` scale(${counterScale})` : ""}`,
+              transformOrigin: "100% 100%",
               alignItems: "flex-end",
               zIndex: CONTROLS_Z_INDEX,
               display: "flex",
