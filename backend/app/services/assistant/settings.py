@@ -172,6 +172,12 @@ class SandboxRequired(SettingsError):
 def _check_sandbox_for(old: dict, new: dict) -> None:
     """The assistant turns on only where model runs can be sandboxed,
     unless the user has said it may run without (#311)."""
+    if new["enabled"] and not old["enabled"]:
+        # Never turned on over changed guard modules (#560).
+        from app.services.assistant import guard_integrity
+        tampered = guard_integrity.check()
+        if tampered:
+            raise SandboxRequired(tampered)
     if not new["enabled"] or not new["sandbox"]["require"]:
         return
     if old["enabled"] and old["sandbox"]["require"]:

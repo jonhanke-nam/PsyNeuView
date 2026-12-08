@@ -589,6 +589,60 @@ def apply_from_env() -> dict | None:
     return apply(policy)
 
 
+# ── The fast path: the install read-only (#560) ─────────────────────────────
+
+#: Paths a fast-path worker (no task policy) may not write, as JSON: the
+#: app's code, the Python install and its packages, PsyNeuLink, the review
+#: record and the app's settings. Set by the server only while the
+#: experimental assistant is on.
+PROTECT_ENV = "PSYNEUVIEW_PROTECT_INSTALL"
+
+
+def render_protect_sbpl(paths: list[str]) -> str:
+    """A Seatbelt profile that changes nothing but this: the paths can't be
+    written, renamed, removed or linked. Everything else stays as an
+    unsandboxed run has it (reading, other writes, programs, the network)."""
+    lines = [
+        "(version 1)",
+        ";; PsyNeuView fast-path model runner (#560). Generated; see docs/ai-assistant/os-sandbox.md.",
+        "(allow default)",
+    ]
+    if paths:
+        lines.append(";; PsyNeuView's own code, PsyNeuLink, Python and the review record: never written.")
+        lines.append(f"(deny file-write* {_sb_filters(paths)})")
+    return "\n".join(lines) + "\n"
+
+
+def protect_install_from_env() -> dict | None:
+    """Apply :data:`PROTECT_ENV`, if set, to this process and every process
+    it starts (#560). macOS only, where a profile can allow everything but
+    a few writes; elsewhere it returns ``{"protected": False, ...}`` and the
+    gap stays as documented. A profile can be applied to a process once, so
+    this is only for a worker that never applies a task policy."""
+    raw = os.environ.pop(PROTECT_ENV, "")
+    if not raw:
+        return None
+    try:
+        paths = [p for p in json.loads(raw) if isinstance(p, str) and p]
+    except ValueError:
+        return {"protected": False, "reason": "the list of protected paths is unreadable"}
+    if sys.platform != "darwin":
+        return {"protected": False, "reason": f"not available on {sys.platform}"}
+    lib = _libsandbox()
+    if lib is None:
+        return {"protected": False, "reason": "macOS sandbox library (libsandbox) not found"}
+    err = ctypes.c_char_p()
+    if lib.sandbox_init(render_protect_sbpl(paths).encode("utf-8"), 0, ctypes.byref(err)) != 0:
+        msg = err.value.decode("utf-8", "replace") if err.value else "unknown error"
+        return {"protected": False, "reason": f"sandbox_init refused the profile: {msg}"}
+    os.environ[PROTECTED_ENV] = "1"
+    return {"protected": True, "paths": len(paths)}
+
+
+#: Set once the install is write-protected in this process (and so in what it starts).
+PROTECTED_ENV = "PSYNEUVIEW_INSTALL_PROTECTED"
+
+
 # ── Processes that outlive their task ───────────────────────────────────────
 
 

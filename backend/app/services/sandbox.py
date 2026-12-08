@@ -131,7 +131,10 @@ class WarmWorker:
                 # A pool worker started under the sandbox applies its policy
                 # before anything else (#311).
                 # Never the server's own environment (#179 B2).
-                env=getattr(self, "_launch_env", None) or os_sandbox.launch_env(None),
+                # The warm worker, while the assistant is on: the install
+                # read-only to its models, where the OS allows (#560).
+                env=getattr(self, "_launch_env", None) or (
+                    os_sandbox.fast_path_env() if type(self) is WarmWorker else os_sandbox.launch_env(None)),
                 # A pool worker leads its own process group, so what its model
                 # started ends with it (#187).
                 start_new_session=self.NEW_SESSION,
@@ -1288,7 +1291,8 @@ def _run_cold_unwatched(task, params, timeout, payload, policy, started, t0) -> 
             from app.services import bounded_run
             result = bounded_run.run([sys.executable, WORKER_PATH], input=payload, timeout=timeout,
                                      cwd=str(Path(params.get("file_path", ".")).parent),
-                                     env=os_sandbox.launch_env(policy), on_start=started.append)
+                                     env=os_sandbox.launch_env(policy) if policy else os_sandbox.fast_path_env(),
+                                     on_start=started.append)
             if result.timed_out:
                 raise subprocess.TimeoutExpired([WORKER_PATH], timeout)
         finally:
