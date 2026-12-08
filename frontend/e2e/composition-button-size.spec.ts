@@ -10,8 +10,11 @@
  *    size and place whatever the size;
  *  - the choice is remembered over a reload;
  *  - Collapse and Expand still work, and Expand follows the setting too;
+ *  - zoomed out (EGO fitted, about 0.2 to 0.37), they stop shrinking at 20 px
+ *    on screen at every size, and fold and unfold still work there;
  *  - nothing hidden (design principle 3): at every size no button covers a
- *    node or a line's end, the frame open (fitted) and collapsed.
+ *    node, a line's end or a name, the frame open (fitted) and collapsed
+ *    (fitted, and zoomed out).
  */
 import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Locator, Page } from "@playwright/test";
@@ -44,12 +47,30 @@ const frame = (page: Page) =>
 const zoom = (page: Page) =>
   page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
 
-/** A button's size at 100% zoom, and its symbol's, whatever the zoom is now. */
+/**
+ * A button's size at 100% zoom (its laid-out size, before the canvas's zoom and
+ * any zoomed-out enlargement), and its symbol's, whatever the zoom is now.
+ */
 async function sizeAt100(page: Page, b: Locator) {
-  const z = await zoom(page);
+  return b.evaluate((el) => ({
+    width: (el as HTMLElement).offsetWidth,
+    height: (el as HTMLElement).offsetHeight,
+    glyph: parseFloat(getComputedStyle(el).fontSize),
+  }));
+}
+
+/** A button's size on screen now. */
+async function onScreen(b: Locator) {
   const box = (await b.boundingBox())!;
-  const glyph = await b.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  return { width: box.width / z, height: box.height / z, glyph };
+  return { width: box.width, height: box.height };
+}
+
+/** Zoomed out, a button stops shrinking at 20 px on screen (#594). */
+const MIN_ON_SCREEN = 20;
+async function expectAtLeastMinOnScreen(b: Locator) {
+  const s = await onScreen(b);
+  expect(s.height).toBeGreaterThanOrEqual(MIN_ON_SCREEN - 0.1);
+  expect(s.width).toBeGreaterThanOrEqual(MIN_ON_SCREEN - 0.1);
 }
 
 async function actualSize(page: Page) {
@@ -79,7 +100,15 @@ function covered(page: Page) {
     );
     const over = (r: DOMRect, s: DOMRect) => r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top;
     const found: string[] = [];
+    const vp = root.querySelector(".react-flow__viewport")!;
+    const zoom = new DOMMatrixReadOnly(getComputedStyle(vp).transform).a;
     const nodes = [...root.querySelectorAll(".react-flow__node:not(.react-flow__node-compositionNode)")];
+    // Names: a node's, and an open frame's in its header.
+    const names = [...root.querySelectorAll('[data-testid="node-name"], [data-testid="composition-frame-name"]')].map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return { text: el.textContent, rect: range.getBoundingClientRect() };
+    });
     const paths = [...root.querySelectorAll(".react-flow__edge path")] as SVGPathElement[];
     for (const b of buttons) {
       const br = b.getBoundingClientRect();
@@ -97,13 +126,15 @@ function covered(page: Page) {
           if (pt.x > br.left && pt.x < br.right && pt.y > br.top && pt.y < br.bottom) found.push(`${name} covers a line's end`);
         }
       }
-      // Expand stays inside its collapsed composition and clear of its name.
+      for (const n of names) {
+        if (n.rect.width > 0 && over(n.rect, br)) found.push(`${name} covers the name ${n.text}`);
+      }
+      // Expand stays inside its collapsed composition, unless zoomed out so
+      // far that it is drawn larger than the zoom makes it (then it reaches
+      // out past the node's right edge, never over the name).
       const holder = b.closest(".react-flow__node");
-      const label = holder?.querySelector('[data-testid="node-name"]');
-      if (holder && label) {
-        const range = document.createRange();
-        range.selectNodeContents(label);
-        if (over(range.getBoundingClientRect(), br)) found.push(`${name} covers the name`);
+      const enlarged = (b as HTMLElement).offsetHeight * zoom < 20 - 0.01;
+      if (holder && holder.querySelector('[data-testid="node-name"]') && !enlarged) {
         const hr = holder.getBoundingClientRect();
         if (br.left < hr.left || br.right > hr.right || br.top < hr.top || br.bottom > hr.bottom) found.push(`${name} reaches outside its node`);
       }
@@ -133,6 +164,9 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
     // The default, at 100%: a comfortable target, larger than before.
     await actualSize(page);
     const medium = await sizeAt100(page, collapse);
+    // At 100% it is drawn exactly that size: no enlargement.
+    expect(await onScreen(collapse)).toEqual({ width: medium.width, height: medium.height });
+    expect(medium).toEqual({ width: 32, height: 30, glyph: 19 });
     expect(medium.width).toBeGreaterThanOrEqual(24);
     expect(medium.height).toBeGreaterThanOrEqual(24);
     expect(medium.width).toBeGreaterThan(OLD.width);
@@ -202,6 +236,10 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
       expect(open.nodes).toBeGreaterThan(10);
       expect(open.lines).toBeGreaterThan(10);
       expect(open.found).toEqual([]);
+      // Fitted, every frame button is at least 20 px on screen (#594).
+      for (const b of await canvas(page).getByRole("button", { name: /^(Enter|Inset|Collapse) composition / }).all()) {
+        await expectAtLeastMinOnScreen(b);
+      }
       const frameSize = await sizeAt100(page, button(page, /^Collapse composition EM$/));
 
       // Fold.
@@ -216,7 +254,15 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
       const folded = await covered(page);
       expect(folded.found).toEqual([]);
 
-      // Unfold.
+      // Zoomed out as far as EGO open fits (EM folded fits at about 140%):
+      // Expand stops shrinking at 20 px too, and still covers nothing.
+      const zoomOut = page.locator(".react-flow__controls-zoomout");
+      for (let i = 0; i < 12 && (await zoom(page)) > 0.3; i++) await zoomOut.click();
+      expect(await zoom(page)).toBeLessThanOrEqual(0.3);
+      await expectAtLeastMinOnScreen(expand);
+      expect((await covered(page)).found).toEqual([]);
+
+      // Unfold, zoomed out.
       await Promise.all([loaded(page), expand.click()]);
       await expect(frame(page)).toBeVisible({ timeout: 15_000 });
       await expect(button(page, /^Collapse composition EM$/)).toBeVisible();
