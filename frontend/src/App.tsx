@@ -172,8 +172,12 @@ export default function App() {
         <Toolbar />
         <DiagnosticPanel />
         <NotificationBar />
-        <StatusBar />
         <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
+          {/* #533: the status strip ("Saving…", "Running…") lies over the top
+              of the workspace, where the panels' own headers are, and takes no
+              room: as a row it shrank the canvas for the length of every save
+              or run, and the graph moved under the person each time. */}
+          <StatusBar />
           {/* #215: with every panel hidden (a choice in Settings), the hint
               covers the pane area; the panels below stay mounted. */}
           <BlankScreen />

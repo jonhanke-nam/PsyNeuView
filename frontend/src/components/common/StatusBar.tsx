@@ -3,6 +3,11 @@
  * Appears below the notification bar with a pulsing message. It has no spinner
  * of its own: the busy wheel is the one spinner (#222 follow-up).
  *
+ * It lies over the top edge of the workspace and takes no room (#533): over
+ * the panels' own header rows (the graph's toolbar, the editor's file line),
+ * never over the graph. As a row of its own it shrank the canvas while a save
+ * or a run was under way, and the graph was re-fitted, twice, each time.
+ *
  * A model being opened that is still building after STILL_BUILDING_AFTER_S
  * says so, and offers Cancel, which stops the build (#509): on a slow or busy
  * computer an open can take a while, and the person can wait or give up.
@@ -43,6 +48,11 @@ export function StatusBar() {
     <div
       data-testid="status-bar"
       style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 40,
         display: "flex",
         alignItems: "center",
         gap: 8,
