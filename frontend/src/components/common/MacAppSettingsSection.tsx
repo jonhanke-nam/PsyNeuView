@@ -17,6 +17,7 @@
 
 import { useEffect, useState } from "react";
 import { hasFileBridge, pickOpenPath } from "@/utils/fileBridge";
+import { useGitHubEnabled } from "@/stores/githubStore";
 import {
   checkInstall,
   getMacAppSettings,
@@ -124,6 +125,9 @@ export function MacAppUpdates() {
   const [error, setError] = useState<string | null>(null);
   const hasCheck = typeof settings?.checkForUpdates === "boolean";
   const hasAutoInstall = typeof settings?.autoInstallUpdates === "boolean";
+  // Updates come from GitHub: while Connect to GitHub is off the app doesn't
+  // look, whatever this switch says (#639). The switch keeps its own value.
+  const githubOn = useGitHubEnabled();
   if (!settings || (!hasCheck && !hasAutoInstall)) return null;
   const checking = settings.checkForUpdates !== false;
 
@@ -153,9 +157,11 @@ export function MacAppUpdates() {
               Check for updates automatically
             </label>
             <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-hint)", marginLeft: 20 }}>
-              {checking
-                ? "Looks for a new version when the app opens and every hour."
-                : "Never looks on its own. Use Check for App Updates… in the PsyNeuView menu."}
+              {!githubOn
+                ? "Paused: GitHub is turned off (General ▸ GitHub ▸ Connect to GitHub), and updates come from GitHub."
+                : checking
+                  ? "Looks for a new version when the app opens and every hour."
+                  : "Never looks on its own. Use Check for App Updates… in the PsyNeuView menu."}
             </div>
           </>
         )}
