@@ -20,7 +20,7 @@ import { SafeText } from "./SafeText";
 import { hasInvisible, showInvisible } from "@/utils/safeText";
 
 /** Errors whose fix is in Settings ▸ AI assistant (#586): the line offers a way there. */
-const SETTINGS_REASONS = new Set(["no_key", "not_set_up", "key_refused", "model_not_found"]);
+const SETTINGS_REASONS = new Set(["no_key", "not_set_up", "key_refused", "model_not_found", "out_of_credit"]);
 
 // Code type, the app's one token for it (#303).
 const MONO = "var(--pnv-font-mono)";

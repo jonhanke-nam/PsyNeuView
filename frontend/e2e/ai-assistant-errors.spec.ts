@@ -109,6 +109,7 @@ test.describe("The assistant's errors in plain words (#586)", { tag: ["@ci", "@a
       { error: { reason: "rate_limited", message: "The service is limiting how often it can be used (HTTP 429). Try again in 20 seconds." } },
       { error: { reason: "unavailable", message: "The service is unavailable or overloaded right now (HTTP 503). Try again in a little while." } },
       { error: { reason: "model_not_found", message: "The service doesn't recognise the model claude-nope (HTTP 404). Choose another in Settings ▸ AI assistant." } },
+      { error: { reason: "out_of_credit", message: "Your Anthropic account is out of credit. Add credit in the Anthropic console, or connect Claude through your subscription instead." } },
       { error: { reason: "other", message: "The service answered with an error (HTTP 418): I am a teapot." } },
     ]);
     await page.goto("/");
@@ -119,6 +120,7 @@ test.describe("The assistant's errors in plain words (#586)", { tag: ["@ci", "@a
       ["Try again in 20 seconds", false],
       ["unavailable or overloaded", false],
       ["doesn't recognise the model", true],
+      ["Your Anthropic account is out of credit", true],
       ["(HTTP 418): I am a teapot", false],
     ];
     for (const [i, [words, offersSettings]] of expected.entries()) {

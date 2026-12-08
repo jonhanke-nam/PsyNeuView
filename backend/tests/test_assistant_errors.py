@@ -180,6 +180,43 @@ def test_an_unrecognised_error_gives_the_status_and_the_services_words_briefly(s
     assert len(text) < 300 and text.endswith("…")
 
 
+OUT_OF_CREDIT = (
+    "Your Anthropic account is out of credit. Add credit in the Anthropic console, "
+    "or connect Claude through your subscription instead."
+)
+
+
+def test_out_of_credit_from_the_services_text(service):
+    service.answer(400, "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing.")
+    e = fails(anthropic(service))
+    assert e.reason == agents.REASON_OUT_OF_CREDIT and str(e) == OUT_OF_CREDIT
+
+
+def test_out_of_credit_from_the_services_error_type(service):
+    service.status = 400
+    service.body = {"type": "error", "error": {"type": "billing_error", "message": "billing problem"}}
+    e = fails(anthropic(service))
+    assert e.reason == agents.REASON_OUT_OF_CREDIT and e.error_type == "billing_error"
+    assert str(e) == OUT_OF_CREDIT
+
+
+def test_a_400_about_something_else_is_not_out_of_credit(service):
+    service.answer(400, "messages: field required")
+    assert fails(anthropic(service)).reason == agents.REASON_OTHER
+
+
+def test_test_connection_uses_the_same_words(service):
+    """Test connection (#368) says what a conversation would (#586)."""
+    settings = {"type": "anthropic", "model": "claude-test", "base_url": service.url}
+    service.answer(401, "invalid x-api-key")
+    result = agents.test_connection(settings, key=SECRET)
+    assert not result.ok and result.message == str(fails(anthropic(service)))
+    service.answer(400, "Your credit balance is too low to access the Anthropic API.")
+    assert agents.test_connection(settings, key=SECRET).message == OUT_OF_CREDIT
+    service.answer(429, "slow down", headers={"retry-after": "20"})
+    assert agents.test_connection(settings, key=SECRET).message.endswith("Try again in 20 seconds.")
+
+
 def test_the_key_echoed_by_the_service_is_not_shown(service):
     service.answer(400, f"bad request with key {SECRET}")
     e = fails(anthropic(service))
