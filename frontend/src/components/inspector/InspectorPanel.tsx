@@ -79,6 +79,20 @@ function scrollToParam(varName: string, paramName: string, context: string) {
 }
 
 /** Clear the param-level highlight in the code editor. */
+/**
+ * A projection's function parameters, less the ones the projection itself
+ * shows (#570). A MappingProjection's `matrix` is its MatrixTransform's
+ * `matrix`: shown twice, the function's box couldn't be edited (the code
+ * declares it on the projection) and went stale after the other was edited.
+ */
+export function functionParamsWithoutProjections(
+  functionParams: Record<string, unknown> | undefined,
+  projectionParams: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const own = projectionParams ?? {};
+  return Object.fromEntries(Object.entries(functionParams ?? {}).filter(([key]) => !(key in own)));
+}
+
 function clearParamHighlight() {
   useModelStore.getState().setActiveParamLine(null);
 }
@@ -1245,7 +1259,7 @@ export function InspectorPanel() {
           {ed.function && (
             <ParamSection
               title={`Function: ${ed.function.type}`}
-              params={ed.function.params || {}}
+              params={functionParamsWithoutProjections(ed.function.params, ed.params)}
               ownerType={ed.function.type}
               onCommit={(key, newVal, defaultValue) =>
                 handleParamChange(ed.varName, key, newVal, "function", defaultValue)
@@ -1257,8 +1271,8 @@ export function InspectorPanel() {
 
           {Object.keys(ed.params || {}).length > 0 && (
             // The projection's own rows: the ones that edit its declaration.
-            // A walkthrough edits a matrix here, not in the function's
-            // section, which shows the same `matrix` row (#45).
+            // A walkthrough edits a matrix here (#45); the function's section
+            // leaves out what is shown here, so `matrix` has one box (#570).
             <div data-testid="projection-params">
               <ParamSection
                 title="Projection Parameters"
