@@ -4065,7 +4065,7 @@ function LayoutMenu() {
               resetPanelLayout();
               setOpen(false);
             }}
-            title="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel as its starting setting says"
+            title="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
             style={menuRowStyle(false)}
             onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}

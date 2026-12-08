@@ -12,13 +12,18 @@
 import { useLayoutStore } from "@/stores/layoutStore";
 import { loadComponentsStart } from "@/stores/componentsPanelStartStore";
 import { useNotificationStore } from "@/stores/notificationStore";
+import { cornerPhrase, useLegendAnchorStore } from "@/stores/legendAnchorStore";
 
 export const RESET_PANEL_LAYOUT_NOTICE_KEY = "reset-panel-layout";
 
-/** What the notice says was reset, naming how the Components panel now starts. */
+/**
+ * What the notice says was reset, naming the Legend's corner (the setting's,
+ * #593) and how the Components panel now starts.
+ */
 export function resetPanelLayoutMessage(): string {
   const components = loadComponentsStart() === "open" ? "open" : "folded to the icon strip";
-  return `Panel layout reset: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel ${components}.`;
+  const legend = cornerPhrase(useLegendAnchorStore.getState().startCorner);
+  return `Panel layout reset: the graph alone at the default sizes, the Legend in ${legend}, and the Components panel ${components}.`;
 }
 
 export function resetPanelLayout(): void {

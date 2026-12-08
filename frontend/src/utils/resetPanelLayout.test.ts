@@ -40,4 +40,10 @@ describe("Reset panel layout notice", () => {
     const { resetPanelLayoutMessage } = await import("./resetPanelLayout");
     expect(resetPanelLayoutMessage()).toContain("the Components panel open.");
   });
+
+  it("names the corner the Legend starts in, as Settings chooses (#593)", async () => {
+    localStorage.setItem("psyneuview.graph.legendStartCorner", "tr");
+    const { resetPanelLayoutMessage } = await import("./resetPanelLayout");
+    expect(resetPanelLayoutMessage()).toContain("the Legend in the top-right corner,");
+  });
 });

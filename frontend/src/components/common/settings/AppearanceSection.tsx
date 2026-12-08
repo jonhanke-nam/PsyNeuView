@@ -33,6 +33,8 @@
  */
 
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
+import { DEFAULT_LEGEND_START_CORNER, LEGEND_START_CORNERS, useLegendAnchorStore } from "@/stores/legendAnchorStore";
+import { isCorner } from "@/utils/legendAnchor";
 import {
   COMPONENTS_STARTS,
   DEFAULT_COMPONENTS_START,
@@ -129,6 +131,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="canvas-controls" title="Canvas controls">
         <FitButtonStyleRow />
+        <div style={{ marginTop: 14 }}>
+          <LegendStartCornerRow />
+        </div>
       </Group>
       <Group id="automatic-layout" title="Automatic layout">
         <AutomaticLayoutRow />
@@ -616,6 +621,35 @@ function ViewOnlyTagsRow() {
           <option key={o.id} value={o.id}>
             {o.label}
             {o.id === DEFAULT_VIEW_ONLY_TAGS ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Which corner of the canvas the Legend starts in (#593). */
+function LegendStartCornerRow() {
+  const corner = useLegendAnchorStore((s) => s.startCorner);
+  const setCorner = useLegendAnchorStore((s) => s.setStartCorner);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Legend starts in" htmlFor="setting-graph-legend-start-corner">
+        The corner of the canvas where the graph legend and its button sit when
+        a model first opens and after Layout ▸ Reset panel layout. A legend you
+        have dragged somewhere else stays there until you reset the layout.
+      </SettingLabel>
+      <select
+        id="setting-graph-legend-start-corner"
+        data-testid="setting-graph-legend-start-corner"
+        value={corner}
+        onChange={(e) => isCorner(e.target.value) && setCorner(e.target.value)}
+        style={selectStyle}
+      >
+        {LEGEND_START_CORNERS.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_LEGEND_START_CORNER ? " (default)" : ""}
           </option>
         ))}
       </select>
