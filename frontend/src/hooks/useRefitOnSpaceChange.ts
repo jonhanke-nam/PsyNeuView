@@ -36,6 +36,26 @@ import { useModelStore } from "@/stores/modelStore";
 /** How long the size must hold still before the view follows it. */
 export const SPACE_SETTLE_MS = 80;
 
+interface Size {
+  w: number;
+  h: number;
+}
+
+/**
+ * What a canvas store update means for the wait before the view follows a
+ * change of space: `same` (the space is as it was settled), `wait` (the space
+ * is still the new size already being waited on), or `restart` (it changed
+ * again, so wait afresh). Only a change of size restarts the wait. A node
+ * dragged, or anything else the store reports, must not: it kept a re-fit
+ * waiting until the drag ended, which then moved the view under the node
+ * just dropped.
+ */
+export function settleStep(settled: Size, pending: Size | null, size: Size): "same" | "wait" | "restart" {
+  if (size.w === settled.w && size.h === settled.h) return "same";
+  if (pending && size.w === pending.w && size.h === pending.h) return "wait";
+  return "restart";
+}
+
 export function useRefitOnSpaceChange(fitGraph: () => void): void {
   const store = useStoreApi();
   const { setViewport, getNodes, getNodesBounds } = useReactFlow();
@@ -45,9 +65,12 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
     // The space and the view as they were before the change began.
     let settled = { w: now.width, h: now.height, transform: now.transform };
     let timer: ReturnType<typeof setTimeout> | null = null;
+    // The new size the timer is waiting on.
+    let pending: Size | null = null;
 
     const follow = () => {
       timer = null;
+      pending = null;
       const s = store.getState();
       const before = settled;
       settled = { w: s.width, h: s.height, transform: s.transform };
@@ -74,11 +97,15 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
     };
 
     const unsubscribe = store.subscribe((s) => {
-      if (s.width === settled.w && s.height === settled.h) {
+      const size = { w: s.width, h: s.height };
+      const step = settleStep(settled, pending, size);
+      if (step === "same") {
         // Same space: keep up with the user's pans and zooms.
         if (!timer) settled.transform = s.transform;
         return;
       }
+      if (step === "wait") return;
+      pending = size;
       if (timer) clearTimeout(timer);
       timer = setTimeout(follow, SPACE_SETTLE_MS);
     });
