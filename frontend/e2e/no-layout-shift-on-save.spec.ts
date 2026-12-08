@@ -10,7 +10,9 @@
  * A scratch copy of a small model, with every panel showing. One edit, then
  * Save. The page is read every 30 ms from before the save until well after
  * it: the toolbar, the diagnostics bar, the code pane and its editor, the
- * graph canvas, the bottom panel and the Components panel. Every reading
+ * graph canvas, the bottom panel and the Components panel; and the editor's
+ * unsaved mark, which is unseen once saved but keeps its place, so the line
+ * and column count beside it doesn't jump left on every save. Every reading
  * must be the same, to the pixel, as the one taken before the save, and the
  * status strip must have shown during it.
  *
@@ -41,6 +43,8 @@ const PARTS: Record<string, string> = {
   diagnosticsBar: ".diagnostics-collapsed-bar",
   codePane: '[data-testid="code-editor-pane"]',
   editor: '[data-testid="code-editor-pane"] .cm-editor',
+  // The unsaved mark goes on a save; what follows it in the file line stays.
+  unsavedMark: '[data-testid="editor-unsaved-mark"]',
   canvas: '[data-testid="graph-canvas-viewport"]',
   bottomPanel: '[data-testid="bottom-panel-dock"]',
   components: '[data-testid="palette-sidebar"]',
@@ -122,6 +126,7 @@ test.describe("saving moves nothing on the page (#635)", { tag: "@ci" }, () => {
       "the status strip showed while saving",
     ).toBe(true);
     expect(readings.at(-1)!.strip, "the status strip has gone after the save").toBeNull();
+    await expect(page.getByTestId("editor-unsaved-mark")).toBeHidden();
     for (const r of readings) {
       expect(r.boxes, `nothing moved${r.strip ? ` (strip: ${r.strip})` : ""}`).toEqual(before.boxes);
     }
