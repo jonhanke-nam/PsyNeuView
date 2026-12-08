@@ -11,6 +11,7 @@
 
 import { useReactFlow, useStore } from "@xyflow/react";
 import { useFitGraph } from "@/hooks/useFitGraph";
+import { clearViewUndo } from "@/utils/viewUndo";
 
 import { offscreenNodeIds, type NodeBox } from "@/utils/offscreenNodes";
 
@@ -47,7 +48,11 @@ export function OffscreenNodesIndicator() {
     <button
       type="button"
       data-testid="offscreen-nodes-indicator"
-      onClick={fitGraph}
+      onClick={() => {
+        // A fit the user asked for: ⌘Z no longer takes back an earlier re-fit (#533).
+        clearViewUndo();
+        fitGraph();
+      }}
       title="Fit the whole graph into view"
       aria-label={`${label}. Fit the whole graph into view.`}
       style={{

@@ -17,6 +17,10 @@
  *
  * It acts once the size has stopped changing for a moment, so a drag of a
  * divider re-fits when the drag pauses or ends, not on every pixel.
+ *
+ * Each re-fit or nudge can be undone with ⌘Z, and redone (utils/viewUndo.ts):
+ * it is recorded from the view before to the view after, and re-fits in
+ * quick succession (a drag that pauses) merge into one.
  */
 
 import { useEffect } from "react";
@@ -24,6 +28,7 @@ import { useReactFlow, useStoreApi, type Viewport } from "@xyflow/react";
 import { FIT_MARGIN_PX, overlayBoxes } from "@/hooks/useFitGraph";
 import { nudgeIntoView, visibleNodes } from "@/utils/canvasFreeSpace";
 import { isViewUsers } from "@/utils/viewFit";
+import { recordRefit, registerViewport } from "@/utils/viewUndo";
 
 /** How long the size must hold still before the view follows it. */
 export const SPACE_SETTLE_MS = 80;
@@ -44,8 +49,11 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
       const before = settled;
       settled = { w: s.width, h: s.height, transform: s.transform };
       if (s.width === 0 || s.height === 0) return;
+      const viewOf = (t: [number, number, number]): Viewport => ({ x: t[0], y: t[1], zoom: t[2] });
       if (!isViewUsers()) {
+        const from = viewOf(s.transform);
         fitGraph();
+        recordRefit(from, viewOf(store.getState().transform));
         return;
       }
       const rects = getNodes()
@@ -56,7 +64,10 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
       const cur: Viewport = { x: s.transform[0], y: s.transform[1], zoom: s.transform[2] };
       const origin = s.domNode?.getBoundingClientRect() ?? { left: 0, top: 0 };
       const next = nudgeIntoView(cur, seen, s.width, s.height, overlayBoxes(s.domNode, origin), FIT_MARGIN_PX);
-      if (next !== cur) void setViewport(next);
+      if (next !== cur) {
+        void setViewport(next);
+        recordRefit(cur, next);
+      }
     };
 
     const unsubscribe = store.subscribe((s) => {
@@ -68,8 +79,17 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
       if (timer) clearTimeout(timer);
       timer = setTimeout(follow, SPACE_SETTLE_MS);
     });
+    // Undo and Redo of a re-fit read and set the view through this.
+    const unregister = registerViewport(
+      () => {
+        const t = store.getState().transform;
+        return { x: t[0], y: t[1], zoom: t[2] };
+      },
+      (v) => void setViewport(v),
+    );
     return () => {
       unsubscribe();
+      unregister();
       if (timer) clearTimeout(timer);
     };
   }, [store, fitGraph, setViewport, getNodes, getNodesBounds]);

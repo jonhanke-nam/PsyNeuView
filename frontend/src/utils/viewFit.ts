@@ -12,6 +12,8 @@
  * since the graph was shown: then the view is theirs and stays put.
  */
 
+import { clearViewUndo } from "./viewUndo";
+
 /** How long a newly shown graph keeps being fitted as it settles. */
 export const FIT_SETTLE_MS = 1500;
 
@@ -27,8 +29,22 @@ export function noteGraphShown(key: string, at: number = Date.now()): void {
   viewIsUsers = false;
 }
 
-/** The user panned or zoomed the canvas. */
+/**
+ * The user panned or zoomed the canvas. A re-fit before it is no longer the
+ * last thing that happened to the view, so Undo no longer takes it back
+ * (#533, utils/viewUndo.ts).
+ */
 export function noteUserViewMove(): void {
+  if (shown) shown.touched = true;
+  viewIsUsers = true;
+  clearViewUndo();
+}
+
+/**
+ * Undo took a re-fit back (#533): the view it restored is one the user
+ * chose, so the next change of space keeps it (nudging only what it hides).
+ */
+export function noteViewRestoredByUndo(): void {
   if (shown) shown.touched = true;
   viewIsUsers = true;
 }

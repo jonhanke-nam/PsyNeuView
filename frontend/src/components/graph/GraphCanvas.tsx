@@ -31,6 +31,7 @@ import {
 } from "@xyflow/react";
 import { useFitGraph } from "@/hooks/useFitGraph";
 import { useRefitOnSpaceChange } from "@/hooks/useRefitOnSpaceChange";
+import { clearViewUndo } from "@/utils/viewUndo";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
@@ -380,12 +381,19 @@ export function GraphCanvas() {
   const [edges, setEdges, onEdgesChange] = useEdgesState(storeEdges);
   const { screenToFlowPosition, getInternalNode, zoomTo } = useReactFlow();
   const fitGraph = useFitGraph();
+  // Fit asked for by the user (the button, ⌘9, the canvas menu): it is the
+  // last thing to happen to the view, so ⌘Z no longer takes back an earlier
+  // automatic re-fit (#533, utils/viewUndo.ts).
+  const fitByUser = useCallback(() => {
+    clearViewUndo();
+    fitGraph();
+  }, [fitGraph]);
   // #289: the keys fire the same fit as the button, the canvas menu and the
   // off-screen badge; ⌘0 is actual size, about the canvas's centre, as in
   // Preview.
   const fitKeys = useShortcutKeys("view.fitGraph", "view.fitGraphShift");
   const fitButtonStyle = useFitButtonStyleStore((s) => s.style);
-  useEffect(() => registerCommand("graph.fit", fitGraph), [fitGraph]);
+  useEffect(() => registerCommand("graph.fit", fitByUser), [fitByUser]);
   useEffect(
     () =>
       registerCommand("graph.actualSize", () => {
@@ -1500,7 +1508,7 @@ export function GraphCanvas() {
                     above and below it either way. */}
                 <ControlButton
                   className="react-flow__controls-fitview pnv-controls-fit"
-                  onClick={fitGraph}
+                  onClick={fitByUser}
                   title={`Fit the graph to the window${fitKeys ? ` (${fitKeys})` : ""}`}
                   aria-label="Fit the graph to the window"
                 >
@@ -1543,7 +1551,7 @@ export function GraphCanvas() {
               x={graphMenu.x}
               y={graphMenu.y}
               onSelectAll={() => { selectOnly("all"); setGraphMenu(null); }}
-              onFit={() => { fitGraph(); setGraphMenu(null); }}
+              onFit={() => { fitByUser(); setGraphMenu(null); }}
               onShowComponents={() => { usePaletteStore.getState().setOpen(true); setGraphMenu(null); }}
               onClose={() => setGraphMenu(null)}
             />
