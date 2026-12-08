@@ -40,6 +40,12 @@ the arrow tab on its right edge (or ◧ above the graph) opens it again. One of 
 code editor and the Inspector panel normally stays on screen; a notice says so
 if you try to hide the last one.
 
+Every panel opens next time as you left it, the Components panel included,
+open or folded. **Layout ▸ Reset panel layout** (also a button in Settings ▸
+Appearance ▸ Panels) puts them all back as on a new install: the graph alone
+at the default sizes, and the Components panel as **How the panel starts**
+says. A notice says what was reset, with an Undo.
+
 To be able to clear the window, turn on **Allow a blank screen** in Settings ▸
 Appearance ▸ Panels. Then the last panel goes too: the toolbar stays, and a
 short hint says how to bring a panel back. Opening a model on a blank screen

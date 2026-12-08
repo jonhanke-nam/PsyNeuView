@@ -1,16 +1,17 @@
 /**
  * Tells you when part of the graph has left the viewport, and offers to fit (#1183).
  *
- * The canvas does not re-fit when its pane is resized — running a model grows
- * the results panel and shrinks the canvas, which can push nodes out of sight.
- * Re-framing automatically was the other option and was rejected: someone who
- * has zoomed in on a node to read its ports should not lose that because a run
- * finished. So the view never moves on its own; this says what happened and
- * puts the fit one click away.
+ * The canvas re-fits when its space changes (#533), unless the user has
+ * panned or zoomed: someone who has zoomed in on a node to read its ports
+ * should not lose that because a run finished (the reason #1183 gave). Their
+ * view is kept, and nudged only to bring back what they could already see.
+ * So parts they had not been looking at can still be out of sight; this says
+ * so and puts the fit one click away.
  */
 
 import { useReactFlow, useStore } from "@xyflow/react";
 import { useFitGraph } from "@/hooks/useFitGraph";
+import { clearViewUndo } from "@/utils/viewUndo";
 
 import { offscreenNodeIds, type NodeBox } from "@/utils/offscreenNodes";
 
@@ -47,7 +48,11 @@ export function OffscreenNodesIndicator() {
     <button
       type="button"
       data-testid="offscreen-nodes-indicator"
-      onClick={fitGraph}
+      onClick={() => {
+        // A fit the user asked for: ⌘Z no longer takes back an earlier re-fit (#533).
+        clearViewUndo();
+        fitGraph();
+      }}
       title="Fit the whole graph into view"
       aria-label={`${label}. Fit the whole graph into view.`}
       style={{

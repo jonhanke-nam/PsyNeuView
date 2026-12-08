@@ -191,7 +191,14 @@ The file stays on the safe path from the moment the assistant writes it until th
 
 **The fast path.** Every other run stays in the warm worker, with its built-model cache. The cache is keyed on content, so a kept build is never used after a file it read changes. When the review record can't be read, every run takes the safe path.
 
-**What the default can't see.** A path or module name built at run time from pieces that don't spell it. The import guard, which runs in every worker, still refuses such a file the moment it would load. But a model on the fast path isn't under the OS sandbox.
+**What the default can't see.** A path or module name built at run time from pieces that don't spell it. The import guard, which runs in every worker, still refuses such a file the moment it would load. But a model on the fast path isn't under the full OS sandbox (see below for what it is under).
+
+**The fast path can't change the guards (#560, gap B11).** A fast-path model runs as the user. Without more, it could write into PsyNeuView's own code, including the guard modules that later safe-path workers load, and so weaken every later sandboxed run. Two things stop that, while the experimental assistant is on:
+
+- **The install is read-only to it (macOS).** The warm worker, and the one-shot fallback when it has no task policy, apply a small Seatbelt profile to themselves before any model code runs. It allows everything an unsandboxed run may do, except writing, renaming or removing these: the app's code (`backend/app`), the built page (`frontend/dist`), the Python install and its packages, the active PsyNeuLink, the review record and its backup, the assistant's kept versions and log, and the app's settings file (`os_sandbox.fast_path_protected`, `os_sandbox_apply.render_protect_sbpl`). It holds for every process the model starts. A process can take only one Seatbelt profile, so the fork server and the pool, whose workers apply a task policy, don't get it; they have the full sandbox instead. Linux has no equivalent: Landlock can only list what may be written, which would change what fast-path models can do. There, and on Windows, the gap stays, and the check below is what catches a change.
+- **The guard modules are checked (every platform).** `assistant/guard_integrity.py` holds the list of guard modules: the import guard, the OS sandbox and its policy, show_graph's guard, the worker script and the modules it loads at start, the review, reach, the run limits and the environment. Their sha256 hashes are committed in `guard_hashes.json`. At start the files are checked against it, and the hashes kept in the server's memory. Before every model run, Learn job and conversion (`os_sandbox.refusal`), and before the assistant is turned on, each file is checked again: hashed only when its status changed (inode, size, modification and status-change times, the last of which a process can't set back), so an unchanged check costs about 0.06 ms, and the start's about 1.3 ms (Apple M4 Max, 2026-12-07). **It fails closed:** a changed, missing or unreadable file refuses every model run and turning the assistant on, with a message naming the files and how to recover, until PsyNeuView restarts with them restored. A developer who changes a guard module regenerates the list (`python -m app.services.assistant.guard_integrity --write`); `test_guard_integrity.py` fails until they do.
+
+What remains: on Linux and Windows a fast-path model can still write the install. A model that rewrites a guard module and `guard_hashes.json` together before the next start would get past the start's check. The check during a server's life would still catch it, and on macOS the profile stops both writes. The stricter option puts every run under the full sandbox, which closes the route on every platform that has one.
 
 **The stricter option.** "Sandbox every model run while the assistant is on (stricter)" puts every run on the safe path, because opening any shared model runs its code. It was the default before #518.
 
@@ -394,6 +401,15 @@ and 2.7 s for a Learn job.
 
 ## Tests
 
+- `backend/tests/test_guard_integrity.py` (#560): the hash list is current;
+  a guard module changed before the start, after it (even rewritten at the
+  same size and modification time), or removed, is caught and sticks; it
+  refuses runs (through the load route too) and turning the assistant on;
+  an unchanged check is cheap. On macOS, the write-protection profile
+  refuses writing, creating, renaming and removing under a listed folder and
+  nothing else, and the real warm worker, through the load route, can't
+  open a guard module or Python's packages for writing, nor add a file to
+  the app's code, while it can still write beside the model.
 - `backend/tests/test_os_sandbox.py`: a process applies the server's real
   policy and tries every disk, child-process, `ctypes` and network attack
   from the security review's rounds 1 to 4. All must be refused; reading

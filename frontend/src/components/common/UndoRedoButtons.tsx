@@ -10,23 +10,36 @@
  *
  * The tooltips name the keys as they are on this platform, and as rebound in
  * Settings: ⌘Z on a Mac, Ctrl+Z elsewhere (#409).
+ *
+ * When the last thing to happen was the canvas re-fitting itself to its
+ * space (#533), Undo takes that back first, and the tooltip says so: "Undo
+ * re-fit". Redo likewise (utils/viewUndo.ts).
  */
 
 import { applyHistoryStep } from "@/hooks/useUndoRedo";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
+import { REFIT_LABEL, redoableRefit, undoableRefit, useViewUndoStore } from "@/utils/viewUndo";
 
 export function UndoRedoButtons() {
-  const canUndo = useHistoryStore((s) => s.past.length > 1);
-  const canRedo = useHistoryStore((s) => s.future.length > 0);
-  const undoDesc = useHistoryStore((s) => {
+  // Read the history so a model step makes this re-render; the re-fit's
+  // entry is live only on the step it was recorded on.
+  useHistoryStore((s) => s.past[s.past.length - 1]);
+  useHistoryStore((s) => s.future.length);
+  const refitUndo = useViewUndoStore((s) => undoableRefit(s) !== null);
+  const refitRedo = useViewUndoStore((s) => redoableRefit(s) !== null);
+  const canUndo = useHistoryStore((s) => s.past.length > 1) || refitUndo;
+  const canRedo = useHistoryStore((s) => s.future.length > 0) || refitRedo;
+  const modelUndoDesc = useHistoryStore((s) => {
     if (s.past.length <= 1) return null;
     return s.past[s.past.length - 1]?.description;
   });
-  const redoDesc = useHistoryStore((s) => {
+  const modelRedoDesc = useHistoryStore((s) => {
     if (s.future.length === 0) return null;
     return s.future[0]?.description;
   });
+  const undoDesc = refitUndo ? REFIT_LABEL : modelUndoDesc;
+  const redoDesc = refitRedo ? REFIT_LABEL : modelRedoDesc;
   const historyDepth = useHistoryStore((s) => s.past.length - 1);
   const undoKeys = useShortcutKeys("history.undo");
   const redoKeys = useShortcutKeys("history.redo");
@@ -42,7 +55,7 @@ export function UndoRedoButtons() {
         onClick={handleUndo}
         data-testid="undo-button"
         disabled={!canUndo}
-        title={undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
+        title={refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
         style={{
           fontSize: "var(--pnv-fs-14)",
           padding: "2px 6px",
@@ -60,7 +73,7 @@ export function UndoRedoButtons() {
         onClick={handleRedo}
         data-testid="redo-button"
         disabled={!canRedo}
-        title={redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
+        title={refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
         style={{
           fontSize: "var(--pnv-fs-14)",
           padding: "2px 6px",

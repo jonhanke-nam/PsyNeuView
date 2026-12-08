@@ -39,6 +39,13 @@
  * Pane *sizes* (the split proportions, SplitPane.tsx) are persisted too, so a
  * restored layout keeps its shape, not just which panes are on.
  *
+ * Layout ▸ Reset panel layout (and the button beside it in Settings ▸
+ * Appearance ▸ Panels) puts every panel back as on a new install: which
+ * panels show, their sizes, and the Components panel as its starting
+ * setting says (`resetPanelLayout`). It returns how things were, so the
+ * notice that says what was reset can put them back (`restorePanelLayout`);
+ * panel layout is not part of the model's Undo history.
+ *
  * Drag-to-rearrange and user-savable *named* layouts remain the stretch goal
  * (#226 phase 3); this is the predefined-preset slice.
  */
@@ -56,6 +63,13 @@ const LS_INNER_SIZES = "psyneuview_layout_inner_sizes";
 export const LS_BEFORE_WALKTHROUGH = "psyneuview_layout_before_walkthrough";
 /** Settings ▸ Appearance ▸ Allow a blank screen (#215): "true" or absent. */
 export const LS_ALLOW_BLANK = "psyneuview.layout.allowBlank";
+/**
+ * Settings ▸ Appearance ▸ Panels ▸ Inspector panel position (#533): "right",
+ * or absent / anything else for the bottom (the default).
+ */
+export const LS_BOTTOM_DOCK = "psyneuview.layout.bottomDock";
+/** The split between the graph and the panel docked on the right (#533). */
+const LS_RIGHT_SIZES = "psyneuview_layout_right_sizes";
 /** The panels a model opens onto a blank screen (#215): a JSON list of panel ids. */
 export const LS_BLANK_LOAD_PANELS = "psyneuview.layout.blankLoadPanels";
 
@@ -91,6 +105,24 @@ function loadSizes(key: string): number[] | undefined {
 // always wins over these.
 export const DEFAULT_OUTER_SIZES = [25, 75];
 export const DEFAULT_INNER_SIZES = [78, 22];
+// #533: docked on the right, the panel takes about a third of the width.
+export const DEFAULT_RIGHT_SIZES = [66, 34];
+
+/** Where the bottom panel (Inspector, Run, …) sits (#533). Bottom by default. */
+export type BottomDock = "bottom" | "right";
+export const DEFAULT_BOTTOM_DOCK: BottomDock = "bottom";
+
+export function isBottomDock(v: unknown): v is BottomDock {
+  return v === "bottom" || v === "right";
+}
+
+function loadBottomDock(): BottomDock {
+  try {
+    return localStorage.getItem(LS_BOTTOM_DOCK) === "right" ? "right" : DEFAULT_BOTTOM_DOCK;
+  } catch {
+    return DEFAULT_BOTTOM_DOCK;
+  }
+}
 
 export type LayoutPanel = "code" | "graph" | "bottom";
 /** Every panel the Layout menu and the shortcuts can show or hide. */
@@ -201,12 +233,41 @@ function loadBeforeWalkthrough(): PanelLayout | null {
   return null;
 }
 
+/**
+ * Everything Reset panel layout puts back, as it was just before: what a
+ * notice's Undo restores. That includes where the Inspector panel docks
+ * (#578) and its size on each dock: `innerSizes` at the bottom, `rightSizes`
+ * on the right. layoutStore.test.ts checks every field here is reset to its
+ * default, so a new part of the layout can't be left out of the reset.
+ */
+export interface PanelLayoutSnapshot extends PanelLayout {
+  outerSizes: number[];
+  innerSizes: number[];
+  rightSizes: number[];
+  bottomDock: BottomDock;
+}
+
+/** The storage keys a reset forgets, so the next launch starts as a new install would. */
+const PANEL_LAYOUT_KEYS = [
+  LS_CODE_VISIBLE,
+  LS_GRAPH_VISIBLE,
+  LS_BOTTOM_VISIBLE,
+  LS_OUTER_SIZES,
+  LS_INNER_SIZES,
+  LS_RIGHT_SIZES,
+  LS_BOTTOM_DOCK,
+];
+
 interface LayoutState {
   codeVisible: boolean;
   graphVisible: boolean;
   bottomVisible: boolean;
   outerSizes: number[] | undefined;
   innerSizes: number[] | undefined;
+  /** The split between the graph and the panel docked on the right (#533). */
+  rightSizes: number[];
+  /** Where the bottom panel sits (#533): at the bottom (default) or on the right. */
+  bottomDock: BottomDock;
   /** Settings ▸ Appearance ▸ Allow a blank screen (#215). Off by default. */
   allowBlank: boolean;
   /** The panels a model opens onto a blank screen (#215). The graph by default. */
@@ -246,6 +307,9 @@ interface LayoutState {
   applyPreset: (preset: LayoutPreset) => void;
   setOuterSizes: (sizes: number[]) => void;
   setInnerSizes: (sizes: number[]) => void;
+  setRightSizes: (sizes: number[]) => void;
+  /** Dock the bottom panel at the bottom or on the right (#533); remembered. */
+  setBottomDock: (dock: BottomDock) => void;
   /**
    * A walkthrough is starting (#189): remember the layout as it is, then show
    * every panel. Idempotent while a layout is remembered, so a walkthrough that
@@ -257,6 +321,15 @@ interface LayoutState {
    * back and forget it. Does nothing when none is remembered.
    */
   restoreLayoutAfterWalkthrough: () => void;
+  /**
+   * Layout ▸ Reset panel layout: every panel as on a new install. The code
+   * editor and the bottom panel hidden, the graph shown, the default sizes,
+   * and the Components panel as its starting setting says. Returns the
+   * layout from just before, for `restorePanelLayout`.
+   */
+  resetPanelLayout: () => PanelLayoutSnapshot;
+  /** Put back a layout `resetPanelLayout` returned (the notice's Undo). */
+  restorePanelLayout: (before: PanelLayoutSnapshot) => void;
 }
 
 export const useLayoutStore = create<LayoutState>((set, get) => {
@@ -325,6 +398,17 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
     };
   };
 
+  const snapshot = (): PanelLayoutSnapshot => {
+    const s = get();
+    return {
+      ...currentLayout(),
+      outerSizes: [...(s.outerSizes ?? DEFAULT_OUTER_SIZES)],
+      innerSizes: [...(s.innerSizes ?? DEFAULT_INNER_SIZES)],
+      rightSizes: [...s.rightSizes],
+      bottomDock: s.bottomDock,
+    };
+  };
+
   const allowBlank = loadAllowBlank();
   const stored = {
     code: loadBool(LS_CODE_VISIBLE, DEFAULT_CODE_VISIBLE),
@@ -342,6 +426,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
     bottomVisible: stored.bottom,
     outerSizes: loadSizes(LS_OUTER_SIZES) ?? DEFAULT_OUTER_SIZES,
     innerSizes: loadSizes(LS_INNER_SIZES) ?? DEFAULT_INNER_SIZES,
+    rightSizes: loadSizes(LS_RIGHT_SIZES) ?? DEFAULT_RIGHT_SIZES,
+    bottomDock: loadBottomDock(),
     allowBlank,
     blankLoadPanels: loadBlankLoadPanels(),
 
@@ -411,6 +497,34 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       applyLayout(withGraphUnlessBlankAllowed(before));
     },
 
+    resetPanelLayout: () => {
+      const before = snapshot();
+      try {
+        for (const key of PANEL_LAYOUT_KEYS) localStorage.removeItem(key);
+      } catch {
+        // Storage blocked: the reset holds for this page.
+      }
+      set({
+        codeVisible: DEFAULT_CODE_VISIBLE,
+        graphVisible: DEFAULT_GRAPH_VISIBLE,
+        bottomVisible: DEFAULT_BOTTOM_VISIBLE,
+        outerSizes: [...DEFAULT_OUTER_SIZES],
+        innerSizes: [...DEFAULT_INNER_SIZES],
+        rightSizes: [...DEFAULT_RIGHT_SIZES],
+        bottomDock: DEFAULT_BOTTOM_DOCK,
+      });
+      usePaletteStore.getState().resetOpen();
+      recordSettingChanged("panel-layout", "reset");
+      return before;
+    },
+    restorePanelLayout: (before) => {
+      applyLayout(withGraphUnlessBlankAllowed(before));
+      get().setOuterSizes(before.outerSizes);
+      get().setInnerSizes(before.innerSizes);
+      get().setRightSizes(before.rightSizes);
+      get().setBottomDock(before.bottomDock);
+    },
+
     setOuterSizes: (sizes) => {
       localStorage.setItem(LS_OUTER_SIZES, JSON.stringify(sizes));
       set({ outerSizes: sizes });
@@ -418,6 +532,20 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
     setInnerSizes: (sizes) => {
       localStorage.setItem(LS_INNER_SIZES, JSON.stringify(sizes));
       set({ innerSizes: sizes });
+    },
+    setRightSizes: (sizes) => {
+      localStorage.setItem(LS_RIGHT_SIZES, JSON.stringify(sizes));
+      set({ rightSizes: sizes });
+    },
+    setBottomDock: (dock) => {
+      if (!isBottomDock(dock) || dock === get().bottomDock) return;
+      try {
+        localStorage.setItem(LS_BOTTOM_DOCK, dock);
+      } catch {
+        // Storage blocked: the choice holds for this page.
+      }
+      recordSettingChanged("bottom-panel-dock", dock);
+      set({ bottomDock: dock });
     },
   };
 });

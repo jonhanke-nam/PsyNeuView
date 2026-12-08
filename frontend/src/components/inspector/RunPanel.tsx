@@ -36,6 +36,7 @@ import {
 } from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
 import { namedSinglePort } from "@/utils/portWording";
+import { useLayoutStore } from "@/stores/layoutStore";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
@@ -209,6 +210,7 @@ function heldWhileTyping(parsed: LabeledParse | undefined, key: string, typingCe
 }
 
 export function RunPanel() {
+  const dockedRight = useLayoutStore((s) => s.bottomDock === "right");
   const filePath = useModelStore((s) => s.filePath);
   // #1029: run what the user is looking at. While the buffer has unsaved
   // edits this is the preview file, not the model on disk.
@@ -892,7 +894,12 @@ export function RunPanel() {
         fontSize: "var(--pnv-fs-13)",
       }}
     >
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", padding: "12px 0" }}>
+      {/* #533: docked on the right, the inputs and the results stack in one column. */}
+      <div
+        data-testid="run-columns"
+        data-stacked={dockedRight ? "true" : "false"}
+        style={{ display: "flex", flexDirection: dockedRight ? "column" : "row", gap: 16, flexWrap: "wrap", padding: "12px 0" }}
+      >
         {/* Input configuration. #357: anything in it scrolled into view — a
             node's header, a focused trial input — stops below the sticky Run
             row, not under it. Only this column: the row is sticky inside it,
@@ -900,7 +907,8 @@ export function RunPanel() {
             view while stepping should not stop short of it. */}
         <div
           className="pnv-run-inputs"
-          style={{ minWidth: 250, ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
+          // #533: stacked, each column takes the panel's width and no more.
+          style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
         >
           {/* Header + Run Model button live in a sticky strip at the top of
               the Run panel so the button is always reachable without scrolling
@@ -923,6 +931,8 @@ export function RunPanel() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                // #533: in the narrower right-hand dock the controls wrap.
+                flexWrap: dockedRight ? "wrap" : undefined,
                 gap: 8,
                 marginBottom: 6,
               }}
@@ -1219,7 +1229,7 @@ export function RunPanel() {
 
         {/* Results */}
         {results && (
-          <div style={{ flex: 1, minWidth: 300 }}>
+          <div style={dockedRight ? { width: "100%", minWidth: 0 } : { flex: 1, minWidth: 300 }}>
             <div
               style={{
                 fontSize: "var(--pnv-fs-12)",

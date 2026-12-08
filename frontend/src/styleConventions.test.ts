@@ -55,11 +55,11 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
       "the Show N warnings fold on a failed run; a trial card's ×N steps fold; a debugger-snapshot category chip",
   },
   "components/layout/Toolbar.tsx": {
-    count: 34,
+    count: 35,
     what:
       "toolbar-sized buttons and menu triggers (⚙, Open ▾, Save, Save a copy as…, Layout ▾, Tutorials ▾: 6); " +
       "the Open menu's rows (actions, catalog models, a folder heading, recent files: 14) and a section's fold heading and ⇅ reorder (2); " +
-      "the Layout and Tutorials menus' rows (7, with Tidy inputs and outputs, #219, and Fit / Actual size, #289; Settings… left the Layout menu, #109) and a Tutorials section's fold heading (1); the unsaved dot beside the model name, and Reset to Original for a demo and for a reference model (3; the badges beside the name are chips styled by layout/badgeChip.ts, #522); " +
+      "the Layout and Tutorials menus' rows (8, with Tidy inputs and outputs, #219, Fit / Actual size, #289, and Reset panel layout; Settings… left the Layout menu, #109) and a Tutorials section's fold heading (1); the unsaved dot beside the model name, and Reset to Original for a demo and for a reference model (3; the badges beside the name are chips styled by layout/badgeChip.ts, #522); " +
       "the reminder's quiet Don't remind me (1)",
   },
   "components/layout/ModelTitle.tsx": { count: 1, what: "the model title, which opens the model card (#422)" },
@@ -92,7 +92,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
     count: 8,
     what: "the trace bar's ⏮ ◀ ▶ ⏭ (4), its run / trial segments (2), ▶ Auto-play / ⏸ Pause (1, #338) and ✕ clear (1), at the bar's size",
   },
-  "App.tsx": { count: 1, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418)" },
+  "App.tsx": { count: 2, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418), and the panel's dock button (#533)" },
   "components/graph/PaletteSidebar.tsx": {
     count: 4,
     what:

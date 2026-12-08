@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitAvoidingOverlays, fitInBox, freeBoxes, nodesUnderOverlays, overlaps, toScreen, type Box } from "./canvasFreeSpace";
+import { fitAvoidingOverlays, fitInBox, freeBoxes, nodesUnderOverlays, nudgeIntoView, overlaps, toScreen, visibleNodes, type Box } from "./canvasFreeSpace";
 
 const W = 1200;
 const H = 600;
@@ -101,5 +101,63 @@ describe("fitAvoidingOverlays (#533)", () => {
     const nodes = [bounds];
     const all: Box = { x0: 0, y0: 0, x1: W, y1: H };
     expect(fitAvoidingOverlays(bounds, nodes, W, H, [all])).toEqual(fitInBox(bounds, all));
+  });
+});
+
+describe("nudgeIntoView (#533)", () => {
+  const v = { x: 100, y: 50, zoom: 1 };
+  const seen = [
+    { x: 0, y: 0, width: 100, height: 40 },
+    { x: 300, y: 400, width: 100, height: 40 },
+  ];
+
+  it("keeps the user's view when what they saw is still in view", () => {
+    expect(nudgeIntoView(v, seen, W, H, [])).toBe(v);
+  });
+
+  it("pans, at the same zoom, by the least that brings back what they saw", () => {
+    // The canvas lost 240 px at the foot (a panel opened): the lower node,
+    // which ends at 390, is now below the 360 px canvas.
+    const near = [
+      { x: 0, y: 100, width: 100, height: 40 },
+      { x: 300, y: 300, width: 100, height: 40 },
+    ];
+    const n = nudgeIntoView(v, near, W, 360, []);
+    expect(n.zoom).toBe(1);
+    expect(n.x).toBe(100);
+    const s = near.map((r) => toScreen(r, n));
+    expect(Math.max(...s.map((b) => b.y1))).toBeCloseTo(360 - 24);
+    expect(Math.min(...s.map((b) => b.y0))).toBeGreaterThanOrEqual(0);
+  });
+
+  it("leaves a node the user had under an overlay where it is", () => {
+    const over: Box = { x0: 80, y0: 30, x1: 240, y1: 120 };
+    expect(nudgeIntoView(v, seen, W, H, [over])).toBe(v);
+  });
+
+  it("brings what the change hid back clear of the overlays", () => {
+    // The canvas lost its foot, and the zoom controls sit in the new corner.
+    const near = [
+      { x: 0, y: 100, width: 100, height: 40 },
+      { x: 300, y: 300, width: 100, height: 40 },
+    ];
+    const controls: Box = { x0: 15, y0: 250, x1: 41, y1: 345 };
+    const n = nudgeIntoView(v, near, W, 360, [controls]);
+    const s = near.map((r, i) => ({ id: String(i), ...toScreen(r, n) }));
+    expect(nodesUnderOverlays(s, [controls])).toEqual([]);
+    expect(Math.max(...s.map((b) => b.y1))).toBeLessThanOrEqual(360);
+    expect(n.zoom).toBe(1);
+  });
+
+  it("centres what they saw when it no longer fits at their zoom", () => {
+    const n = nudgeIntoView(v, seen, W, 300, []);
+    const s = seen.map((r) => toScreen(r, n));
+    const top = Math.min(...s.map((b) => b.y0));
+    const bottom = Math.max(...s.map((b) => b.y1));
+    expect((top + bottom) / 2).toBeCloseTo(150);
+  });
+
+  it("visibleNodes: only the nodes wholly on the canvas", () => {
+    expect(visibleNodes(seen, v, W, 400)).toEqual([seen[0]]);
   });
 });

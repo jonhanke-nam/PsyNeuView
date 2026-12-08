@@ -11,10 +11,13 @@
  * its key (⌘4), the layout presets and the walkthroughs. `isCompact` is
  * always `!isOpen`; both names are kept for their callers.
  *
- * How it opens: as Settings ▸ Appearance ▸ Components panel says (#113),
- * unless it was folded when last used, which is remembered
- * (psyneuview_palette_open, the key that used to remember it hidden). The
- * old remembered strip (psyneuview_palette_compact) is no longer read.
+ * How it opens: however it was left, open or folded, like the code editor
+ * and the bottom panel (psyneuview_palette_open, the key that used to
+ * remember it hidden). Settings ▸ Appearance ▸ Components panel ▸ "How the
+ * panel starts" (#113) only decides how it starts when nothing is
+ * remembered: on a new install, or after Layout ▸ Reset panel layout, which
+ * forgets the remembered state (`resetOpen`). The old remembered strip
+ * (psyneuview_palette_compact) is no longer read.
  */
 
 import { create } from "zustand";
@@ -62,7 +65,8 @@ export function loadStripHeadings(): boolean {
 
 const LS_FAVORITES = "psyneuview_palette_favorites";
 const LS_RECENTS = "psyneuview_palette_recents";
-const LS_OPEN = "psyneuview_palette_open";
+/** Whether the panel was left open (true) or folded (false); absent on a new install. */
+export const LS_OPEN = "psyneuview_palette_open";
 const LS_EXPANDED = "psyneuview_palette_expanded";
 const MAX_RECENTS = 8;
 
@@ -70,17 +74,6 @@ function loadJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function loadBool(key: string, fallback: boolean): boolean {
-  // Storage can be blocked, or absent (the store is read under vitest, #1287).
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return fallback;
-    return raw === "true";
   } catch {
     return fallback;
   }
@@ -106,6 +99,20 @@ function storeOpen(open: boolean) {
   } catch {
     // Storage blocked: the panel holds its state for this page.
   }
+}
+
+/**
+ * How the panel opens: as it was left, or as the starting setting says when
+ * nothing is remembered (a new install, or after a reset).
+ */
+function initialOpen(): boolean {
+  try {
+    const raw = localStorage.getItem(LS_OPEN);
+    if (raw === "true" || raw === "false") return raw === "true";
+  } catch {
+    // Storage blocked: the starting setting stands in.
+  }
+  return loadComponentsStart() === "open";
 }
 
 interface PaletteState {
@@ -155,6 +162,11 @@ interface PaletteState {
 
   setOpen: (open: boolean) => void;
   toggleOpen: () => void;
+  /**
+   * Forget how the panel was left and open it as the starting setting says,
+   * as on a new install (Layout ▸ Reset panel layout).
+   */
+  resetOpen: () => void;
   setCompact: (compact: boolean) => void;
   toggleCompact: () => void;
   setSearchQuery: (query: string) => void;
@@ -169,7 +181,7 @@ interface PaletteState {
 }
 
 export const usePaletteStore = create<PaletteState>((set, get) => ({
-  ...openState(loadComponentsStart() === "open" && loadBool(LS_OPEN, true)),
+  ...openState(initialOpen()),
   searchQuery: "",
   expandedNodes: new Set(loadJson<string[]>(LS_EXPANDED, DEFAULT_EXPANDED)),
   favorites: loadJson<string[]>(LS_FAVORITES, []),
@@ -207,6 +219,14 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     set(openState(open));
   },
   toggleOpen: () => get().setOpen(!get().isOpen),
+  resetOpen: () => {
+    try {
+      localStorage.removeItem(LS_OPEN);
+    } catch {
+      // Storage blocked: nothing was remembered beyond this page.
+    }
+    set(openState(loadComponentsStart() === "open"));
+  },
   setCompact: (compact) => get().setOpen(!compact),
   toggleCompact: () => get().setOpen(!get().isOpen),
   setSearchQuery: (query) => set({ searchQuery: query }),

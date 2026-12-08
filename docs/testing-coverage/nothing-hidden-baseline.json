@@ -1,8 +1,8 @@
 {
  "about": "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. Lines through nodes, lines within the gap of a node they don't connect (#525), nodes on nodes and line names on nodes (#508, measured with Line names on) must be 0 whatever this says; pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
  "regenerate": "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts",
- "measured": "2026-12-07",
- "commit": "a5e945c20f",
+ "measured": "2026-12-08",
+ "commit": "5827028d06",
  "views": {
   "Botvinick_conflict_monitoring_model.py | the model | Custom": {
    "edges": 15,
@@ -239,6 +239,50 @@
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 1,
    "showGraphOverlapLen": 32
+  },
+  "MontagueDayanSejnowski96.py (learning shown) | the model | Custom": {
+   "edges": 8,
+   "nodes": 6,
+   "throughNodePairs": 0,
+   "nearNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 1,
+   "edgeOverlapLen": 46,
+   "wiggles": 0,
+   "hooks": 0,
+   "names": 8,
+   "nameNamePairs": 0,
+   "nameNodePairs": 0
+  },
+  "MontagueDayanSejnowski96.py (learning shown) | the model | Layered, Bottom-Up": {
+   "edges": 8,
+   "nodes": 6,
+   "throughNodePairs": 0,
+   "nearNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 0,
+   "edgeOverlapLen": 0,
+   "wiggles": 0,
+   "hooks": 0,
+   "names": 8,
+   "nameNamePairs": 0,
+   "nameNodePairs": 0
+  },
+  "MontagueDayanSejnowski96.py (learning shown) | the model | Like show_graph": {
+   "edges": 8,
+   "nodes": 6,
+   "throughNodePairs": 0,
+   "nearNodePairs": 0,
+   "nodeOverlapPairs": 0,
+   "edgeOverlapPairs": 0,
+   "edgeOverlapLen": 0,
+   "wiggles": 0,
+   "hooks": 0,
+   "names": 8,
+   "nameNamePairs": 0,
+   "nameNodePairs": 0,
+   "showGraphOverlapPairs": 1,
+   "showGraphOverlapLen": 232
   },
   "MontagueDayanSejnowski96.py | the model | Custom": {
    "edges": 1,

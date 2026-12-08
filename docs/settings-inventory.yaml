@@ -734,23 +734,25 @@ settings:
       Options menu links here rather than holding a second control.
 
   - id: components-start
-    label: Appearance ▸ Components panel ▸ How the panel opens
+    label: Appearance ▸ Components panel ▸ How the panel starts
     home: settings
     section: appearance
     storage: browser localStorage (psyneuview.components.start); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-components-start
     notes: >-
       Starts as the icon strip (default since #345, listed first) or Starts
-      open, as the word list (#113). A stored choice is kept.
-      Decides how the Components panel opens. The arrow tab on the panel's
-      right edge (‹ on the full panel, › on the strip, #418) folds or opens it
-      without changing this setting, and so do ◧ above the graph and Layout ▸
+      open, as the word list (#113). A stored choice is kept. Decides how the
+      Components panel starts on a new install, and after Reset panel layout
+      (panel-layout-reset); choosing it also shows it at once. Otherwise the
+      panel opens however it was left, open or folded, like the code editor
+      and the bottom panel (psyneuview_palette_open remembers both ways; the
+      owner's follow-up to #553). The arrow tab on the panel's right edge (‹
+      on the full panel, › on the strip, #418) folds or opens it without
+      changing this setting, and so do ◧ above the graph and Layout ▸
       Components panel (⌘4), #553. The panel is never hidden: the strip is
-      its folded state, and its tab is always on its edge. A fold is
-      remembered (psyneuview_palette_open), so a panel folded to the strip
-      opens folded next time; otherwise it opens as this setting says. The
-      old remembered value (psyneuview_palette_compact) is not read. Which
-      sections are unfolded is still remembered by the panel.
+      its folded state, and its tab is always on its edge. The old remembered
+      value (psyneuview_palette_compact) is not read. Which sections are
+      unfolded is still remembered by the panel.
 
   - id: components-strip-shortcuts
     label: Appearance ▸ Components panel ▸ Show favourite and recently used components in the icon strip
@@ -780,6 +782,23 @@ settings:
       Text size: it starts at the smallest text size and shrinks to fit if
       still too wide (to no less than 5 px). The strip's width and icon sizes do not
       change. A stored choice is kept.
+
+  - id: bottom-panel-dock
+    label: Appearance ▸ Panels ▸ Inspector panel position
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.layout.bottomDock; the right-hand split in psyneuview_layout_right_sizes); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-bottom-panel-dock
+    notes: >-
+      Bottom by default (#533); Right docks the panel (Inspector, Run, Run
+      State and the rest) beside the graph, with a drag-to-resize line, so
+      the graph keeps the window's full height and Run's inputs and results
+      stack in one column. The panel's edge tab moves to its left edge. The
+      small dock button on the panel's tab bar (bottom-panel-dock) switches
+      the same setting, and so does dragging the empty part of the tab bar
+      (bottom-panel-grip) to the right or bottom edge; both are ways to it,
+      not second settings. The dock button is the keyboard way. Only
+      "right" counts as Right.
 
   - id: allow-blank-screen
     label: Appearance ▸ Panels ▸ Allow a blank screen
@@ -813,6 +832,26 @@ settings:
       inside the graph, so it shows only with the graph. A stored value
       that is not a list, or names none of the three, falls back to the
       graph; unknown entries are dropped.
+
+  - id: panel-layout-reset
+    label: Appearance ▸ Panels ▸ Reset panel layout
+    keywords: ["reset", "default layout", "panels", "restore panels"]
+    home: settings
+    section: appearance
+    storage: none (an action, not a stored choice); it clears the layout keys in browser localStorage
+    control: setting-reset-panel-layout
+    notes: >-
+      A button, the same action as Layout ▸ Reset panel layout
+      (utils/resetPanelLayout.ts). Puts every panel back as on a new
+      install: the graph shown, the code editor and the bottom panel hidden,
+      the bottom panel docked at the bottom (#578), the default split sizes
+      for both docks, and the Components panel as components-start says. It
+      forgets psyneuview_layout_{code,graph,bottom}_visible,
+      psyneuview_layout_{outer,inner,right}_sizes,
+      psyneuview.layout.bottomDock and psyneuview_palette_open. A notice says
+      what was reset and carries an Undo that puts the layout from just
+      before back, dock included (panel layout isn't in the model's Undo
+      history).
 
   - id: catalogs
     label: Folders ▸ Your catalogs (add, rename, remove)

@@ -129,6 +129,7 @@ needs a ×.
 | The drop target while a file is dragged over the window | `App.tsx` | goes away with the drag |
 | The walkthrough's spotlight and pointer | `graph/TourOverlay.tsx` | pointer-events none; the walkthrough bar (a real row, not an overlay) has Stop |
 | The canvas gesture hints and the stale-graph banner | `graph/GraphCanvas.tsx` | status; Escape there cancels the gesture, which runs before the stack |
+| The drop strips while the bottom panel is dragged to dock it (#533) | `layout/PanelDockDrag.tsx` | shown only during the drag, pointer-events none; Escape cancels the drag |
 | The GSC legend | `graph/GSCLegend.tsx` | canvas furniture with its own hide button and a remembered position |
 | The dangling-projection notice | `graph/ValidationPanel.tsx` | folds, never closes: the problems are still there |
 | The busy wheel, over the graph or the workspace | `common/BusyIndicator.tsx` | status (#38, #220); one at a time, pointer-events none, and it goes when the work is done |

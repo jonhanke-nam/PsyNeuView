@@ -15,6 +15,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
+import { noteLayoutAction } from "@/utils/viewUndo";
 
 export interface SplitPaneProps {
   /** "row": side by side, a vertical line between. "column": stacked, a horizontal line. */
@@ -144,8 +145,11 @@ export function SplitPane({
     valueMax: Math.max(pct(collapsibleMin), 100 - pct(otherMin)),
     onDragStart: () => {
       dragStart.current = measure();
+      // The canvas re-fits as the split moves; Undo can take that back (#533).
+      noteLayoutAction();
     },
     onDragMove: (delta: number) => {
+      noteLayoutAction();
       const s = dragStart.current;
       if (!s) return;
       const f = clampFirst(s.first + delta, s.total);
@@ -159,6 +163,7 @@ export function SplitPane({
       commit(m.first, m.total);
     },
     onStep: (delta: number) => {
+      noteLayoutAction();
       const m = measure();
       commit(clampFirst(m.first + delta, m.total), m.total);
     },

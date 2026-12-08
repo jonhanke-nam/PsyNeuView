@@ -175,7 +175,10 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
     collapsed);
   - the bottom panel's off its top edge, centred left to right; when the panel
     is collapsed, a 16px gutter at the window's foot holds it, so the canvas
-    ends above it;
+    ends above it. Docked on the right (Settings ▸ Appearance ▸ Panels, or
+    the dock button on its tab bar, or dragging the tab bar's empty part to
+    the right edge, #533), it hangs off the panel's left edge, centred top
+    to bottom, and the collapsed gutter is at the right;
   - the Components panel's off its right edge, centred top to bottom, as the
     strip and open in full.
 - **Keyboard and ARIA, the WAI-ARIA "window splitter" pattern:** the line is

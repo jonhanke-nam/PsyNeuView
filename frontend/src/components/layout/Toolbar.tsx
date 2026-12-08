@@ -13,6 +13,7 @@ import { useLayoutUpdateStore } from "@/stores/layoutUpdateStore";
 import { useModelIdentityStore } from "@/stores/modelIdentityStore";
 import { errorDetail } from "@/utils/errorDetail";
 import { Button } from "@/components/common/Button";
+import { resetPanelLayout } from "@/utils/resetPanelLayout";
 import { MENU_ROW_HOVER, menuRowColours, toggleColours } from "@/components/common/toolbarStyles";
 import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -4057,6 +4058,20 @@ function LayoutMenu() {
               </span>
             </button>
           ))}
+          {/* Every panel back as on a new install; the notice says what and can undo it. */}
+          <button
+            data-testid="layout-menu-reset-panels"
+            onClick={() => {
+              resetPanelLayout();
+              setOpen(false);
+            }}
+            title="Put every panel back as on a new install: the graph alone at the default sizes, and the Components panel as its starting setting says"
+            style={menuRowStyle(false)}
+            onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
+            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+          >
+            Reset panel layout
+          </button>
           <span style={{ display: "block", height: 1, background: "var(--pnv-border-faint)", margin: "4px 4px" }} />
           {/* #289: recentring the graph, with the keys that do it. The same fit
               as the canvas's Fit button; nothing to fit while the graph is hidden. */}
