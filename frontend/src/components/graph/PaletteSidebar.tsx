@@ -114,8 +114,9 @@ export function PaletteSidebar() {
     // A projection connects two nodes, so it has no place to be put: it
     // keeps its own route (drop it on the receiver, then click the sender).
     if (isProjectionType(item.type)) {
-      addNodeToModel(filePath, item.type, item.defaults, setSource, loadModelFromServer, addNotification);
-      usePaletteStore.getState().addRecentlyUsed(item.type);
+      // #625: Recently Used records it only once it was added.
+      void addNodeToModel(filePath, item.type, item.defaults, setSource, loadModelFromServer, addNotification)
+        .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(item.type); });
       return;
     }
     // #252: pick it up; the next click on the graph says where it goes.
