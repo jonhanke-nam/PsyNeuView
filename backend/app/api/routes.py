@@ -37,6 +37,25 @@ from app.services.file_writer import (
 )
 
 
+ERROR_ID_HEADER = "X-PsyNeuView-Error-Id"
+
+
+def _error_headers(result: dict) -> dict | None:
+    """A worker error's reply names its full traceback by id, in a header, so
+    every caller that reads ``detail`` as text is unchanged (#633)."""
+    error_id = result.get("errorId") if isinstance(result, dict) else None
+    return {ERROR_ID_HEADER: error_id} if error_id else None
+
+
+def _failed_model(e: Exception) -> dict:
+    """The model payload for a build that raised: the message, and the id of its
+    full traceback when the worker kept one (#633)."""
+    out = {"compositions": [], "lineMap": {}, "error": str(e)}
+    if getattr(e, "error_id", None):
+        out["errorId"] = e.error_id
+    return out
+
+
 def _attach_dangling(model: dict, source: str) -> dict:
     """Run static-analysis dangling-projection detection over ``source`` and
     attach the result to the model dict as ``danglingProjections``.
@@ -216,6 +235,35 @@ async def set_edit_mode(request: SetEditModeRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return _edit_mode_response(request.file_path)
+
+
+@router.get("/errors/recent")
+def recent_model_errors():
+    """The last model errors with their full tracebacks, newest first, for the
+    diagnostics report (#633). With the versions, so a report says what ran."""
+    from app.services import recent_errors
+    from app.services.settings_info import get_psyneulink_info, get_psyneuview_info
+
+    pnl = get_psyneulink_info()
+    return {
+        "versions": {
+            "psyneuview": get_psyneuview_info().get("version"),
+            "psyneulink": pnl.get("version"),
+            "psyneulinkCommit": pnl.get("commit"),
+        },
+        "errors": recent_errors.recent(),
+    }
+
+
+@router.get("/errors/{error_id}")
+def model_error(error_id: str):
+    """One model error's full traceback, by the id its reply carried (#633)."""
+    from app.services import recent_errors
+
+    found = recent_errors.get(error_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="That error is no longer kept (only the last 20 are)")
+    return found
 
 
 @router.get("/settings/info", response_model=SettingsInfoResponse)
@@ -1893,7 +1941,7 @@ def preview_source_endpoint(request: PreviewSourceRequest):
         # does so the editor can surface it without losing the buffer.
         return PreviewSourceResponse(
             model=_attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)}, request.source
+                _failed_model(e), request.source
             ),
             source=request.source,
             preview_path=str(preview),
@@ -1935,7 +1983,7 @@ def save_source_endpoint(request: SaveSourceRequest):
             try:
                 disk_model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
             except Exception as e:
-                disk_model = {"compositions": [], "lineMap": {}, "error": str(e)}
+                disk_model = _failed_model(e)
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -1970,7 +2018,7 @@ def save_source_endpoint(request: SaveSourceRequest):
         # can light up even when the file doesn't exec.
         return LoadModelResponse(
             model=_attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)},
+                _failed_model(e),
                 request.source,
             ),
             source=request.source,
@@ -2007,7 +2055,7 @@ async def input_nodes(request: InputNodesRequest):
 
     result = get_input_nodes(request.file_path, request.composition_name)
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return result
 
 
@@ -2064,8 +2112,8 @@ async def run_model_endpoint(request: RunModelRequest):
                 "message": result["error"],
                 "warnings": result["warnings"],
                 "warnings_suppressed": result.get("warnings_suppressed", 0),
-            })
-        raise HTTPException(status_code=400, detail=result["error"])
+            }, headers=_error_headers(result))
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     # #894: server-side run time, so the client can show "ran in X.Xs" from the
     # real execution duration (not just the network round-trip).
     result["timings"] = {"run_ms": round((time.time() - t0) * 1000)}
@@ -2113,7 +2161,7 @@ async def learn_model_endpoint(request: LearnModelRequest):
         # 422 distinguishes "this model can't learn" from bad request data,
         # so the frontend can surface a capability explanation (#475 pattern).
         status = 422 if result.get("notLearnable") else 400
-        raise HTTPException(status_code=status, detail=result["error"])
+        raise HTTPException(status_code=status, detail=result["error"], headers=_error_headers(result))
     return result
 
 
@@ -2265,7 +2313,7 @@ def show_graph(request: ShowGraphRequest):
         if key is not None:
             show_graph_cache.put(key, result)
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return result
 
 
@@ -2487,7 +2535,7 @@ def mdf_gaps(request: MdfGapsRequest):
         comp_name = comps[0].get("varName") or comps[0].get("name")
     result = run_in_sandbox("mdf_gaps", {"file_path": str(path), "composition_name": comp_name})
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return {"gaps": result.get("gaps", [])}
 
 
@@ -2759,7 +2807,7 @@ def save_project(request: SaveProjectRequest):
     except Exception as e:
         return {
             "model": _attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)},
+                _failed_model(e),
                 request.source,
             ),
             "source": request.source,
@@ -3029,7 +3077,7 @@ def structural_change(request: StructuralChangeRequest):
     except Exception as e:
         return LoadModelResponse(
             model=_attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)},
+                _failed_model(e),
                 updated_source,
             ),
             source=updated_source,
@@ -4108,7 +4156,7 @@ def save_as(request: SaveAsRequest):
             str(target), developer_mode=request.developer_mode, flat=request.flat, pytorch=request.pytorch,
         )
     except Exception as e:
-        model = {"compositions": [], "lineMap": {}, "error": str(e)}
+        model = _failed_model(e)
 
     return SaveAsResponse(
         model=model,
@@ -4292,7 +4340,7 @@ def connection_options_endpoint(request: ConnectionOptionsRequest):
         "file_path": str(path), "sender": request.sender, "receiver": request.receiver,
     })
     if "error" in result and "options" not in result and "refused" not in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return result
 
 

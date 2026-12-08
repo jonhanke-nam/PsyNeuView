@@ -21,7 +21,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from app.services import os_sandbox, run_limits
+from app.services import os_sandbox, recent_errors, run_limits
 from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from typing import Callable, Optional
@@ -1250,6 +1250,8 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
         logger.info("Falling back to cold-start subprocess...")
         result = _run_cold(task, params, timeout)
 
+    # The full traceback is kept, and the page can ask for it by id (#633).
+    recent_errors.note_result(result, task, params)
     _raise_if_unreviewed_import(result)
     if isinstance(result, dict) and result.get("run_limit"):
         raise run_limits.RunStopped(result["run_limit"], result["error"])
