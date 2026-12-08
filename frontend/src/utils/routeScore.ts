@@ -42,11 +42,16 @@ export interface RouteScore {
 /** The goals, highest first. */
 export const ROUTE_GOALS = ["hidden", "departure", "overlap", "length", "controlPoints"] as const;
 
-/** How much two candidates may differ on a goal and still tie on it (sampling noise). */
+/**
+ * How much two candidates may differ on a goal and still tie on it: any
+ * difference in what is hidden, the departure or the overlap counts; length
+ * within half a unit is a tie, so a hair's difference doesn't overrule the
+ * caller's own preference.
+ */
 export const GOAL_TOLERANCE: Record<(typeof ROUTE_GOALS)[number], number> = {
-  hidden: 0.5,
-  departure: 0.5,
-  overlap: 0.5,
+  hidden: 1e-6,
+  departure: 1e-6,
+  overlap: 1e-6,
   length: 0.5,
   controlPoints: 0,
 };
