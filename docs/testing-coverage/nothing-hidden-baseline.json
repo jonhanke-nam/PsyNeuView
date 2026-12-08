@@ -2,7 +2,7 @@
  "about": "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, lines on lines (pairs, or length by more than a few units), wiggles, hooks, total line length or total control points (#597) rise above these values. Lines through nodes, lines within the gap of a node they don't connect (#525), nodes on nodes, line ends sharing a point on a node (#587; in Like show_graph, no more than show_graph's own) and line names on nodes (#508, measured with Line names on) must be 0 whatever this says; pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
  "regenerate": "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright test e2e/nothing-hidden.spec.ts",
  "measured": "2026-12-08",
- "commit": "e95265b941",
+ "commit": "16bc5f5534",
  "views": {
   "Botvinick_conflict_monitoring_model.py | the model | Custom": {
    "edges": 15,
@@ -15,11 +15,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3514,
+   "controlPoints": 11,
    "names": 15,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3529,
-   "controlPoints": 11
+   "nameNodePairs": 0
   },
   "Botvinick_conflict_monitoring_model.py | the model | Layered, Bottom-Up": {
    "edges": 15,
@@ -32,11 +32,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3263,
+   "controlPoints": 9,
    "names": 15,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3269,
-   "controlPoints": 9
+   "nameNodePairs": 0
   },
   "Botvinick_conflict_monitoring_model.py | the model | Like show_graph": {
    "edges": 15,
@@ -49,14 +49,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 2552,
+   "controlPoints": 70,
    "names": 15,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 3,
    "showGraphOverlapLen": 266,
-   "showGraphSharedEndPairs": 2,
-   "lineLength": 2552,
-   "controlPoints": 70
+   "showGraphSharedEndPairs": 2
   },
   "Cohen_Huston1994_horse_race.py | the model | Custom": {
    "edges": 15,
@@ -69,11 +69,11 @@
    "edgeOverlapLen": 58,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3480,
+   "controlPoints": 10,
    "names": 15,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3509,
-   "controlPoints": 10
+   "nameNodePairs": 0
   },
   "Cohen_Huston1994_horse_race.py | the model | Layered, Bottom-Up": {
    "edges": 15,
@@ -86,11 +86,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3336,
+   "controlPoints": 9,
    "names": 15,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3343,
-   "controlPoints": 9
+   "nameNodePairs": 0
   },
   "Cohen_Huston1994_horse_race.py | the model | Like show_graph": {
    "edges": 15,
@@ -103,14 +103,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 2506,
+   "controlPoints": 68,
    "names": 15,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 3,
    "showGraphOverlapLen": 292,
-   "showGraphSharedEndPairs": 2,
-   "lineLength": 2506,
-   "controlPoints": 68
+   "showGraphSharedEndPairs": 2
   },
   "Giallanza2024_ego_study2.py | EGO | Custom": {
    "edges": 10,
@@ -123,11 +123,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 2853,
+   "controlPoints": 2,
    "names": 10,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 2857,
-   "controlPoints": 2
+   "nameNodePairs": 0
   },
   "Giallanza2024_ego_study2.py | EGO | Layered, Bottom-Up": {
    "edges": 10,
@@ -140,11 +140,11 @@
    "edgeOverlapLen": 238,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 2657,
+   "controlPoints": 11,
    "names": 10,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 2658,
-   "controlPoints": 11
+   "nameNodePairs": 0
   },
   "Giallanza2024_ego_study2.py | EGO | Like show_graph": {
    "edges": 10,
@@ -157,14 +157,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 1673,
+   "controlPoints": 29,
    "names": 10,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 1,
    "showGraphOverlapLen": 36,
-   "showGraphSharedEndPairs": 1,
-   "lineLength": 1673,
-   "controlPoints": 29
+   "showGraphSharedEndPairs": 1
   },
   "Giallanza2024_ego_study2.py | Nested (all compositions) | Layered, Bottom-Up": {
    "edges": 31,
@@ -177,11 +177,11 @@
    "edgeOverlapLen": 180,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 20479,
+   "controlPoints": 13,
    "names": 31,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 20525,
-   "controlPoints": 13
+   "nameNodePairs": 0
   },
   "Giallanza2024_ego_study2.py | Nested (all compositions) | Like show_graph": {
    "edges": 31,
@@ -194,14 +194,14 @@
    "edgeOverlapLen": 552,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 14167,
+   "controlPoints": 122,
    "names": 31,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 32,
    "showGraphOverlapLen": 4000,
-   "showGraphSharedEndPairs": 11,
-   "lineLength": 14167,
-   "controlPoints": 122
+   "showGraphSharedEndPairs": 11
   },
   "Giallanza2024_ego_study2.py | PyTorch view | Layered, Bottom-Up": {
    "edges": 31,
@@ -214,11 +214,11 @@
    "edgeOverlapLen": 64,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 18899,
+   "controlPoints": 17,
    "names": 31,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 18947,
-   "controlPoints": 17
+   "nameNodePairs": 0
   },
   "Giallanza2024_ego_study2.py | PyTorch view | Like show_graph": {
    "edges": 31,
@@ -231,14 +231,14 @@
    "edgeOverlapLen": 482,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 13376,
+   "controlPoints": 130,
    "names": 31,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 32,
    "showGraphOverlapLen": 3946,
-   "showGraphSharedEndPairs": 11,
-   "lineLength": 13376,
-   "controlPoints": 130
+   "showGraphSharedEndPairs": 11
   },
   "Kalanthroff_PCTC_2018.py | the model | Custom": {
    "edges": 16,
@@ -251,11 +251,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3688,
+   "controlPoints": 6,
    "names": 16,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3692,
-   "controlPoints": 6
+   "nameNodePairs": 0
   },
   "Kalanthroff_PCTC_2018.py | the model | Layered, Bottom-Up": {
    "edges": 16,
@@ -268,11 +268,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3461,
+   "controlPoints": 10,
    "names": 16,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3466,
-   "controlPoints": 10
+   "nameNodePairs": 0
   },
   "Kalanthroff_PCTC_2018.py | the model | Like show_graph": {
    "edges": 16,
@@ -285,14 +285,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3523,
+   "controlPoints": 40,
    "names": 16,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 1,
    "showGraphOverlapLen": 32,
-   "showGraphSharedEndPairs": 0,
-   "lineLength": 3523,
-   "controlPoints": 40
+   "showGraphSharedEndPairs": 0
   },
   "MontagueDayanSejnowski96.py (learning shown) | the model | Custom": {
    "edges": 8,
@@ -305,11 +305,11 @@
    "edgeOverlapLen": 46,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 2482,
+   "controlPoints": 7,
    "names": 8,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 2483,
-   "controlPoints": 7
+   "nameNodePairs": 0
   },
   "MontagueDayanSejnowski96.py (learning shown) | the model | Layered, Bottom-Up": {
    "edges": 8,
@@ -322,11 +322,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 3536,
+   "controlPoints": 3,
    "names": 8,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 3540,
-   "controlPoints": 3
+   "nameNodePairs": 0
   },
   "MontagueDayanSejnowski96.py (learning shown) | the model | Like show_graph": {
    "edges": 8,
@@ -339,14 +339,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 4215,
+   "controlPoints": 30,
    "names": 8,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 1,
    "showGraphOverlapLen": 232,
-   "showGraphSharedEndPairs": 1,
-   "lineLength": 4215,
-   "controlPoints": 30
+   "showGraphSharedEndPairs": 1
   },
   "MontagueDayanSejnowski96.py | the model | Custom": {
    "edges": 1,
@@ -359,11 +359,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 134,
+   "controlPoints": 0,
    "names": 1,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 134,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "MontagueDayanSejnowski96.py | the model | Layered, Bottom-Up": {
    "edges": 1,
@@ -376,11 +376,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 87,
+   "controlPoints": 0,
    "names": 1,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 87,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "MontagueDayanSejnowski96.py | the model | Like show_graph": {
    "edges": 1,
@@ -393,14 +393,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 37,
+   "controlPoints": 1,
    "names": 1,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 0,
    "showGraphOverlapLen": 0,
-   "showGraphSharedEndPairs": 0,
-   "lineLength": 37,
-   "controlPoints": 1
+   "showGraphSharedEndPairs": 0
   },
   "nested_compositions.py | Nested (all compositions) | Layered, Bottom-Up": {
    "edges": 3,
@@ -413,11 +413,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 379,
+   "controlPoints": 0,
    "names": 3,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 379,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "nested_compositions.py | Nested (all compositions) | Like show_graph": {
    "edges": 3,
@@ -430,14 +430,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 155,
+   "controlPoints": 3,
    "names": 3,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 0,
    "showGraphOverlapLen": 0,
-   "showGraphSharedEndPairs": 0,
-   "lineLength": 155,
-   "controlPoints": 3
+   "showGraphSharedEndPairs": 0
   },
   "nested_compositions.py | outer_comp | Layered, Bottom-Up": {
    "edges": 2,
@@ -450,11 +450,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 138,
+   "controlPoints": 0,
    "names": 2,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 138,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "nested_compositions.py | outer_comp | Like show_graph": {
    "edges": 2,
@@ -467,14 +467,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 99,
+   "controlPoints": 3,
    "names": 2,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 0,
    "showGraphOverlapLen": 0,
-   "showGraphSharedEndPairs": 0,
-   "lineLength": 99,
-   "controlPoints": 3
+   "showGraphSharedEndPairs": 0
   },
   "nested_compositions.py | ↳ inner_comp | Layered, Bottom-Up": {
    "edges": 1,
@@ -487,11 +487,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 87,
+   "controlPoints": 0,
    "names": 1,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 87,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "nested_compositions.py | ↳ inner_comp | Like show_graph": {
    "edges": 1,
@@ -504,14 +504,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 52,
+   "controlPoints": 1,
    "names": 1,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 0,
    "showGraphOverlapLen": 0,
-   "showGraphSharedEndPairs": 0,
-   "lineLength": 52,
-   "controlPoints": 1
+   "showGraphSharedEndPairs": 0
   },
   "stroop_reference_basic.py | the model | Custom": {
    "edges": 7,
@@ -524,11 +524,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 1471,
+   "controlPoints": 0,
    "names": 7,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 1471,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "stroop_reference_basic.py | the model | Layered, Bottom-Up": {
    "edges": 7,
@@ -541,11 +541,11 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 1339,
+   "controlPoints": 0,
    "names": 7,
    "nameNamePairs": 0,
-   "nameNodePairs": 0,
-   "lineLength": 1339,
-   "controlPoints": 0
+   "nameNodePairs": 0
   },
   "stroop_reference_basic.py | the model | Like show_graph": {
    "edges": 7,
@@ -558,14 +558,14 @@
    "edgeOverlapLen": 0,
    "wiggles": 0,
    "hooks": 0,
+   "lineLength": 627,
+   "controlPoints": 21,
    "names": 7,
    "nameNamePairs": 0,
    "nameNodePairs": 0,
    "showGraphOverlapPairs": 0,
    "showGraphOverlapLen": 0,
-   "showGraphSharedEndPairs": 0,
-   "lineLength": 627,
-   "controlPoints": 21
+   "showGraphSharedEndPairs": 0
   }
  }
 }
