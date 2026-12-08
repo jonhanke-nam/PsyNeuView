@@ -21,6 +21,23 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The dialog sweep seeded an open Components panel and expected the icon strip (2026-12-08)
+
+**Caught by:** the rc4 batch's local `@ci` e2e run →
+`dialog-sweep.spec.ts`, "the palette's compact flyout", on two workers and
+again alone. #583's own e2e never reached it, because its typecheck failed
+first (the entry below). A test that #583 changed the ground under, not a
+product bug.
+
+The case seeded `psyneuview_palette_open` as `"true"` beside the strip
+start setting. Before #583 only a fold was remembered, so `"true"` was
+ignored and the panel started as the icon strip, whose items open the compact
+flyout. #583 remembers an open panel too, so the panel opened in full, had no
+icon items, and the click timed out.
+
+**Fix:** the case seeds `"false"`, the fold it means. `show-ports.spec.ts`
+seeds `"true"` as well, and wants the panel open, so it is right as it is.
+
 ## Reset panel layout's unit test used `Array.at`, which tsc's target lacks (2026-12-08)
 
 **Caught by:** `typecheck (tsc)` on #583 (#582), and every e2e shard and the
