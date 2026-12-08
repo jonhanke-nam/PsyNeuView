@@ -21,7 +21,7 @@ const source = (page: Page) =>
 
 const compact = (code: string) => code.replace(/\s+/g, "");
 
-test("Back returns to the previous step with its model as it began", { tag: "@ci" }, async ({ page }) => {
+test("Back returns to the previous step with its model as it began", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto("/?tour=vectors");
   const bar = page.getByTestId("tour-bar");

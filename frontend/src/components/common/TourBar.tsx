@@ -306,6 +306,8 @@ export function TourBar() {
   // until the learner has looked. Held per step, so undoing the thing (a
   // click elsewhere that clears the selection) doesn't take the Next away.
   // A step that only explains has had its Next already, and moves straight on.
+  // Not while another model is open: its steps wait for the learner to go back,
+  // and the held step offers Next again once they do.
   const moveOn = useTourHighlightStore((h) => h.moveOn);
   // A step gone back to (#568) is done afresh, and waits for Next even with
   // "Move on by itself" on: its condition may hold already.
@@ -313,10 +315,14 @@ export function TourBar() {
   const wentBack = useTourStore((s) => s.wentBack);
   const doneKey = step ? `${tourKey}/${stepIndex}/${step.id}/${backCount}` : null;
   const [heldDone, setHeldDone] = useState<string | null>(null);
+  // Held only once it has lasted a moment: a start clears any leftover
+  // selection one render late, and that render's "done" isn't the learner's.
   useEffect(() => {
-    if (complete && doneKey) setHeldDone(doneKey);
+    if (!complete || !doneKey) return;
+    const t = setTimeout(() => setHeldDone(doneKey), 250);
+    return () => clearTimeout(t);
   }, [complete, doneKey]);
-  const waiting = !!step && !finished && !step.done.next && (!moveOn || wentBack) && (complete || heldDone === doneKey);
+  const waiting = !!step && !finished && !step.done.next && (!moveOn || wentBack) && !offModel && (complete || heldDone === doneKey);
 
   // Advance once the learner has done the thing, after a beat so the tick is
   // visible rather than the step vanishing the instant they act. Only for a

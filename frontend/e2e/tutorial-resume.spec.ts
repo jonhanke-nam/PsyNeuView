@@ -107,6 +107,7 @@ test.describe("Resuming a tutorial", { tag: "@ci" }, () => {
     // the learner rather than finishing itself (it did in CI, run 44276662551).
     await page.waitForTimeout(2_000);
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of 2");
+    await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-done", "false");
     expect(await page.evaluate((k) => localStorage.getItem(k), PROGRESS_KEY)).toBeNull();
   });
 
