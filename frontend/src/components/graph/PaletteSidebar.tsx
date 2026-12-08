@@ -986,7 +986,9 @@ function CompactFlyout({
         boxShadow: "var(--pnv-shadow-flyout)",
         display: "flex",
         flexDirection: "column",
-        zIndex: 20,
+        // #623: above the strip's edge tab (35, .pnv-handle in index.css),
+        // which hangs off the strip's right edge into the menu's left edge.
+        zIndex: 36,
       }}
     >
       {/* Breadcrumb header */}
