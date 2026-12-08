@@ -291,6 +291,19 @@ couldn't be read, when it couldn't. The copy lives under
 this launch's file and the previous launch's, each capped at 2 MB, written
 in batches by `frontend/src/utils/activitySaver.ts`.
 
+**`recentErrors`** (#633): the last 20 model errors (opening, editing,
+previewing, running, learning), newest first, from `GET /api/errors/recent`,
+with the PsyNeuView and PsyNeuLink versions. Each has its full traceback:
+`frames` (each marked `owner`: `psyneuview`, `psyneulink`, `model`,
+`python`, `library` or `other`), `raisedIn` (whose code raised it), `where`
+(the model file's name and line), `chain` (the exceptions that led to it)
+and `text` (Python's layout, each frame tagged `[PsyNeuLink]` and so on).
+Of the model's own code only the line the error happened at is kept; paths
+are cut to `psyneulink/…`, `app/…` or the file's name
+(`backend/app/services/error_details.py`). `{error}` when the server couldn't
+be asked. The page shows the same traceback under "Show details" beside the
+error, with Copy.
+
 **Scope.** Only PsyNeuView and PsyNeuLink: their state, settings, installs
 and the system they run on. Names and paths are recorded, never a model's
 source or any file's contents; the home folder is always `~`; nothing
