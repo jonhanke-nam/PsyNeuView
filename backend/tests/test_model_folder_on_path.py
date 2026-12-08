@@ -19,10 +19,11 @@ import textwrap
 
 import pytest
 
-from app.services import model_folder
+from app.services import experimental, model_folder, os_sandbox, sandbox
 from app.services.executor import learn_model, run_model
 from app.services.introspector import load_and_introspect
 from app.services.sandbox import _run_cold
+from tests.test_assistant_runner_guard import st  # noqa: F401  (a fixture)
 
 HELPER = "pnv_sibling_helper_494"
 
@@ -201,9 +202,9 @@ def test_a_same_size_same_second_helper_edit_is_picked_up(tmp_path):
     path = _model(tmp_path / "m", 2.0)
     helper = tmp_path / "m" / f"{HELPER}.py"
     assert _output(run_model(path, "comp", {"a": [[1.0]]})) == pytest.approx(2.0)
-    st = helper.stat()
+    before = helper.stat()
     helper.write_text("SLOPE = 5.0\nHIDDEN = 3\n")
-    os.utime(helper, ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.utime(helper, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert _output(run_model(path, "comp", {"a": [[1.0]]})) == pytest.approx(5.0)
 
 
@@ -337,3 +338,35 @@ def test_the_venv_itself_is_never_taken_off_the_path(tmp_path):
     finally:
         model_folder.leave_current()
     assert site_packages in sys.path
+
+
+# ── The safe path: a fresh worker per task, under the OS sandbox ──────────
+#
+# With the experimental assistant on, a run can take the safe path: a fresh
+# single-use worker (the fork server's child, or a pool worker) under the
+# operating-system sandbox. #495 came before that path was on devel, so these
+# check a sibling helper imports there too, in both isolation modes (#494).
+
+PID_MODEL = MODEL + "import os\nopen(os.path.join(os.path.dirname(__file__), 'pid.txt'), 'a').write(f'{os.getpid()}\\n')\n"
+
+
+@pytest.mark.skipif(not experimental.started_on(), reason="the safe path exists only with the assistant on")
+@pytest.mark.skipif(not os_sandbox.available(), reason="the safe path needs an OS sandbox")
+@pytest.mark.parametrize("mode", ["fork", "pool"])
+def test_a_sibling_helper_imports_on_the_safe_path(st, mode):  # noqa: F811  (st is a fixture)
+    from tests.test_assistant_runner_guard import every_run_on_the_safe_path, load
+
+    every_run_on_the_safe_path()
+    st["monkeypatch"].setenv("PSYNEUVIEW_WORKER_ISOLATION", mode)
+    st["monkeypatch"].setattr(os_sandbox, "_FORCED", "")
+    folder = st["tmp"] / "Own"
+    path = _model(folder, 2.0, source=PID_MODEL)
+
+    r = load(path)
+    assert r.status_code == 200, r.text
+    assert r.json()["model"].get("compositions"), r.json()["model"]
+    assert _output(run_model(path, "comp", {"a": [[1.0]]})) == pytest.approx(2.0)
+
+    pids = {int(p) for p in (folder / "pid.txt").read_text().split()}
+    assert len(pids) == 2, "the open and the run each get a fresh worker"
+    assert sandbox._get_warm_worker()._proc.pid not in pids, "ran in the warm worker, not on the safe path"
