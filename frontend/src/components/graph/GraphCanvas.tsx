@@ -30,6 +30,8 @@ import {
   addEdge,
 } from "@xyflow/react";
 import { useFitGraph } from "@/hooks/useFitGraph";
+import { useRefitOnSpaceChange } from "@/hooks/useRefitOnSpaceChange";
+import { clearViewUndo } from "@/utils/viewUndo";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
@@ -39,7 +41,6 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { usePaletteStore } from "@/stores/paletteStore";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { MechanismNode } from "./MechanismNode";
 import { CompositionNode } from "./CompositionNode";
 import { CIMNode } from "./CIMNode";
@@ -49,8 +50,8 @@ import { LEARNED_PROJECTION_NODE, isLearnedProjectionNode, placeLearnedProjectio
 import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
-import { FailedOpenBanner, useFailedOpenShowing } from "./FailedOpenBanner";
-import { LayoutUpdateNotice, useLayoutUpdateShowing } from "./LayoutUpdateNotice";
+import { FailedOpenBanner } from "./FailedOpenBanner";
+import { LayoutUpdateNotice } from "./LayoutUpdateNotice";
 import { HiddenPartsNotice } from "./HiddenPartsNotice";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { ValidationPanel } from "./ValidationPanel";
@@ -381,12 +382,19 @@ export function GraphCanvas() {
   const [edges, setEdges, onEdgesChange] = useEdgesState(storeEdges);
   const { screenToFlowPosition, getInternalNode, zoomTo } = useReactFlow();
   const fitGraph = useFitGraph();
+  // Fit asked for by the user (the button, ⌘9, the canvas menu): it is the
+  // last thing to happen to the view, so ⌘Z no longer takes back an earlier
+  // automatic re-fit (#533, utils/viewUndo.ts).
+  const fitByUser = useCallback(() => {
+    clearViewUndo();
+    fitGraph();
+  }, [fitGraph]);
   // #289: the keys fire the same fit as the button, the canvas menu and the
   // off-screen badge; ⌘0 is actual size, about the canvas's centre, as in
   // Preview.
   const fitKeys = useShortcutKeys("view.fitGraph", "view.fitGraphShift");
   const fitButtonStyle = useFitButtonStyleStore((s) => s.style);
-  useEffect(() => registerCommand("graph.fit", fitGraph), [fitGraph]);
+  useEffect(() => registerCommand("graph.fit", fitByUser), [fitByUser]);
   useEffect(
     () =>
       registerCommand("graph.actualSize", () => {
@@ -398,32 +406,13 @@ export function GraphCanvas() {
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
 
-  // Re-fit the graph when panes are shown/hidden (#226), or the failed-open strip (#401). The canvas resizes
-  // as the layout reflows, so without this the graph stays cramped or
-  // off-center in its new footprint. Skip the first render — the initial fit
-  // is handled by the load effect / ReactFlow's fitView prop.
-  const codeVisible = useLayoutStore((s) => s.codeVisible);
-  const graphVisible = useLayoutStore((s) => s.graphVisible);
-  const bottomVisible = useLayoutStore((s) => s.bottomVisible);
-  // #401: the failed-open strip takes its height from the canvas, so the
-  // graph is fitted again when it comes and goes, and no node is cut off.
-  const failedOpenShowing = useFailedOpenShowing();
-  // #524: so does the updated-layout strip.
-  const layoutUpdateShowing = useLayoutUpdateShowing();
-  // #533: a trace starting or ending changes the canvas's room (the trace bar
-  // docks to the panel, which grows by its height, or to the graph's foot).
-  const traceShowing = useModelStore((s) => s.executionTrace.length > 0);
-  const didMountRef = useRef(false);
-  useEffect(() => {
-    if (!didMountRef.current) {
-      didMountRef.current = true;
-      return;
-    }
-    if (!graphVisible) return;
-    // Wait for the panel layout reflow to settle before measuring.
-    const t = setTimeout(fitGraph, 120);
-    return () => clearTimeout(t);
-  }, [codeVisible, graphVisible, bottomVisible, failedOpenShowing, layoutUpdateShowing, traceShowing, fitGraph]);
+  // Re-fit the graph when the canvas's space changes (#533; it was #226 for
+  // panes shown or hidden, #401 and #524 for the strips above the canvas):
+  // a panel opened, closed or resized, the window resized, a strip coming or
+  // going, a trace starting (its bar docks in the panel, which grows by its
+  // height, or at the graph's foot). Unless the user has panned or zoomed: then their view is kept, and
+  // nudged into view only if what they could see is now covered.
+  useRefitOnSpaceChange(fitGraph);
 
   // Per-node shift table for the current view state (refs #288). The
   // table is rebuilt whenever the node set or a label-affecting toggle
@@ -1522,7 +1511,7 @@ export function GraphCanvas() {
                     above and below it either way. */}
                 <ControlButton
                   className="react-flow__controls-fitview pnv-controls-fit"
-                  onClick={fitGraph}
+                  onClick={fitByUser}
                   title={`Fit the graph to the window${fitKeys ? ` (${fitKeys})` : ""}`}
                   aria-label="Fit the graph to the window"
                 >
@@ -1565,7 +1554,7 @@ export function GraphCanvas() {
               x={graphMenu.x}
               y={graphMenu.y}
               onSelectAll={() => { selectOnly("all"); setGraphMenu(null); }}
-              onFit={() => { fitGraph(); setGraphMenu(null); }}
+              onFit={() => { fitByUser(); setGraphMenu(null); }}
               onShowComponents={() => { usePaletteStore.getState().setOpen(true); setGraphMenu(null); }}
               onClose={() => setGraphMenu(null)}
             />

@@ -17,6 +17,8 @@ import { record } from "@/utils/activityLog";
 import { recordAction } from "@/utils/history";
 import { applyView, captureView, rebuildGraph, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
+import { redoRefit, undoRefit } from "@/utils/viewUndo";
+import { noteViewFitted, noteViewRestoredByUndo } from "@/utils/viewFit";
 import {
   continuingBurst,
   historyNoticeText,
@@ -69,9 +71,48 @@ export function historyMoveCount(): number {
   return historyMoves;
 }
 
-/** Apply one step of history. `redo` picks the direction. */
+/**
+ * Apply one step of history. `redo` picks the direction.
+ *
+ * An automatic re-fit of the canvas (#533) is undone first when it is the
+ * last thing that happened: on the model step that is current, with the
+ * view still as the re-fit left it (utils/viewUndo.ts). Otherwise the step
+ * is History's, as before; a re-fit never stands between two model edits.
+ */
 export function applyHistoryStep(redo: boolean): Promise<void> {
+  if (!redo) {
+    // Code typed but not yet a step is newer than any re-fit: it goes first.
+    recordPendingCodeEdit();
+    if (undoRefit()) {
+      noteViewRestoredByUndo();
+      showRefitNotice("undo");
+      return Promise.resolve();
+    }
+  } else if (redoRefit()) {
+    noteViewFitted();
+    showRefitNotice("redo");
+    return Promise.resolve();
+  }
   return moveInHistory(redo, 1, "step");
+}
+
+/** The notice for an undone or redone re-fit, with the way back (#533). */
+function showRefitNotice(direction: "undo" | "redo") {
+  record("edit", direction === "undo" ? "Undo: re-fit" : "Redo: re-fit");
+  useNotificationStore.getState().addNotification(
+    "info",
+    direction === "undo" ? "Undid the re-fit: the graph is back where it was" : "Redid the re-fit",
+    {
+      key: HISTORY_NOTICE_KEY,
+      durationMs: NOTICE_MS,
+      action: {
+        label: direction === "undo" ? "Redo" : "Undo",
+        title: direction === "undo" ? "Redo re-fit" : "Undo re-fit",
+        testId: "history-notice-reverse",
+        onClick: () => void applyHistoryStep(direction === "undo"),
+      },
+    },
+  );
 }
 
 /**

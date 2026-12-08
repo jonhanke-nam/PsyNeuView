@@ -21,6 +21,7 @@ import { useCallback } from "react";
 import { useReactFlow, useStoreApi, type Rect, type Viewport } from "@xyflow/react";
 import { useShowGraphCurves, type Point } from "@/stores/showGraphCurvesStore";
 import { fitAvoidingOverlays, fitInBox, type Box } from "@/utils/canvasFreeSpace";
+import { noteViewFitted } from "@/utils/viewFit";
 
 /** The margin Fit leaves on every side, in screen pixels. */
 export const FIT_MARGIN_PX = 24;
@@ -131,6 +132,8 @@ export function useFitGraph(): () => void {
     const nodes = getNodes();
     const { width, height, minZoom, maxZoom, domNode, transform } = store.getState();
     if (nodes.length === 0 || width === 0 || height === 0) return;
+    // A fitted view is the app's again: a change of space re-fits it (#533).
+    noteViewFitted();
     const curves = Object.values(useShowGraphCurves.getState().curves);
     const origin = domNode?.getBoundingClientRect() ?? { left: 0, top: 0 };
     const bounds = unionRect(
