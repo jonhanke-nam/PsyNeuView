@@ -46,10 +46,18 @@ export const COMPOSITION_HEADER_ROW = 26;
 /** How far a frame's buttons may grow above the header row: the 8 px between the row and the frame's outline. */
 export const COMPOSITION_HEADER_ROOM_ABOVE = 8;
 
+/**
+ * The widest Expand may be. A collapsed composition keeps 40 px beside its
+ * name for it (MechanismNode's EXPAND_BUTTON_ROOM) and Expand keeps 6 px from
+ * the edge, so at 34 px it still stops about 3.5 px short of the name
+ * (measured on EGO's EM at 100%; 36 px left 1.6 px).
+ */
+export const COMPOSITION_EXPAND_MAX_WIDTH = 34;
+
 export const COMPOSITION_BUTTON_SIZES: { id: CompositionButtonSize; label: string; dims: CompositionButtonDims }[] = [
   { id: "small", label: "Small", dims: { width: 28, height: 26, glyph: 15 } },
   { id: "medium", label: "Medium", dims: { width: 32, height: 30, glyph: 19 } },
-  { id: "large", label: "Large", dims: { width: 36, height: 34, glyph: 23 } },
+  { id: "large", label: "Large", dims: { width: 34, height: 34, glyph: 23 } },
 ];
 
 export function isCompositionButtonSize(v: unknown): v is CompositionButtonSize {

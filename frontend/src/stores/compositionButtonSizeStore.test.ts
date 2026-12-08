@@ -50,11 +50,13 @@ describe("the composition button size setting (#594)", () => {
     }
   });
 
-  it("no size reaches past the frame's outline or makes the header row taller", async () => {
+  it("no size reaches past the frame's outline, makes the header row taller, or reaches a collapsed composition's name", async () => {
     const m = await load();
     for (const { dims } of m.COMPOSITION_BUTTON_SIZES) {
       expect(dims.height).toBeGreaterThanOrEqual(m.COMPOSITION_HEADER_ROW);
       expect(dims.height).toBeLessThanOrEqual(m.COMPOSITION_HEADER_ROW + m.COMPOSITION_HEADER_ROOM_ABOVE);
+      // Expand stays clear of a collapsed composition's name.
+      expect(dims.width).toBeLessThanOrEqual(m.COMPOSITION_EXPAND_MAX_WIDTH);
     }
   });
 

@@ -630,7 +630,7 @@ settings:
       the graph, Enter, Inset and Collapse on an open frame and Expand on a
       collapsed one, at 100% zoom (they scale with the zoom like everything
       on the canvas). Small is their old 28 × 26 px with a 15 px symbol;
-      Medium is 32 × 30 px with a 19 px symbol; Large 36 × 34 px with a 23 px
+      Medium is 32 × 30 px with a 19 px symbol; Large 34 × 34 px with a 23 px
       symbol. No size changes a frame's or a node's size or moves anything: a
       frame's buttons keep their bottom edge at the foot of the header row and
       grow upwards inside the frame, and Expand grows into the room a

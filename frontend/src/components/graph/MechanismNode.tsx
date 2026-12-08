@@ -40,8 +40,9 @@ const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node
  * edge (and the same on its left, so the name stays centred): the frame
  * buttons' 28 px (#194) and a gap either side. The button's size is a setting
  * now (#594) but the room is not, so no size changes the node or moves
- * anything: a larger button keeps its gap from the edge and reaches into the
- * gap between the room and the name (padX, at least 8 px).
+ * anything: a larger button keeps its gap from the edge and reaches to the
+ * left, no wider than COMPOSITION_EXPAND_MAX_WIDTH, so it stops short of the
+ * name.
  */
 const EXPAND_BUTTON_WIDTH = 28;
 const EXPAND_BUTTON_GAP = 6;
