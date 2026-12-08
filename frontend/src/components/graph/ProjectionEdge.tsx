@@ -45,6 +45,7 @@ import {
 } from "@/utils/curveHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
 import { pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import { useSelfLoopDirectionStore } from "@/stores/selfLoopDirectionStore";
 import { useEdgeCourses } from "@/stores/edgeCoursesStore";
 import { useLineNames } from "@/stores/lineNamesStore";
 import { pointOnLine } from "@/utils/lineNamePlacement";
@@ -184,6 +185,8 @@ export function ProjectionEdge({
   const edgeLaneGap = useGraphSettings((s) => s.edgeLaneGap);
   // #525: Settings ▸ Appearance ▸ Gap between lines and other nodes.
   const edgeNodeClearance = useLineNodeGapStore((s) => s.gap);
+  // #597: Settings ▸ Appearance ▸ Self-loop direction (downward by default).
+  const loopDirection = useSelfLoopDirectionStore((s) => s.direction);
   const nodeLookup = useStore((s) => s.nodeLookup);
   // All edges — needed to find the siblings that share this edge's hub so a
   // fan-out can spread its attachment points (lever 2). Reactive to node moves.
@@ -361,7 +364,7 @@ export function ProjectionEdge({
         const lines = Object.entries(courses)
           .filter(([eid]) => live.has(eid))
           .map(([, d]) => coursePoints(d));
-        if (!lines.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline);
+        if (!lines.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline, 1, loopDirection);
         const boxes: { x: number; y: number; w: number; h: number }[] = [];
         nodeLookup.forEach((n: any, nid: string) => {
           if (nid === source || n.type === "compositionNode") return;
@@ -370,7 +373,7 @@ export function ProjectionEdge({
           const g = edgeNodeClearance;
           if (pos) boxes.push({ x: pos.x - g, y: pos.y - g, w: (n.measured?.width ?? 150) + 2 * g, h: (n.measured?.height ?? 60) + 2 * g });
         });
-        return placeSelfLoop(loopOval, lines, onOutline, boxes);
+        return placeSelfLoop(loopOval, lines, onOutline, boxes, loopDirection);
       })()
     : null;
   if (loop) {

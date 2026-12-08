@@ -605,6 +605,24 @@ settings:
       Style tab's Edge ↔ node clearance slider (20 px), which now links
       here.
 
+  - id: self-loop-direction
+    label: Appearance ▸ Lines between nodes ▸ Self-loop direction
+    keywords: ["loop", "recurrent", "self", "arrow", "projection", "downward", "upward", "clockwise"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.selfLoopDirection)
+    control: setting-self-loop-direction
+    notes: >-
+      Which way a node's projection to itself travels round its loop (#597):
+      Downward (default) leaves the node at the loop's higher end and comes
+      back at the lower one, so the arrowhead points down; Upward reverses
+      it. Only the direction changes: where the loop sits follows
+      show_graph's own placement (usually the node's right) in every layout,
+      Like show_graph included, and moves to another side only where that
+      spot would put the loop on another line or node (#464, design
+      principle 3). A loop above or below its node has level ends and keeps
+      its way round.
+
   - id: graph-fit-button-style
     label: Appearance ▸ Canvas controls ▸ Fit button
     keywords: ["fit", "recentre", "recenter", "center", "reset view", "icon", "zoom to fit"]

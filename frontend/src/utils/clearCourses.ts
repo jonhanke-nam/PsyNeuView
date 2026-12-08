@@ -27,11 +27,21 @@
  * once more than show_graph's course), and running along no other line for
  * longer than before (lines on lines, as the nothing-hidden score counts them:
  * within 5 units for more than 30). Otherwise the line stays as it was.
+ *
+ * #597: the moves that pass are compared by the routing order
+ * (utils/routeScore.ts): nothing hidden, then staying on show_graph's course
+ * (how far the line strays beyond the separation's MAX_NUDGE; a reroute
+ * always strays, as it replaces show_graph's course with the router's), then
+ * least overlap, shortest and fewest control points. Before #597 the full
+ * bow was kept whenever it passed, then a shorter one, then the reroute; now
+ * a shorter bow that overlaps less or is shorter wins, and the reroute is
+ * tried only when no bow keeps to show_graph's course.
  */
 import { resample, smoothness } from "./curveSmoothness";
 import { capHandle, HANDLE_REACH, oneWay, SOFT_TENSION } from "./curveHandles";
 import { routeWaypoints, type Rect } from "./edgeRouter";
 import { boundaryDir } from "./nodeShape";
+import { bestRoute, lengthOf, type RouteScore } from "./routeScore";
 import {
   Grid,
   MAX_NUDGE,
@@ -454,16 +464,44 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
       return { pieces, pts: rp };
     };
 
-    const bowed = tryBow() ?? shortSpans(u[close.reduce((a, b) => (b.least < a.least ? b : a)).at]).reduce<ReturnType<typeof tryBow>>((got, [lo, hi]) => got ?? tryBow(lo, hi), null);
-    if (bowed) {
-      record(i, bowed.got, "bowed");
-      for (const o of bowed.with) record(o.j, o, "bowed");
-      return true;
+    // #597: every bow that passes, scored by the routing order; the reroute
+    // only when none of them keeps to show_graph's course.
+    const strays = (ps: Point[], j = i) => {
+      const original = sample(courses[j].original).pts;
+      let most = 0;
+      for (let k = 0; k < ps.length; k += 2) {
+        let least = Infinity;
+        for (const q of original) least = Math.min(least, Math.hypot(ps[k].x - q.x, ps[k].y - q.y));
+        most = Math.max(most, least);
+      }
+      return Math.max(0, most - MAX_NUDGE);
+    };
+    type Cand = { how: "bowed" | "rerouted"; got: { pieces: Cubic[]; pts: Point[] }; with: { j: number; pieces: Cubic[]; pts: Point[] }[] };
+    const scoreOf = (cand: Cand): RouteScore => {
+      let overlap = 0;
+      touches(cand.got.pts, i, gridNow()).forEach((n) => (overlap += n));
+      const stray = Math.max(strays(cand.got.pts), ...cand.with.map((o) => strays(o.pts, o.j)));
+      return {
+        hidden: closeLenOf(i, cand.got.pts),
+        departure: cand.how === "rerouted" ? Math.max(1, stray) : stray,
+        overlap,
+        length: lengthOf(cand.got.pts),
+        controlPoints: cand.got.pieces.length - 1,
+      };
+    };
+    const closest = u[close.reduce((a, b) => (b.least < a.least ? b : a)).at];
+    const bows: Cand[] = [tryBow(), ...shortSpans(closest).map(([lo, hi]) => tryBow(lo, hi))]
+      .filter((b): b is NonNullable<typeof b> => !!b)
+      .map((b) => ({ how: "bowed" as const, got: b.got, with: b.with }));
+    let pick = bestRoute(bows, scoreOf);
+    if (!pick || pick.score.hidden > 0 || (pick.score.departure ?? 0) > 0) {
+      const routed = tryRoute();
+      if (routed) pick = bestRoute([...(pick ? [pick.best] : []), { how: "rerouted" as const, got: routed, with: [] }], scoreOf);
     }
-    const routed = tryRoute();
-    if (!routed) return false;
-    record(i, routed, "rerouted");
-    return !closeLenOf(i, routed.pts);
+    if (!pick) return false;
+    record(i, pick.best.got, pick.best.how);
+    for (const o of pick.best.with) record(o.j, o, "bowed");
+    return pick.score.hidden === 0;
   };
   courses.forEach((c, i) => {
     want = gap;

@@ -24,11 +24,22 @@
  * the others less than before. It runs once, when the layout is made, not
  * while a node is dragged.
  *
+ * #597: the moves that pass are compared by the routing order
+ * (utils/routeScore.ts). Every move here stays within MAX_NUDGE, so it still
+ * counts as show_graph's own course (goal ½). A move never enters a node
+ * (`acceptable`); keeping the gap from nodes (the rest of goal 0) is the
+ * clearance pass's, which runs next. A lane given up, or an end left
+ * crowded, is overlap (goal 1), so the fullest move that passes wins: the
+ * rule this pass already kept, now stated through the score. (Measured on
+ * the ratchet's models, choosing a gentler bow by length, or checking the
+ * gap here, left more lines on lines after the clearance pass, not fewer.)
+ *
  * The move is applied to the Bézier pieces' control points, so the course is
  * still drawn as show_graph's own pieces, displaced.
  */
 import { resample, smoothness } from "./curveSmoothness";
 import { boundaryDir, type NodeShape } from "./nodeShape";
+import { bestRoute, lengthOf } from "./routeScore";
 
 interface Point {
   x: number;
@@ -228,10 +239,10 @@ export class Grid {
   }
 }
 
-/** How much of `pts` (in samples) runs within TOUCH of another line. */
-function touching(pts: Point[], self: number, grid: Grid): number {
+/** How much of `pts` (in samples) runs within `r` (TOUCH) of another line. */
+function touching(pts: Point[], self: number, grid: Grid, r = TOUCH): number {
   let n = 0;
-  for (const p of pts) if (grid.any(p, self, TOUCH)) n++;
+  for (const p of pts) if (grid.any(p, self, r)) n++;
   return n;
 }
 
@@ -388,16 +399,24 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const d0 = shifts.get(`${i}|s`), d1 = shifts.get(`${i}|t`);
       if (!d0 && !d1) return;
       const before = touching(current[i], i, grid);
-      for (const m of [
-        { ...NO_MOVE, d0: d0 ?? NO_MOVE.d0, d1: d1 ?? NO_MOVE.d1 },
-        ...(d0 && d1 ? [{ ...NO_MOVE, d0 }, { ...NO_MOVE, d1 }] : []),
-      ]) {
-        const pts = acceptable(i, m);
-        if (pts && touching(pts, i, grid) <= before) {
-          moves[i] = m;
-          current[i] = pts;
-          break;
-        }
+      // #597: both ends spread, then either alone, scored by the routing
+      // order. An end left crowded is overlap (its line stays on the others
+      // at the node), so both ends win when that passes.
+      const got = bestRoute(
+        [
+          { m: { ...NO_MOVE, d0: d0 ?? NO_MOVE.d0, d1: d1 ?? NO_MOVE.d1 }, crowded: 0 },
+          ...(d0 && d1 ? [{ m: { ...NO_MOVE, d0 }, crowded: 1 }, { m: { ...NO_MOVE, d1 }, crowded: 1 }] : []),
+        ].map((c) => ({ ...c, pts: null as Point[] | null })),
+        (c) => {
+          const pts = (c.pts = acceptable(i, c.m));
+          if (!pts || touching(pts, i, grid) > before) return null;
+          return { hidden: 0, overlap: c.crowded, length: lengthOf(pts), controlPoints: courses[i].pieces.length - 1 };
+        },
+        (sc) => sc.overlap === 0,
+      );
+      if (got) {
+        moves[i] = got.best.m;
+        current[i] = got.best.pts!;
       }
     });
   }
@@ -481,17 +500,31 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const peak = Math.max(0.2, Math.min(0.8, u / ownN));
       const before = touching(pts, i, grid);
       if (!before) return;
-      for (let tries = 0; tries < 3; tries++, lane /= 2) {
-        const m: Move = { ...moves[i], bow: lane, normal: across, peak };
-        const moved = acceptable(i, m);
-        if (moved && touching(moved, i, grid) < before) {
-          moves[i] = m;
-          current[i] = moved;
-          changed = true;
-          all = [...current, ...fixed];
-          grid = new Grid(all, NEAR * 2);
-          return;
-        }
+      // #597: the full lane, half and a quarter of it, as the router bows
+      // a line into its lane: of those that leave the line touching less,
+      // scored by the routing order, where the share of the lane given up
+      // is overlap (the lane is what keeps the lines readably apart). So
+      // the fullest that passes wins.
+      const tries: { m: Move; frac: number; pts: Point[] | null }[] = [];
+      for (let t = 0, f = 1; t < 3; t++, lane /= 2, f /= 2) {
+        tries.push({ m: { ...moves[i], bow: lane, normal: across, peak }, frac: f, pts: null });
+      }
+      const got = bestRoute(
+        tries,
+        (c) => {
+          const moved = (c.pts = acceptable(i, c.m));
+          if (!moved || touching(moved, i, grid) >= before) return null;
+          const length = lengthOf(moved);
+          return { hidden: 0, overlap: (1 - c.frac) * length, length, controlPoints: courses[i].pieces.length - 1 };
+        },
+        (sc) => sc.overlap === 0,
+      );
+      if (got) {
+        moves[i] = got.best.m;
+        current[i] = got.best.pts!;
+        changed = true;
+        all = [...current, ...fixed];
+        grid = new Grid(all, NEAR * 2);
       }
     });
     if (!changed) break;

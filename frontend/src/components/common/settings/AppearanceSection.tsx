@@ -88,6 +88,8 @@ import {
   useEdgeLineWidth,
 } from "@/stores/edgeLineStore";
 import { DEFAULT_LINE_NODE_GAP, LINE_NODE_GAPS, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
+import { SELF_LOOP_DIRECTIONS, useSelfLoopDirectionStore } from "@/stores/selfLoopDirectionStore";
+import { DEFAULT_LOOP_DIRECTION, type LoopDirection } from "@/utils/selfLoop";
 import {
   GRAPH_POINTERS,
   POINTER_SIZES,
@@ -125,6 +127,9 @@ export function AppearanceSection() {
         <EdgeLineRow />
         <div style={{ marginTop: 14 }}>
           <LineNodeGapRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <SelfLoopDirectionRow />
         </div>
       </Group>
       <Group id="canvas-controls" title="Canvas controls">
@@ -842,6 +847,38 @@ function LineNodeGapRow() {
         {LINE_NODE_GAPS.map((g) => (
           <option key={g} value={String(g)}>
             {g} px{g === DEFAULT_LINE_NODE_GAP ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #597: which way a self-loop travels round its node. Where it sits follows
+// show_graph; the canvas redraws its loops at once.
+function SelfLoopDirectionRow() {
+  const direction = useSelfLoopDirectionStore((s) => s.direction);
+  const setDirection = useSelfLoopDirectionStore((s) => s.setDirection);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Self-loop direction" htmlFor="setting-self-loop-direction">
+        Which way a projection from a node to itself travels round its loop.
+        Downward leaves the node at the loop's higher end and comes back at
+        the lower one, so the arrowhead points down. Where the loop sits
+        follows show_graph's own placement, usually the node's right, in
+        every layout; it moves only where that spot would hide another line
+        or node.
+      </SettingLabel>
+      <select
+        id="setting-self-loop-direction"
+        data-testid="setting-self-loop-direction"
+        value={direction}
+        onChange={(e) => setDirection(e.target.value as LoopDirection)}
+        style={selectStyle}
+      >
+        {SELF_LOOP_DIRECTIONS.map((d) => (
+          <option key={d.value} value={d.value}>
+            {d.label}{d.value === DEFAULT_LOOP_DIRECTION ? " (default)" : ""}
           </option>
         ))}
       </select>
