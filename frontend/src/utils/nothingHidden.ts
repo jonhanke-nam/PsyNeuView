@@ -28,13 +28,15 @@
 import { resample, smoothness } from "./curveSmoothness";
 import { gapTo, outlineOf } from "./clearCourses";
 import { DEFAULT_LINE_NODE_GAP } from "@/stores/lineNodeGapStore";
+import { controlPointsOf, lengthOf } from "./routeScore";
 
 export { resample };
 
 export type P = { x: number; y: number };
 /** A node's box; `shape` "diamond" for a learned projection's diamond (#572), measured by its own outline. */
 export interface NBox { id: string; x0: number; y0: number; x1: number; y1: number; frame?: boolean; shape?: string }
-export interface NEdge { id: string; s: string; t: string; pts: P[] }
+/** A line: `d` and `len` are its SVG path and drawn length, when read off the canvas (#597). */
+export interface NEdge { id: string; s: string; t: string; pts: P[]; d?: string; len?: number }
 /** A line's name as drawn, by its line's id. */
 export interface LBox { id: string; x0: number; y0: number; x1: number; y1: number }
 export interface Geometry { nodes: NBox[]; edges: NEdge[]; labels?: LBox[] }
@@ -238,6 +240,21 @@ export function smoothnessOf(edges: NEdge[]) {
 }
 
 /**
+ * #597: the lines' total length and total control points, goals 2 and 3 of
+ * the routing order (utils/routeScore.ts), from each line as drawn: its
+ * length along the path, and the points its path is drawn through between
+ * its ends. A line read without its path is measured along its samples.
+ */
+export function courseTotals(edges: NEdge[]): { lineLength: number; controlPoints: number } {
+  let lineLength = 0, controlPoints = 0;
+  for (const e of edges) {
+    lineLength += e.len ?? lengthOf(e.pts);
+    if (e.d) controlPoints += controlPointsOf(e.d);
+  }
+  return { lineLength: Math.round(lineLength), controlPoints };
+}
+
+/**
  * Map show_graph's picture (points) onto the canvas's scale (flow units), by
  * fitting each axis from the centres of the nodes both draw (least squares),
  * so the two are scored in one unit: Like show_graph's canvas is show_graph's
@@ -288,6 +305,9 @@ export interface Measured {
   edgeOverlapLen: number;
   wiggles: number;
   hooks: number;
+  /** #597: the lines' total length (flow units) and total control points: may not go up. */
+  lineLength?: number;
+  controlPoints?: number;
   /** Line names drawn, with Line names on (#508). */
   names?: number;
   /** Pairs of line names on each other: may not go up. */
@@ -330,6 +350,13 @@ export function addedOverlaps(canvasPairs: string[], showGraphLoosePairs: string
  * through the screen, so a length can shift by a sample or two between runs.
  */
 export const LEN_SLACK = 12;
+
+/**
+ * How much the lines' total length may move without counting (#597): read
+ * through the screen, a few units a line; the larger of LEN_SLACK and half a
+ * per cent of the total.
+ */
+export const lineLengthSlack = (total: number) => Math.max(LEN_SLACK, Math.round(total * 0.005));
 
 /**
  * Compare a run with the baseline. Failures break the test; improvements are
@@ -378,8 +405,13 @@ export function ratchet(
       ["wiggles", "wiggles", 0, undefined],
       ["hooks", "hooks", 0, undefined],
       ["nameNamePairs", "pairs of line names on each other", 0, undefined],
+      // #597: longer or bendier lines fail too, as overlaps do.
+      ["lineLength", "total line length", lineLengthSlack(b.lineLength ?? 0), undefined],
+      ["controlPoints", "total control points", 0, undefined],
     ];
     for (const [k, what, slack, showGraphs] of counts) {
+      // A measure the baseline doesn't have yet is reported, not held.
+      if (b[k] === undefined && (k === "lineLength" || k === "controlPoints")) continue;
       const now = (m[k] as number | undefined) ?? 0, was = (b[k] as number | undefined) ?? 0;
       const allowed = Math.max(was, showGraphs ?? 0);
       if (now > allowed + slack) {
