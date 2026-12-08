@@ -28,7 +28,10 @@ import { useReactFlow, useStoreApi, type Viewport } from "@xyflow/react";
 import { FIT_MARGIN_PX, overlayBoxes } from "@/hooks/useFitGraph";
 import { nudgeIntoView, visibleNodes } from "@/utils/canvasFreeSpace";
 import { isViewUsers } from "@/utils/viewFit";
-import { recordRefit, registerViewport } from "@/utils/viewUndo";
+import { noteLayoutAction, recordRefit, registerViewport } from "@/utils/viewUndo";
+import { useLayoutStore } from "@/stores/layoutStore";
+import { usePaletteStore } from "@/stores/paletteStore";
+import { useModelStore } from "@/stores/modelStore";
 
 /** How long the size must hold still before the view follows it. */
 export const SPACE_SETTLE_MS = 80;
@@ -79,6 +82,20 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
       if (timer) clearTimeout(timer);
       timer = setTimeout(follow, SPACE_SETTLE_MS);
     });
+    // The layout actions whose re-fits Undo can take back (utils/viewUndo.ts):
+    // a panel shown, hidden, resized or docked; the Components panel opened
+    // or folded; the window resized; a trace starting or ending. (A notice
+    // coming and going above the canvas re-fits it too, but is not one.)
+    const offLayout = useLayoutStore.subscribe(() => noteLayoutAction());
+    const offPalette = usePaletteStore.subscribe((p, q) => {
+      if (p.isOpen !== q.isOpen) noteLayoutAction();
+    });
+    const offTrace = useModelStore.subscribe((m, n) => {
+      if (m.executionTrace.length > 0 !== n.executionTrace.length > 0) noteLayoutAction();
+    });
+    const onWindowResize = () => noteLayoutAction();
+    window.addEventListener("resize", onWindowResize);
+
     // Undo and Redo of a re-fit read and set the view through this.
     const unregister = registerViewport(
       () => {
@@ -89,6 +106,10 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
     );
     return () => {
       unsubscribe();
+      offLayout();
+      offPalette();
+      offTrace();
+      window.removeEventListener("resize", onWindowResize);
       unregister();
       if (timer) clearTimeout(timer);
     };

@@ -24,6 +24,13 @@
  *    entry, from the view before the first to the view after the last.
  *  - Nothing is recorded while History restores a step (an undo's rebuild
  *    can change the canvas's space too): that re-fit belongs to the undo.
+ *  - Only a re-fit that follows a layout action is recorded: a panel shown,
+ *    hidden, resized or docked elsewhere, the Components panel opened or
+ *    folded, the window resized, a trace starting or ending (each calls
+ *    `noteLayoutAction`). The canvas also re-fits when a notice comes and
+ *    goes in the strip above it, but that is not something to undo, and
+ *    recorded it would stand in front of the model's own undo: a ⌘Z right
+ *    after a save would take back the "Saved" notice's re-fit instead.
  */
 
 import { create } from "zustand";
@@ -71,6 +78,21 @@ export function sameViewport(a: Viewport, b: Viewport): boolean {
   return Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.zoom - b.zoom) < 1e-4;
 }
 
+/** How long after a layout action a re-fit still counts as its doing. */
+export const ACTION_MS = 1000;
+
+let lastAction = -Infinity;
+
+/** A layout action that changes the canvas's space happened (see above). */
+export function noteLayoutAction(now: number = Date.now()): void {
+  lastAction = now;
+}
+
+/** For tests: forget the last layout action. */
+export function resetLayoutAction(): void {
+  lastAction = -Infinity;
+}
+
 let read: (() => Viewport) | null = null;
 let apply: ((v: Viewport) => void) | null = null;
 
@@ -91,13 +113,15 @@ export function clearViewUndo(): void {
 }
 
 /**
- * A re-fit moved the view from `before` to `after`. Merged into the last
+ * A re-fit moved the view from `before` to `after`; recorded when it follows
+ * a layout action (within ACTION_MS). Merged into the last
  * entry when it follows straight on from it (same model step, within
  * MERGE_MS, starting where that one ended). Clears what Redo could put back.
  */
 export function recordRefit(before: Viewport, after: Viewport, now: number = Date.now()): void {
   if (sameViewport(before, after)) return;
   if (useHistoryStore.getState().isRestoring) return;
+  if (now - lastAction > ACTION_MS) return;
   const step = currentStep();
   const { undo } = useViewUndoStore.getState();
   const last = undo[undo.length - 1];

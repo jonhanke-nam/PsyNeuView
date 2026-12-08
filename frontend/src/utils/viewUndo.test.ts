@@ -6,7 +6,9 @@ import {
   clearViewUndo,
   recordRefit,
   redoRefit,
+  noteLayoutAction,
   registerViewport,
+  resetLayoutAction,
   undoRefit,
   undoableRefit,
   useViewUndoStore,
@@ -34,6 +36,8 @@ describe("undoing an automatic re-fit (#533)", () => {
     useHistoryStore.setState({ lastPushTime: 0 });
     useHistoryStore.getState().pushSnapshot(step("Opened", "a = 1"));
     clearViewUndo();
+    // The re-fits here follow a layout action, unless a test says otherwise.
+    noteLayoutAction(1000);
     view = A;
     registerViewport(
       () => view,
@@ -63,6 +67,8 @@ describe("undoing an automatic re-fit (#533)", () => {
 
   it("re-fits further apart are separate entries", () => {
     recordRefit(A, B, 1000);
+    // A second layout action, later.
+    noteLayoutAction(1000 + MERGE_MS + 1);
     recordRefit(B, C, 1000 + MERGE_MS + 1);
     view = C;
     expect(undoRefit()).toBe(true);
@@ -104,6 +110,15 @@ describe("undoing an automatic re-fit (#533)", () => {
   it("nothing is recorded while History restores a step", () => {
     useHistoryStore.getState().setRestoring(true);
     recordRefit(A, B, 1000);
+    expect(useViewUndoStore.getState().undo).toHaveLength(0);
+  });
+
+  it("a re-fit with no layout action before it (a notice came and went) is not recorded", () => {
+    resetLayoutAction();
+    recordRefit(A, B, 1000);
+    expect(useViewUndoStore.getState().undo).toHaveLength(0);
+    noteLayoutAction(1000);
+    recordRefit(A, B, 1000 + 5000);
     expect(useViewUndoStore.getState().undo).toHaveLength(0);
   });
 
