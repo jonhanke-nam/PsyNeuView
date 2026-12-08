@@ -176,7 +176,16 @@ export type AssistantEvent = { seq: number; t: string } & (
   | { type: "tool_result"; tool: string; ok: boolean; summary: string }
   | { type: "refused"; tool: string; reason: string }
   | { type: "proposal"; proposal: Proposal }
-  | { type: "error"; message: string }
+  | {
+      type: "error";
+      message: string;
+      /**
+       * The kind of trouble (#586): no_key, not_set_up, key_refused,
+       * model_not_found (fixed in Settings ▸ AI assistant), rate_limited,
+       * unavailable, mcp, other. Absent from an older backend.
+       */
+      reason?: string;
+    }
   | { type: "done"; reason: "finished" | "stopped" | "limit" }
 );
 
