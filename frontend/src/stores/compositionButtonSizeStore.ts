@@ -110,8 +110,8 @@ export const useCompositionButtonSizeStore = create<CompositionButtonSizeState>(
  * tells when fitted. Below it they are drawn larger than the zoom would make
  * them, as an overlay at the header's right end, so they never push the
  * layout. Zoomed in, they scale as everything else does. Expand on a
- * collapsed composition has no floor (MechanismNode's ExpandButton): larger
- * than the zoom makes it, it would cover the name or line ends.
+ * collapsed composition reaches the same floor, but inside its node
+ * (expandCounterScale, below).
  *
  * This is how much larger than the zoom makes it to draw a button `height` px
  * tall at 100%, so it is at least `minScreen` px on screen: 1 when the zoom
