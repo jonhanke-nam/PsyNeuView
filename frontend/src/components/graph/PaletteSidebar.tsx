@@ -18,6 +18,7 @@ import {
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
 import { addNodeToModel } from "@/utils/nodeActions";
+import { rowFullName } from "@/utils/paletteText";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -586,6 +587,8 @@ function PaletteLeaf({
     );
   }
 
+  const shownName = isDefault ? item.type : item.label;
+  const fullName = rowFullName(item, isDefault);
   return (
     <div
       draggable
@@ -607,7 +610,8 @@ function PaletteLeaf({
         borderRadius: 4,
         fontSize: "var(--pnv-fs-12)",
       }}
-      title={`${item.type} \u2014 drag onto the graph, or click it and then click where it goes`}
+      // #622: the name in full, for when the row cuts it short.
+      title={`${fullName} \u2014 drag onto the graph, or click it and then click where it goes`}
     >
       {/* Icon, centred where the 8px colour dot was, taking the dot's width in
           the row (the negative margins) so the labels stay where they were. */}
@@ -636,12 +640,24 @@ function PaletteLeaf({
         data-testid="palette-item-pick"
         data-flyout-item=""
         onKeyDown={(e) => activateOnKey(e, () => onAdd(item, true))}
-        style={{ flex: 1, color: "var(--pnv-text-body)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        // #622: the name gives way (an ellipsis; the row's tooltip has it in
+        // full), never the base tag beside it.
+        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", color: "var(--pnv-text-body)" }}
       >
-        {isDefault ? item.type : item.label}
+        <span
+          data-testid="palette-item-name"
+          style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
+          {shownName}
+        </span>
+        {/* #622: the base marker is a small tag that keeps its full width.
+            Its line height is under the name's, so the row keeps its height. */}
         {isDefault && (
-          <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 6, fontWeight: 400 }}>
-            (base)
+          <span
+            data-testid="palette-base-tag"
+            className="pnv-palette-base-tag"
+          >
+            base
           </span>
         )}
       </span>

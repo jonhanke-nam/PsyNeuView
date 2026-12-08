@@ -620,6 +620,22 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
   opacity: 1;
 }
 
+/* #622: a base row's "base" marker, a small tag after the name. It never
+   shrinks, so the name takes the ellipsis instead; its 12px line is under the
+   name's, so the row keeps its height. */
+.pnv-palette-base-tag {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--pnv-border);
+  border-radius: 3px;
+  font-size: var(--pnv-fs-10);
+  font-weight: 400;
+  line-height: 12px;
+  color: var(--pnv-text-hint);
+  white-space: nowrap;
+}
+
 /* #387: in the Components panel, the active item is shaded as well as
    outlined, so it is obvious which one is active: the strip icon whose menu
    is open, and a component picked up for placing (in the word list, a strip
