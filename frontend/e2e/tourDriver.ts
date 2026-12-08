@@ -395,13 +395,22 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
       // Open it unless it is open, as one retrying condition: a look taken
       // while the card was still drawing read "closed", and the click then
       // shut a box that was open (#487).
+      // From the keyboard, as a learner may: in a short bottom panel (a small
+      // window, with the trace bar docked at the panel's top since #533) the
+      // card's sticky header lies over the toggle, and a click lands on it.
       await expect(async () => {
-        if (!(await box.isVisible())) await card.getByText("Paste CSV").click({ timeout: 2_000 });
+        if (!(await box.isVisible())) {
+          const toggle = card.getByText("Paste CSV");
+          await toggle.focus({ timeout: 2_000 });
+          await toggle.press("Enter");
+        }
         await expect(box).toBeVisible({ timeout: 1_000 });
       }, `no Paste CSV box for "${node}"`).toPass({ intervals: [250, 500, 1_000], timeout: 15_000 });
       const csv = trials.map((t) => (Array.isArray(t) ? t.join(", ") : String(t))).join("\n");
       await box.fill(csv);
-      await card.getByRole("button", { name: "Apply to cells" }).click();
+      const apply = card.getByRole("button", { name: "Apply to cells" });
+      await apply.focus();
+      await apply.press("Enter");
     }
     // Setting inputs is only half a step: its `done` judges a completed run.
     if (!step.act.runModel) return;
