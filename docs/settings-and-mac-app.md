@@ -81,10 +81,10 @@ settings touch different lines.
 
 How the app looks and feels, remembered per browser:
 
-- **Pointer in the graph view** — Arrow (default), our own image whose tip is the exact point that clicks, over the canvas, nodes and edges, with the grabbing hand only while a drag is in progress — or Hand, Crosshair or Circle (#40), our own images too
+- **Pointer in the graph view** — Arrow (default), our own image whose tip is the exact point that clicks, over the canvas, nodes and edges, with the grabbing hand only while a drag is in progress — or Hand, Crosshair or Circle (#40), our own images too — or System arrow and hand (#640), the computer's own pointers: the arrow on the canvas, the pointing hand over what can be clicked, the closed hand while dragging, the copy arrow while placing
   - a bend handle or attachment dot shows the arrow (or the crosshair or circle) rather than the hand, so the exact point is clear
 - **Pointer size** — Small, Medium (default), Large, Extra large, covering the arrow, the hand, the crosshair, the circle and the grabbing hand while dragging (#40), with a preview. Window zoom doesn't scale cursors
-  - this is the one control for the size
+  - this is the one control for the size; it is switched off under System arrow and hand, whose pointers the computer sizes
 - **Node tags** — whether a node whose declaration can't be edited shows its small "view only" tag: Hidden, as in show_graph (default) or Shown (#211)
   - the node's hover text and the Inspector's notice say it either way; the type and role tags are the Advanced Graph View Options' own switch (#122)
 - **Automatic layout** — how models are arranged when they have no layout of your own: Like show_graph (default: where PsyNeuLink's show_graph() puts each node, with its edges, #24; edges show_graph draws on top of each other are nudged apart by a few units, #389), Layered, Radial or Force (#19)
