@@ -1,8 +1,10 @@
 /**
  * Node outlines are heavier by default and adjustable in Settings ▸
- * Appearance ▸ Node outlines. INPUT/OUTPUT/CONTROL nodes are 2 px heavier
- * (4 px from #190 read as too heavy), and a selected node 2 px heavier than its own outline
- * (#42). Widths are checked as drawn: Chrome draws borders at whole pixels.
+ * Appearance ▸ Node outlines. INPUT/OUTPUT/CONTROL nodes are 1 px heavier
+ * (4 px from #190, then 2 px from #42, read as too heavy; #589), and a
+ * selected node 2 px heavier than its own outline (#42). The double ring of a
+ * recurrent node draws both its lines at its role's width (#589). Widths are
+ * checked as drawn: Chrome draws borders at whole pixels.
  * The default colours are show_graph's as its own PDF draws them (#190):
  * green #00ff00 for INPUT, red #ff0000 for OUTPUT, black for an ordinary
  * node. The show_graph tab draws the same green (backend test_show_graph_picture.py).
@@ -11,6 +13,9 @@ import { mutatingTest as test, expect, clickCanvasNode } from "./test-base";
 import { writeFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
+import { fileURLToPath } from "url";
+
+const REF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "backend", "reference_models");
 
 // A hidden layer, so ordinary nodes are drawn beside INPUT and OUTPUT ones.
 const THREE_LAYER = `import psyneulink as pnl
@@ -57,12 +62,12 @@ test("node outlines: show_graph's colours and heavier defaults, one width in Set
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
-  // The defaults: 4 px black for an ordinary node; 6 px for INPUT (green)
-  // and OUTPUT (red) nodes, show_graph's colours.
+  // The defaults: 4 px black for an ordinary node; 5 px for INPUT (green)
+  // and OUTPUT (red) nodes, show_graph's colours (6 px before #589).
   expect(await outlines(page)).toEqual({
-    colour: { width: 6, color: "rgb(0, 255, 0)" },
+    colour: { width: 5, color: "rgb(0, 255, 0)" },
     hidden: { width: 4, color: "rgb(0, 0, 0)" },
-    response: { width: 6, color: "rgb(255, 0, 0)" },
+    response: { width: 5, color: "rgb(255, 0, 0)" },
   });
   const before = await outlineWidths(page);
 
@@ -84,4 +89,25 @@ test("node outlines: show_graph's colours and heavier defaults, one width in Set
   await page.getByTestId("settings-button").click();
   await page.getByTestId("settings-section-appearance").click();
   await expect(page.getByTestId("setting-node-outline")).toHaveValue("5");
+});
+
+test("a recurrent node's double ring is drawn at its role's width, both lines (#589)", { tag: "@ci" }, async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
+  const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
+  await prompt.fill(path.join(REF, "Botvinick_conflict_monitoring_model.py"));
+  await prompt.press("Enter");
+  const node = page.locator('.react-flow__node[data-id="RESPONSE"]');
+  await expect(node).toBeVisible({ timeout: 60_000 });
+
+  // Botvinick's RESPONSE is an OUTPUT node on a cycle: a red double circle,
+  // its outer and inner lines each 5 px (the role width), the gap between
+  // them unchanged.
+  const rings = await node.locator('[data-testid="node-shape-outline"] [data-outline="outer"], [data-testid="node-shape-outline"] [data-outline="inner"]')
+    .evaluateAll((els) => els.map((e) => ({ ring: e.getAttribute("data-outline"), width: getComputedStyle(e).strokeWidth, color: getComputedStyle(e).stroke })));
+  expect(rings).toEqual([
+    { ring: "outer", width: "5px", color: "rgb(255, 0, 0)" },
+    { ring: "inner", width: "5px", color: "rgb(255, 0, 0)" },
+  ]);
 });
