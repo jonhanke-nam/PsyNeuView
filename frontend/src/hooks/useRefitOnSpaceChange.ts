@@ -28,7 +28,7 @@ import { useReactFlow, useStoreApi, type Viewport } from "@xyflow/react";
 import { FIT_MARGIN_PX, overlayBoxes } from "@/hooks/useFitGraph";
 import { nudgeIntoView, visibleNodes } from "@/utils/canvasFreeSpace";
 import { isViewUsers } from "@/utils/viewFit";
-import { noteLayoutAction, recordRefit, registerViewport } from "@/utils/viewUndo";
+import { noteLayoutAction, noteModelEdited, recordRefit, registerViewport, traceChangeIsLayoutAction } from "@/utils/viewUndo";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { useModelStore } from "@/stores/modelStore";
@@ -111,14 +111,16 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
     });
     // The layout actions whose re-fits Undo can take back (utils/viewUndo.ts):
     // a panel shown, hidden, resized or docked; the Components panel opened
-    // or folded; the window resized; a trace starting or ending. (A notice
-    // coming and going above the canvas re-fits it too, but is not one.)
+    // or folded; the window resized; a trace starting. Re-fits that follow an
+    // edit are not (a trace going away as results go stale, a notice coming
+    // and going above the canvas, a preview landing): ⌘Z then goes to the edit.
     const offLayout = useLayoutStore.subscribe(() => noteLayoutAction());
     const offPalette = usePaletteStore.subscribe((p, q) => {
       if (p.isOpen !== q.isOpen) noteLayoutAction();
     });
     const offTrace = useModelStore.subscribe((m, n) => {
-      if (m.executionTrace.length > 0 !== n.executionTrace.length > 0) noteLayoutAction();
+      if (m.source !== n.source) noteModelEdited();
+      if (traceChangeIsLayoutAction(n.executionTrace.length > 0, m.executionTrace.length > 0)) noteLayoutAction();
     });
     const onWindowResize = () => noteLayoutAction();
     window.addEventListener("resize", onWindowResize);

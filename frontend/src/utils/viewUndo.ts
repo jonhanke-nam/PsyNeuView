@@ -126,6 +126,27 @@ export function noteLayoutAction(now: number = Date.now()): void {
   lastAction = now;
 }
 
+/**
+ * Whether a change in the run's trace is the user's own layout action
+ * (#533): only a trace starting, which the user does by running. A trace
+ * going away follows an edit (the results went stale) or a new model, and
+ * a re-fit it causes is not Undo's to take back: one ⌘Z after an edit takes
+ * back the edit (#366).
+ */
+export function traceChangeIsLayoutAction(hadTrace: boolean, hasTrace: boolean): boolean {
+  return !hadTrace && hasTrace;
+}
+
+/**
+ * The model was edited (#533): a re-fit from here on follows the edit or its
+ * knock-on effects (a trace going, a notice, a preview landing), not a layout
+ * action the user took before it, so it is not recorded for Undo. A layout
+ * action after the edit (type, then resize a panel) still is.
+ */
+export function noteModelEdited(): void {
+  lastAction = -Infinity;
+}
+
 /** For tests: forget the last layout action. */
 export function resetLayoutAction(): void {
   lastAction = -Infinity;

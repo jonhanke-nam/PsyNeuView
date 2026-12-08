@@ -8,9 +8,11 @@ import {
   recordRefit,
   redoRefit,
   noteLayoutAction,
+  noteModelEdited,
   refitIsNewerThanTyping,
   registerViewport,
   resetLayoutAction,
+  traceChangeIsLayoutAction,
   undoRefit,
   undoableRefit,
   useViewUndoStore,
@@ -123,6 +125,26 @@ describe("undoing an automatic re-fit (#533)", () => {
     noteLayoutAction(1000);
     recordRefit(A, B, 1000 + 5000);
     expect(useViewUndoStore.getState().undo).toHaveLength(0);
+  });
+
+  it("only a trace starting is the user's layout action, not one going away (#366)", () => {
+    // Running starts a trace: the user's doing.
+    expect(traceChangeIsLayoutAction(false, true)).toBe(true);
+    // An edit makes the results stale and the trace goes: a knock-on of the edit.
+    expect(traceChangeIsLayoutAction(true, false)).toBe(false);
+    expect(traceChangeIsLayoutAction(true, true)).toBe(false);
+    expect(traceChangeIsLayoutAction(false, false)).toBe(false);
+  });
+
+  it("a re-fit after a model edit, with no layout action since, is not recorded: ⌘Z goes to the edit (#366)", () => {
+    noteLayoutAction(1000);
+    noteModelEdited();
+    recordRefit(A, B, 1100, "a = 2");
+    expect(useViewUndoStore.getState().undo).toHaveLength(0);
+    // A layout action after the edit (type, then resize a panel) still counts.
+    noteLayoutAction(1200);
+    recordRefit(A, B, 1300, "a = 2");
+    expect(useViewUndoStore.getState().undo).toHaveLength(1);
   });
 
   it("a re-fit that changed nothing is not recorded", () => {
