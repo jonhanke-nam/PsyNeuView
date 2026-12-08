@@ -14,7 +14,7 @@
  * (`pathways=`, `control=`, `gate=`), not the way the graph writes them, so a
  * difference in what the two mean shows up here.
  */
-import { readOnlyTest as test, expect, closePalette } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, fitGraph } from "./test-base";
 import { execFileSync } from "child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -210,7 +210,11 @@ lm = pathway.learning_components[pnl.LEARNING_MECHANISMS][0]
     const file = scratch("learning.py", base);
     await open(page, file);
     const lm = "Learning Mechanism for ab";
+    // The graph starts with learning parts hidden, as show_graph does (#527);
+    // showing them reloads the graph without refitting it (#346).
+    await page.getByTestId("hidden-parts-show-learning").click();
     await expect(node(page, lm)).toBeVisible({ timeout: 60_000 });
+    await fitGraph(page);
     const connector = node(page, lm).getByTestId("node-connector");
     await expect(async () => {
       await node(page, lm).hover();
