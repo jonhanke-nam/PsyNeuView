@@ -18,7 +18,7 @@ import {
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
 import { addNodeToModel } from "@/utils/nodeActions";
-import { rowFullName } from "@/utils/paletteText";
+import { rowTooltip, shortcutTooltip } from "@/utils/paletteText";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -542,13 +542,8 @@ function PaletteLeaf({
   // fallback; componentIcons.test.ts checks every item has an icon.
   const icon = iconForType(item.type);
   if (compact) {
-    const name = item.label || item.type;
-    const title =
-      shortcut === "favourite"
-        ? `Favourite: ${name}. Click, then click the graph to place it`
-        : shortcut === "recent"
-          ? `Recently used: ${name}. Click, then click the graph to place it`
-          : `${item.type} \u2014 drag onto the graph, or click it and then click where it goes`;
+    // #626: how to place it depends on its kind (utils/paletteText.ts).
+    const title = shortcut ? shortcutTooltip(item, shortcut) : rowTooltip(item);
     return (
       <div
         draggable
@@ -589,7 +584,6 @@ function PaletteLeaf({
   }
 
   const shownName = isDefault ? item.type : item.label;
-  const fullName = rowFullName(item, isDefault);
   return (
     <div
       draggable
@@ -611,8 +605,9 @@ function PaletteLeaf({
         borderRadius: 4,
         fontSize: "var(--pnv-fs-12)",
       }}
-      // #622: the name in full, for when the row cuts it short.
-      title={`${fullName} \u2014 drag onto the graph, or click it and then click where it goes`}
+      // #622: the name in full, for when the row cuts it short; #626: then
+      // how to place it, which depends on its kind.
+      title={rowTooltip(item, isDefault)}
     >
       {/* Icon, centred where the 8px colour dot was, taking the dot's width in
           the row (the negative margins) so the labels stay where they were. */}

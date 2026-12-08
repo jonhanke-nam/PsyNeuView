@@ -101,7 +101,7 @@ test.describe("Components icon strip (#372, #395)", { tag: "@ci" }, () => {
       "MappingProjection",
     ]);
     await expect(items.first()).toHaveAttribute("data-shortcut", "favourite");
-    await expect(items.nth(1)).toHaveAttribute("title", /^Recently used: .*Click, then click the graph to place it$/);
+    await expect(items.nth(1)).toHaveAttribute("title", /^Recently used: .*\. Drag onto the graph, or click it and then click where it goes$/);
 
     const lastCategory = (await palette.getByTestId("palette-category").last().boundingBox())!;
     const h = (await divider.boundingBox())!;
