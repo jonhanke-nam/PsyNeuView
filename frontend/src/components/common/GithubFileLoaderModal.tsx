@@ -19,6 +19,8 @@ import { DialogHeader } from "./dialog/DialogHeader";
 import { useDismiss } from "./dialog/useDismiss";
 import { Button } from "./Button";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
+import { GITHUB_OFF_MESSAGE, GITHUB_OFF_REASON, useGitHubEnabled } from "@/stores/githubStore";
+import { GitHubOffNotice } from "./GitHubOffNotice";
 
 const DEFAULT_REPO = "PrincetonUniversity/PsyNeuLink";
 const DEFAULT_REF = "devel";
@@ -256,7 +258,47 @@ const rowItemStyle = (selected: boolean): React.CSSProperties => ({
 
 // ─── Component ────────────────────────────────────────────────────────
 
-export function GithubFileLoaderModal({ onCancel, onLoaded }: GithubFileLoaderModalProps) {
+/**
+ * With Connect to GitHub off (#639) the dialog says so, with the way to turn
+ * it on, instead of a form that can't list or open anything; nothing is asked
+ * of GitHub or the backend.
+ */
+export function GithubFileLoaderModal(props: GithubFileLoaderModalProps) {
+  const enabled = useGitHubEnabled();
+  return enabled ? <GithubFileLoaderForm {...props} /> : <GithubOffDialog onCancel={props.onCancel} />;
+}
+
+function GithubOffDialog({ onCancel }: { onCancel: () => void }) {
+  useDismiss(true, onCancel);
+  return (
+    <div style={overlayStyle} onClick={onCancel}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="github-file-loader-title"
+        data-testid="github-file-loader-modal"
+        style={panelStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <DialogHeader title="Open file from GitHub" titleId="github-file-loader-title" onClose={onCancel} />
+        <div style={bodyStyle}>
+          <GitHubOffNotice
+            testId="github-file-loader-off"
+            what="Models can't be opened from GitHub."
+            onOpenSettings={onCancel}
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <Button kind="primary" data-testid="github-file-loader-off-close" onClick={onCancel}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GithubFileLoaderForm({ onCancel, onLoaded }: GithubFileLoaderModalProps) {
   const [repo, setRepo] = useState(DEFAULT_REPO);
   const [ref, setRef] = useState(DEFAULT_REF);
   const [path, setPath] = useState("");
@@ -525,6 +567,8 @@ function treeErrorMessage(err: ErrorDetail): string {
       return "GitHub rate limit hit. Add a token in Settings or wait a few minutes.";
     case "network":
       return "Couldn't reach GitHub. Check your connection.";
+    case GITHUB_OFF_REASON:
+      return GITHUB_OFF_MESSAGE;
     default:
       return err.message ?? "Couldn't load file list.";
   }
@@ -548,6 +592,8 @@ function openErrorMessage(err: ErrorDetail): string {
       return "GitHub rate limit hit. Add a token in Settings or wait a few minutes.";
     case "network":
       return "Couldn't reach GitHub. Check your connection.";
+    case GITHUB_OFF_REASON:
+      return GITHUB_OFF_MESSAGE;
     default:
       return err.message ?? "Couldn't open file.";
   }

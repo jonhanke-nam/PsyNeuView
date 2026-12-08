@@ -25,6 +25,7 @@
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Combobox } from "../Combobox";
+import { GitHubOffNoticeIfOff } from "../GitHubOffNotice";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { hasFileBridge, pickOpenPath } from "@/utils/fileBridge";
 import { formatJobElapsed, useInstallJob } from "./useInstallJob";
@@ -294,6 +295,7 @@ export function InstallControls({
 
         {choice?.kind === "other-github" && (
           <>
+            <GitHubOffNoticeIfOff testId="pnl-source-github-off" what="Another GitHub repo or branch is downloaded from GitHub." />
             <div style={row}>
               <label style={labelStyle}>Repo</label>
               <Combobox

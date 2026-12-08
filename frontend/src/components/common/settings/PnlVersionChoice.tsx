@@ -34,6 +34,7 @@ import type { InstallCapabilities, PnlFreshness } from "./types";
 import { formatJobElapsed, useInstallJob } from "./useInstallJob";
 import { useReleases } from "./useReleases";
 import { Button } from "../Button";
+import { GitHubOffNoticeIfOff } from "../GitHubOffNotice";
 
 /** When the development branch last moved, from the freshness check; null when it can't say. */
 function useBranchDate(pnl: PsyNeuLinkInfo): string | null {
@@ -195,6 +196,15 @@ export function PnlVersionChoice({
       <div style={{ ...mutedStyle, marginTop: 4 }}>
         One PsyNeuLink is in use at a time. Another repo, branch or your own checkout: {toDeveloper}
       </div>
+      {chosen === "latest" && (
+        <div style={{ marginTop: 6 }}>
+          <GitHubOffNoticeIfOff
+            testId="pnl-version-github-off"
+            showSettingsLink={false}
+            what="Latest development is downloaded and updated from GitHub."
+          />
+        </div>
+      )}
       {chosen === "official" && chosenRelease?.limited && !isRunning && (
         <div data-testid="pnl-version-limited" style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-warning)", background: "var(--pnv-warning-tint)", border: "1px solid var(--pnv-warning-border)", borderRadius: 4, padding: "6px 8px", marginTop: 6 }}>
           ⚠ {chosenRelease.limited_reason ?? "An older release: no run stepping."} Models still load and run.
