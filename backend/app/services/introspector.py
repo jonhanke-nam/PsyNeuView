@@ -220,7 +220,9 @@ def _load_and_introspect_inprocess(
     # model in this long-lived backend doesn't re-register names and suffix
     # them ('STATE' -> 'STATE-1'), which would surface as numbered nodes on the
     # canvas (#642). Mirrors sandbox_worker.py before its resilient load.
-    pnl.clear_registry()
+    from app.services import pnl_registry
+
+    pnl_registry.clear_registries(pnl)  # survives an empty name (#632)
 
     execution_error = None
     try:

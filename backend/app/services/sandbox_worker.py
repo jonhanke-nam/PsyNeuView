@@ -71,6 +71,11 @@ try:
     from app.services import model_folder
 except ModuleNotFoundError:
     import model_folder  # script context: sibling module
+# Clearing PsyNeuLink's name registries survives an empty name (#632).
+try:
+    from app.services import pnl_registry
+except ModuleNotFoundError:
+    import pnl_registry  # script context: sibling module
 
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
@@ -376,7 +381,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     if reset_registry:
         try:
             import psyneulink as pnl
-            pnl.clear_registry()
+            pnl_registry.clear_registries(pnl)
         except Exception:
             pass
 
@@ -1224,7 +1229,7 @@ def task_introspect(params):
     # and append '-N' suffixes ('STATE' -> 'STATE-1'), surfacing as numbered
     # nodes on the canvas (#642). Clear the registry before each load so names
     # stay clean across repeated opens/reloads.
-    pnl.clear_registry()
+    pnl_registry.clear_registries(pnl)
     try:
         module = load_module(file_path, run_user_code=developer_mode)
     except Exception as e:
@@ -1239,7 +1244,7 @@ def task_introspect(params):
         # objects defined before the error, and re-creating them would -1
         # suffix their names.
         try:
-            pnl.clear_registry()
+            pnl_registry.clear_registries(pnl)
             module, skipped_statements = load_module_resilient(
                 file_path, run_user_code=developer_mode
             )
