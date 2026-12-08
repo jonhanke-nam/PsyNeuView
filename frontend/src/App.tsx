@@ -21,6 +21,7 @@ import { useAssistantStore } from "./stores/assistantStore";
 import { Toolbar } from "./components/layout/Toolbar";
 import { BlankScreen } from "./components/layout/BlankScreen";
 import { SplitPane } from "./components/layout/SplitPane";
+import { PanelDockGrip } from "./components/layout/PanelDockDrag";
 import { BusyIndicator, BusyStatus } from "./components/common/BusyIndicator";
 import { NotificationBar } from "./components/common/NotificationBar";
 import { StatusBar } from "./components/common/StatusBar";
@@ -330,6 +331,9 @@ export default function App() {
                                 onClick={() => setBottomTab("assistant")}
                               />
                             )}
+                            {/* #533: the empty part of the tab bar is a grip: drag it to
+                                the right or bottom edge to dock the panel there. */}
+                            <PanelDockGrip dock={bottomDock} onDock={setBottomDock} areaTestId="split-inner" />
                             <PanelDockButton dock={bottomDock} onDock={setBottomDock} />
                           </div>
                           {/* Tab content — both panels stay mounted to preserve state */}
@@ -413,7 +417,6 @@ function PanelDockButton({ dock, onDock }: { dock: BottomDock; onDock: (d: Botto
       title={`${label} (Settings ▸ Appearance ▸ Panels)`}
       aria-label={label}
       style={{
-        marginLeft: "auto",
         marginRight: 6,
         padding: "3px 6px",
         display: "inline-flex",
