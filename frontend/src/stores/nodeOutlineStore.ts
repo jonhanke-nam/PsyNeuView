@@ -3,9 +3,9 @@
  *
  * One setting, the outline width of an ordinary node, in whole pixels; the
  * others follow from it, so they stay heavier at every width:
- *  - INPUT, OUTPUT and CONTROL nodes (when coloured by role): width + 4 px
- *    (was + 2; #190 moved the contrast between roles toward show_graph's,
- *    which draws them 3 to 1);
+ *  - INPUT, OUTPUT and CONTROL nodes (when coloured by role): width + 1 px
+ *    (+ 4 from #190, + 2 from #42, + 1 since #589: the red and green
+ *    outlines read as too heavy);
  *  - a selected or running node: its own outline + 2 px.
  * Whole pixels because Chrome draws a border at whole pixels, rounding down
  * even on Retina: a 3.5 px outline shows as 3 px.
@@ -32,11 +32,20 @@ export const NODE_OUTLINE_WIDTHS: number[] = Array.from(
   (_, i) => NODE_OUTLINE_MIN + i,
 );
 /**
- * How much heavier an INPUT/OUTPUT/CONTROL node's outline is. 2 px: at 4 px
- * (#190) the green and red outlines read as too heavy beside the black ones
- * (8 px against 4 by default); 6 against 4 still marks them clearly.
+ * How much heavier an INPUT/OUTPUT/CONTROL node's outline is: the one place
+ * the red and green role outlines' weight is set (the double ring of a
+ * recurrent node draws both its lines at it too). 1 px since #589 (5 px
+ * against 4 by default): at 2 px (#42, 6 against 4) and 4 px (#190, 8
+ * against 4) the green and red outlines read as too heavy.
  */
-export const NODE_OUTLINE_EMPHASIS_EXTRA = 2;
+export const NODE_OUTLINE_EMPHASIS_EXTRA = 1;
+/**
+ * The room a node's box keeps for an INPUT/OUTPUT/CONTROL outline above an
+ * ordinary one: 2 px, the emphasis outline's weight before #589. The outline
+ * lies inside the box, so the box allows for it; keeping the room as it was
+ * means a thinner outline changes no node's size, and so no layout (#589).
+ */
+export const NODE_OUTLINE_EMPHASIS_ROOM = 2;
 /** How much heavier a selected or running node's outline is than its own. */
 export const NODE_OUTLINE_SELECTED_EXTRA = 2;
 
