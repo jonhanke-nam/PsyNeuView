@@ -21,6 +21,26 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The docked trace bar left a walkthrough's Run tab no room (2026-12-07)
+
+**Caught by:** `e2e` shard 3 → `tour-ring-clear-of-text.spec.ts`, the
+pnl-simple-configurations case, on #567 (#533, step 1), before it merged.
+A real product bug.
+
+#567 moved the trace bar off the canvas and into the top of the bottom panel.
+A walkthrough shows every panel at the default sizes in a 1280 × 800 window,
+where the bottom panel is about 160 px tall. Once the run made a trace, the
+bar took about 40 px of that, the Run tab kept about 30 px, and the "Apply to
+cells" button sat under the input's sticky header, so the walkthrough's click
+could not land. The run, step, fit and tutorial specs had all passed, because
+they use taller panels.
+
+**Fix:** while the bar is docked in the panel at the bottom, the panel grows
+by the bar's height (`SplitPane`'s `secondExtra`, measured from the bar), so
+the panel's own content keeps the room it had; the canvas gives up the room
+and is fitted again. `run-space-nothing-covers.spec.ts` now checks that the
+Run tab keeps its height when the bar docks.
+
 ## PsyNeuLink's case-clashing branches broke the macOS install (2026-12-01)
 
 **Caught by:** `backend-tests` → "macOS PyTorch runs (#458)", at "Install
