@@ -130,12 +130,12 @@ def test_openai_compatible_bad_answer(provider):
 
 def test_unreachable_agent():
     agent = agents.OpenAICompatibleAgent(model="m", key=None, base_url="http://127.0.0.1:9")
-    with pytest.raises(agents.AgentError, match="couldn't reach"):
+    with pytest.raises(agents.AgentError, match="Couldn.t reach the service"):
         agent.reply(system="s", history=HISTORY[:1], tools=[])
 
 
 def test_make_agent_needs_key_for_anthropic_only():
-    with pytest.raises(agents.AgentError, match="no API key"):
+    with pytest.raises(agents.AgentError, match="No API key is set"):
         agents.make_agent({"type": "anthropic"}, key=None)
     assert agents.make_agent({"type": "anthropic"}, key=SECRET).model == agents.DEFAULT_ANTHROPIC_MODEL
     assert isinstance(agents.make_agent({"type": "openai_compatible", "base_url": "http://localhost:1"}, key=None), agents.OpenAICompatibleAgent)

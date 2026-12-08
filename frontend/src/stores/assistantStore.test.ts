@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_ASSISTANT_SETTINGS } from "./assistantTypes";
-import { noteUnreviewedResponse, useAssistantStore } from "./assistantStore";
+import { messageRefusal, noteUnreviewedResponse, useAssistantStore } from "./assistantStore";
 import { useModelStore } from "./modelStore";
 
 type Call = { url: string; init?: RequestInit };
@@ -181,6 +181,24 @@ describe("assistantStore (#179)", () => {
     expect(calls.some((c) => c.url.endsWith("/stop"))).toBe(true);
     expect(s.turn).toBe("idle");
     expect(s.lastDone?.type).toBe("done");
+  });
+
+  it("a message refused before sending says why in the conversation, not as an HTTP status (#586)", async () => {
+    const message = "No API key is set for the assistant. Add one in Settings ▸ AI assistant, or connect Claude instead.";
+    answers["POST /api/assistant/sessions"] = () => json({ id: "s1" });
+    answers["POST /api/assistant/sessions/s1/messages"] = () => json({ detail: { reason: "no_key", message } }, 400);
+    await useAssistantStore.getState().send("hello");
+    const s = useAssistantStore.getState();
+    expect(s.turn).toBe("idle");
+    expect(s.loadError).toBeNull();
+    const last = s.items[s.items.length - 1];
+    expect(last.kind === "event" && last.event).toMatchObject({ type: "error", reason: "no_key", message });
+    expect(calls.some((c) => c.url.includes("/events"))).toBe(false);
+  });
+
+  it("an older backend's plain-string refusal is shown as is (#586)", async () => {
+    expect(messageRefusal({ detail: "no agent is chosen in Settings" })).toEqual({ reason: "", message: "no agent is chosen in Settings" });
+    expect(messageRefusal({})).toBeNull();
   });
 
   it("marks a proposal stale on the accept 409 and never applies it", async () => {

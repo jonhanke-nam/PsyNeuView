@@ -153,6 +153,17 @@ let pollTimer: ReturnType<typeof setTimeout> | null = null;
 /** One poll at a time: a second caller joins the one in flight. */
 let pollInFlight: Promise<void> | null = null;
 
+/** The backend's `{reason, message}` for a message it refused before sending (#586), or null. */
+export function messageRefusal(body: Record<string, unknown>): { reason: string; message: string } | null {
+  const detail = body.detail;
+  if (detail && typeof detail === "object") {
+    const { reason, message } = detail as { reason?: unknown; message?: unknown };
+    if (typeof message === "string" && message) return { reason: typeof reason === "string" ? reason : "", message };
+  }
+  if (typeof detail === "string" && detail) return { reason: "", message: detail };
+  return null;
+}
+
 async function readJson(resp: Response): Promise<Record<string, unknown>> {
   try {
     return (await resp.json()) as Record<string, unknown>;
@@ -387,7 +398,18 @@ export const useAssistantStore = create<AssistantState>((set, get) => ({
       body: JSON.stringify({ text, context }),
     });
     if (!resp.ok) {
-      set({ turn: "idle", loadError: `The assistant did not take the message: HTTP ${resp.status}` });
+      // Refused before anything was sent (#586): no key, no agent set up.
+      // The backend says why in plain words; that goes in the conversation,
+      // under the message it was about, with a way to Settings when that is
+      // where the fix is.
+      const refusal = messageRefusal(await readJson(resp));
+      if (refusal) {
+        const event: AssistantEvent = { seq: 0, t: "", type: "error", message: refusal.message, reason: refusal.reason };
+        set((s) => ({ turn: "idle", items: [...s.items, { kind: "event", id: `r${itemSeq++}`, event }] }));
+        record("assistant", `Message not sent: ${refusal.reason || "refused"}`);
+        return;
+      }
+      set({ turn: "idle", loadError: `The assistant did not take the message (HTTP ${resp.status})` });
       return;
     }
     void get().poll();
