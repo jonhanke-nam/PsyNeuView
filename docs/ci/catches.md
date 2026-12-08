@@ -21,6 +21,27 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A node drag held back a re-fit until the drop, which then moved the view (2026-12-08)
+
+**Caught by:** the rc4 batch's local `@ci` e2e →
+`edge-routing-no-crossings.spec.ts`, "a node dragged while the layout switch
+reloads stays where it was dropped (#444)". It failed in two full runs and
+in 2 of 4 runs on its own. devel passed 6 of 6. A real product bug from
+#577 (#533 step 2).
+
+The node hadn't moved in the graph. The view had: zoom 1.38 → 1.57,
+"dropped" node 90 px off on screen. Instrumenting the fits showed the
+re-fit on a change of space (`useRefitOnSpaceChange`) firing just after the
+drop. That hook waits 80 ms for the size to hold still, but it restarted the
+wait on *every* update of the canvas's store while the size differed from
+the settled one. A node drag updates the store on every move, so a re-fit
+pending from a change of space just before the drag waited until the drop
+and then fitted the view under the node.
+
+**Fix:** only a change of size restarts the wait (`settleStep`, with a unit
+test in `useRefitOnSpaceChange.test.ts`). The #444 test then passed 8 of 8,
+and the re-fit, Undo, dock, notices and saves-in-history specs all pass.
+
 ## The dialog sweep seeded an open Components panel and expected the icon strip (2026-12-08)
 
 **Caught by:** the rc4 batch's local `@ci` e2e run →
