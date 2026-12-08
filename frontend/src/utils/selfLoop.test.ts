@@ -118,3 +118,56 @@ describe("a self-loop placed clear of the lines drawn near it", () => {
     expect(touches(loop, lines)).toBeCloseTo(least, 6);
   });
 });
+
+// #597: a loop travels downward by default (leaves high, comes back low, the
+// arrowhead pointing down); the setting turns it upward. Where it sits doesn't change.
+describe("a self-loop's direction", () => {
+  const tall = { cx: 100, cy: 100, a: 60, b: 30 };
+  it("leaves at the higher point and comes back at the lower, on either side", () => {
+    for (const side of [0, Math.PI, Math.PI / 4, (3 * Math.PI) / 4]) {
+      const loop = selfLoopGeometry(tall, side);
+      expect(loop.start.y).toBeLessThan(loop.end.y);
+      // The path runs from start to end, so the arrowhead at its end points down.
+      expect(loop.path.startsWith(`M ${loop.start.x} ${loop.start.y} C`)).toBe(true);
+      expect(loop.path.endsWith(`${loop.end.x} ${loop.end.y}`)).toBe(true);
+    }
+  });
+
+  it("upward reverses it, in the same place", () => {
+    for (const side of [0, Math.PI]) {
+      const down = selfLoopGeometry(tall, side, undefined, 1, "down");
+      const up = selfLoopGeometry(tall, side, undefined, 1, "up");
+      expect(up.start).toEqual(down.end);
+      expect(up.end).toEqual(down.start);
+      expect(up.apex.x).toBeCloseTo(down.apex.x, 6);
+      expect(up.apex.y).toBeCloseTo(down.apex.y, 6);
+    }
+  });
+
+  it("a placed loop keeps the side show_graph gives it and travels the chosen way", () => {
+    const down = placeSelfLoop(tall, [pathPoints("M 100 -200 L 100 400")]);
+    expect(down.side).toBe(0);
+    expect(down.start.y).toBeLessThan(down.end.y);
+    const up = placeSelfLoop(tall, [pathPoints("M 100 -200 L 100 400")], undefined, [], "up");
+    expect(up.side).toBe(0);
+    expect(up.start.y).toBeGreaterThan(up.end.y);
+  });
+
+  it("falls back to another side only where the usual one would hide something, and keeps its direction there", () => {
+    // A line rising past the node's right (a Bottom-Up layout's input line): the loop moves to the left.
+    const loop = placeSelfLoop(tall, [pathPoints("M 175 400 L 175 -200")]);
+    expect(loop.side).toBe(Math.PI);
+    expect(loop.start.y).toBeLessThan(loop.end.y);
+  });
+
+  it("never sits inside a node to keep off a line: nothing hidden comes first", () => {
+    // A node hard by the right and lines crowding every other side: the
+    // loop may lie on a line, but never in the node.
+    const box = { x: 165, y: 40, w: 200, h: 120 };
+    const lines = [-40, -10, 20, 50, 80, 110, 140, 170, 200, 230, 260].flatMap((v) => [
+      pathPoints(`M ${v} -200 L ${v} 400`), pathPoints(`M -200 ${v} L 160 ${v}`),
+    ]);
+    const loop = placeSelfLoop(tall, lines, undefined, [box]);
+    expect(loopContact(pathPoints(loop.path, 3), [], [box]).inNodes).toBe(0);
+  });
+});
