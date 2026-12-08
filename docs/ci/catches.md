@@ -21,6 +21,22 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## Reset panel layout's unit test used `Array.at`, which tsc's target lacks (2026-12-08)
+
+**Caught by:** `typecheck (tsc)` on #583 (#582), and every e2e shard and the
+tutorials job with it, since they run `tsc -b` before building. Caught again
+by the rc4 batch's local `tsc -b`. Not a product bug: a test that could not
+compile.
+
+`resetPanelLayout.test.ts` read the newest notice with
+`notifications.at(-1)`. `Array.prototype.at` is ES2022, and the frontend's
+`lib` is older, so tsc refused it. Vitest doesn't type-check, so the unit test
+itself passed, which is why the PR's vitest job stayed green while the rest
+went red.
+
+**Fix:** index by length instead (`notifications[notifications.length - 1]`),
+on the rc4 batch branch. #583's own branch needs the same line.
+
 ## The docked trace bar left a walkthrough's Run tab no room (2026-12-07)
 
 **Caught by:** `e2e` shard 3 → `tour-ring-clear-of-text.spec.ts`, the
