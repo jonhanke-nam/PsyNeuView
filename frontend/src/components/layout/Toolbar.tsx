@@ -3471,6 +3471,9 @@ function ManagedSourceBadge({ from, title, style }: { from: string; title?: stri
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
+      // The walkthrough bar's buttons (Next, Replay) aren't "elsewhere": a
+      // step can open this menu and the next one point inside it (#569).
+      if ((e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);
@@ -3563,6 +3566,9 @@ function FormatBadge() {
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
+      // The walkthrough bar's buttons (Next, Replay) aren't "elsewhere": a
+      // step can open this menu and the next one point inside it (#569).
+      if ((e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);
@@ -3667,6 +3673,9 @@ function WalkthroughMenu() {
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
+      // The walkthrough bar's buttons (Next, Replay) aren't "elsewhere": a
+      // step can open this menu and the next one point inside it (#569).
+      if ((e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);
@@ -3915,6 +3924,9 @@ function LayoutMenu() {
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
+      // The walkthrough bar's buttons (Next, Replay) aren't "elsewhere": a
+      // step can open this menu and the next one point inside it (#569).
+      if ((e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')) return;
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);

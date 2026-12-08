@@ -50,6 +50,7 @@ import {
   noteTutorialModel,
   returnToTutorialModel,
   startTutorialOver,
+  goBackToStep,
   undoStepEdits,
 } from "@/utils/tutorialGuard";
 import { clearProgress, progressFor, saveProgress, STALE_MESSAGE } from "@/utils/tutorialProgress";
@@ -300,14 +301,38 @@ export function TourBar() {
     if (!missingNode) setOpenFailed(false);
   }, [missingNode]);
 
+  // A finished step waits for Next (#569): its words often describe what the
+  // learner's click has only just revealed, so they stay up beside "✓ Done"
+  // until the learner has looked. Held per step, so undoing the thing (a
+  // click elsewhere that clears the selection) doesn't take the Next away.
+  // A step that only explains has had its Next already, and moves straight on.
+  // Not while another model is open: its steps wait for the learner to go back,
+  // and the held step offers Next again once they do.
+  const moveOn = useTourHighlightStore((h) => h.moveOn);
+  // A step gone back to (#568) is done afresh, and waits for Next even with
+  // "Move on by itself" on: its condition may hold already.
+  const backCount = useTourStore((s) => s.backCount);
+  const wentBack = useTourStore((s) => s.wentBack);
+  const doneKey = step ? `${tourKey}/${stepIndex}/${step.id}/${backCount}` : null;
+  const [heldDone, setHeldDone] = useState<string | null>(null);
+  // Held only once it has lasted a moment: a start clears any leftover
+  // selection one render late, and that render's "done" isn't the learner's.
+  useEffect(() => {
+    if (!complete || !doneKey) return;
+    const t = setTimeout(() => setHeldDone(doneKey), 250);
+    return () => clearTimeout(t);
+  }, [complete, doneKey]);
+  const waiting = !!step && !finished && !step.done.next && (!moveOn || wentBack) && !offModel && (complete || heldDone === doneKey);
+
   // Advance once the learner has done the thing, after a beat so the tick is
-  // visible rather than the step vanishing the instant they act. Not while
+  // visible rather than the step vanishing the instant they act. Only for a
+  // step that only explains, or with "Move on by itself" on. Not while
   // paused: the tick shows, and the step waits for Resume.
   useEffect(() => {
-    if (!step || !complete || paused) return;
+    if (!step || !complete || paused || waiting) return;
     const t = setTimeout(advance, 1200);
     return () => clearTimeout(t);
-  }, [step, complete, paused, advance]);
+  }, [step, complete, paused, waiting, advance]);
 
   // A finished walkthrough closes itself rather than leaving an empty bar.
   useEffect(() => {
@@ -384,8 +409,10 @@ export function TourBar() {
   const voice = narration ? narrationVoiceName(speechEngine()?.getVoices?.() ?? []) : null;
   const instruction = finished
     ? "✓ Walkthrough complete."
-    : complete
-      ? "✓ Done."
+    : waiting
+      ? step && fillShortcutKeys(step.instruct, shortcuts)
+      : complete
+        ? "✓ Done."
       : holdForPointer
         ? "…"
         : step && fillShortcutKeys(step.instruct, shortcuts);
@@ -398,6 +425,8 @@ export function TourBar() {
       // Which step the bar is on, for the e2e driver (#487): "✓ Done." reads
       // the same on every step, so the text alone can't say whose it is.
       data-step={finished ? "complete" : String(stepIndex + 1)}
+      // Done and waiting for Next (#569): the words stay the step's own.
+      data-done={waiting ? "true" : "false"}
       style={{
         flexShrink: 0,
         display: "flex",
@@ -425,19 +454,30 @@ export function TourBar() {
         {walkthrough.title}
       </span>
 
-      {/* One dot per step: where the learner is, and how much is left. */}
-      <span style={{ display: "flex", gap: 4, flexShrink: 0 }} aria-hidden="true">
-        {walkthrough.steps.map((s, i) => (
-          <span
-            key={s.id}
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: i < stepIndex ? "var(--pnv-walkthrough-done)" : i === stepIndex ? "var(--pnv-walkthrough-current)" : "var(--pnv-walkthrough-todo)",
-            }}
-          />
-        ))}
+      {/* One dot per step: where the learner is, and how much is left. A
+          step already done goes back there when clicked (#568). */}
+      <span style={{ display: "flex", gap: 4, flexShrink: 0, alignItems: "center" }}>
+        {walkthrough.steps.map((s, i) => {
+          const dot = {
+            width: 7,
+            height: 7,
+            borderRadius: "50%",
+            background: i < stepIndex ? "var(--pnv-walkthrough-done)" : i === stepIndex ? "var(--pnv-walkthrough-current)" : "var(--pnv-walkthrough-todo)",
+          };
+          return i < stepIndex && !finished ? (
+            <button
+              key={s.id}
+              type="button"
+              data-testid={`tour-dot-${i + 1}`}
+              onClick={() => void goBackToStep(i)}
+              title={`Go back to step ${i + 1}`}
+              aria-label={`Go back to step ${i + 1}`}
+              style={{ ...dot, padding: 0, border: "none", cursor: "pointer" }}
+            />
+          ) : (
+            <span key={s.id} aria-hidden="true" style={dot} />
+          );
+        })}
       </span>
 
       <span style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-walkthrough-label)", whiteSpace: "nowrap" }}>
@@ -670,9 +710,32 @@ export function TourBar() {
         </button>
       )}
 
+      {/* Done, and waiting for the learner (#569): the step's words stay up
+          until they go on. */}
+      {waiting && (
+        <>
+          <span data-testid="tour-done" style={{ fontWeight: 600, color: "var(--pnv-walkthrough-done)", whiteSpace: "nowrap" }}>
+            ✓ Done
+          </span>
+          <button type="button" data-testid="tour-continue" onClick={advance} title="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
+            Next ▸
+          </button>
+        </>
+      )}
+
       {/* Playback (#1310): pause the walkthrough, replay this step, skip it. */}
       {!finished && (
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+          <button
+            type="button"
+            data-testid="tour-back"
+            onClick={() => void goBackToStep(stepIndex - 1)}
+            disabled={stepIndex === 0}
+            title="Back: the previous step, with the model as it was when that step began"
+            style={{ ...barButton, opacity: stepIndex === 0 ? 0.5 : 1 }}
+          >
+            ◂ Back
+          </button>
           <button
             type="button"
             data-testid="tour-pause"
