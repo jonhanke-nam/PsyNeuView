@@ -634,7 +634,12 @@ settings:
       symbol. No size changes a frame's or a node's size or moves anything: a
       frame's buttons keep their bottom edge at the foot of the header row and
       grow upwards inside the frame, and Expand grows into the room a
-      collapsed composition keeps beside its name. Applies at once.
+      collapsed composition keeps beside its name. Applies at once. Zoomed
+      out, whatever the size, the buttons stop shrinking at 20 px on screen:
+      they are drawn larger than the zoom makes them, as an overlay from the
+      header's right end that can reach just above the frame's top edge (and
+      Expand out past the collapsed composition's right edge), so they still
+      push nothing; zoomed in, they scale as usual.
 
   - id: graph-layout-default
     label: Appearance ▸ Automatic layout ▸ How models are arranged

@@ -674,8 +674,9 @@ function CompositionButtonSizeRow() {
       <SettingLabel title="Composition button size" htmlFor="setting-graph-composition-button-size">
         The buttons on a composition in the graph: Enter, Inset and Collapse on
         an open one, Expand on a collapsed one. They grow and shrink with the
-        zoom; this is their size at 100%. No size moves anything or changes a
-        composition's size.
+        zoom; this is their size at 100%, and zoomed out they stop shrinking
+        at 20 px on screen. No size moves anything or changes a composition's
+        size.
       </SettingLabel>
       <select
         id="setting-graph-composition-button-size"
