@@ -33,10 +33,12 @@ import { isCircle, nodeShapeFor, polygonPoints, shapeTooltip, SHAPE_INFO, SHAPE_
 import { PROJECTION_KIND_INFO, PROJECTION_KIND_ORDER, projectionKindsPresent, type ProjectionKind } from "@/utils/projectionLook";
 import {
   clampOffset,
+  cornerFloor,
   cornerToward,
   fitsIn,
   passedThreshold,
   snapToCorner,
+  type Floor,
   type LegendAnchor,
   type Size,
 } from "@/utils/legendAnchor";
@@ -56,9 +58,14 @@ const PROJECTION_ITEM = {
   description: "Data projection — actual data flow between nodes",
 };
 
-/** CSS for something of `size` at `anchor`, kept inside `area` once both are known. */
-function anchoredStyle(anchor: LegendAnchor, size: Size | null, area: Size | null): React.CSSProperties {
-  const { dx, dy } = size && area ? clampOffset(anchor, size, area) : anchor;
+/**
+ * CSS for something of `size` at `anchor`, clear of the controls (`floor`)
+ * and kept inside `area` once both are known.
+ */
+function anchoredStyle(anchor: LegendAnchor, size: Size | null, area: Size | null, floor: Floor): React.CSSProperties {
+  const { dx, dy } = size && area
+    ? clampOffset(anchor, size, area, floor)
+    : { dx: Math.max(anchor.dx, floor.dx), dy: Math.max(anchor.dy, floor.dy) };
   const left = anchor.corner.endsWith("l");
   const top = anchor.corner.startsWith("t");
   return {
@@ -93,6 +100,9 @@ export function GSCLegend() {
   const [area, setArea] = useState<Size | null>(null);
   const [panelSize, setPanelSize] = useState<Size | null>(null);
   const [buttonSize, setButtonSize] = useState<Size | null>(null);
+  // The zoom and fit controls' box, from the area's top left: the Legend
+  // keeps clear of them in the bottom-left (#55).
+  const [controls, setControls] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   // While dragged: where its top left is, from the area's top left.
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const isPanel = el?.dataset.testid === "gsc-legend";
@@ -100,15 +110,30 @@ export function GSCLegend() {
   useLayoutEffect(() => {
     const parent = el?.parentElement;
     if (!el || !parent) return;
+    // The controls come and go with the canvas, so they are looked for each time.
+    let watchedControls: Element | null = null;
     const measure = () => {
+      const controlsEl = parent.querySelector(".react-flow__controls");
+      if (controlsEl && controlsEl !== watchedControls) {
+        watchedControls = controlsEl;
+        ro.observe(controlsEl);
+      }
       const a = { w: parent.clientWidth, h: parent.clientHeight };
       setArea((old) => (sameSize(old, a) ? old : a));
+      if (controlsEl) {
+        const pr = parent.getBoundingClientRect();
+        const r = controlsEl.getBoundingClientRect();
+        const c = { x0: r.left - pr.left, y0: r.top - pr.top, x1: r.right - pr.left, y1: r.bottom - pr.top };
+        setControls((old) =>
+          old && old.x0 === c.x0 && old.y0 === c.y0 && old.x1 === c.x1 && old.y1 === c.y1 ? old : c,
+        );
+      }
       const own = { w: el.offsetWidth, h: el.offsetHeight };
       if (own.w === 0 && own.h === 0) return;
       (isPanel ? setPanelSize : setButtonSize)((old) => (sameSize(old, own) ? old : own));
     };
-    measure();
     const ro = new ResizeObserver(measure);
+    measure();
     ro.observe(parent);
     ro.observe(el);
     return () => ro.disconnect();
@@ -117,6 +142,7 @@ export function GSCLegend() {
   // Too small to hold the panel: folded to its button until there is room.
   const foldedForSpace = visible && !!panelSize && !!area && !fitsIn(panelSize, area);
   const showPanel = visible && !foldedForSpace;
+  const floor = cornerFloor(anchor.corner, controls);
 
   // A move re-fits a view the app placed, so the fit keeps clear of the
   // Legend where it now is (#593 point 4). A view the person moved is theirs.
@@ -239,7 +265,7 @@ export function GSCLegend() {
         data-pnv-canvas-overlay="legend"
         style={{
           position: "absolute",
-          ...anchoredStyle(anchor, buttonSize, area),
+          ...anchoredStyle(anchor, buttonSize, area, floor),
           zIndex: 10,
           background: "var(--pnv-surface)",
           border: "1px solid var(--pnv-border-light)",
@@ -274,7 +300,7 @@ export function GSCLegend() {
       data-pnv-canvas-overlay="legend"
       style={{
         position: "absolute",
-        ...(drag ? { left: drag.x, top: drag.y } : anchoredStyle(anchor, panelSize, area)),
+        ...(drag ? { left: drag.x, top: drag.y } : anchoredStyle(anchor, panelSize, area, floor)),
         zIndex: 10,
         background: "var(--pnv-surface)",
         border: "1px solid var(--pnv-border-light)",

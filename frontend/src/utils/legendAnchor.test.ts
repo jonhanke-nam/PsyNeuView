@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampOffset,
+  cornerFloor,
   cornerToward,
   DEFAULT_LEGEND_ANCHOR,
   fitsIn,
@@ -49,6 +50,30 @@ describe("clampOffset: the Legend stays wholly in the graph area", () => {
     const bigger = placedBox({ corner: "tr", dx: 12, dy: 12 }, { w: 300, h: 250 }, AREA);
     expect(bigger.x1).toBe(b.x1);
     expect(bigger.y0).toBe(b.y0);
+  });
+});
+
+describe("cornerFloor: never over the zoom and fit controls (#55)", () => {
+  const controls = { x0: 15, y0: 450, x1: 41, y1: 585 };
+
+  it("keeps the bottom-left Legend past the controls' right edge", () => {
+    const floor = cornerFloor("bl", controls);
+    expect(floor).toEqual({ dx: 41 + 8, dy: 0 });
+    const b = placedBox({ corner: "bl", dx: 12, dy: 12 }, LEGEND, AREA, floor);
+    expect(b.x0).toBeGreaterThanOrEqual(controls.x1);
+    expect(b.y1).toBe(600 - 12);
+    // An offset already past them is kept.
+    expect(clampOffset({ corner: "bl", dx: 100, dy: 12 }, LEGEND, AREA, floor)).toEqual({ dx: 100, dy: 12 });
+  });
+
+  it("is nothing in the other corners, or with no controls", () => {
+    for (const corner of ["tl", "tr", "br"] as const) expect(cornerFloor(corner, controls)).toEqual({ dx: 0, dy: 0 });
+    expect(cornerFloor("bl", null)).toEqual({ dx: 0, dy: 0 });
+  });
+
+  it("gives way to staying on screen in a narrow area", () => {
+    const floor = cornerFloor("bl", controls);
+    expect(clampOffset({ corner: "bl", dx: 12, dy: 12 }, LEGEND, { w: 220, h: 600 }, floor)).toEqual({ dx: 20, dy: 12 });
   });
 });
 

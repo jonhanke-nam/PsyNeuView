@@ -14,6 +14,10 @@
  * when the room comes back. When the area is smaller than the Legend itself
  * it can't fit at all, and folds to its button (`fitsIn`).
  *
+ * The zoom and fit controls sit in the bottom-left. A Legend over them takes
+ * every click meant for them (#55), so in that corner it sits beside them,
+ * past their right edge (`cornerFloor`).
+ *
  * Dragged and dropped, it snaps to the corner nearest its middle, keeping its
  * offset from that corner (`snapToCorner`). From the keyboard, the arrow keys
  * send it to the next corner that way (`cornerToward`).
@@ -60,16 +64,39 @@ export function fitsIn(size: Size, area: Size): boolean {
   return size.w <= area.w && size.h <= area.h;
 }
 
+/** The least offset a corner allows; 0 both ways except beside the controls. */
+export interface Floor {
+  dx: number;
+  dy: number;
+}
+
+const NO_FLOOR: Floor = { dx: 0, dy: 0 };
+
+/** The gap, in px, between the Legend and the zoom controls beside it. */
+export const CONTROLS_GAP_PX = 8;
+
 /**
- * The offset to draw at: the anchor's own, cut down only as far as keeps
- * something of `size` wholly inside `area`. Never below 0: when it can't fit,
- * it sits against the corner (and the caller folds it, `fitsIn`).
+ * The least offset in `corner`, given the zoom and fit controls' box
+ * (`controls`, from the area's top left, or null when there are none): in the
+ * bottom-left, the Legend keeps past their right edge so it never covers them
+ * (#55). Every other corner: none.
  */
-export function clampOffset(anchor: LegendAnchor, size: Size, area: Size): { dx: number; dy: number } {
+export function cornerFloor(corner: Corner, controls: { x0: number; y0: number; x1: number; y1: number } | null): Floor {
+  if (corner !== "bl" || !controls) return NO_FLOOR;
+  return { dx: Math.max(0, Math.ceil(controls.x1) + CONTROLS_GAP_PX), dy: 0 };
+}
+
+/**
+ * The offset to draw at: the anchor's own (at least `floor`), cut down only
+ * as far as keeps something of `size` wholly inside `area`. Staying on screen
+ * wins over the floor. Never below 0: when it can't fit, it sits against the
+ * corner (and the caller folds it, `fitsIn`).
+ */
+export function clampOffset(anchor: LegendAnchor, size: Size, area: Size, floor: Floor = NO_FLOOR): { dx: number; dy: number } {
   const room = (a: number, s: number) => Math.max(0, a - s);
   return {
-    dx: Math.min(Math.max(0, anchor.dx), room(area.w, size.w)),
-    dy: Math.min(Math.max(0, anchor.dy), room(area.h, size.h)),
+    dx: Math.min(Math.max(0, floor.dx, anchor.dx), room(area.w, size.w)),
+    dy: Math.min(Math.max(0, floor.dy, anchor.dy), room(area.h, size.h)),
   };
 }
 
@@ -77,8 +104,13 @@ export function clampOffset(anchor: LegendAnchor, size: Size, area: Size): { dx:
  * The box (from the area's top left) that something of `size` takes at
  * `anchor`, clamped into `area`.
  */
-export function placedBox(anchor: LegendAnchor, size: Size, area: Size): { x0: number; y0: number; x1: number; y1: number } {
-  const { dx, dy } = clampOffset(anchor, size, area);
+export function placedBox(
+  anchor: LegendAnchor,
+  size: Size,
+  area: Size,
+  floor: Floor = NO_FLOOR,
+): { x0: number; y0: number; x1: number; y1: number } {
+  const { dx, dy } = clampOffset(anchor, size, area, floor);
   const x0 = anchor.corner.endsWith("l") ? dx : area.w - dx - size.w;
   const y0 = anchor.corner.startsWith("t") ? dy : area.h - dy - size.h;
   return { x0, y0, x1: x0 + size.w, y1: y0 + size.h };
