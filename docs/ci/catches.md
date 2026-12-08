@@ -21,6 +21,27 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## Learning hidden by default, and a shorter Run tab, met the walkthroughs (2026-12-07)
+
+**Caught by:** `tutorials` → `pnl-learning.tutorial.spec.ts`, and `e2e` →
+`drag-to-connect-stage3.spec.ts`, `ui-text-equivalence.spec.ts` and
+`tour-ring-clear-of-text.spec.ts`, locally on the 0.6.18-rc3 batch, where
+#571 and #567 first met the rest (their own CI was still running)
+
+- **#571 (the canvas follows show_graph's Learning choice, #527)** starts
+  with learning parts hidden, as show_graph does. The XOR walkthrough waits
+  for Comparator, which was no longer drawn, so it stopped at step 1; the
+  Hebbian and TD walkthroughs point at learning parts too. A walkthrough can
+  now say `learning: shown`, and those three do. Four drag-to-connect tests
+  and one text-equivalence test need a learning mechanism on the canvas;
+  they now press Show learning on the notice, then fit.
+- **#567 (the trace bar docks to the bottom panel, #533)** takes the bar's
+  height from the panel. At 1280x800 with the walkthrough bar, the Run tab
+  is then so short that a node card's sticky header lies over its Paste CSV
+  toggle, and the walkthrough driver's click hit the header. The driver now
+  opens it from the keyboard. Whether the docked bar should take its room
+  from the canvas instead is an open question on the batch PR.
+
 ## Two guards met two 0.6.18-rc3 changes (2026-12-07)
 
 **Caught by:** `backend pytest` → `test_model_writes_registered.py`, red on
