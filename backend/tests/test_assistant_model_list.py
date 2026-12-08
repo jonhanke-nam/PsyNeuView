@@ -122,10 +122,10 @@ def test_openai_compatible_and_ollama_lists(client, opener):
 @pytest.mark.parametrize(
     "error, expected",
     [
-        (http_error(401), "The key was refused (HTTP 401)"),
+        (http_error(401), "The service refused the API key (HTTP 401)"),
         (http_error(404), "api.anthropic.com has no model list (HTTP 404)"),
-        (http_error(429), "Rate limited or out of credit"),
-        (urllib.error.URLError("nodename nor servname provided"), "Couldn't reach api.anthropic.com"),
+        (http_error(429), "The service is limiting how often it can be used (HTTP 429)"),
+        (urllib.error.URLError("nodename nor servname provided"), "Couldn't reach the service at api.anthropic.com"),
         (agents.AgentRedirected(302, "http://elsewhere.example/"), "The agent's server answered with a redirect"),
     ],
 )

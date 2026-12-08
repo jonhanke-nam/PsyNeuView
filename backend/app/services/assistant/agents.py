@@ -101,6 +101,7 @@ class AgentError(Exception):
         timed_out: bool = False,
         reason: str = "",
         retry_after: float | None = None,
+        error_type: str = "",
     ):
         super().__init__(message)
         self.status = status
@@ -109,6 +110,8 @@ class AgentError(Exception):
         self.timed_out = timed_out
         self.reason = reason
         self.retry_after = retry_after
+        #: The service's own name for the error (Anthropic: ``error.type``), when it gave one.
+        self.error_type = error_type
 
 
 # ── why a turn failed, in plain words (#586) ─────────────────────────────
@@ -125,15 +128,30 @@ REASON_KEY_REFUSED = "key_refused"
 REASON_RATE_LIMITED = "rate_limited"
 #: The service is down, overloaded, unreachable or too slow (5xx, network, timeout).
 REASON_UNAVAILABLE = "unavailable"
+#: The Anthropic account has run out of credit (a 400 that says so).
+REASON_OUT_OF_CREDIT = "out_of_credit"
 #: The service doesn't know the model chosen.
 REASON_MODEL_NOT_FOUND = "model_not_found"
 #: Anything else: the status and the service's own words, briefly.
 REASON_OTHER = "other"
 
 #: The reasons the fix for is in Settings ▸ AI assistant; the page offers a button there.
-SETTINGS_REASONS = frozenset({REASON_NO_KEY, REASON_NOT_SET_UP, REASON_KEY_REFUSED, REASON_MODEL_NOT_FOUND})
+SETTINGS_REASONS = frozenset({REASON_NO_KEY, REASON_NOT_SET_UP, REASON_KEY_REFUSED, REASON_MODEL_NOT_FOUND, REASON_OUT_OF_CREDIT})
 
 NO_KEY_MESSAGE = "No API key is set for the assistant. Add one in Settings ▸ AI assistant, or connect Claude instead."
+
+OUT_OF_CREDIT_MESSAGE = (
+    "Your Anthropic account is out of credit. Add credit in the Anthropic console, "
+    "or connect Claude through your subscription instead."
+)
+
+
+def _is_out_of_credit(e: AgentError) -> bool:
+    """Anthropic says so with ``billing_error``, or a 400 whose text names the credit balance."""
+    if e.error_type == "billing_error":
+        return True
+    return e.status in (400, 402, 403) and "credit balance" in (e.detail or "").lower()
+
 
 #: The service's own words are shown at most this long.
 MAX_DETAIL_SHOWN = 200
@@ -160,13 +178,15 @@ def plain_error(e: AgentError, *, host: str, model: str, has_key: bool) -> Agent
     def made(message: str, reason: str) -> AgentError:
         return AgentError(
             message, status=status, detail=e.detail, unreachable=e.unreachable, timed_out=e.timed_out,
-            reason=reason, retry_after=e.retry_after,
+            reason=reason, retry_after=e.retry_after, error_type=e.error_type,
         )
 
     if e.unreachable:
         if e.timed_out:
             return made(f"The service at {host} didn't answer in time. Try again in a little while; if it keeps happening, check the network.", REASON_UNAVAILABLE)
         return made(f"Couldn't reach the service at {host}. Check the network, and the server address in Settings ▸ AI assistant.", REASON_UNAVAILABLE)
+    if _is_out_of_credit(e):
+        return made(OUT_OF_CREDIT_MESSAGE, REASON_OUT_OF_CREDIT)
     if status in (401, 403):
         if not has_key:
             return made(f"The service at {host} needs an API key (HTTP {status}). Add one in Settings ▸ AI assistant.", REASON_NO_KEY)
@@ -291,17 +311,20 @@ def _send(request: urllib.request.Request, headers: dict, timeout: float) -> dic
         raise AgentError(str(e)) from None
     except urllib.error.HTTPError as e:
         detail = ""
+        error_type = ""
         try:
             payload = json.loads(e.read().decode("utf-8"))
             error = payload.get("error") if isinstance(payload, dict) else None
             detail = str((error.get("message") if isinstance(error, dict) else error) or (payload.get("message") if isinstance(payload, dict) else "") or "")[:300]
+            if isinstance(error, dict) and isinstance(error.get("type"), str):
+                error_type = error["type"][:64]
         except Exception:
             pass
         detail = _scrub(detail, secrets)
         retry_after = _parse_retry_after(e.headers.get("retry-after") if e.headers is not None else None)
         raise AgentError(
             f"the agent answered HTTP {e.code}" + (f": {detail}" if detail else ""),
-            status=e.code, detail=detail, retry_after=retry_after,
+            status=e.code, detail=detail, retry_after=retry_after, error_type=error_type,
         ) from None
     except urllib.error.URLError as e:
         if isinstance(e.reason, TimeoutError):
@@ -376,25 +399,15 @@ def test_connection(agent_settings: dict, *, key: str | None, timeout: float = T
         _post_json(url, headers, body, timeout=timeout)
     except AgentError as e:
         ms = int((time.monotonic() - started) * 1000)
-        return ConnectionResult(False, kind, model, ms, _connection_message(e, host=host, model=model_words))
+        return ConnectionResult(False, kind, model, ms, _connection_message(e, host=host, model=model, has_key=bool(key)))
     ms = int((time.monotonic() - started) * 1000)
     return ConnectionResult(True, kind, model, ms, f"Connected to {name}, model {model_words}, in {ms} ms")
 
 
-def _connection_message(e: AgentError, *, host: str, model: str) -> str:
-    detail = (e.detail or "").lower()
-    if e.unreachable:
-        return f"Couldn't reach {host}. Check the network and the server address."
-    if e.status in (401, 403):
-        return f"The key was refused (HTTP {e.status})"
-    if e.status == 404 or (e.status == 400 and "model" in detail):
-        return f"The model name isn't recognised: {model}"
-    if e.status == 429:
-        return "Rate limited or out of credit (HTTP 429)"
-    if e.status is not None:
-        return f"The agent answered HTTP {e.status}" + (f": {e.detail}" if e.detail else "")
-    # A redirect refused, or an answer that wasn't JSON: the message is safe.
-    return str(e)[:1].upper() + str(e)[1:]
+def _connection_message(e: AgentError, *, host: str, model: str, has_key: bool = True) -> str:
+    """Test connection and the model list say what a conversation would
+    (#586): the same plain words from :func:`plain_error`."""
+    return str(plain_error(e, host=host, model=model, has_key=has_key))
 
 
 # ── The model list (#370) ────────────────────────────────────────────────
@@ -444,7 +457,7 @@ def list_models(agent_settings: dict, *, key: str | None, timeout: float = TEST_
         payload = _get_json(url, headers, timeout=timeout)
     except AgentError as e:
         host = urlparse(url).hostname or base
-        message = f"{host} has no model list (HTTP 404)" if e.status == 404 else _connection_message(e, host=host, model="")
+        message = f"{host} has no model list (HTTP 404)" if e.status == 404 else _connection_message(e, host=host, model="", has_key=bool(key))
         return ModelList(False, kind, [], DEFAULT_ANTHROPIC_MODEL if kind == "anthropic" else "", message)
     models = parse_models(payload)
     if not models:

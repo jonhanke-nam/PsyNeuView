@@ -121,11 +121,14 @@ def test_openai_compatible(client, opener):
 @pytest.mark.parametrize(
     "error, expected",
     [
-        (http_error(401, "invalid x-api-key"), "The key was refused (HTTP 401)"),
-        (http_error(404, "model: nope"), "The model name isn't recognised: nope"),
-        (http_error(429, "rate limit"), "Rate limited or out of credit"),
-        (urllib.error.URLError("nodename nor servname provided"), "Couldn't reach api.anthropic.com"),
-        (TimeoutError("timed out"), "Couldn't reach api.anthropic.com"),
+        # The same plain words as a conversation (#586).
+        (http_error(401, "invalid x-api-key"), "The service refused the API key (HTTP 401). It may be mistyped, expired or revoked"),
+        (http_error(404, "model: nope"), "The service doesn't recognise the model nope (HTTP 404)"),
+        (http_error(429, "rate limit"), "The service is limiting how often it can be used (HTTP 429). Wait a minute"),
+        (http_error(503, "overloaded"), "The service is unavailable or overloaded right now (HTTP 503)"),
+        (http_error(400, "Your credit balance is too low to access the Anthropic API."), "Your Anthropic account is out of credit."),
+        (urllib.error.URLError("nodename nor servname provided"), "Couldn't reach the service at api.anthropic.com"),
+        (TimeoutError("timed out"), "The service at api.anthropic.com didn't answer in time"),
     ],
 )
 def test_failures_in_plain_english(client, opener, caplog, error, expected):
