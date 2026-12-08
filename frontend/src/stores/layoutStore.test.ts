@@ -375,3 +375,90 @@ describe("the bottom panel's dock (#533)", () => {
     expect(useLayoutStore.getState().innerSizes).toEqual(DEFAULT_INNER_SIZES);
   });
 });
+
+describe("Reset panel layout (#582)", () => {
+  beforeEach(() => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function moved() {
+    const store = await freshStore();
+    const { usePaletteStore } = await import("./paletteStore");
+    const s = () => store.useLayoutStore.getState();
+    s().applyPreset("everything");
+    s().setOuterSizes([40, 60]);
+    s().setInnerSizes([50, 50]);
+    return { ...store, usePaletteStore, s };
+  }
+
+  it("puts every panel back as on a new install, and forgets the stored layout", async () => {
+    const { s, usePaletteStore, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES } = await moved();
+    s().resetPanelLayout();
+    expect(s().codeVisible).toBe(false);
+    expect(s().graphVisible).toBe(true);
+    expect(s().bottomVisible).toBe(false);
+    expect(s().outerSizes).toEqual(DEFAULT_OUTER_SIZES);
+    expect(s().innerSizes).toEqual(DEFAULT_INNER_SIZES);
+    // The Components panel follows its starting setting: the icon strip by default.
+    expect(usePaletteStore.getState().isOpen).toBe(false);
+    for (const key of [
+      "psyneuview_layout_code_visible",
+      "psyneuview_layout_graph_visible",
+      "psyneuview_layout_bottom_visible",
+      "psyneuview_layout_outer_sizes",
+      "psyneuview_layout_inner_sizes",
+      "psyneuview_palette_open",
+    ]) {
+      expect(localStorage.getItem(key), key).toBeNull();
+    }
+    // A reload after the reset reads as a new install.
+    const again = await freshStore();
+    expect(again.useLayoutStore.getState().codeVisible).toBe(false);
+    expect(again.useLayoutStore.getState().outerSizes).toEqual(DEFAULT_OUTER_SIZES);
+  });
+
+  it("opens the Components panel as its starting setting says", async () => {
+    localStorage.setItem("psyneuview.components.start", "open");
+    const { s, usePaletteStore } = await moved();
+    usePaletteStore.getState().setOpen(false);
+    s().resetPanelLayout();
+    expect(usePaletteStore.getState().isOpen).toBe(true);
+  });
+
+  it("resets every part of the layout it remembers (#578's dock joins this list)", async () => {
+    const { s, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES } = await moved();
+    s().resetPanelLayout();
+    // What a second reset reports is the default layout. A new part of the
+    // snapshot (#578's dock and right-hand sizes) fails here until it is
+    // named, with its default, so it can't be left out of the reset.
+    expect(s().resetPanelLayout()).toEqual({
+      code: false,
+      graph: true,
+      bottom: false,
+      palette: false,
+      outerSizes: DEFAULT_OUTER_SIZES,
+      innerSizes: DEFAULT_INNER_SIZES,
+    });
+  });
+
+  it("hands back the layout from before, which restorePanelLayout puts back", async () => {
+    const { s, usePaletteStore } = await moved();
+    const before = s().resetPanelLayout();
+    expect(before).toEqual({ code: true, graph: true, bottom: true, palette: true, outerSizes: [40, 60], innerSizes: [50, 50] });
+    s().restorePanelLayout(before);
+    expect(s().codeVisible).toBe(true);
+    expect(s().bottomVisible).toBe(true);
+    expect(s().outerSizes).toEqual([40, 60]);
+    expect(s().innerSizes).toEqual([50, 50]);
+    expect(usePaletteStore.getState().isOpen).toBe(true);
+    // Put back as a choice, so it is remembered again.
+    expect(localStorage.getItem("psyneuview_layout_code_visible")).toBe("true");
+    expect(localStorage.getItem("psyneuview_palette_open")).toBe("true");
+  });
+});

@@ -13,8 +13,10 @@
  * And how heavy node outlines are (#42): one width, remembered per browser
  * (stores/nodeOutlineStore.ts), that the heavier outlines follow. And
  * whether scheduling-condition arrows are drawn (#53): hidden by default (#123).
- * And how the Components panel opens (#113): the word list by default, or
- * the icon strip; the panel's own ◀/› only changes it for the session.
+ * And how the Components panel starts (#113): the icon strip by default, or
+ * the word list. Only on a new install or after Reset panel layout; after
+ * that it opens however it was left (#553). The Panels group has the Reset
+ * panel layout button, the same action as Layout ▸ Reset panel layout.
  * And the app's text size (#111): Small, Default or Large, remembered per
  * browser (stores/textSizeStore.ts). And whether a node shows its "view
  * only" tag (#211): hidden by default, as show_graph draws no such tag
@@ -38,6 +40,8 @@ import {
   useComponentsStartStore,
 } from "@/stores/componentsPanelStartStore";
 import { usePaletteStore } from "@/stores/paletteStore";
+import { resetPanelLayout } from "@/utils/resetPanelLayout";
+import { Button } from "../Button";
 import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
 import {
   DEFAULT_SCHEDULING_ARROWS,
@@ -164,6 +168,9 @@ export function AppearanceSection() {
         {/* Indented under the setting it depends on, in line with that setting's words. */}
         <div style={{ marginTop: 14, marginLeft: 21 }}>
           <BlankLoadPanelsRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <ResetPanelLayoutRow />
         </div>
       </Group>
     </>
@@ -337,12 +344,14 @@ function ComponentsStartRow() {
   const setStart = useComponentsStartStore((s) => s.setStart);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
-      <SettingLabel title="How the panel opens" htmlFor="setting-components-start">
+      <SettingLabel title="How the panel starts" htmlFor="setting-components-start">
         The Components panel on the left of the graph view. Open, it shows the
         search box and the list of sections; as the icon strip, it is a narrow
-        column of icons. Either way, the arrow tab on the panel's right edge
-        (‹ when open, › in the strip) switches it, as do ◧ above the graph and
-        Layout ▸ Components panel. Folded to the strip, it opens that way next time.
+        column of icons. The arrow tab on the panel's right edge (‹ when open,
+        › in the strip) switches it, as do ◧ above the graph and Layout ▸
+        Components panel. After that it opens however you left it. This is how
+        it starts the first time, and after Reset panel layout (under Panels
+        below, or in the Layout menu).
       </SettingLabel>
       <select
         id="setting-components-start"
@@ -446,6 +455,26 @@ function BottomDockRow() {
         <option value="bottom">Bottom (default)</option>
         <option value="right">Right</option>
       </select>
+    </div>
+  );
+}
+
+// Every panel back as on a new install: the same action as Layout ▸ Reset
+// panel layout (utils/resetPanelLayout.ts). An action, not a setting.
+function ResetPanelLayoutRow() {
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 12, alignItems: "flex-start" }}>
+      <span style={{ flex: 1 }}>
+        Reset panel layout
+        <span style={{ ...mutedStyle, display: "block" }}>
+          Puts every panel back as on a new install: the graph alone, the code editor and the Inspector
+          panel hidden at their default sizes, and the Components panel as its starting setting says.
+          Also in the Layout menu.
+        </span>
+      </span>
+      <Button kind="small" data-testid="setting-reset-panel-layout" onClick={resetPanelLayout}>
+        Reset panel layout
+      </Button>
     </div>
   );
 }
