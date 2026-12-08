@@ -431,7 +431,8 @@ function BottomDockRow() {
         the right, the graph keeps the window's full height and Run's inputs
         and results stack in one column, which suits a wide screen and
         stepping through a run. Drag the line between them to resize. The dock
-        button on the panel's tab bar switches it too.
+        button on the panel's tab bar switches it too, and so does dragging
+        the empty part of the tab bar to the right or bottom edge.
       </SettingLabel>
       <select
         id="setting-bottom-panel-dock"
