@@ -226,22 +226,44 @@ def check(path: str | Path, *, fetch: bool = True, config_file: Optional[Path] =
     checked_at = time.time() if now is None else now
     fetched = True
     fetch_error = None
+    github_off = False
     if fetch and is_checkout(folder):
         code, remote = _git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], folder)
         remote_name = remote.split("/", 1)[0] if code == 0 and "/" in remote else None
-        if remote_name:
+        if remote_name and _remote_is_github_while_off(folder, remote_name):
+            # GitHub off (#639): nothing is fetched, and the answer says why.
+            fetched = False
+            github_off = True
+        elif remote_name:
             code, out = _git(["fetch", "--quiet", remote_name], folder, timeout=FETCH_TIMEOUT_S)
             if code != 0:
                 fetched = False
                 fetch_error = out
     result = inspect(folder)
-    if not fetched:
+    if github_off:
+        from app.services import github_access
+
+        result["status"] = "unknown"
+        result["detail"] = f"{github_access.OFF_MESSAGE} {_dirty_sentence(result['dirty_files']) if result['dirty_files'] else ''}".strip()
+        result["github_off"] = True
+    elif not fetched:
         result["status"] = "unknown"
         result["detail"] = describe("unknown", None, None, result["dirty_files"], result["upstream"])
         logger.info("checkout_updates: fetch failed for %s: %s", folder, fetch_error)
     record = {**result, "checked_at": checked_at, "fetched": fetched}
     _record(folder, {"last_check": record}, config_file=config_file)
     return record
+
+
+def _remote_is_github_while_off(folder: Path, remote_name: str) -> bool:
+    """Whether fetching ``remote_name`` would contact GitHub while it is
+    turned off (#639). A remote elsewhere is fetched as usual."""
+    from app.services import github_access
+
+    if github_access.enabled():
+        return False
+    code, url = _git(["remote", "get-url", remote_name], folder)
+    return code == 0 and github_access.is_github_url(url)
 
 
 def pull(path: str | Path, *, config_file: Optional[Path] = None, now: Optional[float] = None) -> dict:
@@ -266,6 +288,8 @@ def pull(path: str | Path, *, config_file: Optional[Path] = None, now: Optional[
             f"{before['upstream']} doesn't; not pulled."
         )
     elif before["status"] in ("detached", "no_upstream"):
+        record["detail"] = before["detail"]
+    elif before.get("github_off"):
         record["detail"] = before["detail"]
     elif before["status"] == "unknown":
         record["detail"] = "Couldn't reach the remote; not pulled."

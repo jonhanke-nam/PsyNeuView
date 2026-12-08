@@ -204,8 +204,12 @@ def _get_json(url: str) -> object:
     ``X-RateLimit-Remaining: 0``) vs ``auth_required`` (anything else —
     typically a private repo the current token can't reach, or no token).
     The split lets the UI render an actionable message instead of a single
-    catch-all.
+    catch-all. Nothing is sent while GitHub is turned off (#639).
     """
+    from app.services import github_access
+
+    if not github_access.enabled():
+        raise GithubFilesError(github_access.OFF_REASON, github_access.OFF_MESSAGE)
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": USER_AGENT,
