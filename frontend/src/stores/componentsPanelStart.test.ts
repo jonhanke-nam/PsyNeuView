@@ -59,9 +59,34 @@ describe("Components panel opening state (#113)", () => {
     usePaletteStore.getState().setCompact(false);
     expect(localStorage.getItem(COMPONENTS_START_KEY)).toBeNull();
     expect(localStorage.getItem("psyneuview_palette_compact")).toBeNull();
-    // Opened while the setting says the strip: a fresh start comes back as the strip.
+    // Opened while the setting says the strip: remembered, so it opens open
+    // next time (the setting is only how it starts, the owner's follow-up to #553).
     const again = await load();
-    expect(again.usePaletteStore.getState().isCompact).toBe(true);
+    expect(again.usePaletteStore.getState().isCompact).toBe(false);
+  });
+
+  it("remembers it open, too, whatever the starting setting says", async () => {
+    const { usePaletteStore } = await load();
+    expect(usePaletteStore.getState().isOpen).toBe(false);
+    usePaletteStore.getState().setOpen(true);
+    expect(localStorage.getItem("psyneuview_palette_open")).toBe("true");
+    const again = await load();
+    expect(again.usePaletteStore.getState().isOpen).toBe(true);
+  });
+
+  it("resetOpen forgets how it was left and starts as the setting says", async () => {
+    const { usePaletteStore, useComponentsStartStore } = await load();
+    usePaletteStore.getState().setOpen(true);
+    usePaletteStore.getState().resetOpen();
+    expect(usePaletteStore.getState().isOpen).toBe(false);
+    expect(localStorage.getItem("psyneuview_palette_open")).toBeNull();
+    useComponentsStartStore.getState().setStart("open");
+    usePaletteStore.getState().setOpen(false);
+    usePaletteStore.getState().resetOpen();
+    expect(usePaletteStore.getState().isOpen).toBe(true);
+    // Nothing remembered after a reset: a reload starts as the setting says.
+    const again = await load();
+    expect(again.usePaletteStore.getState().isOpen).toBe(true);
   });
 
   it("is open or folded, never hidden, and every control is the same one (#553)", async () => {
