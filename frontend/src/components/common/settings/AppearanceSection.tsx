@@ -30,6 +30,10 @@
  * classic wheel by default, or a PsyNeuLink-style network and others, each
  * shown moving beside its name (stores/busyStore.ts). And the gap a line
  * keeps from nodes it doesn't connect (#525; stores/lineNodeGapStore.ts).
+ * And whether anything moves (#637): Reduce motion follows the system by
+ * default, or is On or Off whatever the system says
+ * (stores/reduceMotionStore.ts). It sits beside the busy wheel, whose Text
+ * only style is the other choice for someone who wants nothing moving.
  */
 
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
@@ -99,6 +103,8 @@ import {
 import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSizeStore } from "@/stores/textSizeStore";
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
+import { useReduceMotionStore } from "@/stores/reduceMotionStore";
+import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { windowZoomKeys } from "@/shortcuts/keyLabels";
@@ -141,6 +147,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="graph-legend" title="Graph legend">
         <GraphLegendRow />
+      </Group>
+      <Group id="motion" title="Motion">
+        <ReduceMotionRow />
       </Group>
       <Group id="busy-wheel" title="Busy wheel">
         <BusyStyleRow />
@@ -588,6 +597,43 @@ function SchedulingArrowsRow() {
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+function ReduceMotionRow() {
+  const choice = useReduceMotionStore((s) => s.choice);
+  const systemAsks = useReduceMotionStore((s) => s.systemAsks);
+  const setChoice = useReduceMotionStore((s) => s.setChoice);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Reduce motion" htmlFor="setting-reduce-motion">
+        With it on, nothing in PsyNeuView animates: the busy wheel and the
+        status line stand still, notices appear without sliding in, the
+        walkthrough's pointer jumps instead of gliding, and the graph and lists
+        move to a new place at once. By default it follows your computer's own
+        reduce-motion setting. For a busy sign with no picture at all, choose
+        Text only under Busy wheel below.
+      </SettingLabel>
+      <select
+        id="setting-reduce-motion"
+        data-testid="setting-reduce-motion"
+        value={choice}
+        onChange={(e) => isReduceMotion(e.target.value) && setChoice(e.target.value)}
+        style={selectStyle}
+      >
+        {REDUCE_MOTION_CHOICES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_REDUCE_MOTION ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+      {choice === "system" && (
+        <div data-testid="reduce-motion-system-note" style={{ ...mutedStyle, marginTop: 4 }}>
+          {systemAsks ? "Your computer asks for less motion, so it is on." : "Your computer doesn't ask for less motion, so it is off."}
+        </div>
+      )}
     </div>
   );
 }

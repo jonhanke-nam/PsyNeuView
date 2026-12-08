@@ -92,6 +92,8 @@ How the app looks and feels, remembered per browser:
   - the toolbar's layout menu switches the open model
 - **Graph legend** — how the legend opens: Starts collapsed (default) or Starts expanded (#7)
   - the legend's own Show/Hide folds it for the open model
+- **Reduce motion** (#637) — Follow the system (default), On or Off: with it on nothing animates (the busy wheel and status line stand still, notices appear without sliding, the walkthrough's pointer jumps, scrolls and pans happen at once)
+  - follows the computer's own reduce-motion setting as it changes; the busy wheel's **Text only** style is the choice for no picture at all
 - **Components panel** — how the panel opens: Starts as the icon strip (default since #345) or Starts open, as the word list (#113)
   - the arrow tab on the panel's right edge (‹ folds it to the strip, › opens the full panel, #418) switches it for the session only
   - **Show favourite and recently used components in the icon strip**, off by default: the strip shows the category menus under an "All" heading, and with this on, your favourites and recent picks below them under "Recent" (#372)
