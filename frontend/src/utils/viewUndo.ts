@@ -36,6 +36,7 @@
 import { create } from "zustand";
 import type { Viewport } from "@xyflow/react";
 import { useHistoryStore, type Snapshot } from "@/stores/historyStore";
+import { useModelStore } from "@/stores/modelStore";
 
 /** What the Undo and Redo tooltips and notices call it. */
 export const REFIT_LABEL = "re-fit";
@@ -54,6 +55,43 @@ export interface ViewEntry {
   after: Viewport;
   at: number;
   step: StepId;
+  /** How many steps History had then (to know the one step that may follow it). */
+  len: number;
+  /** The code in the editor when the re-fit happened, typed or not yet a step. */
+  source: string;
+}
+
+/**
+ * Code typed before a re-fit becomes a History step only once its preview
+ * rebuilds the model, which can land after the re-fit (#533). That step came
+ * first, so it does not make the re-fit stale: an entry is live on its own
+ * step, or on the one step that followed it when that step is exactly the
+ * code that was in the editor at the re-fit.
+ */
+function live(e: ViewEntry): boolean {
+  const cur = currentStep();
+  if (sameStep(e.step, cur)) return true;
+  const h = useHistoryStore.getState();
+  return (
+    cur.future === 0 &&
+    e.step.future === 0 &&
+    e.step.top !== undefined &&
+    e.source !== e.step.top.source &&
+    h.past.length === e.len + 1 &&
+    h.past[h.past.length - 2] === e.step.top &&
+    cur.top?.source === e.source
+  );
+}
+
+/**
+ * Whether ⌘Z should take back the re-fit before any code typed but not yet a
+ * step (#533): yes when the editor holds exactly what it held at the re-fit,
+ * so all of the typing came before it. Typing after the re-fit is newer, and
+ * goes first.
+ */
+export function refitIsNewerThanTyping(source: string = useModelStore.getState().source): boolean {
+  const e = undoableRefit();
+  return !!e && e.source === source;
 }
 
 interface ViewUndoState {
@@ -118,7 +156,12 @@ export function clearViewUndo(): void {
  * entry when it follows straight on from it (same model step, within
  * MERGE_MS, starting where that one ended). Clears what Redo could put back.
  */
-export function recordRefit(before: Viewport, after: Viewport, now: number = Date.now()): void {
+export function recordRefit(
+  before: Viewport,
+  after: Viewport,
+  now: number = Date.now(),
+  source: string = useModelStore.getState().source,
+): void {
   if (sameViewport(before, after)) return;
   if (useHistoryStore.getState().isRestoring) return;
   if (now - lastAction > ACTION_MS) return;
@@ -126,24 +169,25 @@ export function recordRefit(before: Viewport, after: Viewport, now: number = Dat
   const { undo } = useViewUndoStore.getState();
   const last = undo[undo.length - 1];
   if (last && sameStep(last.step, step) && now - last.at <= MERGE_MS && sameViewport(last.after, before)) {
-    useViewUndoStore.setState({ undo: [...undo.slice(0, -1), { ...last, after, at: now }], redo: [] });
+    useViewUndoStore.setState({ undo: [...undo.slice(0, -1), { ...last, after, at: now, source }], redo: [] });
     return;
   }
   // Entries from an earlier model step can never be undone now.
-  const live = undo.filter((e) => sameStep(e.step, step));
-  useViewUndoStore.setState({ undo: [...live, { before, after, at: now, step }], redo: [] });
+  const kept = undo.filter((e) => sameStep(e.step, step));
+  const len = useHistoryStore.getState().past.length;
+  useViewUndoStore.setState({ undo: [...kept, { before, after, at: now, step, len, source }], redo: [] });
 }
 
 /** The re-fit Undo would take back now, or null. */
 export function undoableRefit(s: ViewUndoState = useViewUndoStore.getState()): ViewEntry | null {
   const e = s.undo[s.undo.length - 1];
-  return e && sameStep(e.step, currentStep()) ? e : null;
+  return e && live(e) ? e : null;
 }
 
 /** The re-fit Redo would put back now, or null. */
 export function redoableRefit(s: ViewUndoState = useViewUndoStore.getState()): ViewEntry | null {
   const e = s.redo[s.redo.length - 1];
-  return e && sameStep(e.step, currentStep()) ? e : null;
+  return e && live(e) ? e : null;
 }
 
 /**
