@@ -119,7 +119,7 @@ export const SHAPE_INFO: Record<NodeShape, { label: string; meaning: string; dra
   },
   rectangle: {
     label: "collapsed composition",
-    meaning: "A nested composition folded into one node; expand it with + or a double-click.",
+    meaning: "A nested composition folded into one node. Double-click or press + to expand.",
     drawn: "a rectangle, as show_graph draws a nested composition",
   },
   diamond: {

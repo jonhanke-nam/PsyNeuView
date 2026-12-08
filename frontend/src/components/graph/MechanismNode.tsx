@@ -379,6 +379,10 @@ export const MechanismNode = memo(function MechanismNode({
     return expandCounterScale(expandDims, s.transform[2], { width: m?.width, height: m?.height });
   });
   const expandEnlarged = expandScale > 1;
+  // Its width, and whether it then reaches past the room the node keeps for
+  // it into the name's (only then is the name shortened, below).
+  const expandWidth = expandDims.width * expandScale;
+  const nameShortened = expandEnlarged && EXPAND_BUTTON_GAP + expandWidth + 2 > EXPAND_BUTTON_ROOM;
 
   // #594: Enter on a collapsed composition that has the keyboard focus expands
   // it, as a double-click does. React Flow puts the focus on the node's
@@ -404,10 +408,11 @@ export const MechanismNode = memo(function MechanismNode({
   // the Inspector's notice say it either way.
   const showViewOnlyTag = useViewOnlyTagsStore((s) => s.tags === "shown") && isViewOnly;
   const viewOnlyNote = "View only: this node's declaration can't be edited from the GUI.";
-  // #594: a collapsed composition's tooltip names it in full (its name may be
-  // shortened behind an enlarged Expand when zoomed out) and says how to open it.
-  const expandHint = isCollapsedComposition ? `${d.label}: double-click or press + to expand.` : undefined;
-  const nodeTooltip = [expandHint, shapeTooltip(shape), isViewOnly ? viewOnlyNote : undefined].filter(Boolean).join(" ") || undefined;
+  // #594: a collapsed composition's tooltip says how to open it (its shape's
+  // meaning: "Double-click or press + to expand.") and names it in full, as
+  // its name may be shortened beside an enlarged Expand when zoomed out.
+  const fullName = isCollapsedComposition ? `Name: ${d.label}.` : undefined;
+  const nodeTooltip = [shapeTooltip(shape), fullName, isViewOnly ? viewOnlyNote : undefined].filter(Boolean).join(" ") || undefined;
 
   const typeColor = TYPE_COLORS[d.type] || "var(--pnv-role-internal)";
   const customRoleColors = useGraphSettings((s) => s.customRoleColors);
@@ -876,22 +881,25 @@ export const MechanismNode = memo(function MechanismNode({
       )}
       {showNodeNames && (
         <div
-          data-testid={expandEnlarged ? undefined : "node-name"}
-          // #594: with Expand enlarged (zoomed out), the name is shown instead
-          // in the room left of it, shortened with an ellipsis (below); this
+          data-testid={nameShortened ? undefined : "node-name"}
+          // #594: with Expand enlarged (zoomed out) past its room, the name is
+          // shown instead clear of it, shortened with an ellipsis (below); this
           // one keeps its place so the node keeps its size.
-          style={{ fontSize: 14, fontWeight: 600, color: "var(--pnv-text)", visibility: expandEnlarged ? "hidden" : undefined }}
+          style={{ fontSize: 14, fontWeight: 600, color: "var(--pnv-text)", visibility: nameShortened ? "hidden" : undefined }}
         >
           {d.label}
         </div>
       )}
-      {showNodeNames && expandEnlarged && (
+      {showNodeNames && nameShortened && (
+        // Centred in the node as before, clear of Expand on both sides; where
+        // that leaves under 24 px, from the left edge instead, so at least an
+        // ellipsis shows.
         <div
           data-testid="node-name"
           style={{
             position: "absolute",
-            left: EXPAND_INSET,
-            right: EXPAND_BUTTON_GAP + expandDims.width * expandScale + 2,
+            left: `max(${EXPAND_INSET}px, min(${EXPAND_BUTTON_GAP + expandWidth + 2}px, calc(100% - ${EXPAND_BUTTON_GAP + expandWidth + 2 + 24}px)))`,
+            right: EXPAND_BUTTON_GAP + expandWidth + 2,
             top: "50%",
             transform: "translateY(-50%)",
             fontSize: 14,
