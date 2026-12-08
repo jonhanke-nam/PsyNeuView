@@ -25,9 +25,10 @@ import {
 import { routeAroundObstacles, renderStyledPathSafe, routeWaypoints, expandedCorners, type Rect } from "@/utils/edgeRouter";
 import { useShowGraphCurves, curveFits } from "@/stores/showGraphCurvesStore";
 import { piecesPath, curveBends } from "@/utils/showGraphLayout";
+import { ovalOf, laneOffsetFor, type Oval } from "@/utils/edgeLanes";
 import {
-  ovalOf, ovalBoundaryPoint, ellipsePoint, fanAttachPoint, laneOffsetFor, offsetAttach,
-} from "@/utils/edgeLanes";
+  naturalEnds, pairOffsetOf, spreadEnds, type AttachSettings, type EdgeLike, type NodeEnd,
+} from "@/utils/endAttach";
 import { nodeShapeFor, onShapeBoundary } from "@/utils/nodeShape";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useEdgeAttach, type EdgeEnd } from "@/stores/edgeAttachStore";
@@ -65,9 +66,6 @@ function coursePoints(d: string): { x: number; y: number }[] {
   return pts;
 }
 
-// #388: the room each arrow between the same two nodes gets, at its ends
-// and again at its middle, so a pair is ~2x this apart along its length.
-const PAIR_SPACING_PX = 9;
 // Label width estimate: monospace 10px font ≈ 6px per char, plus ~12px
 // of horizontal padding from the label badge background.
 const LABEL_CHAR_PX = 6;
@@ -258,17 +256,13 @@ export function ProjectionEdge({
   // (fan-in / fan-out from different nodes) follow the routing preference: as
   // straight lines they already form distinct tree branches that meet only at
   // the shared port pixel (#317).
-  const bundleIndex = (data as any)?.pairBundleIndex ?? 0;
   const bundleSize = (data as any)?.pairBundleSize ?? 1;
   // #388: this arrow's sideways offset within the arrows joining the same two
   // nodes, either way round. The slot is counted from the alphabetically
   // first node and flipped for an arrow running the other way, so in this
   // arrow's own sideways direction an arrow and its reverse land on opposite
-  // sides instead of on one line.
-  const pairSign = (data as any)?.pairBundleSign ?? 1;
-  const pairOffset = bundleSize > 1
-    ? (bundleIndex - (bundleSize - 1) / 2) * pairSign * 2 * PAIR_SPACING_PX
-    : 0;
+  // sides instead of on one line (utils/endAttach.ts).
+  const pairOffset = pairOffsetOf({ id, source, target, data });
 
   // #944/#946: lateral lane for near-parallel edges sharing a hub. `offset` !=0
   // ⇒ this edge is in a lane group; the router bows its node-safe path apart
@@ -293,6 +287,59 @@ export function ProjectionEdge({
   // attach at each oval's boundary facing the other node; otherwise use the
   // handle coords React Flow provides. Falls back to handles if a node box
   // isn't measured yet.
+  // Node boxes a line between `a` and `b` treats as obstacles: every node but
+  // its own two, and no composition frame (the same set the router uses).
+  const obstaclesBetween = (a: string, b: string): Rect[] => {
+    const obstacles: Rect[] = [];
+    nodeLookup.forEach((n: any, nid: string) => {
+      if (nid === a || nid === b || n.type === "compositionNode") return;
+      const pos = n.internals?.positionAbsolute ?? n.position;
+      if (!pos) return;
+      obstacles.push({ x: pos.x, y: pos.y, w: n.measured?.width ?? 150, h: n.measured?.height ?? 60 });
+    });
+    return obstacles;
+  };
+  // #587: every line's end on a node, by the per-line rules, so this line
+  // can keep its ends apart from theirs. A line following show_graph's own
+  // course (#23) ends where that course does, and is left out.
+  const attachSettings: AttachSettings = { bundleEdges, edgeLaneGap, edgeAttach, portOverrides };
+  const sgCurves = useShowGraphCurves((st) => st.curves);
+  const allWaypoints = useEdgeAttach((s) => s.waypoints);
+  const spreadOnNode = (nodeId: string, oval: Oval, key: string) => {
+    const ends: NodeEnd[] = [];
+    for (const e of rfEdges as EdgeLike[]) {
+      if (e.source !== nodeId && e.target !== nodeId) continue;
+      const c = sgCurves[e.id];
+      const pos = (nid: string) => {
+        const n = nodeLookup.get(nid) as any;
+        return n?.internals?.positionAbsolute ?? n?.position;
+      };
+      if (c && !allWaypoints[e.id]?.length && curveFits(c, pos(e.source), pos(e.target), pos)) continue;
+      const n = naturalEnds(e, rfEdges as EdgeLike[], nodeLookup as Map<string, unknown>, attachSettings);
+      if (!n) continue;
+      const isS = e.source === nodeId;
+      if (isS ? n.sManual : n.tManual) continue;
+      const at = isS ? n.s : n.t;
+      ends.push({
+        key: `${e.id}|${isS ? "s" : "t"}`,
+        at,
+        other: isS ? e.target : e.source,
+        // Which way the line heads off: its first bend (the user's, or the
+        // router's around what is in the way), else its other end.
+        heading: () => {
+          const wps = allWaypoints[e.id];
+          const route = wps?.length
+            ? wps
+            : avoidNodes
+              ? routeWaypoints(n.s, n.t, obstaclesBetween(e.source, e.target), { lateralOffset: n.bowOffset, margin: routerClearance(edgeNodeClearance) })
+              : [];
+          if (route.length) return isS ? route[0] : route[route.length - 1];
+          return isS ? n.t : n.s;
+        },
+      });
+    }
+    return spreadEnds(oval, ends).get(key) ?? null;
+  };
   let sx = sourceX, sy = sourceY, tx = targetX, ty = targetY;
   // #425: a self-loop leaves the node at one point and comes back at
   // another, on the side the node's other arrows leave free.
@@ -329,43 +376,20 @@ export function ProjectionEdge({
   if (loop) {
     sx = loop.start.x; sy = loop.start.y; tx = loop.end.x; ty = loop.end.y;
   } else if (floatingPorts) {
-    const sOval = ovalOf(nodeLookup.get(source) as any);
-    const tOval = ovalOf(nodeLookup.get(target) as any);
-    if (sOval && tOval) {
-      // #947: per-edge override (plain drag) wins over #282 per-port override
-      // (Alt drag); either one is a manual placement that suppresses auto-fan.
-      const sOv = edgeAttach[id]?.s ?? (sourceHandleId ? portOverrides[source]?.[sourceHandleId] : undefined);
-      const tOv = edgeAttach[id]?.t ?? (targetHandleId ? portOverrides[target]?.[targetHandleId] : undefined);
-      // Fan-out/fan-in spreading (lever 2): only for real bundles, and only when
-      // there's no manual override and this isn't a true-duplicate pair (those
-      // keep their fannedBezier). A manual placement always wins; otherwise use
-      // the spread direction if the edge is part of a hub fan, else the plain
-      // facing-the-counterpart attachment.
-      // Hub-laned edges spread via offsetAttach below; only 1a-spread when there
-      // is no shared-hub lane.
-      const canFan = bundleEdges && bundleSize <= 1 && lane.hub === null;
-      const sFan = canFan && sOv == null
-        ? fanAttachPoint(id, sOval, source, sourceHandleId, "source", rfEdges as any, nodeLookup as any)
-        : null;
-      const tFan = canFan && tOv == null
-        ? fanAttachPoint(id, tOval, target, targetHandleId, "target", rfEdges as any, nodeLookup as any)
-        : null;
-      // #946: spread the shared-hub attachment along the oval by the lane offset.
-      const sHub = lane.hub === "source" && sOv == null
-        ? offsetAttach(sOval, tOval.cx, tOval.cy, lane.hubOffset) : null;
-      const tHub = lane.hub === "target" && tOv == null
-        ? offsetAttach(tOval, sOval.cx, sOval.cy, lane.hubOffset) : null;
-      // #388: arrows between the same two nodes attach at different points on
-      // each, shifted to the arrow's own side: rotating the source's facing
-      // direction forward and the target's back both move toward (-dy, dx).
-      const sPair = pairOffset && sOv == null ? offsetAttach(sOval, tOval.cx, tOval.cy, pairOffset) : null;
-      const tPair = pairOffset && tOv == null ? offsetAttach(tOval, sOval.cx, sOval.cy, -pairOffset) : null;
-      const spOval = sOv != null ? ellipsePoint(sOval, sOv) : (sPair ?? sHub ?? sFan ?? ovalBoundaryPoint(sOval, tOval.cx, tOval.cy));
-      const tpOval = tOv != null ? ellipsePoint(tOval, tOv) : (tPair ?? tHub ?? tFan ?? ovalBoundaryPoint(tOval, sOval.cx, sOval.cy));
+    // #902/#947/#282/#946/#388: where this line attaches by its own rules
+    // (utils/endAttach.ts), then #587: moved apart from any other line's end
+    // it would share a point with on either node.
+    const ends = naturalEnds(
+      { id, source, target, sourceHandle: sourceHandleId, targetHandle: targetHandleId, data },
+      rfEdges as EdgeLike[], nodeLookup as Map<string, unknown>, attachSettings,
+    );
+    if (ends) {
+      const spOval = spreadOnNode(source, ends.sOval, `${id}|s`) ?? ends.s;
+      const tpOval = spreadOnNode(target, ends.tOval, `${id}|t`) ?? ends.t;
       // #192/#193: a node drawn as an octagon or a rectangle has its outline
       // outside the oval; the edge ends on the outline, along the same ray.
-      const sp = onShapeBoundary(sOval, nodeShapeFor(nodeLookup.get(source)?.data as any), spOval);
-      const tp = onShapeBoundary(tOval, nodeShapeFor(nodeLookup.get(target)?.data as any), tpOval);
+      const sp = onShapeBoundary(ends.sOval, nodeShapeFor(nodeLookup.get(source)?.data as any), spOval);
+      const tp = onShapeBoundary(ends.tOval, nodeShapeFor(nodeLookup.get(target)?.data as any), tpOval);
       sx = sp.x; sy = sp.y; tx = tp.x; ty = tp.y;
     }
   }
@@ -374,16 +398,7 @@ export function ProjectionEdge({
   // current style, with NO obstacle avoidance (Replace — manual means manual).
   // Node boxes this edge treats as obstacles (excludes its own endpoints and
   // composition frames) — same set the router uses; for manual routing + promote.
-  const collectObstacles = (): Rect[] => {
-    const obstacles: Rect[] = [];
-    nodeLookup.forEach((n: any, nid: string) => {
-      if (nid === source || nid === target || n.type === "compositionNode") return;
-      const pos = n.internals?.positionAbsolute ?? n.position;
-      if (!pos) return;
-      obstacles.push({ x: pos.x, y: pos.y, w: n.measured?.width ?? 150, h: n.measured?.height ?? 60 });
-    });
-    return obstacles;
-  };
+  const collectObstacles = (): Rect[] => obstaclesBetween(source, target);
 
   // #39: a pinned handle shapes the curve, as a bend does.
   // A self-loop keeps its own shape (#425).
