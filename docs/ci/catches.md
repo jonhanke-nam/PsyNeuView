@@ -21,6 +21,34 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## ⌘Z after an edit took back a re-fit instead of the edit (2026-12-08)
+
+**Caught by:** the rc4 batch's local `@ci` e2e → `stale-run-results.spec.ts`,
+"Undo back to the source that ran makes the results current (#366)". It
+failed 4 of 4 on its own once #577's head `7c97cc1c` (Undo in time order)
+was in. A real product bug: #366's promise is that one ⌘Z after an edit
+takes back the edit.
+
+The edit made the run's results stale, and the trace went with them. The
+trace bar going changed the canvas's space, and that counted as a layout
+action, so the re-fit that followed was recorded for Undo. It held the
+editor's new text, so it was newer than the typing, and ⌘Z took it back
+first. The edit stayed. Logging `noteLayoutAction` and `recordRefit` showed
+the trace subscription noting the action 200 ms after the typing.
+
+**Fix (the owner's rule):** a re-fit is recorded only when the user directly
+caused the layout change. That means a panel shown, hidden, resized or
+re-docked; the Components panel opened or folded; the window resized; or a
+trace starting.
+- `traceChangeIsLayoutAction`: only a trace starting counts.
+- `noteModelEdited`: an edit forgets any earlier layout action, so a re-fit
+  after it (a trace going, a notice, a preview landing) isn't recorded.
+
+Typing and then resizing a panel still records that re-fit, and undoes it
+first. Unit tests are in `viewUndo.test.ts`. stale-run-results,
+run-space-undo-refit (both fast-resize cases), run-space-refit,
+saves-in-history, notices-dont-move-graph and undo-notices pass.
+
 ## A node drag held back a re-fit until the drop, which then moved the view (2026-12-08)
 
 **Caught by:** the rc4 batch's local `@ci` e2e →
