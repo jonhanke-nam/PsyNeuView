@@ -24,7 +24,7 @@ describe("Reset panel layout notice", () => {
     useLayoutStore.getState().applyPreset("everything");
     resetPanelLayout();
     expect(useLayoutStore.getState().codeVisible).toBe(false);
-    const notice = useNotificationStore.getState().notifications.at(-1)!;
+    const notice = useNotificationStore.getState().notifications[useNotificationStore.getState().notifications.length - 1];
     expect(notice.message).toBe(
       "Panel layout reset: the graph alone at the default sizes, and the Components panel folded to the icon strip.",
     );
