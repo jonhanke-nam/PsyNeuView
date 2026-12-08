@@ -50,6 +50,7 @@ import {
   noteTutorialModel,
   returnToTutorialModel,
   startTutorialOver,
+  goBackToStep,
   undoStepEdits,
 } from "@/utils/tutorialGuard";
 import { clearProgress, progressFor, saveProgress, STALE_MESSAGE } from "@/utils/tutorialProgress";
@@ -308,7 +309,11 @@ export function TourBar() {
   // Not while another model is open: its steps wait for the learner to go back,
   // and the held step offers Next again once they do.
   const moveOn = useTourHighlightStore((h) => h.moveOn);
-  const doneKey = step ? `${tourKey}/${stepIndex}/${step.id}` : null;
+  // A step gone back to (#568) is done afresh, and waits for Next even with
+  // "Move on by itself" on: its condition may hold already.
+  const backCount = useTourStore((s) => s.backCount);
+  const wentBack = useTourStore((s) => s.wentBack);
+  const doneKey = step ? `${tourKey}/${stepIndex}/${step.id}/${backCount}` : null;
   const [heldDone, setHeldDone] = useState<string | null>(null);
   // Held only once it has lasted a moment: a start clears any leftover
   // selection one render late, and that render's "done" isn't the learner's.
@@ -317,7 +322,7 @@ export function TourBar() {
     const t = setTimeout(() => setHeldDone(doneKey), 250);
     return () => clearTimeout(t);
   }, [complete, doneKey]);
-  const waiting = !!step && !finished && !step.done.next && !moveOn && !offModel && (complete || heldDone === doneKey);
+  const waiting = !!step && !finished && !step.done.next && (!moveOn || wentBack) && !offModel && (complete || heldDone === doneKey);
 
   // Advance once the learner has done the thing, after a beat so the tick is
   // visible rather than the step vanishing the instant they act. Only for a
@@ -449,19 +454,30 @@ export function TourBar() {
         {walkthrough.title}
       </span>
 
-      {/* One dot per step: where the learner is, and how much is left. */}
-      <span style={{ display: "flex", gap: 4, flexShrink: 0 }} aria-hidden="true">
-        {walkthrough.steps.map((s, i) => (
-          <span
-            key={s.id}
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: "50%",
-              background: i < stepIndex ? "var(--pnv-walkthrough-done)" : i === stepIndex ? "var(--pnv-walkthrough-current)" : "var(--pnv-walkthrough-todo)",
-            }}
-          />
-        ))}
+      {/* One dot per step: where the learner is, and how much is left. A
+          step already done goes back there when clicked (#568). */}
+      <span style={{ display: "flex", gap: 4, flexShrink: 0, alignItems: "center" }}>
+        {walkthrough.steps.map((s, i) => {
+          const dot = {
+            width: 7,
+            height: 7,
+            borderRadius: "50%",
+            background: i < stepIndex ? "var(--pnv-walkthrough-done)" : i === stepIndex ? "var(--pnv-walkthrough-current)" : "var(--pnv-walkthrough-todo)",
+          };
+          return i < stepIndex && !finished ? (
+            <button
+              key={s.id}
+              type="button"
+              data-testid={`tour-dot-${i + 1}`}
+              onClick={() => void goBackToStep(i)}
+              title={`Go back to step ${i + 1}`}
+              aria-label={`Go back to step ${i + 1}`}
+              style={{ ...dot, padding: 0, border: "none", cursor: "pointer" }}
+            />
+          ) : (
+            <span key={s.id} aria-hidden="true" style={dot} />
+          );
+        })}
       </span>
 
       <span style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-walkthrough-label)", whiteSpace: "nowrap" }}>
@@ -710,6 +726,16 @@ export function TourBar() {
       {/* Playback (#1310): pause the walkthrough, replay this step, skip it. */}
       {!finished && (
         <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+          <button
+            type="button"
+            data-testid="tour-back"
+            onClick={() => void goBackToStep(stepIndex - 1)}
+            disabled={stepIndex === 0}
+            title="Back: the previous step, with the model as it was when that step began"
+            style={{ ...barButton, opacity: stepIndex === 0 ? 0.5 : 1 }}
+          >
+            ◂ Back
+          </button>
           <button
             type="button"
             data-testid="tour-pause"

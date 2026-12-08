@@ -71,6 +71,19 @@ interface TourState {
    * walkthrough's model opens during it; `key` names the step.
    */
   stepStart: { key: string; filePath: string; source: string } | null;
+  /**
+   * The code as each step began, by step number (#568), so Back can put a
+   * step's model back as it was. Kept for this run of the walkthrough only:
+   * after a resume, the steps before it have none, and Back just moves.
+   */
+  stepStarts: Record<number, { filePath: string; source: string }>;
+  /** Bumped by every Back (#568), so a step gone back to is done afresh. */
+  backCount: number;
+  /**
+   * The learner went back to this step (#568). It waits for Next even with
+   * "Move on by itself" on, or a step already done would move on at once.
+   */
+  wentBack: boolean;
   /** A fingerprint of the walkthrough's model as its fresh copy opened (#173). */
   modelFresh: string | null;
   /**
@@ -96,6 +109,8 @@ interface TourState {
   setNarration: (on: boolean) => void;
   setModelPath: (path: string | null, fresh?: string | null) => void;
   setStepStart: (start: TourState["stepStart"]) => void;
+  /** Go back to an earlier step (#568). The code is put back by `goBackToStep`. */
+  goToStep: (index: number) => void;
 }
 
 export const useTourStore = create<TourState>((set) => ({
@@ -110,6 +125,9 @@ export const useTourStore = create<TourState>((set) => ({
   narration: loadNarrationPref(),
   modelPath: null,
   stepStart: null,
+  stepStarts: {},
+  backCount: 0,
+  wentBack: false,
   modelFresh: null,
   resuming: null,
   notice: null,
@@ -125,6 +143,8 @@ export const useTourStore = create<TourState>((set) => ({
       pointerArrived: false,
       modelPath: null,
       stepStart: null,
+      stepStarts: {},
+      wentBack: false,
       modelFresh: null,
       resuming: null,
       notice: null,
@@ -140,6 +160,8 @@ export const useTourStore = create<TourState>((set) => ({
       pointerArrived: false,
       modelPath: null,
       stepStart: null,
+      stepStarts: {},
+      wentBack: false,
       modelFresh: null,
       resuming: progress,
       notice: null,
@@ -155,19 +177,36 @@ export const useTourStore = create<TourState>((set) => ({
       pointerArrived: false,
       modelPath: null,
       stepStart: null,
+      stepStarts: {},
+      wentBack: false,
       modelFresh: null,
       resuming: null,
       notice: null,
     }),
   advance: () =>
-    set((s) => ({ stepIndex: s.stepIndex + 1, anchorOffScreen: false, nextPressed: false, pointerArrived: false, notice: null })),
+    set((s) => ({ stepIndex: s.stepIndex + 1, anchorOffScreen: false, nextPressed: false, pointerArrived: false, notice: null, wentBack: false })),
+  goToStep: (index) =>
+    set((s) => ({
+      stepIndex: Math.max(0, Math.min(index, s.stepIndex)),
+      anchorOffScreen: false,
+      nextPressed: false,
+      pointerArrived: false,
+      notice: null,
+      stepStart: null,
+      backCount: s.backCount + 1,
+      wentBack: true,
+    })),
   setAnchorOffScreen: (off) => set({ anchorOffScreen: off }),
   setPaused: (paused) => set({ paused }),
   pressNext: () => set({ nextPressed: true }),
   replay: () => set((s) => ({ replayCount: s.replayCount + 1, pointerArrived: false })),
   setPointerArrived: (arrived) => set({ pointerArrived: arrived }),
   setModelPath: (path, fresh) => set(fresh === undefined ? { modelPath: path } : { modelPath: path, modelFresh: fresh }),
-  setStepStart: (start) => set({ stepStart: start }),
+  setStepStart: (start) =>
+    set((s) => ({
+      stepStart: start,
+      stepStarts: start ? { ...s.stepStarts, [s.stepIndex]: { filePath: start.filePath, source: start.source } } : s.stepStarts,
+    })),
   setNarration: (on) => {
     saveNarrationPref(on);
     recordSettingChanged("walkthrough-narration", on);
