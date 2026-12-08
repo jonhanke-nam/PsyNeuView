@@ -21,12 +21,32 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
-## Learning hidden by default, and a shorter Run tab, met the walkthroughs (2026-12-07)
+## The docked trace bar left a walkthrough's Run tab no room (2026-12-07)
+
+**Caught by:** `e2e` shard 3 → `tour-ring-clear-of-text.spec.ts`, the
+pnl-simple-configurations case, on #567 (#533, step 1), before it merged.
+A real product bug.
+
+#567 moved the trace bar off the canvas and into the top of the bottom panel.
+A walkthrough shows every panel at the default sizes in a 1280 × 800 window,
+where the bottom panel is about 160 px tall. Once the run made a trace, the
+bar took about 40 px of that, the Run tab kept about 30 px, and the "Apply to
+cells" button sat under the input's sticky header, so the walkthrough's click
+could not land. The run, step, fit and tutorial specs had all passed, because
+they use taller panels.
+
+**Fix:** while the bar is docked in the panel at the bottom, the panel grows
+by the bar's height (`SplitPane`'s `secondExtra`, measured from the bar), so
+the panel's own content keeps the room it had; the canvas gives up the room
+and is fitted again. `run-space-nothing-covers.spec.ts` now checks that the
+Run tab keeps its height when the bar docks.
+
+## Learning hidden by default met the walkthroughs (2026-12-07)
 
 **Caught by:** `tutorials` → `pnl-learning.tutorial.spec.ts`, and `e2e` →
-`drag-to-connect-stage3.spec.ts`, `ui-text-equivalence.spec.ts` and
-`tour-ring-clear-of-text.spec.ts`, locally on the 0.6.18-rc3 batch, where
-#571 and #567 first met the rest (their own CI was still running)
+`drag-to-connect-stage3.spec.ts` and `ui-text-equivalence.spec.ts`, locally
+on the 0.6.18-rc3 batch, where #571 first met the rest (its own CI was still
+running)
 
 - **#571 (the canvas follows show_graph's Learning choice, #527)** starts
   with learning parts hidden, as show_graph does. The XOR walkthrough waits
@@ -35,12 +55,6 @@ format.) Tracked as a process in #709.
   now say `learning: shown`, and those three do. Four drag-to-connect tests
   and one text-equivalence test need a learning mechanism on the canvas;
   they now press Show learning on the notice, then fit.
-- **#567 (the trace bar docks to the bottom panel, #533)** takes the bar's
-  height from the panel. At 1280x800 with the walkthrough bar, the Run tab
-  is then so short that a node card's sticky header lies over its Paste CSV
-  toggle, and the walkthrough driver's click hit the header. The driver now
-  opens it from the keyboard. Whether the docked bar should take its room
-  from the canvas instead is an open question on the batch PR.
 
 ## Two guards met two 0.6.18-rc3 changes (2026-12-07)
 

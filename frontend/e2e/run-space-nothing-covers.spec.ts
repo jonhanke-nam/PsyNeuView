@@ -8,7 +8,8 @@
  * no longer an overlay at all: it docks to the top of the bottom panel's
  * frame, under the panel's edge tab, and with the panel collapsed it is a
  * strip at the foot of the graph pane. Either way the canvas ends where it
- * begins.
+ * begins. Docked in the panel, the panel grows by the bar's height, so the
+ * panel's own content keeps the room it had.
  *
  * The count of nodes under an overlay is the nothing-hidden check for
  * overlays: it must be 0 (src/utils/canvasFreeSpace.ts, nodesUnderOverlays).
@@ -94,12 +95,18 @@ test.describe("nothing covers the model while running (#533)", { tag: "@ci" }, (
     await closePalette(page);
 
     await page.getByTestId("tab-run").click();
+    const runTabBefore = (await page.getByTestId("panel-run").boundingBox())!.height;
     await page.getByRole("button", { name: /Run Model/ }).click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
 
     // Docked to the top of the panel's frame.
     const bar = page.getByTestId("trace-bar");
     await expect(bar).toBeVisible();
+    // The panel grows by the bar's height: its own content keeps its room
+    // (a walkthrough's small panel had none left to click in).
+    await expect
+      .poll(async () => Math.abs((await page.getByTestId("panel-run").boundingBox())!.height - runTabBefore))
+      .toBeLessThanOrEqual(2);
     await expect(bar).toHaveAttribute("data-dock", "panel");
     const panelTop = (await page.locator("#pnv-pane-bottom").boundingBox())!.y;
     expect(Math.abs((await bar.boundingBox())!.y - panelTop)).toBeLessThanOrEqual(1);

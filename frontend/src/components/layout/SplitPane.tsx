@@ -52,6 +52,12 @@ export interface SplitPaneProps {
    * first pane (the graph canvas, #418).
    */
   collapsedGutter?: number;
+  /**
+   * Extra px the second pane takes from the first while both show, on top
+   * of its share: room for a strip docked inside it (the trace bar, #533),
+   * so the pane's own content keeps the size it had.
+   */
+  secondExtra?: number;
   testId?: string;
   handleTestId?: string;
   tabTestId?: string;
@@ -76,6 +82,7 @@ export function SplitPane({
   tabAlong,
   tabCross,
   collapsedGutter,
+  secondExtra = 0,
   testId,
   handleTestId,
   tabTestId,
@@ -100,13 +107,17 @@ export function SplitPane({
     return () => ro.disconnect();
   }, []);
 
+  // The first pane's size as the stored proportion counts it: what is on
+  // screen, plus the room it gives the second pane's docked strip (#533), so
+  // a drag or a key press during a trace stores the same split as without.
+  const extraNow = firstVisible && secondVisible ? Math.round(secondExtra) : 0;
   const measure = useCallback(() => {
     const c = containerRef.current?.getBoundingClientRect();
     const f = firstRef.current?.getBoundingClientRect();
     const total = c ? (row ? c.width : c.height) : 0;
-    const firstPx = f ? (row ? f.width : f.height) : 0;
+    const firstPx = f ? (row ? f.width : f.height) + extraNow : 0;
     return { total, first: firstPx };
-  }, [row]);
+  }, [row, extraNow]);
 
   const clampFirst = (px: number, total: number) =>
     Math.max(firstMin, Math.min(total - secondMin, px));
@@ -175,7 +186,8 @@ export function SplitPane({
   // lands on the same pixel it did before (#418). In CSS, not from a measured
   // length, so a window resize moves the panes in the same frame: a frame
   // late, a scroll inside a pane that started then would land elsewhere.
-  const firstShare = `round(${((100 * live[0]) / (live[0] + live[1])).toFixed(4)}%, 1px)`;
+  const share = `round(${((100 * live[0]) / (live[0] + live[1])).toFixed(4)}%, 1px)`;
+  const firstShare = secondExtra > 0 ? `calc(${share} - ${Math.round(secondExtra)}px)` : share;
   const paneStyle = (min: number, visible: boolean, isFirst: boolean): React.CSSProperties => {
     const keepsSpace = visible || (isFirst && !firstVisible && !secondVisible);
     const flex = !keepsSpace ? "0 0 0px" : both ? (isFirst ? `0 0 ${firstShare}` : "1 1 0px") : "1 1 0px";

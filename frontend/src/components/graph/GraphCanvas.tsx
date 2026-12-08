@@ -410,6 +410,9 @@ export function GraphCanvas() {
   const failedOpenShowing = useFailedOpenShowing();
   // #524: so does the updated-layout strip.
   const layoutUpdateShowing = useLayoutUpdateShowing();
+  // #533: a trace starting or ending changes the canvas's room (the trace bar
+  // docks to the panel, which grows by its height, or to the graph's foot).
+  const traceShowing = useModelStore((s) => s.executionTrace.length > 0);
   const didMountRef = useRef(false);
   useEffect(() => {
     if (!didMountRef.current) {
@@ -420,7 +423,7 @@ export function GraphCanvas() {
     // Wait for the panel layout reflow to settle before measuring.
     const t = setTimeout(fitGraph, 120);
     return () => clearTimeout(t);
-  }, [codeVisible, graphVisible, bottomVisible, failedOpenShowing, layoutUpdateShowing, fitGraph]);
+  }, [codeVisible, graphVisible, bottomVisible, failedOpenShowing, layoutUpdateShowing, traceShowing, fitGraph]);
 
   // Per-node shift table for the current view state (refs #288). The
   // table is rebuilt whenever the node set or a label-affecting toggle

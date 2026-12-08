@@ -59,6 +59,9 @@ export default function App() {
   const innerSizes = useLayoutStore((s) => s.innerSizes);
   const setOuterSizes = useLayoutStore((s) => s.setOuterSizes);
   const setInnerSizes = useLayoutStore((s) => s.setInnerSizes);
+  // #533: the trace bar's height while it is docked in the bottom panel; the
+  // panel grows by it, so its own content keeps the room it had.
+  const [traceBarHeight, setTraceBarHeight] = useState(0);
   const { pendingChange, acceptPendingChange, dismissPendingChange } = useFileWatcher();
   useShowGraphLayout();
   useLayeredLayoutFit();
@@ -218,6 +221,7 @@ export default function App() {
                 // Its tab hangs off the panel's top edge, centred left to right;
                 // collapsed, a 16px gutter at the foot holds it (#418, #530).
                 collapsedGutter={16}
+                secondExtra={bottomVisible ? traceBarHeight : 0}
                 tabTestId="bottom-panel-collapse"
                 first={
                   /* #533: with the bottom panel collapsed, the trace bar is a
@@ -240,7 +244,7 @@ export default function App() {
                         >
                           {/* #533: the trace bar, docked to the top of the
                               panel's frame, under its edge tab. */}
-                          {bottomVisible && <TraceControls dock="panel" />}
+                          {bottomVisible && <TraceControls dock="panel" onHeight={setTraceBarHeight} />}
                           {/* Tab bar */}
                           <div
                             data-pnv-where="Bottom tabs"
