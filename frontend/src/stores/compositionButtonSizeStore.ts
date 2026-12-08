@@ -30,11 +30,15 @@ export type CompositionButtonSize = "small" | "medium" | "large";
 export const COMPOSITION_BUTTON_SIZE_KEY = "psyneuview.graph.compositionButtonSize";
 export const DEFAULT_COMPOSITION_BUTTON_SIZE: CompositionButtonSize = "medium";
 
-/** A button's box and its symbol's size, in pixels at 100% zoom. */
+/**
+ * A button's box and its symbol's size, in pixels at 100% zoom, and the least
+ * it is drawn on screen (its height) however far the canvas is zoomed out.
+ */
 export interface CompositionButtonDims {
   width: number;
   height: number;
   glyph: number;
+  minScreen: number;
 }
 
 /**
@@ -55,9 +59,9 @@ export const COMPOSITION_HEADER_ROOM_ABOVE = 8;
 export const COMPOSITION_EXPAND_MAX_WIDTH = 34;
 
 export const COMPOSITION_BUTTON_SIZES: { id: CompositionButtonSize; label: string; dims: CompositionButtonDims }[] = [
-  { id: "small", label: "Small", dims: { width: 28, height: 26, glyph: 15 } },
-  { id: "medium", label: "Medium", dims: { width: 32, height: 30, glyph: 19 } },
-  { id: "large", label: "Large", dims: { width: 34, height: 34, glyph: 23 } },
+  { id: "small", label: "Small", dims: { width: 28, height: 26, glyph: 15, minScreen: 18 } },
+  { id: "medium", label: "Medium", dims: { width: 32, height: 30, glyph: 19, minScreen: 20 } },
+  { id: "large", label: "Large", dims: { width: 34, height: 34, glyph: 23, minScreen: 24 } },
 ];
 
 export function isCompositionButtonSize(v: unknown): v is CompositionButtonSize {
@@ -101,23 +105,22 @@ export const useCompositionButtonSizeStore = create<CompositionButtonSizeState>(
 }));
 
 /**
- * The least a button is on screen, in pixels, however far the canvas is zoomed
- * out (#594). Below it the buttons stop shrinking: they are drawn larger than
- * the zoom would make them, as an overlay at the header's right end (or, for
- * Expand, at the collapsed composition's right edge), so they never push the
- * layout. Zoomed in, they scale as everything else does.
+ * Zoomed out, the buttons stop shrinking at their size's `minScreen` on screen
+ * (#594): 18 px for Small, 20 for Medium, 24 for Large, so the setting still
+ * tells when fitted. Below it they are drawn larger than the zoom would make
+ * them, as an overlay at the header's right end, so they never push the
+ * layout. Zoomed in, they scale as everything else does. Expand on a
+ * collapsed composition has no floor (MechanismNode's ExpandButton): larger
+ * than the zoom makes it, it would cover the name or line ends.
+ *
+ * This is how much larger than the zoom makes it to draw a button `height` px
+ * tall at 100%, so it is at least `minScreen` px on screen: 1 when the zoom
+ * already makes it that big. Rounded to hundredths, so a component that reads
+ * it while the canvas zooms draws again only when it changes.
  */
-export const COMPOSITION_BUTTON_MIN_SCREEN = 20;
-
-/**
- * How much larger than the zoom makes it to draw a button `height` px tall at
- * 100%, so it is at least COMPOSITION_BUTTON_MIN_SCREEN px on screen: 1 when
- * the zoom already makes it that big. Rounded to hundredths, so a component
- * that reads it while the canvas zooms draws again only when it changes.
- */
-export function compositionButtonCounterScale(height: number, zoom: number): number {
-  if (!(zoom > 0) || !(height > 0)) return 1;
-  const k = COMPOSITION_BUTTON_MIN_SCREEN / (height * zoom);
+export function compositionButtonCounterScale(height: number, zoom: number, minScreen: number): number {
+  if (!(zoom > 0) || !(height > 0) || !(minScreen > 0)) return 1;
+  const k = minScreen / (height * zoom);
   return k <= 1 ? 1 : Math.ceil(k * 100) / 100;
 }
 

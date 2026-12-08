@@ -28,7 +28,7 @@ describe("the composition button size setting (#594)", () => {
     expect(m.DEFAULT_COMPOSITION_BUTTON_SIZE).toBe("medium");
     expect(m.useCompositionButtonSizeStore.getState().size).toBe("medium");
     const medium = m.compositionButtonDims("medium");
-    const before = { width: 28, height: 26, glyph: 15 };
+    const before = { width: 28, height: 26, glyph: 15, minScreen: 18 };
     expect(medium.width).toBeGreaterThan(before.width);
     expect(medium.height).toBeGreaterThan(before.height);
     expect(medium.glyph).toBeGreaterThan(before.glyph);
@@ -78,20 +78,24 @@ describe("the composition button size setting (#594)", () => {
     expect(m.compositionButtonDims("huge" as never)).toEqual(m.compositionButtonDims("medium"));
   });
 
-  it("stops shrinking at 20 px on screen when zoomed out, and scales normally otherwise", async () => {
+  it("stops shrinking at 18, 20 or 24 px on screen by size when zoomed out, and scales normally otherwise", async () => {
     const m = await load();
-    expect(m.COMPOSITION_BUTTON_MIN_SCREEN).toBe(20);
+    expect(m.COMPOSITION_BUTTON_SIZES.map((s) => [s.id, s.dims.minScreen])).toEqual([
+      ["small", 18],
+      ["medium", 20],
+      ["large", 24],
+    ]);
     for (const { dims } of m.COMPOSITION_BUTTON_SIZES) {
       // At 100% and zoomed in: as the zoom makes it.
-      expect(m.compositionButtonCounterScale(dims.height, 1)).toBe(1);
-      expect(m.compositionButtonCounterScale(dims.height, 2)).toBe(1);
-      // EGO fitted, and further out: at least 20 px on screen, and not much more.
+      expect(m.compositionButtonCounterScale(dims.height, 1, dims.minScreen)).toBe(1);
+      expect(m.compositionButtonCounterScale(dims.height, 2, dims.minScreen)).toBe(1);
+      // EGO fitted, and further out: at least the floor on screen, and not much more.
       for (const zoom of [0.371, 0.2, 0.1]) {
-        const onScreen = dims.height * zoom * m.compositionButtonCounterScale(dims.height, zoom);
-        expect(onScreen).toBeGreaterThanOrEqual(20);
-        expect(onScreen).toBeLessThan(20.5);
+        const onScreen = dims.height * zoom * m.compositionButtonCounterScale(dims.height, zoom, dims.minScreen);
+        expect(onScreen).toBeGreaterThanOrEqual(dims.minScreen);
+        expect(onScreen).toBeLessThan(dims.minScreen + 0.5);
       }
     }
-    expect(m.compositionButtonCounterScale(30, 0)).toBe(1);
+    expect(m.compositionButtonCounterScale(30, 0, 20)).toBe(1);
   });
 });

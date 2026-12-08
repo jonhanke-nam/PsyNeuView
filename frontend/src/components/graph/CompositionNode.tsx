@@ -98,12 +98,13 @@ export const CompositionNode = memo(function CompositionNode({
   // #594: Settings ▸ Appearance ▸ Canvas controls ▸ Composition button size.
   const dims = useCompositionButtonDims();
   const buttonStyle = controlStyle(dims);
-  // Zoomed out, the buttons stop shrinking at 20 px on screen (#594): drawn
+  // Zoomed out, the buttons stop shrinking at 18, 20 or 24 px on screen, by
+  // size (#594): drawn
   // larger by this much, from the header's right end and the row's foot, so
   // they overlay the frame's top edge rather than push anything. 1 at 100% and
   // zoomed in; it changes only while zoomed out, so zooming redraws this frame
   // only then.
-  const counterScale = useStore((s) => compositionButtonCounterScale(dims.height, s.transform[2]));
+  const counterScale = useStore((s) => compositionButtonCounterScale(dims.height, s.transform[2], dims.minScreen));
 
   const onCollapse = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();

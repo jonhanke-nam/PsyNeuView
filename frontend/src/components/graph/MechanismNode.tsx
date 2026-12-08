@@ -4,7 +4,7 @@
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Handle, Position, useConnection, useStore, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useConnection, type NodeProps } from "@xyflow/react";
 import { CONNECT_HANDLE, NODE_TARGET_HANDLE } from "./connectHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
 import { useSafeUpdateNodeInternals } from "@/hooks/useSafeUpdateNodeInternals";
@@ -32,7 +32,7 @@ import {
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
 import { optionKeyName } from "@/shortcuts/keyLabels";
-import { compositionButtonCounterScale, useCompositionButtonDims } from "@/stores/compositionButtonSizeStore";
+import { useCompositionButtonDims } from "@/stores/compositionButtonSizeStore";
 
 /** #409: Option-drag on a Mac, Alt-drag elsewhere — the same key (`altKey`). */
 const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node`;
@@ -53,13 +53,13 @@ const EXPAND_BUTTON_ROOM = EXPAND_BUTTON_WIDTH + 2 * EXPAND_BUTTON_GAP;
 /**
  * A collapsed composition's Expand button, the size of the frame's buttons
  * (#194, #594), so it is as easy to find and press as the Collapse it undoes.
- * Its own component so that only it, not every node, follows the zoom: zoomed
- * out, it stops shrinking at 20 px on screen, drawn larger about its left
- * edge, so it reaches out past the node's right edge rather than over the name.
+ * Unlike the frame's buttons it has no smallest on-screen size: drawn larger
+ * than the zoom makes it, it could only reach over the name or out past the
+ * node's edge, where lines end (Large at 24 px covered three line ends on
+ * EGO's EM zoomed out). It stays inside the node and scales with the zoom.
  */
 function ExpandButton({ label, onExpand }: { label: string; onExpand: (e: React.MouseEvent) => void }) {
   const dims = useCompositionButtonDims();
-  const counterScale = useStore((s) => compositionButtonCounterScale(dims.height, s.transform[2]));
   return (
     <button
       onClick={onExpand}
@@ -72,9 +72,7 @@ function ExpandButton({ label, onExpand }: { label: string; onExpand: (e: React.
         position: "absolute",
         right: EXPAND_BUTTON_GAP,
         top: "50%",
-        transform: `translateY(-50%)${counterScale > 1 ? ` scale(${counterScale})` : ""}`,
-        transformOrigin: "0% 50%",
-        zIndex: counterScale > 1 ? 1 : undefined,
+        transform: "translateY(-50%)",
         cursor: "pointer",
         fontSize: dims.glyph,
         lineHeight: 1,
