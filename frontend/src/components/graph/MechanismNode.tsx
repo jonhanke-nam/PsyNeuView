@@ -22,7 +22,7 @@ import { outputLabelText, outputLabelTitle, pillLabels as pnlPillLabels } from "
 import { ranAtStep } from "@/utils/stepHighlight";
 import { ValueGrid, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { useValueViews, valueViewFor } from "@/stores/valueViewStore";
-import { NODE_OUTLINE_EMPHASIS_EXTRA, NODE_OUTLINE_SELECTED_EXTRA, useNodeOutlineWidth } from "@/stores/nodeOutlineStore";
+import { NODE_OUTLINE_EMPHASIS_EXTRA, NODE_OUTLINE_EMPHASIS_ROOM, NODE_OUTLINE_SELECTED_EXTRA, useNodeOutlineWidth } from "@/stores/nodeOutlineStore";
 import { useViewOnlyTagsStore } from "@/stores/viewOnlyTagsStore";
 import {
   resolveOutputLabels,
@@ -131,10 +131,11 @@ function getRoleTextColor(roles: string[], custom: Record<string, string> | null
   return (role && (ROLE_TEXT_COLORS[role] || ROLE_COLORS[role])) || ROLE_COLORS.INTERNAL;
 }
 
-function getRoleBorderWidth(roles: string[], regular: number, emphasis: number): number {
-  if (!roles || roles.length === 0) return regular;
-  const boldRoles = ["INPUT", "OUTPUT", "PROBE", "CONTROL", "CONTROLLER", "CONTROLLER_OBJECTIVE"];
-  return roles.some((r) => boldRoles.includes(r)) ? emphasis : regular;
+const BOLD_ROLES = ["INPUT", "OUTPUT", "PROBE", "CONTROL", "CONTROLLER", "CONTROLLER_OBJECTIVE"];
+
+/** Whether a node's outline is drawn heavier for its role (INPUT, OUTPUT, CONTROL…). */
+function hasBoldRole(roles: string[] | undefined): boolean {
+  return !!roles && roles.some((r) => BOLD_ROLES.includes(r));
 }
 
 /** A child of the node laid out with its text, not pinned at an edge (badges, ports, outline). */
@@ -314,9 +315,11 @@ export const MechanismNode = memo(function MechanismNode({
   const roleColor = getRoleColor(d.roles || [], customRoleColors);
   const accentColor = colorByRole ? roleColor : typeColor;
   const accentTextColor = colorByRole ? getRoleTextColor(d.roles || [], customRoleColors) : typeColor;
-  const borderWidth = colorByRole
-    ? getRoleBorderWidth(d.roles || [], nodeBorderWidth, nodeBorderWidthEmphasis)
-    : nodeBorderWidth;
+  const bold = colorByRole && hasBoldRole(d.roles);
+  const borderWidth = bold ? nodeBorderWidthEmphasis : nodeBorderWidth;
+  // The heaviest outline the box allows for: an emphasis outline keeps the
+  // room it had before #589 thinned it, so no node changes size.
+  const roomWidth = bold ? nodeBorderWidth + NODE_OUTLINE_EMPHASIS_ROOM : nodeBorderWidth;
 
   // A feedback sender, a cycle node and a controller now carry their meaning
   // in their shape (#192); the objective mechanism keeps its double oval.
@@ -481,7 +484,7 @@ export const MechanismNode = memo(function MechanismNode({
   // doesn't change size when selected. With the type and role tags on, it is
   // the roomier slot of #122.
   const double = shape === "doublecircle" || shape === "doubleoctagon";
-  const outline = outlineThickness(double, borderWidth + NODE_OUTLINE_SELECTED_EXTRA);
+  const outline = outlineThickness(double, roomWidth + NODE_OUTLINE_SELECTED_EXTRA);
   // #211: a collapsed composition's Expand button sits at the node's right
   // edge, out of its middle, so a click on the node selects it rather than
   // opening it. The same room on the left keeps the name centred.
