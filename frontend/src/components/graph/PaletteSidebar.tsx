@@ -222,6 +222,8 @@ export function PaletteSidebar() {
           <input
             type="text"
             placeholder="Search components…"
+            // #627: a spoken name; the placeholder isn't one.
+            aria-label="Search components"
             value={searchQuery}
             onChange={(e) => usePaletteStore.getState().setSearchQuery(e.target.value)}
             style={{
@@ -662,7 +664,8 @@ function PaletteLeaf({
           filled star. */}
       <Button
         kind="link"
-        className="pnv-fav-star"
+        // #627: pnv-hit-24 gives the 14 px star a 24 px hit area; it looks the same.
+        className="pnv-fav-star pnv-hit-24"
         data-testid="palette-fav-star"
         data-starred={isFavorite ? "true" : "false"}
         aria-label={isFavorite ? `Remove ${item.label || item.type} from favorites` : `Add ${item.label || item.type} to favorites`}
@@ -1022,9 +1025,14 @@ function CompactFlyout({
             </span>
           ))}
         </div>
+        {/* #627: a spoken name, and a 24 px hit area (pnv-hit-24) around the
+            same small ✕. */}
         <button
           onClick={() => usePaletteStore.getState().closeCompactFlyout()}
-          title="Close"
+          title="Close menu"
+          aria-label="Close menu"
+          data-testid="palette-flyout-close"
+          className="pnv-hit-24"
           style={{
             border: "none",
             background: "none",

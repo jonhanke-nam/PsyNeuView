@@ -620,6 +620,22 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
   opacity: 1;
 }
 
+/* #627: a small control's hit area grows to at least 24×24 (WCAG 2.5.8)
+   without changing how it looks or the room it takes: an invisible box,
+   centred on it, takes the pointer. */
+.pnv-hit-24 {
+  position: relative;
+}
+.pnv-hit-24::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  transform: translate(-50%, -50%);
+}
+
 /* #622: a base row's "base" marker, a small tag after the name. It never
    shrinks, so the name takes the ellipsis instead; its 12px line is under the
    name's, so the row keeps its height. */
