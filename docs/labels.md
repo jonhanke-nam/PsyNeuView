@@ -72,6 +72,11 @@ the "shorthand". A node with several ports can give labels per port,
   cards do, a value that matches an output label has the label beside it
   (`response [[1,0]]  red`). An input node shows the label its trial was
   given in the Run tab (`task_input [[1,0]]  color naming`).
+- **The value pills on the graph**, while you step through a run, show the
+  same labels before the numbers: `red [[1,0]]` on `response`,
+  `color naming [[1,0]]` on `task_input`. Hovering the pill says which kind
+  of label it is. Only a value that equals a label's value shows it; a value
+  near one shows just its numbers.
 - **show_graph** is PsyNeuLink's own drawing; it does not draw labels.
 
 ## How to add or change a label
