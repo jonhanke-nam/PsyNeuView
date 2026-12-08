@@ -202,9 +202,9 @@ def test_a_same_size_same_second_helper_edit_is_picked_up(tmp_path):
     path = _model(tmp_path / "m", 2.0)
     helper = tmp_path / "m" / f"{HELPER}.py"
     assert _output(run_model(path, "comp", {"a": [[1.0]]})) == pytest.approx(2.0)
-    st = helper.stat()
+    before = helper.stat()
     helper.write_text("SLOPE = 5.0\nHIDDEN = 3\n")
-    os.utime(helper, ns=(st.st_atime_ns, st.st_mtime_ns))
+    os.utime(helper, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert _output(run_model(path, "comp", {"a": [[1.0]]})) == pytest.approx(5.0)
 
 
@@ -353,7 +353,7 @@ PID_MODEL = MODEL + "import os\nopen(os.path.join(os.path.dirname(__file__), 'pi
 @pytest.mark.skipif(not experimental.started_on(), reason="the safe path exists only with the assistant on")
 @pytest.mark.skipif(not os_sandbox.available(), reason="the safe path needs an OS sandbox")
 @pytest.mark.parametrize("mode", ["fork", "pool"])
-def test_a_sibling_helper_imports_on_the_safe_path(st, mode):
+def test_a_sibling_helper_imports_on_the_safe_path(st, mode):  # noqa: F811  (st is a fixture)
     from tests.test_assistant_runner_guard import every_run_on_the_safe_path, load
 
     every_run_on_the_safe_path()
