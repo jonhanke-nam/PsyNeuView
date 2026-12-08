@@ -98,4 +98,27 @@ describe("the composition button size setting (#594)", () => {
     }
     expect(m.compositionButtonCounterScale(30, 0, 20)).toBe(1);
   });
+
+  it("Expand reaches the floor zoomed out, growing into its node and never past its edges", async () => {
+    const m = await load();
+    const node = { width: 120, height: 80 }; // EGO's collapsed EM at 100%
+    for (const { dims } of m.COMPOSITION_BUTTON_SIZES) {
+      expect(m.expandCounterScale(dims, 1, node)).toBe(1);
+      expect(m.expandCounterScale(dims, 2, node)).toBe(1);
+      for (const zoom of [0.6, 0.45, 0.371, 0.275, 0.1]) {
+        const k = m.expandCounterScale(dims, zoom, node);
+        // Inside the node, less the inset all round.
+        expect(dims.height * k).toBeLessThanOrEqual(node.height - 2 * m.EXPAND_INSET);
+        expect(dims.width * k).toBeLessThanOrEqual(node.width - 2 * m.EXPAND_INSET);
+        // At the floor on screen, or as large as the node allows.
+        const most = (node.height - 2 * m.EXPAND_INSET) * zoom;
+        expect(dims.height * k * zoom).toBeGreaterThanOrEqual(Math.min(dims.minScreen, most) - 0.5);
+      }
+      // EGO fitted (0.371): every size reaches its floor inside EM.
+      expect(dims.height * m.expandCounterScale(dims, 0.371, node) * 0.371).toBeGreaterThanOrEqual(dims.minScreen);
+    }
+    // No node size known: the floor alone.
+    const large = m.compositionButtonDims("large");
+    expect(m.expandCounterScale(large, 0.2, {})).toBe(m.compositionButtonCounterScale(large.height, 0.2, large.minScreen));
+  });
 });

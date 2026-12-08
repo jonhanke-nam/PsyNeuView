@@ -124,6 +124,32 @@ export function compositionButtonCounterScale(height: number, zoom: number, minS
   return k <= 1 ? 1 : Math.ceil(k * 100) / 100;
 }
 
+/** How far Expand keeps from a collapsed composition's edges, in px at 100%. */
+export const EXPAND_INSET = 6;
+
+/**
+ * How much larger than the zoom makes it to draw Expand on a collapsed
+ * composition (#594). Zoomed out it reaches the same on-screen floor as the
+ * frame's buttons, but it grows into the node from its right edge, so it never
+ * reaches past the node's edges, where lines end: no larger than the node
+ * (less EXPAND_INSET all round) allows. On a node too small for the floor at
+ * that zoom, it fills the node's height instead. 1 at 100% and zoomed in.
+ */
+export function expandCounterScale(
+  dims: CompositionButtonDims,
+  zoom: number,
+  node: { width?: number; height?: number },
+): number {
+  const k = compositionButtonCounterScale(dims.height, zoom, dims.minScreen);
+  if (k <= 1) return 1;
+  const caps = [
+    node.height ? (node.height - 2 * EXPAND_INSET) / dims.height : Infinity,
+    node.width ? (node.width - 2 * EXPAND_INSET) / dims.width : Infinity,
+  ];
+  const cap = Math.floor(Math.min(...caps) * 100) / 100;
+  return Math.max(1, Math.min(k, cap));
+}
+
 /** The buttons' box and symbol size in force, for a component. */
 export function useCompositionButtonDims(): CompositionButtonDims {
   return compositionButtonDims(useCompositionButtonSizeStore((s) => s.size));
