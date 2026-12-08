@@ -30,6 +30,8 @@
  * classic wheel by default, or a PsyNeuLink-style network and others, each
  * shown moving beside its name (stores/busyStore.ts). And the gap a line
  * keeps from nodes it doesn't connect (#525; stores/lineNodeGapStore.ts).
+ * And how big the buttons on a composition are (#594): Medium by default
+ * (stores/compositionButtonSizeStore.ts).
  */
 
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
@@ -76,6 +78,12 @@ import {
   isFitButtonStyle,
   useFitButtonStyleStore,
 } from "@/stores/fitButtonStyleStore";
+import {
+  COMPOSITION_BUTTON_SIZES,
+  DEFAULT_COMPOSITION_BUTTON_SIZE,
+  isCompositionButtonSize,
+  useCompositionButtonSizeStore,
+} from "@/stores/compositionButtonSizeStore";
 import {
   NODE_OUTLINE_EMPHASIS_EXTRA,
   NODE_OUTLINE_SELECTED_EXTRA,
@@ -138,6 +146,9 @@ export function AppearanceSection() {
         <FitButtonStyleRow />
         <div style={{ marginTop: 14 }}>
           <LegendStartCornerRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <CompositionButtonSizeRow />
         </div>
       </Group>
       <Group id="automatic-layout" title="Automatic layout">
@@ -685,6 +696,38 @@ function FitButtonStyleRow() {
           <option key={o.id} value={o.id}>
             {o.label}
             {o.id === DEFAULT_FIT_BUTTON_STYLE ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #594: the buttons on a composition (Enter, Inset, Collapse, and Expand on a
+// collapsed one). Applies at once: the buttons read the store.
+function CompositionButtonSizeRow() {
+  const size = useCompositionButtonSizeStore((s) => s.size);
+  const setSize = useCompositionButtonSizeStore((s) => s.setSize);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Composition button size" htmlFor="setting-graph-composition-button-size">
+        The buttons on a composition in the graph: Enter, Inset and Collapse on
+        an open one, Expand on a collapsed one. They grow and shrink with the
+        zoom; this is their size at 100%, and zoomed out they stop shrinking
+        at 20 px on screen. No size moves anything or changes a composition's
+        size.
+      </SettingLabel>
+      <select
+        id="setting-graph-composition-button-size"
+        data-testid="setting-graph-composition-button-size"
+        value={size}
+        onChange={(e) => isCompositionButtonSize(e.target.value) && setSize(e.target.value)}
+        style={selectStyle}
+      >
+        {COMPOSITION_BUTTON_SIZES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label} ({o.dims.width} × {o.dims.height} px)
+            {o.id === DEFAULT_COMPOSITION_BUTTON_SIZE ? " (default)" : ""}
           </option>
         ))}
       </select>

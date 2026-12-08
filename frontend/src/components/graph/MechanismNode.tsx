@@ -4,7 +4,7 @@
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Handle, Position, useConnection, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useConnection, useStore, type NodeProps } from "@xyflow/react";
 import { CONNECT_HANDLE, NODE_TARGET_HANDLE } from "./connectHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
 import { useSafeUpdateNodeInternals } from "@/hooks/useSafeUpdateNodeInternals";
@@ -32,14 +32,70 @@ import {
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
 import { optionKeyName } from "@/shortcuts/keyLabels";
+import { compositionButtonCounterScale, useCompositionButtonDims } from "@/stores/compositionButtonSizeStore";
 
 /** #409: Option-drag on a Mac, Alt-drag elsewhere — the same key (`altKey`). */
 const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node`;
 
-/** A collapsed composition's Expand button: the frame buttons' 28 px (#194), and its gap from the edge. */
+/**
+ * The room a collapsed composition keeps for its Expand button at its right
+ * edge (and the same on its left, so the name stays centred): the frame
+ * buttons' 28 px (#194) and a gap either side. The button's size is a setting
+ * now (#594) but the room is not, so no size changes the node or moves
+ * anything: a larger button keeps its gap from the edge and reaches to the
+ * left, no wider than COMPOSITION_EXPAND_MAX_WIDTH, so it stops short of the
+ * name.
+ */
 const EXPAND_BUTTON_WIDTH = 28;
 const EXPAND_BUTTON_GAP = 6;
 const EXPAND_BUTTON_ROOM = EXPAND_BUTTON_WIDTH + 2 * EXPAND_BUTTON_GAP;
+
+/**
+ * A collapsed composition's Expand button, the size of the frame's buttons
+ * (#194, #594), so it is as easy to find and press as the Collapse it undoes.
+ * Its own component so that only it, not every node, follows the zoom: zoomed
+ * out, it stops shrinking at 20 px on screen, drawn larger about its left
+ * edge, so it reaches out past the node's right edge rather than over the name.
+ */
+function ExpandButton({ label, onExpand }: { label: string; onExpand: (e: React.MouseEvent) => void }) {
+  const dims = useCompositionButtonDims();
+  const counterScale = useStore((s) => compositionButtonCounterScale(dims.height, s.transform[2]));
+  return (
+    <button
+      onClick={onExpand}
+      title="Expand this composition to show its contents"
+      aria-label={`Expand composition ${label}`}
+      // #418: + stays its own symbol, but says the composition is collapsed.
+      aria-expanded={false}
+      data-testid="composition-expand"
+      style={{
+        position: "absolute",
+        right: EXPAND_BUTTON_GAP,
+        top: "50%",
+        transform: `translateY(-50%)${counterScale > 1 ? ` scale(${counterScale})` : ""}`,
+        transformOrigin: "0% 50%",
+        zIndex: counterScale > 1 ? 1 : undefined,
+        cursor: "pointer",
+        fontSize: dims.glyph,
+        lineHeight: 1,
+        minWidth: dims.width,
+        height: dims.height,
+        boxSizing: "border-box",
+        padding: "0 6px",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        border: "1px solid var(--pnv-composition-control-border)",
+        borderRadius: 4,
+        background: "var(--pnv-surface)",
+        color: "var(--pnv-composition-control-text)",
+        fontWeight: 600,
+      }}
+    >
+      +
+    </button>
+  );
+}
 
 /** How tall the value pill's grid is (#1387): its 10px line of text. */
 const PILL_GRID_HEIGHT = 10;
@@ -798,40 +854,7 @@ export const MechanismNode = memo(function MechanismNode({
           {d.label}
         </div>
       )}
-      {isCollapsedComposition && (
-        <button
-          onClick={onExpandComposition}
-          title="Expand this composition to show its contents"
-          aria-label={`Expand composition ${d.label}`}
-          // #418: + stays its own symbol, but says the composition is collapsed.
-          aria-expanded={false}
-          data-testid="composition-expand"
-          // The size of the frame's buttons (#194), so Expand is as easy
-          // to find and press as the Collapse it undoes.
-          style={{
-            position: "absolute",
-            right: EXPAND_BUTTON_GAP,
-            top: "50%",
-            transform: "translateY(-50%)",
-            cursor: "pointer",
-            fontSize: 15,
-            lineHeight: 1,
-            minWidth: 28,
-            height: 26,
-            padding: "0 6px",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            border: "1px solid var(--pnv-composition-control-border)",
-            borderRadius: 4,
-            background: "var(--pnv-surface)",
-            color: "var(--pnv-composition-control-text)",
-            fontWeight: 600,
-          }}
-        >
-          +
-        </button>
-      )}
+      {isCollapsedComposition && <ExpandButton label={d.label} onExpand={onExpandComposition} />}
       {showNodeElements && d.function && (
         <div
           data-testid="node-function-line"

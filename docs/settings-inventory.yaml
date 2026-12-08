@@ -654,6 +654,29 @@ settings:
       (psyneuview.graph.legendAnchor) wins until a reset. In the bottom-left
       the legend sits beside the zoom controls, never over them.
 
+  - id: graph-composition-button-size
+    label: Appearance ▸ Canvas controls ▸ Composition button size
+    keywords: ["composition", "frame", "button", "fold", "unfold", "expand", "collapse", "enter", "inset", "bigger", "larger", "small", "target", "hit area"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.compositionButtonSize); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-graph-composition-button-size
+    notes: >-
+      Small, Medium (default) or Large (#594): the buttons on a composition in
+      the graph, Enter, Inset and Collapse on an open frame and Expand on a
+      collapsed one, at 100% zoom (they scale with the zoom like everything
+      on the canvas). Small is their old 28 × 26 px with a 15 px symbol;
+      Medium is 32 × 30 px with a 19 px symbol; Large 34 × 34 px with a 23 px
+      symbol. No size changes a frame's or a node's size or moves anything: a
+      frame's buttons keep their bottom edge at the foot of the header row and
+      grow upwards inside the frame, and Expand grows into the room a
+      collapsed composition keeps beside its name. Applies at once. Zoomed
+      out, whatever the size, the buttons stop shrinking at 20 px on screen:
+      they are drawn larger than the zoom makes them, as an overlay from the
+      header's right end that can reach just above the frame's top edge (and
+      Expand out past the collapsed composition's right edge), so they still
+      push nothing; zoomed in, they scale as usual.
+
   - id: graph-layout-default
     label: Appearance ▸ Automatic layout ▸ How models are arranged
     keywords: ["layout", "arrange", "layered"]
