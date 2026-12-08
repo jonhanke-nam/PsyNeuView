@@ -333,6 +333,14 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 /* !important: these rows draw their own resting background inline. */
 .pnv-disclosure-toggle:hover { background: var(--pnv-selection-hover) !important; }
 
+/* #593: the graph Legend's title, the handle it is dragged by. A real button
+   (keyboard: the arrow keys send it to another corner), so it says so on
+   hover; the grab hand says it drags, the closed hand while it is held. */
+.pnv-legend-header, .pnv-legend-handle { cursor: grab; }
+.pnv-legend-handle:hover { background: var(--pnv-selection-hover); filter: none; }
+.pnv-legend-handle:focus-visible { outline: 2px solid var(--pnv-primary); outline-offset: 0; }
+.pnv-legend-dragging .pnv-legend-header, .pnv-legend-dragging .pnv-legend-handle { cursor: grabbing; }
+
 /* #409: brief flash highlight on the labels.yaml line the Inspector
    just jumped to, in the amber of the YAML-cursor row (#1302). The fade-out is purely visual — the StateField
    clears the decoration after FLASH_DURATION_MS regardless. */
