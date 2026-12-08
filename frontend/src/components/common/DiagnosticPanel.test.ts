@@ -25,7 +25,7 @@ vi.mock("@/stores/loadTimingStore", () => ({ useLoadTimingStore: <T,>(pick: (s: 
 vi.mock("@/stores/notificationStore", () => ({ useNotificationStore: () => () => {} }));
 vi.mock("./SyncIndicator", () => ({ SyncIndicator: () => null }));
 
-import { DiagnosticPanel, diagnosticsBarColours } from "./DiagnosticPanel";
+import { DiagnosticPanel, diagnosticsBarColours, warningBadgeTitle } from "./DiagnosticPanel";
 
 const render = () => renderToStaticMarkup(createElement(DiagnosticPanel));
 
@@ -58,5 +58,12 @@ describe("the diagnostics bar (#109)", () => {
   it("colours: amber edge with amber ground, grey edge with grey ground", () => {
     expect(diagnosticsBarColours(true)).toEqual({ background: "var(--pnv-warning-tint)", borderBottom: "1px solid var(--pnv-warning-border)" });
     expect(diagnosticsBarColours(false)).toEqual({ background: "var(--pnv-surface-muted)", borderBottom: "1px solid var(--pnv-border-faint)" });
+  });
+
+  it("says what the warning badge counts, on hover (#588)", () => {
+    expect(warningBadgeTitle(["Model was written for PsyNeuLink 0.18.0.0, but you are running 0.20.2.0."])).toBe(
+      "1 warning from loading this model: Model was written for PsyNeuLink 0.18.0.0, but you are running 0.20.2.0. Click to see details.",
+    );
+    expect(warningBadgeTitle(["a", "b"])).toBe("2 warnings from loading this model. Click to see them.");
   });
 });

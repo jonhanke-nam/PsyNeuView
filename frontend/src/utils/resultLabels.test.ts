@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   hasResultLabels,
   matchingLabels,
+  pillLabels,
+  stepInputLabels,
   typedInputLabels,
   nodeTrialLabels,
   outputLabelText,
@@ -95,5 +97,54 @@ describe("typedInputLabels (#540)", () => {
   it("is null when the run sent nothing for the trial", () => {
     expect(typedInputLabels(undefined, 0, 1)).toBeNull();
     expect(typedInputLabels(["red"], 3, 1)).toBeNull();
+  });
+});
+
+describe("value pill labels (#588)", () => {
+  const group = (labels: [string, number[]][]) => ({
+    portIndex: 0,
+    portName: null,
+    fromShorthand: true,
+    labels: labels.map(([label, value]) => ({ label, value })),
+  });
+  const response = {
+    varName: "response",
+    outputPorts: [{}],
+    inputPorts: [{}],
+    labelsDicts: { input: [], output: [group([["red", [1, 0]], ["green", [0, 1]]])] },
+  };
+  const task = { varName: "task_input", outputPorts: [{}], inputPorts: [{}] };
+  const sent = { task_input: ["color naming", "word reading", [0, 1]] };
+
+  it("shows the output label a value matches exactly, as Run State does", () => {
+    expect(pillLabels(response, "response", [[1, 0]], sent, 0)).toEqual({ output: ["red"], input: null });
+    expect(pillLabels(response, "response", [[0, 1]], sent, 1).output).toEqual(["green"]);
+  });
+  it("shows no label for a value near one (near matches wait on #541)", () => {
+    expect(pillLabels(response, "response", [[0.9, 0.1]], sent, 0).output).toEqual([]);
+  });
+  it("shows the label an input node's trial was given", () => {
+    expect(pillLabels(task, "task_input", [[1, 0]], sent, 0)).toEqual({ output: [], input: "color naming" });
+    expect(pillLabels(task, "task_input", [[0, 1]], sent, 1).input).toBe("word reading");
+    // A trial given numbers, a step with no trial, or no run inputs: none.
+    expect(pillLabels(task, "task_input", [[0, 1]], sent, 2).input).toBeNull();
+    expect(pillLabels(task, "task_input", [[1, 0]], sent, null).input).toBeNull();
+    expect(pillLabels(task, "task_input", [[1, 0]], undefined, 0).input).toBeNull();
+  });
+  it("matches each port's value for a node with several output ports", () => {
+    const two = {
+      varName: "two",
+      outputPorts: [{}, {}],
+      labelsDicts: {
+        input: [],
+        output: [group([["red", [1, 0]]]), { ...group([["go", [1]]]), portIndex: 1 }],
+      },
+    };
+    expect(pillLabels(two, "two", [[1, 0], [1]], undefined, 0).output).toEqual(["red", "go"]);
+    expect(pillLabels(two, "two", [[0, 1], [1]], undefined, 0).output).toEqual(["go"]);
+  });
+  it("finds a node's typed inputs by variable name, then by node name", () => {
+    expect(stepInputLabels({ varName: "t" }, "task_input", { t: ["go"] }, 0)).toEqual(["go"]);
+    expect(stepInputLabels({ varName: "x" }, "task_input", { task_input: ["go"] }, 0)).toEqual(["go"]);
   });
 });

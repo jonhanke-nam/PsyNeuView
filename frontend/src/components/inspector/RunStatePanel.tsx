@@ -29,8 +29,7 @@ import {
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
 import { useRunResults } from "@/stores/runResultsStore";
-import { portLabels } from "@/utils/pnlLabels";
-import { matchingLabels, typedInputLabels } from "@/utils/resultLabels";
+import { stepInputLabels, stepOutputLabels } from "@/utils/resultLabels";
 import { InputLabelTag, OutputLabelTag } from "@/components/inspector/OutputLabelTag";
 
 export function RunStatePanel() {
@@ -256,13 +255,8 @@ export function RunStatePanel() {
                 const key = node.replace(/-\d+$/, "");
                 // #540: a port's output label for the value at this step, and
                 // the input label this trial was given (input nodes).
-                const outLabels = (value: unknown, port: number) =>
-                  matchingLabels(value, portLabels(meta?.labelsDicts, "output", port));
-                const typed = typedInputLabels(
-                  (meta?.varName && trialInputs?.[meta.varName]) || trialInputs?.[key],
-                  currentTrial ?? 0,
-                  meta?.inputPorts?.length ?? 1,
-                );
+                const outLabels = (value: unknown, port: number) => stepOutputLabels(meta, value, port);
+                const typed = stepInputLabels(meta, key, trialInputs, currentTrial ?? 0);
                 // #401: split multi-port values into per-port rows so a
                 // mechanism like LC (one output port per modulated target)
                 // doesn't get smashed into one ellipsized string. Single-port

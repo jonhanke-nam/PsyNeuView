@@ -61,6 +61,16 @@ export function diagnosticsBarColours(hasIssues: boolean): { background: string;
     : { background: "var(--pnv-surface-muted)", borderBottom: "1px solid var(--pnv-border-faint)" };
 }
 
+/**
+ * What the status line's warning badge means, on hover (#588): the number is
+ * how many warnings the model loaded with, listed when the bar is opened.
+ */
+export function warningBadgeTitle(warnings: string[]): string {
+  const n = warnings.length;
+  const head = `${n} ${n === 1 ? "warning" : "warnings"} from loading this model`;
+  return n === 1 ? `${head}: ${warnings[0]} Click to see details.` : `${head}. Click to see them.`;
+}
+
 export function DiagnosticPanel() {
   const diagnostics = useModelStore((s) => s.diagnostics) as Diagnostics | null;
   const filePath = useModelStore((s) => s.filePath);
@@ -129,7 +139,7 @@ export function DiagnosticPanel() {
           </span>
         )}
         {hasIssues && (
-          <span data-testid="diagnostics-warning-count" style={{
+          <span data-testid="diagnostics-warning-count" title={warningBadgeTitle(diagnostics.warnings)} style={{
             color: "var(--pnv-on-primary)",
             background: "var(--pnv-warning-badge)",
             fontSize: "var(--pnv-fs-10)",

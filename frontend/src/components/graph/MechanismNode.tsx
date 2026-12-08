@@ -17,6 +17,8 @@ import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor
 import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
+import { useRunResults } from "@/stores/runResultsStore";
+import { outputLabelText, outputLabelTitle, pillLabels as pnlPillLabels } from "@/utils/resultLabels";
 import { ranAtStep } from "@/utils/stepHighlight";
 import { ValueGrid, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { useValueViews, valueViewFor } from "@/stores/valueViewStore";
@@ -387,6 +389,22 @@ export const MechanismNode = memo(function MechanismNode({
       : null;
   const pillLabeledLines =
     activeValue !== undefined ? labeledValueLines(activeValue, pillLabels) : null;
+  // #588: PsyNeuLink labels in the pill, as Run State shows them (#540): the
+  // output label the value matches exactly, or the label an input node's
+  // trial was given. `red [[1,0]]`.
+  const trialInputs = useRunResults((s) => s.results?.trialInputs);
+  const pnlLabels =
+    activeValue !== undefined
+      ? pnlPillLabels(d, d.label.replace(/-\d+$/, ""), activeValue, trialInputs, activeTrial)
+      : null;
+  const pillOutputLabel = outputLabelText(pnlLabels?.output);
+  const pillInputLabel = pnlLabels?.input ?? null;
+  const pillLabelText = pillOutputLabel ?? pillInputLabel;
+  const pillLabelTitle = pillOutputLabel
+    ? outputLabelTitle(pnlLabels!.output)
+    : pillInputLabel
+      ? `PsyNeuLink input label: this trial was given "${pillInputLabel}"`
+      : null;
 
   // #1387: a node shown as a grid (chosen in the Run panel or Run State)
   // draws its value in the pill as a tiny grid, one text line tall so the
@@ -867,6 +885,17 @@ export const MechanismNode = memo(function MechanismNode({
                 `{red_word:0.27, green_word:0.00}` instead of a bare array.
                 Falls back to the raw rendering if labels don't match the
                 value's length. */}
+            {/* #588: the PsyNeuLink label first, so a long value is what the
+                pill's ellipsis cuts; the hover below says which label it is. */}
+            {pillLabelText && (
+              <span
+                data-testid={`value-pill-label-${d.label}`}
+                data-label-kind={pillOutputLabel ? "output" : "input"}
+                style={{ fontWeight: 700, marginRight: 4 }}
+              >
+                {pillLabelText}
+              </span>
+            )}
             {pillGrid && pillCell ? (
               <>
                 {/* A zero-width space holds the text line, so the pill is
@@ -925,6 +954,11 @@ export const MechanismNode = memo(function MechanismNode({
                   ? `${d.outputPorts![0].name || "OutputPort-0"} · shape (${(d.outputPorts![0].shape || []).join(",") || "scalar"})`
                   : "OutputPort-0"}
               </div>
+              {pillLabelTitle && (
+                <div data-testid={`value-pill-label-title-${d.label}`} style={{ whiteSpace: "normal", maxWidth: 320 }}>
+                  {pillLabelTitle}
+                </div>
+              )}
               {/* If labels exist + match the value shape, show one row per
                   element so the reader can read off `red_word: 0.2689`
                   directly. Otherwise fall back to the full array. */}
