@@ -9,7 +9,10 @@
  *
  * The score counts:
  *   - lines through nodes: a line inside the oval of a node it doesn't
- *     connect to (composition frames are left out: lines enter them on purpose);
+ *     connect to (composition frames are left out: lines enter them on purpose),
+ *     or inside the diamond of a projection that learns, drawn with learning
+ *     shown (#572): a node like any other, measured by its own outline, as
+ *     its long, thin tips leave most of its box's oval empty;
  *   - lines near nodes (#525): a line within the gap (Settings ▸ Appearance ▸
  *     Gap between lines and other nodes, 8 by default) of the outline of a
  *     node it doesn't connect to; a node a line's end sits on is one it connects;
@@ -29,7 +32,8 @@ import { DEFAULT_LINE_NODE_GAP } from "@/stores/lineNodeGapStore";
 export { resample };
 
 export type P = { x: number; y: number };
-export interface NBox { id: string; x0: number; y0: number; x1: number; y1: number; frame?: boolean }
+/** A node's box; `shape` "diamond" for a learned projection's diamond (#572), measured by its own outline. */
+export interface NBox { id: string; x0: number; y0: number; x1: number; y1: number; frame?: boolean; shape?: string }
 export interface NEdge { id: string; s: string; t: string; pts: P[] }
 /** A line's name as drawn, by its line's id. */
 export interface LBox { id: string; x0: number; y0: number; x1: number; y1: number }
@@ -126,7 +130,10 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE,
       const cx = (n.x0 + n.x1) / 2, cy = (n.y0 + n.y1) / 2;
       const a = (n.x1 - n.x0) / 2 - NODE_INSET, b = (n.y1 - n.y0) / 2 - NODE_INSET;
       if (a <= 0 || b <= 0) continue;
-      const inside = e.pts.filter((p) => ((p.x - cx) / a) ** 2 + ((p.y - cy) / b) ** 2 < 1).length * STEP;
+      const diamond = n.shape === "diamond";
+      const inside = e.pts.filter((p) =>
+        diamond ? Math.abs(p.x - cx) / a + Math.abs(p.y - cy) / b < 1 : ((p.x - cx) / a) ** 2 + ((p.y - cy) / b) ** 2 < 1,
+      ).length * STEP;
       if (inside >= 4) {
         throughNodePairs++;
         worst.push({ what: `${e.s}→${e.t} passes through ${n.id} (${inside})`, v: 1000 + inside });
@@ -144,7 +151,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE,
       const first = e.pts[0], last = e.pts[e.pts.length - 1];
       for (const n of nodes) {
         if (n.frame || n.id === e.s || n.id === e.t) continue;
-        const o = outlineOf({ id: n.id, x: n.x0, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0 });
+        const o = outlineOf({ id: n.id, x: n.x0, y: n.y0, w: n.x1 - n.x0, h: n.y1 - n.y0, ...(n.shape === "diamond" ? { shape: "diamond" as const } : {}) });
         if (gapTo(first, o, NODE_INSET + 2) <= NODE_INSET + 2 || gapTo(last, o, NODE_INSET + 2) <= NODE_INSET + 2) continue;
         let near = 0, least = Infinity;
         for (const p of e.pts) {

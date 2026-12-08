@@ -77,6 +77,46 @@ describe("lines near nodes (#525)", () => {
   });
 });
 
+describe("a learned projection's diamond (#572)", () => {
+  // With learning shown, a projection that learns is drawn as a diamond of its
+  // own (#469), read off the page as a node like any other: a wide, flat one.
+  const D: NBox = { ...box("MappingProjection from SAMPLE to Action Selection", 300, 120, 600, 40), shape: "diamond" };
+  it("counts a line through the diamond's tip, and one within the gap of it", () => {
+    const nodes = [D, box("Action Selection", 450, 300), box("PredictionError", 600, -60)];
+    const through = line("1", "Action Selection", "PredictionError", [{ x: 490, y: 285 }, { x: 510, y: -45 }]);
+    const s = scoreGeometry({ nodes, edges: [through] });
+    expect(s.throughNodePairs).toBe(1);
+    expect(s.worst.join(" ")).toContain(`passes through ${D.id}`);
+    const beside = line("2", "Action Selection", "PredictionError", [{ x: 604, y: 285 }, { x: 604, y: -45 }]);
+    const n = scoreGeometry({ nodes, edges: [beside] });
+    expect(n.throughNodePairs).toBe(0);
+    expect(n.nearNodePairs).toBe(1);
+  });
+
+  it("is measured by its own outline, not its box's oval: a line past its tip, clear of it, counts for nothing", () => {
+    // 8 above the diamond's middle row, from x = 480 to 600: inside the oval round its box, outside the diamond.
+    const nodes = [D, box("A", 430, 80), box("B", 650, 80)];
+    const pts = [{ x: 480, y: 112 }, { x: 600, y: 112 }];
+    expect(scoreGeometry({ nodes, edges: [line("1", "A", "B", pts)] }).throughNodePairs).toBe(0);
+    // The same line counts against a node drawn as the oval.
+    const oval = { ...D, shape: undefined };
+    expect(scoreGeometry({ nodes: [oval, nodes[1], nodes[2]], edges: [line("1", "A", "B", pts)] }).throughNodePairs).toBe(1);
+  });
+
+  it("doesn't count the two halves of the projection's own line, which end on it", () => {
+    const nodes = [D, box("SAMPLE", 300, 300), box("Action Selection", 300, -60)];
+    const s = scoreGeometry({
+      nodes,
+      edges: [
+        line("p", "SAMPLE", D.id, [{ x: 300, y: 285 }, { x: 300, y: 140 }]),
+        line("p::to-receiver", D.id, "Action Selection", [{ x: 300, y: 100 }, { x: 300, y: -45 }]),
+      ],
+    });
+    expect(s.throughNodePairs).toBe(0);
+    expect(s.nearNodePairs).toBe(0);
+  });
+});
+
 describe("line names in the score (#508)", () => {
   it("counts names on names and names on nodes, but not names merely touching or inside a frame", () => {
     const nodes = [box("A", 0, 0), box("Frame", 0, 100, 600, 400, true)];
