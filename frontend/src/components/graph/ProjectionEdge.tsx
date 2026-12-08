@@ -233,7 +233,7 @@ export function ProjectionEdge({
   // it. The handle's 24px target extends past the edge's 20px hit band, so
   // gating purely on `hovered` unmounts the handle from under the cursor as
   // you reach for it. The connection dots already avoid this by setting
-  // `hovered` themselves (see their onMouseEnter below).
+  // `hovered` themselves (see their onMouseMove below).
   const handlesActive = isSelected || hovered || hoveredWp !== null || hoveredEnd !== null;
   // #41: shaping an edge belongs to a custom layout, like moving a node. In
   // Auto a drag on an arrow (its line, an end, a bend) takes the layout to
@@ -906,7 +906,12 @@ export function ProjectionEdge({
         fill="none"
         stroke="transparent"
         strokeWidth={20}
-        onMouseEnter={() => setHovered(true)}
+        // #587: hovered once the pointer moves over the line, not when a line
+        // is drawn under a pointer standing still. Opening a model from a
+        // menu leaves the pointer where the menu item was; the browser then
+        // reports the line under it as entered, with no move, and it stayed
+        // lit until the pointer next moved.
+        onMouseMove={() => { if (!hovered) setHovered(true); }}
         onMouseLeave={() => setHovered(false)}
         onPointerDown={startEdgeShape}
         onDoubleClick={() => {
@@ -990,9 +995,10 @@ export function ProjectionEdge({
                     ev.stopPropagation();
                     if (!dotDragged.current) clickNode(d.end === "s" ? source : target);
                   }}
-                  onMouseEnter={() => {
-                    setHovered(true);
-                    setHoveredEnd(d.end);
+                  // #587: on a move, as the line itself.
+                  onMouseMove={() => {
+                    if (!hovered) setHovered(true);
+                    if (hoveredEnd !== d.end) setHoveredEnd(d.end);
                   }}
                   onMouseLeave={() => {
                     setHovered(false);
@@ -1167,7 +1173,8 @@ export function ProjectionEdge({
             data-shortened={namePlace?.short ? "true" : undefined}
             // #508: a name shortened to fit says its whole self on hover.
             title={namePlace?.short ? String(label) : undefined}
-            onMouseEnter={() => setHovered(true)}
+            // #587: on a move, as the line itself.
+            onMouseMove={() => { if (!hovered) setHovered(true); }}
             onMouseLeave={() => setHovered(false)}
           >
             {shownName}
