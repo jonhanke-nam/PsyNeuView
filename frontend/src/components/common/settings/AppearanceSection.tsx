@@ -468,7 +468,8 @@ function ResetPanelLayoutRow() {
         Reset panel layout
         <span style={{ ...mutedStyle, display: "block" }}>
           Puts every panel back as on a new install: the graph alone, the code editor and the Inspector
-          panel hidden at their default sizes, and the Components panel as its starting setting says.
+          panel hidden at their default sizes with the Inspector panel at the bottom, and the
+          Components panel as its starting setting says.
           Also in the Layout menu.
         </span>
       </span>

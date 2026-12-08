@@ -835,14 +835,14 @@ settings:
       A button, the same action as Layout ▸ Reset panel layout
       (utils/resetPanelLayout.ts). Puts every panel back as on a new
       install: the graph shown, the code editor and the bottom panel hidden,
-      the default split sizes, and the Components panel as components-start
-      says. It forgets psyneuview_layout_{code,graph,bottom}_visible,
-      psyneuview_layout_{outer,inner}_sizes and psyneuview_palette_open. A
-      notice says what was reset and carries an Undo that puts the layout
-      from just before back (panel layout isn't in the model's Undo
-      history). When #578 (the bottom panel docked on the right) lands, the
-      reset also covers its dock position and right-hand sizes (marked
-      HOOK for #578 in stores/layoutStore.ts).
+      the bottom panel docked at the bottom (#578), the default split sizes
+      for both docks, and the Components panel as components-start says. It
+      forgets psyneuview_layout_{code,graph,bottom}_visible,
+      psyneuview_layout_{outer,inner,right}_sizes,
+      psyneuview.layout.bottomDock and psyneuview_palette_open. A notice says
+      what was reset and carries an Undo that puts the layout from just
+      before back, dock included (panel layout isn't in the model's Undo
+      history).
 
   - id: catalogs
     label: Folders ▸ Your catalogs (add, rename, remove)

@@ -394,17 +394,22 @@ describe("Reset panel layout (#582)", () => {
     s().applyPreset("everything");
     s().setOuterSizes([40, 60]);
     s().setInnerSizes([50, 50]);
+    s().setRightSizes([70, 30]);
+    s().setBottomDock("right");
     return { ...store, usePaletteStore, s };
   }
 
   it("puts every panel back as on a new install, and forgets the stored layout", async () => {
-    const { s, usePaletteStore, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES } = await moved();
+    const { s, usePaletteStore, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES, DEFAULT_RIGHT_SIZES } = await moved();
     s().resetPanelLayout();
     expect(s().codeVisible).toBe(false);
     expect(s().graphVisible).toBe(true);
     expect(s().bottomVisible).toBe(false);
     expect(s().outerSizes).toEqual(DEFAULT_OUTER_SIZES);
     expect(s().innerSizes).toEqual(DEFAULT_INNER_SIZES);
+    // The Inspector panel back at the bottom, with its right-hand size forgotten too (#578).
+    expect(s().bottomDock).toBe("bottom");
+    expect(s().rightSizes).toEqual(DEFAULT_RIGHT_SIZES);
     // The Components panel follows its starting setting: the icon strip by default.
     expect(usePaletteStore.getState().isOpen).toBe(false);
     for (const key of [
@@ -413,6 +418,8 @@ describe("Reset panel layout (#582)", () => {
       "psyneuview_layout_bottom_visible",
       "psyneuview_layout_outer_sizes",
       "psyneuview_layout_inner_sizes",
+      "psyneuview_layout_right_sizes",
+      "psyneuview.layout.bottomDock",
       "psyneuview_palette_open",
     ]) {
       expect(localStorage.getItem(key), key).toBeNull();
@@ -421,6 +428,7 @@ describe("Reset panel layout (#582)", () => {
     const again = await freshStore();
     expect(again.useLayoutStore.getState().codeVisible).toBe(false);
     expect(again.useLayoutStore.getState().outerSizes).toEqual(DEFAULT_OUTER_SIZES);
+    expect(again.useLayoutStore.getState().bottomDock).toBe("bottom");
   });
 
   it("opens the Components panel as its starting setting says", async () => {
@@ -431,12 +439,12 @@ describe("Reset panel layout (#582)", () => {
     expect(usePaletteStore.getState().isOpen).toBe(true);
   });
 
-  it("resets every part of the layout it remembers (#578's dock joins this list)", async () => {
-    const { s, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES } = await moved();
+  it("resets every part of the layout it remembers, the Inspector panel's dock included (#578)", async () => {
+    const { s, DEFAULT_OUTER_SIZES, DEFAULT_INNER_SIZES, DEFAULT_RIGHT_SIZES, DEFAULT_BOTTOM_DOCK } = await moved();
     s().resetPanelLayout();
     // What a second reset reports is the default layout. A new part of the
-    // snapshot (#578's dock and right-hand sizes) fails here until it is
-    // named, with its default, so it can't be left out of the reset.
+    // snapshot fails here until it is named, with its default, so it can't be
+    // left out of the reset.
     expect(s().resetPanelLayout()).toEqual({
       code: false,
       graph: true,
@@ -444,21 +452,35 @@ describe("Reset panel layout (#582)", () => {
       palette: false,
       outerSizes: DEFAULT_OUTER_SIZES,
       innerSizes: DEFAULT_INNER_SIZES,
+      rightSizes: DEFAULT_RIGHT_SIZES,
+      bottomDock: DEFAULT_BOTTOM_DOCK,
     });
   });
 
   it("hands back the layout from before, which restorePanelLayout puts back", async () => {
     const { s, usePaletteStore } = await moved();
     const before = s().resetPanelLayout();
-    expect(before).toEqual({ code: true, graph: true, bottom: true, palette: true, outerSizes: [40, 60], innerSizes: [50, 50] });
+    expect(before).toEqual({
+      code: true,
+      graph: true,
+      bottom: true,
+      palette: true,
+      outerSizes: [40, 60],
+      innerSizes: [50, 50],
+      rightSizes: [70, 30],
+      bottomDock: "right",
+    });
     s().restorePanelLayout(before);
     expect(s().codeVisible).toBe(true);
     expect(s().bottomVisible).toBe(true);
     expect(s().outerSizes).toEqual([40, 60]);
     expect(s().innerSizes).toEqual([50, 50]);
+    expect(s().rightSizes).toEqual([70, 30]);
+    expect(s().bottomDock).toBe("right");
     expect(usePaletteStore.getState().isOpen).toBe(true);
     // Put back as a choice, so it is remembered again.
     expect(localStorage.getItem("psyneuview_layout_code_visible")).toBe("true");
     expect(localStorage.getItem("psyneuview_palette_open")).toBe("true");
+    expect(localStorage.getItem("psyneuview.layout.bottomDock")).toBe("right");
   });
 });

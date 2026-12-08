@@ -235,21 +235,28 @@ function loadBeforeWalkthrough(): PanelLayout | null {
 
 /**
  * Everything Reset panel layout puts back, as it was just before: what a
- * notice's Undo restores.
- *
- * HOOK for #578 (the bottom panel docked on the right): once its store is on
- * devel, add `bottomDock` and `rightSizes` here, in `snapshot()`, in the
- * reset (its default dock and DEFAULT_RIGHT_SIZES, forgetting LS_BOTTOM_DOCK
- * and LS_RIGHT_SIZES) and in `restorePanelLayout`. layoutStore.test.ts
- * checks every field here is reset, so the test names what to add.
+ * notice's Undo restores. That includes where the Inspector panel docks
+ * (#578) and its size on each dock: `innerSizes` at the bottom, `rightSizes`
+ * on the right. layoutStore.test.ts checks every field here is reset to its
+ * default, so a new part of the layout can't be left out of the reset.
  */
 export interface PanelLayoutSnapshot extends PanelLayout {
   outerSizes: number[];
   innerSizes: number[];
+  rightSizes: number[];
+  bottomDock: BottomDock;
 }
 
 /** The storage keys a reset forgets, so the next launch starts as a new install would. */
-const PANEL_LAYOUT_KEYS = [LS_CODE_VISIBLE, LS_GRAPH_VISIBLE, LS_BOTTOM_VISIBLE, LS_OUTER_SIZES, LS_INNER_SIZES];
+const PANEL_LAYOUT_KEYS = [
+  LS_CODE_VISIBLE,
+  LS_GRAPH_VISIBLE,
+  LS_BOTTOM_VISIBLE,
+  LS_OUTER_SIZES,
+  LS_INNER_SIZES,
+  LS_RIGHT_SIZES,
+  LS_BOTTOM_DOCK,
+];
 
 interface LayoutState {
   codeVisible: boolean;
@@ -397,6 +404,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       ...currentLayout(),
       outerSizes: [...(s.outerSizes ?? DEFAULT_OUTER_SIZES)],
       innerSizes: [...(s.innerSizes ?? DEFAULT_INNER_SIZES)],
+      rightSizes: [...s.rightSizes],
+      bottomDock: s.bottomDock,
     };
   };
 
@@ -501,8 +510,9 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
         bottomVisible: DEFAULT_BOTTOM_VISIBLE,
         outerSizes: [...DEFAULT_OUTER_SIZES],
         innerSizes: [...DEFAULT_INNER_SIZES],
+        rightSizes: [...DEFAULT_RIGHT_SIZES],
+        bottomDock: DEFAULT_BOTTOM_DOCK,
       });
-      // HOOK for #578: reset the bottom panel's dock and its right-hand sizes here.
       usePaletteStore.getState().resetOpen();
       recordSettingChanged("panel-layout", "reset");
       return before;
@@ -511,7 +521,8 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       applyLayout(withGraphUnlessBlankAllowed(before));
       get().setOuterSizes(before.outerSizes);
       get().setInnerSizes(before.innerSizes);
-      // HOOK for #578: put the bottom panel's dock and right-hand sizes back here.
+      get().setRightSizes(before.rightSizes);
+      get().setBottomDock(before.bottomDock);
     },
 
     setOuterSizes: (sizes) => {
