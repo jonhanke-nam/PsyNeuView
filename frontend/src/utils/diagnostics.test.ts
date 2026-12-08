@@ -342,3 +342,42 @@ describe("activity and waits in a report (#176)", () => {
     ]);
   });
 });
+
+describe("recent model errors in the report (#633)", () => {
+  const ERR = {
+    id: "e1-1",
+    time: "2026-12-08T10:00:00+0000",
+    type: "RegistryError",
+    message: "Must specify a name or component to remove an entry of dict",
+    frames: [
+      { owner: "psyneuview" as const, file: "app/services/sandbox_worker.py", line: 1227, function: "task_introspect", code: "pnl.clear_registry()" },
+      { owner: "psyneulink" as const, file: "psyneulink/core/globals/registry.py", line: 596, function: "remove_instance_from_registry", code: "raise RegistryError(...)" },
+    ],
+    raisedIn: "psyneulink" as const,
+    where: null,
+    text: 'Traceback (most recent call last):\n  [PsyNeuLink] File "psyneulink/core/globals/registry.py", line 596',
+  };
+
+  it("carries each error's full traceback, with the versions", async () => {
+    const snap = await collectDiagnostics({
+      fetchInfo: async () => INFO,
+      fetchErrors: async () => ({ versions: { psyneuview: "0.6.23", psyneulink: "0.20.2.0" }, errors: [ERR] }),
+    });
+    expect("errors" in snap.recentErrors && snap.recentErrors.errors[0].frames.map((f) => f.owner)).toEqual(["psyneuview", "psyneulink"]);
+    expect("versions" in snap.recentErrors && snap.recentErrors.versions.psyneulink).toBe("0.20.2.0");
+  });
+
+  it("is {error} when the server can't be asked, and the rest still comes back", async () => {
+    const snap = await collectDiagnostics({ fetchInfo: async () => INFO, fetchErrors: async () => { throw new Error("HTTP 500"); } });
+    expect(snap.recentErrors).toEqual({ error: "HTTP 500" });
+    expect(snap.state.app.psyneuviewVersion).toBe("0.5.13");
+  });
+
+  it("puts the home folder as ~ in a traceback", async () => {
+    const snap = await collectDiagnostics({
+      fetchInfo: async () => INFO,
+      fetchErrors: async () => ({ versions: {}, errors: [{ ...ERR, message: "File not found: /Users/someone/models/x.py" }] }),
+    });
+    expect("errors" in snap.recentErrors && snap.recentErrors.errors[0].message).toBe("File not found: ~/models/x.py");
+  });
+});
