@@ -60,7 +60,7 @@ describe("Components panel opening state (#113)", () => {
     expect(localStorage.getItem(COMPONENTS_START_KEY)).toBeNull();
     expect(localStorage.getItem("psyneuview_palette_compact")).toBeNull();
     // Opened while the setting says the strip: remembered, so it opens open
-    // next time (the setting is only how it starts, the owner's follow-up to #553).
+    // next time (the setting is only how it starts, #582).
     const again = await load();
     expect(again.usePaletteStore.getState().isCompact).toBe(false);
   });

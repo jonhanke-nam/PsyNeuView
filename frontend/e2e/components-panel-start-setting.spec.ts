@@ -3,7 +3,8 @@
  *
  * "Starts as the icon strip" is the default (#345); "Starts open, as the word
  * list" opens the search box and sections. The panel's own ◀/› tab
- * switches it without changing the setting; a fold is remembered (#553).
+ * switches it without changing the setting; open or folded is remembered
+ * (#553, #582), so the setting is how it starts on a new install.
  * The harness seeds the word list for the rest of the suite.
  */
 import { readOnlyTest as test, expect } from "./test-base";

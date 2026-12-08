@@ -341,7 +341,7 @@ describe("a blank screen by choice (#215)", () => {
   });
 });
 
-describe("Reset panel layout (the owner's follow-up to #553)", () => {
+describe("Reset panel layout (#582)", () => {
   beforeEach(() => {
     const items = new Map<string, string>();
     vi.stubGlobal("localStorage", {

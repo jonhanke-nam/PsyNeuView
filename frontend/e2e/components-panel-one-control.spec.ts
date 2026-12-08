@@ -10,7 +10,7 @@
  * Now it has two states, open (the word list) and folded (the icon strip),
  * and it is never hidden. Every way in or out is driven here: its edge tab,
  * the graph toolbar's ◧, ⌘4, Layout ▸ Components panel, the layout presets,
- * the canvas menu's Show Components…, the "How the panel opens" setting, and
+ * the canvas menu's Show Components…, the "How the panel starts" setting, and
  * an old remembered hide. After each, the tab is on screen and brings the
  * panel back. The same contract is checked on the code editor and the bottom
  * panel, so the three are compared, not just described.
