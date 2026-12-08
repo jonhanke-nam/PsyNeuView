@@ -24,11 +24,18 @@
  * the others less than before. It runs once, when the layout is made, not
  * while a node is dragged.
  *
+ * #597: among the moves that pass, the routing order (utils/routeScore.ts)
+ * chooses: least overlap, then shortest. Every move here stays within
+ * MAX_NUDGE, so it still counts as show_graph's own course. Before #597 the
+ * first move that passed was kept (the fullest bow, both ends spread), even
+ * where a gentler one separated the lines as well and kept them shorter.
+ *
  * The move is applied to the Bézier pieces' control points, so the course is
  * still drawn as show_graph's own pieces, displaced.
  */
 import { resample, smoothness } from "./curveSmoothness";
 import { boundaryDir, type NodeShape } from "./nodeShape";
+import { bestRoute, lengthOf } from "./routeScore";
 
 interface Point {
   x: number;
@@ -388,16 +395,21 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const d0 = shifts.get(`${i}|s`), d1 = shifts.get(`${i}|t`);
       if (!d0 && !d1) return;
       const before = touching(current[i], i, grid);
-      for (const m of [
-        { ...NO_MOVE, d0: d0 ?? NO_MOVE.d0, d1: d1 ?? NO_MOVE.d1 },
-        ...(d0 && d1 ? [{ ...NO_MOVE, d0 }, { ...NO_MOVE, d1 }] : []),
-      ]) {
-        const pts = acceptable(i, m);
-        if (pts && touching(pts, i, grid) <= before) {
-          moves[i] = m;
-          current[i] = pts;
-          break;
-        }
+      // #597: of the spreads that pass, the one with least overlap, then the shortest.
+      const got = bestRoute(
+        [
+          { ...NO_MOVE, d0: d0 ?? NO_MOVE.d0, d1: d1 ?? NO_MOVE.d1 },
+          ...(d0 && d1 ? [{ ...NO_MOVE, d0 }, { ...NO_MOVE, d1 }] : []),
+        ].map((m) => ({ m, pts: acceptable(i, m) })),
+        ({ pts }) => {
+          if (!pts) return null;
+          const t = touching(pts, i, grid);
+          return t <= before ? { hidden: 0, overlap: t, length: lengthOf(pts), controlPoints: courses[i].pieces.length - 1 } : null;
+        },
+      );
+      if (got) {
+        moves[i] = got.best.m;
+        current[i] = got.best.pts!;
       }
     });
   }
@@ -481,17 +493,24 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const peak = Math.max(0.2, Math.min(0.8, u / ownN));
       const before = touching(pts, i, grid);
       if (!before) return;
-      for (let tries = 0; tries < 3; tries++, lane /= 2) {
+      // #597: the full lane, half and a quarter of it: of those that leave
+      // the line touching less, the least overlap, then the shortest.
+      const tries: { m: Move; pts: Point[] | null }[] = [];
+      for (let t = 0; t < 3; t++, lane /= 2) {
         const m: Move = { ...moves[i], bow: lane, normal: across, peak };
-        const moved = acceptable(i, m);
-        if (moved && touching(moved, i, grid) < before) {
-          moves[i] = m;
-          current[i] = moved;
-          changed = true;
-          all = [...current, ...fixed];
-          grid = new Grid(all, NEAR * 2);
-          return;
-        }
+        tries.push({ m, pts: acceptable(i, m) });
+      }
+      const got = bestRoute(tries, ({ pts: moved }) => {
+        if (!moved) return null;
+        const t = touching(moved, i, grid);
+        return t < before ? { hidden: 0, overlap: t, length: lengthOf(moved), controlPoints: courses[i].pieces.length - 1 } : null;
+      });
+      if (got) {
+        moves[i] = got.best.m;
+        current[i] = got.best.pts!;
+        changed = true;
+        all = [...current, ...fixed];
+        grid = new Grid(all, NEAR * 2);
       }
     });
     if (!changed) break;

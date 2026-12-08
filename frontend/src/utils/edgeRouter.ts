@@ -24,6 +24,7 @@
  */
 
 import { SOFT_TENSION, HANDLE_REACH, capHandle, oneWay } from "@/utils/curveHandles";
+import { bestRoute, flawless, lengthOf } from "@/utils/routeScore";
 
 export interface Pt { x: number; y: number }
 /** Axis-aligned box, top-left origin. */
@@ -250,6 +251,13 @@ export function routeWaypoints(s: Pt, t: Pt, obstacles: Rect[], opts: RouteOptio
  * path against the obstacle boxes — backing the magnitude off (½, ¼) and finally
  * to the unbowed path if even the gentlest bow would clip a node. So lanes never
  * reintroduce passing-behind-nodes.
+ *
+ * #597: the candidates (the full bow, ½, ¼, none) are compared by the routing
+ * order (utils/routeScore.ts). What is hidden is the number of pieces that cut
+ * into a node's clearance; the overlap is the share of the lane given up (the
+ * lane keeps the line off its lane-mates, so a bow short of it leaves that
+ * share of the line on them). The full bow that clears every node wins at
+ * once, as before; the order only states the rule the fallbacks already kept.
  */
 function bow(path: Pt[], offset: number, vis: Rect[]): Pt[] {
   // A 2-point path has no interior to move — insert a midpoint to bow.
@@ -261,17 +269,25 @@ function bow(path: Pt[], offset: number, vis: Rect[]): Pt[] {
   const len = dist(s, t) || 1;
   const px = -(t.y - s.y) / len, py = (t.x - s.x) / len; // unit perpendicular
   const n = pts.length - 1;
-  for (const frac of [1, 0.5, 0.25]) {
-    const d = offset * frac;
-    const bowed = pts.map((p, i) => {
-      const taper = Math.sin((Math.PI * i) / n); // 0 at ends, 1 mid
-      return { x: p.x + px * d * taper, y: p.y + py * d * taper };
-    });
-    let ok = true;
-    for (let i = 1; i < bowed.length; i++) if (!segClear(bowed[i - 1], bowed[i], vis)) { ok = false; break; }
-    if (ok) return bowed;
-  }
-  return path; // no safe bow ⇒ keep the node-safe original (no lane this time)
+  const bowed = (frac: number) =>
+    frac === 0
+      ? path // no safe bow ⇒ keep the node-safe original (no lane this time)
+      : pts.map((p, i) => {
+          const taper = Math.sin((Math.PI * i) / n); // 0 at ends, 1 mid
+          return { x: p.x + px * offset * frac * taper, y: p.y + py * offset * frac * taper };
+        });
+  const got = bestRoute(
+    [1, 0.5, 0.25, 0],
+    (frac) => {
+      const way = bowed(frac);
+      let hidden = 0;
+      for (let i = 1; i < way.length; i++) if (!segClear(way[i - 1], way[i], vis)) hidden++;
+      const length = lengthOf(way);
+      return { hidden, overlap: (1 - frac) * length, length, controlPoints: way.length - 2 };
+    },
+    flawless,
+  );
+  return bowed(got!.best);
 }
 
 /** Hard polyline through the waypoints. */
