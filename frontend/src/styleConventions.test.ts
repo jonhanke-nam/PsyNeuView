@@ -86,7 +86,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/editor/SidecarPlacementPicker.tsx": { count: 2, what: "the Files: trigger, drawn like a select; a placement row" },
   "components/graph/MechanismNode.tsx": { count: 1, what: "a collapsed composition's + on the node" },
   "components/graph/CompositionNode.tsx": { count: 3, what: "a frame's ⤵ enter, ▣ inset toggle and − collapse" },
-  "components/graph/GSCLegend.tsx": { count: 1, what: "the Legend button that shows a hidden legend" },
+  "components/graph/GSCLegend.tsx": { count: 2, what: "the Legend button that shows a hidden legend, and the open legend's title, the handle it is dragged by (#593)" },
   "components/graph/GraphCanvas.tsx": { count: 1, what: "Compare with that version, in the stale-graph banner" },
   "components/graph/TraceControls.tsx": {
     count: 8,

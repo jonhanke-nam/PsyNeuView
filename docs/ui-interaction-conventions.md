@@ -80,7 +80,8 @@ control keeps the cursor that says what it does, under either setting:
   label say **pointer** — a click affordance on a control, as above.
 - A drag surface with an area — the GSC legend's title bar — says
   **grab**, and **grabbing** while held: a drag surface signalled by cursor,
-  as above. Under "hand" the edge's hit path shows the hand too
+  as above. Its title is also a real `<button>` ("Drag to move the legend",
+  with its own hover), which the arrow keys send to another corner (#593). Under "hand" the edge's hit path shows the hand too
   (`.projection-edge-hit`), since that is a drag surface in the hand's
   idiom; under the arrow it stays the arrow.
 - A **control point** — an edge's bend handle, an attachment dot — is a

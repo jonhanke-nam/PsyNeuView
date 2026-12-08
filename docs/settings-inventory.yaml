@@ -638,6 +638,22 @@ settings:
       translation; the word is easier to spot. Either way it is the same
       26px square as the zoom buttons, and its tooltip names the keys.
 
+  - id: graph-legend-start-corner
+    label: Appearance ▸ Canvas controls ▸ Legend starts in
+    keywords: ["legend", "corner", "position", "place", "move legend", "key"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.legendStartCorner); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-graph-legend-start-corner
+    notes: >-
+      Top left (default), Top right, Bottom left or Bottom right (#593). The
+      corner the graph legend and its button sit in on first open and after
+      Layout ▸ Reset panel layout, whose notice names it. Changing it moves
+      the legend there at once, unless the legend has been dragged (or sent
+      to a corner with the arrow keys on its title): that place
+      (psyneuview.graph.legendAnchor) wins until a reset. In the bottom-left
+      the legend sits beside the zoom controls, never over them.
+
   - id: graph-layout-default
     label: Appearance ▸ Automatic layout ▸ How models are arranged
     keywords: ["layout", "arrange", "layered"]
@@ -702,8 +718,9 @@ settings:
       Starts collapsed (default) or Starts expanded (#7). Decides how the
       graph-structure-condition legend opens, on every model opened. The
       legend's own Show/Hide folds it for the open model without changing
-      this setting; only the legend's position is remembered by the legend
-      (psyneuview-gsc-legend).
+      this setting. Where it sits is Canvas controls ▸ Legend starts in
+      (#593); a place it was dragged to is remembered by the legend
+      (psyneuview.graph.legendAnchor) until Layout ▸ Reset panel layout.
 
   - id: busy-style
     label: Appearance ▸ Busy wheel ▸ Style
