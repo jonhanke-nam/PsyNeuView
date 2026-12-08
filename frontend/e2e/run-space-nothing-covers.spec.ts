@@ -13,6 +13,8 @@
  *
  * The count of nodes under an overlay is the nothing-hidden check for
  * overlays: it must be 0 (src/utils/canvasFreeSpace.ts, nodesUnderOverlays).
+ * The notices and the status strip count as overlays too: they never cover a
+ * node (and never move the graph, e2e/notices-dont-move-graph.spec.ts).
  */
 import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Page } from "@playwright/test";
@@ -46,7 +48,12 @@ async function readCanvas(page: Page) {
       dataId: n.getAttribute("data-id") ?? "",
       ...box(n.getBoundingClientRect()),
     }));
-    const overlays = [...canvas.querySelectorAll(".react-flow__controls, [data-pnv-canvas-overlay]")]
+    // The canvas's overlays, and the notices and status strip over the window
+    // (#533: they never cover a node either).
+    const overlays = [
+      ...canvas.querySelectorAll(".react-flow__controls, [data-pnv-canvas-overlay]"),
+      ...document.querySelectorAll('[data-testid="notification"], [data-testid="status-bar"]'),
+    ]
       .map((o) => box(o.getBoundingClientRect()))
       .filter((b) => b.x1 > b.x0 && b.y1 > b.y0);
     const trace = document.querySelector('[data-testid="trace-bar"]');

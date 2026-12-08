@@ -11,11 +11,57 @@
  * notice keeps its one-line height: Redo on an undo notice (#1377). A notice
  * given a `key` is replaced in place (notificationStore), so a burst of undos
  * is one notice whose text changes, not a column of them.
+ *
+ * Notices never move the graph and never cover a node (#533): the stack
+ * takes no room, sits at the top right over the toolbar, and when a long or
+ * stacked notice would reach over a node it moves to the first corner of the
+ * window where it covers none (utils/noticePlacement.ts).
  */
 
 import { Button } from "@/components/common/Button";
 import { DialogCloseButton } from "@/components/common/dialog/DialogHeader";
 import { useNotificationStore, type NotificationType } from "@/stores/notificationStore";
+import { useLayoutEffect, useRef, useState } from "react";
+import { NOTICE_INSET, pickNoticeCorner, type NoticeCorner } from "@/utils/noticePlacement";
+import type { Box } from "@/utils/canvasFreeSpace";
+
+/** The graph's nodes on screen, cut to the part of the canvas showing. */
+function visibleNodeBoxes(): Box[] {
+  const canvas = document.querySelector('[data-testid="graph-canvas-viewport"]');
+  if (!canvas) return [];
+  const c = canvas.getBoundingClientRect();
+  const out: Box[] = [];
+  for (const n of canvas.querySelectorAll(".react-flow__node")) {
+    const r = n.getBoundingClientRect();
+    const b = { x0: Math.max(r.left, c.left), y0: Math.max(r.top, c.top), x1: Math.min(r.right, c.right), y1: Math.min(r.bottom, c.bottom) };
+    if (b.x1 > b.x0 && b.y1 > b.y0) out.push(b);
+  }
+  return out;
+}
+
+/**
+ * The corner the stack goes in: re-checked when the notices change and, while
+ * any show, a few times a second (the graph can move under them).
+ */
+function useNoticeCorner(ref: React.RefObject<HTMLDivElement | null>, count: number): NoticeCorner {
+  const [corner, setCorner] = useState<NoticeCorner>("top-right");
+  useLayoutEffect(() => {
+    if (count === 0) {
+      setCorner("top-right");
+      return;
+    }
+    const check = () => {
+      const el = ref.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      setCorner(pickNoticeCorner(r.width, r.height, window.innerWidth, window.innerHeight, visibleNodeBoxes()));
+    };
+    check();
+    const id = setInterval(check, 300);
+    return () => clearInterval(id);
+  }, [ref, count]);
+  return corner;
+}
 
 const STYLES: Record<NotificationType, { bg: string; border: string; color: string; icon: string }> = {
   error: { bg: "var(--pnv-danger-tint)", border: "var(--pnv-danger-border)", color: "var(--pnv-danger)", icon: "✕" },
@@ -27,18 +73,22 @@ const STYLES: Record<NotificationType, { bg: string; border: string; color: stri
 export function NotificationBar() {
   const notifications = useNotificationStore((s) => s.notifications);
   const dismiss = useNotificationStore((s) => s.dismissNotification);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const corner = useNoticeCorner(stackRef, notifications.length);
 
   // The stack is always in the page, empty when there is nothing to say, so
   // screen readers are already listening when a message arrives: a live
   // region added along with its first message is often not read out.
   return (
     <div
+      ref={stackRef}
       aria-live="polite"
       data-testid="notification-stack"
+      data-corner={corner}
       style={{
         position: "fixed",
-        top: 8,
-        right: 16,
+        ...(corner.startsWith("top") ? { top: NOTICE_INSET.top } : { bottom: NOTICE_INSET.bottom }),
+        ...(corner.endsWith("right") ? { right: NOTICE_INSET.side } : { left: NOTICE_INSET.side }),
         zIndex: 9999,
         display: "flex",
         flexDirection: "column",
