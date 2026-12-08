@@ -350,11 +350,14 @@ test.describe("A leftover selection", { tag: "@ci" }, () => {
     await page.goto("/");
     await startSelecting(page);
     await selectColorHidden(page);
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of 2", { timeout: 10_000 });
     // Started again with color_hidden still selected: step 1 waits for the learner.
     await startSelecting(page);
     await page.waitForTimeout(2_000);
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of 2");
+    await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-done", "false");
+    await expect(page.getByTestId("tour-continue")).toHaveCount(0);
   });
 });
 
@@ -407,11 +410,35 @@ test.describe("A way back when a step goes wrong", { tag: "@ci" }, () => {
     await selectColorHidden(page);
     await page.waitForTimeout(2_000);
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of 2");
+    await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-done", "false");
+    await expect(page.getByTestId("tour-continue")).toHaveCount(0);
 
     await page.getByTestId("tour-back-to-model").click();
     await expect.poll(async () => (await tourState(page)).filePath, { timeout: 60_000 }).toBe(modelPath);
     await expect(page.getByTestId("tour-off-model")).toHaveCount(0);
     await selectColorHidden(page);
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
+    await expect(page.getByTestId("tour-bar")).toContainText("step 2 of 2", { timeout: 10_000 });
+  });
+
+  test("a done step's Next goes while another model is open, and comes back with it (#569)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/");
+    await startSelecting(page);
+    const { modelPath } = await tourState(page);
+    await selectColorHidden(page);
+    await expect(page.getByTestId("tour-continue")).toBeVisible();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await page.evaluate(() => (window as any).__pnvTourTest.switchFileUnasked("/elsewhere/another.py"));
+    await expect(page.getByTestId("tour-off-model")).toBeVisible();
+    await expect(page.getByTestId("tour-continue")).toHaveCount(0);
+    await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-done", "false");
+
+    await page.getByTestId("tour-back-to-model").click();
+    await expect.poll(async () => (await tourState(page)).filePath, { timeout: 60_000 }).toBe(modelPath);
+    await expect(page.getByTestId("tour-continue")).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId("tour-continue").click();
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of 2", { timeout: 10_000 });
   });
 

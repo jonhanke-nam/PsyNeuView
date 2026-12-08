@@ -300,14 +300,34 @@ export function TourBar() {
     if (!missingNode) setOpenFailed(false);
   }, [missingNode]);
 
+  // A finished step waits for Next (#569): its words often describe what the
+  // learner's click has only just revealed, so they stay up beside "✓ Done"
+  // until the learner has looked. Held per step, so undoing the thing (a
+  // click elsewhere that clears the selection) doesn't take the Next away.
+  // A step that only explains has had its Next already, and moves straight on.
+  // Not while another model is open: its steps wait for the learner to go back,
+  // and the held step offers Next again once they do.
+  const moveOn = useTourHighlightStore((h) => h.moveOn);
+  const doneKey = step ? `${tourKey}/${stepIndex}/${step.id}` : null;
+  const [heldDone, setHeldDone] = useState<string | null>(null);
+  // Held only once it has lasted a moment: a start clears any leftover
+  // selection one render late, and that render's "done" isn't the learner's.
+  useEffect(() => {
+    if (!complete || !doneKey) return;
+    const t = setTimeout(() => setHeldDone(doneKey), 250);
+    return () => clearTimeout(t);
+  }, [complete, doneKey]);
+  const waiting = !!step && !finished && !step.done.next && !moveOn && !offModel && (complete || heldDone === doneKey);
+
   // Advance once the learner has done the thing, after a beat so the tick is
-  // visible rather than the step vanishing the instant they act. Not while
+  // visible rather than the step vanishing the instant they act. Only for a
+  // step that only explains, or with "Move on by itself" on. Not while
   // paused: the tick shows, and the step waits for Resume.
   useEffect(() => {
-    if (!step || !complete || paused) return;
+    if (!step || !complete || paused || waiting) return;
     const t = setTimeout(advance, 1200);
     return () => clearTimeout(t);
-  }, [step, complete, paused, advance]);
+  }, [step, complete, paused, waiting, advance]);
 
   // A finished walkthrough closes itself rather than leaving an empty bar.
   useEffect(() => {
@@ -384,8 +404,10 @@ export function TourBar() {
   const voice = narration ? narrationVoiceName(speechEngine()?.getVoices?.() ?? []) : null;
   const instruction = finished
     ? "✓ Walkthrough complete."
-    : complete
-      ? "✓ Done."
+    : waiting
+      ? step && fillShortcutKeys(step.instruct, shortcuts)
+      : complete
+        ? "✓ Done."
       : holdForPointer
         ? "…"
         : step && fillShortcutKeys(step.instruct, shortcuts);
@@ -398,6 +420,8 @@ export function TourBar() {
       // Which step the bar is on, for the e2e driver (#487): "✓ Done." reads
       // the same on every step, so the text alone can't say whose it is.
       data-step={finished ? "complete" : String(stepIndex + 1)}
+      // Done and waiting for Next (#569): the words stay the step's own.
+      data-done={waiting ? "true" : "false"}
       style={{
         flexShrink: 0,
         display: "flex",
@@ -668,6 +692,19 @@ export function TourBar() {
         <button type="button" data-testid="tour-next" onClick={pressNext} title="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
           Next ▸
         </button>
+      )}
+
+      {/* Done, and waiting for the learner (#569): the step's words stay up
+          until they go on. */}
+      {waiting && (
+        <>
+          <span data-testid="tour-done" style={{ fontWeight: 600, color: "var(--pnv-walkthrough-done)", whiteSpace: "nowrap" }}>
+            ✓ Done
+          </span>
+          <button type="button" data-testid="tour-continue" onClick={advance} title="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
+            Next ▸
+          </button>
+        </>
       )}
 
       {/* Playback (#1310): pause the walkthrough, replay this step, skip it. */}

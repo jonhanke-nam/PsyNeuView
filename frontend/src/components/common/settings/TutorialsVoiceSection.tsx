@@ -232,6 +232,21 @@ function HighlightSettings() {
             </span>
           </span>
         </label>
+        <label style={{ ...row, display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <input
+            type="checkbox"
+            data-testid="setting-tour-move-on"
+            checked={h.moveOn}
+            onChange={(e) => h.setMoveOn(e.target.checked)}
+            style={{ marginTop: 3 }}
+          />
+          <span>
+            Move on by itself
+            <span style={{ ...mutedStyle, display: "block" }}>
+              Go to the next step a moment after you do each one. Off by default: a finished step waits for Next, so you can see what it describes.
+            </span>
+          </span>
+        </label>
       </div>
       {/* A sample, so the choice can be seen without starting a walkthrough. */}
       <div

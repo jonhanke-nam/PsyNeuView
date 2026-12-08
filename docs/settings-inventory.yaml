@@ -410,6 +410,15 @@ settings:
     notes: >-
       Off by default: testers took the gliding arrow for their own pointer (#100). When off, pointer steps show their words at once.
 
+  - id: tour-move-on
+    label: Tutorials and Voice ▸ Highlight ▸ Move on by itself
+    home: settings
+    section: tutorials-voice
+    storage: browser localStorage (psyneuview.tour.moveOn); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-tour-move-on
+    notes: >-
+      Off by default (#569): a finished step keeps its words up beside "✓ Done" and waits for Next, since its words often describe what the learner's click has just revealed. On, it moves on 1.2 s after the step is done, as before.
+
   - id: narration-voice
     label: Tutorials and Voice ▸ Voice ▸ Narration voice
     keywords: ["voice", "narration", "speech", "speak", "read aloud"]

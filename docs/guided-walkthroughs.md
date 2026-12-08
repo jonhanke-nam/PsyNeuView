@@ -16,9 +16,9 @@ A walkthrough is a YAML file in `frontend/src/walkthroughs/`. Two things read
 it:
 
 - **the app** (`TourBar`, `TourOverlay`, `useTourProgress`) shows each step's
-  instruction, rings its anchor, and moves on when its `done` condition holds;
+  instruction, rings its anchor, and marks it done when its `done` condition holds (then waits for Next, #569);
 - **the test driver** (`frontend/e2e/tourDriver.ts`) performs each step's `act`
-  the way a learner would, then asserts the app said "✓ Done."
+  the way a learner would, then asserts the step is done ("✓ Done.", or `data-done` while it waits for Next) and presses Next.
 
 So a walkthrough can't drift from the app: if a step stops completing, its
 test fails. The app never reads `act`, and the driver never decides
@@ -305,7 +305,11 @@ is spoken; the caption on screen keeps the real word. A unit test
 a caption that has no entry, so add one, or list the word under `reads_fine`
 if voices already say it right. For one-off emphasis in a recording, give the
 step a `say_phonemes:`: the same words as `say:`, with phonemes in `[[ ]]`
-where the stress is wrong, e.g. `where the model has [[ bˈɪn ]]`. **Pause** stops
+where the stress is wrong, e.g. `where the model has [[ bˈɪn ]]`. A finished step
+shows **✓ Done** and waits for **Next ▸**, with its words still up, since they
+often describe what the learner's click has just revealed (#569); Settings ▸
+Tutorials and Voice ▸ Highlight ▸ **Move on by itself** brings back the old behaviour of
+moving on after a beat. **Pause** stops
 the walkthrough moving on by itself (a step finished while paused waits for
 Resume) and pauses the voice; **Replay** sends the pointer again and re-reads
 the caption; **Skip** moves on without the step being done. The bar and the
