@@ -351,6 +351,18 @@ async def _model_is_view_only(request, exc: edit_lock.ModelIsViewOnly):
         "detail": str(exc), "reason": exc.reason, "path": exc.model_path,
     })
 
+from app.services.introspector import ModelBuildFailed  # noqa: E402
+
+
+@app.exception_handler(ModelBuildFailed)
+async def _model_build_failed(request, exc: ModelBuildFailed):
+    """The worker couldn't build the model at all: the message, and the id of
+    its full traceback for "Show details" (#633), not a bare 500."""
+    return JSONResponse(status_code=500, content={
+        "detail": str(exc), "reason": "model_build_failed", "errorId": exc.error_id,
+    }, headers={"X-PsyNeuView-Error-Id": exc.error_id} if exc.error_id else None)
+
+
 @app.exception_handler(OpenStopped)
 async def _open_stopped(request, exc: OpenStopped):
     """An open stopped before the model was built (#509): by the person's

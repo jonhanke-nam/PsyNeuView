@@ -76,6 +76,11 @@ try:
     from app.services import pnl_registry
 except ModuleNotFoundError:
     import pnl_registry  # script context: sibling module
+# Every error keeps its full traceback, each frame marked by whose code (#633).
+try:
+    from app.services import error_details
+except ModuleNotFoundError:
+    import error_details  # script context: sibling module
 
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
@@ -1230,10 +1235,12 @@ def task_introspect(params):
     # nodes on the canvas (#642). Clear the registry before each load so names
     # stay clean across repeated opens/reloads.
     pnl_registry.clear_registries(pnl)
+    load_details = None
     try:
         module = load_module(file_path, run_user_code=developer_mode)
     except Exception as e:
         execution_error = str(e) or type(e).__name__
+        load_details = error_details.describe(e, file_path, "introspect")  # #633
         # Degrade gracefully (#615). A normal load aborts at the first failing
         # statement, so a single broken one — e.g. a half-finished projection
         # mid-edit referencing an undefined endpoint — stops the Composition
@@ -1261,6 +1268,7 @@ def task_introspect(params):
                 "compositions": [], "lineMap": line_map, "header": header,
                 "error": execution_error,
                 "errorLine": error_line,
+                "errorDetails": load_details,
                 "partialExecution": True,
             }
     timings["exec_module"] = time.time() - t1
@@ -1437,6 +1445,7 @@ def task_introspect(params):
             )
         else:
             result["error"] = execution_error
+            result["errorDetails"] = load_details
     if not compositions:
         if not execution_error:
             result["error"] = (
@@ -5389,7 +5398,10 @@ def _handle_one_task(payload_str: str) -> str:
             except _guard.UnreviewedImport as e:
                 result = {"error": str(e), "unreviewed_import": e.path, "unreviewed_state": e.state_unreadable}
             except Exception as e:
-                result = {"error": exception_text(e, params.get("file_path"))}
+                result = {
+                    "error": exception_text(e, params.get("file_path")),
+                    "errorDetails": error_details.describe(e, params.get("file_path"), task),
+                }
             finally:
                 # The model's folder is on the import path for its own task
                 # only; the next task's model must not find its helpers (#494).

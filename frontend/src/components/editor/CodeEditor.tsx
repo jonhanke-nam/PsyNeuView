@@ -5,6 +5,7 @@
  * Ctrl+S / Cmd+S saves the code to the file and re-introspects the model.
  */
 
+import { ModelErrorDetails, useModelHasErrorDetails } from "@/components/common/ErrorDetailsToggle";
 import { useLivePreviewStore } from "@/stores/livePreviewStore";
 import { BACKGROUND_HEADER } from "@/stores/busyStore";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
@@ -1752,6 +1753,7 @@ function ModelErrorBanner() {
   const settled = useSettledValue(JSON.stringify([modelError, modelErrorLine, partialExecution]));
   const [error, errorLine, partial] = JSON.parse(settled) as [string | null, number | null, boolean];
   const ref = useRef<HTMLDivElement>(null);
+  const hasDetails = useModelHasErrorDetails();
 
   // The room the editor keeps at its end: the banner's height, or none.
   useLayoutEffect(() => {
@@ -1805,6 +1807,7 @@ function ModelErrorBanner() {
         fontSize: "var(--pnv-fs-12)",
         color: partial ? "var(--pnv-warning-tag-text)" : "var(--pnv-danger)",
         display: "flex",
+        flexWrap: hasDetails ? "wrap" : undefined,
         gap: 8,
         alignItems: "center",
         cursor: canJump ? "pointer" : undefined,
@@ -1819,6 +1822,12 @@ function ModelErrorBanner() {
         <span style={{ marginLeft: "auto", fontSize: "var(--pnv-fs-11)", opacity: 0.75, whiteSpace: "nowrap" }}>
           Go to line {errorLine} →
         </span>
+      )}
+      {/* #633: the full traceback, on its own line when shown. */}
+      {hasDetails && (
+        <div style={{ flexBasis: "100%", minWidth: 0, marginTop: -6 }}>
+          <ModelErrorDetails />
+        </div>
       )}
     </div>
   );

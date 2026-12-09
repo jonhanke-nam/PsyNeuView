@@ -23,6 +23,8 @@ export interface FailedOpen {
   shownPath: string | null;
   /** Makes the same open again. */
   retry: () => void;
+  /** The id of the build error's full traceback, when the server kept one (#633). */
+  errorId?: string | null;
 }
 
 interface FailedOpenState {
