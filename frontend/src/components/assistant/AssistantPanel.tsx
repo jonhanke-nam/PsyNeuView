@@ -53,7 +53,7 @@ export function AssistantPanel() {
   useEffect(
     () =>
       registerCommand("assistant.stop", () => {
-        if (useAssistantStore.getState().turn === "idle") return;
+        if (useAssistantStore.getState().turn === "idle") return false;
         void stop();
       }),
     [stop],

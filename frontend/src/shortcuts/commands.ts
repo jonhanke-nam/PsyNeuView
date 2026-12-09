@@ -20,12 +20,17 @@ export type CommandId =
   | "graph.fit"
   | "graph.actualSize"
   /** Stop the assistant's turn (#179). */
-  | "assistant.stop";
+  | "assistant.stop"
+  /** Stop the model run in flight (#681). */
+  | "run.stop";
 
-const handlers = new Map<CommandId, () => void>();
+/** A handler returns `false` when it had nothing to do (#681), so a shared key can go on. */
+type Handler = () => unknown;
+
+const handlers = new Map<CommandId, Handler>();
 
 /** Register a handler. Returns the unregister function, for effect cleanup. */
-export function registerCommand(id: CommandId, handler: () => void): () => void {
+export function registerCommand(id: CommandId, handler: Handler): () => void {
   handlers.set(id, handler);
   return () => {
     // Only clear if it is still ours: a remount can register the replacement
@@ -35,12 +40,11 @@ export function registerCommand(id: CommandId, handler: () => void): () => void 
   };
 }
 
-/** Run a command. Returns false when nothing is registered. */
+/** Run a command. Returns false when nothing is registered, or it declined. */
 export function runCommand(id: CommandId): boolean {
   const handler = handlers.get(id);
   if (!handler) return false;
-  handler();
-  return true;
+  return handler() !== false;
 }
 
 /** Whether anything is currently listening. Used by tests and by Settings. */
