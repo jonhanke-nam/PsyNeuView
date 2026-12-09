@@ -105,10 +105,10 @@ export function AppTooltip() {
     };
     const focusIn = (e: FocusEvent) => {
       // A node or an arrow takes the focus on its React Flow wrapper; its
-      // tooltip is on the shape inside.
+      // tooltip is on the shape inside (not a port's handle).
       const inner =
         e.target instanceof Element && e.target.matches(".react-flow__node, .react-flow__edge")
-          ? (e.target.querySelector("[data-tip]") as HTMLElement | null)
+          ? (e.target.querySelector("[data-tip]:not(.react-flow__handle)") as HTMLElement | null)
           : null;
       const t = tipFor(e.target) ?? inner;
       // Only for focus from the keyboard: a click's focus would show it twice.
