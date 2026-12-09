@@ -40,13 +40,13 @@ test.describe("Key names in tooltips follow the platform (#409)", { tag: "@ci" }
 
     // ⌘Z on a Mac, Ctrl+Z on Linux CI.
     const undo = page.getByTestId("undo-button");
-    await expect(undo).toHaveAttribute("title", `Undo: Edit 1 (${modLabel("z")})`);
+    await expect(undo).toHaveAttribute("data-tip", `Undo: Edit 1 (${modLabel("z")})`);
     await expect(page.getByTestId("toolbar-save")).toHaveAttribute(
-      "title",
+      "data-tip",
       `Save changes to the current file (${modLabel("s")})`
     );
 
     await undo.click();
-    await expect(page.getByTestId("redo-button")).toHaveAttribute("title", `Redo: Edit 1 (${modShiftLabel("z")})`);
+    await expect(page.getByTestId("redo-button")).toHaveAttribute("data-tip", `Redo: Edit 1 (${modShiftLabel("z")})`);
   });
 });

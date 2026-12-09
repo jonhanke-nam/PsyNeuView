@@ -57,7 +57,7 @@ test.describe("Changes since save (#1348)", { tag: "@ci" }, () => {
 
     const dot = page.getByTestId("unsaved-dot");
     await expect(dot).toBeVisible();
-    await expect(dot).toHaveAttribute("title", "Unsaved changes: click to see them");
+    await expect(dot).toHaveAttribute("data-tip", "Unsaved changes: click to see them");
     await dot.click();
 
     const dialog = page.getByTestId("changes-since-save");

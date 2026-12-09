@@ -107,7 +107,7 @@ export function SyncIndicator() {
         type="button"
         data-testid="sync-indicator"
         data-sync-kind={state.kind}
-        title={state.hint}
+        data-tip={state.hint}
         aria-label={`File sync: ${state.label}`}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -179,7 +179,7 @@ export function SyncIndicator() {
                 display: "flex", alignItems: "center", gap: 6, cursor: "pointer",
                 color: "var(--pnv-text-body)", borderTop: "1px solid var(--pnv-border-faint)", paddingTop: 8,
               }}
-              title="Pause to stop picking up edits made outside PsyNeuView; resume to pick them up again"
+              data-tip="Pause to stop picking up edits made outside PsyNeuView; resume to pick them up again"
             >
               <input
                 type="checkbox"

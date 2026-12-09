@@ -258,7 +258,7 @@ export function GSCLegend() {
       <button
         ref={setEl}
         onClick={show}
-        title={foldedForSpace ? "Show legend (folded: the graph area is too small for it)" : "Show legend"}
+        data-tip={foldedForSpace ? "Show legend (folded: the graph area is too small for it)" : "Show legend"}
         data-testid="gsc-legend-show"
         data-legend-corner={anchor.corner}
         data-legend-folded-for-space={foldedForSpace ? "true" : undefined}
@@ -329,7 +329,7 @@ export function GSCLegend() {
           type="button"
           className="pnv-legend-handle"
           data-testid="gsc-legend-handle"
-          title="Drag to move the legend"
+          data-tip="Drag to move the legend"
           aria-label="Move the legend: drag it, or press an arrow key to send it to another corner"
           aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
           onKeyDown={onHandleKeyDown}
@@ -428,7 +428,7 @@ function ProjectionKindRow({ kind }: { kind: ProjectionKind }) {
   return (
     <div
       data-testid={`legend-projection-${kind}`}
-      title={t(info.meaning)}
+      data-tip={t(info.meaning)}
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}
     >
       <svg width={w} height={h} style={{ flexShrink: 0 }}>
@@ -469,7 +469,7 @@ function ShapeRow({ shape }: { shape: NodeShape }) {
   return (
     <div
       data-testid={`legend-shape-${shape}`}
-      title={shapeTooltip(shape) ?? SHAPE_INFO.oval.meaning}
+      data-tip={shapeTooltip(shape) ?? SHAPE_INFO.oval.meaning}
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}
     >
       <svg width={w} height={h} style={{ flexShrink: 0 }}>
@@ -498,7 +498,7 @@ function LegendRow({
 }) {
   return (
     <div
-      title={description}
+      data-tip={description}
       style={{
         display: "flex", alignItems: "center", gap: 8,
         padding: "3px 0",

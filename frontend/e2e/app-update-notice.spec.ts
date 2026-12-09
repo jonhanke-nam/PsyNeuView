@@ -49,7 +49,7 @@ test.describe("App update notice (PsyNeuView-MacApp#6)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("app-update-text")).toHaveText(
       /^PsyNeuView 0\.6\.0 is available, released \w{3} \d{1,2}, \d{1,2}:\d{2}\s[AP]M \(2 hours ago\)$/,
     );
-    await expect(page.getByTestId("app-update-text")).toHaveAttribute("title", /^Released /);
+    await expect(page.getByTestId("app-update-text")).toHaveAttribute("data-tip", /^Released /);
     // An app from before #15 sends no date: just the version, as before.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("pnv:mac-settings-changed", {
       detail: { appUpdate: { available: true, version: "0.6.1", releaseNotesURL: null } } })));

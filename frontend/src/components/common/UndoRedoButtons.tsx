@@ -55,7 +55,8 @@ export function UndoRedoButtons() {
         onClick={handleUndo}
         data-testid="undo-button"
         disabled={!canUndo}
-        title={refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
+        data-tip={refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
+        aria-label={refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
         style={{
           fontSize: "var(--pnv-fs-14)",
           padding: "2px 6px",
@@ -73,7 +74,8 @@ export function UndoRedoButtons() {
         onClick={handleRedo}
         data-testid="redo-button"
         disabled={!canRedo}
-        title={refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
+        data-tip={refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
+        aria-label={refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
         style={{
           fontSize: "var(--pnv-fs-14)",
           padding: "2px 6px",

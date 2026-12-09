@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { mutatingTest as test, expect } from "./test-base";
 import { fixturePath } from "./fixtures";
+import { tip } from "./tip";
 
 type Page = import("@playwright/test").Page;
 
@@ -51,7 +52,7 @@ test.describe("dropping a new .py file (#227)", { tag: "@ci" }, () => {
     const node = page.getByTestId("graph-canvas").locator(".react-flow__node").first();
 
     await dropFile(page, name, source);
-    await expect(page.getByTestId("model-name").getByTitle(new RegExp(name.replace(".", "\\.")))).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("model-name").locator(tip(new RegExp(name.replace(".", "\\."))))).toBeVisible({ timeout: 60_000 });
     await expect(node).toBeVisible({ timeout: 60_000 });
     await expect(failed).toHaveCount(0);
     expect(readFileSync(saved, "utf8")).toBe(source);

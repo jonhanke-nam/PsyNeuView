@@ -39,7 +39,7 @@ test("labels name their port in plain words, and Run fields name their port", { 
   const port0 = page.getByTestId("labels-input-section").getByTestId("labels-input-port-0");
   await expect(port0).toContainText("COLOR");
   await expect(port0.getByTestId("labels-input-port-position-0")).toHaveText("first port");
-  await expect(port0.getByTestId("labels-input-port-position-0")).toHaveAttribute("title", /given to the node itself/);
+  await expect(port0.getByTestId("labels-input-port-position-0")).toHaveAttribute("data-tip", /given to the node itself/);
   await expect(port0).not.toContainText("shorthand");
   if (SHOTS) await page.getByTestId("labels-input-section").screenshot({ path: path.join(SHOTS, "labels-first-port.png") });
 

@@ -52,7 +52,7 @@ describe("the diagnostics bar (#109)", () => {
   it("says it expands in its tooltip, not in a line of text", () => {
     const html = render();
     expect(html).not.toMatch(/click to expand<\/span>/i);
-    expect(html).toContain('title="Model Diagnostics: click to expand"');
+    expect(html).toContain('data-tip="Model Diagnostics: click to expand"');
   });
 
   it("colours: amber edge with amber ground, grey edge with grey ground", () => {

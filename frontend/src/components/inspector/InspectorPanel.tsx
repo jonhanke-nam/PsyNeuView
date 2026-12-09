@@ -407,7 +407,7 @@ export function SchedulerModeToggle({ mode, fontPx }: { mode: string; fontPx: nu
   return (
     <button
       onClick={onClick}
-      title={`Scheduling mode: ${mode}. Click to switch to ${next}.`}
+      data-tip={`Scheduling mode: ${mode}. Click to switch to ${next}.`}
       style={{
         fontSize: fontPx, fontWeight: 600, fontFamily: "var(--pnv-font-mono)",
         color: "var(--pnv-on-primary)", background: mode === "STANDARD" ? "var(--pnv-primary)" : "var(--pnv-warning-badge)",
@@ -761,7 +761,7 @@ export function InspectorPanel() {
             </div>
             {diagnostics.lineage && (
               <div style={{ marginTop: 10, fontSize: s(11), color: "var(--pnv-text-faint)", borderTop: "1px solid var(--pnv-border-faint)", paddingTop: 8 }}>
-                <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 4 }} title="Which upstream source this model was vendored from — the exact code being run">
+                <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 4 }} data-tip="Which upstream source this model was vendored from — the exact code being run">
                   Lineage
                 </div>
                 {diagnostics.lineage.repo && (
@@ -775,7 +775,7 @@ export function InspectorPanel() {
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ color: "var(--pnv-primary)", wordBreak: "break-all" }}
-                        title="Open the exact upstream source at this commit on GitHub"
+                        data-tip="Open the exact upstream source at this commit on GitHub"
                       >
                         {diagnostics.lineage.sourcePath}
                       </a>
@@ -783,7 +783,7 @@ export function InspectorPanel() {
                       <span style={{ wordBreak: "break-all" }}>{diagnostics.lineage.sourcePath}</span>
                     )}
                     {diagnostics.lineage.commit && (
-                      <span title={diagnostics.lineage.commitTag || undefined}>
+                      <span data-tip={diagnostics.lineage.commitTag || undefined}>
                         {" @ "}{diagnostics.lineage.commit.slice(0, 10)}
                       </span>
                     )}
@@ -856,7 +856,7 @@ export function InspectorPanel() {
         ) : (
           <span
             style={{ fontSize: s(17), fontWeight: 600, cursor: onRename ? "text" : "default" }}
-            title={onRename ? "Double-click to rename" : undefined}
+            data-tip={onRename ? "Double-click to rename" : undefined}
             onDoubleClick={
               onRename
                 ? () => {
@@ -883,8 +883,8 @@ export function InspectorPanel() {
           />
         )}
         <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-          <Button kind="small" onClick={zoomOut} title="Decrease font size">A-</Button>
-          <Button kind="small" onClick={zoomIn} title="Increase font size">A+</Button>
+          <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
+          <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
         </span>
       </div>
 
@@ -925,8 +925,8 @@ export function InspectorPanel() {
             <SchedulerModeToggle mode={schedulerConfig.mode} fontPx={s(11)} />
           )}
           <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-            <Button kind="small" onClick={zoomOut} title="Decrease font size">A-</Button>
-            <Button kind="small" onClick={zoomIn} title="Increase font size">A+</Button>
+            <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
+            <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
           </span>
         </div>
 
@@ -1035,8 +1035,8 @@ export function InspectorPanel() {
           </span>
           <span style={{ fontSize: s(14), fontWeight: 600 }}>Scheduling Condition</span>
           <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-            <Button kind="small" onClick={zoomOut} title="Decrease font size">A-</Button>
-            <Button kind="small" onClick={zoomIn} title="Increase font size">A+</Button>
+            <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
+            <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
           </span>
         </div>
 
@@ -1479,7 +1479,7 @@ export function InspectorPanel() {
             fontSize: s(11),
             color: "var(--pnv-text-secondary)",
           }}
-          title="The nested composition this node was inlined from"
+          data-tip="The nested composition this node was inlined from"
         >
           <span style={{ color: "var(--pnv-text-hint)", letterSpacing: 0.3 }}>FROM </span>
           {data.compPath.map((c) => c.replace(/-\d+$/, "")).join("  ›  ")}
@@ -1500,7 +1500,7 @@ export function InspectorPanel() {
             fontSize: s(11),
             color: "var(--pnv-role-no-gradient)",
           }}
-          title="This node executes but is excluded from the autodiff gradient calculation"
+          data-tip="This node executes but is excluded from the autodiff gradient calculation"
         >
           excluded from gradient calculation
         </div>
@@ -1553,7 +1553,7 @@ export function InspectorPanel() {
                         hover for developer cross-reference. */}
                     <div
                       style={{ color: "var(--pnv-text-hint)", fontSize: s(11) }}
-                      title={p.displayName ? `port.name = ${p.portName}` : ""}
+                      data-tip={p.displayName ? `port.name = ${p.portName}` : ""}
                     >
                       {p.displayName ?? p.portName}
                     </div>
@@ -1813,7 +1813,7 @@ function TrajectoryCard({
     <div
       data-testid="trajectory-card"
       data-stale={stale ? "true" : "false"}
-      title={stale ? outOfDateText(staleBecause) : undefined}
+      data-tip={stale ? outOfDateText(staleBecause) : undefined}
       style={{
         marginBottom: 12,
         padding: "8px 10px",
@@ -1881,7 +1881,7 @@ function TrajectoryRow({
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
         }}
-        title={label}
+        data-tip={label}
       >
         {label}
       </div>
@@ -1960,7 +1960,7 @@ function LayoutOriginChip({
   const placed = origin === "placed";
   return (
     <span
-      title={originHint(origin, kind)}
+      data-tip={originHint(origin, kind)}
       style={{
         fontSize: scale(10),
         padding: "1px 6px",
@@ -2044,7 +2044,8 @@ function PortsSection({
             kind="small" size="icon"
             style={{ fontSize: s(11) }}
             onClick={() => onOpenAdd(kind)}
-            title={`Add ${kind} port`}
+            data-tip={`Add ${kind} port`}
+            aria-label={`Add ${kind} port`}
           >
             +
           </Button>
@@ -2125,7 +2126,7 @@ function PortsSection({
             data-testid="inspector-add-port"
             style={{ marginLeft: "auto", fontSize: s(11) }}
             onClick={() => onOpenAdd(null)}
-            title="Add a port to this mechanism: input, output, or a control or gating signal"
+            data-tip="Add a port to this mechanism: input, output, or a control or gating signal"
           >
             + Add port…
           </Button>
@@ -2332,7 +2333,8 @@ function PortRow({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          title={shapeTitle}
+          data-tip={shapeTitle}
+          aria-label={shapeTitle}
           placeholder="shape"
           style={{
             fontSize: s(12), fontFamily: "inherit", color: "var(--pnv-text-faint)",
@@ -2345,7 +2347,7 @@ function PortRow({
         />
       ) : (
         shape.length > 0 && (
-          <span title={shapeTitle} style={{ color: "var(--pnv-text-faint)", fontSize: s(12), cursor: "help" }}>
+          <span data-tip={shapeTitle} style={{ color: "var(--pnv-text-faint)", fontSize: s(12), cursor: "help" }}>
             [{shape.join(", ")}]
           </span>
         )
@@ -2354,7 +2356,14 @@ function PortRow({
         <Button
           kind="small" size="icon" className="pnv-remove-x"
           disabled={!canRemove}
-          title={
+          data-tip={
+            !canRemove
+              ? `Cannot remove the last ${kind} port — mechanisms must have at least one.`
+              : attachedProjections > 0
+                ? `Remove (${attachedProjections} attached projection${attachedProjections === 1 ? "" : "s"} will be orphaned)`
+                : "Remove port"
+          }
+          aria-label={
             !canRemove
               ? "One of the mechanism's own ports, not written in its code, so it can't be removed here."
               : attachedProjections > 0
@@ -2390,7 +2399,7 @@ function PortRow({
           marginLeft: 8,
           flexWrap: "wrap",
         }}
-        title="Element labels (from PsyNeuLink element_names; sidecar overrides if set)"
+        data-tip="Element labels (from PsyNeuLink element_names; sidecar overrides if set)"
         data-testid="port-element-names"
       >
         <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>elements:</span>
@@ -2434,7 +2443,7 @@ function PortRow({
               (e.target as HTMLInputElement).blur();
             }
           }}
-          title="Display name for this port, kept in the sidecar file beside the model, never in the code. Empty uses PsyNeuLink's port name."
+          data-tip="Display name for this port, kept in the sidecar file beside the model, never in the code. Empty uses PsyNeuLink's port name."
           style={{
             fontSize: s(11), fontFamily: "inherit", color: "var(--pnv-primary)",
             padding: "1px 4px", border: "1px solid transparent",
@@ -2485,7 +2494,8 @@ function FunctionHeader({
           const next = e.target.value;
           if (next !== currentType) onChange(next);
         }}
-        title="Change function class. Function-specific parameters reset to the new class's defaults."
+        data-tip="Change function class. Function-specific parameters reset to the new class's defaults."
+        aria-label="Change function class. Function-specific parameters reset to the new class's defaults."
         style={{
           fontSize: s(12),
           fontFamily: "inherit",
@@ -2631,7 +2641,7 @@ function ParamSection({
                   display: "flex", justifyContent: "space-between", alignItems: "center",
                   padding: "2px 0", gap: 12, opacity: 0.5,
                 }}
-                title="Inherited — not a constructor parameter"
+                data-tip="Inherited — not a constructor parameter"
               >
                 <span style={{ color: "var(--pnv-text-faint)", fontSize: s(12), flexShrink: 0 }}>{key}</span>
                 <span style={{ fontSize: s(12), fontFamily: "var(--pnv-font-mono)", color: "var(--pnv-text-faint)", textAlign: "right" }}>
@@ -2770,7 +2780,8 @@ function SchedulingSection({
                   loadModelFromServer(data.model, data.layout);
                 } catch { addNotification("error", "Failed to remove condition"); }
               }}
-              title="Remove condition"
+              data-tip="Remove condition"
+              aria-label="Remove condition"
             >✕</Button>
           )}
         </div>
@@ -2805,7 +2816,7 @@ function SchedulingSection({
                 }
               }}
               style={{ cursor: "pointer", flex: 1 }}
-              title="Click to show in code"
+              data-tip="Click to show in code"
             >
               <ConditionTree condition={basicCond.condition} fontScale={fontScale} />
             </div>
@@ -2814,7 +2825,7 @@ function SchedulingSection({
                 kind="small" size="line"
                 style={{ fontSize: s(11) }}
                 onClick={() => setBuilderMode("edit")}
-                title="Edit condition"
+                data-tip="Edit condition"
               >Edit</Button>
             )}
           </div>
@@ -3250,7 +3261,8 @@ function ConditionSpecEditor({
                     ...spec,
                     children: (spec.children || []).filter((_, j) => j !== i),
                   })}
-                  title="Remove child"
+                  data-tip="Remove child"
+                  aria-label="Remove child"
                 >✕</Button>
               )}
             </div>
@@ -3493,7 +3505,7 @@ export function TerminationSection({
             {ts.replace(/_/g, " ")}
           </span>
           <span
-            title={cond.explanation || undefined}
+            data-tip={cond.explanation || undefined}
             style={{ fontSize: s(11), fontFamily: "var(--pnv-font-mono)", color: "var(--pnv-text-secondary)", flex: 1 }}
           >
             {conditionToString(cond)}
@@ -3508,7 +3520,8 @@ export function TerminationSection({
               kind="small" size="icon" className="pnv-remove-x"
               style={{ fontSize: s(11) }}
               onClick={() => handleRemove(ts)}
-              title="Remove termination condition"
+              data-tip="Remove termination condition"
+              aria-label="Remove termination condition"
             >
               ✕
             </Button>
@@ -3818,7 +3831,7 @@ function FieldRow({
       {/* Reset button — visible on hover for non-default params */}
       <span
         onClick={modified ? handleReset : undefined}
-        title={modified ? "Reset to default" : undefined}
+        data-tip={modified ? "Reset to default" : undefined}
         style={{
           width: 16,
           fontSize: s(13),
@@ -3836,7 +3849,7 @@ function FieldRow({
       {/* Label + type hint */}
       <span
         onClick={onFocus}
-        title={isDefault ? `${label} — at default value, not written to code` : "Click to show in code"}
+        data-tip={isDefault ? `${label} — at default value, not written to code` : "Click to show in code"}
         style={{
           color: modified ? "var(--pnv-text-body)" : "var(--pnv-text-muted)",
           fontSize: s(13),
@@ -3954,7 +3967,7 @@ function EnumParamRow({
             kind="small"
             style={{ alignSelf: "flex-end", fontSize: s(11) }}
             onClick={() => setCustomMode(false)}
-            title={choiceSet.help ?? "Switch to keyword dropdown"}
+            data-tip={choiceSet.help ?? "Switch to keyword dropdown"}
           >
             ▾ Use keyword
           </Button>
@@ -3968,7 +3981,7 @@ function EnumParamRow({
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "2px 0", gap: 12 }}>
       <span
         onClick={onFocus}
-        title={isDefault ? `${label} — at default value, not written to code` : "Click to show in code"}
+        data-tip={isDefault ? `${label} — at default value, not written to code` : "Click to show in code"}
         style={{
           color: "var(--pnv-text-body)",
           fontSize: s(13),
@@ -3984,7 +3997,8 @@ function EnumParamRow({
       </span>
       <select
         value={matchedValue ?? ""}
-        title={choiceSet.help}
+        data-tip={choiceSet.help}
+        aria-label={choiceSet.help}
         onFocus={() => onFocus?.()}
         onChange={(e) => {
           const next = e.target.value;

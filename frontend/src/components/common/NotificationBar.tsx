@@ -136,7 +136,7 @@ export function NotificationBar() {
               <Button
                 kind="link"
                 data-testid={notif.action.testId ?? "notification-action"}
-                title={notif.action.title}
+                data-tip={notif.action.title}
                 onClick={notif.action.onClick}
                 style={{ flexShrink: 0, fontWeight: 600 }}
               >

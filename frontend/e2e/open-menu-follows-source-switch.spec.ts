@@ -33,13 +33,13 @@ test.describe("Open menu after a PsyNeuLink source switch", { tag: "@ci" }, () =
 
     await openButton.click();
     await expect(header).toContainText("from PrincetonUniversity/PsyNeuLink @ devel");
-    await expect(header).toHaveAttribute("title", /site-packages/);
+    await expect(header).toHaveAttribute("data-tip", /site-packages/);
     await openButton.click();
 
     switched = true;
     await openButton.click();
     await expect(header).toContainText("MyCheckout");
-    await expect(header).toHaveAttribute("title", /MyCheckout\/psyneulink\/library\/models/);
+    await expect(header).toHaveAttribute("data-tip", /MyCheckout\/psyneulink\/library\/models/);
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });

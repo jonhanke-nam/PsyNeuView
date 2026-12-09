@@ -91,7 +91,7 @@ export function SidecarPlacementPicker() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Where this model's sidecar files (layouts, labels) are stored on disk"
+        data-tip="Where this model's sidecar files (layouts, labels) are stored on disk"
         style={{
           fontSize: "var(--pnv-fs-11)",
           fontFamily: "var(--pnv-font-mono)",
@@ -184,7 +184,7 @@ function PlacementRow({
   return (
     <button
       onClick={onClick}
-      title={hint}
+      data-tip={hint}
       // Repeated row, so hover is a CSS class rather than onMouseEnter state
       // (#845): mutating a shared inline style leaves stale backgrounds behind
       // on re-render. See docs/ui-interaction-conventions.md.

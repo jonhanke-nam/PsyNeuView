@@ -32,7 +32,7 @@ export function PnlCallLine({ call, reason }: Props) {
           overflowX: "auto",
           whiteSpace: "pre",
         }}
-        title="The PsyNeuLink call this used"
+        data-tip="The PsyNeuLink call this used"
       >
         {call}
       </code>

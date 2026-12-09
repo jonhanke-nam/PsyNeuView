@@ -85,9 +85,9 @@ test("lock one model in your own checkout; the rest stays editable; protecting s
 
     // Locked: this model is read only, and says so.
     await expect(lockTag(page)).toHaveText("view only");
-    await expect(lockTag(page)).toHaveAttribute("title", /inside your PsyNeuLink checkout.*Click to unlock/);
+    await expect(lockTag(page)).toHaveAttribute("data-tip", /inside your PsyNeuLink checkout.*Click to unlock/);
     await expect(checkoutTag(page)).toHaveText("your PsyNeuLink checkout · editing");
-    await expect(checkoutTag(page)).toHaveAttribute("title", /This model is locked \(view only\)/);
+    await expect(checkoutTag(page)).toHaveAttribute("data-tip", /This model is locked \(view only\)/);
     await expect(editor(page)).toHaveAttribute("aria-readonly", "true");
     await expect(viewOnlyBanner(page)).toContainText("This model is view only");
     await expect(viewOnlyBanner(page)).toContainText("other files in your PsyNeuLink checkout stay editable");
@@ -126,7 +126,7 @@ test("lock one model in your own checkout; the rest stays editable; protecting s
     // The stricter rule shows: the checkout tag says protected, the lock tag
     // steps aside, and the tooltip and the banner say the lock is there too.
     await expect(checkoutTag(page)).toHaveText("your PsyNeuLink checkout · protected");
-    await expect(checkoutTag(page)).toHaveAttribute("title", /Click to allow edits\. This model is also locked/);
+    await expect(checkoutTag(page)).toHaveAttribute("data-tip", /Click to allow edits\. This model is also locked/);
     await expect(lockTag(page)).toHaveCount(0);
     await expect(protectedBanner(page)).toContainText("protected from edits");
     await expect(protectedBanner(page)).toContainText("This model is also locked (view only)");

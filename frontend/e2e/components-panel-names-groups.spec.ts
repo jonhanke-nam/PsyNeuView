@@ -48,7 +48,7 @@ async function open(page: Page, opts: { start?: "strip" | "open"; extra?: Record
 const sidebar = (page: Page) => page.getByTestId("palette-sidebar");
 const search = (page: Page, q: string) => page.getByPlaceholder("Search components…").fill(q);
 const row = (page: Page, type: string) => page.locator(`[data-testid="palette-item"][data-type="${type}"]`).first();
-const tooltip = (page: Page) => page.getByTestId("panel-tooltip");
+const tooltip = (page: Page) => page.getByTestId("app-tooltip");
 
 /** The search's results, in order, as their classes. */
 async function results(page: Page, q: string): Promise<string[]> {
@@ -140,7 +140,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1440);
     expect(box.y + box.height).toBeLessThanOrEqual(900);
-    await expect(mech).toHaveAttribute("aria-describedby", "pnv-panel-tooltip");
+    await expect(mech).toHaveAttribute("aria-describedby", "pnv-tooltip");
     // Keyboard focus shows it too.
     await page.mouse.move(700, 450);
     await expect(tooltip(page)).toHaveCount(0);

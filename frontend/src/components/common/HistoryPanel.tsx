@@ -156,7 +156,7 @@ function SaveMarker({
       data-on-disk={onDisk ? "true" : "false"}
       aria-pressed={selected}
       onClick={onSelect}
-      title={saveTooltip(save.mark)}
+      data-tip={saveTooltip(save.mark)}
       className="pnv-history-save-marker"
       style={{
         display: "flex",
@@ -259,7 +259,7 @@ export function HistoryPanel() {
           borderRadius: 4,
           cursor: "pointer",
         }}
-        title="Show action history, and how each action changed the code"
+        data-tip="Show action history, and how each action changed the code"
       >
         History
       </button>
@@ -300,7 +300,7 @@ export function HistoryPanel() {
                   setOpen(false);
                   showChangesSinceSave();
                 }}
-                title="Compare the editor with the model's file on disk"
+                data-tip="Compare the editor with the model's file on disk"
               >
                 Changes since save…
               </Button>
@@ -337,7 +337,7 @@ export function HistoryPanel() {
             <div
               data-testid="history-counts"
               style={{ padding: "6px 12px", fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", borderBottom: "1px solid var(--pnv-border-faint)" }}
-              title={depth.title}
+              data-tip={depth.title}
             >
               {Math.max(0, past.length - 1)} undo steps, {future.length} redo steps
               <span data-testid="history-depth" style={{ marginLeft: 6 }}>· {depth.text}</span>
@@ -352,7 +352,7 @@ export function HistoryPanel() {
                   kind="link"
                   data-testid="history-show-earlier"
                   onClick={() => setEarlier((n) => n + ROWS_SHOWN)}
-                  title="List the steps before these; undo reaches them either way"
+                  data-tip="List the steps before these; undo reaches them either way"
                 >
                   Show {Math.min(firstShown, ROWS_SHOWN)} earlier steps ({firstShown} not listed)
                 </Button>
@@ -401,7 +401,7 @@ export function HistoryPanel() {
                       fontWeight: isCurrent ? 600 : 400,
                       borderLeft: isCurrent ? "3px solid var(--pnv-primary)" : "3px solid transparent",
                     }}
-                    title={
+                    data-tip={
                       isCurrent
                         ? previous
                           ? "Where History is now. Click to show how this action changed the code"
@@ -416,7 +416,7 @@ export function HistoryPanel() {
                       {i === diskIndex && (
                         <span
                           data-testid="history-on-disk"
-                          title="The file on disk holds this step's code"
+                          data-tip="The file on disk holds this step's code"
                           style={{ marginLeft: 6, fontSize: "var(--pnv-fs-10)", fontWeight: 400, color: "var(--pnv-success)" }}
                         >
                           on disk
@@ -445,7 +445,7 @@ export function HistoryPanel() {
                         kind="small"
                         data-testid="history-go-to-step"
                         onClick={() => void goToHistoryStep(i)}
-                        title={`${back ? "Undo" : "Redo"} everything up to this step: ${away} ${away === 1 ? "step" : "steps"}, as one action`}
+                        data-tip={`${back ? "Undo" : "Redo"} everything up to this step: ${away} ${away === 1 ? "step" : "steps"}, as one action`}
                       >
                         {back ? "Go back to this step" : "Go forward to this step"} ({away} {away === 1 ? "step" : "steps"})
                       </Button>

@@ -181,7 +181,7 @@ export function ModelTitle({
         aria-expanded={cardOpen}
         aria-haspopup="dialog"
         onClick={() => setCardOpen((o) => !o)}
-        title={tooltip}
+        data-tip={tooltip}
         style={{
           display: "flex",
           flexDirection: "column",

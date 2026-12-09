@@ -50,7 +50,7 @@ test("the Inspector shows a node's PsyNeuLink labels per port", { tag: "@ci" }, 
   // #544: plain words, with the detail in the tooltip.
   await expect(port0).toContainText("first port");
   await expect(port0).not.toContainText("shorthand");
-  await expect(port0.getByTestId("labels-input-port-position-0")).toHaveAttribute("title", /given to the node itself/);
+  await expect(port0.getByTestId("labels-input-port-position-0")).toHaveAttribute("data-tip", /given to the node itself/);
   await expect(port0.getByTestId("labels-input-row")).toHaveText([
     "red = [1, 0, 0]", "green = [0, 1, 0]", "blue = [0, 0, 1]",
   ]);

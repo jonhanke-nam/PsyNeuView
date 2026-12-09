@@ -213,7 +213,7 @@ export function TrialSetBar(props: Props) {
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "stretch" }}>
-        <label style={props.labelStyle} title={`Trial sets are dictionaries in the model's code, in the shape ${SHAPE[kind]} takes`}>
+        <label style={props.labelStyle} data-tip={`Trial sets are dictionaries in the model's code, in the shape ${SHAPE[kind]} takes`}>
           Trial set
           <select
             data-testid={testId}
@@ -241,7 +241,7 @@ export function TrialSetBar(props: Props) {
               if (!menuOpen) recordActivity("menu", `${TAB[kind]} ▸ Trial set menu opened`);
               setMenuOpen((o) => !o);
             }}
-            title="New, save, duplicate, rename, delete, import and export trial sets"
+            data-tip="New, save, duplicate, rename, delete, import and export trial sets"
             style={{ fontSize: "var(--pnv-fs-12)", padding: "0 8px", borderRadius: 4, cursor: "pointer", whiteSpace: "nowrap", ...toggleColours(menuOpen) }}
           >
             Set {"▾"}
@@ -270,7 +270,7 @@ export function TrialSetBar(props: Props) {
                   role="menuitem"
                   data-testid={`trial-set-menu-${item.id}`}
                   disabled={item.off}
-                  title={item.off && viewOnly ? "This model is view only" : item.title}
+                  data-tip={item.off && viewOnly ? "This model is view only" : item.title}
                   onClick={() => {
                     recordActivity("menu", `${TAB[kind]} ▸ Trial set ▸ ${item.label}`);
                     setMenuOpen(false);

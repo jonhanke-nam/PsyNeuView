@@ -76,7 +76,7 @@ test("unfolding a repo shows its branches alone; picking one shows the full sour
   await heading(page, FORK_GROUP).click();
   const fork = page.getByTestId(FORK_GROUP);
   await expect(fork.getByRole("option")).toHaveText(FORK_BRANCHES);
-  await expect(fork.getByRole("option", { name: branch("jonhanke-dev") })).toHaveAttribute("title", `${FORK} @ jonhanke-dev`);
+  await expect(fork.getByRole("option", { name: branch("jonhanke-dev") })).toHaveAttribute("data-tip", `${FORK} @ jonhanke-dev`);
   // Princeton's group stays open too: unfolding one doesn't fold another.
   await expect(listbox.getByRole("option")).toHaveCount(11);
 
@@ -120,7 +120,7 @@ test("the releases: the newest five, then Show older reveals the rest, the incom
   await expect(releases.getByRole("option")).toHaveCount(9);
   await expect(releases.getByRole("option", { name: /0\.18\.1\.0/ })).toBeFocused();
   await expect(releases.getByRole("option", { name: /0\.18\.0\.0/ })).toBeDisabled();
-  await expect(releases.getByRole("option", { name: /0\.18\.0\.0/ })).toHaveAttribute("title", "PyPI 0.18.0.0 — Needs Python <3.13; this PsyNeuView runs Python 3.13.7");
+  await expect(releases.getByRole("option", { name: /0\.18\.0\.0/ })).toHaveAttribute("data-tip", "PyPI 0.18.0.0 — Needs Python <3.13; this PsyNeuView runs Python 3.13.7");
   await expect(releases.getByRole("option", { name: /0\.17\.0\.0/ })).toBeDisabled();
 
   await releases.getByRole("option", { name: /0\.20\.1\.0/ }).click();

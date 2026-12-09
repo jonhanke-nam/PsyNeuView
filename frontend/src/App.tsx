@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { AppTooltip } from "@/components/common/AppTooltip";
 import { ReactFlowProvider } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -157,6 +158,8 @@ export default function App() {
 
   return (
     <ReactFlowProvider>
+      {/* #662: the one in-window tooltip, for every control with a data-tip. */}
+      <AppTooltip />
       <div
         style={{ height: "100%", display: "flex", flexDirection: "column", position: "relative" }}
         onDragOver={(e) => {
@@ -431,7 +434,7 @@ function PanelDockButton({ dock, onDock }: { dock: BottomDock; onDock: (d: Botto
       data-testid="bottom-panel-dock"
       data-dock={dock}
       onClick={() => onDock(to)}
-      title={`${label} (Settings ▸ Appearance ▸ Panels)`}
+      data-tip={`${label} (Settings ▸ Appearance ▸ Panels)`}
       aria-label={label}
       style={{
         marginRight: 6,

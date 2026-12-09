@@ -45,7 +45,8 @@ export function DeveloperModeIndicator() {
         aria-haspopup="menu"
         aria-expanded={open}
         data-testid="developer-mode-indicator"
-        title="Developer mode is on. Click for options."
+        data-tip="Developer mode is on. Click for options."
+        aria-label="Developer mode is on. Click for options."
         style={{
           border: "none",
           background: "none",

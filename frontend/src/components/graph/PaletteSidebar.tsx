@@ -32,7 +32,6 @@ import {
   searchesFavorites,
   shortcutTooltip,
 } from "@/utils/paletteText";
-import { PanelTooltip } from "./PanelTooltip";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -423,7 +422,6 @@ export function PaletteSidebar() {
           </>
         )}
       </div>
-      <PanelTooltip />
       {isCompact && compactFlyoutNodeId && (
         <CompactFlyout
           nodeId={compactFlyoutNodeId}
@@ -700,7 +698,7 @@ function PaletteLeaf({
       }}
       // #622: the name in full, for when the row cuts it short; #626: then
       // how to place it, which depends on its kind. #608 decision 10: the
-      // panel's own tooltip (PanelTooltip), which stays in the window and
+      // app's own tooltip (AppTooltip), which stays in the window and
       // shows on keyboard focus too. #620: or why it can't be added.
       data-tip={unavailableWhy ? `${rowFullName(item, isDefault)} — ${unavailableWhy}` : rowTooltip(item, isDefault)}
     >

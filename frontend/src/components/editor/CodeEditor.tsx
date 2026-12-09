@@ -21,6 +21,24 @@ import {
 import { StateField, StateEffect } from "@codemirror/state";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { linter, type Diagnostic } from "@codemirror/lint";
+import { foldGutter } from "@codemirror/language";
+
+/**
+ * #662: the fold gutter's markers with the app's own tooltip (data-tip),
+ * not the browser's (CodeMirror's default sets title). It replaces the basic
+ * setup's fold gutter, keeping CodeMirror's own markers as they were drawn
+ * (its openText and closedText), so the code editor looks the same.
+ */
+const BASIC_SETUP = { foldGutter: false } as const;
+const CM_FOLD_MARKER = { open: "\u2304", closed: "\u203a" } as const;
+const foldGutterWithTips = foldGutter({
+  markerDOM: (open) => {
+    const marker = document.createElement("span");
+    marker.textContent = CM_FOLD_MARKER[open ? "open" : "closed"];
+    marker.setAttribute("data-tip", open ? "Fold line" : "Unfold line");
+    return marker;
+  },
+});
 import { registerCommand } from "@/shortcuts/commands";
 import { useModelStore } from "@/stores/modelStore";
 import { useExternalChangeStore } from "@/stores/externalChangeStore";
@@ -838,7 +856,7 @@ export function CodeEditor() {
   };
 
   const extensions = useMemo(
-    () => [python(), EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
+    () => [python(), foldGutterWithTips, EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
     [cursorNodeHighlight, cursorTracker, pnlCompletion, pnlLinter, blockFileDrop, fontThemeExt]
   );
 
@@ -1037,7 +1055,8 @@ export function CodeEditor() {
                   minWidth: 0,
                   flexShrink: 1,
                 }}
-                title={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
+                data-tip={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
+                aria-label={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
               >
                 <optgroup label="Source">
                   {bundle.filter((b) => b.kind === "source").map((b) => (
@@ -1056,14 +1075,14 @@ export function CodeEditor() {
               <span
                 data-testid="code-editor-side-file-count"
                 style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap", flexShrink: 0 }}
-                title={`This model is one .py source plus ${bundle.length - 1} associated sidecar file(s)`}
+                data-tip={`This model is one .py source plus ${bundle.length - 1} associated sidecar file(s)`}
               >
                 +{bundle.length - 1} file{bundle.length - 1 === 1 ? "" : "s"}
               </span>
             </>
           ) : (
             <span
-              title={filePath || undefined}
+              data-tip={filePath || undefined}
               style={{
                 fontFamily: filePath ? "var(--pnv-font-mono)" : undefined,
                 // #111: like the bundle picker, the name gives way first.
@@ -1097,7 +1116,7 @@ export function CodeEditor() {
                 data-testid="editor-unsaved-mark"
                 aria-hidden={!unsaved}
                 style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1, visibility: unsaved ? "visible" : "hidden" }}
-                title={unsaved ? "Unsaved changes" : undefined}
+                data-tip={unsaved ? "Unsaved changes" : undefined}
               >
                 *
               </span>
@@ -1132,25 +1151,25 @@ export function CodeEditor() {
                     borderRadius: 3,
                     overflow: "hidden",
                   }}
-                  title="Editor font size"
+                  data-tip="Editor font size"
                 >
-                  <button onClick={editorZoomOut} style={editorZoomCompactBtnStyle} title="Decrease editor font size">−</button>
+                  <button onClick={editorZoomOut} style={editorZoomCompactBtnStyle} data-tip="Decrease editor font size" aria-label="Decrease editor font size">−</button>
                   <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", padding: "0 1px" }}>A</span>
-                  <button onClick={editorZoomIn} style={editorZoomCompactBtnStyle} title="Increase editor font size">+</button>
+                  <button onClick={editorZoomIn} style={editorZoomCompactBtnStyle} data-tip="Increase editor font size" aria-label="Increase editor font size">+</button>
                 </span>
               ) : (
-                <span style={{ display: "flex", gap: 2, alignItems: "center" }} title="Editor font size">
+                <span style={{ display: "flex", gap: 2, alignItems: "center" }} data-tip="Editor font size">
                   <button
                     onClick={editorZoomOut}
                     style={editorZoomBtnStyle}
-                    title="Decrease editor font size"
+                    data-tip="Decrease editor font size"
                   >
                     A-
                   </button>
                   <button
                     onClick={editorZoomIn}
                     style={editorZoomBtnStyle}
-                    title="Increase editor font size"
+                    data-tip="Increase editor font size"
                   >
                     A+
                   </button>
@@ -1191,6 +1210,7 @@ export function CodeEditor() {
             ref={editorRef}
             value={source}
             height="100%"
+            basicSetup={BASIC_SETUP}
             extensions={extensions}
             readOnly={pnlProtected || viewOnly}
             onChange={(value, viewUpdate) => {
@@ -1410,7 +1430,7 @@ function SidecarEditor({
     [fontPx],
   );
   const extensions = useMemo(
-    () => (kind === "labels" ? [flashLineField, ...cursorListenerExt, fontThemeExt] : [fontThemeExt]),
+    () => (kind === "labels" ? [foldGutterWithTips, flashLineField, ...cursorListenerExt, fontThemeExt] : [foldGutterWithTips, fontThemeExt]),
     [kind, cursorListenerExt, fontThemeExt],
   );
 
@@ -1419,6 +1439,7 @@ function SidecarEditor({
       ref={sidecarEditorRef}
       value={content}
       height="100%"
+      basicSetup={BASIC_SETUP}
       extensions={extensions}
       onChange={(v) => {
         onContentChange(v);
@@ -1501,7 +1522,7 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
           cursor: "pointer",
           whiteSpace: "nowrap",
         }}
-        title="Insert a code snippet at the cursor position"
+        data-tip="Insert a code snippet at the cursor position"
       >
         {compact ? "+" : "+ Snippet"}
       </button>
@@ -1795,7 +1816,7 @@ function ModelErrorBanner() {
       }
       role={canJump ? "button" : undefined}
       tabIndex={canJump ? 0 : undefined}
-      title={canJump ? `Go to line ${errorLine}` : undefined}
+      data-tip={canJump ? `Go to line ${errorLine}` : undefined}
       style={{
         position: "absolute",
         left: 0,

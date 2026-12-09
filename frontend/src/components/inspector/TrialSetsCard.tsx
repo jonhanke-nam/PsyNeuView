@@ -47,7 +47,7 @@ export function TrialSetsCard({ label, roles, sFn }: { label: string; roles: str
                 kind="link"
                 data-testid={`inspector-open-set-${set.name}`}
                 onClick={() => useTrialSetRequest.getState().open(set.kind, set.name)}
-                title={`Choose ${set.name} in the ${set.kind === "learn" ? "Learn" : "Run"} tab`}
+                data-tip={`Choose ${set.name} in the ${set.kind === "learn" ? "Learn" : "Run"} tab`}
                 style={{ marginLeft: "auto", fontSize: sFn(11) }}
               >
                 Open in the {set.kind === "learn" ? "Learn" : "Run"} tab

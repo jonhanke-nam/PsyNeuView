@@ -817,3 +817,14 @@ html.pnv-reduce-motion *::after {
 .pnv-out-of-date > :not([role="status"]) {
   opacity: 0.45;
 }
+
+/* The app's own tooltip (#662, AppTooltip): it fades in, except under
+   Reduce motion, where it simply appears. */
+.pnv-tooltip { animation: pnv-tooltip-in 120ms ease-out; }
+@keyframes pnv-tooltip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pnv-tooltip { animation: none; }
+}

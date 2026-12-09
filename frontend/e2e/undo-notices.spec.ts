@@ -111,7 +111,7 @@ test.describe("Undo and redo notices (#1377)", { tag: "@ci" }, () => {
     await page.getByTestId("history-button").click();
     const panel = page.getByTestId("history-panel");
     const row = panel.getByTestId("history-step").filter({ hasText: /^Edit 40\b/ });
-    await expect(row).toHaveAttribute("title", /undoes everything up to this step \(20 steps\)/);
+    await expect(row).toHaveAttribute("data-tip", /undoes everything up to this step \(20 steps\)/);
     await row.click();
     await expect(panel.getByTestId("history-go-to-step")).toHaveText("Go back to this step (20 steps)");
     await shot(page, "03-history-step-offers-go-back");

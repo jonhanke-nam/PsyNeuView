@@ -52,7 +52,7 @@ function SafeLink({ url }: { url: string }) {
   })();
   if (!shown) {
     return (
-      <Button kind="link" data-testid="assistant-link" title="Show the full address before opening" onClick={() => setShown(true)}>
+      <Button kind="link" data-testid="assistant-link" data-tip="Show the full address before opening" onClick={() => setShown(true)}>
         {host} (link)
       </Button>
     );

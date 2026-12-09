@@ -332,12 +332,12 @@ test.describe("AI assistant, for real (#179)", { tag: ["@ci", "@assistant"] }, (
     // The source and the graph changed, through the user's own edit route.
     await expect(page.locator(".cm-content")).toContainText("function=pnl.Linear(slope=2)");
     expect(readFileSync(model, "utf8")).toContain("function=pnl.Linear(slope=2)");
-    await expect(page.getByTestId("undo-button")).toHaveAttribute("title", /^Undo: Assistant: Set the slope of sender_mech to 2 \((⌘Z|Ctrl\+Z)\)$/);
+    await expect(page.getByTestId("undo-button")).toHaveAttribute("data-tip", /^Undo: Assistant: Set the slope of sender_mech to 2 \((⌘Z|Ctrl\+Z)\)$/);
     await shot(page, "13-applied");
 
     await page.getByTestId("undo-button").click();
     await expect(page.locator(".cm-content")).not.toContainText("slope=2");
-    await expect(page.getByTestId("undo-button")).not.toHaveAttribute("title", /Assistant/);
+    await expect(page.getByTestId("undo-button")).not.toHaveAttribute("data-tip", /Assistant/);
   });
 
   test("a file write in an allowed folder: accepted, blocked from opening until approved, then open", async ({ page }) => {

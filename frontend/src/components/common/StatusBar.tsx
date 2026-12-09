@@ -64,7 +64,7 @@ export function StatusBar() {
         animation: "statusPulse 1.5s ease-in-out infinite",
       }}
     >
-      <span data-testid="status-message" title={stillBuilding ? message : undefined}>
+      <span data-testid="status-message" data-tip={stillBuilding ? message : undefined}>
         {stillBuilding ? STILL_BUILDING_MESSAGE : message}
       </span>
       {stillBuilding && (

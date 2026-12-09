@@ -180,11 +180,11 @@ async function drag(
  */
 async function step(page: Page, which: "undo" | "redo", name: string, rebuilds: boolean) {
   const button = page.getByTestId(`${which}-button`);
-  await expect(button).toHaveAttribute("title", `${which === "undo" ? "Undo" : "Redo"}: ${name} (${which === "undo" ? modLabel("z") : modShiftLabel("z")})`);
+  await expect(button).toHaveAttribute("data-tip", `${which === "undo" ? "Undo" : "Redo"}: ${name} (${which === "undo" ? modLabel("z") : modShiftLabel("z")})`);
   if (rebuilds) await Promise.all([loaded(page), button.click()]);
   else await button.click();
   // The step has been taken once the tooltip names the next one.
-  await expect(button).not.toHaveAttribute("title", new RegExp(`: ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\(`));
+  await expect(button).not.toHaveAttribute("data-tip", new RegExp(`: ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\(`));
 }
 
 interface Box { x: number; y: number; w: number; h: number }

@@ -57,7 +57,7 @@ async function expectTabClear(page: Page, tab: Locator) {
         .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
         .map((el) => ({ el, r: el.getBoundingClientRect() }))
         .filter(({ r }) => r.width > 0 && r.height > 0 && r.x < h.x + h.width - 0.5 && h.x < r.x + r.width - 0.5 && r.y < h.y + h.height - 0.5 && h.y < r.y + r.height - 0.5)
-        .map(({ el }) => el.getAttribute("data-testid") ?? el.getAttribute("title") ?? el.textContent?.trim().slice(0, 30)),
+        .map(({ el }) => el.getAttribute("data-testid") ?? el.getAttribute("data-tip") ?? el.textContent?.trim().slice(0, 30)),
     { h: hit, tabId },
   );
   expect(others, "controls under the tab's hit box").toEqual([]);

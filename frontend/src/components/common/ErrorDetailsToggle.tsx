@@ -146,7 +146,7 @@ export function ErrorDetailsToggle({
                     void restartModelEngine();
                   }}
                   data-testid="error-details-restart-engine"
-                  title="Start the processes that build and run models afresh (also in Help)"
+                  data-tip="Start the processes that build and run models afresh (also in Help)"
                 >
                   Restart model engine
                 </Button>

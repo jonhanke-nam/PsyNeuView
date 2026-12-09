@@ -214,7 +214,7 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     await expect(functions).toBeFocused();
     // The graph shows it: the Inspector for color_input names Logistic.
     await page.locator('.react-flow__node[data-id="color_input"]').click();
-    await expect(page.locator('select[title^="Change function class"]')).toHaveValue("Logistic");
+    await expect(page.locator('select[data-tip^="Change function class"]')).toHaveValue("Logistic");
   });
 
   test("Esc cancels a keyboard pick and gives focus back; the mouse still places by click", async ({ page }) => {

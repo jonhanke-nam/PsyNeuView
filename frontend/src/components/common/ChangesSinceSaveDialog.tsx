@@ -91,7 +91,7 @@ function ChangesSinceSave({ filePath }: { filePath: string }) {
         }}
       >
         <DialogHeader title="Changes since save" titleId="changes-since-save-title" onClose={hide}>
-          <span style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", fontFamily: MONO }} title={filePath}>
+          <span style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", fontFamily: MONO }} data-tip={filePath}>
             {fileName}
           </span>
         </DialogHeader>

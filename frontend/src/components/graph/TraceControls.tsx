@@ -265,7 +265,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
           interpret the step counter when they first encounter it. */}
       <span
         style={{ fontSize: "var(--pnv-fs-11)", fontWeight: 700, color: "var(--pnv-node-text-strong)", letterSpacing: 0.5, cursor: "help" }}
-        title={
+        data-tip={
           "One step = one EXECUTION_SET firing in PsyNeuLink's scheduler.\n" +
           "For a model with K execution sets per trial across N trials,\n" +
           "you'll see roughly K×N steps total."
@@ -292,7 +292,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
             padding: "1px 5px",
             cursor: "help",
           }}
-          title={
+          data-tip={
             "This PsyNeuLink build has no _debugger hook.\n" +
             "Per-node values are unavailable and trial boundaries are an\n" +
             "estimated even split. Switch to the jonhanke-nam fork\n" +
@@ -307,7 +307,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
         <button onClick={prevTrial}
           disabled={currentTrial === null || currentTrial <= 0}
           style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
-          title="Previous trial at the same step offset"
+          data-tip="Previous trial at the same step offset"
           aria-label="Previous trial"
         >⏮</button>
       )}
@@ -315,7 +315,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       <button onClick={stepBackward} disabled={traceStep === null || traceStep <= 0}
         data-testid="trace-prev-step"
         style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
-        title="Previous step"
+        data-tip="Previous step"
         aria-label="Previous step"
       >◀</button>
 
@@ -387,7 +387,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
               textDecoration: displayStep !== null ? "underline dotted var(--pnv-node-text-dim)" : "none",
               textUnderlineOffset: 2,
             }}
-            title={
+            data-tip={
               displayStep !== null
                 ? effectiveMode === "trial"
                   ? "Click to jump to a specific step within this trial"
@@ -404,7 +404,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       <button onClick={stepForward} disabled={traceStep === null || traceStep >= totalSteps - 1}
         data-testid="trace-next-step"
         style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
-        title="Next step"
+        data-tip="Next step"
         aria-label="Next step"
       >▶</button>
 
@@ -412,14 +412,14 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
         <button onClick={nextTrial}
           disabled={currentTrial === null || currentTrial >= trialBoundaries.length - 1}
           style={{ fontSize: "var(--pnv-fs-14)", padding: "2px 8px", border: "1px solid var(--pnv-border)", borderRadius: 4, background: "var(--pnv-surface-muted)", cursor: "pointer", color: "var(--pnv-text-body)" }}
-          title="Next trial at the same step offset"
+          data-tip="Next trial at the same step offset"
           aria-label="Next trial"
         >⏭</button>
       )}
 
       {hasTrialNav && (
         <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-muted)", fontFamily: "var(--pnv-font-mono)", width: 64, flexShrink: 0, textAlign: "center" }}
-          title={`Currently on trial ${currentTrial !== null ? currentTrial + 1 : "—"} of ${totalTrials}`}
+          data-tip={`Currently on trial ${currentTrial !== null ? currentTrial + 1 : "—"} of ${totalTrials}`}
         >
           Trial {currentTrial !== null ? currentTrial + 1 : "—"}/{totalTrials}
         </span>
@@ -441,7 +441,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
               fontWeight: effectiveMode === "run" ? 700 : 400,
               cursor: "pointer",
             }}
-            title="Count steps across the whole run"
+            data-tip="Count steps across the whole run"
           >
             run
           </button>
@@ -457,7 +457,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
               fontWeight: effectiveMode === "trial" ? 700 : 400,
               cursor: "pointer",
             }}
-            title="Count steps within the current trial"
+            data-tip="Count steps within the current trial"
           >
             trial
           </button>
@@ -485,7 +485,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
           fontWeight: isPlaying ? 700 : 400,
           cursor: "pointer",
         }}
-        title={AUTO_PLAY_TOOLTIP}
+        data-tip={AUTO_PLAY_TOOLTIP}
       >{autoPlayButtonLabel(isPlaying)}</button>
 
       {/* #378: playback speed multiplier. 1× is the default 400 ms/step;
@@ -500,7 +500,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
         data-testid="trace-autoplay-speed"
         value={playbackSpeed}
         onChange={(e) => setPlaybackSpeed(parseFloat(e.target.value))}
-        title="Auto-play speed (relative to 400 ms/step)"
+        data-tip="Auto-play speed (relative to 400 ms/step)"
         style={{
           fontSize: "var(--pnv-fs-11)",
           fontFamily: "var(--pnv-font-mono)",
@@ -528,7 +528,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
 
       <button onClick={() => { record("step", "Trace cleared"); clearTrace(); }}
         style={{ fontSize: "var(--pnv-fs-11)", padding: "2px 6px", border: "1px solid var(--pnv-border-light)", borderRadius: 4, background: "var(--pnv-surface)", cursor: "pointer", color: "var(--pnv-text-faint)" }}
-        title="Clear trace"
+        data-tip="Clear trace"
         aria-label="Clear trace"
       >✕</button>
     </div>

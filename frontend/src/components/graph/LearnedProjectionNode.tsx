@@ -52,7 +52,7 @@ export const LearnedProjectionNode = memo(function LearnedProjectionNode({ data 
       data-testid="learned-projection-body"
       data-node-shape="diamond"
       data-selected={selected ? "true" : undefined}
-      title={`${d.label}. ${shapeTooltip("diamond")}`}
+      data-tip={`${d.label}. ${shapeTooltip("diamond")}`}
       style={{
         position: "relative",
         width: box.width,

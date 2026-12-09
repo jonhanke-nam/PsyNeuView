@@ -73,8 +73,8 @@ test.describe("Undo takes back an automatic re-fit (#533)", { tag: "@ci" }, () =
     await page.locator(".cm-content").click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.insertText("\n# typed before the re-fit\n");
-    await expect(undo).toHaveAttribute("title", /^Undo: /, { timeout: 30_000 });
-    const editTitle = await undo.getAttribute("title");
+    await expect(undo).toHaveAttribute("data-tip", /^Undo: /, { timeout: 30_000 });
+    const editTitle = await undo.getAttribute("data-tip");
     await page.locator(".react-flow__pane").click({ position: { x: 300, y: 5 } });
     await page.locator(".react-flow__controls-fitview").click();
     const viewBeforeRefit = await settledView(page);
@@ -90,17 +90,17 @@ test.describe("Undo takes back an automatic re-fit (#533)", { tag: "@ci" }, () =
     await page.mouse.up();
     const refitted = await settledView(page);
     expect(refitted).not.toEqual(viewBeforeRefit);
-    await expect(undo).toHaveAttribute("title", /^Undo re-fit/);
+    await expect(undo).toHaveAttribute("data-tip", /^Undo re-fit/);
 
-    await expect(page.getByTestId("redo-button")).toHaveAttribute("title", "Nothing to redo");
+    await expect(page.getByTestId("redo-button")).toHaveAttribute("data-tip", "Nothing to redo");
 
     // ⌘Z: the view from before the re-fit; the edit is still there.
     await page.keyboard.press("ControlOrMeta+z");
     expect(await settledView(page)).toEqual(viewBeforeRefit);
     await expect(page.getByText(/Undid the re-fit/)).toBeVisible();
     await expect(page.locator(".cm-content")).toContainText("# typed before the re-fit");
-    await expect(undo).toHaveAttribute("title", editTitle!);
-    await expect(page.getByTestId("redo-button")).toHaveAttribute("title", /^Redo re-fit/);
+    await expect(undo).toHaveAttribute("data-tip", editTitle!);
+    await expect(page.getByTestId("redo-button")).toHaveAttribute("data-tip", /^Redo re-fit/);
 
     // The next ⌘Z: the edit, in its place in the order.
     await page.keyboard.press("ControlOrMeta+z");
@@ -153,7 +153,7 @@ test.describe("Undo takes back an automatic re-fit (#533)", { tag: "@ci" }, () =
         // The preview's step lands after the re-fit: the re-fit is still the one to undo.
         await expect.poll(() => useHistoryDepth(page), { timeout: 30_000 }).toBeGreaterThan(0);
       }
-      await expect(undo).toHaveAttribute("title", /^Undo re-fit/);
+      await expect(undo).toHaveAttribute("data-tip", /^Undo re-fit/);
 
       // ⌘Z: the re-fit; the typing stays.
       await page.keyboard.press("ControlOrMeta+z");

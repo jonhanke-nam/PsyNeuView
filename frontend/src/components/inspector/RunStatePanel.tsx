@@ -295,11 +295,11 @@ export function RunStatePanel() {
                                 developers can still cross-reference. */}
                             <span
                               style={{ color: "var(--pnv-text-hint)", flexShrink: 0, minWidth: 90 }}
-                              title={p.displayName ? `port.name = ${p.portName}` : ""}
+                              data-tip={p.displayName ? `port.name = ${p.portName}` : ""}
                             >
                               {p.displayName ?? p.portName}
                             </span>
-                            <span title={formatTraceValue(p.value, 1000)}>
+                            <span data-tip={formatTraceValue(p.value, 1000)}>
                               {formatLabeledValue(p.value, p.labels, { maxLen: 1000 })}
                             </span>
                             <OutputLabelTag labels={outLabels(p.value, pi)} testId={`runstate-label-${key}-${pi}`} />
@@ -418,7 +418,7 @@ export function RunStatePanel() {
                         data-node={node}
                         data-step={status}
                         className={status === "active" ? "pnv-step-active" : undefined}
-                        title={expl ? `${node} — ${expl}` : node}
+                        data-tip={expl ? `${node} — ${expl}` : node}
                       >
                         {node}
                       </span>
@@ -509,7 +509,7 @@ function SingleValueRow({
       </td>
       <td
         style={{ padding: "3px 6px", color: "var(--pnv-trace-value)", wordBreak: "break-all" }}
-        title={grid ? undefined : formatTraceValue(value, 1000)}
+        data-tip={grid ? undefined : formatTraceValue(value, 1000)}
       >
         {grid ? (
           <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>

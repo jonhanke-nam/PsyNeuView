@@ -118,7 +118,7 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
     >
       <span
         data-testid={`${tab}-weights-status`}
-        title={
+        data-tip={
           learned
             ? `Every Run and Learn of this model uses these weights until you reset them or quit the app. Projections: ${(status?.projections ?? []).join(", ")}`
             : "The weights the model's code sets. A Learn changes them; the next Run and Learn then use the learned weights."
@@ -145,7 +145,7 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
             kind="link"
             disabled={busy}
             data-testid={`${tab}-weights-keep`}
-            title="Use the learned weights with the edited code. Each projection is matched by name and shape; any that no longer fit keep the code's weights."
+            data-tip="Use the learned weights with the edited code. Each projection is matched by name and shape; any that no longer fit keep the code's weights."
             onClick={() => void act("keep")}
           >
             Keep using the learned weights
@@ -160,7 +160,7 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
           kind="link"
           disabled={busy}
           data-testid={`${tab}-weights-reset`}
-          title="Forget the learned weights: the next Run and Learn use the weights the code sets"
+          data-tip="Forget the learned weights: the next Run and Learn use the weights the code sets"
           onClick={() => void act("reset")}
         >
           Reset to the code's weights
@@ -172,16 +172,16 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
             kind="link"
             disabled={busy}
             data-testid="learn-weights-save"
-            title="Write them beside the model, in <model>.weights.yaml; the next time the model opens you're asked whether to use them"
+            data-tip="Write them beside the model, in <model>.weights.yaml; the next time the model opens you're asked whether to use them"
             onClick={() => void act("save")}
           >
             Save trained weights
           </Button>
           <span>Export</span>
-          <Button kind="link" data-testid="learn-weights-export-csv" title="Download the weights as CSV" onClick={() => void exportAs("csv")}>
+          <Button kind="link" data-testid="learn-weights-export-csv" data-tip="Download the weights as CSV" onClick={() => void exportAs("csv")}>
             CSV
           </Button>
-          <Button kind="link" data-testid="learn-weights-export-yaml" title="Download the weights as YAML" onClick={() => void exportAs("yaml")}>
+          <Button kind="link" data-testid="learn-weights-export-yaml" data-tip="Download the weights as YAML" onClick={() => void exportAs("yaml")}>
             YAML
           </Button>
         </>

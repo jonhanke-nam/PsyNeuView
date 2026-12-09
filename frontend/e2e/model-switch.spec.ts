@@ -97,7 +97,7 @@ test.describe("switching models (#386)", () => {
     await openMenu(page);
     await page
       .getByTestId("open-menu-list")
-      .locator('button[title$="library/models/Botvinick_conflict_monitoring_model.py"]')
+      .locator('button[data-tip$="library/models/Botvinick_conflict_monitoring_model.py"]')
       .first()
       .click();
     await expectShowing(page, CONFLICT_MONITORING);
@@ -109,7 +109,7 @@ test.describe("switching models (#386)", () => {
     // titled with this path (the bundled catalog lists the same file higher up).
     await openMenu(page);
     await expect(page.getByTestId("open-menu-section-recent")).toBeVisible();
-    await page.getByTestId("open-menu-list").locator(`button[title="${model("Cohen_Huston1994.py")}"]`).last().click();
+    await page.getByTestId("open-menu-list").locator(`button[data-tip="${model("Cohen_Huston1994.py")}"]`).last().click();
     await expectShowing(page, { ...COHEN_HUSTON, gone: ["LC"] });
 
     // A quick second switch, with the first one's answer held back until the

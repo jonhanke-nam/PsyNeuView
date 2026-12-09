@@ -50,7 +50,7 @@ test("Results show each value's PsyNeuLink output label", { tag: "@ci" }, async 
   // The per-trial cards: colour_name's value with its label.
   const card1 = panel.getByTestId("run-trial-card-1");
   await expect(card1.getByTestId("run-trial-1-label-colour_name")).toHaveText("red / warm");
-  await expect(card1.getByTestId("run-trial-1-label-colour_name")).toHaveAttribute("title", /"warm" stands for the same value/);
+  await expect(card1.getByTestId("run-trial-1-label-colour_name")).toHaveAttribute("data-tip", /"warm" stands for the same value/);
   await expect(panel.getByTestId("run-trial-2-label-colour_name")).toHaveText("green");
   await expect(panel.getByTestId("run-trial-3-label-colour_name")).toHaveCount(0);
   // response has no labels, so its row shows just the numbers.

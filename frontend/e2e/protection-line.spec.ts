@@ -74,7 +74,7 @@ test("a protected file opens read only, unlocks from the tag, and stays unlocked
 
   // Read only, and the tag says which rule.
   await expect(tag(page)).toHaveText("view only · protected");
-  await expect(tag(page)).toHaveAttribute("title", /# PsyNeuView: protected.*Click to unlock/);
+  await expect(tag(page)).toHaveAttribute("data-tip", /# PsyNeuView: protected.*Click to unlock/);
   await expect(banner(page)).toHaveAttribute("data-rule", "protected");
   await expect(banner(page)).toContainText("# PsyNeuView: protected");
   await expect(page.getByTestId("view-only-banner-unlock")).toBeVisible();
@@ -96,7 +96,7 @@ test("a protected file opens read only, unlocks from the tag, and stays unlocked
   // The Layout menu offers to put the protection back.
   await layoutButton(page).click();
   await expect(lockMenuItem(page)).toHaveText("Lock this model (view only)");
-  await expect(lockMenuItem(page)).toHaveAttribute("title", /unlocked it on this computer/);
+  await expect(lockMenuItem(page)).toHaveAttribute("data-tip", /unlocked it on this computer/);
   await page.keyboard.press("Escape");
 
   // Reopen: still unlocked here, and a save goes through.
@@ -117,7 +117,7 @@ test("a permanently protected file offers no unlock, refuses a save, and becomes
   // A label, not a button; no unlock in the banner.
   await expect(tag(page)).toHaveText("protected permanently");
   expect(await tag(page).evaluate((el) => el.tagName)).toBe("SPAN");
-  await expect(tag(page)).toHaveAttribute("title", /no unlock here.*Save a copy as/);
+  await expect(tag(page)).toHaveAttribute("data-tip", /no unlock here.*Save a copy as/);
   await expect(banner(page)).toHaveAttribute("data-rule", "protectedPermanently");
   await expect(banner(page)).toContainText("offers no unlock");
   await expect(page.getByTestId("view-only-banner-unlock")).toHaveCount(0);

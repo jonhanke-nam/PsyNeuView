@@ -89,8 +89,8 @@ describe("what a click is", () => {
   });
 
   it("names a symbol-only button by its tooltip, and prefers an aria-label", () => {
-    expect(clickLabel(el("button", { title: "Undo: Moved node a (⌘Z)" }, "↩") as unknown as Element)).toBe("Undo: Moved node a (⌘Z)");
-    expect(clickLabel(el("button", { "aria-label": "Settings", title: "Settings (⌘,)" }, "⚙") as unknown as Element)).toBe("Settings");
+    expect(clickLabel(el("button", { "data-tip": "Undo: Moved node a (⌘Z)" }, "↩") as unknown as Element)).toBe("Undo: Moved node a (⌘Z)");
+    expect(clickLabel(el("button", { "aria-label": "Settings", "data-tip": "Settings (⌘,)" }, "⚙") as unknown as Element)).toBe("Settings");
     expect(clickLabel(el("button", {}, "×") as unknown as Element)).toBe("×");
     expect(clickLabel(el("button", {}, "x".repeat(200)) as unknown as Element)).toHaveLength(80);
   });

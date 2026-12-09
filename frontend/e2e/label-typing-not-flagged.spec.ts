@@ -51,13 +51,13 @@ test("a half-typed label shows a hint, and is flagged only on a pause, on leavin
   await expect(panel.getByText(/Some inputs don't fit/)).toHaveCount(0);
   await expect(unfinished).toHaveText("Finish typing the label to run.");
   await expect(run).toBeDisabled();
-  await expect(run).toHaveAttribute("title", "Finish typing the label first");
+  await expect(run).toHaveAttribute("data-tip", "Finish typing the label first");
   if (SHOTS) await panel.screenshot({ path: path.join(SHOTS, "label-typing-hint.png") });
 
   // A pause in the typing flags it.
   await expect(error).toBeVisible({ timeout: 5_000 });
   await expect(hint).toHaveCount(0);
-  await expect(run).toHaveAttribute("title", "Fix the highlighted inputs first");
+  await expect(run).toHaveAttribute("data-tip", "Fix the highlighted inputs first");
 
   // Finishing the label makes it valid, and Run comes back on.
   await field.pressSequentially("lor naming");

@@ -175,7 +175,7 @@ function AddPort({ request }: { request: AddPortRequest }) {
           )}
 
           {target && kind === "input" && (
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }} title="How many elements the port takes. Leave empty for 1.">
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }} data-tip="How many elements the port takes. Leave empty for 1.">
               <span style={{ fontWeight: 600, minWidth: 40 }}>Size</span>
               <input
                 data-testid="add-port-size"

@@ -203,7 +203,7 @@ export function SwitchListbox({
                 data-value={o.value}
                 data-current={o.current ? "true" : undefined}
                 disabled={o.disabled}
-                title={o.title}
+                data-tip={o.title}
                 onClick={() => onPick(o)}
                 style={{
                   display: "flex",

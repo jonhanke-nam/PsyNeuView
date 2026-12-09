@@ -157,7 +157,7 @@ function ProjectFolderRow() {
         kind="small"
         onClick={() => setProjectPath(projectFolder?.path ?? "")}
         data-testid="setting-project-folder"
-        title="Point PsyNeuView at another folder. Nothing is moved."
+        data-tip="Point PsyNeuView at another folder. Nothing is moved."
       >
         Change…
       </Button>
@@ -165,7 +165,7 @@ function ProjectFolderRow() {
         kind="small"
         onClick={() => setMoving({ suggested: null })}
         data-testid="project-folder-move"
-        title="Move the folder and everything in it somewhere else"
+        data-tip="Move the folder and everything in it somewhere else"
       >
         Move…
       </Button>
@@ -373,7 +373,7 @@ function CatalogRow({ catalog }: { catalog: { id: string; name: string; path: st
             <Button
               kind="danger"
               onClick={() => run(remove(catalog.id))}
-              title="Take it off the Open menu. The folder and its files are left alone."
+              data-tip="Take it off the Open menu. The folder and its files are left alone."
               data-testid={`remove-catalog-${catalog.id}`}
             >
               Remove

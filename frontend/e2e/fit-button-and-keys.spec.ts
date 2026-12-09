@@ -133,7 +133,7 @@ test("Fit: the labelled button, ⌘9 and ⇧1 bring the graph back; ⌘0 gives 1
   await expect(fit).toHaveText("");
   await expectSquare(page);
   await expect(fit).toHaveAttribute("aria-label", "Fit the graph to the window");
-  await expect(fit).toHaveAttribute("title", /^Fit the graph to the window \((⌘9|Ctrl\+9) or (⇧1|Shift\+1)\)$/);
+  await expect(fit).toHaveAttribute("data-tip", /^Fit the graph to the window \((⌘9|Ctrl\+9) or (⇧1|Shift\+1)\)$/);
   await shootControls(page, "fit-controls-icon.png");
 
   // The button.

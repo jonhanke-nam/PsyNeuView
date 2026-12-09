@@ -14,6 +14,7 @@
  * can be opened at a named section.
  */
 import { readOnlyTest as test, expect } from "./test-base";
+import { tip } from "./tip";
 
 type Page = import("@playwright/test").Page;
 
@@ -52,7 +53,7 @@ test.describe("Settings: closing", { tag: "@ci" }, () => {
     await expect(shortcuts).toBeVisible();
 
     // Start recording the first shortcut, then change your mind.
-    const binding = shortcuts.getByTitle("Click, then press the keys you want").first();
+    const binding = shortcuts.locator(tip("Click, then press the keys you want")).first();
     const before = await binding.textContent();
     await binding.click();
     await expect(binding).toHaveText("press keys…");
@@ -114,7 +115,7 @@ test.describe("Settings: sections", { tag: "@ci" }, () => {
     await expect(page.getByTestId("location-library")).toContainText("From the PsyNeuLink you've selected");
     const folder = page.getByTestId("project-folder-current");
     await expect(folder).toContainText("Full path");
-    await expect(folder).toHaveAttribute("title", /^\//);
+    await expect(folder).toHaveAttribute("data-tip", /^\//);
     await expect(page.getByTestId("project-folder-fixed")).toContainText("PSYNEUVIEW_MODELS_DIR");
     await expect(page.getByTestId("project-folder-fixed").getByTestId("developer-badge")).toBeVisible();
 

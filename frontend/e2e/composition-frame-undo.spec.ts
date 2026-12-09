@@ -72,8 +72,8 @@ async function step(page: Page, which: "undo" | "redo") {
 
 /** The Undo and Redo tooltips name the step they would take (#204). */
 async function expectTooltips(page: Page, undo: string | null, redo: string | null) {
-  await expect(page.getByTestId("undo-button")).toHaveAttribute("title", undo ? `Undo: ${undo} (${modLabel("z")})` : "Nothing to undo");
-  await expect(page.getByTestId("redo-button")).toHaveAttribute("title", redo ? `Redo: ${redo} (${modShiftLabel("z")})` : "Nothing to redo");
+  await expect(page.getByTestId("undo-button")).toHaveAttribute("data-tip", undo ? `Undo: ${undo} (${modLabel("z")})` : "Nothing to undo");
+  await expect(page.getByTestId("redo-button")).toHaveAttribute("data-tip", redo ? `Redo: ${redo} (${modShiftLabel("z")})` : "Nothing to redo");
 }
 
 const frame = (page: Page, label: string) =>

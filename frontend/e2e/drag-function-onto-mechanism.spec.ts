@@ -117,11 +117,11 @@ test.describe("drag a function onto a mechanism (#354)", { tag: "@ci" }, () => {
 
     // The Inspector shows it.
     await decision.click();
-    await expect(page.locator('select[title^="Change function class"]')).toHaveValue("DriftDiffusionIntegrator");
+    await expect(page.locator('select[data-tip^="Change function class"]')).toHaveValue("DriftDiffusionIntegrator");
 
     // One Undo step puts it back.
     await page.getByTestId("undo-button").click();
-    await expect(page.locator('select[title^="Change function class"]')).toHaveValue("DriftDiffusionAnalytical");
+    await expect(page.locator('select[data-tip^="Change function class"]')).toHaveValue("DriftDiffusionAnalytical");
     await expect(page.locator(".cm-content")).not.toContainText("DriftDiffusionIntegrator");
   });
 });
