@@ -3,6 +3,7 @@
  * Used by both PaletteSidebar (click) and GraphCanvas (drag-drop).
  */
 
+import { ASKS_BEFORE_ADDING, useParameterEstimationStore } from "@/stores/parameterEstimationStore";
 import { visibleCentre } from "@/utils/graphViewport";
 import { keepAutoLayoutAcrossFold, NODE_HEIGHT, NODE_WIDTH, useModelStore, usesFlatPositions } from "@/stores/modelStore";
 import { shapedBoxFor } from "@/utils/nodeBox";
@@ -279,6 +280,13 @@ export async function addNodeToModel(
   // one, dropPosition is relative to that composition's frame.
   composition?: string,
 ): Promise<boolean> {
+  // #620: a ParameterEstimationComposition can't be made without three
+  // values, so it asks for them first; cancelled, nothing is added.
+  if (mechType === ASKS_BEFORE_ADDING) {
+    const answers = await useParameterEstimationStore.getState().ask();
+    if (!answers) return false;
+    defaults = { ...defaults, ...answers };
+  }
   // #181: auto-generate `New_<Type>_<n>` against names already declared
   // in the active file (lineMap is the authoritative source). User renames
   // afterwards via the inspector — see issue body for the rationale.
