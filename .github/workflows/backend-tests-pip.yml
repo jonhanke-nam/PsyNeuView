@@ -35,6 +35,9 @@ env:
   # the PsyNeuLink people actually get (#264).
   PSYNEULINK_GIT_REF: b0a750db14f0e18f13f4af6d4228e5824a7f2797
   PYTHON_VERSION: "3.13"
+  # #687: a slow download gets five minutes and five retries, not pip's 15 s.
+  PIP_DEFAULT_TIMEOUT: "300"
+  PIP_RETRIES: "5"
 
 jobs:
   # #299: a release's version-bump PR touches backend/pyproject.toml and
@@ -112,7 +115,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # As in backend-tests.yml: torch's CUDA wheels otherwise fill the disk.
+      # As in backend-tests.yml (it predates CPU-only torch in CI, #687).
       - name: Free up runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
@@ -132,17 +135,29 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
 
       # The standard way: a venv, pip, no lock. PsyNeuLink from the pinned
-      # commit first, so the backend install doesn't pull PyPI's.
+      # commit first, so the backend install doesn't pull PyPI's. Its torch
+      # comes CPU-only (#687): with PyTorch's CPU index as an extra index, pip
+      # prefers its "+cpu" build of the newest allowed torch over PyPI's, which
+      # on Linux pulls ~2 GB of CUDA wheels a runner without a GPU never uses.
       - name: Install with venv + pip (newest allowed versions)
         run: |
           python -m venv backend/.venv
           backend/.venv/bin/pip install --upgrade pip wheel
           ref="${PSYNEULINK_GIT_REF}"
           [ "${{ matrix.psyneulink }}" = devel ] && ref=devel
-          backend/.venv/bin/pip install "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${ref}"
+          backend/.venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+            "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${ref}"
           backend/.venv/bin/pip install -e "backend/[dev]"
           backend/.venv/bin/pip freeze > pip-freeze.txt
           backend/.venv/bin/python -c "import psyneulink; print('PsyNeuLink', psyneulink.__version__)"
+
+      - name: No CUDA packages are installed (#687)
+        run: |
+          if grep -iE '^nvidia-' pip-freeze.txt; then
+            echo "::error::CUDA packages (nvidia-*) are installed; CI's Linux jobs must use CPU-only torch (#687)."
+            exit 1
+          fi
+          backend/.venv/bin/python -c "import torch; assert torch.version.cuda is None, torch.version.cuda; print('torch', torch.__version__, '(CPU only)')"
 
       - name: Keep what was installed
         if: always()
