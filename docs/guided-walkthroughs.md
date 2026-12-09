@@ -426,8 +426,8 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   answer gives 1.38, not 1, and the Episodic Memory notebook's STORE and MATCH
   nodes don't exist. Name what the app draws, and cite PsyNeuLink's own
   docstrings for what a node does.
-- **Build small models, open large ones.** The New Model starter
-  (`input_node → output_node`), a palette node or two, and a projection or
+- **Build small models, open large ones.** A blank New Model, or its Simple
+  pathway starter (`input_node → output_node`, `starter: pathway`), a palette node or two, and a projection or
   two joined with `connect` (the palette's MappingProjection dropped on the
   receiver, then a click on the sender) are buildable: the mini Stroop lesson
   adds a third node and joins it that way. Anything with a loop or many

@@ -61,7 +61,7 @@ Notebook cells 6–17. Validated against PsyNeuLink 0.20.2.0.
 
 The notebook makes one `TransferMechanism` with `Linear(slope=1, intercept=0)`
 and executes it on its own. The app always runs a composition, so the
-walkthrough starts a **new model**, `first_mechanism`, whose starter has
+walkthrough starts a **new model**, `first_mechanism`, from the **Simple pathway** starter, which has
 `input_node` feeding `output_node`: `input_node` passes the number through
 unchanged, and `output_node` plays the notebook's mechanism. Select
 `output_node`: a TransferMechanism takes an input, applies its function, and
@@ -98,7 +98,7 @@ Notebook cells 18–27. Validated against PsyNeuLink 0.20.2.0.
 The notebook puts its mechanism in a `Composition` with
 `add_linear_processing_pathway`, draws it with `show_graph`, and runs the
 composition. Here a model is always a composition, so the walkthrough starts a
-**new model**, `first_composition`, and points at what the starter already
+**new model**, `first_composition`, from the **Simple pathway** starter, and points at what the starter already
 is: `input_node`, `output_node`, and the projection `input_to_output` between
 them. Click the arrow: the Inspector shows the projection, and in the code
 the pathway is `add_node` twice and `add_projection` once; the canvas is the
@@ -143,7 +143,7 @@ one, first with the `IDENTITY_MATRIX` keyword in the pathway list and then
 with an explicit `MappingProjection(sender=…, receiver=…, matrix=[[1]])`, and
 sweeps each from −3 to 3: a projection takes one mechanism's output,
 multiplies it by its matrix, and delivers the result to the next. The
-walkthrough starts a **new model**, `adding_projections`, and makes the
+walkthrough starts a **new model**, `adding_projections`, from the **Simple pathway** starter, and makes the
 starter's two nodes the notebook's units: set `input_node`'s **slope** to
 **2** and **intercept** to **2**, and change `output_node`'s function to
 **Logistic**. Click the arrow: under **Projection Parameters** the matrix is
@@ -184,7 +184,7 @@ mechanism (Logistic), each with two units (`default_variable=[0, 0]`), one
 for red and one for blue, joined by two `add_linear_processing_pathway`
 calls. It models the Stroop task, where naming a word's ink colour is slowed
 when the word names a different colour. The walkthrough starts a **new
-model**, `mini_stroop`, whose starter is already one of the two pathways:
+model**, `mini_stroop`, from the **Simple pathway** starter, which is already one of the two pathways:
 `input_node` plays Colors and `output_node` plays Response. It adds a
 **TransferMechanism** from the Components palette and **renames** it `words`
 (double-click the name in the Inspector's header); gives `words`,

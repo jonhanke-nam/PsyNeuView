@@ -8,15 +8,30 @@ How to start a brand-new model and grow it on the canvas.
 
 ## 1. Start a new model
 
-Click **Open ▾ → + New Model…**, give it a name, and PsyNeuView scaffolds a
-valid starter model: two `TransferMechanism`s, **input_node → output_node**,
-wired by a `MappingProjection`. The canvas shows the graph and the **Code
-Editor** shows the generated PsyNeuLink source — the two stay in sync.
+Click **Open ▾ → + New Model…**. The name box is filled in and selected with
+`new_model_1` (or the first `new_model_N` not already in your project folder),
+so **Enter** takes it; type over it for a name of your own. A name must be a
+Python name (letters, digits and underscores, not starting with a digit) that
+isn't already a model file in the folder, and the box says why as you type.
 
-![A new model: input_node → output_node, with generated code](assets/building/01-new-model.png)
+Under the name, **Start from** picks what the model begins as:
 
-This starter is already a runnable model — you can switch to the **Run** tab and
-run it immediately (see [Running a model](02-running-a-model.md)).
+- **Blank** (the default): the standard header, `import psyneulink as pnl` and
+  one empty `Composition` named after the model. The canvas is empty, with a
+  hint, *Add components from the Components panel, or drag one onto the
+  canvas*, and a button that opens the panel. The hint goes when the first
+  node arrives, which is written into that composition with `add_node`.
+  Until then Run, Learn, Scheduler and show_graph say *Add a node to run this
+  model* rather than showing an error.
+- **Simple pathway (input → output)**: two `TransferMechanism`s,
+  **input_node → output_node**, wired by a `MappingProjection`. Runnable at
+  once — switch to the **Run** tab and run it (see
+  [Running a model](02-running-a-model.md)).
+
+The canvas shows the graph and the **Code Editor** shows the generated
+PsyNeuLink source — the two stay in sync.
+
+![A new model, with generated code](assets/building/01-new-model.png)
 
 ## 2. Add components from the palette
 
@@ -83,8 +98,9 @@ written into the source, and it's added to the composition.
 
 ## What you can expect
 
-- [x] **New Model** produces a valid, runnable PsyNeuLink model (input → output)
-      with matching source in the Code Editor.
+- [x] **New Model** produces a valid PsyNeuLink model, blank (one empty
+      `Composition`, with a hint on the canvas) or a runnable input → output
+      pathway, with matching source in the Code Editor.
 - [x] The canvas and the generated code stay in sync.
 - [x] The palette exposes the full PsyNeuLink component set.
 - [x] **Picking a palette component and clicking the graph adds it** — to the canvas, to the generated
