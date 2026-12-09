@@ -29,6 +29,7 @@ import {
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
 import { useRunResults } from "@/stores/runResultsStore";
+import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { stepInputLabels, stepOutputLabels } from "@/utils/resultLabels";
 import { InputLabelTag, OutputLabelTag } from "@/components/inspector/OutputLabelTag";
 
@@ -60,6 +61,10 @@ export function RunStatePanel() {
 
   // #540: the inputs the run was sent, for the label each trial was given.
   const trialInputs = useRunResults((s) => s.results?.trialInputs);
+  // #674: the run behind this trace is out of date: dim, with the note.
+  const staleBecause = useRunResults((s) => s.staleBecause);
+  const runAgain = useRunResults((s) => s.runAgain);
+  const outOfDate = staleBecause.length > 0;
 
   const totalSteps = executionTrace.length;
   const hasTrialNav = trialBoundaries.length > 1;
@@ -188,7 +193,15 @@ export function RunStatePanel() {
   );
 
   return (
-    <div style={{ padding: "12px 16px", fontSize: "var(--pnv-fs-13)", lineHeight: 1.5 }}>
+    <div
+      data-testid="run-state-body"
+      data-stale={outOfDate ? "true" : "false"}
+      className={outOfDate ? "pnv-out-of-date" : undefined}
+      style={{ padding: "12px 16px", fontSize: "var(--pnv-fs-13)", lineHeight: 1.5 }}
+    >
+      {outOfDate && (
+        <OutOfDateNote because={staleBecause} onRefresh={runAgain} testId="run-state-out-of-date" />
+      )}
       <div
         style={{
           fontSize: "var(--pnv-fs-12)",
