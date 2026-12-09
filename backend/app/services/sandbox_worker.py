@@ -1015,9 +1015,21 @@ def _compute_diagnostics(module, compositions, line_map, pnl):
             all_comp_nodes.add(name)
             all_comp_nodes.add(re.sub(r'-\d+$', '', name))
 
+    # A composition's controller (and its objective mechanism) belongs to the
+    # composition without being one of its nodes: add_controller puts it in
+    # comp.controller, not comp.nodes. It is not an orphan (#658).
+    controller_ids = set()
+    for comp_obj in comp_objs:
+        ctrl = getattr(comp_obj, "controller", None)
+        if ctrl is not None:
+            controller_ids.add(id(ctrl))
+            objective = getattr(ctrl, "objective_mechanism", None)
+            if objective is not None:
+                controller_ids.add(id(objective))
+
     orphan_mechs = []
     for attr_name, attr_obj in vars(module).items():
-        if attr_name.startswith("_"):
+        if attr_name.startswith("_") or id(attr_obj) in controller_ids:
             continue
         if isinstance(attr_obj, pnl.Mechanism) and not isinstance(attr_obj, pnl.CompositionInterfaceMechanism):
             clean = re.sub(r'-\d+$', '', attr_obj.name)
@@ -2029,6 +2041,7 @@ def task_run(params):
         "controlAllocations": control_allocations_result(
             control_signals, control_per_trial, len(trial_results)
         ),
+        "controllerSearch": controller_search(comp),
         "executionTrace": execution_trace,
         "executionTrialBoundaries": execution_trial_boundaries,
         "executionCounts": execution_counts,
@@ -2393,6 +2406,17 @@ def watch_control_allocations(comp, run_kwargs):
 
     run_kwargs["call_after_trial"] = _after
     return signals_out, per_trial
+
+
+def controller_search(comp):
+    """The composition's controller and its search function's name, or None
+    (#658): the run route needs both to recognise PsyNeuLink's known-harmless
+    GridSearch notice for a controller PsyNeuView wrote."""
+    ctrl = getattr(comp, "controller", None)
+    function = getattr(ctrl, "function", None)
+    if ctrl is None or function is None:
+        return None
+    return {"controller": ctrl.name, "function": getattr(function, "name", "")}
 
 
 def control_allocations_result(signals, per_trial, num_trials):
