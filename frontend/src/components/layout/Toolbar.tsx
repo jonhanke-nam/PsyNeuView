@@ -3954,7 +3954,8 @@ function LayoutMenu() {
     { id: "code", label: "Code editor", visible: codeVisible, locked: lastTopLevel && codeVisible, shortcut: keyFor("layout.toggleCode"), onToggle: () => setPanelVisibleOrExplain("code", !codeVisible) },
     { id: "bottom", label: "Inspector / tabs", visible: bottomVisible, locked: lastTopLevel && bottomVisible, shortcut: keyFor("layout.toggleBottom"), onToggle: () => setPanelVisibleOrExplain("bottom", !bottomVisible) },
     // #553: ticked while open; unticking folds it to the icon strip, as its edge tab does.
-    { id: "palette", label: "Components panel", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
+    // #608 decision 14: the tick means open; the strip, its folded state, is always there.
+    { id: "palette", label: "Components panel (open)", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
   ];
 
   return (

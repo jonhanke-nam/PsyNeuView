@@ -149,34 +149,8 @@ export function GraphToolbar() {
         alignItems: "center",
       }}
     >
-      {/* The Components panel's button (#553): does what the panel's edge tab
-          does, opens it or folds it to the icon strip. It never hides it. */}
-      <button
-        onClick={() => usePaletteStore.getState().toggleOpen()}
-        style={{
-          fontSize: "var(--pnv-fs-13)",
-          padding: "3px 8px",
-          ...toggleColours(paletteOpen),
-          borderRadius: 4,
-          // The glyph is a touch quieter than a word while off.
-          ...(paletteOpen ? {} : { color: "var(--pnv-text-secondary)" }),
-          cursor: "pointer",
-          fontWeight: 600,
-          lineHeight: 1,
-        }}
-        title={paletteOpen ? "Fold the Components panel to the icon strip" : "Show the full Components panel"}
-        // #627: a spoken name (the glyph isn't one), and a hit area of at
-        // least 24 px (pnv-hit-24) with the look and size unchanged.
-        aria-label={paletteOpen ? "Fold the Components panel to the icon strip" : "Show the full Components panel"}
-        className="pnv-hit-24"
-        // #418: it opens and folds a panel, so it says whether that panel is open.
-        aria-expanded={paletteOpen}
-        data-testid="palette-toggle"
-      >
-        {paletteOpen ? "◨" : "◧"}
-      </button>
-
-      <span style={{ width: 1, height: 20, background: "var(--pnv-border-light)", margin: "0 4px" }} />
+      {/* #608 decision 2: no Components panel button here. The panel's edge
+          tab, ⌘4 and Layout ▸ Components panel open and fold it. */}
 
       <button
         onClick={() => {
