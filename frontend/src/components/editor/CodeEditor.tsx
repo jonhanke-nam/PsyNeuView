@@ -1086,12 +1086,21 @@ export function CodeEditor() {
               <SidecarPlacementPicker />
             </>
           )}
-          {isSourceView && source !== savedSource && filePath && (
-            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} title="Unsaved changes">*</span>
-          )}
-          {!isSourceView && sidecarContent !== null && sidecarContent !== sidecarSavedContent && (
-            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} title="Unsaved changes">*</span>
-          )}
+          {/* #635: the unsaved mark keeps its place when saved, unseen, so
+              the line and column count beside it doesn't move on each save. */}
+          {filePath && (isSourceView || sidecarContent !== null) && (() => {
+            const unsaved = isSourceView ? source !== savedSource : sidecarContent !== sidecarSavedContent;
+            return (
+              <span
+                data-testid="editor-unsaved-mark"
+                aria-hidden={!unsaved}
+                style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1, visibility: unsaved ? "visible" : "hidden" }}
+                title={unsaved ? "Unsaved changes" : undefined}
+              >
+                *
+              </span>
+            );
+          })()}
           {filePath && isSourceView && (
             <span style={{ color: "var(--pnv-text-faint)", fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}>
               {headerCompact
