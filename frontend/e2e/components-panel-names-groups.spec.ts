@@ -100,15 +100,18 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
       },
     });
     const group = (name: RegExp) => sidebar(page).getByRole("button", { name });
+    // #695: small groups are headed sections in place; large ones fold.
+    const heading = (name: string) => sidebar(page).getByTestId("palette-section-heading").getByText(name, { exact: true });
     await expect(group(/^Processing \(\d+\)$/)).toBeVisible();
-    await expect(group(/^Objective \(3\)$/)).toBeVisible();
-    await expect(group(/^Modulatory \(4\)$/)).toBeVisible();
-    await expect(group(/^Control \(4\)$/)).toBeVisible();
+    // (Functions has an Objective group of its own, further down.)
+    await expect(heading("Objective").first()).toBeVisible();
+    await expect(heading("Modulatory › Control")).toBeVisible();
     await expect(row(page, "GatingMechanism")).toBeVisible();
+    await expect(sidebar(page).getByTestId("palette-section-heading").getByText(/^(Evaluation|Gating)$/)).toHaveCount(0);
     await expect(group(/^Evaluation \(/)).toHaveCount(0);
     await expect(group(/^Gating \(/)).toHaveCount(0);
-    // Selection is a group, with OneHot inside.
-    await expect(group(/^Selection \(1\)$/)).toBeVisible();
+    // Selection is a group, with OneHot inside, under its own heading.
+    await expect(heading("Selection")).toBeVisible();
     await expect(row(page, "OneHot")).toBeVisible();
   });
 
