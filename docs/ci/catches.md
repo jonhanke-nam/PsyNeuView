@@ -21,6 +21,24 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## Reduce Motion reached the halo test a moment late (2026-12-09)
+
+**Caught by:** the 0.6.19-rc2 batch's local `@ci` e2e (#655) →
+`drag-to-connect-stage3.spec.ts`, "valid targets pulse; the one under the
+pointer holds steady; Reduce Motion stops the pulse": the halo still read
+`pnv-connect-pulse` right after the page was told the system wants reduced
+motion. It passed 3 of 3 on its own and on #646's CI, so it is a timing
+race, seen under the load of the full run.
+
+The cause is #646 (#637) meeting #253's test. The pulse used to stop through
+a `prefers-reduced-motion` media query in CSS, which takes effect at once.
+Now the Reduce motion setting decides, and the system's request reaches the
+page through a listener that puts a class on `<html>` a moment after the
+media change. The test read the animation once, straight after
+`emulateMedia`. The product is right (the pulse does stop); the test now
+waits for it with `expect.poll`. A test that changes what the system asks and
+then reads the page should wait for the page to follow.
+
 ## A Mac-made nothing-hidden baseline held CI to the Mac's Like show_graph length (2026-12-08)
 
 **Caught by:** CI's e2e shard 2/3 on the 0.6.19-rc1 batch (#614) →

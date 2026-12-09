@@ -130,7 +130,10 @@ test.describe("drag to connect, third part: the type follows the sender (#253)",
     expect(await haloAnimation(page, "a")).toBe("pnv-connect-pulse");
     expect(await haloAnimation(page, "b")).toBe("none");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await haloAnimation(page, "a")).toBe("none");
+    // Since #637 the system's request reaches the page through a listener
+    // that puts a class on <html>, a moment after the media change, so wait
+    // for it rather than read once.
+    await expect.poll(() => haloAnimation(page, "a")).toBe("none");
     await page.mouse.up();
     await page.keyboard.press("Escape");
   });
