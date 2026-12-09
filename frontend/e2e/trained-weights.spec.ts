@@ -55,6 +55,13 @@ test("Learn, Run, save the weights, reopen and use them", { tag: "@ci" }, async 
   await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId("learn-weights-status")).toHaveText("Weights: learned (60 epochs)");
   await shot(page, "1-learn-tab-weights-learned");
+  // What the weights were computed from (#674): changing the learning settings
+  // afterwards is said, and changing them back makes it current again.
+  await expect(page.getByTestId("learn-weights-since")).toHaveCount(0);
+  await page.getByTestId("learn-epochs").fill("61");
+  await expect(page.getByTestId("learn-weights-since")).toHaveText("· since this training, the learning settings changed");
+  await page.getByTestId("learn-epochs").fill("60");
+  await expect(page.getByTestId("learn-weights-since")).toHaveCount(0);
 
   // A Run after the Learn uses the learned weights.
   const trained = await runOutputs(page);

@@ -8,6 +8,7 @@
  * GET /api/model/weights, and with every Learn and Run reply.
  */
 import { create } from "zustand";
+import { versionOf, type ComputedFrom } from "./computedFrom";
 
 export interface SavedWeightsInfo {
   savedAt?: string;
@@ -37,9 +38,26 @@ export interface WeightsStatus {
   notKept?: string;
 }
 
+/**
+ * The learning settings' version (#674): what a training was run with, and
+ * what the Learn tab has now. Epochs and the learning rate (null: the model's
+ * own); the execution mode is left out, since the one asked for and the one
+ * that trained may differ.
+ */
+export function learnSettingsVersion(epochs: number, learningRate: number | null): string {
+  return versionOf({ epochs, learningRate });
+}
+
 interface TrainedWeightsState {
   path: string | null;
   status: WeightsStatus | null;
+  /**
+   * What the learned weights in use were computed from (#674): the code, the
+   * composition and the learning settings of the last Learn, recorded by the
+   * Learn tab. Null for saved weights and the code's own.
+   */
+  computedFrom: ComputedFrom | null;
+  setComputedFrom: (path: string, from: ComputedFrom | null) => void;
   set: (path: string, status: WeightsStatus | null | undefined) => void;
   /** `execPath`: the file the next Run executes (the preview of unsaved edits, or the model). */
   refresh: (path: string | null, execPath?: string | null) => Promise<void>;
@@ -48,6 +66,8 @@ interface TrainedWeightsState {
 export const useTrainedWeights = create<TrainedWeightsState>((set, get) => ({
   path: null,
   status: null,
+  computedFrom: null,
+  setComputedFrom: (path, from) => set({ path, computedFrom: from }),
   set: (path, status) => {
     if (status) set({ path, status });
   },
@@ -56,7 +76,7 @@ export const useTrainedWeights = create<TrainedWeightsState>((set, get) => ({
       set({ path: null, status: null });
       return;
     }
-    if (get().path !== path) set({ path, status: null });
+    if (get().path !== path) set({ path, status: null, computedFrom: null });
     try {
       const resp = await fetch(`/api/model/weights?file_path=${encodeURIComponent(execPath || path)}`);
       if (!resp.ok) return;

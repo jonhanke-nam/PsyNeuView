@@ -29,7 +29,9 @@ import { checkLabel, nodePortLabels, portLabels, type PortLabel } from "@/utils/
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnMode } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
 import { TrainedWeightsLine } from "./TrainedWeightsLine";
-import { useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
+import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
+import { useInputVersions, type ComputedFrom } from "@/stores/computedFrom";
+import { cachedSourceHash } from "@/utils/sourceHash";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
 
@@ -159,6 +161,8 @@ export function LearnPanel() {
   const [numTrials, setNumTrials] = useState(3);
   // What the current training was submitted with; published on completion.
   const submittedTargetsRef = useRef<Record<string, number[][]>>({});
+  // #674: what the submitted Learn was computed from.
+  const submittedFromRef = useRef<ComputedFrom | null>(null);
   const submittedInputsRef = useRef<Record<string, number[][]>>({});
   const recordLearn = useLearnResults((s) => s.record);
   // varName -> trials[] -> elements[] of raw strings (invalid edits survive
@@ -210,8 +214,12 @@ export function LearnPanel() {
   // (the event stream and its polling fallback) meet.
   useEffect(() => {
     if (phase !== "done" || !result) return;
-    // #672: the model now uses the weights this Learn ended with.
-    if (filePath) useTrainedWeights.getState().set(filePath, result.weights);
+    // #672: the model now uses the weights this Learn ended with, computed
+    // from the code, composition and settings it was submitted with (#674).
+    if (filePath) {
+      useTrainedWeights.getState().set(filePath, result.weights);
+      if (result.weights?.inUse === "learned") useTrainedWeights.getState().setComputedFrom(filePath, submittedFromRef.current);
+    }
     recordLearn({
       epochs: result.epochs,
       finalLoss: result.finalLoss,
@@ -407,6 +415,14 @@ export function LearnPanel() {
   }, [inputCells, targetCells, inputNodes, targetNodes]);
 
   const lrValid = learningRate.trim() === "" || Number.isFinite(Number(learningRate.trim()));
+  // #674: publish the learning settings' version, for what was trained with them.
+  useEffect(() => {
+    if (!lrValid) return;
+    useInputVersions.getState().setVersion(
+      "learnSettings",
+      learnSettingsVersion(epochs, learningRate.trim() === "" ? null : Number(learningRate.trim())),
+    );
+  }, [epochs, learningRate, lrValid]);
 
   const subscribe = useCallback(
     (id: string) => {
@@ -531,6 +547,11 @@ export function LearnPanel() {
         execution_mode: executionMode,
       };
       // Frozen at submit time for learnResultsStore, keyed by node name.
+      submittedFromRef.current = {
+        code: cachedSourceHash(useModelStore.getState().source),
+        composition: compositionName,
+        learnSettings: learnSettingsVersion(epochs, learningRate.trim() === "" ? null : Number(learningRate.trim())),
+      };
       submittedTargetsRef.current = Object.fromEntries(
         targetNodes.map((n) => [n.name, body.targets[n.varName] as number[][]]),
       );

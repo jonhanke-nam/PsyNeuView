@@ -18,6 +18,8 @@ import { selectExecPath, useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useTrainedWeights, weightsLabel, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { isLearnable } from "@/utils/learnPlan";
+import { changedInputs, INPUT_WORDS, useInputVersions } from "@/stores/computedFrom";
+import { cachedSourceHash } from "@/utils/sourceHash";
 
 async function post(url: string, filePath: string): Promise<WeightsStatus & Record<string, unknown>> {
   const resp = await fetch(url, {
@@ -52,6 +54,16 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
   }, [filePath, execPath, source, refresh]);
 
   const learned = !!status && status.inUse !== "code";
+  // #674: what has changed since the training these weights came from. The
+  // weights stay in use (a code change sets them aside on the server); this
+  // says so rather than leave it to be guessed.
+  const from = useTrainedWeights((s) => (s.path === filePath ? s.computedFrom : null));
+  const activeComposition = useModelStore((s) => s.activeComposition);
+  const learnVersion = useInputVersions((s) => s.versions.learnSettings ?? null);
+  const since = learned && from
+    ? changedInputs(from, { code: cachedSourceHash(source), composition: activeComposition, learnSettings: learnVersion })
+        .filter((k) => k !== "code" || !status?.codeChanged)
+    : [];
   if (!filePath || (tab === "run" && !canLearn && !learned)) return null;
 
   const act = async (what: "reset" | "save" | "keep") => {
@@ -119,6 +131,11 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
           </span>
         )}
       </span>
+      {since.length > 0 && (
+        <span data-testid={`${tab}-weights-since`} data-because={since.join(" ")} style={{ color: "var(--pnv-text-hint)" }}>
+          · since this training, {INPUT_WORDS[since[0]]}
+        </span>
+      )}
       {!learned && status?.setAside && (
         <>
           <span data-testid={`${tab}-weights-set-aside`} style={{ color: "var(--pnv-warning)" }}>
