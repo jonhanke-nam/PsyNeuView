@@ -21,6 +21,8 @@ import Plot from "react-plotly.js";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
 import { useLearnResults } from "@/stores/learnResultsStore";
 import { cellsFromSet, preloadable, setsFor } from "@/utils/inputSets";
+import { useTrialSetRequest, type ParsedTrials, type TrialSetNode, type TrialsPayload } from "@/utils/trialSets";
+import { TrialSetBar, TrialSetHint, TYPED } from "./TrialSetBar";
 import { portElementLabels, resolveInputLabels, resolveOutputLabels } from "@/utils/labels";
 import { flatTrial, gridPortSizes, trialForPorts } from "@/utils/learnPorts";
 import { record as recordActivity } from "@/utils/activityLog";
@@ -137,6 +139,12 @@ export function LearnPanel() {
   // Training sets the model declares itself (#1216); "" = the placeholder grids.
   const inputSets = useModelStore((s) => s.inputSets);
   const [trainingSetName, setTrainingSetName] = useState("");
+  // #673: as in the Run tab, a same-file reload keeps the set chosen, or the
+  // typed trials; a set just written is shown once the code is re-read.
+  const trainingSetNameRef = useRef("");
+  trainingSetNameRef.current = trainingSetName;
+  const pendingSetRef = useRef<string | null>(null);
+  const gridFileRef = useRef<string | null>(null);
   const compositionMeta = useModelStore((s) => s.compositionMeta);
   const activeComposition = useModelStore((s) => s.activeComposition);
   const storeNodes = useModelStore((s) => s.nodes);
@@ -161,6 +169,8 @@ export function LearnPanel() {
   // and get flagged per-cell, mirroring the Run panel's approach, #461).
   const [inputCells, setInputCells] = useState<Record<string, string[][]>>({});
   const [targetCells, setTargetCells] = useState<Record<string, string[][]>>({});
+  const cellsRef = useRef({ inputs: inputCells, targets: targetCells });
+  cellsRef.current = { inputs: inputCells, targets: targetCells };
   // PsyNeuLink labels chosen for a port of a trial (#459), keyed by
   // choiceKey. The label also fills the port's boxes with its numbers, which
   // stay read-only while it is chosen.
@@ -306,6 +316,26 @@ export function LearnPanel() {
     const targets = pick(grid.targets, "output");
     setInputNodes(inputs);
     setTargetNodes(targets);
+
+    const sameFile = gridFileRef.current === filePath;
+    gridFileRef.current = filePath;
+    const want = pendingSetRef.current ?? trainingSetNameRef.current;
+    const sets = setsFor(inputSets, "learn", compositionName, compositionNames.length);
+    const kept = sameFile && want ? sets.find((s) => s.name === want) : undefined;
+    const prev = cellsRef.current;
+    if (!kept && sameFile && want === TYPED && [...inputs, ...targets].some((n) => prev.inputs[n.varName] || prev.targets[n.varName])) {
+      // #673: keep the typed trials, node by node; a new node gets defaults.
+      const keep = (cells: Record<string, string[][]>, nodes: LearnNodeInfo[]) =>
+        Object.fromEntries(nodes.map((n) => [
+          n.varName,
+          cells[n.varName]?.length === numTrials && cells[n.varName].every((t) => t.length === gridWidth(n))
+            ? cells[n.varName]
+            : defaultCells(gridWidth(n), numTrials),
+        ]));
+      setInputCells(keep(prev.inputs, inputs));
+      setTargetCells(keep(prev.targets, targets));
+      return;
+    }
     setInputChoices({});
     setTargetChoices({});
 
@@ -315,7 +345,7 @@ export function LearnPanel() {
     for (const node of targets) tgtDefaults[node.varName] = defaultCells(gridWidth(node), numTrials);
     // #1216: a model that declares its own training sets opens with the first
     // small enough to preload.
-    const declared = preloadable(setsFor(inputSets, "learn", compositionName, compositionNames.length));
+    const declared = kept ?? preloadable(sets);
     const ins = declared ? cellsFromSet(flatSet(declared.inputs), inputs) : null;
     const tgts = targetCellsFromSet(declared, targets, ins?.trials);
     if (declared && ins && tgts && ins.trials === tgts.trials) {
@@ -339,7 +369,8 @@ export function LearnPanel() {
     [inputSets, compositionName, compositionNames.length],
   );
 
-  // Switch the grids to a declared training set, or back to the placeholders.
+  // Switch the grids to a declared training set. "Typed trials (not saved)"
+  // keeps the trials shown, to change without changing the code (#673).
   const applyTrainingSet = useCallback(
     (name: string) => {
       const chosen = trainingSets.find((s) => s.name === name);
@@ -354,19 +385,21 @@ export function LearnPanel() {
         if (chosen.epochs) setEpochs(chosen.epochs);
         setTrainingSetName(name);
       } else {
-        const inD: Record<string, string[][]> = {};
-        for (const node of inputNodes) inD[node.varName] = defaultCells(gridWidth(node), numTrials);
-        const tgD: Record<string, string[][]> = {};
-        for (const node of targetNodes) tgD[node.varName] = defaultCells(gridWidth(node), numTrials);
-        setInputCells(inD);
-        setTargetCells(tgD);
-        setInputChoices({});
-        setTargetChoices({});
-        setTrainingSetName("");
+        setTrainingSetName(TYPED);
       }
     },
-    [trainingSets, inputNodes, targetNodes, numTrials],
+    [trainingSets, inputNodes, targetNodes],
   );
+
+  // #673: a changed cell or trial count means the trials are no longer the set's.
+  const editInputCells = useCallback((next: React.SetStateAction<Record<string, string[][]>>) => {
+    setInputCells(next);
+    setTrainingSetName(TYPED);
+  }, []);
+  const editTargetCells = useCallback((next: React.SetStateAction<Record<string, string[][]>>) => {
+    setTargetCells(next);
+    setTrainingSetName(TYPED);
+  }, []);
 
   const resizeTrials = useCallback(
     (next: number) => {
@@ -390,6 +423,7 @@ export function LearnPanel() {
         Object.fromEntries(Object.entries(c).filter(([k]) => Number(k.split("|")[1]) < clamped));
       setInputChoices(keep);
       setTargetChoices(keep);
+      setTrainingSetName(TYPED);
     },
     [inputNodes, targetNodes],
   );
@@ -401,6 +435,70 @@ export function LearnPanel() {
   }, [inputCells, targetCells, inputNodes, targetNodes]);
 
   const lrValid = learningRate.trim() === "" || Number.isFinite(Number(learningRate.trim()));
+
+  // #673: what the trial-set menu needs from this tab. A Learn node is one
+  // row of boxes; several ports are written as one list per port.
+  const trialSetNodes = useMemo<TrialSetNode[]>(() => {
+    const describe = (n: LearnNodeInfo, role: "input" | "target"): TrialSetNode => ({
+      varName: n.varName,
+      name: n.name,
+      role,
+      ports: n.sizes.map((size, p) => ({
+        name: n.ports[p]?.name,
+        size,
+        labels: role === "input"
+          ? Object.fromEntries(
+              nodePortLabels(n.labelsDicts, "input", n.sizes.length)[p]
+                ?.filter((l) => l.value !== null)
+                .map((l) => [l.label, (l.value as number[]).flat(Infinity) as number[]]) ?? [],
+            )
+          : {},
+      })),
+    });
+    return [...inputNodes.map((n) => describe(n, "input")), ...targetNodes.map((n) => describe(n, "target"))];
+  }, [inputNodes, targetNodes]);
+  const numbersOf = useCallback((cells: Record<string, string[][]>, nodes: LearnNodeInfo[]) => {
+    const out: Record<string, number[][]> = {};
+    for (const n of nodes) {
+      out[n.varName] = (cells[n.varName] || []).map(
+        (trial) => trialForPorts(trial.map((c) => Number(c.trim())), n.sizes) as number[],
+      );
+    }
+    return out;
+  }, []);
+  const typedTrials = useCallback(
+    (): TrialsPayload | string =>
+      allCellsValid
+        ? { inputs: numbersOf(inputCells, inputNodes), targets: numbersOf(targetCells, targetNodes), epochs }
+        : "Some boxes aren't numbers yet: fix the ones marked in red first.",
+    [allCellsValid, numbersOf, inputCells, inputNodes, targetCells, targetNodes, epochs],
+  );
+  const blankTrials = useCallback((): TrialsPayload => {
+    const zero = (nodes: LearnNodeInfo[]) =>
+      Object.fromEntries(nodes.map((n) => [n.varName, [trialForPorts(Array(gridWidth(n)).fill(0), n.sizes) as number[]]]));
+    return { inputs: zero(inputNodes), targets: zero(targetNodes), epochs };
+  }, [inputNodes, targetNodes, epochs]);
+  const loadParsed = useCallback(
+    (parsed: ParsedTrials) => {
+      const cells = (values: Record<string, unknown[]>, nodes: LearnNodeInfo[]) =>
+        Object.fromEntries(nodes.map((n) => [n.varName, (values[n.varName] ?? []).map((t) => (flatTrial(t) as number[]).map(String))]));
+      setInputCells(cells(parsed.inputs, inputNodes));
+      setTargetCells(cells(parsed.targets, targetNodes));
+      setInputChoices({});
+      setTargetChoices({});
+      setNumTrials(parsed.trials);
+      if (parsed.epochs) setEpochs(parsed.epochs);
+      setTrainingSetName(TYPED);
+    },
+    [inputNodes, targetNodes],
+  );
+  // The Inspector's "Open in the Learn tab" (#673).
+  const setRequest = useTrialSetRequest((s) => s.request);
+  useEffect(() => {
+    if (setRequest?.kind !== "learn" || !trainingSets.some((s) => s.name === setRequest.name)) return;
+    applyTrainingSet(setRequest.name);
+    useTrialSetRequest.getState().done();
+  }, [setRequest, trainingSets, applyTrainingSet]);
 
   const subscribe = useCallback(
     (id: string) => {
@@ -621,24 +719,24 @@ export function LearnPanel() {
             </select>
           </label>
         )}
-        {trainingSets.length > 0 && (
-          <label title="Training sets this model declares itself, in the shape Composition.learn takes (#1216)">
-            From{" "}
-            <select
-              data-testid="learn-training-set"
-              value={trainingSetName}
-              onChange={(e) => applyTrainingSet(e.target.value)}
-              disabled={busy}
-            >
-              {trainingSets.map((set) => (
-                <option key={set.name} value={set.name}>
-                  {set.name}
-                </option>
-              ))}
-              <option value="">placeholders</option>
-            </select>
-          </label>
-        )}
+        {/* #673: always shown, with the sets in the code and the typed trials. */}
+        <TrialSetBar
+          kind="learn"
+          testId="learn-training-set"
+          sets={trainingSets}
+          value={trainingSetName}
+          onChoose={applyTrainingSet}
+          onExpect={(name) => {
+            pendingSetRef.current = name;
+          }}
+          composition={compositionName}
+          nodes={trialSetNodes}
+          typed={typedTrials}
+          blank={blankTrials}
+          onLoad={loadParsed}
+          disabled={busy}
+          labelStyle={{ display: "flex", alignItems: "center", gap: 4 }}
+        />
         <label>
           Trials{" "}
           <input
@@ -729,6 +827,9 @@ export function LearnPanel() {
             Cancel
           </Button>
         )}
+      </div>
+      <div style={{ marginTop: -6, marginBottom: 8 }}>
+        <TrialSetHint kind="learn" />
       </div>
 
       {/* Status line */}
@@ -829,7 +930,7 @@ export function LearnPanel() {
           title="Training inputs"
           nodes={inputNodes}
           cells={inputCells}
-          setCells={setInputCells}
+          setCells={editInputCells}
           choices={inputChoices}
           setChoices={setInputChoices}
           kind="input"
@@ -851,7 +952,7 @@ export function LearnPanel() {
             title="Targets (desired outputs)"
             nodes={targetNodes}
             cells={targetCells}
-            setCells={setTargetCells}
+            setCells={editTargetCells}
             choices={targetChoices}
             setChoices={setTargetChoices}
             kind="output"

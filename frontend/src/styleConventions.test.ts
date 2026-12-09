@@ -64,6 +64,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   },
   "components/layout/ModelTitle.tsx": { count: 1, what: "the model title, which opens the model card (#422)" },
   "components/layout/HelpMenu.tsx": { count: 2, what: "Help ▾, a toolbar menu trigger, and the Help menu's rows (#292)" },
+  "components/inspector/TrialSetBar.tsx": { count: 2, what: "Set ▾, the trial-set menu's trigger, and that menu's rows (#673)" },
   "components/layout/DeveloperModeIndicator.tsx": { count: 3, what: "the Developer badge that opens its menu, and that menu's two rows" },
   "components/graph/GraphToolbar.tsx": {
     count: 3,
