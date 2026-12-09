@@ -20,6 +20,22 @@ import {
 import { StateField, StateEffect } from "@codemirror/state";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { linter, type Diagnostic } from "@codemirror/lint";
+import { foldGutter } from "@codemirror/language";
+
+/**
+ * #662: the fold gutter's markers with the app's own tooltip (data-tip),
+ * not the browser's (CodeMirror's default sets title). It replaces the basic
+ * setup's fold gutter.
+ */
+const BASIC_SETUP = { foldGutter: false } as const;
+const foldGutterWithTips = foldGutter({
+  markerDOM: (open) => {
+    const marker = document.createElement("span");
+    marker.textContent = open ? "⌄" : "›";
+    marker.setAttribute("data-tip", open ? "Fold line" : "Unfold line");
+    return marker;
+  },
+});
 import { registerCommand } from "@/shortcuts/commands";
 import { useModelStore } from "@/stores/modelStore";
 import { useExternalChangeStore } from "@/stores/externalChangeStore";
@@ -834,7 +850,7 @@ export function CodeEditor() {
   };
 
   const extensions = useMemo(
-    () => [python(), EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
+    () => [python(), foldGutterWithTips, EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
     [cursorNodeHighlight, cursorTracker, pnlCompletion, pnlLinter, blockFileDrop, fontThemeExt]
   );
 
@@ -1185,6 +1201,7 @@ export function CodeEditor() {
             ref={editorRef}
             value={source}
             height="100%"
+            basicSetup={BASIC_SETUP}
             extensions={extensions}
             readOnly={pnlProtected || viewOnly}
             onChange={(value, viewUpdate) => {
@@ -1402,7 +1419,7 @@ function SidecarEditor({
     [fontPx],
   );
   const extensions = useMemo(
-    () => (kind === "labels" ? [flashLineField, ...cursorListenerExt, fontThemeExt] : [fontThemeExt]),
+    () => (kind === "labels" ? [foldGutterWithTips, flashLineField, ...cursorListenerExt, fontThemeExt] : [foldGutterWithTips, fontThemeExt]),
     [kind, cursorListenerExt, fontThemeExt],
   );
 
@@ -1411,6 +1428,7 @@ function SidecarEditor({
       ref={sidecarEditorRef}
       value={content}
       height="100%"
+      basicSetup={BASIC_SETUP}
       extensions={extensions}
       onChange={(v) => {
         onContentChange(v);

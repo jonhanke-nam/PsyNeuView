@@ -70,7 +70,7 @@ export function chip(
   short: string | undefined,
   style: CSSProperties,
   title?: string,
-): { children: ReactNode; style: CSSProperties; title?: string; "aria-label": string; "data-compact"?: "true" } {
+): { children: ReactNode; style: CSSProperties; "data-tip"?: string; "aria-label": string; "data-compact"?: "true" } {
   const edge = String(style.border ?? "").replace(/^1px solid\s+/, "");
   const shortened = compact && !!short && short !== text;
   return {
@@ -93,7 +93,8 @@ export function chip(
       whiteSpace: "nowrap",
       flexShrink: 0,
     },
-    title: shortened && title ? `${text}: ${title}` : title,
+    // #662: the app's own tooltip, not the browser's.
+    "data-tip": shortened && title ? `${text}: ${title}` : title,
     "aria-label": text,
     ...(shortened ? { "data-compact": "true" as const } : {}),
   };
