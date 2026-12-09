@@ -19,12 +19,28 @@ interface Props {
   message: string;
   defaultValue?: string;
   placeholder?: string;
-  onSubmit: (value: string) => void;
+  /** Why the value can't be used, checked as you type (#704); OK waits until it can. */
+  validate?: (value: string) => string | null;
+  /** A choice under the value, as radio buttons (#704: what a new model starts from). */
+  choice?: PromptChoice;
+  onSubmit: (value: string, choice?: string) => void;
   onCancel: () => void;
 }
 
-export function PromptModal({ title, message, defaultValue = "", placeholder, onSubmit, onCancel }: Props) {
+export interface PromptChoice {
+  legend: string;
+  options: { value: string; label: string }[];
+  initial: string;
+}
+
+export function PromptModal({ title, message, defaultValue = "", placeholder, validate, choice, onSubmit, onCancel }: Props) {
   const [value, setValue] = useState(defaultValue);
+  const [picked, setPicked] = useState(choice?.initial);
+  const problem = validate ? validate(value.trim()) : null;
+  const canSubmit = !!value.trim() && !problem;
+  const submit = () => {
+    if (canSubmit) onSubmit(value.trim(), picked);
+  };
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -74,20 +90,53 @@ export function PromptModal({ title, message, defaultValue = "", placeholder, on
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && value.trim()) onSubmit(value.trim());
+              if (e.key === "Enter") submit();
             }}
             placeholder={placeholder}
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={problem ? "prompt-modal-problem" : undefined}
+            data-testid="prompt-modal-input"
             style={{
               width: "100%",
               padding: "8px 12px",
               fontSize: "var(--pnv-fs-14)",
               border: "1px solid var(--pnv-border)",
               borderRadius: 6,
-              marginBottom: 16,
+              marginBottom: problem ? 6 : 16,
               boxSizing: "border-box",
               fontFamily: "var(--pnv-font-mono)",
             }}
           />
+          {problem && (
+            <div
+              id="prompt-modal-problem"
+              data-testid="prompt-modal-problem"
+              role="alert"
+              style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-danger)", marginBottom: 12 }}
+            >
+              {problem}
+            </div>
+          )}
+          {choice && (
+            <fieldset
+              data-testid="prompt-modal-choice"
+              style={{ border: "none", padding: 0, margin: "0 0 16px", fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-body)" }}
+            >
+              <legend style={{ padding: 0, marginBottom: 6 }}>{choice.legend}</legend>
+              {choice.options.map((o) => (
+                <label key={o.value} style={{ display: "flex", alignItems: "center", gap: 6, padding: "2px 0", cursor: "pointer" }}>
+                  <input
+                    type="radio"
+                    name="prompt-modal-choice"
+                    value={o.value}
+                    checked={picked === o.value}
+                    onChange={() => setPicked(o.value)}
+                  />
+                  {o.label}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Button
               onClick={onCancel}
@@ -96,8 +145,8 @@ export function PromptModal({ title, message, defaultValue = "", placeholder, on
               Cancel
             </Button>
             <Button
-              onClick={() => value.trim() && onSubmit(value.trim())}
-              disabled={!value.trim()}
+              onClick={submit}
+              disabled={!canSubmit}
               kind="primary"
             >
               OK
