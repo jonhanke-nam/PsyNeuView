@@ -110,8 +110,8 @@ export const useCompositionButtonSizeStore = create<CompositionButtonSizeState>(
  * tells when fitted. Below it they are drawn larger than the zoom would make
  * them, as an overlay at the header's right end, so they never push the
  * layout. Zoomed in, they scale as everything else does. Expand on a
- * collapsed composition has no floor (MechanismNode's ExpandButton): larger
- * than the zoom makes it, it would cover the name or line ends.
+ * collapsed composition reaches the same floor, but inside its node
+ * (expandCounterScale, below).
  *
  * This is how much larger than the zoom makes it to draw a button `height` px
  * tall at 100%, so it is at least `minScreen` px on screen: 1 when the zoom
@@ -122,6 +122,32 @@ export function compositionButtonCounterScale(height: number, zoom: number, minS
   if (!(zoom > 0) || !(height > 0) || !(minScreen > 0)) return 1;
   const k = minScreen / (height * zoom);
   return k <= 1 ? 1 : Math.ceil(k * 100) / 100;
+}
+
+/** How far Expand keeps from a collapsed composition's edges, in px at 100%. */
+export const EXPAND_INSET = 6;
+
+/**
+ * How much larger than the zoom makes it to draw Expand on a collapsed
+ * composition (#594). Zoomed out it reaches the same on-screen floor as the
+ * frame's buttons, but it grows into the node from its right edge, so it never
+ * reaches past the node's edges, where lines end: no larger than the node
+ * (less EXPAND_INSET all round) allows. On a node too small for the floor at
+ * that zoom, it fills the node's height instead. 1 at 100% and zoomed in.
+ */
+export function expandCounterScale(
+  dims: CompositionButtonDims,
+  zoom: number,
+  node: { width?: number; height?: number },
+): number {
+  const k = compositionButtonCounterScale(dims.height, zoom, dims.minScreen);
+  if (k <= 1) return 1;
+  const caps = [
+    node.height ? (node.height - 2 * EXPAND_INSET) / dims.height : Infinity,
+    node.width ? (node.width - 2 * EXPAND_INSET) / dims.width : Infinity,
+  ];
+  const cap = Math.floor(Math.min(...caps) * 100) / 100;
+  return Math.max(1, Math.min(k, cap));
 }
 
 /** The buttons' box and symbol size in force, for a component. */

@@ -675,8 +675,12 @@ settings:
       20 px (Medium) or 24 px (Large): they are drawn larger than the zoom
       makes them, as an overlay from the header's right end that can reach
       just above the frame's top edge, so they still push nothing; zoomed in,
-      they scale as usual. Expand has no floor: larger, it would cover the
-      collapsed composition's name or the ends of its lines.
+      they scale as usual. Expand on a collapsed composition reaches the same
+      floor, growing into the node from its right edge, no further than the
+      node allows and never past its edges, where lines end; the name then
+      shortens with an ellipsis, and the node's tooltip has it in full.
+      Double-click a collapsed composition, or press Enter with it focused,
+      to expand it too.
 
   - id: graph-layout-default
     label: Appearance ▸ Automatic layout ▸ How models are arranged
