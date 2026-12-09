@@ -28,6 +28,8 @@ async function seed(
       localStorage.setItem("psyneuview_palette_favorites", JSON.stringify(favs));
       localStorage.setItem("psyneuview_palette_recents", JSON.stringify(recents));
       localStorage.setItem("psyneuview.components.start", start);
+      // #706: Recent is a setting, off by default; these specs use it.
+      localStorage.setItem("psyneuview.components.showRecent", "true");
       for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, v);
     },
     { favs: FAVOURITES, recents: RECENTS, start, extra },
