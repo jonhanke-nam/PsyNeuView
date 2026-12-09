@@ -31,6 +31,7 @@ import { LEARNED_PROJECTION_NODE } from "@/utils/learnedProjections";
 import { boundaryDir, nodeShapeFor, onShapeBoundary, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
 import { separateCourses, type SolidBox } from "@/utils/separateCourses";
 import { clearCourses } from "@/utils/clearCourses";
+import { straightenCourses } from "@/utils/straightenCourses";
 import { currentLineNodeGap } from "@/stores/lineNodeGapStore";
 import { selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
 import { samplePath } from "@/utils/curveSmoothness";
@@ -821,6 +822,29 @@ function edgeCurves(edges: Edge[], placement: ShowGraphPlacement, placed: Placed
   for (const [id, b] of placed.boxes) {
     const n = byId.get(id);
     if (n && n.type !== "compositionNode") solid.push({ id, ...b, shape: nodeShapeFor(n.data as ShapedNodeData | undefined) });
+  }
+  // #694: a nearly straight course between two nodes it points straight at
+  // is drawn as the straight line through their centres, when that hides
+  // nothing more and runs on no more of the other lines (the same course,
+  // fewer control points: #597's goals 2 and 3).
+  const centreOf = (id: string): Point | null => {
+    const b = placed.boxes.get(id);
+    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+  };
+  const straightened = straightenCourses(
+    Object.entries(curves).map(([id, c]) => ({ id, pieces: c.pieces, s: c.ends![0], t: c.ends![1] })),
+    solid,
+    currentLineNodeGap(),
+    (s, t) => {
+      const [a, b] = [centreOf(s), centreOf(t)];
+      const [sb, tb] = [placed.boxes.get(s), placed.boxes.get(t)];
+      if (!a || !b || !sb || !tb) return null;
+      const shapeOf = (id: string) => nodeShapeFor(byId.get(id)?.data as ShapedNodeData | undefined);
+      return cutToOutlines([linePiece(a, b)], sb, tb, shapeOf(s), shapeOf(t));
+    },
+  );
+  for (const [id, pieces] of straightened) {
+    curves[id] = { ...curves[id], pieces, points: samplePieces(pieces), straightened: true };
   }
   const loops = selfLoopLines(edges, placed);
   const original = Object.fromEntries(Object.entries(curves).map(([id, c]) => [id, c.pieces]));

@@ -39,6 +39,12 @@ export interface ShowGraphCurve {
    */
   separated?: boolean;
   /**
+   * Drawn as the straight line through its two nodes' centres: show_graph's
+   * course was nearly straight, a little to one side (#694;
+   * utils/straightenCourses.ts).
+   */
+  straightened?: boolean;
+  /**
    * Moved off a node it came within the gap of (#525; utils/clearCourses.ts):
    * bowed away in one smooth bend, or rerouted around it.
    */
