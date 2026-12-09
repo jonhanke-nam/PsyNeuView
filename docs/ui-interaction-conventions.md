@@ -268,7 +268,10 @@ the same words are its `aria-label` too.
   outside the page, where the app's tooltip can't go.
 - React Flow's zoom and lock buttons set their own `title`; the tooltip moves
   it to `data-tip` (`ADOPTED_TITLES`).
-- An SVG `<title>` element is not an attribute, and is not checked.
+- The SVG `<title>`s in PsyNeuLink's own show_graph pictures (the Show
+  Graph panel) are its drawing, not the app's code. An SVG `<title>` written
+  in the app's code is flagged: put a `data-tip` on the shape instead (on a
+  line, the tooltip goes by the pointer).
 
 `e2e/tooltips-everywhere.spec.ts` checks a page for any `title` left, and a
 sample of controls in each area for the tooltip on keyboard focus and inside

@@ -924,11 +924,11 @@ export function ProjectionEdge({
         data-selected={isSelected ? "true" : undefined}
         data-connect-target={dropStatus ?? undefined}
         style={{ pointerEvents: "stroke" }}
-      >
-        <title>{`${tooltip ? tooltip + "\n" : ""}${autoLayout
+        // #662: the app's tooltip, by the pointer, not the browser's <title>.
+        data-tip={`${tooltip ? tooltip + "\n" : ""}${autoLayout
           ? "drag: bend (the layout becomes Custom) · double-click: reset route"
-          : "drag: bend · double-click: reset route"}`}</title>
-      </path>
+          : "drag: bend · double-click: reset route"}`}
+      />
       {/* Hidden measurement path — same geometry as the visible edge,
           referenced for getPointAtLength to position the chevron. */}
       <path ref={pathRef} data-testid="edge-measure-path" d={edgePath} fill="none" stroke="none" style={{ pointerEvents: "none" }} />

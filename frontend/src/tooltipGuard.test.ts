@@ -10,11 +10,14 @@
  *  - a `title` attribute on an HTML or SVG element in JSX (a lowercase tag);
  *  - a `title` on a component that passes it straight to its element
  *    (FORWARDS_TITLE): `Button`, React Flow's `ControlButton` and `Handle`;
- *  - `setAttribute("title", …)` or `.title = …` on an element in code.
+ *  - `setAttribute("title", …)` or `.title = …` on an element in code;
+ *  - an SVG `<title>` element written in JSX, which the browser shows as a
+ *    tooltip too.
  *
  * A component's own `title` prop that means a heading (DialogHeader, Group,
- * SettingLabel…) is not a tooltip, and is not checked. An SVG `<title>`
- * element is an element, not an attribute, and is not checked either.
+ * SettingLabel…) is not a tooltip, and is not checked. The `<title>`s in
+ * PsyNeuLink's own show_graph pictures are its drawing, not the app's code,
+ * and are not in the source.
  *
  * A source check, not a render, like dialogInventory.test.ts. What a browser
  * shows (no `title` left on the page, the tooltip in the window and on
@@ -62,6 +65,7 @@ function findTitles(rel: string, text: string): Finding[] {
   const visit = (n: ts.Node) => {
     if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
       const tag = n.tagName.getText(sf);
+      if (tag === "title") found.push({ where: at(n), what: `an SVG <title> — use data-tip on the shape` });
       const domLike = /^[a-z]/.test(tag) || FORWARDS_TITLE.has(tag);
       if (domLike && !(tag in TITLE_ALLOWLIST)) {
         for (const a of n.attributes.properties) {
@@ -107,6 +111,7 @@ describe("tooltips are the app's own (#662)", () => {
     expect(probe(`<option title="why">a</option>`)).toBe(0);
     expect(probe(`el.setAttribute("title", "Save");`)).toBe(1);
     expect(probe(`document.title = "PsyNeuView";`)).toBe(0);
+    expect(probe(`<path d="M0 0"><title>An arrow</title></path>`)).toBe(1);
   });
 
   it("every allowlisted exception says why", () => {

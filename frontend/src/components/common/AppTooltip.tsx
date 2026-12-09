@@ -53,7 +53,12 @@ function adoptTitle(el: Element) {
 interface Tip {
   text: string;
   target: HTMLElement;
+  /** Where the pointer rests, for a line (an arrow): its box is no guide. */
+  point?: { x: number; y: number };
 }
+
+/** A line or path: the tooltip goes by the pointer rather than below its box. */
+const byPointer = (el: Element) => el instanceof SVGGeometryElement;
 
 export function AppTooltip() {
   const [tip, setTip] = useState<Tip | null>(null);
@@ -68,6 +73,7 @@ export function AppTooltip() {
       if (adopted) adoptTitle(adopted);
       return el.closest("[data-tip]") as HTMLElement | null;
     };
+    let pointer = { x: 0, y: 0 };
     const show = (target: HTMLElement, now: boolean) => {
       window.clearTimeout(timer);
       const text = target.getAttribute("data-tip");
@@ -75,7 +81,7 @@ export function AppTooltip() {
         setTip(null);
         return;
       }
-      const go = () => setTip({ text, target });
+      const go = () => setTip({ text, target, point: !now && byPointer(target) ? { ...pointer } : undefined });
       if (now) go();
       else timer = window.setTimeout(go, TOOLTIP_DELAY_MS);
     };
@@ -83,7 +89,11 @@ export function AppTooltip() {
       window.clearTimeout(timer);
       setTip(null);
     };
+    const move = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+    };
     const over = (e: PointerEvent) => {
+      move(e);
       const t = tipFor(e.target);
       if (t) show(t, false);
       else hide();
@@ -94,11 +104,18 @@ export function AppTooltip() {
       hide();
     };
     const focusIn = (e: FocusEvent) => {
-      const t = tipFor(e.target);
+      // A node or an arrow takes the focus on its React Flow wrapper; its
+      // tooltip is on the shape inside.
+      const inner =
+        e.target instanceof Element && e.target.matches(".react-flow__node, .react-flow__edge")
+          ? (e.target.querySelector("[data-tip]") as HTMLElement | null)
+          : null;
+      const t = tipFor(e.target) ?? inner;
       // Only for focus from the keyboard: a click's focus would show it twice.
       if (t && (e.target as Element).matches(":focus-visible")) show(t, true);
     };
     document.addEventListener("pointerover", over);
+    document.addEventListener("pointermove", move, { passive: true });
     document.addEventListener("pointerout", out);
     document.addEventListener("focusin", focusIn);
     document.addEventListener("focusout", hide);
@@ -109,6 +126,7 @@ export function AppTooltip() {
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("pointerover", over);
+      document.removeEventListener("pointermove", move);
       document.removeEventListener("pointerout", out);
       document.removeEventListener("focusin", focusIn);
       document.removeEventListener("focusout", hide);
@@ -148,7 +166,9 @@ export function AppTooltip() {
       setAt(null);
       return;
     }
-    const r = tip.target.getBoundingClientRect();
+    const r = tip.point
+      ? new DOMRect(tip.point.x, tip.point.y + 12, 0, 0)
+      : tip.target.getBoundingClientRect();
     const b = boxRef.current.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
