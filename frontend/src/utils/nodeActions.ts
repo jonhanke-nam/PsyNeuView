@@ -139,16 +139,36 @@ export async function focusComposition(label: string | null) {
 // backend and apply the result. Shared by the Inspector header (#612) and the
 // graph context menu (#737) so both surfaces use one implementation. Returns
 // null on success, or an error message (e.g. a collision) on failure.
+//
+// #699: a node whose variable and name are the same (one put down from the
+// Components panel) keeps them the same: `renameVariable` renames the variable
+// too, everywhere the code uses it, in the same write. One Undo step.
 export async function renameNode(
   varName: string,
   currentName: string,
   newName: string,
+  opts?: { renameVariable?: boolean },
 ): Promise<string | null> {
   const existing = useModelStore.getState().nodes
     .filter((n) => n.type === "mechanismNode" || n.type === "compositionNode")
     .map((n) => (n.data as { label?: string } | undefined)?.label)
-    .filter((l): l is string => !!l);
-  return renameDeclaration(varName, currentName, newName, existing);
+    .filter((l): l is string => !!l && l !== currentName);
+  const err = await renameDeclaration(varName, currentName, newName, existing, !!opts?.renameVariable);
+  // The step holds the renamed model, as adding a node's does: Undo goes back
+  // to the step before it.
+  if (!err && newName.trim() && newName.trim() !== currentName) recordAction(`Renamed ${currentName} to ${newName.trim()}`);
+  return err;
+}
+
+/**
+ * #699: set a mechanism's size, its `input_shapes=`: a number (one input of
+ * that size) or one per input port ("3, 2"). Kept only when PsyNeuLink builds
+ * the result; otherwise the code is left as it was and the reason comes back.
+ */
+export async function setNodeSize(varName: string, label: string, value: string): Promise<string | null> {
+  const err = await structuralChange({ action: "set_input_shapes", var_name: varName, value });
+  if (!err) recordAction(`Set the size of ${label} to ${value}`);
+  return err;
 }
 
 /**
@@ -177,7 +197,8 @@ async function structuralChange(changes: Record<string, unknown>): Promise<strin
     const resp = await fetch("/api/model/structural-change", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, changes }),
+      // The model sent back is in the view shown (#252).
+      body: JSON.stringify({ file_path: filePath, changes, ...modelViewOptions() }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) return data.detail || "The file couldn't be changed";
@@ -206,6 +227,7 @@ async function renameDeclaration(
   currentName: string,
   newName: string,
   existing: string[],
+  renameVariable = false,
 ): Promise<string | null> {
   const trimmed = newName.trim();
   const { filePath, setSource, loadModelFromServer } = useModelStore.getState();
@@ -223,6 +245,7 @@ async function renameDeclaration(
         new_name: trimmed,
         existing_names: existing,
         current_name: currentName,
+        rename_variable: renameVariable,
         ...modelViewOptions(), // #431: the model sent back is in the view shown
       }),
     });
@@ -406,7 +429,8 @@ async function placeNode(
     recordAction(`Added ${mechType} "${varName}"`);
     // A model it broke says so instead (#353).
     if (editBroke(data.model)) return false;
-    addNotification("success", `Added ${mechType} "${varName}"`);
+    // #699: say where it is named and sized.
+    addNotification("success", `Added ${mechType} "${varName}". ${/Mechanism$/.test(mechType) ? "Name it and set its size" : "Name it"} in the Inspector.`);
     return true;
   } catch (e) {
     addNotification("error", `Failed to add node: ${e}`);

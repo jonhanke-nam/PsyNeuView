@@ -1087,6 +1087,9 @@ class RenameNodeRequest(ModelViewRequest):
     # All current node display names, for collision detection (#612).
     existing_names: list[str]
     current_name: str | None = None
+    # #699: the variable is renamed with the name (a node whose variable and
+    # name are the same), everywhere the code uses it.
+    rename_variable: bool = False
 
 
 class AddPortRequest(ModelViewRequest):
@@ -1903,11 +1906,16 @@ def rename_node(request: RenameNodeRequest):
             request.new_name,
             request.existing_names,
             request.current_name,
+            rename_variable_too=request.rename_variable,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     # Saved settings keyed by the old shown name follow the node (#632).
     name_carryover.carry_over_edit(request.file_path, old_source, updated_source)
+    if request.rename_variable and request.new_name.strip() != request.var_name:
+        # #699: and those keyed by the old variable (positions, element names).
+        new_var = request.new_name.strip()
+        name_carryover.carry_over(request.file_path, {new_var: (request.var_name, new_var)})
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
@@ -3397,7 +3405,7 @@ def _structural_change(request: StructuralChangeRequest, path: Path):
     try:
         model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
         action = str(request.changes.get("action", ""))
-        if model.get("error") and (action.endswith("learning_pathway") or action in ("add_port", "remove_port")):
+        if model.get("error") and (action.endswith("learning_pathway") or action in ("add_port", "remove_port", "set_input_shapes")):
             # #657, #656: learning and ports are added (or taken out) only
             # when PsyNeuLink can build the result. Otherwise the file goes
             # back as it was and the reason comes back instead: nothing to undo.

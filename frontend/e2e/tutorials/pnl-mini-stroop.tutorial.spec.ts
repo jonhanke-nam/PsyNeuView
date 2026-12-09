@@ -76,11 +76,13 @@ test.describe(`PsyNeuLink Tutorials: ${lesson.title}`, () => {
     expect(incongruent[0][1], "blue: Logistic of 1.5").toBeCloseTo(0.8176, 4);
 
     // The drag wrote the notebook's second pathway: a MappingProjection into
-    // output_node from the renamed mechanism, which has slope 1.5.
+    // output_node from the renamed mechanism, which has slope 1.5. Renamed in
+    // the Inspector, its variable is words too (#699).
     expect(source, "the third mechanism is named words").toContain("name='words'");
+    expect(source, "its variable is words").toMatch(/^words = pnl\.TransferMechanism\(/m);
     expect(source, "with slope 1.5").toMatch(/slope=1\.5/);
     expect(source, "a second projection into output_node").toMatch(
-      /pnl\.MappingProjection\(\s*sender=New_TransferMechanism_1,\s*receiver=output_node/,
+      /pnl\.MappingProjection\(\s*sender=words,\s*receiver=output_node/,
     );
   });
 });

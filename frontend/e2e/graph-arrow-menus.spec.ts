@@ -69,7 +69,7 @@ test.describe("arrow menus (#261)", { tag: "@ci" }, () => {
     const file = await feedforward(page);
     const hit = (await page.locator('.react-flow__edge[data-id*="input_to_hidden"] .projection-edge-hit').first().boundingBox())!;
     await page.mouse.click(hit.x + hit.width / 2, hit.y + hit.height / 2);
-    const name = page.locator(tip("Double-click to rename")).first();
+    const name = page.locator(tip("Click to rename")).first();
     await name.dblclick();
     const input = page.locator("input:focus");
     await input.fill("sensory_path");

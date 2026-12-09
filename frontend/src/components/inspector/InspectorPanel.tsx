@@ -23,7 +23,8 @@ import { useUIStore } from "@/stores/uiStore";
 import { useTextScale } from "@/stores/textSizeStore";
 import { recordAction } from "@/utils/history";
 import { findGscEdgeId } from "@/utils/gscEdgeId";
-import { renameProjection, renameNode } from "@/utils/nodeActions";
+import { renameProjection, renameNode, setNodeSize } from "@/utils/nodeActions";
+import { nodeNameProblem, sizeProblem, sizeText } from "@/utils/nodeNameSize";
 import { formatTraceValue } from "@/utils/traceValues";
 import {
   resolveOutputLabels,
@@ -610,7 +611,7 @@ export function InspectorPanel() {
         setEditingName(false);
         return;
       }
-      const err = await renameNode(varName, currentName, newName);
+      const err = await renameNode(varName, currentName, newName, { renameVariable: varName === currentName });
       if (err) {
         setRenameError(err);
       } else {
@@ -832,43 +833,64 @@ export function InspectorPanel() {
     type: string,
     line?: number,
     onRename?: (newName: string) => void,
-  ) => (
+    // #699: what's wrong with the name typed so far, shown as it is typed.
+    validate?: (newName: string) => string | null,
+  ) => {
+    const problem = onRename && editingName && validate ? validate(nameInput) : null;
+    return (
     <>
       <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
         {onRename && editingName ? (
           <input
             autoFocus
+            data-testid="inspector-name-input"
             value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
+            aria-invalid={!!problem}
+            onChange={(e) => {
+              setNameInput(e.target.value);
+              setRenameError(null);
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") onRename(nameInput);
-              else if (e.key === "Escape") {
+              if (e.key === "Enter") {
+                if (!problem) onRename(nameInput);
+              } else if (e.key === "Escape") {
                 setEditingName(false);
                 setRenameError(null);
               }
             }}
-            onBlur={() => onRename(nameInput)}
+            onBlur={() => {
+              if (problem) setEditingName(false);
+              else onRename(nameInput);
+            }}
             style={{
               fontSize: s(17), fontWeight: 600, fontFamily: "inherit",
-              padding: "0 2px", border: "1px solid var(--pnv-primary)", borderRadius: 3, minWidth: 80,
+              padding: "0 2px", borderRadius: 3, minWidth: 80,
+              border: `1px solid ${problem ? "var(--pnv-danger)" : "var(--pnv-primary)"}`,
             }}
           />
-        ) : (
-          <span
-            style={{ fontSize: s(17), fontWeight: 600, cursor: onRename ? "text" : "default" }}
-            data-tip={onRename ? "Double-click to rename" : undefined}
-            onDoubleClick={
-              onRename
-                ? () => {
-                    setNameInput(label);
-                    setRenameError(null);
-                    setEditingName(true);
-                  }
-                : undefined
-            }
+        ) : onRename ? (
+          // #699: the name is a field, and looks like one: a click (or the
+          // double-click #612 used) edits it.
+          <button
+            type="button"
+            data-testid="inspector-name"
+            className="pnv-inspector-name"
+            style={{
+              fontSize: s(17), fontWeight: 600, fontFamily: "inherit", color: "inherit",
+              padding: "0 2px", borderRadius: 3, border: "1px solid var(--pnv-border-light)",
+              background: "transparent", cursor: "text", textAlign: "left",
+            }}
+            data-tip="Click to rename"
+            onClick={() => {
+              setNameInput(label);
+              setRenameError(null);
+              setEditingName(true);
+            }}
           >
             {label}
-          </span>
+          </button>
+        ) : (
+          <span style={{ fontSize: s(17), fontWeight: 600, cursor: "default" }}>{label}</span>
         )}
         <span style={{ fontSize: s(12), color: "var(--pnv-text-hint)" }}>{type}</span>
         {line && (
@@ -888,9 +910,9 @@ export function InspectorPanel() {
         </span>
       </div>
 
-      {onRename && renameError && (
-        <div style={{ color: "var(--pnv-danger)", fontSize: s(11), marginTop: -6, marginBottom: 8 }}>
-          {renameError}
+      {onRename && (problem || renameError) && (
+        <div data-testid="inspector-name-error" style={{ color: "var(--pnv-danger)", fontSize: s(11), marginTop: -6, marginBottom: 8 }}>
+          {problem || renameError}
         </div>
       )}
 
@@ -911,7 +933,8 @@ export function InspectorPanel() {
         </span>
       </div>
     </>
-  );
+    );
+  };
 
   // ─── Composition Inspector ───
   if (selectedNode && selectedNode.type === "compositionNode") {
@@ -1462,6 +1485,18 @@ export function InspectorPanel() {
         data.varName && !isViewOnly
           ? (nn: string) => handleNodeRename(data.varName, data.label, nn)
           : undefined,
+        // #699: checked as it is typed; a node whose variable is its name
+        // (one put down from the Components panel) is renamed in both.
+        (nn: string) => nodeNameProblem(nn, {
+          varName: data.varName,
+          currentName: data.label,
+          renameVariable: data.varName === data.label,
+          source: useModelStore.getState().source,
+          otherNames: nodes
+            .filter((n) => n.id !== selectedNode!.id && (n.type === "mechanismNode" || n.type === "compositionNode"))
+            .map((n) => (n.data as { label?: string } | undefined)?.label)
+            .filter((l): l is string => !!l),
+        }),
       )}
 
       {/* #660: provenance — in flat view, show which nested composition this
@@ -1677,9 +1712,7 @@ export function InspectorPanel() {
             void removePort({ varName: data.varName, label: data.label || data.varName, kind, name })
           }
           onSetDisplayName={handlePortDisplayName}
-          onInputShapeChange={(varName, newShape) =>
-            handleParamChange(varName, "input_shapes", newShape, "mechanism", undefined)
-          }
+          onSetSize={isViewOnly ? undefined : (value) => setNodeSize(data.varName, data.label || data.varName, value)}
         />
 
         {/* #459: PsyNeuLink's input/output labels per port; editable (step 4)
@@ -1924,8 +1957,74 @@ function findLog(results: RunResults, varName: string, label: string) {
 // ─── PortsSection ────────────────────────────────────────────────
 
 const PORT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_\-]*$/;
-// Accepts: 3 | [3] | [3, 2] | (3,) | (3, 2)
-const SHAPE_SPEC_PATTERN = /^(\d+|[\[\(]\s*\d+(\s*,\s*\d+)*\s*,?\s*[\]\)])$/;
+/**
+ * The mechanism's size, its input_shapes= (#699). Shown with the ports and
+ * labelled, so it can be found: before, the only way to set it was an
+ * unlabelled field on the input port's row. Written into the code, and kept
+ * only when PsyNeuLink builds the result.
+ */
+function SizeField({ inputPorts, fontScale, onSetSize }: {
+  inputPorts: { shape: number[] }[];
+  fontScale: number;
+  onSetSize: (value: string) => Promise<string | null>;
+}) {
+  const s = (base: number) => Math.round(base * fontScale);
+  const shown = sizeText(inputPorts);
+  const [draft, setDraft] = useState(shown);
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!editing) setDraft(shown);
+  }, [shown, editing]);
+  const problem = editing ? sizeProblem(draft) : null;
+  const commit = async () => {
+    setEditing(false);
+    const t = draft.trim();
+    if (t === shown || sizeProblem(t)) {
+      setDraft(shown);
+      return;
+    }
+    setBusy(true);
+    const err = await onSetSize(t);
+    setBusy(false);
+    setError(err);
+    if (err) setDraft(shown);
+  };
+  return (
+    <div style={{ marginBottom: 6 }}>
+      <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ fontSize: s(11), fontWeight: 600, color: "var(--pnv-text-muted)" }}>Size</span>
+        <input
+          type="text"
+          data-testid="inspector-size"
+          value={draft}
+          disabled={busy}
+          onChange={(e) => { setDraft(e.target.value); setEditing(true); setError(null); }}
+          onFocus={() => setEditing(true)}
+          onBlur={() => void commit()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !sizeProblem(draft)) (e.target as HTMLInputElement).blur();
+            if (e.key === "Escape") { setDraft(shown); setEditing(false); setError(null); (e.target as HTMLInputElement).blur(); }
+          }}
+          aria-invalid={!!problem}
+          data-tip="How many units each input has: a number, or one per input, like [3, 2]. Written as input_shapes= in the code."
+          style={{
+            fontSize: s(12), fontFamily: "inherit", padding: "1px 4px", borderRadius: 3,
+            border: `1px solid ${problem ? "var(--pnv-danger)" : "var(--pnv-border-light)"}`,
+            background: "transparent", width: Math.max(56, draft.length * 7 + 16),
+          }}
+        />
+        <span style={{ fontSize: s(11), color: "var(--pnv-text-faint)" }}>input_shapes</span>
+      </label>
+      {(problem || error) && (
+        <div data-testid="inspector-size-error" style={{ color: "var(--pnv-danger)", fontSize: s(11), marginTop: 2 }}>
+          {problem || error}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function countAttachedProjections(
   nodeId: string,
@@ -1992,7 +2091,7 @@ function PortsSection({
   declaredKind: kindInCode,
   onRemoveDeclared,
   onSetDisplayName,
-  onInputShapeChange,
+  onSetSize,
 }: {
   varName: string;
   nodeId: string;
@@ -2014,7 +2113,8 @@ function PortsSection({
   declaredKind: (shownAs: PortKind, name: string) => AddPortKind | null;
   onRemoveDeclared: (kind: AddPortKind, name: string) => void;
   onSetDisplayName: (varName: string, kind: PortKind, portName: string, newLabel: string) => void;
-  onInputShapeChange: (varName: string, newShape: string) => void;
+  /** #699: write the mechanism's size (input_shapes=); null, or what went wrong. */
+  onSetSize?: (value: string) => Promise<string | null>;
 }) {
   const s = (base: number) => Math.round(base * fontScale);
   // #409: cursor context from the YAML editor. Read directly from the
@@ -2023,11 +2123,6 @@ function PortsSection({
   const yamlCursorContext = useModelStore((s) => s.yamlCursorContext);
   const inputNames = inputPorts.map((p) => p.name);
   const outputNames = outputPorts.map((p) => p.name);
-  // Single-input-port mechanism: shape is just the input_shapes= kwarg, so
-  // we can offer in-place editing. With multiple input ports the shape
-  // belongs to one element of input_shapes=[…] and per-port shape rewrite
-  // isn't supported here yet — keep that case read-only.
-  const inputShapeEditable = !readOnly && inputPorts.length === 1;
 
   const renderList = (
     kind: PortKind,
@@ -2082,13 +2177,12 @@ function PortsSection({
           // #656: only a port the code writes can be taken out of it.
           canRemove={kindInCode(kind, p.name) !== null}
           readOnly={readOnly}
-          shapeEditable={kind === "input" && inputShapeEditable}
-          shapeReadOnlyReason={
+          shapeTitle={
             kind === "output"
               ? "Output port shape is fixed by the mechanism's function (it indexes into owner.value) — not editable independently."
-              : inputPorts.length > 1
-                ? "Multi-port input shape editing isn't supported here yet — edit input_shapes= in the source."
-                : undefined
+              : onSetSize
+                ? "Set by the mechanism's Size, above."
+                : "Shape is derived from the source; edit it there."
           }
           fontScale={fontScale}
           onRename={(newName) => {
@@ -2109,7 +2203,6 @@ function PortsSection({
             const inCode = kindInCode(kind, p.name);
             if (inCode) onRemoveDeclared(inCode, p.name);
           }}
-          onShapeChange={(newShape) => onInputShapeChange(varName, newShape)}
         />
       ))}
     </>
@@ -2132,6 +2225,9 @@ function PortsSection({
           </Button>
         )}
       </div>
+      {onSetSize && !readOnly && inputPorts.length > 0 && (
+        <SizeField inputPorts={inputPorts} fontScale={fontScale} onSetSize={onSetSize} />
+      )}
       {renderList("input", inputPorts, inputNames)}
       {renderList("output", outputPorts, outputNames)}
       {parameterPorts.length > 0 && (
@@ -2172,12 +2268,10 @@ function PortRow({
   attachedProjections,
   canRemove,
   readOnly,
-  shapeEditable,
-  shapeReadOnlyReason,
+  shapeTitle,
   fontScale,
   onRename,
   onRemove,
-  onShapeChange,
   onSetDisplayName,
   isYamlCursorTarget,
 }: {
@@ -2192,12 +2286,10 @@ function PortRow({
   attachedProjections: number;
   canRemove: boolean;
   readOnly: boolean;
-  shapeEditable: boolean;
-  shapeReadOnlyReason?: string;
+  shapeTitle: string;
   fontScale: number;
   onRename: (newName: string) => void;
   onRemove: () => void;
-  onShapeChange: (newShape: string) => void;
   // #404: write-back path for the display name. Undefined for kinds
   // we don't expose this affordance on (parameter ports).
   onSetDisplayName?: (newLabel: string) => void;
@@ -2210,19 +2302,9 @@ function PortRow({
   const [draft, setDraft] = useState(name);
   const [editing, setEditing] = useState(false);
 
-  // Display shape in canonical list form so the edit field round-trips
-  // (PNL re-introspection always normalizes to a list).
-  const shapeDisplay = shape.length > 0 ? `[${shape.join(", ")}]` : "";
-  const [shapeDraft, setShapeDraft] = useState(shapeDisplay);
-  const [shapeEditing, setShapeEditing] = useState(false);
-
   useEffect(() => {
     if (!editing) setDraft(name);
   }, [name, editing]);
-
-  useEffect(() => {
-    if (!shapeEditing) setShapeDraft(shapeDisplay);
-  }, [shapeDisplay, shapeEditing]);
 
   const commit = () => {
     setEditing(false);
@@ -2232,23 +2314,6 @@ function PortRow({
       return;
     }
     onRename(trimmed);
-  };
-
-  const commitShape = () => {
-    setShapeEditing(false);
-    const trimmed = shapeDraft.trim();
-    if (!trimmed || trimmed === shapeDisplay) {
-      setShapeDraft(shapeDisplay);
-      return;
-    }
-    if (!SHAPE_SPEC_PATTERN.test(trimmed)) {
-      window.alert(
-        `Invalid shape "${trimmed}". Use an integer (e.g. 3) or a list/tuple of integers (e.g. [3] or (2, 4)).`
-      );
-      setShapeDraft(shapeDisplay);
-      return;
-    }
-    onShapeChange(trimmed);
   };
 
   // #404: separate draft state for the sidecar display name. Sync with
@@ -2267,9 +2332,6 @@ function PortRow({
     onSetDisplayName?.(trimmed);
   };
 
-  const shapeTitle = shapeEditable
-    ? "Edit the input port shape. Use an integer (e.g. 3) or list/tuple (e.g. [3] or (2, 4))."
-    : shapeReadOnlyReason ?? "Shape is derived from the source; edit it there.";
 
   return (
     <div
@@ -2315,42 +2377,10 @@ function PortRow({
           onMouseLeave={(e) => { if (!editing) e.currentTarget.style.borderColor = "transparent"; }}
         />
       )}
-      {shapeEditable ? (
-        <input
-          type="text"
-          // Stable handle per port, like param-<name>: a walkthrough that
-          // gives a mechanism two units sets it here (#9).
-          data-testid={`port-shape-${name}`}
-          value={shapeDraft}
-          onChange={(e) => { setShapeDraft(e.target.value); setShapeEditing(true); }}
-          onFocus={() => setShapeEditing(true)}
-          onBlur={commitShape}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") { (e.target as HTMLInputElement).blur(); }
-            if (e.key === "Escape") {
-              setShapeDraft(shapeDisplay);
-              setShapeEditing(false);
-              (e.target as HTMLInputElement).blur();
-            }
-          }}
-          data-tip={shapeTitle}
-          aria-label={shapeTitle}
-          placeholder="shape"
-          style={{
-            fontSize: s(12), fontFamily: "inherit", color: "var(--pnv-text-faint)",
-            padding: "1px 4px", border: "1px solid transparent",
-            borderRadius: 3, background: "transparent",
-            width: Math.max(48, shapeDraft.length * 7 + 14),
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--pnv-border-light)"; }}
-          onMouseLeave={(e) => { if (!shapeEditing) e.currentTarget.style.borderColor = "transparent"; }}
-        />
-      ) : (
-        shape.length > 0 && (
-          <span data-tip={shapeTitle} style={{ color: "var(--pnv-text-faint)", fontSize: s(12), cursor: "help" }}>
-            [{shape.join(", ")}]
-          </span>
-        )
+      {shape.length > 0 && (
+        <span data-tip={shapeTitle} style={{ color: "var(--pnv-text-faint)", fontSize: s(12), cursor: "help" }}>
+          [{shape.join(", ")}]
+        </span>
       )}
       {!readOnly && (
         <Button

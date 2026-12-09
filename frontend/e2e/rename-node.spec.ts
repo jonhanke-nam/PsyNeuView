@@ -88,7 +88,7 @@ test.describe("renaming a node (#632)", { tag: "@ci" }, () => {
     });
     await open(page, file);
     await node(page, "COLOR INPUT").click();
-    await page.locator(tip("Double-click to rename")).first().dblclick();
+    await page.locator(tip("Click to rename")).first().dblclick();
     const input = page.locator("input:focus");
     const done = page.waitForResponse((r) => r.url().endsWith("/api/model/rename-node") && r.ok(), { timeout: 60_000 });
     await input.fill("HUE");
@@ -101,6 +101,6 @@ test.describe("renaming a node (#632)", { tag: "@ci" }, () => {
     expect(layout.positions).not.toHaveProperty("COLOR INPUT");
     expect(Object.keys(layout.edgeRoutes ?? {}).some((k) => k.startsWith("HUE|"))).toBe(true);
     // Still selected, under its new name.
-    await expect(page.locator(tip("Double-click to rename")).first()).toHaveText("HUE");
+    await expect(page.locator(tip("Click to rename")).first()).toHaveText("HUE");
   });
 });
