@@ -35,6 +35,8 @@ import type { GSCInfo, BasicConditionEntry, ConditionInfo } from "@/types/model"
 import { edgeOrigin, nodeOrigin, originHint, originLabel, type LayoutOrigin } from "@/utils/layoutOrigin";
 import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
+import { LearningSection } from "./LearningSection";
+import { compositionOf } from "@/utils/learningPathway";
 import { LabelsDictsSection } from "./LabelsDictsSection";
 import type { EditGroup, LabelKind } from "@/utils/labelEdits";
 import { logSeries } from "@/utils/logSeries";
@@ -873,6 +875,10 @@ export function InspectorPanel() {
                 )}
               </div>
             )}
+            {/* #657: the composition's learning, and Add learning… */}
+            <div style={{ marginTop: 12 }}>
+              <LearningSection composition={activeComp || compNames[0] || null} scale={s} />
+            </div>
             <div style={{ marginTop: 12, fontSize: s(11), color: "var(--pnv-text-faint)" }}>
               Select a node or connection to inspect its properties.
             </div>
@@ -989,6 +995,9 @@ export function InspectorPanel() {
             <Button kind="small" onClick={zoomIn} title="Increase font size">A+</Button>
           </span>
         </div>
+
+        {/* #657: the composition's learning, and Add learning… */}
+        <LearningSection composition={compData.varName || null} scale={s} />
 
         {/* Execution Order */}
         {schedulerConfig.considerationQueue && (
@@ -1771,6 +1780,19 @@ export function InspectorPanel() {
           addNotification={addNotification}
           allNodeNames={nodes.filter((n) => n.type === "mechanismNode").map((n) => (n.data as any)?.varName).filter(Boolean)}
         />
+
+        {/* #657: learning on this node, or on the selected pathway. */}
+        {!isViewOnly && data.varName && (
+          <LearningSection
+            composition={compositionOf(selectedNode!.id)}
+            selectionIds={
+              nodes.filter((n) => n.selected).length > 1
+                ? nodes.filter((n) => n.selected).map((n) => n.id)
+                : [selectedNode!.id]
+            }
+            scale={s}
+          />
+        )}
       </div>
     </div>
   );
