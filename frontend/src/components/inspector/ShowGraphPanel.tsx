@@ -12,6 +12,10 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { changedInputs, versionOf, type ComputedFrom } from "@/stores/computedFrom";
+import { STALE_STYLE } from "@/stores/runStaleness";
+import { cachedSourceHash } from "@/utils/sourceHash";
+import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { rebuildGraph } from "@/utils/graphView";
 import {
   centredPan,
@@ -101,6 +105,17 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
 
   const activeIsAutodiff = !!(compositionName && compositionMeta[compositionName]?.isAutodiff);
 
+  // #674: the version of the code the graph was last built from: hashed once
+  // per rebuild (a new `nodes`), never per keystroke. A picture records it,
+  // with the composition and its options, and is redrawn when any changes.
+  const codeVersion = useMemo(() => cachedSourceHash(useModelStore.getState().source), [nodes]);
+  const optionsVersion = useMemo(() => versionOf(options), [options]);
+  const [pictureFrom, setPictureFrom] = useState<ComputedFrom | null>(null);
+  const pictureStale = useMemo(
+    () => changedInputs(pictureFrom, { code: codeVersion, composition: compositionName, viewOptions: optionsVersion }),
+    [pictureFrom, codeVersion, compositionName, optionsVersion],
+  );
+
   const fetchShowGraph = useCallback(async () => {
     if (!filePath || !compositionName) return;
 
@@ -111,6 +126,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     if (!activeIsAutodiff) delete effectiveOptions.show_pytorch;
 
     const fetchId = ++fetchIdRef.current;
+    const from: ComputedFrom = { code: codeVersion, composition: compositionName, viewOptions: optionsVersion };
     setLoading(true);
     setError(null);
 
@@ -138,6 +154,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       // Placed (fitted, or kept as the user left it) once it is laid out:
       // see the layout effect below.
       setSvg(data.svg);
+      setPictureFrom(from);
     } catch (e: any) {
       if (fetchId === fetchIdRef.current) {
         setError(e.message || "show_graph request failed");
@@ -148,7 +165,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
         setLoading(false);
       }
     }
-  }, [filePath, compositionName, options, activeIsAutodiff]);
+  }, [filePath, compositionName, options, activeIsAutodiff, codeVersion, optionsVersion]);
 
   // Fetch only while the tab is showing (#22). The panel stays mounted when
   // hidden, and each fetch reloads the model in the model runner, which
@@ -480,11 +497,28 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
           Rendering show_graph…
         </div>
       )}
+      {/* #674: the picture no longer matches the model, the composition or
+          the options. It is redrawn while the tab shows; until the new one
+          arrives (or if drawing fails) the old one stays, dimmed, marked. */}
+      {svg && pictureStale.length > 0 && (
+        <div style={{ padding: "0 12px", flexShrink: 0 }}>
+          <OutOfDateNote
+            because={pictureStale}
+            since="this picture"
+            onRefresh={fetchShowGraph}
+            refreshLabel="Redraw"
+            disabled={loading}
+            testId="show-graph-out-of-date"
+          />
+        </div>
+      )}
       {svg && (
         <div
           ref={containerRef}
           data-testid="show-graph-viewport"
+          data-stale={pictureStale.length > 0 ? "true" : "false"}
           style={{
+            ...(pictureStale.length > 0 ? STALE_STYLE : {}),
             flex: 1,
             minHeight: 0,
             overflow: "hidden",

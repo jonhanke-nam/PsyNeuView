@@ -50,8 +50,8 @@ run's record, and older results that carry only it still work.
 ## The map
 
 What each view depends on (✓), and what it does when one of them changes.
-The run rows (the first five) use the mechanism now; the rest are being moved
-onto it in the follow-up to #674.
+Every row uses the mechanism, except trained-weights status, which arrives
+with #672.
 
 | View | code | composition | inputs | runSettings | learnSettings | viewOptions | On change |
 |---|---|---|---|---|---|---|---|
@@ -86,5 +86,12 @@ so everything computed from the old set is marked out of date.
 
 - `frontend/src/stores/computedFrom.test.ts`: the check itself.
 - `frontend/src/stores/runStaleness.test.ts`: run results against each input.
-- `frontend/e2e/out-of-sync.spec.ts`: one e2e per edge of the map.
+- `frontend/e2e/out-of-sync.spec.ts`: one e2e per run edge (inputs, trial set,
+  run settings), and "Run again" from the note.
+- `frontend/e2e/out-of-sync-views.spec.ts`: Learn results (learning settings,
+  code) and show_graph pictures (redrawn on an edit, marked while hidden).
+- Recomputed views keep their own specs: `run-followups.spec.ts` (Recent runs'
+  "matches the open file"), `element-names-survive-label-edit.spec.ts` and
+  `results-pnl-labels.spec.ts` (names and labels),
+  `diagnostics-load-messages.spec.ts` (validation and diagnostics).
 - `frontend/e2e/stale-run-results.spec.ts`: code edits and Undo (#337, #366).
