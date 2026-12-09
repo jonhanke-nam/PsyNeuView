@@ -41,9 +41,13 @@ export function SavedWeightsNotice() {
   useEffect(() => {
     setHiddenFor(null);
   }, [filePath]);
+  // Asked again on every open, including the same model's (a demo reopened
+  // from the menu starts again from its code): each load sets the
+  // composition list anew.
+  const loaded = useModelStore((s) => s.compositionNames);
   useEffect(() => {
     void refresh(filePath, useModelStore.getState().previewPath);
-  }, [filePath, refresh]);
+  }, [filePath, loaded, refresh]);
 
   const saved = status?.saved;
   if (!filePath || !status?.offerSaved || !saved || hiddenFor === filePath) return null;
