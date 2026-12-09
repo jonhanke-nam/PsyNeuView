@@ -50,6 +50,8 @@ run's record, and older results that carry only it still work.
 ## The map
 
 What each view depends on (✓), and what it does when one of them changes.
+The run rows (the first five) use the mechanism now; the rest are being moved
+onto it in the follow-up to #674.
 
 | View | code | composition | inputs | runSettings | learnSettings | viewOptions | On change |
 |---|---|---|---|---|---|---|---|
