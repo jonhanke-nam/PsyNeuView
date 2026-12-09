@@ -117,6 +117,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/graph/NodeContextMenu.tsx": { count: 1, what: "a menu row" },
   "components/graph/GraphMenus.tsx": { count: 1, what: "a menu row, as NodeContextMenu's (#261)" },
   "components/graph/PortChooser.tsx": { count: 1, what: "a menu row, as NodeContextMenu's (#253)" },
+  "components/graph/ProjectionDirectionChooser.tsx": { count: 1, what: "a menu row, as PortChooser's (#618)" },
   "components/graph/OffscreenNodesIndicator.tsx": { count: 1, what: "the off-screen notice over the canvas, which fits the graph" },
   "components/common/Combobox.tsx": { count: 1, what: "the ▼ inside the field that opens its list" },
 };

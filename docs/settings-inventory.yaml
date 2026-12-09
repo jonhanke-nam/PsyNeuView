@@ -316,6 +316,23 @@ settings:
       check answers syntax errors and undefined names without running the
       model (#256).
 
+  - id: projection-order
+    label: General ▸ Editing the graph ▸ Connecting with a projection
+    keywords: ["projection", "connect", "sender", "receiver", "order", "direction", "components panel"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.graph.projectionOrder); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-projection-order
+    notes: >-
+      Which end of a projection is clicked first when one is picked up in the
+      Components panel (#618): Sender, then receiver (default, as the arrow
+      runs), Receiver, then sender, or Either order, which works out the
+      direction from what PsyNeuLink can connect (connection-targets) and
+      asks in a small menu when both ways can. Dropping a projection from the
+      panel onto a node makes that node the first end in the same order. A
+      way PsyNeuLink refuses is said, with its reason, and the gesture keeps
+      waiting for another node; Esc cancels.
+
   - id: sidecar-placement-default
     label: General ▸ Model files ▸ Sidecar files (new models)
     keywords: ["sidecar", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
