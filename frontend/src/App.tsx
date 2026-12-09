@@ -417,7 +417,7 @@ function PanelDockButton({ dock, onDock }: { dock: BottomDock; onDock: (d: Botto
       data-testid="bottom-panel-dock"
       data-dock={dock}
       onClick={() => onDock(to)}
-      title={`${label} (Settings ▸ Appearance ▸ Panels)`}
+      data-tip={`${label} (Settings ▸ Appearance ▸ Panels)`}
       aria-label={label}
       style={{
         marginRight: 6,

@@ -39,7 +39,7 @@ export function DeveloperBadge({
     <span
       data-testid="developer-badge"
       data-audience={audience}
-      title={TITLES[audience]}
+      data-tip={TITLES[audience]}
       style={{
         display: "inline-block",
         fontSize: "var(--pnv-fs-10)",

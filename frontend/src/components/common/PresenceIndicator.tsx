@@ -37,7 +37,7 @@ export function PresenceIndicator() {
 
   return (
     <span
-      title={
+      data-tip={
         `${names} ${plural ? "are" : "is"} using this instance too. ` +
         "It is a single shared workspace — you see the same files, and only " +
         "one model can run at a time."

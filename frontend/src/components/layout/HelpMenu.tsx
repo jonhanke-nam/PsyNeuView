@@ -102,7 +102,7 @@ export function HelpMenu() {
           ...toggleColours(open),
           borderRadius: 4,
         }}
-        title="Keyboard shortcuts, tutorials, reporting a problem, and About"
+        data-tip="Keyboard shortcuts, tutorials, reporting a problem, and About"
         aria-haspopup="menu"
         aria-expanded={open}
         data-testid="help-menu-button"
@@ -134,7 +134,7 @@ export function HelpMenu() {
               role="menuitem"
               data-testid={`help-menu-${item.id}`}
               onClick={() => choose(item.label, item.run)}
-              title={item.title}
+              data-tip={item.title}
               style={{
                 width: "100%",
                 fontSize: "var(--pnv-fs-12)",
