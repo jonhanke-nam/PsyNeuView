@@ -1748,7 +1748,7 @@ function ModelErrorBanner() {
       )}
       {/* #633: the full traceback, on its own line when shown. */}
       {hasDetails && (
-        <div style={{ flexBasis: "100%", marginTop: -6 }}>
+        <div style={{ flexBasis: "100%", minWidth: 0, marginTop: -6 }}>
           <ModelErrorDetails />
         </div>
       )}
