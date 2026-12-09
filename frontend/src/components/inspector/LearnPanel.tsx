@@ -16,6 +16,7 @@
  * merge into RunPanel is follow-up work on #534.
  */
 
+import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { canAddLearningToComposition, openAddLearningForComposition } from "@/utils/learningPathway";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
@@ -144,6 +145,7 @@ function defaultCells(size: number, numTrials: number): string[][] {
 export function LearnPanel() {
   const spell = useT();
   const filePath = useModelStore((s) => s.filePath);
+  const emptyModel = useEmptyModel(); // #704: a model with no nodes yet
   // #1029: run what the user is looking at. While the buffer has unsaved
   // edits this is the preview file, not the model on disk.
   const execPath = useModelStore(selectExecPath);
@@ -759,6 +761,8 @@ export function LearnPanel() {
   if (!filePath) {
     return <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>Load a model to configure learning.</div>;
   }
+
+  if (emptyModel) return <EmptyModelNotice to="train" />; // #704
 
   if (learnableComps.length === 0) {
     return (

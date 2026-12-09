@@ -1,3 +1,4 @@
+import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { Button } from "@/components/common/Button";
 import { useModelStore } from "@/stores/modelStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -25,6 +26,7 @@ export function SchedulerPanel() {
   const schedulerConfig = useModelStore((s) => s.schedulerConfig);
   const nodes = useModelStore((s) => s.nodes);
   const filePath = useModelStore((s) => s.filePath);
+  const emptyModel = useEmptyModel(); // #704: a model with no nodes yet
   const activeComposition = useModelStore((s) => s.activeComposition);
   const compositionNames = useModelStore((s) => s.compositionNames);
   const setSelectedNodeId = useModelStore((s) => s.setSelectedNodeId);
@@ -54,6 +56,8 @@ export function SchedulerPanel() {
       </div>
     );
   }
+
+  if (emptyModel) return <EmptyModelNotice to="schedule" fontSize={s(13)} />; // #704
 
   if (!hasSchedulerData) {
     return (
