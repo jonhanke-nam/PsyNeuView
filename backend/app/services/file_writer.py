@@ -9,6 +9,9 @@ import os
 import re
 import secrets
 import stat
+import threading
+from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 from app.services import edit_lock, pnl_source_guard, trial_sets
@@ -605,6 +608,58 @@ def _find_value_end(text: str, start: int) -> int:
     return len(text)
 
 
+_FILE_LOCKS: dict[str, threading.Lock] = {}
+_FILE_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def file_edit_lock(file_path: str):
+    """Hold one file's edits to one at a time (#698).
+
+    A structural change reads the file, changes it and writes it back. Two at
+    once (two components put down together) each read the file before the
+    other wrote, and the second write lost the first's change.
+    """
+    key = str(Path(file_path).resolve())
+    with _FILE_LOCKS_GUARD:
+        lock = _FILE_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        yield
+
+
+# Placements already written, by (file, placement id), so a retried request
+# can't write its node again (#698). Bounded: only recent ones matter.
+_PLACED: "OrderedDict[tuple[str, str], str]" = OrderedDict()
+_PLACED_KEEP = 256
+
+
+def assigned_names(source: str) -> set[str]:
+    """The names the code assigns at the top level (#698)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        # Code that doesn't parse: read the assignments line by line.
+        return set(re.findall(r"^([A-Za-z_]\w*)\s*(?::[^=\n]*)?=(?!=)", source, re.M))
+    names: set[str] = set()
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        for target in targets:
+            for leaf in ast.walk(target):
+                if isinstance(leaf, ast.Name):
+                    names.add(leaf.id)
+    return names
+
+
+def _refuse_taken_name(source: str, var_name: str) -> None:
+    """A new node never takes a name the code already assigns (#698): its
+    declaration would be written twice, and PsyNeuLink would build both."""
+    if var_name in assigned_names(source):
+        raise ValueError(
+            f"'{var_name}' is already a name in this model's code, so a second "
+            f"'{var_name}' wasn't added. Choose another name."
+        )
+
+
 def apply_structural_change(file_path: str, changes: dict) -> str:
     """Apply structural changes (add/remove nodes, projections) to the .py file.
 
@@ -630,7 +685,15 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
     action = changes.get("action")
 
     if action == "add_node":
+        # #698: a placement written once is not written again (a retry).
+        placed = (str(path.resolve()), str(changes.get("placement_id") or ""))
+        if placed[1] and _PLACED.get(placed) == changes.get("var_name") and changes.get("var_name") in assigned_names(source):
+            return source
         source = _add_node(source, changes)
+        if placed[1]:
+            _PLACED[placed] = changes.get("var_name")
+            while len(_PLACED) > _PLACED_KEEP:
+                _PLACED.popitem(last=False)
     elif action == "remove_node":
         source = _remove_node(source, changes)
     elif action == "remove_nodes":
@@ -838,6 +901,7 @@ def _add_node(source: str, changes: dict) -> str:
         )
     params = changes.get("params", {})
     comp_var = changes.get("composition", None)
+    _refuse_taken_name(source, var_name)
 
     if mech_type in WRAPPING_COMPOSITIONS:
         return _add_wrapping_composition(source, var_name, mech_type, params, comp_var)
