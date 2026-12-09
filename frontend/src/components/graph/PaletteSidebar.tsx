@@ -57,18 +57,6 @@ function findNode(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE): Taxono
   return null;
 }
 
-function pathTo(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE, acc: TaxonomyNode[] = []): TaxonomyNode[] | null {
-  for (const n of nodes) {
-    const next = [...acc, n];
-    if (n.id === id) return next;
-    if (n.children) {
-      const hit = pathTo(id, n.children, next);
-      if (hit) return hit;
-    }
-  }
-  return null;
-}
-
 /** The tree with only what is shown: empty groups go too. */
 function prune(nodes: TaxonomyNode[], shown: (d: PnlObjectDef) => boolean): TaxonomyNode[] {
   const out: TaxonomyNode[] = [];
@@ -488,19 +476,29 @@ function ReadOnlyNote() {
   );
 }
 
-/** Recursive tree node renderer (expanded sidebar only). */
+/**
+ * The folding tree, row by row: the open panel's, and (#706) a strip menu's,
+ * which is the same tree rooted at one category, so the two can't drift.
+ */
 function TreeNode({
   node,
   depth,
   favorites,
   onAdd,
   onDragStart,
+  isCategory = depth === 0,
 }: {
   node: TaxonomyNode;
   depth: number;
   favorites: string[];
   onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
+  /**
+   * A category row (the open panel's top level). #706: a strip menu's tree
+   * starts below its category, whose name heads the menu, so its groups are
+   * drawn as groups from the left edge.
+   */
+  isCategory?: boolean;
 }) {
   const expandedNodes = usePaletteStore((s) => s.expandedNodes);
   const isExpanded = expandedNodes.has(node.id);
@@ -524,14 +522,35 @@ function TreeNode({
   // with OneHot in it), so groups and components never look alike.
   // #695: an open group shows headed sections; small subgroups sit in place
   // under their own heading, and only larger ones fold and unfold.
-  const isTopLevel = depth === 0;
+  const isTopLevel = isCategory;
+  // #706: the arrows fold (Left) and unfold (Right) a group, as in a tree;
+  // Right on an open group, and Left on a closed one, move in and out.
+  const onFoldKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const store = usePaletteStore.getState();
+    const row = e.currentTarget;
+    if (e.key === "ArrowRight") {
+      if (!isExpanded) store.expandNode(node.id);
+      else row.parentElement?.querySelector<HTMLElement>(":scope > div [data-flyout-item]")?.focus();
+      return;
+    }
+    if (isExpanded) store.collapseNode(node.id);
+    else row.parentElement?.parentElement?.closest<HTMLElement>("[data-tree-group]")?.querySelector<HTMLElement>(":scope > button")?.focus();
+  };
 
   return (
-    <div>
+    <div data-tree-group={node.id}>
       <button
         onClick={() => usePaletteStore.getState().toggleNode(node.id)}
+        onKeyDown={onFoldKey}
         aria-expanded={isExpanded}
         className="pnv-disclosure-toggle"
+        data-testid="palette-tree-group"
+        data-node-id={node.id}
+        // #706: a row the menu's Up and Down arrows stop on.
+        data-flyout-item=""
         style={{
           display: "flex",
           alignItems: "center",
@@ -564,7 +583,7 @@ function TreeNode({
         <MenuSectionsView
           node={node}
           depth={depth + 1}
-          quick={depth === 0 ? "panel" : undefined}
+          quick={isCategory ? "panel" : undefined}
           favorites={favorites}
           onAdd={onAdd}
           onDragStart={onDragStart}
@@ -1095,8 +1114,9 @@ function CompactFlyout({
   onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
+  // #706: a strip menu is the folding tree rooted at its category.
   const node = findNode(nodeId, tree);
-  const path = pathTo(nodeId, tree) ?? [];
+  const titleIcon = iconForCategory(nodeId);
   // #696: typing in the menu searches, as the open panel's search does.
   const flyoutQuery = usePaletteStore((s) => s.flyoutQuery);
   const allDefs = useMemo(() => collectAllDefs(tree), [tree]);
@@ -1140,6 +1160,16 @@ function CompactFlyout({
   });
   // #411: the arrows move between the menu's rows; Home and End go to the ends.
   const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // #706: Left on a component goes up to the group it folds into.
+    if (e.key === "ArrowLeft") {
+      const group = (document.activeElement as HTMLElement | null)?.closest("[data-tree-group]");
+      const row = group?.querySelector<HTMLElement>(":scope > button");
+      if (row) {
+        e.preventDefault();
+        row.focus();
+      }
+      return;
+    }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
     const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[data-flyout-item]"));
     if (items.length === 0) return;
@@ -1175,7 +1205,8 @@ function CompactFlyout({
         zIndex: 36,
       }}
     >
-      {/* Breadcrumb header */}
+      {/* #706: the category's name heads its menu; the tree below folds in
+          place, so there is no breadcrumb. */}
       <div
         style={{
           display: "flex",
@@ -1188,49 +1219,13 @@ function CompactFlyout({
           flexShrink: 0,
         }}
       >
-        {/* #695: the current level is always shown in full; earlier levels
-            give way first (cut short, their full name in the tooltip), and
-            the row wraps rather than hiding the current level. */}
-        <nav
-          aria-label="Menu level"
-          data-testid="palette-flyout-breadcrumb"
-          style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", rowGap: 2 }}
+        <span
+          data-testid="palette-flyout-title"
+          style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}
         >
-          {path.map((seg, i) => {
-            const current = i === path.length - 1;
-            return (
-              <span
-                key={seg.id}
-                style={{ display: "flex", alignItems: "baseline", minWidth: 0, flexShrink: current ? 0 : 1, maxWidth: "100%" }}
-              >
-                {i > 0 && <span aria-hidden="true" style={{ color: "var(--pnv-text-faint)", margin: "0 4px", flexShrink: 0 }}>{"▸"}</span>}
-                <button
-                  onClick={(e) => usePaletteStore.getState().openCompactFlyout(seg.id, e.detail === 0)}
-                  disabled={current}
-                  aria-current={current ? "location" : undefined}
-                  data-testid={current ? "palette-flyout-crumb-current" : "palette-flyout-crumb"}
-                  data-tip={current ? undefined : seg.label}
-                  style={{
-                    border: "none",
-                    background: "none",
-                    padding: 0,
-                    minWidth: current ? undefined : "3ch",
-                    cursor: current ? "default" : "pointer",
-                    fontSize: "var(--pnv-fs-11)",
-                    color: current ? "var(--pnv-text-body)" : "var(--pnv-primary)",
-                    fontWeight: current ? 600 : 400,
-                    textAlign: "left",
-                    ...(current
-                      ? { overflowWrap: "anywhere" as const }
-                      : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }),
-                  }}
-                >
-                  {seg.label}
-                </button>
-              </span>
-            );
-          })}
-        </nav>
+          {titleIcon && <ComponentIcon icon={titleIcon} size={14} color="var(--pnv-text-body)" />}
+          {node.label}
+        </span>
         {/* #627: a spoken name, and a 24 px hit area (pnv-hit-24) around the
             same small ✕. */}
         <button
@@ -1284,7 +1279,7 @@ function CompactFlyout({
         onKeyDown={onMenuKey}
         style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}
       >
-        {/* #695: headed sections; only larger subgroups open a level of their own. */}
+        {/* #695: headed sections; #706: larger subgroups fold in place. */}
         {flyoutQuery ? (
           // #696: typed into, the menu searches every component.
           <div data-testid="palette-flyout-results">
@@ -1312,40 +1307,21 @@ function CompactFlyout({
         <MenuSectionsView
           node={node}
           depth={0}
-          quick={path.length === 1 ? "menu" : undefined}
+          quick="menu"
           favorites={favorites}
           onAdd={onAdd}
           onDragStart={onDragStart}
+          // #706: each group folds in place, the open panel's own rows.
           renderGroup={(child) => (
-            <button
+            <TreeNode
               key={child.id}
-              // A click from the keyboard (Enter, Space) has no click count:
-              // the sub-menu then takes focus too (#411).
-              onClick={(e) => usePaletteStore.getState().openCompactFlyout(child.id, e.detail === 0)}
-              data-flyout-item=""
-              // #387: hover tints like a component row, lighter than the
-              // picked-up one (index.css).
-              className="pnv-palette-row"
-              data-testid="palette-flyout-branch"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                width: "100%",
-                padding: "6px 12px",
-                border: "none",
-                cursor: "pointer",
-                fontSize: "var(--pnv-fs-12)",
-                color: "var(--pnv-text-body)",
-                textAlign: "left",
-              }}
-            >
-              <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {child.label}
-              </span>
-              <span style={{ fontSize: "var(--pnv-fs-9)", color: "var(--pnv-text-faint)" }}>({countLeaves(child)})</span>
-              <span style={{ color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-10)" }}>{"▸"}</span>
-            </button>
+              node={child}
+              depth={0}
+              isCategory={false}
+              favorites={favorites}
+              onAdd={onAdd}
+              onDragStart={onDragStart}
+            />
           )}
         />
         )}
