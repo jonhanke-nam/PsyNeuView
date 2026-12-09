@@ -280,6 +280,13 @@ jobs:
           version: "0.9.11"
           enable-cache: false
 
+      # The crash guard for the whole job (#684): every Python crash report
+      # macOS writes from here on fails the job at its last step. Each pytest
+      # run below also has the guard itself (tests/crash_guard.py), which
+      # names the test.
+      - name: Note the Python crash reports already here (#684)
+        run: python backend/tests/crash_guard.py snapshot "$RUNNER_TEMP/crash-reports-before.json"
+
       # PsyNeuLink has two branches whose names differ only in case
       # (models/EGO/testing and models/ego/testing). When uv can't resolve the
       # commit through GitHub's API it fetches every branch, and git 2.52+ on
@@ -323,6 +330,16 @@ jobs:
         run: |
           .venv/bin/python -m pytest tests/test_torch_runs_macos.py tests/test_no_fork_on_darwin.py -q -ra
           PSYNEUVIEW_OS_SANDBOX=on .venv/bin/python -m pytest tests/test_torch_runs_macos.py -q -ra
+
+      # The crash guard (#684), and the crash check's tests on a Mac (the
+      # real crashes in them run on Linux only).
+      - name: The crash guard and the crash check (#684)
+        working-directory: backend
+        run: .venv/bin/python -m pytest tests/test_crash_guard_684.py tests/test_worker_crashes_684.py -q -ra
+
+      - name: No Python crash report during this job (#684)
+        if: ${{ always() }}
+        run: python backend/tests/crash_guard.py check "$RUNNER_TEMP/crash-reports-before.json"
 
   # 3.14 run (#979). Kept as its own job rather than a matrix on backend-tests:
   # a matrix would rename that check to "backend pytest (3.13)" and the

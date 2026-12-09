@@ -155,6 +155,46 @@ models left out are then reported as not measured.
 The full study is in the #389 review notes: every reference model, the marked
 screenshots and the design options. This check is the part of it sized for CI.
 
+### The crash guard: no test run may crash Python (#684) {#crash-guard}
+
+Nothing may ever crash on the user's machine, so nothing may crash on a
+developer's machine or a runner either. On macOS a Python process that
+crashes makes the system write a crash report to
+`~/Library/Logs/DiagnosticReports` (`Python-<date>.ips`, `python3.13-<date>.ips`)
+and may show "Python quit unexpectedly". **Any new Python crash report during a
+run fails the run**, and the failure names the test that was running when macOS
+caught the crash (matched by the report's capture time), with the crashing
+thread's top frames:
+
+- **pytest** (every local run and every CI job): `backend/tests/crash_guard.py`,
+  registered in `conftest.py`. Under `-n auto` the controller checks once, at
+  the end, for all workers.
+- **Playwright**: `frontend/e2e/crashGuard.ts`. The global setup notes the
+  reports already there, `crashGuardReporter.ts` notes when each test ran, and
+  the global teardown fails the run on a new report.
+- **CI's macOS job** (`macOS PyTorch runs`): `python backend/tests/crash_guard.py
+  snapshot FILE` as an early step and `… check FILE` as the last, so a crash
+  outside pytest fails the job too.
+
+It looks at the real home folder even when `HOME` is a temporary one. On Linux
+and Windows there is no such folder and the guard does nothing; there a crash
+shows as a worker dying from a signal, which the app itself records, says in
+plain words, restarts and lists in the diagnostics
+(`backend/app/services/worker_crashes.py`, `engine_crashes` in
+`/api/settings/info`). `tests/test_worker_crashes_684.py` makes real workers
+crash on Linux only, never on a Mac.
+
+`PNV_CRASH_GUARD=off` turns the guard off for one run (say, while crashing
+Python on purpose). `PNV_CRASH_REPORTS_DIR` points it at another folder (its
+own tests use a stand-in).
+
+**Never dump a running model's stack from another thread.**
+`faulthandler.dump_traceback_later` (and pytest's `faulthandler_timeout`, which
+uses it) reads another thread's frames without pausing it. On CPython 3.13 that
+crashes Python within seconds while a model runs (#684). A time limit ends the
+worker from outside instead (SIGTERM, wait, SIGKILL; #681), and
+`test_nothing_dumps_a_running_model_s_stack` fails if any of these comes back.
+
 ## CI workflows
 
 Under `.github/workflows/`. All run on `ubuntu-latest` and install PsyNeuLink
@@ -266,7 +306,7 @@ The AI assistant ships as an experimental feature, off by default. So CI tests b
 - **Backend.**
   - `backend pytest` (and 3.14) runs with `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0`, as users have it. `tests/conftest.py` skips the assistant's own test files then, and `tests/test_assistant_experimental.py` proves the assistant is absent.
   - **`backend pytest (assistant on)`** runs the whole suite with it on. It then runs the runner guard under the worker pool, and the guard's and the sandbox's attacks with every run sandboxed.
-  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox. A run that makes macOS write a Python crash report fails.
+  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox, and the crash guard's own tests. A run that makes macOS write a Python crash report fails, and so does the whole job when any step leaves one ([the crash guard](#crash-guard), #684).
 - **Browser.** The e2e shards run `@ci` with the assistant off. The specs that stub the assistant also stub the switch, so they run there too; those that need the real backend's assistant skip. A fourth matrix entry, **`e2e shard assistant on`**, runs `--grep @assistant` with it on.
 - **Locally**, set `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1` for pytest or Playwright to run the "on" state. Leave it unset or `0` for "off". The suite fixes it to `0` when unset, so your own Settings never decides it.
 
