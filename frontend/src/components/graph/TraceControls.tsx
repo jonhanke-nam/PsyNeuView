@@ -14,6 +14,8 @@
  * drawn under it.
  */
 
+import { useRunResults } from "@/stores/runResultsStore";
+import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
@@ -59,6 +61,11 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
   const trialBoundaries = useModelStore((s) => s.executionTrialBoundaries);
   const debuggerHookAvailable = useModelStore((s) => s.debuggerHookAvailable);
   const autoPlayRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // #674: the run this trace came from is out of date. The bar stays, dimmed,
+  // with the note and its one action, so Undo back makes it current again.
+  const staleBecause = useRunResults((s) => s.staleBecause);
+  const runAgain = useRunResults((s) => s.runAgain);
+  const outOfDate = staleBecause.length > 0;
 
   const totalSteps = executionTrace.length;
   // Trial nav is meaningful only when the backend gave us >1 trial boundary
@@ -234,6 +241,8 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       ref={setBarEl}
       data-testid="trace-bar"
       data-dock={dock}
+      data-stale={outOfDate ? "true" : "false"}
+      className={outOfDate ? "pnv-out-of-date" : undefined}
       data-pnv-where="Trace bar"
       role="toolbar"
       aria-label="Trace"
@@ -264,6 +273,9 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       >
         TRACE
       </span>
+      {outOfDate && (
+        <OutOfDateNote because={staleBecause} onRefresh={runAgain} testId="trace-out-of-date" compact />
+      )}
 
       {/* #475: on hook-less builds, mark the bar so the missing value pill and
           the estimated trial split are explained in-context rather than read

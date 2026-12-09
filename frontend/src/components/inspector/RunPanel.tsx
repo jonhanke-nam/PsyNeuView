@@ -48,6 +48,8 @@ import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "
 import { useRunResults } from "@/stores/runResultsStore";
 import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
+import { useInputVersions, versionOf } from "@/stores/computedFrom";
+import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
 import yaml from "js-yaml";
@@ -145,10 +147,34 @@ function defaultTexts(nodes: InputNodeInfo[], numTrials: number): Record<string,
   return out;
 }
 
+/** #674: do typed inputs still fit these input nodes (same nodes, same ports)? */
+function cellsFit(cells: Record<string, string[][]>, nodes: InputNodeInfo[]): boolean {
+  if (nodes.length === 0 || Object.keys(cells).length !== nodes.length) return false;
+  return nodes.every((node) => {
+    const rows = cells[node.varName];
+    const ports = inputPortShapes(node).length;
+    return !!rows && rows.length > 0 && rows.every((row) => row.length === ports);
+  });
+}
+
 /** A trial of zeros for a node, one text per port. */
 function zeroTexts(node: InputNodeInfo | undefined): string[] {
   if (!node) return ["[0]"];
   return inputPortShapes(node).map((sh) => formatTensor(zeros(portShape(sh))));
+}
+
+/**
+ * #674: the versions of what a run sends, published by the panel and recorded
+ * by each run, so `runStaleness` can tell when they change. The inputs are
+ * hashed as sent (numbers or labels), so retyping a value the same way is not
+ * a change; the run settings are the execution mode and the number of trials.
+ */
+function inputsVersion(inputs: Record<string, TrialInput[]>): string {
+  return versionOf(inputs);
+}
+function runSettingsVersion(executionMode: string, inputs: Record<string, TrialInput[]>): string {
+  const trials = Math.max(0, ...Object.values(inputs).map((t) => t.length));
+  return versionOf({ executionMode, trials });
 }
 
 interface TrialResult {
@@ -263,6 +289,7 @@ export function RunPanel() {
   const [results, setResults] = useState<RunResults | null>(null);
   // #337: the results ran an earlier version of the open model.
   const resultsStale = useRunResults((s) => s.stale);
+  const staleBecause = useRunResults((s) => s.staleBecause);
   useEffect(() => {
     watchRunStaleness();
   }, []);
@@ -474,7 +501,11 @@ export function RunPanel() {
       setNumTrials(fromSet.trials);
       setInputSetName(declared.name);
     } else {
-      setInputCells(defaults);
+      // #674: a same-file reload (a code edit, a fold toggle) keeps the inputs
+      // typed in, while they still fit the model's input nodes and ports.
+      // Resetting them swapped the inputs under the learner and made their
+      // run look out of date for a change they never made.
+      setInputCells((prev) => (sameFile && cellsFit(prev, inputs) ? prev : defaults));
       setInputSetName("");
     }
     setRemovedTrials([]);
@@ -577,6 +608,13 @@ export function RunPanel() {
         data.sourceHash = sourceHash;
         data.compositionName = compositionName;
         data.chosenComposition = useModelStore.getState().activeComposition;
+        // #674: everything this run was computed from, for the one check.
+        data.computedFrom = {
+          code: sourceHash,
+          composition: data.chosenComposition ?? null,
+          inputs: inputsVersion(inputs),
+          runSettings: runSettingsVersion(executionMode, inputs),
+        };
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
         outcome = "ok";
@@ -695,10 +733,11 @@ export function RunPanel() {
     return out;
   }, [inputNodes, inputCells]);
 
-  const handleRun = useCallback(() => {
-    // Run is disabled while any input is invalid, so every trial parses here.
-    // A port holding a label sends the label's text (#459), so PsyNeuLink
-    // swaps it for the value itself; the node's trials are always a list.
+  // What Run sends. Run is disabled while any input is invalid, so every
+  // trial parses when it is sent. A port holding a label sends the label's
+  // text (#459), so PsyNeuLink swaps it for the value itself; the node's
+  // trials are always a list.
+  const sentInputs = useMemo(() => {
     const inputs: Record<string, TrialInput[]> = {};
     for (const node of inputNodes) {
       inputs[node.varName] = (parsedInputs[node.varName] || []).map((ports) => {
@@ -706,8 +745,22 @@ export function RunPanel() {
         return sent.length === 1 ? sent[0] : sent;
       });
     }
-    void executeRun(inputs);
-  }, [inputNodes, parsedInputs, executeRun]);
+    return inputs;
+  }, [inputNodes, parsedInputs]);
+
+  // #674: publish the versions of the inputs and run settings now on screen;
+  // results computed from others are marked out of date. Hashing a trial set
+  // takes microseconds, and the check itself waits for edits to pause.
+  useEffect(() => {
+    if (inputNodes.length === 0) return;
+    const { setVersion } = useInputVersions.getState();
+    setVersion("inputs", inputsVersion(sentInputs));
+    setVersion("runSettings", runSettingsVersion(executionMode, sentInputs));
+  }, [sentInputs, executionMode, inputNodes.length]);
+
+  const handleRun = useCallback(() => {
+    void executeRun(sentInputs);
+  }, [sentInputs, executeRun]);
 
   // Load a record's frozen inputs back into the live form (so the editor
   // reflects them) without running. Shared by re-run and file import (#468).
@@ -872,6 +925,18 @@ export function RunPanel() {
     () => Object.values(parsedInputs).some((rows) => rows.some((ports) => ports.some((r) => !r.ok))),
     [parsedInputs],
   );
+  // #674: lend "Run again" to the out-of-date notes on other views (the trace
+  // bar, Run State). Stable, so registering it costs nothing per keystroke.
+  const runAgainRef = useRef<() => void>(() => {});
+  runAgainRef.current = () => {
+    if (!running && !hasInvalid) handleRun();
+  };
+  useEffect(() => {
+    const { setRunAgain } = useRunResults.getState();
+    setRunAgain(() => runAgainRef.current());
+    return () => setRunAgain(null);
+  }, []);
+
   // #542: an invalid input that is flagged, as opposed to a label still being
   // typed. When the only invalid input is one being typed, Run says why it is
   // off without anything showing as wrong.
@@ -1272,10 +1337,17 @@ export function RunPanel() {
               )}
             </div>
 
-            {/* #337: the model was edited since this run. The results stay,
-                dimmed, until a re-run (or Undo back to the source that ran). */}
+            {/* #337, #674: something this run was computed from changed (the
+                code, the composition, the inputs or the run settings). The
+                results stay, dimmed, until a re-run, or Undo back to the
+                state that ran. */}
             {resultsStale && (
-              <StaleResultsNote onRunAgain={handleRun} disabled={running || hasInvalid} />
+              <OutOfDateNote
+                because={staleBecause}
+                onRefresh={handleRun}
+                disabled={running || hasInvalid}
+                testId="stale-results-warning"
+              />
             )}
             <div
               data-testid="run-results-body"
@@ -1398,41 +1470,6 @@ export function RunPanel() {
       <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} />
     </div>
     </LabelTypingContext.Provider>
-  );
-}
-
-/** #337: the results ran an earlier version of the open model, or another composition in it. */
-function StaleResultsNote({ onRunAgain, disabled }: { onRunAgain: () => void; disabled: boolean }) {
-  // Which kind of stale: another composition chosen, or the code edited.
-  const activeComposition = useModelStore((s) => s.activeComposition);
-  const ran = useRunResults((s) => s.results?.chosenComposition);
-  const ranComposition = ran && activeComposition && ran !== activeComposition ? ran : null;
-  return (
-    <div
-      data-testid="stale-results-warning"
-      role="status"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        margin: "4px 0 8px",
-        padding: "6px 8px",
-        border: "1px solid var(--pnv-warning-border)",
-        borderRadius: 4,
-        background: "var(--pnv-warning-tint)",
-        color: "var(--pnv-warning-text-on-tint)",
-        fontSize: "var(--pnv-fs-12)",
-      }}
-    >
-      <span style={{ flex: 1 }}>
-        {ranComposition
-          ? `These results are from the composition ${ranComposition}. Run again to run the one now chosen.`
-          : "These results are from an earlier version of the model. Run again to update them."}
-      </span>
-      <Button kind="small" onClick={onRunAgain} disabled={disabled} data-testid="stale-results-run-again">
-        Run again
-      </Button>
-    </div>
   );
 }
 

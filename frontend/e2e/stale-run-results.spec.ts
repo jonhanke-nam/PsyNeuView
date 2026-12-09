@@ -2,8 +2,8 @@
  * Run results go stale after an edit (#337).
  *
  * Each run is tagged with a hash of the source it ran. Edit the model and the
- * Run panel says the results are from an earlier version, dims them, and the
- * graph's stepping highlights and trace go away. Undo back to the exact source
+ * Run panel says the results are out of date and dims them; the trace bar and
+ * the graph's run badges stay, dimmed, with the same note (#674). Undo back to the exact source
  * that ran and the results are current again. A fold toggle rebuilds the graph
  * but leaves the source alone, so it never makes results stale.
  */
@@ -15,7 +15,7 @@ import path from "path";
 import { fixturePath } from "./fixtures";
 
 const STROOP = "Stroop — Basic";
-const WARNING = "These results are from an earlier version of the model. Run again to update them.";
+const WARNING = "Out of date: the model changed since this run.";
 
 async function runModel(page: Page) {
   const panel = page.getByTestId("run-panel");
@@ -88,7 +88,7 @@ async function withStalenessDiagnosis(page: Page, info: TestInfo, before: Stalen
 }
 
 test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () => {
-  test("an edit warns and clears the highlights", async ({ page }) => {
+  test("an edit warns and dims the trace", async ({ page }) => {
     test.setTimeout(180_000);
     const models = (await (await page.request.get("/api/reference-models")).json()).models;
     const rm = models.find((m: { title: string }) => m.title === STROOP);
@@ -120,8 +120,9 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
     await expect(panel.getByTestId("run-results-body")).toHaveAttribute("data-stale", "true");
     // The results stay, dimmed: they are not deleted.
     await expect(panel.getByTestId("run-results-body")).toContainText("Per-trial values");
-    // The stepping highlights and trace are gone.
-    await expect(page.getByTestId("trace-next-step")).toHaveCount(0);
+    // #674: the trace stays, dimmed and marked, so Undo can make it current.
+    await expect(page.getByTestId("trace-bar")).toHaveAttribute("data-stale", "true");
+    await expect(page.getByTestId("trace-out-of-date")).toContainText(WARNING);
   });
 
   // #366: Undo right after the edit, before its live preview has rebuilt the

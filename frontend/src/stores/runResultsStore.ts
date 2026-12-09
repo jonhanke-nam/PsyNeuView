@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { TrialInput } from "@/utils/pnlLabels";
+import type { ComputedFrom, InputKey } from "./computedFrom";
 
 // The latest completed run's results, hoisted out of RunPanel's local state so
 // other surfaces (e.g. the Inspector's per-node Trajectory card #465) can read
@@ -25,6 +26,10 @@ export interface RunResults {
   // compared like with like to tell when another one is chosen. Null when none
   // was chosen, which never counts as a switch.
   chosenComposition?: string | null;
+  // #674: everything this run was computed from (code, composition, inputs,
+  // run settings), as versions. Set by the Run panel; `runStaleness` checks
+  // it with the one currency check, `changedInputs`.
+  computedFrom?: ComputedFrom;
 }
 
 interface RunResultsState {
@@ -43,17 +48,29 @@ interface RunResultsState {
    * source makes it false again.
    */
   stale: boolean;
+  /** #674: which inputs changed since the run, first named first. Empty when current. */
+  staleBecause: InputKey[];
+  /**
+   * #674: the Run panel's "Run again", registered while it is mounted, so the
+   * out-of-date note on another view (the trace bar, Run State) can offer the
+   * same one action. Null when there is no Run panel to run from.
+   */
+  runAgain: (() => void) | null;
+  setRunAgain: (fn: (() => void) | null) => void;
   setResults: (r: RunResults | null) => void;
   clearResults: () => void;
-  setStale: (stale: boolean) => void;
+  setStale: (stale: boolean, because?: InputKey[]) => void;
 }
 
 export const useRunResults = create<RunResultsState>((set) => ({
   results: null,
   runCount: 0,
   stale: false,
+  staleBecause: [],
+  runAgain: null,
+  setRunAgain: (fn) => set({ runAgain: fn }),
   setResults: (r) =>
-    set((s) => ({ results: r, stale: false, runCount: r ? s.runCount + 1 : s.runCount })),
-  clearResults: () => set({ results: null, stale: false }),
-  setStale: (stale) => set({ stale }),
+    set((s) => ({ results: r, stale: false, staleBecause: [], runCount: r ? s.runCount + 1 : s.runCount })),
+  clearResults: () => set({ results: null, stale: false, staleBecause: [] }),
+  setStale: (stale, because) => set({ stale, staleBecause: stale ? because ?? ["code"] : [] }),
 }));
