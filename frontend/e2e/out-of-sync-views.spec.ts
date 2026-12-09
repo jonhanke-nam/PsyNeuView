@@ -134,7 +134,7 @@ test.describe("Nothing left out of sync: Learn and show_graph (#674)", { tag: "@
     const note = page.getByTestId("show-graph-out-of-date");
     await expect(note).toContainText("Out of date: the model changed since this picture.", { timeout: 15_000 });
     await expect(page.getByTestId("show-graph-viewport")).toHaveAttribute("data-stale", "true");
-    if (SHOTS) await page.getByTestId("panel-show_graph").screenshot({ path: path.join(SHOTS, "07-show-graph-out-of-date.png") }).catch(() => {});
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "07-show-graph-out-of-date.png") });
     release();
     await next;
     await expect(note).toHaveCount(0, { timeout: 10_000 });
