@@ -373,6 +373,21 @@ settings:
       from the copy on disk (~/.psyneuview/activity-log), and a report says
       logging was off.
 
+  - id: interface-language
+    label: General ▸ Language and region ▸ Interface language
+    keywords: ["language", "locale", "spelling", "English", "US", "UK", "British", "American", "localization", "region"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.interfaceLanguage); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-interface-language
+    notes: >-
+      English (US), the default, or English (UK) (#660). It applies at once
+      and respells only PsyNeuView's own interface text (frontend/src/i18n/);
+      PsyNeuLink names, the code PsyNeuView writes, file formats and exported
+      keys are the same under every setting. Search (Settings and the
+      shared normalizeSpelling) finds either spelling whatever it is set to.
+      Recorded walkthrough narration is not respelled. Plan for other
+      languages: docs/design/localization.md.
   - id: tour-ring-thickness
     label: Tutorials and Voice ▸ Highlight ▸ Ring thickness
     home: settings
@@ -392,7 +407,7 @@ settings:
       Off, Gentle (default) or Strong. Never pulses when the system asks for reduced motion (#100).
 
   - id: tour-ring-color
-    label: Tutorials and Voice ▸ Highlight ▸ Ring colour
+    label: Tutorials and Voice ▸ Highlight ▸ Ring color
     keywords: ["color", "highlight"]
     home: settings
     section: tutorials-voice
@@ -816,7 +831,7 @@ settings:
       unfolded is still remembered by the panel.
 
   - id: components-strip-shortcuts
-    label: Appearance ▸ Components panel ▸ Show favourite and recently used components in the icon strip
+    label: Appearance ▸ Components panel ▸ Show favorite and recently used components in the icon strip
     home: settings
     section: appearance
     storage: browser localStorage (psyneuview.components.stripShortcuts); inside the Mac app, the app keeps it (PagePreferences, #218)
