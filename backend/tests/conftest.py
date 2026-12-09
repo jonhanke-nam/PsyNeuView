@@ -281,3 +281,11 @@ def pytest_collection_modifyitems(config, items):
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "default_scope: run with the assistant's default sandbox scope, not the stricter option (#518)")
+    # The crash guard (#684): a run during which Python crashes (macOS writes a
+    # crash report) fails, naming the test. See tests/crash_guard.py.
+    try:
+        from tests import crash_guard
+    except ModuleNotFoundError:
+        # A copy of this conftest run outside the backend folder (pytester).
+        return
+    crash_guard.register(config)

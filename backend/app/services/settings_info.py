@@ -88,6 +88,7 @@ class SettingsInfo(TypedDict):
     updates: dict
     os_sandbox: dict
     experimental: dict
+    engine_crashes: list
 
 
 def _safe_version(pkg_name: str) -> Optional[str]:
@@ -402,7 +403,18 @@ def get_settings_info() -> SettingsInfo:
         # The experimental AI assistant (#200), for Report a Problem: whether
         # it is on, and which kind of agent; never a key, token or address.
         "experimental": _experimental_summary(),
+        # Model workers that crashed this launch (#684): never silent.
+        "engine_crashes": _engine_crashes(),
     }
+
+
+def _engine_crashes() -> list:
+    try:
+        from app.services import worker_crashes
+        return worker_crashes.recent()
+    except Exception:  # diagnostics must work when things go wrong
+        logger.exception("settings_info: couldn't read the engine crashes")
+        return []
 
 
 def _experimental_summary() -> dict:

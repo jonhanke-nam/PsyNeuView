@@ -24,6 +24,18 @@ import { pageAgainstServer,
   reportEntries,
 } from "./diagnostics";
 
+// A model worker that crashed (#684): the report lists it.
+const CRASH = {
+  time: "2026-12-09T14:43:14+00:00",
+  signal: 11,
+  signal_name: "SIGSEGV",
+  task: "run",
+  worker: "Pool worker",
+  model: "stroop_reference_basic.py",
+  pid: 4242,
+  message: "The model engine stopped unexpectedly while running the model (a segmentation fault, signal 11). It has been restarted, so you can try again.",
+};
+
 const INFO: SettingsInfo = {
   psyneuview: { version: "0.5.13", commit: "abc1234" },
   psyneulink: {
@@ -42,6 +54,7 @@ const INFO: SettingsInfo = {
   updates: { status: "current", last_check_at: 1760000000 },
   os_sandbox: { state: "on", mechanism: "seatbelt", reason: null },
   experimental: { assistant: { enabled: false, active: false, agent: null } },
+  engine_crashes: [CRASH],
 };
 
 const MODEL = {
@@ -150,6 +163,7 @@ describe("collectDiagnostics", () => {
       updates: { status: "current", last_check_at: 1760000000 },
       osSandbox: { state: "on", mechanism: "seatbelt", reason: null },
       experimental: { assistant: { enabled: false, active: false, agent: null } },
+      engineCrashes: [CRASH],
     });
     expect(JSON.stringify(snap)).not.toContain("a-real-person");
     expect(JSON.stringify(snap)).not.toContain("/Users/");
