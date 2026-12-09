@@ -21,6 +21,25 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A new model-runner task missed the assistant guard's task list (2026-12-09)
+
+**Caught by:** the 0.6.19-rc3 batch's local backend run with the assistant
+on (`PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1`) →
+`test_assistant_runner_guard.py::test_the_worker_lists_exactly_these_tasks`:
+the model runner's task list had one more entry, `palette_check`. The same
+test fails on #659's own branch; with the assistant off it is skipped, so
+only the assistant-on job sees it.
+
+#659 (#620) added `palette_check`, which asks the model runner which
+Components-panel items this PsyNeuLink can't make. The guard test keeps its
+own copy of the runner's tasks so that each new one is checked to refuse an
+unreviewed model when started directly. `palette_check` opens no model at
+all, so there is nothing for it to refuse: adding it to that list made the
+refusal test fail instead. The test now lists such tasks apart
+(`NO_MODEL_TASKS`), still requires the two lists together to match the
+runner's exactly, and checks that a no-model task, handed an unreviewed
+model's path, runs none of it. No product change.
+
 ## The favourite star's hit area lost a pixel to Linux fonts (2026-12-09)
 
 **Caught by:** CI's e2e shard 1/3 on the 0.6.19-rc2 batch (#655) →
