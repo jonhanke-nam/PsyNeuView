@@ -21,6 +21,16 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The Add port submenu drew its own fold arrow (2026-12-09)
+
+**Caught by:** the unit tests (vitest) on #677 and on the 0.6.19-rc3 batch →
+`disclosureConventions.test.ts`, "no fold picks an old glyph for open and
+closed": `NodeContextMenu.tsx` chose between "▾" and "▸" for the Add port
+submenu (#656). Every fold uses `DisclosureArrow` (#418), so it looks and
+turns the same everywhere. The submenu item now draws `DisclosureArrow`
+(small, in the faint text colour it had). The test is unchanged; #677's own
+branch needs the same fix.
+
 ## New model-runner tasks missed the assistant guard's task list (2026-12-09)
 
 **Caught by:** the 0.6.19-rc3 batch's local backend run with the assistant

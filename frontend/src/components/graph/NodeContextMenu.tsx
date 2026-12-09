@@ -13,6 +13,7 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
 import { useMenuInWindow } from "@/components/common/useMenuInWindow";
 import { useNodeMenuActions } from "./nodeMenuActions";
+import { DisclosureArrow } from "@/components/common/Disclosure";
 
 interface Props {
   nodeId: string;
@@ -290,7 +291,7 @@ function SubmenuItems<R>({
       <MenuItem testId={`node-menu-${id}`} onClick={() => setOpen(true)} ariaExpanded={open}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
           <span>{label}</span>
-          <span aria-hidden style={{ color: "var(--pnv-text-faint)" }}>{open ? "▾" : "▸"}</span>
+          <span style={{ color: "var(--pnv-text-faint)", display: "inline-flex" }}><DisclosureArrow open={open} small /></span>
         </span>
       </MenuItem>
       {open &&
