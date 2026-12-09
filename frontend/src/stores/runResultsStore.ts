@@ -25,6 +25,9 @@ export interface RunResults {
   // compared like with like to tell when another one is chosen. Null when none
   // was chosen, which never counts as a switch.
   chosenComposition?: string | null;
+  // #673: which trials ran — the trial set chosen and the inputs sent, as one
+  // string. Set by the Run panel; compared with `currentInputsKey`.
+  inputsKey?: string;
 }
 
 interface RunResultsState {
@@ -43,6 +46,13 @@ interface RunResultsState {
    * source makes it false again.
    */
   stale: boolean;
+  /**
+   * #673: the trials the Run tab shows now (the set chosen and its inputs),
+   * in the form of `RunResults.inputsKey`. Choosing another set or changing a
+   * trial after a run makes the results stale, as editing the code does.
+   */
+  currentInputsKey: string | null;
+  setCurrentInputsKey: (key: string | null) => void;
   setResults: (r: RunResults | null) => void;
   clearResults: () => void;
   setStale: (stale: boolean) => void;
@@ -52,6 +62,8 @@ export const useRunResults = create<RunResultsState>((set) => ({
   results: null,
   runCount: 0,
   stale: false,
+  currentInputsKey: null,
+  setCurrentInputsKey: (key) => set({ currentInputsKey: key }),
   setResults: (r) =>
     set((s) => ({ results: r, stale: false, runCount: r ? s.runCount + 1 : s.runCount })),
   clearResults: () => set({ results: null, stale: false }),

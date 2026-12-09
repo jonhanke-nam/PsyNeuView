@@ -16,6 +16,10 @@
  * Switching to another composition in the same file makes them stale too: they
  * describe the composition that ran, not the one now chosen. Switching back
  * makes them current again.
+ *
+ * So does choosing another trial set, or changing a trial, after a run (#673):
+ * the results are from the trials that ran, not the ones the Run tab shows.
+ * Putting the same trials back makes them current again.
  */
 import { useModelStore } from "./modelStore";
 import { useRunResults } from "./runResultsStore";
@@ -32,14 +36,22 @@ export function isOtherComposition(composition: string | null | undefined): bool
   return !!ran && !!composition && ran !== composition;
 }
 
+/** Did the trials that ran differ from the ones the Run tab shows now (#673)? */
+export function isOtherTrials(): boolean {
+  const { results, currentInputsKey } = useRunResults.getState();
+  const ran = results?.inputsKey;
+  return !!ran && currentInputsKey !== null && ran !== currentInputsKey;
+}
+
 /**
  * Do the current results describe something other than `source` (a different
- * version of the model) or `composition` (a different composition in it)?
+ * version of the model), `composition` (a different composition in it), or the
+ * trials the Run tab shows (#673)?
  */
 export function isStale(source: string, composition?: string | null): boolean {
   const ran = useRunResults.getState().results?.sourceHash;
   if (!ran) return false;
-  return cachedSourceHash(source) !== ran || isOtherComposition(composition);
+  return cachedSourceHash(source) !== ran || isOtherComposition(composition) || isOtherTrials();
 }
 
 function check(): void {
@@ -74,6 +86,9 @@ export function watchRunStaleness(): void {
   installed = true;
   useModelStore.subscribe((s, prev) => {
     if (s.source !== prev.source || s.activeComposition !== prev.activeComposition) schedule();
+  });
+  useRunResults.subscribe((s, prev) => {
+    if (s.currentInputsKey !== prev.currentInputsKey) schedule();
   });
 }
 
