@@ -335,3 +335,39 @@ def set_controller(source: str, changes: dict) -> str:
         )
     lines[after:after] = ["", *code.splitlines()]
     return "\n".join(lines) + ("\n" if source.endswith("\n") else "")
+
+
+# The notice PsyNeuLink's GridSearch gives on its first evaluation when it was
+# made without an objective_function and aggregation_function
+# (optimizationfunctions.py, OptimizationFunction._evaluate). Inside an
+# OptimizationControlMechanism those are the controller's to supply, and it
+# does: PsyNeuLink's own examples write the search the same way and give the
+# same notice (OptimizationControlMechanism's docstring, ``function=GridSearch``;
+# Scripts/Examples/"EVC OCM.py", "EVC-Gratton Composition.py" and
+# StabilityFlexibility.py, ``function=pnl.GridSearch()``). It can't
+# be avoided in the code written: even ``function=pnl.GridSearch`` (the class)
+# gives it, and naming objective_function by hand would mean writing a value
+# PsyNeuLink then replaces. So it is dropped from the Run panel's warnings,
+# for controllers this writer wrote only (#658).
+_HARMLESS_GRIDSEARCH = (
+    "The following arg(s) were not specified for {}: objective_function, aggregation_function "
+    "-- using default(s)"
+)
+
+
+def dialog_written_controllers(source: str) -> set[str]:
+    """The PsyNeuLink names of the controllers this writer wrote into ``source``."""
+    pattern = re.compile(
+        r"^" + re.escape(_COMMENT) + r"\n\w+ = (?:\w+\.)*OptimizationControlMechanism\(\n    name='([^']+)',",
+        re.M,
+    )
+    return set(pattern.findall(source))
+
+
+def drop_known_harmless_warnings(captured: list[dict], search: dict | None, source: str) -> list[dict]:
+    """``captured`` without GridSearch's known-harmless notice, when the run's
+    controller is one this writer wrote; unchanged otherwise."""
+    if not search or not captured or search.get("controller") not in dialog_written_controllers(source):
+        return captured
+    harmless = _HARMLESS_GRIDSEARCH.format(search.get("function", ""))
+    return [w for w in captured if w.get("message") != harmless]

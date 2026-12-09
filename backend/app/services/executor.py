@@ -237,6 +237,7 @@ def _run_model_inprocess(
         from app.services.sandbox_worker import (
             add_trial_timing,
             control_allocations_result,
+            controller_search,
             watch_control_allocations,
         )
 
@@ -293,6 +294,7 @@ def _run_model_inprocess(
             "controlAllocations": control_allocations_result(
                 control_signals, control_per_trial, len(trial_results)
             ),
+            "controllerSearch": controller_search(comp),
         }
 
     except Exception as e:
