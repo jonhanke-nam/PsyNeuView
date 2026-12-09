@@ -80,7 +80,7 @@ from app.services.model_warnings import (
     classify as classify_model_warnings,
     split as split_model_warnings,
 )
-from app.services import edit_lock, pnl_source_guard, protection_line, reference_layout
+from app.services import edit_lock, name_carryover, pnl_source_guard, protection_line, reference_layout
 from app.services.settings_info import active_psyneulink_package_dir, get_psyneulink_info, get_settings_info
 from app.services.pnl_freshness import check as check_pnl_freshness
 from app.services.execution_modes import get_execution_modes, DEFAULT_LEARN_MODE, DEFAULT_RUN_MODE
@@ -1805,6 +1805,7 @@ def rename_node(request: RenameNodeRequest):
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
+    old_source = path.read_text()
     try:
         updated_source = apply_node_rename(
             request.file_path,
@@ -1815,6 +1816,8 @@ def rename_node(request: RenameNodeRequest):
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    # Saved settings keyed by the old shown name follow the node (#632).
+    name_carryover.carry_over_edit(request.file_path, old_source, updated_source)
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
@@ -1999,8 +2002,11 @@ def save_source_endpoint(request: SaveSourceRequest):
                 },
             )
 
+    old_source = path.read_text()
     save_source(request.file_path, request.source)
     assistant_review.refuse_unreviewed_text(request.file_path, request.source)
+    # A name changed in the code: settings keyed by the old name follow it (#632).
+    name_carryover.carry_over_edit(request.file_path, old_source, request.source)
     # The buffer and the file now agree. The page stops using the preview
     # copy once this answers, but a show_graph, Run or Learn sent before then
     # still names it (an undo during an autosave, #160). Deleting it made

@@ -71,6 +71,7 @@ GUARD_FILES = (
     "services/sandbox.py",
     "services/fresh_source.py",
     "services/model_folder.py",
+    "services/pnl_registry.py",
     "services/model_env.py",
     "services/run_limits.py",
 )
