@@ -187,8 +187,8 @@ when the word names a different colour. The walkthrough starts a **new
 model**, `mini_stroop`, whose starter is already one of the two pathways:
 `input_node` plays Colors and `output_node` plays Response. It adds a
 **TransferMechanism** from the Components palette and **renames** it `words`
-(double-click the name in the Inspector's header); gives `words`,
-`input_node` and `output_node` an input shape of **[2]**; makes
+(click the name in the Inspector's header); gives `words`,
+`input_node` and `output_node` a **Size** of **2**; makes
 `output_node` **Logistic** and sets `words`' **slope** to **1.5**; then
 joins `words` to `output_node`: drag **MappingProjection** from the palette
 onto `output_node` and click `words`, its sender. A second arrow appears,
@@ -565,7 +565,7 @@ here) and the User's Guide.
       which captures the screenshots on this page and asserts the outputs the
       steps quote (2, 12, 17, 0.119).
 - [x] Lesson 2 is built the same way (`pnl-composition.tutorial.spec.ts`):
-      it gives both nodes two units through the Inspector's Inputs row and
+      it gives both nodes two units through the Inspector's Size field and
       asserts the four runs (4; the sweep; 0.269/0.047 and 0.731/0.953; the
       step's 0.00005/0.99995).
 - [x] Lesson 3 is built the same way (`pnl-projections.tutorial.spec.ts`):

@@ -161,7 +161,7 @@ test.describe("round trips between the graph and the code (#319)", { tag: "@ci" 
     const file = scratch();
     await open(page, file);
     await node(page, "c").click();
-    await page.getByTitle("Double-click to rename").first().dblclick();
+    await page.getByTitle("Click to rename").first().dblclick();
     const input = page.locator("input:focus");
     const done = written(page, "/api/model/rename-node");
     await input.fill("renamed");

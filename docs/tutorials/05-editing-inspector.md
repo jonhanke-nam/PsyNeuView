@@ -28,8 +28,14 @@ canvas, the inspector, and the source all stay in sync.
 
 The Inspector is also where you:
 
-- rename a node or port,
-- add/remove ports and change input shapes,
+- rename a node: click its name at the top. A node whose name is also its
+  Python variable (one put down from the Components panel, like
+  `New_TransferMechanism_1`) is renamed in both, everywhere the code uses it;
+  the name is checked as you type, and one Undo puts it back,
+- set a mechanism's **Size**, its `input_shapes=`, above its ports: a number
+  (`3`), or one per input (`[3, 2]`). It is written only when PsyNeuLink can
+  build the result; otherwise the code is left as it was and the reason shown,
+- rename a port, and add or remove ports,
 - swap a node's **function type**,
 - give a port a **display name** (the "display name:" field under the port; it is kept beside the model, never in the code), and name the elements of its value,
 - add, rename, change and remove a node's PsyNeuLink **labels** (see below).
@@ -64,6 +70,10 @@ See [Labels](../labels.md) for what labels are and how runs use them.
 - [x] Editing a parameter in the Inspector **updates the model source** (the
       Code Editor reflects the change).
 - [x] The canvas, inspector, and code stay consistent — one model, three views.
+- [x] Renaming a node in the Inspector and setting its Size write both into the
+      code, and Undo takes the rename back (checked by
+      `backend/tests/test_inspector_name_size.py` and
+      `frontend/e2e/inspector-name-size.spec.ts`).
 - [x] A label added in the Inspector is written into the code, reads back the
       same when the model is opened again, and Run takes it (checked by
       `backend/tests/test_labels_writer.py` and

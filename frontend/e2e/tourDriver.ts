@@ -250,19 +250,20 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
   }
   if (step.act?.setInputShape) {
     const { node, shape } = step.act.setInputShape;
-    // The Inspector's Inputs row, the one place a mechanism's size is edited
-    // (#9). Select the node first, as setParameter does.
+    // The Inspector's Size, with the ports: the one place a mechanism's size
+    // is edited (#9, #699). Select the node first, as setParameter does.
     await clickNodeOrProjection(page, node);
     await page.getByTestId("tab-inspector").click();
-    const field = page.locator('[data-testid^="port-shape-"]').first();
-    await expect(field, `no editable input shape on "${node}"`).toBeVisible({ timeout: 10_000 });
-    const value = `[${shape.join(", ")}]`;
+    const field = page.getByTestId("inspector-size");
+    await expect(field, `no Size field on "${node}"`).toBeVisible({ timeout: 10_000 });
+    // One input: its size, as the field shows it ("2"); several: one each.
+    const value = shape.length === 1 ? String(shape[0]) : `[${shape.join(", ")}]`;
     await field.click();
     await field.fill(value);
     // Enter blurs the field, which commits: the source is rewritten and the
     // model reloaded. Wait for that round trip, as setParameter does (#57).
     const committed = page.waitForResponse(
-      (r) => r.url().includes("/api/model/update-param") && r.request().method() === "POST",
+      (r) => r.url().includes("/api/model/structural-change") && r.request().method() === "POST",
       { timeout: 30_000 },
     );
     await field.press("Enter");
@@ -273,10 +274,10 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
   }
   if (step.act?.renameNode) {
     const { node, name } = step.act.renameNode;
-    // The Inspector's header (#612): double-click the name, type, Enter.
+    // The Inspector's header (#612, #699): click the name, type, Enter.
     await clickCanvasNode(page, node);
     await page.getByTestId("tab-inspector").click();
-    await page.getByTitle("Double-click to rename").first().dblclick();
+    await page.getByTitle("Click to rename").first().click();
     const field = page.locator("input:focus");
     await expect(field, `no rename field for "${node}"`).toBeVisible({ timeout: 10_000 });
     await field.fill(name);

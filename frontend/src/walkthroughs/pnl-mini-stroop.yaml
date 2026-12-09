@@ -98,7 +98,7 @@ steps:
     instruct: >-
       Each of the notebook's mechanisms has two units, one for red and one
       for blue: its default_variable=[0, 0]. Select input_node and, in the
-      Inspector's Inputs, change its shape from [1] to [2]. An input of
+      Inspector's Ports, change its Size from 1 to 2. An input of
       [1, 0] is red ink, and [0, 1] is blue ink.
     say: >-
       Give the colours two units, one for red and one for blue.
@@ -115,7 +115,7 @@ steps:
     anchor:
       node: output_node
     instruct: >-
-      And output_node too: set its input shape to [2]. Its first unit is the
+      And output_node too: set its Size to 2. Its first unit is the
       strength of the response "red", its second the strength of "blue".
       The projection between them becomes a 2 by 2 identity matrix: red ink
       feeds the red response, blue ink the blue one.
@@ -151,7 +151,7 @@ steps:
     anchor:
       node: words
     instruct: >-
-      words has two units as well: set its input shape to [2]. An input of
+      words has two units as well: set its Size to 2. An input of
       [1, 0] is the word "red", and [0, 1] the word "blue".
     say: >-
       Give the words two units too.
