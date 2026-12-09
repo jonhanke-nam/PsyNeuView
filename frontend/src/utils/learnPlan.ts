@@ -15,7 +15,7 @@ export const LOSS_METRIC: LearnMetric = {
   id: "loss",
   label: "Loss",
   unit: "training loss",
-  description: "The loss PyTorch minimises, averaged over the epoch's trials.",
+  description: "The loss PyTorch minimizes, averaged over the epoch's trials.",
 };
 
 interface CompMeta {

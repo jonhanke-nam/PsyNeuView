@@ -35,6 +35,7 @@ import {
   type TrialInput,
 } from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
+import { useT } from "@/i18n/language";
 import { namedSinglePort } from "@/utils/portWording";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
@@ -3155,6 +3156,7 @@ function NodeBand({
   style?: CSSProperties;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div
       data-testid="run-trial-node-band"
@@ -3164,7 +3166,7 @@ function NodeBand({
       // marks it on screen, and aria-current names it to assistive tech.
       aria-current={step === "active" ? "step" : undefined}
       className={step === "active" ? "pnv-step-active" : step === "pending" ? "pnv-step-pending" : undefined}
-      title={`Band: role colour (${role}), as on the graph. The current step is shown in blue.`}
+      title={t(`Band: role color (${role}), as on the graph. The current step is shown in blue.`)}
       style={{
         ...style,
         borderLeft: `3px solid ${color}`,

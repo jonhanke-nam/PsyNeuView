@@ -136,13 +136,13 @@ export const PROJECTION_KIND_INFO: Record<ProjectionKind, { label: string; meani
   },
   controller: {
     label: "controller",
-    meaning: "To or from the composition's controller, in show_graph's controller colour; its control projections end in a box.",
+    meaning: "To or from the composition's controller, in show_graph's controller color; its control projections end in a box.",
     color: "var(--pnv-projection-controller)",
     arrowhead: "box",
   },
   learning: {
     label: "learning",
-    meaning: "Part of learning: it changes the weights of a projection, in show_graph's learning colour.",
+    meaning: "Part of learning: it changes the weights of a projection, in show_graph's learning color.",
     color: "var(--pnv-projection-learning)",
     arrowhead: "normal",
   },

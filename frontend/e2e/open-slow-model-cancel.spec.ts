@@ -68,7 +68,7 @@ test.describe("a slow open can be waited for or cancelled (#509)", () => {
     await cancel.click();
     await expect(page.getByTestId("status-bar")).toHaveCount(0);
     await expect.poll(() => answers).toEqual([200]);
-    await expect(page.getByTestId("notification-message").filter({ hasText: "Opening cancelled" })).toContainText(
+    await expect(page.getByTestId("notification-message").filter({ hasText: "Opening canceled" })).toContainText(
       "stroop_reference_basic.py is still the open model",
     );
     // Nothing new was opened, and it isn't marked as a failure.

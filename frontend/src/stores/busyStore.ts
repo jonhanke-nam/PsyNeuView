@@ -46,7 +46,7 @@ export const DEFAULT_BUSY_TIMER_PLACE: BusyTimerPlace = "below";
 export const BUSY_TIMER_PLACES: { place: BusyTimerPlace; label: string }[] = [
   { place: "off", label: "Off" },
   { place: "below", label: "Below the wheel" },
-  { place: "center", label: "In the centre of the wheel" },
+  { place: "center", label: "In the center of the wheel" },
 ];
 
 /**

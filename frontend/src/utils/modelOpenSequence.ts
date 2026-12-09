@@ -18,6 +18,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { record } from "@/utils/activityLog";
+import { t } from "@/i18n/language";
 
 let newest = 0;
 
@@ -80,7 +81,7 @@ export function reportFailedOpen(attempted: string, reason: unknown, retry: () =
 export async function cancelModelOpen(): Promise<void> {
   beginModelOpen();
   useStatusStore.getState().clearStatus();
-  useNotificationStore.getState().addNotification("info", withStillShowing("Opening cancelled"));
+  useNotificationStore.getState().addNotification("info", withStillShowing(t("Opening canceled")));
   try {
     await fetch("/api/model/cancel-open", {
       method: "POST",

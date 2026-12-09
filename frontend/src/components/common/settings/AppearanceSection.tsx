@@ -112,6 +112,7 @@ import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSiz
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { windowZoomKeys } from "@/shortcuts/keyLabels";
 
@@ -399,6 +400,7 @@ function ComponentsStartRow() {
 
 // #372: favourites and recents in the icon strip, off by default.
 function StripShortcutsRow() {
+  const t = useT();
   const show = usePaletteStore((s) => s.showStripShortcuts);
   const setShow = usePaletteStore((s) => s.setShowStripShortcuts);
   return (
@@ -411,7 +413,7 @@ function StripShortcutsRow() {
         style={{ marginTop: 3 }}
       />
       <span>
-        Show favourite and recently used components in the icon strip
+        {t("Show favorite and recently used components in the icon strip")}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
           apart by a thin line (or a small "Recent" heading, when the strip's
@@ -425,6 +427,7 @@ function StripShortcutsRow() {
 
 // #395: the icon strip's tiny headings, off by default.
 function StripHeadingsRow() {
+  const t = useT();
   const show = usePaletteStore((s) => s.showStripHeadings);
   const setShow = usePaletteStore((s) => s.setShowStripHeadings);
   return (
@@ -439,10 +442,12 @@ function StripHeadingsRow() {
       <span>
         Show headings in the icon strip
         <span style={{ ...mutedStyle, display: "block" }}>
-          A tiny "Components" over the category menus and "Recent" over the
-          favourite and recent shortcuts, each sized to fit the strip on one
-          line. Off, there are no words; a thin line separates the shortcuts
-          when they are shown.
+          {t(
+            'A tiny "Components" over the category menus and "Recent" over the ' +
+              "favorite and recent shortcuts, each sized to fit the strip on one " +
+              "line. Off, there are no words; a thin line separates the shortcuts " +
+              "when they are shown.",
+          )}
         </span>
       </span>
     </label>
@@ -738,19 +743,22 @@ function CompositionButtonSizeRow() {
 const selectStyle = { marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" } as const;
 
 function GraphPointerRow() {
+  const t = useT();
   const pointer = useGraphPointerStore((s) => s.pointer);
   const setPointer = useGraphPointerStore((s) => s.setPointer);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Pointer in the graph view" htmlFor="setting-graph-pointer">
-        The arrow's tip is the exact point that clicks, so small ports, edge
-        labels and the edges themselves are easy to aim at. The hand is the
-        grab hand over the canvas and nodes. Either way, a grabbing hand shows
-        while you drag the canvas, a bend handle or an attachment dot shows
-        the arrow rather than the hand so the exact point is clear, and text
-        fields and dividers keep their own cursors. The crosshair and the
-        circle click at their centre, drawn as a dot, turn heavier while the
-        button is held over a node or edge, and show over handles and dots too.
+        {t(
+          "The arrow's tip is the exact point that clicks, so small ports, edge " +
+            "labels and the edges themselves are easy to aim at. The hand is the " +
+            "grab hand over the canvas and nodes. Either way, a grabbing hand shows " +
+            "while you drag the canvas, a bend handle or an attachment dot shows " +
+            "the arrow rather than the hand so the exact point is clear, and text " +
+            "fields and dividers keep their own cursors. The crosshair and the " +
+            "circle click at their center, drawn as a dot, turn heavier while the " +
+            "button is held over a node or edge, and show over handles and dots too.",
+        )}
       </SettingLabel>
       <select
         id="setting-graph-pointer"
@@ -1044,6 +1052,7 @@ function BusyStyleRow() {
 
 /** Whether the busy wheel shows how long it has been spinning, and where (#176, #220). */
 function BusyTimerRow() {
+  const t = useT();
   const place = useBusyStore((s) => s.timerPlace);
   const setPlace = useBusyStore((s) => s.setTimerPlace);
   return (
@@ -1064,7 +1073,7 @@ function BusyTimerRow() {
       >
         {BUSY_TIMER_PLACES.map((p) => (
           <option key={p.place} value={p.place}>
-            {p.label}
+            {t(p.label)}
             {p.place === DEFAULT_BUSY_TIMER_PLACE ? " (default)" : ""}
           </option>
         ))}

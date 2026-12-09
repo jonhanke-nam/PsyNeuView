@@ -41,6 +41,7 @@ import { Button } from "@/components/common/Button";
 import { toggleColours } from "@/components/common/toolbarStyles";
 import { openSettings } from "@/components/common/settings/sections";
 import { Z_MENU } from "@/constants/zLayers";
+import { useT } from "@/i18n/language";
 
 interface Props {
   /** Reload the model: the "What the graph shows" options rebuild the graph. */
@@ -77,6 +78,7 @@ function place(button: DOMRect): Placement {
 }
 
 export function GraphViewOptionsMenu({ reloadModel, flipVertical, flipHorizontal, expandAll, collapseAll }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -139,7 +141,7 @@ export function GraphViewOptionsMenu({ reloadModel, flipVertical, flipHorizontal
           fontWeight: open ? 600 : 400,
           whiteSpace: "nowrap",
         }}
-        title="Names, colours, ports, lines, direction, and what the graph shows"
+        title={t("Names, colors, ports, lines, direction, and what the graph shows")}
         data-testid="graph-view-options-button"
       >
         Advanced Graph View Options {"▾"}
@@ -203,6 +205,7 @@ export function GraphViewOptionsMenu({ reloadModel, flipVertical, flipHorizontal
 }
 
 function NodesGroup({ expandAll, collapseAll }: { expandAll: () => void; collapseAll: () => void }) {
+  const t = useT();
   const g = useGraphSettings();
   return (
     <Group title="Nodes">
@@ -229,8 +232,8 @@ function NodesGroup({ expandAll, collapseAll }: { expandAll: () => void; collaps
       />
       <Toggle
         testId="graph-view-option-roles"
-        label="Colour by role"
-        hint="Input, output, control… colours; off, by type"
+        label={t("Color by role")}
+        hint={t("Input, output, control… colors; off, by type")}
         checked={g.colorByRole}
         onChange={(v) => g.setColorByRole(v)}
       />

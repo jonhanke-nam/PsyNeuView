@@ -15,6 +15,7 @@
  * this page and the server come from different versions.
  */
 
+import { useT } from "@/i18n/language";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { downloadDiagnostics } from "@/utils/diagnostics";
 import { lastCheckLine, macAppLine, psyneuviewVersionLine } from "@/utils/appUpdateNotice";
@@ -105,7 +106,7 @@ export function AboutSection({ info, loadError }: { info: SettingsInfo | null; l
  * instead, as its maintainers ask.
  */
 export const CREDITS: { name: string; note: string; url: string }[] = [
-  { name: "React Flow", note: "xyflow, MIT licence", url: "https://reactflow.dev" },
+  { name: "React Flow", note: "xyflow, MIT license", url: "https://reactflow.dev" },
 ];
 
 /**
@@ -118,6 +119,7 @@ export const ASSET_CREDITS: { what: string; name: string; note: string; url: str
 ];
 
 function BuiltWith() {
+  const t = useT();
   return (
     <div data-testid="about-built-with" style={{ ...mutedStyle, marginTop: 8 }}>
       Built with{" "}
@@ -127,7 +129,7 @@ function BuiltWith() {
           <a href={c.url} target="_blank" rel="noreferrer" style={linkStyle} data-testid="about-credit">
             {c.name}
           </a>{" "}
-          ({c.note})
+          ({t(c.note)})
         </span>
       ))}
       .
