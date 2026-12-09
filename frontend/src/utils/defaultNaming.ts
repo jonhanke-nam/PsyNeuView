@@ -22,3 +22,14 @@ export function generateDefaultVarName(
   }
   return `New_${componentType}_${n}`;
 }
+
+/**
+ * The names a model's code assigns at the top level (`name = …`), read from
+ * the code itself (#698). The graph's own list of names (lineMap) is behind
+ * the code while a write is on its way, and holds the last good graph while
+ * the code doesn't build; a new name is checked against both.
+ */
+export function assignedNames(source: string | null | undefined): string[] {
+  if (!source) return [];
+  return [...source.matchAll(/^([A-Za-z_]\w*)\s*(?::[^=\n]*)?=(?!=)/gm)].map((m) => m[1]);
+}

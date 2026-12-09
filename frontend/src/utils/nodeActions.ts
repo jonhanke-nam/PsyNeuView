@@ -10,7 +10,7 @@ import { shapedBoxFor } from "@/utils/nodeBox";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { recordAction } from "@/utils/history";
-import { generateDefaultVarName } from "@/utils/defaultNaming";
+import { assignedNames, generateDefaultVarName } from "@/utils/defaultNaming";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { withBusy } from "@/stores/busyStore";
@@ -287,11 +287,49 @@ export async function addNodeToModel(
     if (!answers) return false;
     defaults = { ...defaults, ...answers };
   }
-  // #181: auto-generate `New_<Type>_<n>` against names already declared
-  // in the active file (lineMap is the authoritative source). User renames
-  // afterwards via the inspector — see issue body for the rationale.
-  const existingNames = Object.keys(useModelStore.getState().lineMap);
-  const varName = generateDefaultVarName(mechType, existingNames);
+  // #698: one placement at a time. Each picks its name from the names the
+  // file has, and the page learns a new node's name only when its write comes
+  // back: two placements made together (Option-clicks, a drop and a click)
+  // both picked New_<Type>_1, and the second write was declared twice.
+  const placementId = newPlacementId();
+  return oneAtATime(() => placeNode(filePath, mechType, defaults, setSource, loadModel, addNotification, placementId, dropPosition, composition));
+}
+
+let placing: Promise<unknown> = Promise.resolve();
+
+/** Run placements one after another, in the order they were asked for (#698). */
+function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+  const next = placing.then(run, run);
+  placing = next.catch(() => undefined);
+  return next;
+}
+
+/** An id for one placement, so a retried write can't add it twice (#698). */
+function newPlacementId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+async function placeNode(
+  filePath: string,
+  mechType: string,
+  defaults: Record<string, string>,
+  setSource: (s: string) => void,
+  loadModel: (m: any, l?: any) => void,
+  addNotification: (type: any, msg: string) => void,
+  placementId: string,
+  dropPosition?: { x: number; y: number },
+  composition?: string,
+): Promise<boolean> {
+  // #181: auto-generate `New_<Type>_<n>` against names already in the active
+  // file. User renames afterwards via the inspector. #698: the code's own
+  // assignments count too, so a name is never reused while the graph (built
+  // from lineMap) is behind the code, or holding the last good graph.
+  const { lineMap, source } = useModelStore.getState();
+  const varName = generateDefaultVarName(mechType, [...Object.keys(lineMap), ...assignedNames(source)]);
   // #252: nothing the user creates appears off-screen. With no point chosen
   // (a menu, a shortcut, the assistant), it goes in the middle of the graph
   // as it is showing, not wherever the layout would put it.
@@ -332,6 +370,7 @@ export async function addNodeToModel(
           type: mechType,
           params: defaults,
           composition: compVarName,
+          placement_id: placementId,
         },
       }),
     });
