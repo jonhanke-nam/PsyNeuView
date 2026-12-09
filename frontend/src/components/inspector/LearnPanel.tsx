@@ -145,6 +145,12 @@ export function LearnPanel() {
   trainingSetNameRef.current = trainingSetName;
   const pendingSetRef = useRef<string | null>(null);
   const gridFileRef = useRef<string | null>(null);
+  // The learner's own trials, kept across a reload; not a set or the placeholders.
+  const typedRef = useRef(false);
+  const markTyped = useCallback(() => {
+    typedRef.current = true;
+    setTrainingSetName(TYPED);
+  }, []);
   const compositionMeta = useModelStore((s) => s.compositionMeta);
   const activeComposition = useModelStore((s) => s.activeComposition);
   const storeNodes = useModelStore((s) => s.nodes);
@@ -323,7 +329,8 @@ export function LearnPanel() {
     const sets = setsFor(inputSets, "learn", compositionName, compositionNames.length);
     const kept = sameFile && want ? sets.find((s) => s.name === want) : undefined;
     const prev = cellsRef.current;
-    if (!kept && sameFile && want === TYPED && [...inputs, ...targets].some((n) => prev.inputs[n.varName] || prev.targets[n.varName])) {
+    const keepTyped = typedRef.current || pendingSetRef.current === TYPED;
+    if (!kept && sameFile && want === TYPED && keepTyped && [...inputs, ...targets].some((n) => prev.inputs[n.varName] || prev.targets[n.varName])) {
       // #673: keep the typed trials, node by node; a new node gets defaults.
       const keep = (cells: Record<string, string[][]>, nodes: LearnNodeInfo[]) =>
         Object.fromEntries(nodes.map((n) => [
@@ -354,10 +361,12 @@ export function LearnPanel() {
       setNumTrials(ins.trials);
       if (declared.epochs) setEpochs(declared.epochs);
       setTrainingSetName(declared.name);
+      typedRef.current = false;
     } else {
       setInputCells(inDefaults);
       setTargetCells(tgtDefaults);
       setTrainingSetName("");
+      typedRef.current = false;
     }
     // numTrials intentionally omitted: trial-count changes are handled by
     // resizeTrials below, preserving existing cell values.
@@ -384,8 +393,9 @@ export function LearnPanel() {
         setNumTrials(ins.trials);
         if (chosen.epochs) setEpochs(chosen.epochs);
         setTrainingSetName(name);
+        typedRef.current = false;
       } else {
-        setTrainingSetName(TYPED);
+        markTyped();
       }
     },
     [trainingSets, inputNodes, targetNodes],
@@ -394,11 +404,11 @@ export function LearnPanel() {
   // #673: a changed cell or trial count means the trials are no longer the set's.
   const editInputCells = useCallback((next: React.SetStateAction<Record<string, string[][]>>) => {
     setInputCells(next);
-    setTrainingSetName(TYPED);
+    markTyped();
   }, []);
   const editTargetCells = useCallback((next: React.SetStateAction<Record<string, string[][]>>) => {
     setTargetCells(next);
-    setTrainingSetName(TYPED);
+    markTyped();
   }, []);
 
   const resizeTrials = useCallback(
@@ -423,7 +433,7 @@ export function LearnPanel() {
         Object.fromEntries(Object.entries(c).filter(([k]) => Number(k.split("|")[1]) < clamped));
       setInputChoices(keep);
       setTargetChoices(keep);
-      setTrainingSetName(TYPED);
+      markTyped();
     },
     [inputNodes, targetNodes],
   );
@@ -488,7 +498,7 @@ export function LearnPanel() {
       setTargetChoices({});
       setNumTrials(parsed.trials);
       if (parsed.epochs) setEpochs(parsed.epochs);
-      setTrainingSetName(TYPED);
+      markTyped();
     },
     [inputNodes, targetNodes],
   );

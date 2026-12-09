@@ -233,6 +233,14 @@ export function RunPanel() {
   const pendingSetRef = useRef<string | null>(null);
   // The typed trials, for keeping them across a same-file reload (#673).
   const inputCellsRef = useRef<Record<string, string[][]>>({});
+  // True once the trials shown are the learner's own (typed, pasted, loaded
+  // from a file or a record), not a set or the defaults: only those are kept
+  // across a reload as "Typed trials" (#673).
+  const typedRef = useRef(false);
+  const markTyped = useCallback(() => {
+    typedRef.current = true;
+    setInputSetName(TYPED);
+  }, []);
   const storeNodes = useModelStore((s) => s.nodes);
   const storeEdges = useModelStore((s) => s.edges);
   const modelLabels = useModelStore((s) => s.modelLabels);
@@ -463,7 +471,8 @@ export function RunPanel() {
     // #673: typed trials ("Typed trials (not saved)") are kept too, node by
     // node: a reload doesn't replace what the learner typed with a set.
     const prev = inputCellsRef.current;
-    if (!kept && sameFile && want === TYPED && inputs.some((n) => prev[n.varName])) {
+    const keepTyped = typedRef.current || pendingSetRef.current === TYPED;
+    if (!kept && sameFile && want === TYPED && keepTyped && inputs.some((n) => prev[n.varName])) {
       const trials = Math.max(1, ...inputs.map((n) => prev[n.varName]?.length ?? 0));
       const cells: Record<string, string[][]> = {};
       for (const n of inputs) {
@@ -484,9 +493,11 @@ export function RunPanel() {
       setInputCells(fromSet.texts);
       setNumTrials(fromSet.trials);
       setInputSetName(declared.name);
+      typedRef.current = false;
     } else {
       setInputCells(defaults);
       setInputSetName("");
+      typedRef.current = false;
     }
     setRemovedTrials([]);
   }, [filePath, compositionNames, storeNodes, storeEdges, inputSets]);
@@ -508,9 +519,10 @@ export function RunPanel() {
         setInputCells(fromSet.texts);
         setNumTrials(fromSet.trials);
         setInputSetName(name);
+        typedRef.current = false;
         setRemovedTrials([]);
       } else {
-        setInputSetName(TYPED);
+        markTyped();
       }
     },
     [runSets, inputNodes],
@@ -746,7 +758,7 @@ export function RunPanel() {
     }
     setInputCells(cells);
     setNumTrials(record.numTrials || record.inputs[0]?.trials.length || 1);
-    setInputSetName(TYPED);
+    markTyped();
   }, [inputNodes]);
 
   // Re-run a saved record: reflect its inputs in the form and submit them
@@ -792,7 +804,7 @@ export function RunPanel() {
         return { ...prev, [varName]: next };
       });
       // #673: once a trial is changed, the trials are no longer the set's.
-      if (inputCellsRef.current[varName]?.[trial]?.[port] !== value) setInputSetName(TYPED);
+      if (inputCellsRef.current[varName]?.[trial]?.[port] !== value) markTyped();
     },
     [],
   );
@@ -809,7 +821,7 @@ export function RunPanel() {
       return next;
     });
     setNumTrials((n) => n + 1);
-    setInputSetName(TYPED);
+    markTyped();
   }, [inputNodes]);
 
   const removeTrial = useCallback(
@@ -827,7 +839,7 @@ export function RunPanel() {
         return next;
       });
       setNumTrials((n) => Math.max(1, n - 1));
-      setInputSetName(TYPED);
+      markTyped();
     },
     [inputCells],
   );
@@ -856,7 +868,7 @@ export function RunPanel() {
     });
     setNumTrials(restoredLength);
     setRemovedTrials((stack) => stack.slice(0, -1));
-    setInputSetName(TYPED);
+    markTyped();
   }, [removedTrials, inputCells, inputNodes]);
 
   // CSV escape hatch: parse a pasted block (newline = trial, comma = element,
@@ -888,7 +900,7 @@ export function RunPanel() {
         return next;
       });
       setNumTrials(trials);
-      setInputSetName(TYPED);
+      markTyped();
       // A pasted block reshapes every node's grid; stale snapshots from before
       // the paste would restore rows that no longer fit.
       setRemovedTrials([]);
@@ -957,7 +969,7 @@ export function RunPanel() {
       }
       setInputCells(cells);
       setNumTrials(parsed.trials);
-      setInputSetName(TYPED);
+      markTyped();
       setRemovedTrials([]);
     },
     [inputNodes],
