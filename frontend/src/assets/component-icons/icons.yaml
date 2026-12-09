@@ -80,10 +80,6 @@ items:
     source: metacell
     metacell_path: src/client/assets/svg/node/green-book.svg
     meaning: "MetaCell's book: a store of episodes"
-  LeabraMechanism:
-    file: leabra-mechanism.svg
-    source: original
-    meaning: "ring + stacked layers: a layered network"
   ObjectiveMechanism:
     file: objective-mechanism.svg
     source: metacell

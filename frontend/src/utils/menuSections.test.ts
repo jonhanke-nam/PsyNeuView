@@ -32,7 +32,7 @@ describe("menu sections (#695)", () => {
 
   it("Processing: small subgroups in place, in PsyNeuLink's order", () => {
     expect(buildMenuSections(find("mechanisms.processing")).map(show)).toEqual([
-      "Processing: ProcessingMechanism (base), LeabraMechanism",
+      "Processing: ProcessingMechanism (base)",
       "Transfer: TransferMechanism (base), KohonenMechanism",
       "Recurrent: RecurrentTransferMechanism (base), KWTAMechanism, LCAMechanism, ContrastiveHebbianMechanism",
       "Integrator: IntegratorMechanism (base), TimerMechanism, DDM, EpisodicMemoryMechanism",

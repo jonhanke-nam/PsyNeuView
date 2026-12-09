@@ -53,7 +53,7 @@ Mechanism
  |    |    +-- ComparatorMechanism     -- Compares sample vs target
  |    |         +-- PredictionErrorMechanism
  |    +-- EpisodicMemoryMechanism      -- Episodic memory storage/retrieval
- |    +-- LeabraMechanism              -- Leabra network (needs the optional leabra package)
+ |    +-- LeabraMechanism              -- Leabra network (deprecated; not in the panel, #708)
  |    +-- CompositionInterfaceMechanism -- CIM (bridge between compositions)
  +-- ModulatoryMechanism_Base
       +-- ControlMechanism             -- Modulates parameters via control signals
@@ -177,7 +177,6 @@ checks), give it a file under `component-icons/`, and add its line to
 | TimerMechanism | `timer-mechanism.svg` | original | ring + clock hands: counts time |
 | DDM | `ddm.svg` | original | ring + a random walk: noisy evidence drifting to a bound |
 | EpisodicMemoryMechanism | `episodic-memory-mechanism.svg` | MetaCell `node/green-book.svg` | MetaCell's book: a store of episodes |
-| LeabraMechanism | `leabra-mechanism.svg` | original | ring + stacked layers: a layered network |
 | ObjectiveMechanism | `objective-mechanism.svg` | MetaCell `detect.svg` | MetaCell's crosshair: aims at a target and scores the result |
 | ComparatorMechanism | `comparator-mechanism.svg` | original | ring + opposed arrows: sample against target |
 | PredictionErrorMechanism | `prediction-error-mechanism.svg` | original | ring + a step: the jump between expected and received |

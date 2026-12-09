@@ -120,10 +120,9 @@ describe("which items the panel lists (#620)", () => {
     expect(itemShown(learning, false, {})).toBe(false);
     expect(itemShown(learning, true, {})).toBe(true);
   });
-  it("Kohonen and Leabra once the runner has answered; listed (greyed) even when it can't make them", () => {
-    expect(itemShown({ type: "LeabraMechanism" }, false, null)).toBe(false);
-    expect(itemShown({ type: "LeabraMechanism" }, false, { LeabraMechanism: "Not available: no leabra" })).toBe(true);
-    expect(itemShown({ type: "LeabraMechanism" }, false, {})).toBe(true);
+  it("Kohonen once the runner has answered; listed (greyed) even when it can't make it", () => {
+    expect(itemShown({ type: "KohonenMechanism" }, false, null)).toBe(false);
+    expect(itemShown({ type: "KohonenMechanism" }, false, {})).toBe(true);
     expect(itemShown({ type: "KohonenMechanism" }, false, { KohonenMechanism: "Not available: a PsyNeuLink 0.20 bug" })).toBe(true);
   });
   it("everything else straight away", () => {
