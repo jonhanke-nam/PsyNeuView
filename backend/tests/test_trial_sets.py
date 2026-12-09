@@ -252,3 +252,17 @@ def test_an_imported_csv_saved_as_a_set_builds(tmp_path):
                    inputs=got["inputs"])
     assert resp.status_code == 200, resp.text
     assert _sets(resp)["from_csv"]["inputs"] == {"a": [[1.0], [0.0]], "b": [[1.0, 0.0], [0.0, 1.0]]}
+
+
+def test_a_set_for_a_node_with_several_ports_is_offered(tmp_path):
+    source = MODEL.replace(
+        "a = pnl.TransferMechanism(name='a', input_shapes=1)",
+        "a = pnl.TransferMechanism(name='a', input_ports=[{pnl.NAME: 'P', pnl.VARIABLE: [0, 0]}, "
+        "{pnl.NAME: 'Q', pnl.VARIABLE: [0]}])",
+    )
+    path = _model(tmp_path, source)
+    resp = _change(path, action="add_trial_set", name="two_ports", kind="run", composition="comp",
+                   inputs={"a": [[[1, 0], [0.5]], [[0, 1], [1]]], "b": ["left", "right"]})
+    assert resp.status_code == 200, resp.text
+    assert "a: [[[1, 0], [0.5]], [[0, 1], [1]]]," in path.read_text()
+    assert _sets(resp)["two_ports"]["inputs"]["a"] == [[[1.0, 0.0], [0.5]], [[0.0, 1.0], [1.0]]]
