@@ -37,6 +37,7 @@ import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
 import { LearningSection } from "./LearningSection";
 import { compositionOf } from "@/utils/learningPathway";
+import { declaredKind, removePort, useAddPortDialog, useDeclaredPorts, type AddPortKind } from "@/utils/addPort";
 import { LabelsDictsSection } from "./LabelsDictsSection";
 import type { EditGroup, LabelKind } from "@/utils/labelEdits";
 import { logSeries } from "@/utils/logSeries";
@@ -363,70 +364,6 @@ async function sendPortRename(
   return data;
 }
 
-async function sendPortAdd(
-  filePath: string,
-  varName: string,
-  portKind: PortKind,
-  currentNames: string[],
-  newName: string,
-  signal?: AbortSignal,
-) {
-  // #1029: these endpoints edit the file on disk, so unsaved editor
-  // text must reach it first or the edit is computed from stale source.
-  await useModelStore.getState().flushBuffer();
-  const resp = await fetch("/api/model/add-port", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      file_path: filePath,
-      var_name: varName,
-      port_kind: portKind,
-      current_names: currentNames,
-      new_name: newName,
-      ...modelViewOptions(), // #431
-    }),
-    signal,
-  });
-  const text = await resp.text();
-  if (!text) throw new Error("Server returned empty response (may be reloading)");
-  let data;
-  try { data = JSON.parse(text); } catch { throw new Error("Server returned invalid JSON (may be reloading)"); }
-  if (!resp.ok) throw new Error(data.detail || "Port add failed");
-  return data;
-}
-
-async function sendPortRemove(
-  filePath: string,
-  varName: string,
-  portKind: PortKind,
-  currentNames: string[],
-  portName: string,
-  signal?: AbortSignal,
-) {
-  // #1029: these endpoints edit the file on disk, so unsaved editor
-  // text must reach it first or the edit is computed from stale source.
-  await useModelStore.getState().flushBuffer();
-  const resp = await fetch("/api/model/remove-port", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      file_path: filePath,
-      var_name: varName,
-      port_kind: portKind,
-      current_names: currentNames,
-      port_name: portName,
-      ...modelViewOptions(), // #431
-    }),
-    signal,
-  });
-  const text = await resp.text();
-  if (!text) throw new Error("Server returned empty response (may be reloading)");
-  let data;
-  try { data = JSON.parse(text); } catch { throw new Error("Server returned invalid JSON (may be reloading)"); }
-  if (!resp.ok) throw new Error(data.detail || "Port remove failed");
-  return data;
-}
-
 // AbortController for cancelling stale param update requests
 let paramUpdateController: AbortController | null = null;
 let functionTypeController: AbortController | null = null;
@@ -505,6 +442,12 @@ export function InspectorPanel() {
   const traceStepValues = useModelStore((s) => s.traceStepValues);
   const modelLabels = useModelStore((s) => s.modelLabels);
   const filePath = useModelStore((s) => s.filePath);
+  // #656: which ports the code writes, so × is offered for exactly those.
+  const modelSource = useModelStore((s) => s.source);
+  const declaredPorts = useDeclaredPorts((s) => s.ports);
+  useEffect(() => {
+    if (modelSource) void useDeclaredPorts.getState().refresh(modelSource);
+  }, [modelSource]);
   const setSource = useModelStore((s) => s.setSource);
   const loadModelFromServer = useModelStore((s) => s.loadModelFromServer);
   const addNotification = useNotificationStore((s) => s.addNotification);
@@ -654,15 +597,6 @@ export function InspectorPanel() {
     [runPortOp, filePath]
   );
 
-  const handlePortAdd = useCallback(
-    (varName: string, portKind: PortKind, currentNames: string[], newName: string) =>
-      runPortOp(
-        `Added ${portKind} port ${newName} to ${varName}`,
-        (signal) => sendPortAdd(filePath!, varName, portKind, currentNames, newName, signal),
-      ),
-    [runPortOp, filePath]
-  );
-
   // Rename a node's display name (#612). Renames the PNL `name=`; collisions
   // against existing node names come back as a 400 shown inline in the header.
   const handleNodeRename = useCallback(
@@ -700,15 +634,6 @@ export function InspectorPanel() {
       }
     },
     [filePath, setSource, loadModelFromServer, addNotification]
-  );
-
-  const handlePortRemove = useCallback(
-    (varName: string, portKind: PortKind, currentNames: string[], portName: string) =>
-      runPortOp(
-        `Removed ${portKind} port ${portName} from ${varName}`,
-        (signal) => sendPortRemove(filePath!, varName, portKind, currentNames, portName, signal),
-      ),
-    [runPortOp, filePath]
   );
 
   // #404: persist a port display-name override into the sidecar
@@ -1731,8 +1656,12 @@ export function InspectorPanel() {
           fontScale={fontScale}
           modelLabels={modelLabels}
           onRename={handlePortRename}
-          onAdd={handlePortAdd}
-          onRemove={handlePortRemove}
+          // #656: + opens the Add port dialog; × removes a port the code writes.
+          onOpenAdd={(kind) => useAddPortDialog.getState().show({ nodeId: selectedNode!.id, kind })}
+          declaredKind={(shownAs, name) => declaredKind(declaredPorts, data.varName, shownAs, name)}
+          onRemoveDeclared={(kind, name) =>
+            void removePort({ varName: data.varName, label: data.label || data.varName, kind, name })
+          }
           onSetDisplayName={handlePortDisplayName}
           onInputShapeChange={(varName, newShape) =>
             handleParamChange(varName, "input_shapes", newShape, "mechanism", undefined)
@@ -1979,16 +1908,6 @@ const PORT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_\-]*$/;
 // Accepts: 3 | [3] | [3, 2] | (3,) | (3, 2)
 const SHAPE_SPEC_PATTERN = /^(\d+|[\[\(]\s*\d+(\s*,\s*\d+)*\s*,?\s*[\]\)])$/;
 
-function nextDefaultPortName(kind: PortKind, existing: string[]): string {
-  const prefix = kind === "input" ? "new_input" : "new_output";
-  const used = new Set(existing);
-  for (let i = 1; i < 1000; i++) {
-    const candidate = `${prefix}_${i}`;
-    if (!used.has(candidate)) return candidate;
-  }
-  return `${prefix}_${Date.now()}`;
-}
-
 function countAttachedProjections(
   nodeId: string,
   portKind: PortKind,
@@ -2050,8 +1969,9 @@ function PortsSection({
   fontScale,
   modelLabels,
   onRename,
-  onAdd,
-  onRemove,
+  onOpenAdd,
+  declaredKind: kindInCode,
+  onRemoveDeclared,
   onSetDisplayName,
   onInputShapeChange,
 }: {
@@ -2069,8 +1989,11 @@ function PortsSection({
   // own display_name and offer inline editing.
   modelLabels: ModelLabels | null;
   onRename: (varName: string, kind: PortKind, names: string[], oldName: string, newName: string) => void;
-  onAdd: (varName: string, kind: PortKind, names: string[], newName: string) => void;
-  onRemove: (varName: string, kind: PortKind, names: string[], portName: string) => void;
+  /** Open the Add port dialog (#656): with a kind, or null to choose one there. */
+  onOpenAdd: (kind: AddPortKind | null) => void;
+  /** The kind a shown port is written under in the code, or null when the code doesn't write it. */
+  declaredKind: (shownAs: PortKind, name: string) => AddPortKind | null;
+  onRemoveDeclared: (kind: AddPortKind, name: string) => void;
   onSetDisplayName: (varName: string, kind: PortKind, portName: string, newLabel: string) => void;
   onInputShapeChange: (varName: string, newShape: string) => void;
 }) {
@@ -2101,26 +2024,7 @@ function PortsSection({
           <Button
             kind="small" size="icon"
             style={{ fontSize: s(11) }}
-            onClick={() => {
-              const proposed = window.prompt(
-                `Name for new ${kind} port on ${varName}:`,
-                nextDefaultPortName(kind, names),
-              );
-              if (proposed === null) return;
-              const trimmed = proposed.trim();
-              if (!trimmed) return;
-              if (!PORT_NAME_PATTERN.test(trimmed)) {
-                window.alert(
-                  `Invalid port name "${trimmed}". Must start with a letter or underscore and contain only letters, digits, underscores, or hyphens.`
-                );
-                return;
-              }
-              if (names.includes(trimmed)) {
-                window.alert(`Port "${trimmed}" already exists on ${varName}.`);
-                return;
-              }
-              onAdd(varName, kind, names, trimmed);
-            }}
+            onClick={() => onOpenAdd(kind)}
             title={`Add ${kind} port`}
           >
             +
@@ -2155,7 +2059,8 @@ function PortsSection({
             yamlCursorContext?.kind === kind
           }
           attachedProjections={countAttachedProjections(nodeId, kind, p.name, edges)}
-          canRemove={ports.length > 1}
+          // #656: only a port the code writes can be taken out of it.
+          canRemove={kindInCode(kind, p.name) !== null}
           readOnly={readOnly}
           shapeEditable={kind === "input" && inputShapeEditable}
           shapeReadOnlyReason={
@@ -2180,7 +2085,10 @@ function PortsSection({
             }
             onRename(varName, kind, names, p.name, newName);
           }}
-          onRemove={() => onRemove(varName, kind, names, p.name)}
+          onRemove={() => {
+            const inCode = kindInCode(kind, p.name);
+            if (inCode) onRemoveDeclared(inCode, p.name);
+          }}
           onShapeChange={(newShape) => onInputShapeChange(varName, newShape)}
         />
       ))}
@@ -2189,8 +2097,20 @@ function PortsSection({
 
   return (
     <div style={{ minWidth: 200 }}>
-      <div style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}>
+      <div style={{ display: "flex", alignItems: "center", fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}>
         Ports
+        {!readOnly && (
+          // #656: every kind this mechanism takes, chosen in the dialog.
+          <Button
+            kind="small"
+            data-testid="inspector-add-port"
+            style={{ marginLeft: "auto", fontSize: s(11) }}
+            onClick={() => onOpenAdd(null)}
+            title="Add a port to this mechanism: input, output, or a control or gating signal"
+          >
+            + Add port…
+          </Button>
+        )}
       </div>
       {renderList("input", inputPorts, inputNames)}
       {renderList("output", outputPorts, outputNames)}
@@ -2417,7 +2337,7 @@ function PortRow({
           disabled={!canRemove}
           title={
             !canRemove
-              ? `Cannot remove the last ${kind} port — mechanisms must have at least one.`
+              ? "One of the mechanism's own ports, not written in its code, so it can't be removed here."
               : attachedProjections > 0
                 ? `Remove (${attachedProjections} attached projection${attachedProjections === 1 ? "" : "s"} will be orphaned)`
                 : "Remove port"
