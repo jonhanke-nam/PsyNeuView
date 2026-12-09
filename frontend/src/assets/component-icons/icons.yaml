@@ -239,10 +239,6 @@ items:
     file: transfer-with-costs.svg
     source: original
     meaning: "an S-curve plus a cost line under it"
-  Angle:
-    file: angle.svg
-    source: original
-    meaning: "an angle: maps values onto angles"
   HypersphericalToCartesian:
     file: hyperspherical-to-cartesian.svg
     source: original

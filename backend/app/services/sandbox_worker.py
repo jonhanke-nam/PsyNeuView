@@ -3096,13 +3096,13 @@ def task_connection_options(params):
 
 
 def task_palette_check(params):
-    """Which Components-panel items this PsyNeuLink can't make (#620, #621).
+    """Which Components-panel items this PsyNeuLink can't make (#620).
 
     Asked of the model runner, so the answer follows a switch of PsyNeuLink
     source (the server's own ``psyneulink`` import is the one it started
     with). Returns ``{"unavailable": {type: reason}}``; the panel hides each
     listed type with its reason, and shows it again once PsyNeuLink can make
-    it (a later release that exports ``Angle``, say).
+    it (a release whose KohonenMechanism constructor works, say).
     """
     import importlib.util
 
@@ -3110,10 +3110,6 @@ def task_palette_check(params):
 
     version = getattr(pnl, "__version__", "?")
     out = {}
-    # #621: Angle is in transferfunctions but missing from its __all__ in
-    # 0.20.2.0, so ``pnl.Angle()`` can't run.
-    if not hasattr(pnl, "Angle"):
-        out["Angle"] = f"PsyNeuLink {version} doesn't export Angle (pnl.Angle), so code that uses it can't run."
     # #620: LeabraMechanism needs the optional leabra package.
     if importlib.util.find_spec("leabra") is None:
         out["LeabraMechanism"] = "LeabraMechanism needs the optional leabra package, which isn't installed."
