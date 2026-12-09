@@ -1842,6 +1842,8 @@ def task_run(params):
         "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    # #672: a Run after a Learn uses the learned weights, as in PsyNeuLink.
+    weights_report = _apply_session_weights(comp, params)
 
     # Resolve inputs
     pnl_inputs = {}
@@ -1915,6 +1917,7 @@ def task_run(params):
             else f"AutodiffComposition runs under PyTorch; the {effective_mode} selection does not apply."
         )
         result["build"] = build_info
+        result["weightsApplied"] = weights_report
         return result
 
     # Enable logging
@@ -2031,6 +2034,8 @@ def task_run(params):
         # #468: how long building the model took, and whether a kept build
         # was reused ("hit"), so build and trial time are reported apart.
         "build": build_info,
+        # #672: which weights the run used (None: the code's own).
+        "weightsApplied": weights_report,
     }
 
 
@@ -2077,25 +2082,76 @@ def run_log_entry(log_dict, execution_id):
 def task_learn(params):
     """Train a learning-capable composition (#534 L1; non-autodiff #997)."""
     import psyneulink as pnl
-    from app.services.pathway_learning import METRICS, mean_trial_seconds
 
     file_path = params["file_path"]
     comp_name = params["composition_name"]
-    inputs = params["inputs"]
-    targets = params.get("targets") or {}
-    epochs = int(params.get("epochs", 10))
-    learning_rate = params.get("learning_rate")
     requested_mode = params.get("execution_mode")
 
     # A model file's own driver code may raise once its runs are no-op'd;
-    # the Composition is built by then (#796, #161).
+    # the Composition is built by then (#796, #161). The registry is reset as
+    # for a run, so the projections keep their real names: learned weights
+    # are kept by name (#672), and a warm worker that loaded the model before
+    # would otherwise call them "Input Weights-1".
     def _load():
-        return load_module(file_path, tolerate_exec_error=True)
+        return load_module(file_path, reset_registry=True, tolerate_exec_error=True)
 
     module, comp, build_info = _built_for_execution(
         "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    # #672: continue from the weights this model learned earlier in the
+    # session (or the saved ones the user chose), as PsyNeuLink does.
+    weights_report = _apply_session_weights(comp, params)
+    result = _task_learn_composition(comp, module, params, pnl)
+    if isinstance(result, dict) and "error" not in result:
+        result["build"] = build_info
+        result["compositionName"] = comp_name
+        result["weightsApplied"] = weights_report
+        from app.services import trained_weights
+
+        result["trainedWeights"] = trained_weights.to_lists(trained_weights.extract(comp))
+    return result
+
+
+def task_weights_shapes(params):
+    """The shape of each projection a Learn changes, to match saved weights
+    against (#672)."""
+    import psyneulink as pnl
+    from app.services import trained_weights
+
+    file_path = params["file_path"]
+    comp_name = params["composition_name"]
+
+    def _load():
+        return load_module(file_path, reset_registry=True, tolerate_exec_error=True)
+
+    module, comp, _ = _built_for_execution("run", file_path, comp_name, None, _load)
+    if comp is None or not isinstance(comp, pnl.Composition):
+        return missing_composition_error(module, comp_name)
+    return {"shapes": trained_weights.shapes(comp)}
+
+
+def _apply_session_weights(comp, params):
+    """Put the session's weights for this model on ``comp`` (#672).
+
+    Returns what was applied and skipped, or None when the run uses the
+    code's own weights."""
+    weights = params.get("initial_weights")
+    if not weights:
+        return None
+    from app.services import trained_weights
+
+    return trained_weights.apply(comp, weights)
+
+
+def _task_learn_composition(comp, module, params, pnl):
+    from app.services.pathway_learning import METRICS, mean_trial_seconds
+
+    inputs = params["inputs"]
+    targets = params.get("targets") or {}
+    epochs = int(params.get("epochs", 10))
+    learning_rate = params.get("learning_rate")
+    requested_mode = params.get("execution_mode")
     if not _is_autodiff(comp):
         # #997: a plain Composition trains through its learning pathways under
         # Python. One implementation, shared with the in-process executor. In
@@ -2121,8 +2177,6 @@ def task_learn(params):
             resolve_node=_resolve_input_node, serialize=to_json,
             on_epoch=on_epoch,
         )
-        if isinstance(result, dict):
-            result["build"] = build_info
         return result
     if epochs < 1:
         return {"error": "epochs must be >= 1"}
@@ -2240,7 +2294,6 @@ def task_learn(params):
         "metric": METRICS["loss"],
         # #357: each trial's mean time over the epochs, aligned with `results`.
         "trial_seconds": mean_trial_seconds(learn_trial_seconds, num_trials, epochs),
-        "build": build_info,
     }
 
 
@@ -5316,6 +5369,7 @@ def _handle_one_task(payload_str: str) -> str:
         "introspect": _introspect_kept,
         "run": task_run,
         "learn": task_learn,
+        "weights_shapes": task_weights_shapes,
         "get_input_nodes": task_get_input_nodes,
         "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,

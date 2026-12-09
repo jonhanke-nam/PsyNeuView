@@ -116,6 +116,7 @@ def run_model(
     execution_mode: str | None = None,
     log_nodes: list[str] | None = None,
     on_progress=None,
+    initial_weights: dict | None = None,
 ) -> dict:
     """Execute a composition from a .py file with the given inputs.
 
@@ -142,6 +143,8 @@ def run_model(
             "execution_mode": execution_mode,
             "log_nodes": log_nodes,
             "stream_progress": on_progress is not None,
+            # #672: the weights this model learned earlier in the session.
+            "initial_weights": initial_weights,
         }, on_progress=on_progress)
     with assistant_review.guard_imports():
         return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
@@ -303,6 +306,7 @@ def learn_model(
     learning_rate: float | None = None,
     execution_mode: str | None = None,
     use_sandbox: bool = True,
+    initial_weights: dict | None = None,
 ) -> dict:
     """Train a learning-capable composition with supervised targets (#534, L1).
 
@@ -331,6 +335,7 @@ def learn_model(
             "epochs": epochs,
             "learning_rate": learning_rate,
             "execution_mode": execution_mode,
+            "initial_weights": initial_weights,
         })
     with assistant_review.guard_imports():
         return _learn_model_inprocess(
