@@ -1954,10 +1954,16 @@ def task_run(params):
     label_recorder = watch_output_labels(comp, run_kwargs)
     # #334: time each trial inside the run (added after pnl_call so the shown
     # call stays the user's own).
-    trial_seconds = add_trial_timing(
-        run_kwargs,
-        on_trial=_emit_trial_progress if params.get("stream_progress") else None,
-    )
+    on_trial = None
+    if params.get("stream_progress"):
+        # #681: name the nodes that run until they reach something, so a run
+        # stopped at its time limit can say why it may never have ended; and
+        # carry each trial's output, so a stopped run keeps what finished.
+        _emit_progress({"waits": _waiting_nodes(comp)})
+
+        def on_trial(count, seconds):
+            _emit_trial_progress(count, seconds, _trial_output(comp, count))
+    trial_seconds = add_trial_timing(run_kwargs, on_trial=on_trial)
 
     debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
         comp, pnl_inputs, run_kwargs=run_kwargs
@@ -2294,15 +2300,75 @@ def _debugger_hook_available() -> bool:
     return True
 
 
-def _emit_trial_progress(count, seconds):
-    """One progress line per finished trial, for the parent to relay (#357).
+def _emit_progress(event: dict) -> None:
+    """One progress line, for the parent to relay (#357).
 
     Written to the real stdout: a model's own prints are routed to stderr
     while it loads (#865), and this line is for the parent, not the model.
     """
     out = sys.__stdout__
-    out.write(PROGRESS_MARKER + json.dumps({"trial": count, "seconds": round(seconds, 6)}) + "\n")
+    out.write(PROGRESS_MARKER + json.dumps(event) + "\n")
     out.flush()
+
+
+def _emit_trial_progress(count, seconds, output=None):
+    """One progress line per finished trial (#357), with its output when it
+    is small enough to carry (#681)."""
+    event = {"trial": count, "seconds": round(seconds, 6)}
+    if output is not None:
+        event["output"] = output
+    _emit_progress(event)
+
+
+#: A trial's output larger than this (as JSON) isn't carried in its progress line.
+_MAX_TRIAL_OUTPUT_CHARS = 20_000
+
+
+def _trial_output(comp, count):
+    """The output of trial ``count`` (1-based) of the run in flight, or None."""
+    try:
+        results = comp.results
+        if len(results) < count:
+            return None
+        out = to_json(results[count - 1])
+        return out if len(json.dumps(out)) <= _MAX_TRIAL_OUTPUT_CHARS else None
+    except Exception:
+        return None
+
+
+def _waiting_nodes(comp) -> list:
+    """The nodes that run until they reach something (#681): a DDM, or any
+    node executed until finished whose function has a threshold. Each with
+    its threshold and noise when they are plain numbers."""
+    waits = []
+    for node in getattr(comp, "nodes", []) or []:
+        try:
+            if not getattr(node, "execute_until_finished", False):
+                continue
+            fn = getattr(node, "function", None)
+            threshold = _plain_number(getattr(getattr(fn, "defaults", None), "threshold", None))
+            if threshold is None and type(node).__name__ != "DDM":
+                continue
+            waits.append({
+                "name": node.name,
+                "kind": type(node).__name__,
+                "threshold": threshold,
+                "noise": _plain_number(getattr(getattr(fn, "defaults", None), "noise", None)),
+            })
+        except Exception:
+            continue
+    return waits
+
+
+def _plain_number(value):
+    try:
+        if value is None:
+            return None
+        arr = np.asarray(value, dtype=float)
+        number = float(arr.reshape(-1)[0]) if arr.size == 1 else None
+        return number if number is not None and np.isfinite(number) else None
+    except Exception:
+        return None
 
 
 def add_trial_timing(run_kwargs, on_trial=None):
