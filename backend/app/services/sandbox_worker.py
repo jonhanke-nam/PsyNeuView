@@ -4798,6 +4798,26 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
 
         # Monitoring projections (from monitored nodes to objective mechanism)
         monitor_projections = []
+        if obj_mech_data is None:
+            # #658: no objective mechanism (an OptimizationControlMechanism's
+            # monitor_for_control): the monitored outputs go straight into the
+            # controller's outcome input ports, and show_graph draws them so.
+            try:
+                for port in getattr(ctrl, "outcome_input_ports", []) or []:
+                    for proj in port.path_afferents:
+                        if not (getattr(proj, "sender", None) and proj.sender.owner):
+                            continue
+                        sender_name = proj.sender.owner.name
+                        if isinstance(proj.sender.owner, pnl.CompositionInterfaceMechanism):
+                            sender_name = _resolve_cim(proj.sender.owner, comp, "sender") or sender_name
+                        monitor_projections.append({
+                            "name": proj.name,
+                            "type": type(proj).__name__,
+                            "sender": {"mechanism": sender_name, "port": proj.sender.name},
+                            "receiver": {"mechanism": ctrl.name, "port": port.name},
+                        })
+            except Exception:
+                pass
         if obj_mech_data is not None:
             try:
                 obj = ctrl.objective_mechanism

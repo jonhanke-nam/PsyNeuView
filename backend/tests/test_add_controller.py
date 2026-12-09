@@ -83,6 +83,11 @@ def test_ddm_threshold_controller_is_written_loads_and_runs(model):
     assert settings["controlSignals"] == [
         {"node": "DECISION", "nodeVar": "decision", "parameter": "threshold", "values": [0.5, 1.0, 2.0]},
     ]
+    # With no objective mechanism the monitored output goes straight into
+    # the controller, as show_graph draws it.
+    assert [(p["sender"]["mechanism"], p["sender"]["port"], p["receiver"]["mechanism"]) for p in ctrl["monitorProjections"]] == [
+        ("DECISION", "PROBABILITY_UPPER_THRESHOLD", "comp_controller"),
+    ]
 
     # The app's own (sandboxed) run, and the in-process one, report the same.
     result = run_model(path, "comp", {"stim": [[0.5], [1.0], [0.25]]})

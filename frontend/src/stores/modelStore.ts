@@ -1669,7 +1669,33 @@ export const useModelStore = create<ModelState>((set, get) => ({
         });
       }
 
-      // Monitor projections (monitored nodes → objective mechanism)
+      // Monitor projections (monitored nodes → objective mechanism, or, with
+      // none, straight into the controller: #658)
+      if (!ctrl.objectiveMechanism) {
+        for (const proj of ctrl.monitorProjections || []) {
+          const sourceId = proj.sender?.mechanism;
+          if (!sourceId || !nodes.find((n) => n.id === sourceId)) continue;
+          const own = edges.findIndex((e) => e.id === proj.name);
+          if (own >= 0) edges.splice(own, 1);
+          edges.push({
+            id: proj.name,
+            source: sourceId,
+            target: ctrlMech.name,
+            sourceHandle: proj.sender?.port || undefined,
+            targetHandle: proj.receiver?.port || undefined,
+            type: "projectionEdge",
+            animated: false,
+            style: getEdgeStyle("MappingProjection"),
+            data: {
+              label: cleanName(proj.name),
+              type: proj.type || "MappingProjection",
+              sender: proj.sender,
+              receiver: proj.receiver,
+              fromController: true,
+            },
+          });
+        }
+      }
       if (ctrl.objectiveMechanism) {
         for (const proj of ctrl.monitorProjections || []) {
           const sourceId = proj.sender?.mechanism;
