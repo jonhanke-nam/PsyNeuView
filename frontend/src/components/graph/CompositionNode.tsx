@@ -135,7 +135,7 @@ export const CompositionNode = memo(function CompositionNode({
             type="target"
             id={port.name}
             position={Position.Left}
-            title={port.name}
+            data-tip={port.name}
             style={{
               top: portOffsetPct(i, d.inputPorts!.length),
               background: "var(--pnv-composition)",
@@ -160,7 +160,7 @@ export const CompositionNode = memo(function CompositionNode({
             type="source"
             id={port.name}
             position={Position.Right}
-            title={port.name}
+            data-tip={port.name}
             style={{
               top: portOffsetPct(i, d.outputPorts!.length),
               background: "var(--pnv-composition)",
@@ -212,7 +212,7 @@ export const CompositionNode = memo(function CompositionNode({
         )}
         {showNodeNames && (
           <span
-            title={d.label}
+            data-tip={d.label}
             style={{ fontSize: 13, fontWeight: 600, color: "var(--pnv-node-text-strong)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           >
             {d.label}
@@ -252,7 +252,7 @@ export const CompositionNode = memo(function CompositionNode({
           >
             <button
               onClick={onFocus}
-              title="Enter this composition: show only what is inside it (the breadcrumb leads back out)"
+              data-tip="Enter this composition: show only what is inside it (the breadcrumb leads back out)"
               aria-label={`Enter composition ${d.label}`}
               style={controlStyle}
             >
@@ -263,7 +263,7 @@ export const CompositionNode = memo(function CompositionNode({
             {!flattened && (
               <button
                 onClick={onInset}
-                title={d.inset
+                data-tip={d.inset
                   ? "Shown as an inset: a framed sub-graph laid out on its own. Press to show it nested again"
                   : "Show as an inset: a framed sub-graph laid out on its own"}
                 aria-label={`Inset composition ${d.label}`}
@@ -280,7 +280,7 @@ export const CompositionNode = memo(function CompositionNode({
             )}
             <button
               onClick={onCollapse}
-              title={flattened
+              data-tip={flattened
                 ? "Collapse this composition to a single node (leaves Nested (all compositions) for the composition's own view)"
                 : "Collapse this composition to a single node"}
               aria-label={`Collapse composition ${d.label}`}

@@ -215,7 +215,7 @@ export function GSCEdge({
           data-edge-id={id}
           data-selected={isSelected ? "true" : "false"}
           data-shortened={place?.short ? "true" : undefined}
-          title={place?.short ? badgeText : undefined}
+          data-tip={place?.short ? badgeText : undefined}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           // #261: the label is the arrow too: its menu, from a secondary click.

@@ -574,7 +574,7 @@ export const MechanismNode = memo(function MechanismNode({
       data-step-active={isActiveStep ? "true" : undefined}
       data-testid="mechanism-node-body"
       // #348: with a function picked up, the pointer says why it can't go here.
-      title={functionReason ?? nodeTooltip}
+      data-tip={functionReason ?? nodeTooltip}
       style={{
         opacity: dropStatus === "invalid" ? 0.4 : undefined,
         padding,
@@ -678,7 +678,7 @@ export const MechanismNode = memo(function MechanismNode({
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
           }}
-          title={
+          data-tip={
             traceStep !== null
               ? `Fired ${execCount} of ${totalExecCount} time${totalExecCount > 1 ? "s" : ""} so far`
               : `Executed ${totalExecCount} time${totalExecCount > 1 ? "s" : ""}`
@@ -712,7 +712,7 @@ export const MechanismNode = memo(function MechanismNode({
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
           }}
-          title={`Execution phase ${executionPhase} — nodes sharing a phase run concurrently`}
+          data-tip={`Execution phase ${executionPhase} — nodes sharing a phase run concurrently`}
         >
           {executionPhase}
         </div>
@@ -765,7 +765,7 @@ export const MechanismNode = memo(function MechanismNode({
               borderRadius: 2,
               border: "1px solid var(--pnv-border-light)",
             }}
-            title={viewOnlyNote}
+            data-tip={viewOnlyNote}
           >
             view only
           </span>
@@ -780,7 +780,7 @@ export const MechanismNode = memo(function MechanismNode({
       {isCollapsedComposition && (
         <button
           onClick={onExpandComposition}
-          title="Expand this composition to show its contents"
+          data-tip="Expand this composition to show its contents"
           aria-label={`Expand composition ${d.label}`}
           // #418: + stays its own symbol, but says the composition is collapsed.
           aria-expanded={false}
@@ -1047,7 +1047,7 @@ export const MechanismNode = memo(function MechanismNode({
                   type="target"
                   position={inputPos}
                   id={port.name}
-                  title={PORT_DRAG_TIP}
+                  data-tip={PORT_DRAG_TIP}
                   onPointerDownCapture={startPortDrag(port.name)}
                   onMouseEnter={() => setHoveredPort({ name: port.name, role: "input", shape: port.shape })}
                   onMouseLeave={() => setHoveredPort(null)}
@@ -1079,7 +1079,7 @@ export const MechanismNode = memo(function MechanismNode({
                   type="source"
                   position={outputPos}
                   id={port.name}
-                  title={PORT_DRAG_TIP}
+                  data-tip={PORT_DRAG_TIP}
                   onPointerDownCapture={startPortDrag(port.name)}
                   onMouseEnter={() => setHoveredPort({ name: port.name, role: "output", shape: port.shape })}
                   onMouseLeave={() => setHoveredPort(null)}
@@ -1118,7 +1118,7 @@ export const MechanismNode = memo(function MechanismNode({
                   type="target"
                   position={paramPos}
                   id={port.name}
-                  title={PORT_DRAG_TIP}
+                  data-tip={PORT_DRAG_TIP}
                   onPointerDownCapture={startPortDrag(port.name)}
                   onMouseEnter={() => setHoveredPort({ name: port.name, role: "parameter", shape: port.shape })}
                   onMouseLeave={() => setHoveredPort(null)}
@@ -1152,7 +1152,7 @@ export const MechanismNode = memo(function MechanismNode({
         position={Position.Top}
         className="pnv-connector"
         data-testid="node-connector"
-        title="Drag to another node to connect them"
+        data-tip="Drag to another node to connect them"
       />
       <Handle
         type="target"

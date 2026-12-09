@@ -980,7 +980,7 @@ export function ProjectionEdge({
                   // (index.css); it has nothing to say under Auto, so it is
                   // left as it is there.
                   className="nodrag nopan graph-control-point"
-                  title={`${d.label}\ndrag: move this edge · ${optionKeyName()}-drag: move the whole port${autoLayout ? "\n(the layout becomes Custom)" : ""}`}
+                  data-tip={`${d.label}\ndrag: move this edge · ${optionKeyName()}-drag: move the whole port${autoLayout ? "\n(the layout becomes Custom)" : ""}`}
                   onPointerDown={startDotDrag(d.end)}
                   // #250: the dot sits on the node's rim, above it, so a click
                   // on it is a click on the node: hand it on, and stop it here.
@@ -1038,7 +1038,7 @@ export function ProjectionEdge({
                   // matches unrelated toolbar tooltips.
                   data-testid="edge-bend-handle"
                   data-bend-kind={wp.forced ? "forced" : "user"}
-                  title={wp.forced
+                  data-tip={wp.forced
                     ? "auto bend (geometry) · drag to take manual control"
                     : "drag: move bend · double-click: remove"}
                   onPointerDown={startWaypointDrag(i)}
@@ -1091,7 +1091,7 @@ export function ProjectionEdge({
                   data-anchor={k.i}
                   data-side={k.side}
                   data-pinned={pin ? "true" : "false"}
-                  title={pin
+                  data-tip={pin
                     ? "drag: shape the curve · double-click: let the curve choose again"
                     : "drag: shape the curve"}
                   onPointerDown={startTangentDrag(k.i, k.side)}
@@ -1166,7 +1166,7 @@ export function ProjectionEdge({
             data-edge-id={id}
             data-shortened={namePlace?.short ? "true" : undefined}
             // #508: a name shortened to fit says its whole self on hover.
-            title={namePlace?.short ? String(label) : undefined}
+            data-tip={namePlace?.short ? String(label) : undefined}
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
           >

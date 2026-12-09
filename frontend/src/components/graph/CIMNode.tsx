@@ -89,7 +89,7 @@ export const CIMNode = memo(function CIMNode({ data, selected }: NodeProps) {
                 height: 6,
                 border: "1.5px solid var(--pnv-surface)",
               }}
-              title={port.name}
+              data-tip={port.name}
             />
           );
         })
@@ -119,7 +119,7 @@ export const CIMNode = memo(function CIMNode({ data, selected }: NodeProps) {
                 height: 6,
                 border: "1.5px solid var(--pnv-surface)",
               }}
-              title={port.name}
+              data-tip={port.name}
             />
           );
         })

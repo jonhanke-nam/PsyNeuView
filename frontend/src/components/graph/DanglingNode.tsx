@@ -14,7 +14,7 @@ export const DanglingNode = memo(function DanglingNode({ data, selected }: NodeP
   const d = data as { missingName?: string; side?: "sender" | "receiver" | "both" };
   return (
     <div
-      title={`Missing mechanism: ${d.missingName ?? "?"}\n(referenced as ${d.side ?? "endpoint"} by a projection)`}
+      data-tip={`Missing mechanism: ${d.missingName ?? "?"}\n(referenced as ${d.side ?? "endpoint"} by a projection)`}
       style={{
         padding: "6px 12px",
         borderRadius: 6,
