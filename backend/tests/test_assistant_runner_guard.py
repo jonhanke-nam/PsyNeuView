@@ -475,6 +475,7 @@ def test_a_source_checkout_is_not_purged_or_re_imported(st):
 WORKER_TASKS = [
     "introspect", "run", "learn", "get_input_nodes", "show_graph",
     "export_mdf", "mdf_gaps", "connection_options", "connection_targets",
+    "weights_shapes",
 ]
 # Tasks that open no model file at all, so there is nothing to refuse: the
 # Components panel's check of what this PsyNeuLink can make (#620).

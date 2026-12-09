@@ -21,7 +21,7 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
-## A new model-runner task missed the assistant guard's task list (2026-12-09)
+## New model-runner tasks missed the assistant guard's task list (2026-12-09)
 
 **Caught by:** the 0.6.19-rc3 batch's local backend run with the assistant
 on (`PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1`) →
@@ -38,7 +38,9 @@ all, so there is nothing for it to refuse: adding it to that list made the
 refusal test fail instead. The test now lists such tasks apart
 (`NO_MODEL_TASKS`), still requires the two lists together to match the
 runner's exactly, and checks that a no-model task, handed an unreviewed
-model's path, runs none of it. No product change.
+model's path, runs none of it. #682 (#672) added a second new task,
+`weights_shapes`, which does open the model; it joins the main list and
+is checked to refuse an unreviewed one. No product change.
 
 ## The favourite star's hit area lost a pixel to Linux fonts (2026-12-09)
 
