@@ -59,7 +59,7 @@ function brightness(c: string): number {
 }
 
 test.describe("Components panel shades the active item (#387)", { tag: "@ci" }, () => {
-  test("the open category's strip icon and a picked-up flyout row are shaded; others are not", async ({ page }) => {
+  test("the open category's strip icon is shaded; others are not, and hover is lighter", async ({ page }) => {
     await open(page, "strip");
     const fill = await token(page, "--pnv-selection-fill-strong");
     const surface = await token(page, "--pnv-surface");
@@ -91,13 +91,6 @@ test.describe("Components panel shades the active item (#387)", { tag: "@ci" }, 
     // No size change.
     expect(await categories.first().boundingBox()).toMatchObject({ width: 32, height: 32 });
 
-    // Pick up a component from the menu: its row takes the same fill.
-    const row = flyout.getByTestId("palette-item").first();
-    await row.click();
-    await expect(row).toHaveAttribute("data-armed", "true");
-    await page.mouse.move(600, 500);
-    expect(await bg(row)).toBe(fill);
-
     // Hovering another row in the menu tints it with the pale hover, lighter
     // than the active shade.
     const other = flyout.getByTestId("palette-flyout-branch").first();
@@ -109,9 +102,8 @@ test.describe("Components panel shades the active item (#387)", { tag: "@ci" }, 
     // Hovering a strip icon whose menu is closed: the same pale hover.
     await categories.nth(1).hover();
     expect(await bg(categories.nth(1))).toBe(hoverToken);
-    // Hovering the armed row keeps it at the active fill.
-    await row.hover();
-    expect(await bg(row)).toBe(fill);
+    // #608 decision 9: a component picked up from the menu closes it, so
+    // its shade is checked in the word list (the next test).
   });
 
   test("a picked-up row in the word list is shaded, and hover is lighter", async ({ page }) => {

@@ -7,17 +7,105 @@ import {
   isProjectionType,
   PNL_TAXONOMY_TREE,
   type PnlObjectDef,
+  type TaxonomyNode,
 } from "@/constants/pnlTypes";
 
 /**
- * A row's name in full, for its tooltip, since the row may cut it short
- * (#622). A base row shows the class name with a "base" tag; any other row
- * shows its label, so the class name follows when it is different.
+ * #608 decision 3: names. The panel shows PsyNeuLink's class names by
+ * default; Settings ▸ Appearance ▸ Components panel ▸ Names in the panel can
+ * show short names within a group instead ("Transfer" under Mechanisms ▸
+ * Processing). That is cosmetic only: search, the results and their order,
+ * what is picked up and the code written are the same either way, and the
+ * tooltip always gives the class name.
  */
-export function rowFullName(item: Pick<PnlObjectDef, "type" | "label">, isDefault = false): string {
-  if (isDefault) return `${item.type} (base)`;
-  const label = item.label || item.type;
-  return label === item.type ? label : `${label} (${item.type})`;
+export type NameMode = "full" | "short";
+
+/** Each leaf's groups, outermost first ("Mechanisms", "Processing", …). */
+export const GROUP_PATHS: Record<string, string[]> = (() => {
+  const out: Record<string, string[]> = {};
+  const walk = (nodes: TaxonomyNode[], path: string[]) => {
+    for (const n of nodes) {
+      if (n.def && !n.children) out[n.def.type] = path;
+      if (n.children) walk(n.children, [...path, n.label]);
+    }
+  };
+  walk(PNL_TAXONOMY_TREE, []);
+  return out;
+})();
+
+/** "RecurrentTransfer" -> "Recurrent Transfer"; "LCA" stays; "OneHot" -> "One Hot". */
+function spaced(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+}
+
+/** The kind's suffixes a short name drops: a mechanism's "Mechanism", a function's "Function". */
+const KIND_SUFFIXES = ["Mechanism", "Projection", "Composition", "Function"];
+
+/**
+ * A class's short name within its group: the kind's suffix dropped
+ * ("TransferMechanism" -> "Transfer"), then the group's own word, or the
+ * start of it ("GradientOptimization" in Optimization -> "Gradient",
+ * "NormalDist" in Distribution -> "Normal"), with readable spacing. A name
+ * that would be left empty keeps its class name ("Composition", "DDM").
+ */
+export function shortName(type: string, path: string[] = GROUP_PATHS[type] ?? []): string {
+  let name = type;
+  for (const suffix of KIND_SUFFIXES) {
+    if (name.endsWith(suffix) && name.length > suffix.length) {
+      name = name.slice(0, -suffix.length);
+      break;
+    }
+  }
+  const group = path[path.length - 1];
+  if (group) {
+    // The group's word, or its first four letters or more ("Dist" of "Distribution").
+    const word = group.replace(/[^A-Za-z]/g, "");
+    for (let n = word.length; n >= 4; n--) {
+      const tail = word.slice(0, n);
+      const rest = name.slice(0, -tail.length);
+      // Never down to just a kind's word ("CompositionFunctionApproximator").
+      if (name.endsWith(tail) && rest && !KIND_SUFFIXES.includes(rest)) {
+        name = rest;
+        break;
+      }
+    }
+  }
+  return spaced(name);
+}
+
+/** The name a row shows, by the setting. */
+export function displayName(type: string, mode: NameMode): string {
+  return mode === "short" ? shortName(type) : type;
+}
+
+/** A row's place, for a search result: its groups, in grey ("Functions ▸ Transfer"). */
+export function groupPathText(type: string): string {
+  return (GROUP_PATHS[type] ?? []).join(" ▸ ");
+}
+
+/**
+ * Whether a component matches a search: its class name, its short name and
+ * its groups' names count equally, whatever the panel shows (#608
+ * decision 3), so the results never depend on the names setting.
+ */
+export function matchesSearch(type: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return false;
+  const words = [type, shortName(type), ...(GROUP_PATHS[type] ?? [])].map((w) => w.toLowerCase());
+  return words.some((w) => w.includes(q) || w.replace(/\s+/g, "").includes(q.replace(/\s+/g, "")));
+}
+
+/** #608 decision 11: a search for the Favorites, in either spelling ("favo…"). */
+export function searchesFavorites(query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return q.length >= 4 && ["favorites", "favourites"].some((w) => w.startsWith(q));
+}
+
+/** A row's name in full, for its tooltip: always the class name (#622, decision 3). */
+export function rowFullName(item: Pick<PnlObjectDef, "type">, isDefault = false): string {
+  return isDefault ? `${item.type} (base)` : item.type;
 }
 
 /** The kinds of component the panel lists, each placed its own way (#626). */
@@ -54,17 +142,23 @@ export const PLACE_HINTS: Record<PaletteKind, string> = {
 export const READ_ONLY_NOTE = "This model is read-only. Save a copy to edit.";
 
 /** A component row's tooltip: its name in full, then how to place it. */
-export function rowTooltip(item: Pick<PnlObjectDef, "type" | "label" | "advanced">, isDefault = false): string {
+export function rowTooltip(item: Pick<PnlObjectDef, "type" | "advanced">, isDefault = false): string {
   const base = `${rowFullName(item, isDefault)} — ${PLACE_HINTS[paletteKind(item.type)]}`;
   // #620: an advanced component says what usually creates it.
   return item.advanced ? `${base}. ${item.advanced}` : base;
 }
 
-/** A strip shortcut's tooltip (#372): which shortcut, the name, how to place it. */
-export function shortcutTooltip(item: Pick<PnlObjectDef, "type" | "label">, shortcut: "favourite" | "recent"): string {
+/** A strip shortcut's tooltip (#372): which shortcut, the class, how to place it. */
+export function shortcutTooltip(item: Pick<PnlObjectDef, "type">, shortcut: "favourite" | "recent"): string {
   const hint = PLACE_HINTS[paletteKind(item.type)];
-  const what = shortcut === "favourite" ? "Favourite" : "Recently used";
-  return `${what}: ${item.label || item.type}. ${hint.charAt(0).toUpperCase()}${hint.slice(1)}`;
+  // #608 decision 11: "Favorite" (US) and "Recent", as everywhere in the panel.
+  const what = shortcut === "favourite" ? "Favorite" : "Recent";
+  return `${what}: ${item.type}. ${hint.charAt(0).toUpperCase()}${hint.slice(1)}`;
+}
+
+/** #608 decision 1: a strip category's tooltip says what the icon does. */
+export function categoryTooltip(label: string): string {
+  return `${label}: choose one to add`;
 }
 
 /**

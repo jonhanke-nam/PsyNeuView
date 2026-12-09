@@ -7,7 +7,7 @@
  * bottom panel have two: open (the word list) and folded (the icon strip).
  * It is never hidden outright, so its edge tab is always there to bring it
  * back. Every control does the same thing through `setOpen` / `toggleOpen`:
- * the edge tab, the graph toolbar's ◧ button, Layout ▸ Components panel and
+ * the edge tab, Layout ▸ Components panel and
  * its key (⌘4), the layout presets and the walkthroughs. `isCompact` is
  * always `!isOpen`; both names are kept for their callers.
  *
@@ -20,6 +20,7 @@
  * (psyneuview_palette_compact) is no longer read.
  */
 
+import type { NameMode } from "@/utils/paletteText";
 import { create } from "zustand";
 import { loadComponentsStart } from "./componentsPanelStartStore";
 import { recordSettingChanged } from "@/utils/activityLog";
@@ -56,21 +57,47 @@ export function loadStripShortcuts(): boolean {
 }
 
 /**
- * #395: whether the icon strip shows its tiny headings ("Components" over
- * the category menus, "Recent" over the shortcuts). Settings ▸ Appearance ▸
- * Components panel. Off by default: the icons speak for themselves, and when
- * the shortcuts are shown a thin divider keeps the two groups apart. A stored
- * choice is kept; the `psyneuview.` key lets the Mac app keep it.
+ * #608 decision 3: the names the panel shows, Settings ▸ Appearance ▸
+ * Components panel ▸ Names in the panel: PsyNeuLink's class names (the
+ * default) or short names within a group. Cosmetic only (paletteText.ts).
+ * (The strip's tiny headings and their setting went with #628.)
  */
-export const STRIP_HEADINGS_KEY = "psyneuview.components.stripHeadings";
-export const DEFAULT_STRIP_HEADINGS = false;
+export const NAME_MODE_KEY = "psyneuview.components.names";
+export const DEFAULT_NAME_MODE: NameMode = "full";
 
-export function loadStripHeadings(): boolean {
+/**
+ * #608 decision 1: Icon strip labels, Settings ▸ Appearance ▸ Components
+ * panel. Off (tooltips only) by default; on, the strip widens to
+ * STRIP_LABELLED_WIDTH with a readable label under each category icon.
+ * Anyone who had the strip's old headings on (#395, removed with #628) starts
+ * with labels on.
+ */
+export const STRIP_LABELS_KEY = "psyneuview.components.stripLabels";
+const OLD_STRIP_HEADINGS_KEY = "psyneuview.components.stripHeadings";
+export const STRIP_WIDTH = 48;
+export const STRIP_LABELLED_WIDTH = 64;
+
+export function loadStripLabels(): boolean {
   try {
-    const stored = localStorage.getItem(STRIP_HEADINGS_KEY);
-    return stored === "true" ? true : stored === "false" ? false : DEFAULT_STRIP_HEADINGS;
+    const stored = localStorage.getItem(STRIP_LABELS_KEY);
+    if (stored === "true" || stored === "false") return stored === "true";
+    if (localStorage.getItem(OLD_STRIP_HEADINGS_KEY) === "true") {
+      localStorage.setItem(STRIP_LABELS_KEY, "true");
+      localStorage.removeItem(OLD_STRIP_HEADINGS_KEY);
+      return true;
+    }
   } catch {
-    return DEFAULT_STRIP_HEADINGS;
+    // Storage blocked: the default stands in.
+  }
+  return false;
+}
+
+export function loadNameMode(): NameMode {
+  try {
+    const stored = localStorage.getItem(NAME_MODE_KEY);
+    return stored === "short" || stored === "full" ? stored : DEFAULT_NAME_MODE;
+  } catch {
+    return DEFAULT_NAME_MODE;
   }
 }
 
@@ -144,9 +171,12 @@ interface PaletteState {
   /** #620: the Advanced group: parts PsyNeuLink usually builds for you (a setting). */
   showAdvanced: boolean;
   setShowAdvanced: (show: boolean) => void;
-  /** #395: the strip's "Components" and "Recent" headings (a setting). */
-  showStripHeadings: boolean;
-  setShowStripHeadings: (show: boolean) => void;
+  /** #608 decision 1: labels under the strip's icons (a setting). */
+  stripLabels: boolean;
+  setStripLabels: (on: boolean) => void;
+  /** #608 decision 3: class names or short names (a setting). */
+  nameMode: NameMode;
+  setNameMode: (mode: NameMode) => void;
   /**
    * #252: a component picked up, waiting for a click on the graph to say
    * where it goes. Clicking a component used to add it at once, wherever the
@@ -238,15 +268,25 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     recordSettingChanged("components-strip-shortcuts", String(show));
     set({ showStripShortcuts: show });
   },
-  showStripHeadings: loadStripHeadings(),
-  setShowStripHeadings: (show) => {
+  stripLabels: loadStripLabels(),
+  setStripLabels: (on) => {
     try {
-      localStorage.setItem(STRIP_HEADINGS_KEY, String(show));
+      localStorage.setItem(STRIP_LABELS_KEY, String(on));
     } catch {
       // Storage blocked: the choice holds for this page.
     }
-    recordSettingChanged("components-strip-headings", String(show));
-    set({ showStripHeadings: show });
+    recordSettingChanged("components-strip-labels", String(on));
+    set({ stripLabels: on });
+  },
+  nameMode: loadNameMode(),
+  setNameMode: (mode) => {
+    try {
+      localStorage.setItem(NAME_MODE_KEY, mode);
+    } catch {
+      // Storage blocked: the choice holds for this page.
+    }
+    recordSettingChanged("components-names", mode);
+    set({ nameMode: mode });
   },
   armed: null,
   setArmed: (armed) => set({ armed }),

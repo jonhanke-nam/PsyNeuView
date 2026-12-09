@@ -189,7 +189,7 @@ steps:
       node: words
     instruct: >-
       The notebook's second pathway joins Words to Response. Open the
-      Components palette (◧ in the graph toolbar), search for
+      Components panel (the › tab on its right edge, or ⌘4), search for
       MappingProjection and click it, then click words, the sender, and
       then output_node, the receiver. A second arrow appears, and the code gains a MappingProjection
       from words to output_node, with the 2 by 2 identity as its matrix: the

@@ -1,0 +1,156 @@
+/**
+ * The Components panel's own tooltip (#608 decision 10).
+ *
+ * The browser's tooltip (`title`) is drawn by the operating system: in the
+ * Mac app's web view it could be cut off, it shows only on hover, and it
+ * can't be styled. This one is drawn in the window, kept inside it, and
+ * shows on keyboard focus as well as on hover, so a keyboard user reads the
+ * same words (docs/ui-interaction-conventions.md: hovering or focusing a
+ * control says what it does).
+ *
+ * Anything inside the panel (the open panel, the strip, a strip menu) with a
+ * `data-tip` gets it: mounted once in the panel, it listens there. While it
+ * shows, the control is described by it (`aria-describedby`). It never takes
+ * a click, the pointer or Escape; it goes on the next press, scroll or
+ * when the pointer or focus leaves.
+ */
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Z_MENU } from "@/constants/zLayers";
+
+/** How long the pointer rests before the tooltip shows (keyboard focus: at once). */
+export const TOOLTIP_DELAY_MS = 450;
+/** The tooltip's distance from the window's edges. */
+const MARGIN = 8;
+const TIP_ID = "pnv-panel-tooltip";
+
+interface Tip {
+  text: string;
+  target: HTMLElement;
+}
+
+export function PanelTooltip() {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // The panel: the element the anchor sits in.
+    const panel = anchorRef.current?.parentElement;
+    if (!panel) return;
+    let timer: number | undefined;
+    const tipFor = (el: EventTarget | null) =>
+      el instanceof Element ? (el.closest("[data-tip]") as HTMLElement | null) : null;
+    const show = (target: HTMLElement, now: boolean) => {
+      window.clearTimeout(timer);
+      const text = target.getAttribute("data-tip");
+      if (!text) return;
+      const go = () => setTip({ text, target });
+      if (now) go();
+      else timer = window.setTimeout(go, TOOLTIP_DELAY_MS);
+    };
+    const hide = () => {
+      window.clearTimeout(timer);
+      setTip(null);
+    };
+    const over = (e: PointerEvent) => {
+      const t = tipFor(e.target);
+      if (t) show(t, false);
+      else hide();
+    };
+    const out = (e: PointerEvent) => {
+      const from = tipFor(e.target);
+      if (from && from.contains(e.relatedTarget as Node | null)) return;
+      hide();
+    };
+    const focusIn = (e: FocusEvent) => {
+      const t = tipFor(e.target);
+      // Only for focus from the keyboard: a click's focus would show it twice.
+      if (t && (e.target as Element).matches(":focus-visible")) show(t, true);
+    };
+    panel.addEventListener("pointerover", over);
+    panel.addEventListener("pointerout", out);
+    panel.addEventListener("focusin", focusIn);
+    panel.addEventListener("focusout", hide);
+    window.addEventListener("pointerdown", hide, true);
+    window.addEventListener("scroll", hide, true);
+    window.addEventListener("keydown", hide, true);
+    return () => {
+      window.clearTimeout(timer);
+      panel.removeEventListener("pointerover", over);
+      panel.removeEventListener("pointerout", out);
+      panel.removeEventListener("focusin", focusIn);
+      panel.removeEventListener("focusout", hide);
+      window.removeEventListener("pointerdown", hide, true);
+      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("keydown", hide, true);
+    };
+  }, []);
+
+  // Described by it while it shows.
+  useEffect(() => {
+    if (!tip) return;
+    const t = tip.target;
+    const before = t.getAttribute("aria-describedby");
+    t.setAttribute("aria-describedby", TIP_ID);
+    return () => {
+      if (before === null) t.removeAttribute("aria-describedby");
+      else t.setAttribute("aria-describedby", before);
+    };
+  }, [tip]);
+
+  // Below the control, or above it when there is no room; always inside the window.
+  useLayoutEffect(() => {
+    if (!tip || !boxRef.current) {
+      setAt(null);
+      return;
+    }
+    const r = tip.target.getBoundingClientRect();
+    const b = boxRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let left = r.left;
+    let top = r.bottom + 4;
+    if (top + b.height > vh - MARGIN) top = r.top - 4 - b.height;
+    left = Math.max(MARGIN, Math.min(left, vw - MARGIN - b.width));
+    top = Math.max(MARGIN, Math.min(top, vh - MARGIN - b.height));
+    setAt({ left, top });
+  }, [tip]);
+
+  return (
+    <>
+      <span ref={anchorRef} hidden />
+      {tip &&
+        createPortal(
+          <div
+            ref={boxRef}
+            id={TIP_ID}
+            role="tooltip"
+            data-testid="panel-tooltip"
+            style={{
+              position: "fixed",
+              left: at?.left ?? 0,
+              top: at?.top ?? 0,
+              visibility: at ? "visible" : "hidden",
+              maxWidth: `min(320px, calc(100vw - ${2 * MARGIN}px))`,
+              padding: "5px 8px",
+              borderRadius: 4,
+              background: "var(--pnv-tooltip-bg)",
+              color: "var(--pnv-on-primary)",
+              boxShadow: "var(--pnv-shadow-tooltip)",
+              fontSize: "var(--pnv-fs-12)",
+              lineHeight: 1.35,
+              zIndex: Z_MENU + 1,
+              pointerEvents: "none",
+              whiteSpace: "normal",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {tip.text}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}

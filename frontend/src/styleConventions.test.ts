@@ -66,8 +66,8 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/layout/HelpMenu.tsx": { count: 2, what: "Help ▾, a toolbar menu trigger, and the Help menu's rows (#292)" },
   "components/layout/DeveloperModeIndicator.tsx": { count: 3, what: "the Developer badge that opens its menu, and that menu's two rows" },
   "components/graph/GraphToolbar.tsx": {
-    count: 3,
-    what: "the palette ◧ toggle, Layout: Auto/Custom, Reset Custom Layout",
+    count: 2,
+    what: "Layout: Auto/Custom, Reset Custom Layout (the palette ◧ toggle went, #608 decision 2)",
   },
   "components/graph/GraphViewOptionsMenu.tsx": {
     count: 1,

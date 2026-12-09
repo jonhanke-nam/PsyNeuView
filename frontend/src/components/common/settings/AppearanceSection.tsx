@@ -191,7 +191,10 @@ export function AppearanceSection() {
           <StripShortcutsRow />
         </div>
         <div style={{ marginTop: 14 }}>
-          <StripHeadingsRow />
+          <StripLabelsRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <NameModeRow />
         </div>
       </Group>
       <Group id="panels" title="Panels">
@@ -382,7 +385,7 @@ function ComponentsStartRow() {
         The Components panel on the left of the graph view. Open, it shows the
         search box and the list of sections; as the icon strip, it is a narrow
         column of icons. The arrow tab on the panel's right edge (‹ when open,
-        › in the strip) switches it, as do ◧ above the graph and Layout ▸
+        › in the strip) switches it, as do ⌘4 and Layout ▸
         Components panel. After that it opens however you left it. This is how
         it starts the first time, and after Reset panel layout (under Panels
         below, or in the Layout menu).
@@ -437,7 +440,7 @@ function ShowAdvancedRow() {
   );
 }
 
-// #372: favourites and recents in the icon strip, off by default.
+// #372: Favorites and Recent in the icon strip, off by default.
 function StripShortcutsRow() {
   const show = usePaletteStore((s) => s.showStripShortcuts);
   const setShow = usePaletteStore((s) => s.setShowStripShortcuts);
@@ -451,12 +454,12 @@ function StripShortcutsRow() {
         style={{ marginTop: 3 }}
       />
       <span>
-        Show favourite and recently used components in the icon strip
+        {/* #608 decision 11: "Favorites" and "Recent", as in the panel. */}
+        Show Favorites and Recent components in the icon strip
         {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
-          apart by a thin line (or a small "Recent" heading, when the strip's
-          headings are shown). Off, the strip shows just the four category
+          apart by a thin line. Off, the strip shows just the four category
           menus.
         </span>
       </span>
@@ -464,29 +467,54 @@ function StripShortcutsRow() {
   );
 }
 
-// #395: the icon strip's tiny headings, off by default.
-function StripHeadingsRow() {
-  const show = usePaletteStore((s) => s.showStripHeadings);
-  const setShow = usePaletteStore((s) => s.setShowStripHeadings);
+// #608 decision 1: tooltips only (default), or labels under the strip's icons.
+function StripLabelsRow() {
+  const on = usePaletteStore((s) => s.stripLabels);
+  const setOn = usePaletteStore((s) => s.setStripLabels);
   return (
-    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
-      <input
-        type="checkbox"
-        data-testid="setting-components-strip-headings"
-        checked={show}
-        onChange={(e) => setShow(e.target.checked)}
-        style={{ marginTop: 3 }}
-      />
-      <span>
-        Show headings in the icon strip
-        <span style={{ ...mutedStyle, display: "block" }}>
-          A tiny "Components" over the category menus and "Recent" over the
-          favourite and recent shortcuts, each sized to fit the strip on one
-          line. Off, there are no words; a thin line separates the shortcuts
-          when they are shown.
-        </span>
-      </span>
-    </label>
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Icon strip labels" htmlFor="setting-components-strip-labels">
+        The folded panel&rsquo;s icons say what they are in a tooltip. On, the
+        strip is a little wider, with each category&rsquo;s name under its icon;
+        the graph gives up the room.
+      </SettingLabel>
+      <select
+        id="setting-components-strip-labels"
+        data-testid="setting-components-strip-labels"
+        value={on ? "on" : "off"}
+        onChange={(e) => setOn(e.target.value === "on")}
+        style={selectStyle}
+      >
+        <option value="off">Off (tooltips only) (default)</option>
+        <option value="on">On</option>
+      </select>
+    </div>
+  );
+}
+
+// #608 decision 3: class names, or short names within a group. Cosmetic only.
+function NameModeRow() {
+  const mode = usePaletteStore((s) => s.nameMode);
+  const setMode = usePaletteStore((s) => s.setNameMode);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Names in the panel" htmlFor="setting-components-names">
+        Full class names are the names in the code (TransferMechanism,
+        ControlProjection). Short names drop the group&rsquo;s word within a
+        group (Transfer under Mechanisms ▸ Processing). Search finds the same
+        components either way, and the tooltip always gives the class name.
+      </SettingLabel>
+      <select
+        id="setting-components-names"
+        data-testid="setting-components-names"
+        value={mode}
+        onChange={(e) => { if (e.target.value === "full" || e.target.value === "short") setMode(e.target.value); }}
+        style={selectStyle}
+      >
+        <option value="full">Full class names (default)</option>
+        <option value="short">Short names within a group</option>
+      </select>
+    </div>
   );
 }
 

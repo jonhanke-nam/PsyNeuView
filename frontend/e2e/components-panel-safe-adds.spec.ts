@@ -172,9 +172,9 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
       psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.advanced"]),
     });
     await expect(page.getByTestId("palette-sidebar").getByRole("button", { name: "Advanced (5)" })).toBeVisible();
-    await expect(row(page, "LearningMechanism").first()).toHaveAttribute("title", /Usually created by Add learning to this pathway…$/);
-    await expect(row(page, "OptimizationControlMechanism").first()).toHaveAttribute("title", /Usually created by Add a controller to this composition…$/);
-    await expect(row(page, "EMStorageMechanism").first()).toHaveAttribute("title", /Created inside an EM Composition$/);
+    await expect(row(page, "LearningMechanism").first()).toHaveAttribute("data-tip", /Usually created by Add learning to this pathway…$/);
+    await expect(row(page, "OptimizationControlMechanism").first()).toHaveAttribute("data-tip", /Usually created by Add a controller to this composition…$/);
+    await expect(row(page, "EMStorageMechanism").first()).toHaveAttribute("data-tip", /Created inside an EM Composition$/);
   });
 
   test("#620: Parameter Estimation asks for its three values first", async ({ page }) => {
@@ -215,7 +215,7 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await search(page, "KohonenMechanism");
     const r = row(page, "KohonenMechanism").first();
     await expect(r).toHaveAttribute("data-unavailable", "true");
-    await expect(r).toHaveAttribute("title", /KohonenMechanism\)? — Not available: a PsyNeuLink 0\.20 bug/);
+    await expect(r).toHaveAttribute("data-tip", /KohonenMechanism\)? — Not available: a PsyNeuLink 0\.20 bug/);
     await r.click();
     await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
     await expect(page.getByText(/KohonenMechanism: Not available: a PsyNeuLink 0\.20 bug/)).toBeVisible();

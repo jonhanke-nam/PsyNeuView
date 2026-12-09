@@ -5,7 +5,7 @@
  * search box and the sections, folded closed). A stored choice is kept. This
  * setting decides how the panel starts on a new install, and after Reset
  * panel layout (#582); otherwise it opens however it was left, open or folded
- * (paletteStore.ts). The panel's own ◀/› tab (and ◧, ⌘4) opens or folds it
+ * (paletteStore.ts). The panel's own ◀/› tab (and ⌘4) opens or folds it
  * without changing the setting (one control per setting). Remembered per
  * browser; inside the Mac app the app keeps `psyneuview.` keys across
  * launches. Storage can be blocked, so every access is wrapped and the

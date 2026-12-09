@@ -174,8 +174,8 @@ in both toolbars and their menus, while each control keeps the size it had:
 
 - `toggleColours(on)`: on is blue-tinted with a blue edge
   (`--pnv-primary-tint`, `--pnv-primary`), off is white with a grey edge
-  (`--pnv-surface`, `--pnv-border`). The graph toolbar's Layout: Auto, the
-  palette ◧ and Advanced Graph View Options ▾ while its panel is open, and
+  (`--pnv-surface`, `--pnv-border`). The graph toolbar's Layout: Auto and
+  Advanced Graph View Options ▾ while its panel is open, and
   the main toolbar's Layout ▾ and Tutorials ▾ while their menu is open (or a
   walkthrough runs). The graph's view options themselves are checkboxes in
   that panel (#123), not toggles.

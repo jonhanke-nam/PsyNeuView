@@ -137,6 +137,7 @@ needs a ×.
 | The busy wheel, over the graph or the workspace | `common/BusyIndicator.tsx` | status (#38, #220); one at a time, pointer-events none, and it goes when the work is done |
 | The focus breadcrumb and the off-screen nodes button | `graph/FocusBreadcrumb.tsx`, `graph/OffscreenNodesIndicator.tsx` | canvas furniture |
 | Port and value tooltips on a node | `graph/MechanismNode.tsx` | hover tooltips, pointer-events none |
+| The Components panel's tooltip (#608 decision 10) | `graph/PanelTooltip.tsx` | a tooltip, on hover or keyboard focus; pointer-events none; goes on the next press, scroll or key |
 | Edge bend handles | `graph/ProjectionEdge.tsx` | parts of the edge |
 | Composition frame buttons | `graph/CompositionNode.tsx` | parts of the frame, drawn above the canvas so an edge can't lie over them |
 | The palette sidebar itself | `graph/PaletteSidebar.tsx` | a layout panel (Layout ▸ Components panel opens it or folds it to the icon strip, #553); its compact flyout is the menu above |

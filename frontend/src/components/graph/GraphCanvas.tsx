@@ -355,6 +355,11 @@ async function resyncFromFile(
   }
 }
 
+/** #608 decision 3: a short name in the hint is followed by its class name. */
+function classAfter(pick: { type: string; label: string }): string {
+  return pick.label === pick.type ? "" : ` (${pick.type})`;
+}
+
 export function GraphCanvas() {
   const storeNodes = useModelStore((s) => s.nodes);
   const storeEdges = useModelStore((s) => s.edges);
@@ -1332,7 +1337,7 @@ export function GraphCanvas() {
           document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
         )?.closest(".react-flow__node");
         const firstNodeId = targetEl?.getAttribute("data-id") || null;
-        const label = findDefByType(mechType)?.label || mechType;
+        const label = mechType;
         // #618: the node it is dropped on is its first end, in the order
         // Settings ▸ General ▸ Connecting with a projection says.
         const role = firstRole(useProjectionOrderStore.getState().order);
@@ -1488,23 +1493,23 @@ export function GraphCanvas() {
               ) : isProjectionType(armed.type) ? (
                 <>
                   {projectionOrder === "senderFirst" ? (
-                    <>Click the node that sends this projection (<b>{armed.label}</b>), then the node that receives it.</>
+                    <>Click the node that sends this projection (<b>{armed.label}</b>{classAfter(armed)}), then the node that receives it.</>
                   ) : projectionOrder === "receiverFirst" ? (
-                    <>Click the node that receives this projection (<b>{armed.label}</b>), then the node that sends it.</>
+                    <>Click the node that receives this projection (<b>{armed.label}</b>{classAfter(armed)}), then the node that sends it.</>
                   ) : (
-                    <>Click either node this projection (<b>{armed.label}</b>) connects, then the other.</>
+                    <>Click either node this projection (<b>{armed.label}</b>{classAfter(armed)}) connects, then the other.</>
                   )}{" "}
                   <span>Esc to cancel.</span>
                 </>
               ) : isFunctionType(armed.type) ? (
                 <>
-                  Click a mechanism to give it this function (<b>{armed.label}</b>).{" "}
+                  Click a mechanism to give it this function (<b>{armed.label}</b>{classAfter(armed)}).{" "}
                   {/* Full white: at 0.8 it fell below WCAG AA on the blue. */}
                   <span>Esc to cancel.</span>
                 </>
               ) : (
                 <>
-                  Click where the new <b>{armed.label}</b> should go.{" "}
+                  Click where the new <b>{armed.label}</b>{classAfter(armed)} should go.{" "}
                   <span>{optionKeyName()}-click to put down several. Esc to cancel.</span>
                 </>
               )}
