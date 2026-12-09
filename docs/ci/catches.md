@@ -21,6 +21,39 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## In a short Run panel the pinned Run row left no room for the inputs (2026-12-09)
+
+**Caught by:** e2e shard 3 on the 0.6.19-rc3 batch (#686) →
+`tour-ring-clear-of-text.spec.ts`, the Simple Configurations walkthrough:
+"no Paste CSV box for "Input"". The click on Paste CSV timed out because
+the node's sticky header lay over it. Trial sets (#680, #673) made the
+sticky Run row taller (the trial-set picker and its hint line), and in the
+walkthrough's short bottom dock the row then took almost the whole panel:
+only the Input header fitted below it, so neither a learner nor the test
+could reach Paste CSV without enlarging the panel.
+
+A product fix, in `RunPanel.tsx`: the Run row stays pinned only while it
+leaves at least 64 px below it (a node's header, a trial and the toggle);
+otherwise it scrolls with the rest. And a node's contents scrolled into
+view stop below that node's sticky header as well as the Run row (a CSS
+scroll margin), so a focused control never sits under the header. Two new
+`@ci` tests in `run-sticky-node-headers.spec.ts` cover both.
+
+## The TD walkthrough's late cue started from already-trained weights (2026-12-09)
+
+**Caught by:** the tutorials job on the 0.6.19-rc3 batch (#686) →
+`tour-demo.tutorial.spec.ts`, "a late cue moves to the cue": the error was
+to dip to about 0.02 but stayed at 0.1. Since #682 (#672) learned weights
+carry over between Learns, as in PsyNeuLink, so the second training
+started from the first one's weights instead of untrained ones as the
+course notebook does, and the numbers the walkthrough quotes no longer
+held.
+
+The walkthrough now has a step, before the late cue, that has the learner
+click **Reset to the code's weights**, saying why. The existing narration
+is unchanged (the new step has its own recorded line); the spec's numbers
+are unchanged because they are again what a learner sees.
+
 ## A spec hard-coded the PsyNeuLink version in the Kohonen message (2026-12-09)
 
 **Caught by:** the 0.6.19-rc3 smoke test (#686) →
