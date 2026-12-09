@@ -11,6 +11,9 @@
  * - At the window's edges (the top-right Settings button, the bottom-left
  *   canvas controls, a node at the window's right), hovering shows it inside
  *   the window, in a small window too.
+ * - Every node says its name and PsyNeuLink type ("driven · TransferMechanism")
+ *   on keyboard focus, a plain oval one too; an arrow's tooltip goes by the
+ *   pointer.
  */
 import { readOnlyTest as test, expect, showSchedulingArrows } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
@@ -66,6 +69,14 @@ async function expectInWindow(page: Page) {
   expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
 }
 
+/**
+ * Tab, as the keyboard reaches every control: in WebKit (Safari, the Mac
+ * app's web view) Tab skips buttons unless the Mac's "Keyboard navigation"
+ * is on, and Option-Tab reaches them.
+ */
+const tab = (page: Page, back = false) =>
+  page.keyboard.press(`${back ? "Shift+" : ""}${page.context().browser()?.browserType().name() === "webkit" ? "Alt+" : ""}Tab`);
+
 /** Focus `el` from the keyboard: the tooltip shows at once, with its words. */
 async function expectTipOnFocus(page: Page, el: Locator, what: string) {
   await expect(el, what).toBeVisible();
@@ -74,8 +85,8 @@ async function expectTipOnFocus(page: Page, el: Locator, what: string) {
   await page.mouse.move(1, 1);
   await el.focus();
   // A Tab away and back: the focus is the keyboard's (:focus-visible).
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
+  await tab(page, true);
+  await tab(page);
   await expect(el, `${what} has the focus back`).toBeFocused();
   await expect(tooltip(page), what).toBeVisible();
   await expect(tooltip(page), what).toHaveText(words.replace(/\s+/g, " ").trim());
@@ -179,10 +190,19 @@ test.describe("the app's own tooltip everywhere (#662)", { tag: "@ci" }, () => {
     const shape = node.locator("[data-tip]:not(.react-flow__handle)").filter({ visible: true }).first();
     const words = (await shape.getAttribute("data-tip"))!;
     await node.focus();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Tab");
+    await tab(page, true);
+    await tab(page);
     await expect(node).toBeFocused();
     await expect(tooltip(page)).toHaveText(words.replace(/\s+/g, " ").trim());
+    await expectInWindow(page);
+    // Every node, a plain one too, says its name and PsyNeuLink type first.
+    await expect(tooltip(page)).toHaveText(/^\S.* · [A-Za-z]+/);
+    const plain = page.locator(".react-flow__node").filter({ has: page.locator('[data-node-shape="oval"]') }).first();
+    await plain.focus();
+    await tab(page, true);
+    await tab(page);
+    await expect(plain).toBeFocused();
+    await expect(tooltip(page)).toHaveText(/^\S.* · [A-Za-z]*Mechanism$/);
     await expectInWindow(page);
 
     // An arrow: by the pointer, inside the window.
