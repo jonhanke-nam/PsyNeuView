@@ -2784,7 +2784,7 @@ wheels = [
 
 [[package]]
 name = "psyneuview"
-version = "0.6.23"
+version = "0.6.24"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
