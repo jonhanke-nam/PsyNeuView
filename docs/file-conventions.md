@@ -41,6 +41,7 @@ authoritative regardless of how the file was named.
 | PsyNeuView layout    | `.pnlview.json`     | —                      | Sidecar: node positions. See [Sidecars](#sidecars). |
 | PsyNeuView element names | `.elements.yaml` | `.labels.yaml` (before #459) | Sidecar: element-name overlays. See [Sidecars](#sidecars). |
 | PsyNeuView index     | `.psyneuview.json`  | —                      | Sidecar: which variant is active. See [Sidecars](#sidecars). |
+| PsyNeuView trained weights | `.weights.yaml` (+ `.weights.npz`) | — | Sidecar: weights saved from the Learn tab (#672). See [Sidecars](#sidecars). |
 | MDF JSON             | `.mdf.json`         | bare `.json` (sniffed) | ModECI MDF model serialized as JSON.          |
 | MDF YAML             | `.mdf.yaml`         | `.mdf.yml`, bare `.yaml` / `.yml` (sniffed) | ModECI MDF model serialized as YAML. **Preferred for human-readable export.** |
 
@@ -59,9 +60,27 @@ PsyNeuView.
 | `.pnlview.json` | Node positions and viewport, and per-node view settings: dragged ports, hand-shaped edges, a node's values shown as a list or a grid (`valueViews`) | Moving a node, or `POST /api/model/save-layout` |
 | `.elements.yaml` | Element names: names for the elements of a port's or node's value (`element_names`, `value_element_names`), and a port's display name | Editing element names or a port's display name |
 | `.psyneuview.json` | Which layout / settings variant is active | Switching variants |
+| `.weights.yaml` | Trained weights: each learnable projection's matrix, keyed by projection name, with the PsyNeuLink and PsyNeuView versions, the model's source hash, epochs, learning rate, date and final loss. Over 10,000 numbers in all, the matrices go to a `.weights.npz` beside it, which the YAML names | Learn tab ▸ Save trained weights |
 
 The suffixes are defined once, in `backend/app/services/sidecar_index.py`
-(`LAYOUT_SUFFIX`, `SETTINGS_SUFFIX`, `INDEX_SUFFIX`).
+(`LAYOUT_SUFFIX`, `SETTINGS_SUFFIX`, `INDEX_SUFFIX`). The trained-weights
+suffixes are in `backend/app/services/trained_weights.py`, and every kind is
+listed in `SIDECAR_SUFFIXES` (`sidecar_placement.py`), which is what places,
+lists and copies them.
+
+### Trained weights (#672)
+
+Learned weights live in the app's memory for the session: every Run and Learn
+of the model uses them until *Reset to the code's weights* or the app quits.
+*Save trained weights* in the Learn tab keeps them in `<model>.weights.yaml`,
+placed like any sidecar and shown in the code editor's file list (the "+1
+file" badge). Opening a model that has one shows a strip, "Trained weights
+saved on <date> (N epochs)", with *Use trained weights* and *Start from the
+code's weights*; nothing is applied without the answer. Saved weights are
+matched to the model by projection name and shape, and any that don't fit
+(the code changed since) are skipped and listed. Writing trained weights
+into the code (`matrix=`) is not offered: the sidecar keeps the code as the
+user wrote it.
 
 ### The element-names file and its old name (#459)
 

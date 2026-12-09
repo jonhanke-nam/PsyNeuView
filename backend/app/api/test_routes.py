@@ -193,6 +193,12 @@ async def reset_for_test() -> dict:
     # A faked PsyNeuLink install (#1305) must not outlive the spec that set it.
     _restore_pnl_install()
 
+    # Learned weights are kept per model for the session (#672): one spec's
+    # training must not be the next spec's starting point.
+    from app.services import trained_weights
+
+    trained_weights.session_weights.clear()
+
     # Off the event loop: the restart waits for any in-flight task to finish
     # and then for the new worker's handshake, and this is an async route.
     await run_in_threadpool(sandbox.restart_warm_worker)

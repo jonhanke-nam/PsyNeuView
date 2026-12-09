@@ -33,9 +33,11 @@ import { checkLabel, nodePortLabels, portLabels, type PortLabel } from "@/utils/
 import { useT } from "@/i18n/language";
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnMode } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
+import { TrainedWeightsLine } from "./TrainedWeightsLine";
+import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
-import { changedInputs, versionOf, type ComputedFrom } from "@/stores/computedFrom";
+import { changedInputs, useInputVersions, versionOf, type ComputedFrom } from "@/stores/computedFrom";
 import { CHECK_DELAY_MS } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
@@ -105,6 +107,8 @@ interface JobResult {
   // #357: seconds each trial took, each trial's mean over the epochs, aligned
   // with `results`. Empty when the mode runs trials in compiled code.
   trial_seconds?: number[];
+  // #672: which weights the model uses now that this Learn is done.
+  weights?: WeightsStatus;
 }
 
 type JobPhase = "idle" | "submitting" | "running" | "done" | "error" | "canceled";
@@ -177,6 +181,8 @@ export function LearnPanel() {
   const [numTrials, setNumTrials] = useState(3);
   // What the current training was submitted with; published on completion.
   const submittedTargetsRef = useRef<Record<string, number[][]>>({});
+  // #674: what the submitted Learn was computed from.
+  const submittedFromRef = useRef<ComputedFrom | null>(null);
   const submittedInputsRef = useRef<Record<string, number[][]>>({});
   const recordLearn = useLearnResults((s) => s.record);
   // varName -> trials[] -> elements[] of raw strings (invalid edits survive
@@ -232,13 +238,19 @@ export function LearnPanel() {
   // (the event stream and its polling fallback) meet.
   useEffect(() => {
     if (phase !== "done" || !result) return;
+    // #672: the model now uses the weights this Learn ended with, computed
+    // from the code, composition and settings it was submitted with (#674).
+    if (filePath) {
+      useTrainedWeights.getState().set(filePath, result.weights);
+      if (result.weights?.inUse === "learned") useTrainedWeights.getState().setComputedFrom(filePath, submittedFromRef.current);
+    }
     recordLearn({
       epochs: result.epochs,
       finalLoss: result.finalLoss,
       targets: submittedTargetsRef.current,
       inputs: submittedInputsRef.current,
     });
-  }, [phase, result, recordLearn]);
+  }, [phase, result, recordLearn, filePath]);
 
   const closeStream = useCallback(() => {
     if (eventSourceRef.current) {
@@ -459,6 +471,14 @@ export function LearnPanel() {
   }, [inputCells, targetCells, inputNodes, targetNodes]);
 
   const lrValid = learningRate.trim() === "" || Number.isFinite(Number(learningRate.trim()));
+  // #674: publish the learning settings' version, for what was trained with them.
+  useEffect(() => {
+    if (!lrValid) return;
+    useInputVersions.getState().setVersion(
+      "learnSettings",
+      learnSettingsVersion(epochs, learningRate.trim() === "" ? null : Number(learningRate.trim())),
+    );
+  }, [epochs, learningRate, lrValid]);
 
   // #673: what the trial-set menu needs from this tab. A Learn node is one
   // row of boxes; several ports are written as one list per port.
@@ -683,6 +703,11 @@ export function LearnPanel() {
         execution_mode: executionMode,
       };
       // Frozen at submit time for learnResultsStore, keyed by node name.
+      submittedFromRef.current = {
+        code: cachedSourceHash(useModelStore.getState().source),
+        composition: compositionName,
+        learnSettings: learnSettingsVersion(epochs, learningRate.trim() === "" ? null : Number(learningRate.trim())),
+      };
       submittedTargetsRef.current = Object.fromEntries(
         targetNodes.map((n) => [n.name, body.targets[n.varName] as number[][]]),
       );
@@ -903,6 +928,9 @@ export function LearnPanel() {
       <div style={{ marginTop: -6, marginBottom: 8 }}>
         <TrialSetHint kind="learn" />
       </div>
+
+      {/* #672: which weights the next Learn starts from. */}
+      <TrainedWeightsLine tab="learn" />
 
       {/* #674: the training's inputs changed since: its results and loss
           chart stay, dimmed, with one action to train again. */}

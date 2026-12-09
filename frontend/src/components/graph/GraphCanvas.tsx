@@ -53,6 +53,7 @@ import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
 import { FailedOpenBanner } from "./FailedOpenBanner";
 import { LayoutUpdateNotice } from "./LayoutUpdateNotice";
+import { SavedWeightsNotice } from "./SavedWeightsNotice";
 import { HiddenPartsNotice } from "./HiddenPartsNotice";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { ValidationPanel } from "./ValidationPanel";
@@ -1425,6 +1426,8 @@ export function GraphCanvas() {
       <FailedOpenBanner />
       {/* #524: an older saved layout of a reference model; asks, changes nothing itself. */}
       <LayoutUpdateNotice />
+      {/* #672: trained weights saved beside the model; asks, applies nothing itself. */}
+      <SavedWeightsNotice />
       {/* #527: learning or controller parts left out by the shared choice, said in one line. */}
       <HiddenPartsNotice />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
