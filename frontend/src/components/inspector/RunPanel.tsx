@@ -169,6 +169,12 @@ interface RunResults {
   // #334: seconds each trial took, aligned with `results`; absent on older
   // saved runs and empty when a compiled mode skips the per-trial hooks.
   trial_seconds?: number[];
+  // #658: the value each of the controller's control signals chose, per
+  // trial; absent with no controller, or when the run couldn't record them.
+  controlAllocations?: {
+    signals: { name: string; node: string | null; parameter: string | null }[];
+    values: (number | number[] | null)[][];
+  } | null;
 }
 
 // Snapshot of the inputs that actually produced a run's results, taken at
@@ -2874,6 +2880,27 @@ function TrialOutputs({
                         }
                       />
                       </NodeBand>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* #658: what the controller chose for this trial */}
+              {results.controlAllocations?.values[trialPos] && (
+                <div data-testid={`run-trial-${trialPos + 1}-control`} style={{ marginBottom: 4 }}>
+                  {results.controlAllocations.signals.map((sig, si) => {
+                    const v = results.controlAllocations!.values[trialPos][si];
+                    const text = v === null ? "?" : Array.isArray(v) ? `[${v.map((x) => +x.toPrecision(4)).join(", ")}]` : String(+v.toPrecision(4));
+                    return (
+                      <div
+                        key={sig.name + si}
+                        title={`The controller set ${sig.parameter} on ${sig.node} to ${text} for this trial (control signal ${sig.name})`}
+                        style={{ display: "flex", gap: 6, color: "var(--pnv-text-secondary)", fontFamily: "var(--pnv-font-mono)" }}
+                      >
+                        <span style={{ color: "var(--pnv-role-controller)" }}>controller</span>
+                        <span>{(sig.node ?? "").replace(/-\d+$/, "")} {sig.parameter}</span>
+                        <span style={{ marginLeft: "auto", color: "var(--pnv-text-body)" }}>{text}</span>
+                      </div>
                     );
                   })}
                 </div>
