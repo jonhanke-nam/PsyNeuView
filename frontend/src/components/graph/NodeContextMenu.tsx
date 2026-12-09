@@ -267,7 +267,7 @@ function ModelActionItems({ nodeId, selectionIds, onClose }: { nodeId: string; s
 /**
  * An item with a submenu (#656: Add port ▸). Its choices open beneath it,
  * indented, on hover or a click, so the menu stays one panel that fits the
- * window wherever it opened.
+ * window wherever it opened. Escape or a click elsewhere closes the menu.
  */
 function SubmenuItems<R>({
   id,
@@ -283,8 +283,10 @@ function SubmenuItems<R>({
   const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
   return (
-    <div onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <MenuItem testId={`node-menu-${id}`} onClick={() => setOpen((o) => !o)} ariaExpanded={open}>
+    // Opens on hover or a click and stays open: the menu may move to fit the
+    // window as it grows, and closing on leave would then make it flicker.
+    <div onMouseEnter={() => setOpen(true)}>
+      <MenuItem testId={`node-menu-${id}`} onClick={() => setOpen(true)} ariaExpanded={open}>
         <span style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
           <span>{label}</span>
           <span aria-hidden style={{ color: "var(--pnv-text-faint)" }}>{open ? "▾" : "▸"}</span>
