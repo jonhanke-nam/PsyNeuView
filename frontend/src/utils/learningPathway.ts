@@ -281,6 +281,36 @@ export const useAddLearningDialog = create<AddLearningDialogState>((set) => ({
   hide: () => set({ request: null }),
 }));
 
+/**
+ * Whether some learning type fits this pathway (node ids, in order) in this
+ * composition. "Add learning…" is offered only then: never an action that can
+ * only fail (#657). Nodes that already learn by themselves are left out.
+ */
+export function anyLearningFits(composition: string | null, pathwayIds: string[] | null): boolean {
+  if (!composition || !pathwayIds || pathwayIds.length === 0) return false;
+  const { nodes, compositionMeta } = useModelStore.getState();
+  const meta = compositionMeta[composition];
+  if (!meta || meta.isAutodiff) return false;
+  const pathway = pathwayIds.map((id) => pathwayNode(nodes.find((n) => n.id === id) as AnyNode | undefined));
+  if (pathway.some((p) => p === null)) return false;
+  if (pathway.length === 1 && useLearningCalls.getState().enabledNodes.some((e) => e.varName === pathway[0]!.varName)) {
+    return false;
+  }
+  return learningOptions(pathway as PathwayNode[], meta.type).some((o) => o.valid);
+}
+
+/** Whether "Add learning…" can do anything for these selected nodes. */
+export function canAddLearningToSelection(ids: string[]): boolean {
+  const order = orderAlongEdges(ids, useModelStore.getState().edges);
+  return anyLearningFits(compositionOf(ids[0] ?? null), order);
+}
+
+/** Whether "Add learning…" can do anything for a whole composition. */
+export function canAddLearningToComposition(composition: string | null): boolean {
+  if (!composition) return false;
+  return anyLearningFits(composition, defaultPathway(compositionMembers(composition), useModelStore.getState().edges));
+}
+
 /** Open the dialog for these selected nodes (the node menu, the Inspector). */
 export function openAddLearningForSelection(ids: string[]) {
   const { edges } = useModelStore.getState();

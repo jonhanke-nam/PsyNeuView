@@ -52,6 +52,19 @@ test.describe("Add learning to this pathway (#657)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("learn-not-learnable")).toBeVisible();
     await expect(page.getByTestId("learn-add-learning")).toBeVisible();
 
+    // Never offered where no learning type fits: one ordinary node, or two
+    // nodes with a gap between them.
+    await mech(page, "Hidden").click({ button: "right" });
+    await expect(page.getByTestId("node-context-menu")).toBeVisible();
+    await expect(page.getByTestId("node-menu-add-learning")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await mech(page, "Input").click();
+    await mech(page, "Output").click({ modifiers: ["Shift"] });
+    await mech(page, "Output").click({ button: "right" });
+    await expect(page.getByTestId("node-menu-selection-count")).toBeVisible();
+    await expect(page.getByTestId("node-menu-add-learning")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
     // Select the pathway in any order; the menu is about all of it.
     await mech(page, "Output").click();
     await mech(page, "Input").click({ modifiers: ["Shift"] });

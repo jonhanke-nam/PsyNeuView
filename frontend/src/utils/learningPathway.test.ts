@@ -5,7 +5,12 @@
 import type { Edge } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
 
-import { defaultPathway, learningOptions, learningTouching, orderAlongEdges, type PathwayNode } from "./learningPathway";
+import { useModelStore } from "@/stores/modelStore";
+import {
+  canAddLearningToComposition,
+  canAddLearningToSelection,
+  defaultPathway,
+  learningOptions, learningTouching, orderAlongEdges, type PathwayNode } from "./learningPathway";
 
 const edge = (source: string, target: string, type = "MappingProjection"): Edge =>
   ({ id: `${source}-${target}`, source, target, type: "projectionEdge", data: { type } }) as Edge;
@@ -68,5 +73,33 @@ describe("learningTouching", () => {
     expect(learningTouching(["value"], calls, enabled).calls).toHaveLength(1);
     expect(learningTouching(["r"], calls, enabled)).toEqual({ calls: [], nodes: ["r"] });
     expect(learningTouching(["other"], calls, enabled)).toEqual({ calls: [], nodes: [] });
+  });
+});
+
+describe("Add learning is offered only when some type fits", () => {
+  const mechNode = (id: string, type = "TransferMechanism") =>
+    ({ id, type: "mechanismNode", position: { x: 0, y: 0 }, data: { varName: id, label: id, type } }) as never;
+  const setModel = (compType: string, nodes: never[], edges: Edge[]) =>
+    useModelStore.setState({
+      nodes, edges, activeComposition: "comp", compositionNames: ["comp"],
+      compositionMeta: { comp: { type: compType, isAutodiff: compType === "AutodiffComposition" } },
+    } as never);
+
+  it("offers it for a chain of nodes, and for one recurrent node", () => {
+    setModel("Composition", [mechNode("a"), mechNode("b"), mechNode("c"), mechNode("r", "RecurrentTransferMechanism")], [edge("a", "b"), edge("b", "c")]);
+    expect(canAddLearningToSelection(["c", "a", "b"])).toBe(true);
+    expect(canAddLearningToSelection(["r"])).toBe(true);
+    expect(canAddLearningToComposition("comp")).toBe(true);
+  });
+
+  it("hides it for one ordinary node, a selection with a gap, and an AutodiffComposition", () => {
+    setModel("Composition", [mechNode("a"), mechNode("b"), mechNode("c")], [edge("a", "b"), edge("b", "c")]);
+    expect(canAddLearningToSelection(["b"])).toBe(false);
+    expect(canAddLearningToSelection(["a", "c"])).toBe(false);
+    setModel("Composition", [mechNode("a"), mechNode("b")], []);
+    expect(canAddLearningToComposition("comp")).toBe(false);
+    setModel("AutodiffComposition", [mechNode("a"), mechNode("b")], [edge("a", "b")]);
+    expect(canAddLearningToSelection(["a", "b"])).toBe(false);
+    expect(canAddLearningToComposition("comp")).toBe(false);
   });
 });

@@ -9,6 +9,8 @@ import { useEffect } from "react";
 import { Button } from "@/components/common/Button";
 import { useModelStore } from "@/stores/modelStore";
 import {
+  canAddLearningToComposition,
+  canAddLearningToSelection,
   learningTouching,
   openAddLearningForComposition,
   openAddLearningForSelection,
@@ -29,6 +31,7 @@ export function LearningSection({
 }) {
   const source = useModelStore((s) => s.source);
   const nodes = useModelStore((s) => s.nodes);
+  useModelStore((s) => s.edges); // the pathway, for canAdd
   const meta = useModelStore((s) => (composition ? s.compositionMeta[composition] : undefined));
   const calls = useLearningCalls((s) => s.calls);
   const enabled = useLearningCalls((s) => s.enabledNodes);
@@ -45,6 +48,10 @@ export function LearningSection({
   const shown = forSelection
     ? learningTouching(vars, calls, enabled)
     : { calls: calls.filter((c) => c.composition === composition), nodes: enabled.map((e) => e.varName) };
+  // Offered only when some learning type fits (#657): never an action that can only fail.
+  const canAdd = forSelection ? canAddLearningToSelection(ids) : canAddLearningToComposition(composition);
+  // A node with no learning that none can be added to: nothing to say.
+  if (forSelection && !canAdd && shown.calls.length === 0 && shown.nodes.length === 0 && !meta?.isAutodiff) return null;
   const heading = {
     fontSize: scale(12), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6,
     borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3,
@@ -86,6 +93,7 @@ export function LearningSection({
               {forSelection ? "No learning on these nodes." : "No learning pathway in this composition."}
             </div>
           )}
+          {canAdd && (
           <div style={{ marginTop: 4 }}>
             <Button
               kind="small"
@@ -95,6 +103,7 @@ export function LearningSection({
               {forSelection && ids.length > 1 ? "Add learning to this pathway…" : "Add learning…"}
             </Button>
           </div>
+          )}
         </>
       )}
     </div>

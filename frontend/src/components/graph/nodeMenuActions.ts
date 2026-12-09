@@ -18,11 +18,10 @@ import { useEffect } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import {
   learningTouching,
-  learnsOnItsOwn,
+  canAddLearningToSelection,
   openAddLearningForSelection,
   pathwayNode,
   removeLearning,
-  compositionOf,
   useLearningCalls,
 } from "@/utils/learningPathway";
 
@@ -48,19 +47,10 @@ function declaredMechanisms(ids: string[]) {
 
 const addLearning: NodeMenuAction = {
   id: "add-learning",
+  // Offered only when some learning type fits: never an action that can only fail.
   label: (ctx) => {
-    const mechs = declaredMechanisms(ctx.selectionIds);
-    if (mechs.length !== ctx.selectionIds.length || mechs.length === 0) return null;
-    const comp = compositionOf(ctx.nodeId);
-    const meta = comp ? useModelStore.getState().compositionMeta[comp] : undefined;
-    if (meta?.isAutodiff) return null;
-    // One node: only one that can learn on its own (Hebbian, Kohonen).
-    if (mechs.length === 1) {
-      const { enabledNodes } = useLearningCalls.getState();
-      if (!learnsOnItsOwn(mechs[0]!.type) || enabledNodes.some((e) => e.varName === mechs[0]!.varName)) return null;
-      return "Add learning to this node…";
-    }
-    return "Add learning to this pathway…";
+    if (!canAddLearningToSelection(ctx.selectionIds)) return null;
+    return ctx.selectionIds.length === 1 ? "Add learning to this node…" : "Add learning to this pathway…";
   },
   run: (ctx) => openAddLearningForSelection(ctx.selectionIds),
 };

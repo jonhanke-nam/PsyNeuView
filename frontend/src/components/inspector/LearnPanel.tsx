@@ -16,7 +16,7 @@
  * merge into RunPanel is follow-up work on #534.
  */
 
-import { openAddLearningForComposition } from "@/utils/learningPathway";
+import { canAddLearningToComposition, openAddLearningForComposition } from "@/utils/learningPathway";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import Plot from "react-plotly.js";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
@@ -589,7 +589,7 @@ export function LearnPanel() {
         can be run from the Run tab but not trained. The bundled <code>autodiff_feedforward</code>,{" "}
         <code>hebbian_learning</code> and <code>td_learning</code> demos are trainable examples.
         {/* #657: or add PsyNeuLink's learning to a pathway of this model. */}
-        {(activeComposition ?? compositionNames[0]) && (
+        {canAddLearningToComposition(activeComposition ?? compositionNames[0] ?? null) && (
           <div style={{ marginTop: 10 }}>
             <Button
               kind="secondary"
