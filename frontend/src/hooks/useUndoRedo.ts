@@ -236,6 +236,9 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     // has them; Auto had laid them out so.
     if (crossed.some((s) => s.fromAuto)) store.setAutoLayout(!redo);
     store.setSource(snapshot.source);
+    // The step's trial sets (#673), which only a build of its code would
+    // otherwise bring back.
+    if (snapshot.inputSets) useModelStore.setState({ inputSets: snapshot.inputSets });
     // The step's view, when it is not the one showing (#194): the settings
     // go back first, and the graph is rebuilt in that view below, as a
     // frame button rebuilds it. The step's own nodes would do for the
