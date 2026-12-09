@@ -136,14 +136,20 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
       await expect(menu(page).locator('[data-section="recent"]')).toHaveCount(0);
       await page.getByTestId("palette-flyout-close").click();
     }
-    // On: this category's recent ones only (Linear is a function), with a divider below.
+    // Off, only the switch shows: Recent means and Clear are nested under it.
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
+    await expect(page.getByTestId("setting-components-show-recent")).toBeVisible();
+    for (const id of ["recent-means", "recent-count", "recent-within", "recent-unit", "clear-recent"]) {
+      await expect(page.getByTestId(`setting-components-${id}`), id).toHaveCount(0);
+    }
+    // On: this category's last 2 (Linear is a function), with a divider below.
     await page.getByTestId("setting-components-show-recent").selectOption("on");
+    await expect(page.getByTestId("setting-components-recent-means")).toHaveValue("count");
     await page.getByTestId("setting-components-recent-count").selectOption("2");
     await page.keyboard.press("Escape");
     await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
-    expect(await recentRows(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-type")))).toEqual(["DDM"]);
+    expect(await recentRows(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-type")))).toEqual(["DDM", "LCAMechanism"]);
     await expect(menu(page).locator('[data-section="recent"]').getByTestId("palette-recent-divider")).toBeVisible();
     // Clear empties it, and the button is then disabled.
     await page.getByTestId("palette-flyout-close").click();
@@ -154,6 +160,54 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
     await page.keyboard.press("Escape");
     await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     await expect(menu(page).locator('[data-section="recent"]')).toHaveCount(0);
+  });
+
+  test("#706: Recent means the last N, the last k minutes or hours, or this session; only the chosen one's field shows", async ({ page }) => {
+    test.setTimeout(120_000);
+    // DDM 2 hours ago, LCAMechanism 10 minutes ago, both before this session.
+    await page.addInitScript(() => {
+      const now = Date.now();
+      localStorage.setItem("psyneuview_palette_recents", JSON.stringify([
+        { type: "LCAMechanism", at: now - 10 * 60_000 },
+        { type: "DDM", at: now - 2 * 3_600_000 },
+      ]));
+    });
+    await open(page, "strip", { "psyneuview.components.showRecent": "true" });
+    const shownRecent = async () => {
+      await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
+      const types = await recentRows(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-type")));
+      await page.getByTestId("palette-flyout-close").click();
+      return types;
+    };
+    const means = async (mode: "count" | "time" | "session") => {
+      await page.getByTestId("settings-button").click();
+      await page.getByTestId("settings-section-appearance").click();
+      await page.getByTestId("setting-components-recent-means").selectOption(mode);
+      // Only the chosen one's own field.
+      await expect(page.getByTestId("setting-components-recent-count")).toHaveCount(mode === "count" ? 1 : 0);
+      await expect(page.getByTestId("setting-components-recent-within")).toHaveCount(mode === "time" ? 1 : 0);
+      await expect(page.getByTestId("setting-components-recent-unit")).toHaveCount(mode === "time" ? 1 : 0);
+      await expect(page.getByTestId("setting-components-clear-recent")).toBeVisible();
+      await page.keyboard.press("Escape");
+    };
+    // The last 3 (default): both, newest first.
+    expect(await shownRecent()).toEqual(["LCAMechanism", "DDM"]);
+    // The last hour (default k): only LCAMechanism.
+    await means("time");
+    expect(await shownRecent()).toEqual(["LCAMechanism"]);
+    // This session: nothing yet; then a component placed now is.
+    await means("session");
+    expect(await shownRecent()).toEqual([]);
+    await pickTransferFromStrip(page);
+    const [p] = await spots(page, 1);
+    const n = await nodes(page).count();
+    await page.mouse.click(p.x, p.y);
+    await expect(nodes(page)).toHaveCount(n + 1, { timeout: 30_000 });
+    await page.keyboard.press("Escape");
+    expect(await shownRecent()).toEqual(["TransferMechanism"]);
+    // Back to the last N: all three, newest first.
+    await means("count");
+    expect(await shownRecent()).toEqual(["TransferMechanism", "LCAMechanism", "DDM"]);
   });
 
   test("typing goes to search, in a strip menu and in the open panel", async ({ page }) => {
