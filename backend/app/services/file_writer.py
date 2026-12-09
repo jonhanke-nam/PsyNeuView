@@ -1827,6 +1827,26 @@ def _shapes_literal(value: str) -> str:
     raise ValueError(f"'{text}' isn't a size: give a whole number above 0, like 3, or one per port, like [3, 2].")
 
 
+def _insert_before_name(block: str, param: str, value: str) -> str | None:
+    """``param=value`` written just before the call's own ``name=``, as
+    PsyNeuLink's examples order them; None when the call has no ``name=``."""
+    code = code_only_text(block)
+    depth = 0
+    for i, ch in enumerate(code):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 1 and re.match(r"name\s*=(?!=)", code[i:]) and not re.match(r"[\w.]", code[i - 1] if i else " "):
+            line_start = block.rfind("\n", 0, i) + 1
+            indent = block[line_start:i]
+            if indent.strip() == "":
+                # On a line of its own: a line of its own, indented the same.
+                return block[:line_start] + f"{indent}{param}={value},\n" + block[line_start:]
+            return block[:i] + f"{param}={value}, " + block[i:]
+    return None
+
+
 def set_input_shapes(source: str, changes: dict) -> str:
     """Write a mechanism's size, its ``input_shapes=`` (#699). An older
     ``size=`` already written is replaced, so the code says it once."""
@@ -1843,7 +1863,10 @@ def set_input_shapes(source: str, changes: dict) -> str:
     if not re.search(r"\binput_shapes\s*=", code) and old_size:
         # Spelled the older way: the same argument, renamed as it is set.
         block = block[: old_size.start()] + "input_shapes=" + block[old_size.end():]
-    updated = _replace_direct_param(block, "input_shapes", value)
+    if re.search(r"\binput_shapes\s*=", code_only_text(block)):
+        updated = _replace_direct_param(block, "input_shapes", value)
+    else:
+        updated = _insert_before_name(block, "input_shapes", value) or _insert_param(block, "input_shapes", value)
     if f"input_shapes={value}" not in updated.replace(" =", "=").replace("= ", "="):
         raise ValueError(f"Could not set the size of '{var_name}'.")
     out = "\n".join(lines[:start] + updated.splitlines() + lines[end + 1 :])

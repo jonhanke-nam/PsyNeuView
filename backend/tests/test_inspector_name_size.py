@@ -116,6 +116,13 @@ def test_a_size_is_written_as_input_shapes(given, written):
     compile(out, "x.py", "exec")
 
 
+def test_a_new_size_goes_before_the_name():
+    out = set_input_shapes(PLACED, {"var_name": "New_TransferMechanism_1", "value": "3"})
+    assert "New_TransferMechanism_1 = pnl.TransferMechanism(\n    input_shapes=[3],\n    name='New_TransferMechanism_1'\n)" in out
+    one_line = "import psyneulink as pnl\nm = pnl.TransferMechanism(function=pnl.Linear(), name='m')\n"
+    assert "m = pnl.TransferMechanism(function=pnl.Linear(), input_shapes=[2], name='m')" in set_input_shapes(one_line, {"var_name": "m", "value": "2"})
+
+
 def test_a_size_already_written_is_replaced():
     out = set_input_shapes(PLACED, {"var_name": "input_node", "value": "5"})
     assert "input_node = pnl.TransferMechanism(input_shapes=[5], name='input_node')" in out
