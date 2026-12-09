@@ -85,6 +85,9 @@ interface ProgressEvent {
 interface JobResult {
   finalLoss: number | null;
   epochLosses: number[];
+  // #683: the training diverged — its loss became infinite ("inf") or stopped
+  // being a number ("nan") at this epoch. Its weights were not kept.
+  diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
   epochs: number;
   learningRate: number | null;
   numTrials: number;
@@ -97,12 +100,10 @@ interface JobResult {
   // #357: seconds each trial took, each trial's mean over the epochs, aligned
   // with `results`. Empty when the mode runs trials in compiled code.
   trial_seconds?: number[];
-  // #683: the training diverged — its loss became infinite ("inf") or stopped
-  // being a number ("nan") at this epoch. Its weights were not kept.
-  diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
 }
 
-type JobPhase = "idle" | "submitting" | "running" | "done" | "error" | "canceled";
+// "diverged" (#683): the job finished, but its loss became NaN or infinite.
+type JobPhase = "idle" | "submitting" | "running" | "done" | "diverged" | "error" | "canceled";
 
 function isValidCell(s: string): boolean {
   const t = s.trim();
@@ -211,8 +212,7 @@ export function LearnPanel() {
   // Publish each completed training (#47): the one place both completion paths
   // (the event stream and its polling fallback) meet.
   useEffect(() => {
-    // A training that diverged (#683) didn't complete: nothing to publish.
-    if (phase !== "done" || !result || result.diverged) return;
+    if (phase !== "done" || !result) return;
     recordLearn({
       epochs: result.epochs,
       finalLoss: result.finalLoss,
@@ -436,7 +436,7 @@ export function LearnPanel() {
             .then((r) => r.json())
             .then((snap) => {
               setResult(snap.result || null);
-              setPhase("done");
+              setPhase(snap.result?.diverged ? "diverged" : "done");
             })
             .catch(() => setPhase("done"));
         } else if (ev.type === "canceled") {
@@ -460,7 +460,7 @@ export function LearnPanel() {
             setProgress(snap.progress || []);
             if (snap.status === "done") {
               setResult(snap.result || null);
-              setPhase("done");
+              setPhase(snap.result?.diverged ? "diverged" : "done");
             } else if (snap.status === "error") {
               setError(snap.error || "Training failed");
               setErrorId(snap.result?.errorId || null);
@@ -752,14 +752,14 @@ export function LearnPanel() {
               {jobId && <span style={{ color: "var(--pnv-text-faint)" }}> (job {jobId})</span>}
             </span>
           )}
-          {phase === "done" && result?.diverged && (
+          {phase === "diverged" && result?.diverged && (
             <span data-testid="learn-diverged" style={{ color: "var(--pnv-danger)", fontWeight: 600 }}>
               Training diverged{result.diverged.epoch != null && <> at epoch {result.diverged.epoch}</>} (the{" "}
-              {metricWord} {result.diverged.value === "nan" ? "stopped being a number" : "became infinite"}). Try a smaller
-              learning rate.
+              {metricWord} {result.diverged.value === "nan" ? "stopped being a number" : "became infinite"}). Try a
+              smaller learning rate.
             </span>
           )}
-          {phase === "done" && !result?.diverged && (
+          {phase === "done" && (
             <span style={{ color: "var(--pnv-success)", fontWeight: 600 }}>
               Training complete — final {metricWord}{" "}
               {formatMetricValue(result?.finalLoss)} after{" "}
