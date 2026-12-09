@@ -66,6 +66,8 @@ const ALLOWED: Record<string, string> = {
   "stores/busyStore.ts: cancelled": "a stored wait outcome, not shown",
   "utils/waitLog.ts: cancelled": "a stored wait outcome, not shown",
   "components/inspector/LearnPanel.tsx: cancelled": "the activity log's outcome value and entry (problem reports)",
+  "utils/paletteText.ts: favourites": "search finds the Favorites in either spelling (#608 decision 11)",
+  "utils/paletteText.ts: favourite": "the strip shortcut's internal kind, not shown (#372)",
 };
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
