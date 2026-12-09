@@ -34,6 +34,10 @@ env:
   # pins the stock ref; reconcile when its triggers activate (#168).
   PSYNEULINK_GIT_REF: b0a750db14f0e18f13f4af6d4228e5824a7f2797
   PYTHON_VERSION: "3.13"
+  # #687: PyTorch's CPU wheel and the rest still come over the network; give
+  # a slow download five minutes rather than uv's 30 s, and retry it.
+  UV_HTTP_TIMEOUT: "300"
+  UV_HTTP_RETRIES: "5"
 
 jobs:
   changes:
@@ -140,19 +144,19 @@ jobs:
       # The environment comes from backend/uv.lock (#247): every package at
       # exactly the lock's version, except PsyNeuLink, which goes in on top
       # from the commit pinned as PSYNEULINK_GIT_REF, the way the Mac app puts
-      # a user's chosen source on top. --frozen fails rather than re-resolve.
-      # No uv cache, for the reason setup-python has none (#1368).
+      # a user's chosen source on top, and torch, which comes CPU-only from
+      # PyTorch's index without the ~2 GB of CUDA wheels (#687). The script
+      # fails if any nvidia-* package is installed. --frozen fails rather than
+      # re-resolve. No uv cache, for the reason setup-python has none (#1368);
+      # see docs/testing.md for why it stays off with CPU-only torch too.
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
         with:
           version: "0.9.11"
           enable-cache: false
 
-      - name: Install backend from the lock
-        working-directory: backend
-        run: |
-          uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
-          uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+      - name: Install backend from the lock, with CPU-only torch (#687)
+        run: scripts/ci-install-backend.sh --extra dev
 
       # A lock that no longer matches pyproject.toml fails here, rather than
       # CI testing something other than what users get.
@@ -214,11 +218,8 @@ jobs:
           version: "0.9.11"
           enable-cache: false
 
-      - name: Install backend from the lock
-        working-directory: backend
-        run: |
-          uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
-          uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+      - name: Install backend from the lock, with CPU-only torch (#687)
+        run: scripts/ci-install-backend.sh --extra dev
 
       - name: Run backend tests with the assistant on
         working-directory: backend
@@ -380,19 +381,19 @@ jobs:
       # The environment comes from backend/uv.lock (#247): every package at
       # exactly the lock's version, except PsyNeuLink, which goes in on top
       # from the commit pinned as PSYNEULINK_GIT_REF, the way the Mac app puts
-      # a user's chosen source on top. --frozen fails rather than re-resolve.
-      # No uv cache, for the reason setup-python has none (#1368).
+      # a user's chosen source on top, and torch, which comes CPU-only from
+      # PyTorch's index without the ~2 GB of CUDA wheels (#687). The script
+      # fails if any nvidia-* package is installed. --frozen fails rather than
+      # re-resolve. No uv cache, for the reason setup-python has none (#1368);
+      # see docs/testing.md for why it stays off with CPU-only torch too.
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
         with:
           version: "0.9.11"
           enable-cache: false
 
-      - name: Install backend from the lock
-        working-directory: backend
-        run: |
-          uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
-          uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+      - name: Install backend from the lock, with CPU-only torch (#687)
+        run: scripts/ci-install-backend.sh --extra dev
 
       - name: Run backend tests
         working-directory: backend
