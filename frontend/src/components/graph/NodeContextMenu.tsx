@@ -12,6 +12,7 @@ import { toggleCompositionCollapse, renameNode } from "@/utils/nodeActions";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
 import { useMenuInWindow } from "@/components/common/useMenuInWindow";
+import { controllerItemsFor } from "./controllerMenuItems";
 
 interface Props {
   nodeId: string;
@@ -93,6 +94,8 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
   const canRename = !!varName && varName in lineMap;
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(nodeLabel);
+  // #658: a composition's frame offers its controller.
+  const controller = isComposition ? controllerItemsFor(varName ?? nodeLabel, onClose) : null;
   const submitRename = useCallback(async () => {
     if (!varName) return;
     const err = await renameNode(varName, nodeLabel, renameValue);
@@ -168,6 +171,12 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
           )}
           {!isComposition && !isCollapsedMechComp && (
             <MenuItem onClick={handleWhenFinished}>Runs when… finishes</MenuItem>
+          )}
+          {controller && (
+            <MenuItem testId="node-menu-controller" onClick={controller.onOpen}>{controller.openLabel}</MenuItem>
+          )}
+          {controller?.onRemove && (
+            <MenuItem testId="node-menu-remove-controller" onClick={controller.onRemove}>Remove controller</MenuItem>
           )}
           {canRename && varName && onDeleteNodes && (
             <MenuItem testId="node-menu-delete" onClick={() => { onClose(); onDeleteNodes([varName]); }}>
