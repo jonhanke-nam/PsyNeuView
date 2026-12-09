@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Literal, Optional, TypedDict
+from typing import Literal, NotRequired, Optional, TypedDict
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,8 @@ class Freshness(TypedDict):
     head_commit: Optional[str]
     head_date: Optional[str]
     detail: str
+    #: True when the check wasn't made because GitHub is turned off (#639).
+    github_off: NotRequired[bool]
 
 
 def commit_from_version(version: Optional[str]) -> Optional[str]:
@@ -93,6 +95,12 @@ def check(repo: Optional[str], branch: Optional[str], version: Optional[str],
             "installed_commit": installed, "head_commit": None, "head_date": None,
             "detail": describe("not_applicable", None, branch),
         }
+
+    from app.services import github_access
+
+    if not github_access.enabled():
+        # Turned off (#639): nothing is asked of GitHub, and the answer says why.
+        return {**_unknown(branch, installed), "detail": github_access.OFF_MESSAGE, "github_off": True}
 
     try:
         import httpx

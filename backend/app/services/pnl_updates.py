@@ -481,10 +481,15 @@ def run_at_start() -> dict:
         from app.services.install_manager import get_install_manager
         from app.services.settings_info import get_psyneulink_info
 
+        from app.services import github_access
+
         info = get_psyneulink_info()
         current = state()
         auto = auto_update_enabled()
-        if should_install_at_start(current, info, auto):
+        if not github_access.enabled() and should_install_at_start(current, info, auto):
+            # GitHub off (#639): the ready update stays ready for a start with it on.
+            outcome["detail"] = "GitHub is turned off"
+        elif should_install_at_start(current, info, auto):
             logger.info("pnl_updates: installing the ready update before starting")
             record = install_ready_update(get_install_manager(), info=info)
             if record.get("outcome") == "succeeded":

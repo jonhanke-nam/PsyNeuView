@@ -27,6 +27,8 @@
 //     (Restart now: install the downloaded update and relaunch; #79)
 //   postMessage({ op: "dismissJustUpdated" })          -> MacAppSettings
 //     (hide "Updated to X" in every window; #79)
+//   postMessage({ op: "set", key: "githubConnection", value }) -> MacAppSettings
+//     (the app's copy of Connect to GitHub; the backend keeps it; #639)
 //   postMessage({ op: "syncPnlSource" })               -> MacAppSettings
 //     (the app re-reads the installed PsyNeuLink and makes its record match;
 //      PsyNeuView-MacApp#9)
@@ -106,6 +108,11 @@ export interface MacAppSettings {
    * can't update themselves or are from before it; the switch is then hidden.
    */
   checkForUpdates?: boolean;
+  /**
+   * The app's copy of Settings ▸ General ▸ GitHub ▸ Connect to GitHub
+   * (PsyNeuView#639); the page owns the setting. Absent from apps before it.
+   */
+  githubConnection?: boolean;
   /** Ask, once, whether to install updates automatically (#79). */
   autoInstallOffer?: boolean;
   /** When the app last checked for an update, an ISO time, or null (#79). */
@@ -187,6 +194,22 @@ export const setMacAppReportSetting = (
   if (key === "reportSendWith") recordSettingChanged("mac-report-send-with", value);
   else recordSettingChanged("mac-report-send-to");
   return post<MacAppSettings>({ op: "set", key, value });
+};
+
+/**
+ * Tell the app whether PsyNeuView may contact GitHub (#639). The backend keeps
+ * the setting (Settings ▸ General ▸ GitHub); the app keeps a copy because it
+ * acts on it before the page loads (its update checks, a checkout's pull).
+ * A no-op in a browser, and harmless with an app from before the key: the
+ * rejection is swallowed.
+ */
+export const tellMacAppGitHubConnection = async (on: boolean): Promise<void> => {
+  if (!hasSettingsBridge()) return;
+  try {
+    await post<MacAppSettings>({ op: "set", key: "githubConnection", value: on });
+  } catch {
+    // An app from before #639 doesn't know the key.
+  }
 };
 
 /**

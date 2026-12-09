@@ -4,7 +4,7 @@
  */
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Handle, Position, useConnection, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useConnection, useStore, type NodeProps } from "@xyflow/react";
 import { CONNECT_HANDLE, NODE_TARGET_HANDLE } from "./connectHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
 import { useSafeUpdateNodeInternals } from "@/hooks/useSafeUpdateNodeInternals";
@@ -32,7 +32,12 @@ import {
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
 import { optionKeyName } from "@/shortcuts/keyLabels";
-import { useCompositionButtonDims } from "@/stores/compositionButtonSizeStore";
+import {
+  EXPAND_INSET,
+  expandCounterScale,
+  useCompositionButtonDims,
+  type CompositionButtonDims,
+} from "@/stores/compositionButtonSizeStore";
 
 /** #409: Option-drag on a Mac, Alt-drag elsewhere — the same key (`altKey`). */
 const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node`;
@@ -47,19 +52,29 @@ const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node
  * name.
  */
 const EXPAND_BUTTON_WIDTH = 28;
-const EXPAND_BUTTON_GAP = 6;
+const EXPAND_BUTTON_GAP = EXPAND_INSET;
 const EXPAND_BUTTON_ROOM = EXPAND_BUTTON_WIDTH + 2 * EXPAND_BUTTON_GAP;
 
 /**
  * A collapsed composition's Expand button, the size of the frame's buttons
  * (#194, #594), so it is as easy to find and press as the Collapse it undoes.
- * Unlike the frame's buttons it has no smallest on-screen size: drawn larger
- * than the zoom makes it, it could only reach over the name or out past the
- * node's edge, where lines end (Large at 24 px covered three line ends on
- * EGO's EM zoomed out). It stays inside the node and scales with the zoom.
+ * Zoomed out it stops shrinking at the frame buttons' floor (18, 20 or 24 px
+ * on screen, by size), drawn larger by `scale` from its right edge, growing
+ * into the node, never past its edges where lines end (expandCounterScale).
+ * Then it may cover part of the name, which shortens with an ellipsis; the
+ * node's tooltip has it in full.
  */
-function ExpandButton({ label, onExpand }: { label: string; onExpand: (e: React.MouseEvent) => void }) {
-  const dims = useCompositionButtonDims();
+function ExpandButton({
+  label,
+  onExpand,
+  dims,
+  scale,
+}: {
+  label: string;
+  onExpand: (e: React.MouseEvent) => void;
+  dims: CompositionButtonDims;
+  scale: number;
+}) {
   return (
     <button
       onClick={onExpand}
@@ -68,11 +83,14 @@ function ExpandButton({ label, onExpand }: { label: string; onExpand: (e: React.
       // #418: + stays its own symbol, but says the composition is collapsed.
       aria-expanded={false}
       data-testid="composition-expand"
+      data-enlarged={scale > 1 ? "true" : undefined}
       style={{
         position: "absolute",
         right: EXPAND_BUTTON_GAP,
         top: "50%",
-        transform: "translateY(-50%)",
+        transform: `translateY(-50%)${scale > 1 ? ` scale(${scale})` : ""}`,
+        transformOrigin: "100% 50%",
+        zIndex: scale > 1 ? 1 : undefined,
         cursor: "pointer",
         fontSize: dims.glyph,
         lineHeight: 1,
@@ -354,6 +372,37 @@ export const MechanismNode = memo(function MechanismNode({
     void toggleCompositionCollapse(d.label || "", "open");
   }, [d.label]);
 
+  // #594: Expand's size, and how much larger than the zoom it is drawn when
+  // zoomed out. Read for a collapsed composition only, so other nodes never
+  // redraw as the canvas zooms.
+  const expandDims = useCompositionButtonDims();
+  const expandScale = useStore((s) => {
+    if (!isCollapsedComposition) return 1;
+    const m = s.nodeLookup.get(id)?.measured;
+    return expandCounterScale(expandDims, s.transform[2], { width: m?.width, height: m?.height });
+  });
+  const expandEnlarged = expandScale > 1;
+  // Its width, and whether it then reaches past the room the node keeps for
+  // it into the name's (only then is the name shortened, below).
+  const expandWidth = expandDims.width * expandScale;
+  const nameShortened = expandEnlarged && EXPAND_BUTTON_GAP + expandWidth + 2 > EXPAND_BUTTON_ROOM;
+
+  // #594: Enter on a collapsed composition that has the keyboard focus expands
+  // it, as a double-click does. React Flow puts the focus on the node's
+  // wrapper, around this component, so listen there.
+  useEffect(() => {
+    if (!isCollapsedComposition) return;
+    const wrapper = bodyRef.current?.closest<HTMLElement>(".react-flow__node");
+    if (!wrapper) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.target !== wrapper || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      void toggleCompositionCollapse(d.label || "", "open");
+    };
+    wrapper.addEventListener("keydown", onKey);
+    return () => wrapper.removeEventListener("keydown", onKey);
+  }, [isCollapsedComposition, d.label]);
+
   // Check if this node is view-only (not in lineMap, so params can't be edited)
   const lineMap = useModelStore((s) => s.lineMap);
   const isViewOnly = d.varName ? !(d.varName in lineMap) : false;
@@ -362,7 +411,11 @@ export const MechanismNode = memo(function MechanismNode({
   // the Inspector's notice say it either way.
   const showViewOnlyTag = useViewOnlyTagsStore((s) => s.tags === "shown") && isViewOnly;
   const viewOnlyNote = "View only: this node's declaration can't be edited from the GUI.";
-  const nodeTooltip = [shapeTooltip(shape), isViewOnly ? viewOnlyNote : undefined].filter(Boolean).join(" ") || undefined;
+  // #594: a collapsed composition's tooltip says how to open it (its shape's
+  // meaning: "Double-click or press + to expand.") and names it in full, as
+  // its name may be shortened beside an enlarged Expand when zoomed out.
+  const fullName = isCollapsedComposition ? `Name: ${d.label}.` : undefined;
+  const nodeTooltip = [shapeTooltip(shape), fullName, isViewOnly ? viewOnlyNote : undefined].filter(Boolean).join(" ") || undefined;
 
   const typeColor = TYPE_COLORS[d.type] || "var(--pnv-role-internal)";
   const customRoleColors = useGraphSettings((s) => s.customRoleColors);
@@ -848,11 +901,43 @@ export const MechanismNode = memo(function MechanismNode({
       </div>
       )}
       {showNodeNames && (
-        <div data-testid="node-name" style={{ fontSize: 14, fontWeight: 600, color: "var(--pnv-text)" }}>
+        <div
+          data-testid={nameShortened ? undefined : "node-name"}
+          // #594: with Expand enlarged (zoomed out) past its room, the name is
+          // shown instead clear of it, shortened with an ellipsis (below); this
+          // one keeps its place so the node keeps its size.
+          style={{ fontSize: 14, fontWeight: 600, color: "var(--pnv-text)", visibility: nameShortened ? "hidden" : undefined }}
+        >
           {d.label}
         </div>
       )}
-      {isCollapsedComposition && <ExpandButton label={d.label} onExpand={onExpandComposition} />}
+      {showNodeNames && nameShortened && (
+        // Centred in the node as before, clear of Expand on both sides; where
+        // that leaves under 24 px, from the left edge instead, so at least an
+        // ellipsis shows.
+        <div
+          data-testid="node-name"
+          style={{
+            position: "absolute",
+            left: `max(${EXPAND_INSET}px, min(${EXPAND_BUTTON_GAP + expandWidth + 2}px, calc(100% - ${EXPAND_BUTTON_GAP + expandWidth + 2 + 24}px)))`,
+            right: EXPAND_BUTTON_GAP + expandWidth + 2,
+            top: "50%",
+            transform: "translateY(-50%)",
+            fontSize: 14,
+            fontWeight: 600,
+            color: "var(--pnv-text)",
+            textAlign: "center",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {d.label}
+        </div>
+      )}
+      {isCollapsedComposition && (
+        <ExpandButton label={d.label} onExpand={onExpandComposition} dims={expandDims} scale={expandScale} />
+      )}
       {showNodeElements && d.function && (
         <div
           data-testid="node-function-line"

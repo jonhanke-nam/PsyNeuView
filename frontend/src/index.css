@@ -153,6 +153,28 @@ button:hover {
   cursor: var(--graph-pointer-point-pressed-cursor, var(--graph-pointer-point-cursor, default));
 }
 
+/* #640: System arrow and hand — the computer's own pointers, none of ours.
+   The arrow over the canvas; the pointing hand over what can be clicked (a
+   node, an edge or its hit path, a bend handle or attachment dot, a node's
+   connector); the closed hand while the canvas or a node is dragged. Placing
+   a component is below, with the other placing rules. */
+.graph-pointer-system .react-flow__pane.draggable,
+.graph-pointer-system .react-flow__nodesselection-rect {
+  cursor: default;
+}
+.graph-pointer-system .react-flow__node.selectable,
+.graph-pointer-system .react-flow__node.draggable,
+.graph-pointer-system .react-flow__edge.selectable,
+.graph-pointer-system .projection-edge-hit,
+.graph-pointer-system .graph-control-point,
+.graph-pointer-system .react-flow__handle.pnv-connector {
+  cursor: pointer;
+}
+.graph-pointer-system .react-flow__pane.dragging,
+.graph-pointer-system .react-flow__node.draggable.dragging {
+  cursor: grabbing;
+}
+
 /* #39: a curve's tangent handle grows under the pointer, as a bend handle does. */
 .pnv-curve-handle .pnv-curve-handle-dot {
   transition: transform 0.1s;
@@ -439,7 +461,7 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 
 /* The walkthrough ring's pulse (#100): a halo in the ring's own colour
    (currentColor) that spreads and fades. Strong spreads further and faster.
-   Off for anyone whose system asks for reduced motion. */
+   Off while motion is reduced (#637). */
 @keyframes pnv-tour-ring-pulse {
   0% { box-shadow: 0 0 0 0 currentColor; }
   70% { box-shadow: 0 0 0 var(--pnv-tour-pulse-spread, 8px) transparent; }
@@ -447,10 +469,8 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 }
 .pnv-tour-ring-pulse-gentle { animation: pnv-tour-ring-pulse 1.8s ease-out infinite; --pnv-tour-pulse-spread: 8px; }
 .pnv-tour-ring-pulse-strong { animation: pnv-tour-ring-pulse 1.1s ease-out infinite; --pnv-tour-pulse-spread: 16px; }
-@media (prefers-reduced-motion: reduce) {
-  .pnv-tour-ring-pulse-gentle,
-  .pnv-tour-ring-pulse-strong { animation: none; }
-}
+html.pnv-reduce-motion .pnv-tour-ring-pulse-gentle,
+html.pnv-reduce-motion .pnv-tour-ring-pulse-strong { animation: none; }
 
 
 /* The spinning wheel of patience (#38, BusyIndicator): twelve spokes that
@@ -480,9 +500,7 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
   from { transform: translateX(-8px); }
   to { transform: translateX(24px); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pnv-busy-anim { animation: none; }
-}
+html.pnv-reduce-motion .pnv-busy-anim { animation: none; }
 html.pnv-busy,
 html.pnv-busy * {
   cursor: progress !important;
@@ -493,6 +511,12 @@ html.pnv-busy * {
 .graph-placing .react-flow__pane,
 .graph-placing .react-flow__node {
   cursor: crosshair !important;
+}
+/* #640: under System arrow and hand, the system's "copy" arrow (an arrow
+   with a plus) says the same: a click here adds something. */
+.graph-pointer-system.graph-placing .react-flow__pane,
+.graph-pointer-system.graph-placing .react-flow__node:not([data-function-target]) {
+  cursor: copy !important;
 }
 /* #348: a mechanism that can't take the function picked up. */
 .graph-placing [data-function-target="invalid"],
@@ -568,15 +592,13 @@ html.pnv-busy * {
   opacity: 0.6;
   animation: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .pnv-connect-target::after,
-  .pnv-connect-arrow-halo {
-    animation: none;
-    opacity: 1;
-  }
-  .pnv-connect-arrow-halo.pnv-connect-locked {
-    opacity: 0.6;
-  }
+html.pnv-reduce-motion .pnv-connect-target::after,
+html.pnv-reduce-motion .pnv-connect-arrow-halo {
+  animation: none;
+  opacity: 1;
+}
+html.pnv-reduce-motion .pnv-connect-arrow-halo.pnv-connect-locked {
+  opacity: 0.6;
 }
 
 /* Settings search (#271): the control a search result took you to. */
@@ -626,6 +648,41 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-palette-row:focus-within .pnv-fav-star,
 .pnv-fav-star:focus-visible {
   opacity: 1;
+}
+
+/* #627: a small control's hit area grows to at least 24×24 (WCAG 2.5.8)
+   without changing how it looks or the room it takes: an invisible box,
+   centred on it, takes the pointer. */
+.pnv-hit-24 {
+  position: relative;
+}
+.pnv-hit-24::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  /* An absolute floor, whatever the font or line height makes the control. */
+  min-width: 24px;
+  min-height: 24px;
+  transform: translate(-50%, -50%);
+}
+
+/* #622: a base row's "base" marker, a small tag after the name. It never
+   shrinks, so the name takes the ellipsis instead; its 12px line is under the
+   name's, so the row keeps its height. */
+.pnv-palette-base-tag {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--pnv-border);
+  border-radius: 3px;
+  font-size: var(--pnv-fs-10);
+  font-weight: 400;
+  line-height: 12px;
+  color: var(--pnv-text-hint);
+  white-space: nowrap;
 }
 
 /* #387: in the Components panel, the active item is shaded as well as
@@ -713,4 +770,26 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-step-pending,
 .pnv-step-pending * {
   color: var(--pnv-step-pending-text) !important;
+}
+
+/* #636: the editor's error banner lies over its foot. The editor keeps that
+   much room after its last line, so the last line can be scrolled clear of
+   it; nothing above moves when the banner comes or goes. */
+.pnv-editor-body .cm-content {
+  padding-bottom: calc(4px + var(--editor-banner-h, 0px));
+}
+
+/* Reduce motion (#637): Settings ▸ Appearance ▸ Motion, which follows the
+   system's request by default (stores/reduceMotionStore.ts puts the class on
+   <html>). Nothing animates or glides: spinners and pulses stand still,
+   notices and the walkthrough's pointer appear in place, hover tints and
+   folding arrows change at once, scrolls jump. !important, so it also wins
+   over the animations and transitions written inline on components. The
+   rules above for particular things stay, for what each shows when still. */
+html.pnv-reduce-motion *,
+html.pnv-reduce-motion *::before,
+html.pnv-reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }

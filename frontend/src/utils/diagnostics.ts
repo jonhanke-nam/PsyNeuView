@@ -21,9 +21,11 @@
  * rules; the whole snapshot goes through them).
  */
 
+import type { ErrorDetails } from "./errorDetails";
 import { useCatalogStore } from "@/stores/catalogStore";
 import { useEditLockStore } from "@/stores/editLockStore";
 import { useGraphPointerStore } from "@/stores/graphPointerStore";
+import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useModelStore } from "@/stores/modelStore";
@@ -103,6 +105,8 @@ export interface DiagnosticsState {
       layoutStyle: string;
       view: "nested" | "flat" | "pytorch";
     };
+    /** Settings ▸ Appearance ▸ Motion (#637): the choice, the system's request, and the result. */
+    reduceMotion: { choice: string; systemAsks: boolean; reduced: boolean };
     keyboardOverrides: { count: number; ids: string[] };
     walkthrough: { id: string; step: number } | null;
   };
@@ -156,6 +160,30 @@ export interface DiagnosticsSnapshot {
   previousActivity: ReportEntry[];
   /** Why the saved copy is missing, when it is. */
   savedActivityError: string | null;
+  /**
+   * The last model errors (open, edit, run, learn), newest first, each with
+   * its full traceback and every frame marked PsyNeuView, PsyNeuLink, your
+   * model… (#633), and the versions that ran them. Of the model, only its file
+   * name and the error's line. `{error}` when the server couldn't be asked.
+   */
+  recentErrors: RecentErrors;
+}
+
+export type RecentErrors =
+  | { versions: Record<string, string | null>; errors: (ErrorDetails & { id: string; time: string })[] }
+  | { error: string };
+
+/** `/api/errors/recent`, or an Error after `timeoutMs`. */
+export async function fetchRecentErrors(timeoutMs = 3000): Promise<RecentErrors> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch("/api/errors/recent", { signal: controller.signal });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return (await resp.json()) as RecentErrors;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export type ReportEntry = ActivityEntry & { time: string };
@@ -300,6 +328,7 @@ export function buildDiagnosticsState(
   const layout = useLayoutStore.getState();
   const graph = useGraphSettings.getState();
   const pointer = useGraphPointerStore.getState();
+  const motion = useReduceMotionStore.getState();
   const tour = useTourStore.getState();
   const lock = useEditLockStore.getState();
   const pnlSource = usePnlSourceStore.getState();
@@ -357,6 +386,7 @@ export function buildDiagnosticsState(
         layoutStyle: graph.layoutStyle,
         view: graphView(graph.flat, graph.pytorch),
       },
+      reduceMotion: { choice: motion.choice, systemAsks: motion.systemAsks, reduced: motion.reduced },
       keyboardOverrides: { count: Object.keys(overrides).length, ids: Object.keys(overrides) },
       walkthrough: tour.activeTourId ? { id: tour.activeTourId, step: tour.stepIndex } : null,
     },
@@ -415,9 +445,14 @@ export async function collectDiagnostics(
     fetchInfo?: () => Promise<SettingsInfo>;
     fetchRunning?: () => Promise<RunningInfo>;
     fetchSaved?: () => Promise<SavedActivity>;
+    fetchErrors?: () => Promise<RecentErrors>;
   } = {},
 ): Promise<DiagnosticsSnapshot> {
   const fetchInfo = opts.fetchInfo ?? (() => fetchServerInfo());
+  // The last model errors with their tracebacks (#633), asked at the same time.
+  const errorsPart = (opts.fetchErrors ?? (() => fetchRecentErrors()))().catch(
+    (e): RecentErrors => ({ error: errorText(e) }),
+  );
   // What's running (#1356), asked at the same time, with its own timeout.
   const page = pageBuild();
   const runningPart = (opts.fetchRunning ?? (() => fetchRunning(page, 3000)))().then(
@@ -466,6 +501,7 @@ export async function collectDiagnostics(
     ],
     previousActivity: (saved?.previous ?? []).map(({ page: _page, ...e }) => ({ ...e, time: e.t })),
     savedActivityError: savedError,
+    recentErrors: await errorsPart,
   };
   // The one place the scope rules are applied to the snapshot as a whole:
   // every path as ~, every sensitive key redacted, whoever put it there.

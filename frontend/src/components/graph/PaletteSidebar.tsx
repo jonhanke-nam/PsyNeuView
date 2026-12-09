@@ -18,6 +18,7 @@ import {
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
 import { addNodeToModel } from "@/utils/nodeActions";
+import { rowTooltip, shortcutTooltip } from "@/utils/paletteText";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -113,8 +114,9 @@ export function PaletteSidebar() {
     // A projection connects two nodes, so it has no place to be put: it
     // keeps its own route (drop it on the receiver, then click the sender).
     if (isProjectionType(item.type)) {
-      addNodeToModel(filePath, item.type, item.defaults, setSource, loadModelFromServer, addNotification);
-      usePaletteStore.getState().addRecentlyUsed(item.type);
+      // #625: Recently Used records it only once it was added.
+      void addNodeToModel(filePath, item.type, item.defaults, setSource, loadModelFromServer, addNotification)
+        .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(item.type); });
       return;
     }
     // #252: pick it up; the next click on the graph says where it goes.
@@ -220,6 +222,8 @@ export function PaletteSidebar() {
           <input
             type="text"
             placeholder="Search components…"
+            // #627: a spoken name; the placeholder isn't one.
+            aria-label="Search components"
             value={searchQuery}
             onChange={(e) => usePaletteStore.getState().setSearchQuery(e.target.value)}
             style={{
@@ -540,13 +544,8 @@ function PaletteLeaf({
   // fallback; componentIcons.test.ts checks every item has an icon.
   const icon = iconForType(item.type);
   if (compact) {
-    const name = item.label || item.type;
-    const title =
-      shortcut === "favourite"
-        ? `Favourite: ${name}. Click, then click the graph to place it`
-        : shortcut === "recent"
-          ? `Recently used: ${name}. Click, then click the graph to place it`
-          : `${item.type} \u2014 drag onto the graph, or click it and then click where it goes`;
+    // #626: how to place it depends on its kind (utils/paletteText.ts).
+    const title = shortcut ? shortcutTooltip(item, shortcut) : rowTooltip(item);
     return (
       <div
         draggable
@@ -586,6 +585,7 @@ function PaletteLeaf({
     );
   }
 
+  const shownName = isDefault ? item.type : item.label;
   return (
     <div
       draggable
@@ -602,12 +602,19 @@ function PaletteLeaf({
         gap: 8,
         padding: "4px 12px",
         paddingLeft: 12 + (depth + 1) * 12,
+        // #627: at least 24 px tall whatever the font, so each row's 24 px
+        // favourite-star hit area (pnv-hit-24) has its own 24 px and no
+        // neighbour's overlaps it. The Mac's fonts already give 24 px.
+        minHeight: 24,
+        boxSizing: "border-box",
         cursor: "grab",
         userSelect: "none",
         borderRadius: 4,
         fontSize: "var(--pnv-fs-12)",
       }}
-      title={`${item.type} \u2014 drag onto the graph, or click it and then click where it goes`}
+      // #622: the name in full, for when the row cuts it short; #626: then
+      // how to place it, which depends on its kind.
+      title={rowTooltip(item, isDefault)}
     >
       {/* Icon, centred where the 8px colour dot was, taking the dot's width in
           the row (the negative margins) so the labels stay where they were. */}
@@ -636,12 +643,24 @@ function PaletteLeaf({
         data-testid="palette-item-pick"
         data-flyout-item=""
         onKeyDown={(e) => activateOnKey(e, () => onAdd(item, true))}
-        style={{ flex: 1, color: "var(--pnv-text-body)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        // #622: the name gives way (an ellipsis; the row's tooltip has it in
+        // full), never the base tag beside it.
+        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", color: "var(--pnv-text-body)" }}
       >
-        {isDefault ? item.type : item.label}
+        <span
+          data-testid="palette-item-name"
+          style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+        >
+          {shownName}
+        </span>
+        {/* #622: the base marker is a small tag that keeps its full width.
+            Its line height is under the name's, so the row keeps its height. */}
         {isDefault && (
-          <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 6, fontWeight: 400 }}>
-            (base)
+          <span
+            data-testid="palette-base-tag"
+            className="pnv-palette-base-tag"
+          >
+            base
           </span>
         )}
       </span>
@@ -650,7 +669,8 @@ function PaletteLeaf({
           filled star. */}
       <Button
         kind="link"
-        className="pnv-fav-star"
+        // #627: pnv-hit-24 gives the 14 px star a 24 px hit area; it looks the same.
+        className="pnv-fav-star pnv-hit-24"
         data-testid="palette-fav-star"
         data-starred={isFavorite ? "true" : "false"}
         aria-label={isFavorite ? `Remove ${item.label || item.type} from favorites` : `Add ${item.label || item.type} to favorites`}
@@ -665,7 +685,15 @@ function PaletteLeaf({
           fontSize: isFavorite ? "var(--pnv-fs-11)" : "var(--pnv-fs-13)",
           color: isFavorite ? "var(--pnv-favorite)" : "var(--pnv-text-faint)",
           textDecoration: "none",
-          lineHeight: 1,
+          // #627: a whole-pixel box whatever the font draws the star with, so
+          // it sits at the row's centre and its 24 px hit area (pnv-hit-24)
+          // fills the row exactly; a font's fractional line no longer lets the
+          // next row's hit area take a pixel of this one.
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: 14,
+          lineHeight: "14px",
           padding: 0,
           flexShrink: 0,
         }}
@@ -970,7 +998,9 @@ function CompactFlyout({
         boxShadow: "var(--pnv-shadow-flyout)",
         display: "flex",
         flexDirection: "column",
-        zIndex: 20,
+        // #623: above the strip's edge tab (35, .pnv-handle in index.css),
+        // which hangs off the strip's right edge into the menu's left edge.
+        zIndex: 36,
       }}
     >
       {/* Breadcrumb header */}
@@ -1008,9 +1038,14 @@ function CompactFlyout({
             </span>
           ))}
         </div>
+        {/* #627: a spoken name, and a 24 px hit area (pnv-hit-24) around the
+            same small ✕. */}
         <button
           onClick={() => usePaletteStore.getState().closeCompactFlyout()}
-          title="Close"
+          title="Close menu"
+          aria-label="Close menu"
+          data-testid="palette-flyout-close"
+          className="pnv-hit-24"
           style={{
             border: "none",
             background: "none",

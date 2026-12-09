@@ -25,6 +25,15 @@ from app.services.execution_modes import composition_execution_modes
 from app.services.value_labels import labels_dicts
 
 
+class ModelBuildFailed(RuntimeError):
+    """The worker could not build the model at all. ``error_id`` names its full
+    traceback in :mod:`recent_errors`, for "Show details" (#633)."""
+
+    def __init__(self, message: str, error_id: str | None = None):
+        super().__init__(message)
+        self.error_id = error_id
+
+
 def load_and_introspect(
     file_path: str,
     use_sandbox: bool = True,
@@ -70,7 +79,7 @@ def load_and_introspect(
             # the app answers with the reason, never a server error.
             raise OpenStopped(result["open_stopped"], result["error"])
         if "compositions" not in result and "error" in result:
-            raise RuntimeError(result["error"])
+            raise ModelBuildFailed(result["error"], result.get("errorId"))
         return result
     with assistant_review.guard_imports():
         return _load_and_introspect_inprocess(file_path, developer_mode=developer_mode)
@@ -220,7 +229,9 @@ def _load_and_introspect_inprocess(
     # model in this long-lived backend doesn't re-register names and suffix
     # them ('STATE' -> 'STATE-1'), which would surface as numbered nodes on the
     # canvas (#642). Mirrors sandbox_worker.py before its resilient load.
-    pnl.clear_registry()
+    from app.services import pnl_registry
+
+    pnl_registry.clear_registries(pnl)  # survives an empty name (#632)
 
     execution_error = None
     try:

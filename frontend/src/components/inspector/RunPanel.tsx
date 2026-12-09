@@ -3,12 +3,15 @@
  * Shows input fields for each input node, a Run button, and Plotly charts.
  */
 
+import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
+import { ERROR_ID_HEADER } from "@/utils/errorDetails";
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
 import { readOutputNames } from "@/utils/outputNames";
 import { nodeTrialLabels, resultVectorLabels, resultsCsv } from "@/utils/resultLabels";
 import { OutputLabelTag } from "./OutputLabelTag";
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
+import { motionReduced } from "@/stores/reduceMotionStore";
 import {
   defaultPortText,
   formatTensor,
@@ -274,6 +277,8 @@ export function RunPanel() {
   const [installModes, setInstallModes] = useState<ExecutionModeInfo[]>([]);
   const [executionMode, setExecutionMode] = useState("Python");
   const [error, setError] = useState<string | null>(null);
+  // #633: the id of the failed run's full traceback, for Show details.
+  const [errorId, setErrorId] = useState<string | null>(null);
   // #1101: warnings the worker reported alongside a failure. Kept out of the
   // error text so they cannot bury it, but reachable — several are substantive.
   const [runWarnings, setRunWarnings] = useState<
@@ -502,6 +507,7 @@ export function RunPanel() {
       const { setStatus, clearStatus } = useStatusStore.getState();
       setRunning(true);
       setError(null);
+      setErrorId(null);
       setRunWarnings(null);
     setModelWarnings(null);
       setResults(null);
@@ -535,6 +541,7 @@ export function RunPanel() {
         });
 
         if (!resp.ok) {
+          setErrorId(resp.headers.get(ERROR_ID_HEADER));
           const err = await resp.json();
           // #1101: detail is a plain string unless the worker also emitted
           // warnings, in which case it carries them separately so they can be
@@ -1060,6 +1067,7 @@ export function RunPanel() {
                 }}
               >
                 {error}
+                <ErrorDetailsToggle key={errorId ?? ""} errorId={errorId} />
               </div>
             )}
             {runWarnings && (
@@ -2605,7 +2613,7 @@ function TrialOutputs({
       const p = panel.getBoundingClientRect();
       if (c.top >= p.top && c.bottom <= p.bottom) return;
     }
-    card.scrollIntoView({ block: "start", behavior: "smooth" });
+    card.scrollIntoView({ block: "start", behavior: motionReduced() ? "auto" : "smooth" }); // #637
   }, [activeTrialIdx]);
 
   // #413: the cards' "Trial N" buttons are one tab stop (roving tabindex):

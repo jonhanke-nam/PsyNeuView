@@ -71,6 +71,16 @@ try:
     from app.services import model_folder
 except ModuleNotFoundError:
     import model_folder  # script context: sibling module
+# Clearing PsyNeuLink's name registries survives an empty name (#632).
+try:
+    from app.services import pnl_registry
+except ModuleNotFoundError:
+    import pnl_registry  # script context: sibling module
+# Every error keeps its full traceback, each frame marked by whose code (#633).
+try:
+    from app.services import error_details
+except ModuleNotFoundError:
+    import error_details  # script context: sibling module
 
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
@@ -376,7 +386,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     if reset_registry:
         try:
             import psyneulink as pnl
-            pnl.clear_registry()
+            pnl_registry.clear_registries(pnl)
         except Exception:
             pass
 
@@ -1224,11 +1234,13 @@ def task_introspect(params):
     # and append '-N' suffixes ('STATE' -> 'STATE-1'), surfacing as numbered
     # nodes on the canvas (#642). Clear the registry before each load so names
     # stay clean across repeated opens/reloads.
-    pnl.clear_registry()
+    pnl_registry.clear_registries(pnl)
+    load_details = None
     try:
         module = load_module(file_path, run_user_code=developer_mode)
     except Exception as e:
         execution_error = str(e) or type(e).__name__
+        load_details = error_details.describe(e, file_path, "introspect")  # #633
         # Degrade gracefully (#615). A normal load aborts at the first failing
         # statement, so a single broken one — e.g. a half-finished projection
         # mid-edit referencing an undefined endpoint — stops the Composition
@@ -1239,7 +1251,7 @@ def task_introspect(params):
         # objects defined before the error, and re-creating them would -1
         # suffix their names.
         try:
-            pnl.clear_registry()
+            pnl_registry.clear_registries(pnl)
             module, skipped_statements = load_module_resilient(
                 file_path, run_user_code=developer_mode
             )
@@ -1256,6 +1268,7 @@ def task_introspect(params):
                 "compositions": [], "lineMap": line_map, "header": header,
                 "error": execution_error,
                 "errorLine": error_line,
+                "errorDetails": load_details,
                 "partialExecution": True,
             }
     timings["exec_module"] = time.time() - t1
@@ -1432,6 +1445,7 @@ def task_introspect(params):
             )
         else:
             result["error"] = execution_error
+            result["errorDetails"] = load_details
     if not compositions:
         if not execution_error:
             result["error"] = (
@@ -5384,7 +5398,16 @@ def _handle_one_task(payload_str: str) -> str:
             except _guard.UnreviewedImport as e:
                 result = {"error": str(e), "unreviewed_import": e.path, "unreviewed_state": e.state_unreadable}
             except Exception as e:
-                result = {"error": exception_text(e, params.get("file_path"))}
+                result = {
+                    "error": exception_text(e, params.get("file_path")),
+                    "errorDetails": error_details.describe(e, params.get("file_path"), task),
+                }
+                # Nothing kept from before a raise is used again (#634): a
+                # build or run that raised may have left it half-made.
+                try:
+                    _built_model_cache().clear()
+                except Exception:
+                    pass
             finally:
                 # The model's folder is on the import path for its own task
                 # only; the next task's model must not find its helpers (#494).

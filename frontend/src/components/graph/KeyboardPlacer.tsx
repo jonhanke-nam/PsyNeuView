@@ -31,6 +31,7 @@ import { usePaletteStore } from "@/stores/paletteStore";
 import { generateDefaultVarName } from "@/utils/defaultNaming";
 import { type Box, type Point, besideGraph, nearestFreeCentre } from "@/utils/freeSpot";
 import { expectedNodeSize, functionRefusal } from "@/utils/nodeActions";
+import { motionReduced } from "@/stores/reduceMotionStore";
 
 type Pick = NonNullable<ReturnType<typeof usePaletteStore.getState>["armed"]>;
 
@@ -155,7 +156,7 @@ export function KeyboardPlacer({
     const underHint = !!hint && r.left < hint.right && hint.left < r.right && r.top < hint.bottom && hint.top < r.bottom;
     if (underHint || r.left < pane.left || r.right > pane.right || r.top < pane.top || r.bottom > pane.bottom) {
       const c = target ? { x: target.box.x + target.box.w / 2, y: target.box.y + target.box.h / 2 } : spot;
-      void setCenter(c.x, c.y, { zoom: getZoom(), duration: 200 });
+      void setCenter(c.x, c.y, { zoom: getZoom(), duration: motionReduced() ? 0 : 200 }); // #637
     }
   }, [isFn, target, spot, setCenter, getZoom]);
 

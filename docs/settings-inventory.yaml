@@ -274,6 +274,27 @@ settings:
       ~/Documents/PsyNeuView-My-Models (one constant in model_dirs.py); the
       environment variable wins over everything and hides both.
 
+  - id: github-connection
+    label: General ▸ GitHub ▸ Connect to GitHub
+    keywords: ["github", "network", "offline", "internet", "privacy", "connection", "git"]
+    home: settings
+    section: general
+    storage: >-
+      backend (~/.psyneuview.json "github"; GET/POST /api/settings/github);
+      inside the Mac app the page also hands it to the app (pnvSettings key
+      githubConnection, page-owned like developerMode) because the app acts on
+      it before the page loads
+    control: setting-github-connection
+    notes: >-
+      On by default (#639): a connection, not an automatic behaviour; every
+      automatic use of GitHub has its own consent switch, and the default
+      PsyNeuLink comes from GitHub. Off, nothing PsyNeuView does reaches
+      GitHub (the list is docs/github-connection.md), each GitHub feature
+      says "GitHub is turned off. To use it, turn on Settings ▸ General ▸
+      GitHub ▸ Connect to GitHub.", and the Mac app's update checks pause
+      (Check for updates automatically keeps its own value). Takes effect at
+      once.
+
   - id: autosave
     label: General ▸ Model files ▸ Autosave
     keywords: ["save", "auto save", "automatic save"]
@@ -518,7 +539,12 @@ settings:
       (#40) are our own SVG images too, hot spot exactly at the centre (half
       the image's size), a dot drawn there, the system crosshair as the
       fallback, and a heavier pressed look while the button is held over a
-      node or edge.
+      node or edge. System arrow and hand (#640) uses the computer's own
+      pointers and no image of ours: the arrow (default) over the canvas, the
+      pointing hand (pointer) over nodes, edges, the edge's hit path, control
+      points and a node's connector, the closed hand (grabbing) while the
+      canvas or a node is dragged, and the copy arrow while a component waits
+      to be placed (index.css, .graph-pointer-system).
 
   - id: graph-pointer-size
     label: Appearance ▸ Pointer ▸ Pointer size
@@ -532,7 +558,9 @@ settings:
       custom cursor; the system cursor is the fallback if the image can't
       load. Applies to the arrow, the hand, the crosshair and the circle,
       and to the grabbing hand while dragging (#40). Window zoom doesn't
-      scale cursors, so this is the one control for the size.
+      scale cursors, so this is the one control for the size. Switched off
+      (kept at its value) under System arrow and hand (#640): the computer
+      sizes its own pointers.
 
   - id: node-outline
     label: Appearance ▸ Node outlines ▸ Outline width
@@ -675,8 +703,12 @@ settings:
       20 px (Medium) or 24 px (Large): they are drawn larger than the zoom
       makes them, as an overlay from the header's right end that can reach
       just above the frame's top edge, so they still push nothing; zoomed in,
-      they scale as usual. Expand has no floor: larger, it would cover the
-      collapsed composition's name or the ends of its lines.
+      they scale as usual. Expand on a collapsed composition reaches the same
+      floor, growing into the node from its right edge, no further than the
+      node allows and never past its edges, where lines end; the name then
+      shortens with an ellipsis, and the node's tooltip has it in full.
+      Double-click a collapsed composition, or press Enter with it focused,
+      to expand it too.
 
   - id: graph-layout-default
     label: Appearance ▸ Automatic layout ▸ How models are arranged
@@ -745,6 +777,25 @@ settings:
       this setting. Where it sits is Canvas controls ▸ Legend starts in
       (#593); a place it was dragged to is remembered by the legend
       (psyneuview.graph.legendAnchor) until Layout ▸ Reset panel layout.
+
+  - id: reduce-motion
+    label: Appearance ▸ Motion ▸ Reduce motion
+    keywords: ["animation", "animations", "accessibility", "reduced motion", "still", "transitions"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.appearance.reduceMotion)
+    control: setting-reduce-motion
+    notes: >-
+      Follow the system (default), On or Off (#637). Follows the operating
+      system's reduce-motion request, and keeps following it as it changes;
+      On or Off decide whatever the system says. While on, <html> carries
+      pnv-reduce-motion and index.css stops every CSS animation and
+      transition (the busy wheel, the status line's pulse, notices sliding
+      in, drop-target pulses, the walkthrough ring's pulse and pointer glide,
+      hover fades, folding arrows, animated scheduling arrows); script that
+      moves things (the keyboard placer's pan, the Run panel's scroll to a
+      trial card) moves at once. The busy wheel's Text only style, beside it,
+      is the choice for no picture at all.
 
   - id: busy-style
     label: Appearance ▸ Busy wheel ▸ Style
@@ -822,8 +873,8 @@ settings:
     storage: browser localStorage (psyneuview.components.stripShortcuts); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-components-strip-shortcuts
     notes: >-
-      Off by default (#372): the icon strip shows just the four category
-      menus. On, your favourite and recently used components sit at the
+      Off by default (#372): the icon strip shows just the category menus,
+      four, or five while Show ports is on (#629). On, your favourite and recently used components sit at the
       bottom of the strip, favourites first and each once, set apart by a
       thin divider (or a small "Recent" heading when the strip's headings
       are on, #395). The word list's Favorites and Recently Used sections

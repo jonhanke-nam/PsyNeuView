@@ -21,6 +21,49 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The favourite star's hit area lost a pixel to Linux fonts (2026-12-09)
+
+**Caught by:** CI's e2e shard 1/3 on the 0.6.19-rc2 batch (#655) →
+`components-panel-fixes.spec.ts`, "#627: the small controls have names and
+24 px hit areas": star hit height 23, expected at least 24. It passes on the
+Mac. Not a batch interaction: it is #643's own code meeting CI's fonts.
+
+Every row's star carries a 24 px hit area (`pnv-hit-24`) centred on the
+star, in rows 24 px tall, so each hit area fills its row and touches the
+next. The star's box took its height from the font (`line-height: 1`): 14.3
+px on the Mac, something else with Ubuntu's fonts, where the ☆ comes from a
+fallback font. A star a fraction off the row's centre moves its hit area the
+same fraction, and the next row's hit area, painted later, covers that
+pixel. A first fix made the star's box a whole 14 px, centred, and gave
+`.pnv-hit-24` an absolute 24 px floor (`min-width`, `min-height`); CI still
+measured 23. The real cause: on CI's fonts the leaf rows themselves are under
+24 px tall, so neighbouring stars' 24 px hit areas must overlap, and no
+hit-area trick can give every star 24 px in a 23 px row (WCAG 2.5.8's spacing
+rule says the same). The fix: each leaf row is at least 24 px tall
+(`min-height: 24px`, `box-sizing: border-box`). On the Mac the rows were
+already 24 px, so the panel is pixel-identical before and after. Squeezing
+the rows' font locally (line height 1, 11 px) reproduced it: rows 22 px and
+star hit height 22 before, rows 24 px and 24 after. The test is unchanged.
+#643's own branch needs the same fix.
+
+## Reduce Motion reached the halo test a moment late (2026-12-09)
+
+**Caught by:** the 0.6.19-rc2 batch's local `@ci` e2e (#655) →
+`drag-to-connect-stage3.spec.ts`, "valid targets pulse; the one under the
+pointer holds steady; Reduce Motion stops the pulse": the halo still read
+`pnv-connect-pulse` right after the page was told the system wants reduced
+motion. It passed 3 of 3 on its own and on #646's CI, so it is a timing
+race, seen under the load of the full run.
+
+The cause is #646 (#637) meeting #253's test. The pulse used to stop through
+a `prefers-reduced-motion` media query in CSS, which takes effect at once.
+Now the Reduce motion setting decides, and the system's request reaches the
+page through a listener that puts a class on `<html>` a moment after the
+media change. The test read the animation once, straight after
+`emulateMedia`. The product is right (the pulse does stop); the test now
+waits for it with `expect.poll`. A test that changes what the system asks and
+then reads the page should wait for the page to follow.
+
 ## A Mac-made nothing-hidden baseline held CI to the Mac's Like show_graph length (2026-12-08)
 
 **Caught by:** CI's e2e shard 2/3 on the 0.6.19-rc1 batch (#614) →

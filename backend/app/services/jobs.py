@@ -25,7 +25,7 @@ from pathlib import Path
 
 import os
 
-from app.services import bounded_run, os_sandbox, run_limits
+from app.services import bounded_run, os_sandbox, recent_errors, run_limits
 from app.services.assistant import review as assistant_review
 from app.services.sandbox import WORKER_PATH, RESULT_MARKER
 
@@ -86,6 +86,8 @@ class Job:
         terminal = {"type": status}
         if error:
             terminal["error"] = error
+        if status == "error" and result and result.get("errorId"):
+            terminal["errorId"] = result["errorId"]  # its full traceback (#633)
         with self._lock:
             if self.status in TERMINAL_STATUSES:
                 return
@@ -110,6 +112,8 @@ class Job:
                 terminal = {"type": self.status}
                 if self.error:
                     terminal["error"] = self.error
+                if self.status == "error" and self.result and self.result.get("errorId"):
+                    terminal["errorId"] = self.result["errorId"]
                 replay.append(terminal)
                 return None, replay
             q: queue.Queue = queue.Queue()
@@ -308,7 +312,10 @@ class JobManager:
             job.finish("error", result={"unreviewed_import": result["unreviewed_import"], "reason": reason},
                        error=result.get("error"))
         elif isinstance(result, dict) and "error" in result:
-            job.finish("error", error=run_limits.explain(result)["error"])
+            # The full traceback is kept, and the page can ask for it by id (#633).
+            recent_errors.note_result(result, job.kind, job.config)
+            job.finish("error", result={"errorId": result["errorId"]} if result.get("errorId") else None,
+                       error=run_limits.explain(result)["error"])
         else:
             # The request's mode is what was asked for; record what actually
             # trained too, since a plain Composition resolves to Python (#997).

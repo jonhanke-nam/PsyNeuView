@@ -29,11 +29,21 @@
  * Every value ends in `, default`: if the image can't be used, the normal
  * system arrow shows.
  *
+ * #640: **System** uses the computer's own pointers and nothing of ours: the
+ * normal arrow over the canvas, the pointing hand over what you can click (a
+ * node, an edge, a handle), the closed hand while you drag, and the "copy"
+ * arrow (an arrow with a plus) while a component waits to be placed. No
+ * image, so Pointer size doesn't apply: the system pointers are the size the
+ * computer gives them (the Mac's Accessibility ▸ Display ▸ Pointer size).
+ * The rules are in index.css under `.graph-pointer-system`.
+ *
  * Pure: no DOM, so it is unit-tested in node (vitest.config.ts). What is
  * remembered per browser lives in stores/graphPointerStore.ts.
  */
 
-export type GraphPointer = "arrow" | "hand" | "crosshair" | "circle";
+export type GraphPointer = "arrow" | "hand" | "crosshair" | "circle" | "system";
+/** The pointers drawn from our own images, which Pointer size applies to. */
+export type ImagePointer = Exclude<GraphPointer, "system">;
 export type PointerSize = "small" | "medium" | "large" | "xlarge";
 
 export const GRAPH_POINTERS: readonly { id: GraphPointer; label: string }[] = [
@@ -41,6 +51,7 @@ export const GRAPH_POINTERS: readonly { id: GraphPointer; label: string }[] = [
   { id: "hand", label: "Hand" },
   { id: "crosshair", label: "Crosshair" },
   { id: "circle", label: "Circle" },
+  { id: "system", label: "System arrow and hand" },
 ];
 
 /** The largest custom cursor Chromium will show, in CSS px on either side. */
@@ -62,6 +73,11 @@ export const DEFAULT_POINTER_SIZE: PointerSize = "medium";
 
 export function isGraphPointer(value: unknown): value is GraphPointer {
   return GRAPH_POINTERS.some((p) => p.id === value);
+}
+
+/** #640: the computer's own pointers, with no image of ours. */
+export function isSystemPointer(pointer: GraphPointer): pointer is "system" {
+  return pointer === "system";
 }
 
 export function isPointerSize(value: unknown): value is PointerSize {
@@ -210,7 +226,7 @@ export function handSvg(px: number, closed = false): string {
 
 /** The image and hot spot for any pointer at a size; `pressed` is the hand's closed look. */
 export function pointerCursorImage(
-  pointer: GraphPointer,
+  pointer: ImagePointer,
   size: PointerSize,
   pressed = false,
 ): { px: number; url: string; hotspot: number } {
@@ -226,6 +242,7 @@ export function pointerCursorImage(
  * pointers, grab or grabbing for the open or closed hand).
  */
 export function pointerCursorValue(pointer: GraphPointer, size: PointerSize, pressed = false): string {
+  if (pointer === "system") return "default";
   if (pointer === "arrow") return arrowCursorValue(size);
   const { url, hotspot } = pointerCursorImage(pointer, size, pressed);
   const fallback = pointer === "hand" ? (pressed ? "grabbing" : "grab") : "crosshair";
@@ -239,6 +256,7 @@ export function controlPointPointer(pointer: GraphPointer): Exclude<GraphPointer
 
 /** The class `index.css` keys its graph-view cursor rules on. */
 export function graphPointerClass(pointer: GraphPointer): string {
+  if (pointer === "system") return "graph-pointer-system";
   return pointer === "hand" ? "graph-pointer-hand" : "graph-pointer-image";
 }
 
@@ -255,6 +273,8 @@ export const GRAPH_POINT_PRESSED_CURSOR_VAR = "--graph-pointer-point-pressed-cur
 
 /** Every variable GraphCanvas sets on the viewport, for a pointer at a size. */
 export function graphCursorVars(pointer: GraphPointer, size: PointerSize): Record<string, string> {
+  // The system's pointers are named in index.css; there is no image to pass.
+  if (pointer === "system") return {};
   const point = controlPointPointer(pointer);
   return {
     [GRAPH_CURSOR_VAR]: pointerCursorValue(pointer, size),

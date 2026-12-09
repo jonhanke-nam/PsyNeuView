@@ -121,7 +121,12 @@ test("a click in the middle of a folded composition selects it, and Expand still
   const buttonBox = (await expand.boundingBox())!;
   const nodeBox = (await folded.boundingBox())!;
   expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(buttonBox.x);
-  expect(Math.abs(nameBox.x + nameBox.width / 2 - (nodeBox.x + nodeBox.width / 2))).toBeLessThan(2);
+  // Zoomed out, Expand may be drawn larger, into the name's room (#594); the
+  // name then moves left of it rather than under it, so it is only centred
+  // while Expand keeps to its own room.
+  if ((await expand.getAttribute("data-enlarged")) !== "true") {
+    expect(Math.abs(nameBox.x + nameBox.width / 2 - (nodeBox.x + nodeBox.width / 2))).toBeLessThan(2);
+  }
 
   // A click in the middle selects: the composition stays folded.
   await page.mouse.click(nodeBox.x + nodeBox.width / 2, nodeBox.y + nodeBox.height / 2);

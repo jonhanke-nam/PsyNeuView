@@ -28,6 +28,7 @@ import { openShortcutsReference } from "@/shortcuts/reference";
 import { useResolvedShortcuts } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
 import { record as recordActivity } from "@/utils/activityLog";
+import { restartModelEngine } from "@/utils/modelEngine";
 
 /** Asks the Tutorials menu to open, for Help ▸ Tutorials and walkthroughs. */
 export const OPEN_TUTORIALS_MENU = "psyneuview:open-tutorials-menu";
@@ -79,6 +80,12 @@ export function HelpMenu() {
         ? "How Help ▸ Report a Problem… in the app's menu bar sends a report"
         : "Download diagnostics to send with a problem report (Settings ▸ About)",
       run: () => openSettings(hasSettingsBridge() ? "reports" : "about"),
+    },
+    {
+      id: "restart-engine",
+      label: "Restart model engine",
+      title: "Start the processes that build and run models afresh, if a model error seems stuck",
+      run: () => void restartModelEngine(),
     },
     {
       id: "about",

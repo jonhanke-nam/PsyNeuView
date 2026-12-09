@@ -37,6 +37,25 @@ from app.services.file_writer import (
 )
 
 
+ERROR_ID_HEADER = "X-PsyNeuView-Error-Id"
+
+
+def _error_headers(result: dict) -> dict | None:
+    """A worker error's reply names its full traceback by id, in a header, so
+    every caller that reads ``detail`` as text is unchanged (#633)."""
+    error_id = result.get("errorId") if isinstance(result, dict) else None
+    return {ERROR_ID_HEADER: error_id} if error_id else None
+
+
+def _failed_model(e: Exception) -> dict:
+    """The model payload for a build that raised: the message, and the id of its
+    full traceback when the worker kept one (#633)."""
+    out = {"compositions": [], "lineMap": {}, "error": str(e)}
+    if getattr(e, "error_id", None):
+        out["errorId"] = e.error_id
+    return out
+
+
 def _attach_dangling(model: dict, source: str) -> dict:
     """Run static-analysis dangling-projection detection over ``source`` and
     attach the result to the model dict as ``danglingProjections``.
@@ -80,7 +99,7 @@ from app.services.model_warnings import (
     classify as classify_model_warnings,
     split as split_model_warnings,
 )
-from app.services import edit_lock, pnl_source_guard, protection_line, reference_layout
+from app.services import edit_lock, name_carryover, pnl_source_guard, protection_line, reference_layout
 from app.services.settings_info import active_psyneulink_package_dir, get_psyneulink_info, get_settings_info
 from app.services.pnl_freshness import check as check_pnl_freshness
 from app.services.execution_modes import get_execution_modes, DEFAULT_LEARN_MODE, DEFAULT_RUN_MODE
@@ -218,6 +237,53 @@ async def set_edit_mode(request: SetEditModeRequest):
     return _edit_mode_response(request.file_path)
 
 
+@router.post("/engine/restart")
+async def restart_model_engine():
+    """Restart the model engine (#634): end the worker processes that build
+    and run models, and start fresh ones. A last resort, from "Restart model
+    engine" in an error's details or the Help menu; an error that may have
+    broken the engine already restarts it on its own."""
+    from app.services import sandbox
+
+    started = time.time()
+    # Off the event loop: it waits for a task in flight, then for the new
+    # worker to import PsyNeuLink.
+    restarted = await run_in_threadpool(sandbox.restart_warm_worker)
+    logger.info("Model engine restarted on request (%.1fs)", time.time() - started)
+    return {"restarted": restarted, "seconds": round(time.time() - started, 2)}
+
+
+@router.get("/errors/recent")
+def recent_model_errors():
+    """The last model errors with their full tracebacks, newest first, for the
+    diagnostics report (#633). With the versions, so a report says what ran."""
+    from app.services import recent_errors
+
+    return {"versions": _versions_for_errors(), "errors": recent_errors.recent()}
+
+
+def _versions_for_errors() -> dict:
+    from app.services.settings_info import get_psyneulink_info, get_psyneuview_info
+
+    pnl = get_psyneulink_info()
+    return {
+        "psyneuview": get_psyneuview_info().get("version"),
+        "psyneulink": pnl.get("version"),
+        "psyneulinkCommit": pnl.get("commit"),
+    }
+
+
+@router.get("/errors/{error_id}")
+def model_error(error_id: str):
+    """One model error's full traceback, by the id its reply carried (#633)."""
+    from app.services import recent_errors
+
+    found = recent_errors.get(error_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="That error is no longer kept (only the last 20 are)")
+    return {**found, "versions": _versions_for_errors()}
+
+
 @router.get("/settings/info", response_model=SettingsInfoResponse)
 async def settings_info():
     """Read-only view of installed-package versions and install source (#120)."""
@@ -257,6 +323,8 @@ class PnlFreshnessResponse(BaseModel):
     head_commit: Optional[str] = None
     head_date: Optional[str] = None
     detail: str
+    #: The check wasn't made because GitHub is turned off (#639).
+    github_off: bool = False
 
 
 @router.get("/settings/pnl-freshness", response_model=PnlFreshnessResponse)
@@ -413,6 +481,7 @@ def _job_to_response(job: InstallJob) -> InstallJobResponse:
 )
 async def start_install(payload: InstallRequest):
     """Kick off a PsyNeuLink reinstall (#130). Returns the job id for polling."""
+    _refuse_github_install_while_off(payload)
     manager = get_install_manager()
     try:
         # The download fields only when a download is asked for (#1342).
@@ -459,6 +528,25 @@ async def start_install(payload: InstallRequest):
         logger.warning("source_history.remember_source failed", exc_info=True)
 
     return _job_to_response(job)
+
+
+def _refuse_github_install_while_off(payload: "InstallRequest") -> None:
+    """GitHub turned off (#639): a download from GitHub is refused before a
+    job starts, in the words every GitHub feature uses. Switching to a GitHub
+    source already copied to this computer still works, from that copy."""
+    from app.services import clone_manager, github_access
+
+    if github_access.enabled():
+        return
+    needs_github = bool(payload.download_repo or payload.download_ref)
+    if payload.source == "github":
+        repo = payload.repo or "PrincetonUniversity/PsyNeuLink"
+        needs_github = needs_github or not clone_manager.clone_path_for(repo).exists()
+    if needs_github:
+        raise HTTPException(
+            status_code=409,
+            detail={"reason": github_access.OFF_REASON, "message": github_access.OFF_MESSAGE},
+        )
 
 
 class LocalFolderCheckResponse(BaseModel):
@@ -519,6 +607,7 @@ async def list_install_branches(repo: str):
             "not_found": 404,
             "rate_limited": 429,
             "network": 502,
+            "github_off": 409,
         }.get(e.reason, 502)
         raise HTTPException(status_code=status, detail={"reason": e.reason, "message": str(e)})
 
@@ -1055,6 +1144,7 @@ def _github_files_http_status(reason: str) -> int:
         "rate_limited":   429,
         "too_large":      413,
         "network":        502,
+        "github_off":     409,
     }.get(reason, 502)
 
 
@@ -1472,6 +1562,31 @@ async def set_autosave_setting(request: AutosaveRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+class GitHubConnectionRequest(BaseModel):
+    #: Settings ▸ General ▸ GitHub ▸ Connect to GitHub (#639).
+    enabled: bool
+
+
+@router.get("/settings/github")
+async def get_github_connection():
+    """Whether PsyNeuView may contact GitHub (#639): ``{"enabled", "message",
+    "setting"}``; on by default. ``message`` is what every GitHub feature
+    says while it is off."""
+    from app.services import github_access
+
+    return github_access.get()
+
+
+@router.post("/settings/github")
+async def set_github_connection(request: GitHubConnectionRequest):
+    """Turn PsyNeuView's GitHub connection on or off; takes effect at once."""
+    from app.services import github_access
+
+    result = github_access.set_enabled(request.enabled)
+    logger.info("Connect to GitHub: %s", "on" if result["enabled"] else "off")
+    return result
+
+
 class ExperimentalRequest(BaseModel):
     #: The AI assistant (#179, #200): on or off.
     assistant: bool
@@ -1756,6 +1871,7 @@ def rename_node(request: RenameNodeRequest):
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
+    old_source = path.read_text()
     try:
         updated_source = apply_node_rename(
             request.file_path,
@@ -1766,6 +1882,8 @@ def rename_node(request: RenameNodeRequest):
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    # Saved settings keyed by the old shown name follow the node (#632).
+    name_carryover.carry_over_edit(request.file_path, old_source, updated_source)
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
     layout = load_layout(request.file_path)
@@ -1893,7 +2011,7 @@ def preview_source_endpoint(request: PreviewSourceRequest):
         # does so the editor can surface it without losing the buffer.
         return PreviewSourceResponse(
             model=_attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)}, request.source
+                _failed_model(e), request.source
             ),
             source=request.source,
             preview_path=str(preview),
@@ -1935,7 +2053,7 @@ def save_source_endpoint(request: SaveSourceRequest):
             try:
                 disk_model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
             except Exception as e:
-                disk_model = {"compositions": [], "lineMap": {}, "error": str(e)}
+                disk_model = _failed_model(e)
             raise HTTPException(
                 status_code=409,
                 detail={
@@ -1950,8 +2068,11 @@ def save_source_endpoint(request: SaveSourceRequest):
                 },
             )
 
+    old_source = path.read_text()
     save_source(request.file_path, request.source)
     assistant_review.refuse_unreviewed_text(request.file_path, request.source)
+    # A name changed in the code: settings keyed by the old name follow it (#632).
+    name_carryover.carry_over_edit(request.file_path, old_source, request.source)
     # The buffer and the file now agree. The page stops using the preview
     # copy once this answers, but a show_graph, Run or Learn sent before then
     # still names it (an undo during an autosave, #160). Deleting it made
@@ -1970,7 +2091,7 @@ def save_source_endpoint(request: SaveSourceRequest):
         # can light up even when the file doesn't exec.
         return LoadModelResponse(
             model=_attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)},
+                _failed_model(e),
                 request.source,
             ),
             source=request.source,
@@ -2007,7 +2128,7 @@ async def input_nodes(request: InputNodesRequest):
 
     result = get_input_nodes(request.file_path, request.composition_name)
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return result
 
 
@@ -2064,8 +2185,8 @@ async def run_model_endpoint(request: RunModelRequest):
                 "message": result["error"],
                 "warnings": result["warnings"],
                 "warnings_suppressed": result.get("warnings_suppressed", 0),
-            })
-        raise HTTPException(status_code=400, detail=result["error"])
+            }, headers=_error_headers(result))
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     # #894: server-side run time, so the client can show "ran in X.Xs" from the
     # real execution duration (not just the network round-trip).
     result["timings"] = {"run_ms": round((time.time() - t0) * 1000)}
@@ -2113,7 +2234,7 @@ async def learn_model_endpoint(request: LearnModelRequest):
         # 422 distinguishes "this model can't learn" from bad request data,
         # so the frontend can surface a capability explanation (#475 pattern).
         status = 422 if result.get("notLearnable") else 400
-        raise HTTPException(status_code=status, detail=result["error"])
+        raise HTTPException(status_code=status, detail=result["error"], headers=_error_headers(result))
     return result
 
 
@@ -2265,7 +2386,7 @@ def show_graph(request: ShowGraphRequest):
         if key is not None:
             show_graph_cache.put(key, result)
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return result
 
 
@@ -2487,7 +2608,7 @@ def mdf_gaps(request: MdfGapsRequest):
         comp_name = comps[0].get("varName") or comps[0].get("name")
     result = run_in_sandbox("mdf_gaps", {"file_path": str(path), "composition_name": comp_name})
     if "error" in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return {"gaps": result.get("gaps", [])}
 
 
@@ -2759,7 +2880,7 @@ def save_project(request: SaveProjectRequest):
     except Exception as e:
         return {
             "model": _attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)},
+                _failed_model(e),
                 request.source,
             ),
             "source": request.source,
@@ -3029,7 +3150,7 @@ def structural_change(request: StructuralChangeRequest):
     except Exception as e:
         return LoadModelResponse(
             model=_attach_dangling(
-                {"compositions": [], "lineMap": {}, "error": str(e)},
+                _failed_model(e),
                 updated_source,
             ),
             source=updated_source,
@@ -4108,7 +4229,7 @@ def save_as(request: SaveAsRequest):
             str(target), developer_mode=request.developer_mode, flat=request.flat, pytorch=request.pytorch,
         )
     except Exception as e:
-        model = {"compositions": [], "lineMap": {}, "error": str(e)}
+        model = _failed_model(e)
 
     return SaveAsResponse(
         model=model,
@@ -4292,7 +4413,7 @@ def connection_options_endpoint(request: ConnectionOptionsRequest):
         "file_path": str(path), "sender": request.sender, "receiver": request.receiver,
     })
     if "error" in result and "options" not in result and "refused" not in result:
-        raise HTTPException(status_code=400, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return result
 
 

@@ -13,10 +13,15 @@
  *  - zoomed out (EGO fitted, about 0.2 to 0.37), they stop shrinking on
  *    screen at 18 px (Small), 20 (Medium) or 24 (Large), so Large is still
  *    visibly bigger than Small; fold and unfold still work there. Expand
- *    on a collapsed composition has no floor: larger, it covered line ends;
+ *    on a collapsed composition reaches the same floor zoomed out, growing
+ *    into its node (as far as the node allows), never past its edges;
+ *  - double-click or Enter on a collapsed composition expands it, and its
+ *    tooltip says so;
  *  - nothing hidden (design principle 3): at every size no button covers a
  *    node, a line's end or a name, the frame open (fitted) and collapsed
- *    (fitted, and zoomed out).
+ *    (fitted, and zoomed out). The one exception: zoomed out, an enlarged
+ *    Expand may lie over part of its own node's name (shortened with an
+ *    ellipsis, and in full in the tooltip).
  */
 import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Locator, Page } from "@playwright/test";
@@ -107,7 +112,7 @@ function covered(page: Page) {
     const names = [...root.querySelectorAll('[data-testid="node-name"], [data-testid="composition-frame-name"]')].map((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
-      return { text: el.textContent, rect: range.getBoundingClientRect() };
+      return { el, text: el.textContent, rect: range.getBoundingClientRect() };
     });
     const paths = [...root.querySelectorAll(".react-flow__edge path")] as SVGPathElement[];
     for (const b of buttons) {
@@ -126,11 +131,15 @@ function covered(page: Page) {
           if (pt.x > br.left && pt.x < br.right && pt.y > br.top && pt.y < br.bottom) found.push(`${name} covers a line's end`);
         }
       }
+      const holder = b.closest(".react-flow__node");
       for (const n of names) {
-        if (n.rect.width > 0 && over(n.rect, br)) found.push(`${name} covers the name ${n.text}`);
+        // The one exception (#594): zoomed out, an enlarged Expand may lie
+        // over part of its own node's name, which is shortened with an
+        // ellipsis and is in full in the node's tooltip.
+        const ownName = !!holder && holder.contains(n.el) && b.getAttribute("data-enlarged") === "true";
+        if (!ownName && n.rect.width > 0 && over(n.rect, br)) found.push(`${name} covers the name ${n.text}`);
       }
       // Expand stays inside its collapsed composition, at any zoom.
-      const holder = b.closest(".react-flow__node");
       if (holder && holder.querySelector('[data-testid="node-name"]')) {
         const hr = holder.getBoundingClientRect();
         if (br.left < hr.left || br.right > hr.right || br.top < hr.top || br.bottom > hr.bottom) found.push(`${name} reaches outside its node`);
@@ -262,14 +271,29 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
       const folded = await covered(page);
       expect(folded.found).toEqual([]);
 
-      // Zoomed out as far as EGO open fits (EM folded fits at about 140%):
-      // Expand has no floor (larger, it covered line ends), so it scales with
-      // the zoom, covers nothing, and still unfolds.
+      // Zoomed out (EM folded fits at about 140%): Expand grows into its node
+      // to the frame buttons' floor, or as far as the node allows, and covers
+      // no line end, other node or other name.
       const zoomOut = page.locator(".react-flow__controls-zoomout");
+      const node = canvas(page).locator('.react-flow__node-mechanismNode[data-id="EM"]');
+      const expectReachable = async () => {
+        const z = await zoom(page);
+        const nodeHeight = await node.evaluate((el) => (el.querySelector('[data-testid="mechanism-node-body"]') as HTMLElement).offsetHeight);
+        const most = (nodeHeight - 2 * 6) * z;
+        const h = (await onScreen(expand)).height;
+        expect(h).toBeGreaterThanOrEqual(Math.min(MIN_ON_SCREEN[size], most) - 0.5);
+        expect((await covered(page)).found).toEqual([]);
+        return { z, h, most };
+      };
+      // Near EGO's fitted zoom: the floor fits inside EM.
+      for (let i = 0; i < 12 && (await zoom(page)) > 0.45; i++) await zoomOut.click();
+      const near = await expectReachable();
+      expect(near.z).toBeGreaterThan(0.3);
+      expect(near.h).toBeGreaterThanOrEqual(MIN_ON_SCREEN[size] - 0.1);
+      // Further out: as large as EM allows.
       for (let i = 0; i < 12 && (await zoom(page)) > 0.3; i++) await zoomOut.click();
       expect(await zoom(page)).toBeLessThanOrEqual(0.3);
-      expect((await onScreen(expand)).height).toBeCloseTo(expandSize.height * (await zoom(page)), 0);
-      expect((await covered(page)).found).toEqual([]);
+      await expectReachable();
 
       // Unfold, zoomed out.
       await Promise.all([loaded(page), expand.click()]);
@@ -277,4 +301,37 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
       await expect(button(page, /^Collapse composition EM$/)).toBeVisible();
     });
   }
+
+  test("double-click or Enter on a collapsed composition expands it; its tooltip says so", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEgo(page);
+    const folded = canvas(page).locator('.react-flow__node-mechanismNode[data-id="EM"]');
+    const body = folded.getByTestId("mechanism-node-body");
+
+    // Double-click, away from the + button.
+    await Promise.all([loaded(page), button(page, /^Collapse composition EM$/).click()]);
+    await expect(folded).toBeVisible({ timeout: 15_000 });
+    await expect(body).toHaveAttribute("title", /^Collapsed composition: .*Double-click or press \+ to expand\..* Name: EM\./);
+    // Wait for the view to settle after the rebuild, so the clicks land on EM.
+    let box = (await body.boundingBox())!;
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(250);
+      const now = (await body.boundingBox())!;
+      const still = Math.abs(now.x - box.x) + Math.abs(now.y - box.y) + Math.abs(now.width - box.width) < 0.5;
+      box = now;
+      if (still) break;
+    }
+    await Promise.all([loaded(page), page.mouse.dblclick(box.x + box.width * 0.2, box.y + box.height / 2)]);
+    await expect(frame(page)).toBeVisible({ timeout: 15_000 });
+    await expect(folded).toHaveCount(0);
+
+    // Enter, with the collapsed composition focused.
+    await Promise.all([loaded(page), button(page, /^Collapse composition EM$/).click()]);
+    await expect(folded).toBeVisible({ timeout: 15_000 });
+    await folded.focus();
+    await Promise.all([loaded(page), page.keyboard.press("Enter")]);
+    await expect(frame(page)).toBeVisible({ timeout: 15_000 });
+    await expect(folded).toHaveCount(0);
+  });
 });

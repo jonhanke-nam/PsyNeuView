@@ -32,6 +32,10 @@
  * keeps from nodes it doesn't connect (#525; stores/lineNodeGapStore.ts).
  * And how big the buttons on a composition are (#594): Medium by default
  * (stores/compositionButtonSizeStore.ts).
+ * And whether anything moves (#637): Reduce motion follows the system by
+ * default, or is On or Off whatever the system says
+ * (stores/reduceMotionStore.ts). It sits beside the busy wheel, whose Text
+ * only style is the other choice for someone who wants nothing moving.
  */
 
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
@@ -107,10 +111,13 @@ import {
   pointerCursorImage,
   pointerCursorValue,
   isPointerSize,
+  isSystemPointer,
 } from "@/utils/graphCursor";
 import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSizeStore } from "@/stores/textSizeStore";
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
+import { useReduceMotionStore } from "@/stores/reduceMotionStore";
+import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { windowZoomKeys } from "@/shortcuts/keyLabels";
@@ -162,6 +169,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="graph-legend" title="Graph legend">
         <GraphLegendRow />
+      </Group>
+      <Group id="motion" title="Motion">
+        <ReduceMotionRow />
       </Group>
       <Group id="busy-wheel" title="Busy wheel">
         <BusyStyleRow />
@@ -412,11 +422,12 @@ function StripShortcutsRow() {
       />
       <span>
         Show favourite and recently used components in the icon strip
+        {/* #629: Ports is a fifth category menu while Show ports is on. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
           apart by a thin line (or a small "Recent" heading, when the strip's
-          headings are shown). Off, the strip shows just the four category
-          menus.
+          headings are shown). Off, the strip shows just the category menus:
+          four, or five while Show ports is on.
         </span>
       </span>
     </label>
@@ -613,6 +624,43 @@ function SchedulingArrowsRow() {
   );
 }
 
+function ReduceMotionRow() {
+  const choice = useReduceMotionStore((s) => s.choice);
+  const systemAsks = useReduceMotionStore((s) => s.systemAsks);
+  const setChoice = useReduceMotionStore((s) => s.setChoice);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Reduce motion" htmlFor="setting-reduce-motion">
+        With it on, nothing in PsyNeuView animates: the busy wheel and the
+        status line stand still, notices appear without sliding in, the
+        walkthrough's pointer jumps instead of gliding, and the graph and lists
+        move to a new place at once. By default it follows your computer's own
+        reduce-motion setting. For a busy sign with no picture at all, choose
+        Text only under Busy wheel below.
+      </SettingLabel>
+      <select
+        id="setting-reduce-motion"
+        data-testid="setting-reduce-motion"
+        value={choice}
+        onChange={(e) => isReduceMotion(e.target.value) && setChoice(e.target.value)}
+        style={selectStyle}
+      >
+        {REDUCE_MOTION_CHOICES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_REDUCE_MOTION ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+      {choice === "system" && (
+        <div data-testid="reduce-motion-system-note" style={{ ...mutedStyle, marginTop: 4 }}>
+          {systemAsks ? "Your computer asks for less motion, so it is on." : "Your computer doesn't ask for less motion, so it is off."}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ViewOnlyTagsRow() {
   const tags = useViewOnlyTagsStore((s) => s.tags);
   const setTags = useViewOnlyTagsStore((s) => s.setTags);
@@ -713,9 +761,9 @@ function CompositionButtonSizeRow() {
       <SettingLabel title="Composition button size" htmlFor="setting-graph-composition-button-size">
         The buttons on a composition in the graph: Enter, Inset and Collapse on
         an open one, Expand on a collapsed one. They grow and shrink with the
-        zoom; this is their size at 100%, and zoomed out an open composition's
-        buttons stop shrinking at 18, 20 or 24 px on screen. No size moves
-        anything or changes a composition's size.
+        zoom; this is their size at 100%, and zoomed out they stop shrinking at
+        18, 20 or 24 px on screen (Expand as far as its collapsed composition
+        allows). No size moves anything or changes a composition's size.
       </SettingLabel>
       <select
         id="setting-graph-composition-button-size"
@@ -751,6 +799,10 @@ function GraphPointerRow() {
         fields and dividers keep their own cursors. The crosshair and the
         circle click at their centre, drawn as a dot, turn heavier while the
         button is held over a node or edge, and show over handles and dots too.
+        System arrow and hand uses your computer's own pointers and none of
+        PsyNeuView's: the arrow over the canvas, the pointing hand over what
+        you can click, the closed hand while you drag, and an arrow with a
+        plus while a component waits to be placed.
       </SettingLabel>
       <select
         id="setting-graph-pointer"
@@ -774,9 +826,13 @@ function PointerSizeRow() {
   const size = useGraphPointerStore((s) => s.size);
   const setSize = useGraphPointerStore((s) => s.setSize);
   const pointer = useGraphPointerStore((s) => s.pointer);
-  const image = pointerCursorImage(pointer, size);
+  // #640: the system's own pointers have no image of ours to size, so the
+  // control is held at its value and switched off, and the preview shows the
+  // computer's own pointer.
+  const system = isSystemPointer(pointer);
+  const image = system ? null : pointerCursorImage(pointer, size);
   // The arrow has one look; the others change while the button is held (the hand closes).
-  const pressed = pointer === "arrow" ? null : pointerCursorImage(pointer, size, true);
+  const pressed = system || pointer === "arrow" ? null : pointerCursorImage(pointer, size, true);
   const name = GRAPH_POINTERS.find((p) => p.id === pointer)!.label.toLowerCase();
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
@@ -784,12 +840,21 @@ function PointerSizeRow() {
         The size of the pointer in the graph view — the arrow, the hand, the
         crosshair or the circle, and the grabbing hand while you drag. Window
         zoom ({windowZoomKeys()}) doesn't change it; this does.
+        {system && (
+          <>
+            {" "}The system's own pointers are the size your computer gives them
+            (on a Mac, System Settings ▸ Accessibility ▸ Display ▸ Pointer
+            size), so this applies again only if you choose one of
+            PsyNeuView's pointers.
+          </>
+        )}
       </SettingLabel>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
         <select
           id="setting-graph-pointer-size"
           data-testid="setting-graph-pointer-size"
           value={size}
+          disabled={system}
           onChange={(e) => isPointerSize(e.target.value) && setSize(e.target.value)}
           style={selectStyle}
         >
@@ -818,7 +883,11 @@ function PointerSizeRow() {
             cursor: pointerCursorValue(pointer, size),
           }}
         >
-          <img src={image.url} width={image.px} height={image.px} alt={`The ${name} at ${image.px} pixels`} draggable={false} />
+          {image ? (
+            <img src={image.url} width={image.px} height={image.px} alt={`The ${name} at ${image.px} pixels`} draggable={false} />
+          ) : (
+            <span style={mutedStyle}>Your computer's pointer</span>
+          )}
           {pressed && (
             <img
               data-testid="graph-pointer-preview-pressed"
@@ -830,7 +899,7 @@ function PointerSizeRow() {
               draggable={false}
             />
           )}
-          <span style={mutedStyle}>{image.px} px</span>
+          {image && <span style={mutedStyle}>{image.px} px</span>}
         </div>
       </div>
     </div>

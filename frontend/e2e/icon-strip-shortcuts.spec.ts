@@ -1,7 +1,7 @@
 /**
  * The Components icon strip (#372, #395).
  *
- * A fresh strip shows the four category menus, no shortcuts and no heading
+ * A fresh strip shows the four category menus (five with Show ports on), no shortcuts and no heading
  * words. Settings ▸ Appearance ▸ "Show favourite and recently used components
  * in the icon strip" brings the shortcuts back, at the bottom under a thin
  * divider, favourites first, each once. "Show headings in the icon strip"
@@ -101,7 +101,7 @@ test.describe("Components icon strip (#372, #395)", { tag: "@ci" }, () => {
       "MappingProjection",
     ]);
     await expect(items.first()).toHaveAttribute("data-shortcut", "favourite");
-    await expect(items.nth(1)).toHaveAttribute("title", /^Recently used: .*Click, then click the graph to place it$/);
+    await expect(items.nth(1)).toHaveAttribute("title", /^Recently used: .*\. Drag onto the graph, or click it and then click where it goes$/);
 
     const lastCategory = (await palette.getByTestId("palette-category").last().boundingBox())!;
     const h = (await divider.boundingBox())!;

@@ -28,6 +28,7 @@ import {
   preciseSvg,
   isGraphPointer,
   isPointerSize,
+  isSystemPointer,
 } from "./graphCursor";
 
 describe("graph-view pointer (#1301)", () => {
@@ -93,7 +94,7 @@ describe("graph-view pointer (#1301)", () => {
 
   describe("the crosshair and the circle (#40)", () => {
     it("are offered after the arrow and the hand, which stay as they were", () => {
-      expect(GRAPH_POINTERS.map((p) => p.id)).toEqual(["arrow", "hand", "crosshair", "circle"]);
+      expect(GRAPH_POINTERS.map((p) => p.id)).toEqual(["arrow", "hand", "crosshair", "circle", "system"]);
       expect(isGraphPointer("crosshair") && isGraphPointer("circle")).toBe(true);
       expect(isPrecisePointer("crosshair") && isPrecisePointer("circle")).toBe(true);
       expect(isPrecisePointer("arrow") || isPrecisePointer("hand")).toBe(false);
@@ -162,6 +163,7 @@ describe("graph-view pointer (#1301)", () => {
 
     it("sets every variable the rules read, for every pointer at every size", () => {
       for (const { id: pointer } of GRAPH_POINTERS) {
+        if (isSystemPointer(pointer)) continue; // no images: below (#640)
         for (const { id: size } of POINTER_SIZES) {
           const vars = graphCursorVars(pointer, size);
           expect(vars[GRAPH_CURSOR_VAR]).toBe(pointerCursorValue(pointer, size));
@@ -177,6 +179,29 @@ describe("graph-view pointer (#1301)", () => {
         }
       }
       expect(graphCursorVars("hand", "medium")[GRAPH_POINT_CURSOR_VAR]).toBe(arrowCursorValue("medium"));
+    });
+  });
+
+  describe("System arrow and hand: the computer's own pointers (#640)", () => {
+    it("is a choice of its own, not the default", () => {
+      expect(isGraphPointer("system")).toBe(true);
+      expect(isSystemPointer("system")).toBe(true);
+      expect(isSystemPointer("arrow")).toBe(false);
+      expect(DEFAULT_GRAPH_POINTER).toBe("arrow");
+    });
+
+    it("is the system arrow at any size, with no image or variables of ours", () => {
+      for (const { id: size } of POINTER_SIZES) {
+        expect(pointerCursorValue("system", size)).toBe("default");
+        expect(pointerCursorValue("system", size, true)).toBe("default");
+        expect(graphCursorVars("system", size)).toEqual({});
+      }
+    });
+
+    it("has its own class for the rules in index.css", () => {
+      expect(graphPointerClass("system")).toBe("graph-pointer-system");
+      expect(graphPointerClass("arrow")).toBe("graph-pointer-image");
+      expect(graphPointerClass("hand")).toBe("graph-pointer-hand");
     });
   });
 });

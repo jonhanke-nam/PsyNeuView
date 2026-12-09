@@ -258,6 +258,10 @@ export function outermostComposition(
   return (outer ?? comps[0])?.varName;
 }
 
+/**
+ * Add a component to the model. Resolves true only when it was added and the
+ * model still runs (#625: Recently Used records only those).
+ */
 export async function addNodeToModel(
   filePath: string,
   mechType: string,
@@ -274,7 +278,7 @@ export async function addNodeToModel(
   // put it inside one; otherwise the model's top-level composition. With
   // one, dropPosition is relative to that composition's frame.
   composition?: string,
-) {
+): Promise<boolean> {
   // #181: auto-generate `New_<Type>_<n>` against names already declared
   // in the active file (lineMap is the authoritative source). User renames
   // afterwards via the inspector — see issue body for the rationale.
@@ -326,7 +330,7 @@ export async function addNodeToModel(
     if (!result.ok) {
       const err = await result.json();
       addNotification("error", `Failed to add node: ${err.detail}`);
-      return;
+      return false;
     }
     const data = await result.json();
 
@@ -354,9 +358,12 @@ export async function addNodeToModel(
     if (centre && dropPosition) centreOnceDrawn(filePath, varName, dropPosition, expected);
     recordAction(`Added ${mechType} "${varName}"`);
     // A model it broke says so instead (#353).
-    if (!editBroke(data.model)) addNotification("success", `Added ${mechType} "${varName}"`);
+    if (editBroke(data.model)) return false;
+    addNotification("success", `Added ${mechType} "${varName}"`);
+    return true;
   } catch (e) {
     addNotification("error", `Failed to add node: ${e}`);
+    return false;
   } finally {
     clearStatus();
   }
@@ -452,7 +459,7 @@ async function saveDroppedPosition(
  * wrote, in which case its warning says so and "done" would contradict it.
  * A model that already failed elsewhere doesn't count.
  */
-function editBroke(model: { error?: string; errorLine?: number } | undefined): boolean {
+export function editBroke(model: { error?: string; errorLine?: number } | undefined): boolean {
   if (!model?.error) return false;
   const { lastGraphEdit, source } = useModelStore.getState();
   return blameGraphEdit(lastGraphEdit, source, model.errorLine) !== null;
@@ -483,6 +490,7 @@ export function functionRefusal(
  * #348: give a mechanism a new function, the same change as the Inspector's
  * function dropdown (/model/update-function-type), so it is one Undo step.
  */
+/** Resolves true only when the function was set and the model still runs (#625). */
 export async function setMechanismFunction(
   filePath: string,
   varName: string,
@@ -491,7 +499,7 @@ export async function setMechanismFunction(
   setSource: (s: string) => void,
   loadModel: (m: any, l?: any) => void,
   addNotification: (type: any, msg: string) => void,
-) {
+): Promise<boolean> {
   recordAction(`Changed function of ${varName} to ${fnType}`);
   // Unsaved editor text must reach the file first (#1029).
   await useModelStore.getState().flushBuffer();
@@ -507,8 +515,11 @@ export async function setMechanismFunction(
     if (data.source) useModelStore.getState().noteGraphEdit("function", `${label}'s function to ${fnType}`);
     if (data.source) setSource(data.source);
     if (data.model) loadModel(data.model, data.layout);
-    if (!editBroke(data.model)) addNotification("success", `${label} now uses ${fnType}`);
+    if (editBroke(data.model)) return false;
+    addNotification("success", `${label} now uses ${fnType}`);
+    return true;
   } catch (e: any) {
     addNotification("error", `Function change failed: ${e.message ?? e}`);
+    return false;
   }
 }

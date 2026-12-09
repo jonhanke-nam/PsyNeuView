@@ -81,10 +81,10 @@ settings touch different lines.
 
 How the app looks and feels, remembered per browser:
 
-- **Pointer in the graph view** — Arrow (default), our own image whose tip is the exact point that clicks, over the canvas, nodes and edges, with the grabbing hand only while a drag is in progress — or Hand, Crosshair or Circle (#40), our own images too
+- **Pointer in the graph view** — Arrow (default), our own image whose tip is the exact point that clicks, over the canvas, nodes and edges, with the grabbing hand only while a drag is in progress — or Hand, Crosshair or Circle (#40), our own images too — or System arrow and hand (#640), the computer's own pointers: the arrow on the canvas, the pointing hand over what can be clicked, the closed hand while dragging, the copy arrow while placing
   - a bend handle or attachment dot shows the arrow (or the crosshair or circle) rather than the hand, so the exact point is clear
 - **Pointer size** — Small, Medium (default), Large, Extra large, covering the arrow, the hand, the crosshair, the circle and the grabbing hand while dragging (#40), with a preview. Window zoom doesn't scale cursors
-  - this is the one control for the size
+  - this is the one control for the size; it is switched off under System arrow and hand, whose pointers the computer sizes
 - **Node tags** — whether a node whose declaration can't be edited shows its small "view only" tag: Hidden, as in show_graph (default) or Shown (#211)
   - the node's hover text and the Inspector's notice say it either way; the type and role tags are the Advanced Graph View Options' own switch (#122)
 - **Automatic layout** — how models are arranged when they have no layout of your own: Like show_graph (default: where PsyNeuLink's show_graph() puts each node, with its edges, #24; edges show_graph draws on top of each other are nudged apart by a few units, #389), Layered, Radial or Force (#19)
@@ -92,6 +92,8 @@ How the app looks and feels, remembered per browser:
   - the toolbar's layout menu switches the open model
 - **Graph legend** — how the legend opens: Starts collapsed (default) or Starts expanded (#7)
   - the legend's own Show/Hide folds it for the open model
+- **Reduce motion** (#637) — Follow the system (default), On or Off: with it on nothing animates (the busy wheel and status line stand still, notices appear without sliding, the walkthrough's pointer jumps, scrolls and pans happen at once)
+  - follows the computer's own reduce-motion setting as it changes; the busy wheel's **Text only** style is the choice for no picture at all
 - **Components panel** — how the panel opens: Starts as the icon strip (default since #345) or Starts open, as the word list (#113)
   - the arrow tab on the panel's right edge (‹ folds it to the strip, › opens the full panel, #418) switches it for the session only
   - **Show favourite and recently used components in the icon strip**, off by default: the strip shows the category menus under an "All" heading, and with this on, your favourites and recent picks below them under "Recent" (#372)
@@ -290,6 +292,19 @@ couldn't be read, when it couldn't. The copy lives under
 `~/.psyneuview/activity-log` (`backend/app/services/activity_log.py`),
 this launch's file and the previous launch's, each capped at 2 MB, written
 in batches by `frontend/src/utils/activitySaver.ts`.
+
+**`recentErrors`** (#633): the last 20 model errors (opening, editing,
+previewing, running, learning), newest first, from `GET /api/errors/recent`,
+with the PsyNeuView and PsyNeuLink versions. Each has its full traceback:
+`frames` (each marked `owner`: `psyneuview`, `psyneulink`, `model`,
+`python`, `library` or `other`), `raisedIn` (whose code raised it), `where`
+(the model file's name and line), `chain` (the exceptions that led to it)
+and `text` (Python's layout, each frame tagged `[PsyNeuLink]` and so on).
+Of the model's own code only the line the error happened at is kept; paths
+are cut to `psyneulink/…`, `app/…` or the file's name
+(`backend/app/services/error_details.py`). `{error}` when the server couldn't
+be asked. The page shows the same traceback under "Show details" beside the
+error, with Copy.
 
 **Scope.** Only PsyNeuView and PsyNeuLink: their state, settings, installs
 and the system they run on. Names and paths are recorded, never a model's

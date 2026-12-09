@@ -5,10 +5,11 @@
  * Ctrl+S / Cmd+S saves the code to the file and re-introspects the model.
  */
 
+import { ModelErrorDetails, useModelHasErrorDetails } from "@/components/common/ErrorDetailsToggle";
 import { useLivePreviewStore } from "@/stores/livePreviewStore";
 import { BACKGROUND_HEADER } from "@/stores/busyStore";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
-import { useEffect, useRef, useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState, type CSSProperties } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import {
@@ -41,6 +42,8 @@ import { Button } from "@/components/common/Button";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { SAVE_EVENT, requestSaveCopy, type SaveRequestDetail, type SaveRequestOptions } from "@/utils/saveRequest";
 import { Z_MENU } from "@/constants/zLayers";
+import { useEditorTypingStore } from "@/stores/editorTypingStore";
+import { useSettledValue } from "@/hooks/useSettledValue";
 
 // ─── Highlight decoration ────────────────────────────────────────
 
@@ -1084,12 +1087,21 @@ export function CodeEditor() {
               <SidecarPlacementPicker />
             </>
           )}
-          {isSourceView && source !== savedSource && filePath && (
-            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} title="Unsaved changes">*</span>
-          )}
-          {!isSourceView && sidecarContent !== null && sidecarContent !== sidecarSavedContent && (
-            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} title="Unsaved changes">*</span>
-          )}
+          {/* #635: the unsaved mark keeps its place when saved, unseen, so
+              the line and column count beside it doesn't move on each save. */}
+          {filePath && (isSourceView || sidecarContent !== null) && (() => {
+            const unsaved = isSourceView ? source !== savedSource : sidecarContent !== sidecarSavedContent;
+            return (
+              <span
+                data-testid="editor-unsaved-mark"
+                aria-hidden={!unsaved}
+                style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1, visibility: unsaved ? "visible" : "hidden" }}
+                title={unsaved ? "Unsaved changes" : undefined}
+              >
+                *
+              </span>
+            );
+          })()}
           {filePath && isSourceView && (
             <span style={{ color: "var(--pnv-text-faint)", fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}>
               {headerCompact
@@ -1144,15 +1156,7 @@ export function CodeEditor() {
                 </span>
               )}
               <SnippetDropdown editorRef={editorRef} compact={headerCompact} />
-              {syncStatus !== "idle" && (
-                <span style={{
-                  fontSize: "var(--pnv-fs-10)",
-                  color: syncStatus === "syncing" ? "var(--pnv-primary)" : syncStatus === "synced" ? "var(--pnv-success)" : "var(--pnv-danger)",
-                  marginLeft: 4,
-                }}>
-                  {syncStatus === "syncing" ? "syncing…" : syncStatus === "synced" ? "synced" : "sync error"}
-                </span>
-              )}
+              <EditorSyncStatus status={syncStatus} />
             </span>
           ) : (
             "No file loaded"
@@ -1175,10 +1179,12 @@ export function CodeEditor() {
           </div>
         )}
       </div>
-      <ModelErrorBanner />
       {isSourceView && <PnlProtectedBanner />}
       {isSourceView && !pnlProtected && <ViewOnlyBanner />}
-      <div style={{ flex: 1, overflow: "auto" }}>
+      {/* #636: the error banner lies over the foot of the editor, so the
+          editor never moves when an error comes or goes while you type. */}
+      <div className="pnv-editor-body" style={{ flex: 1, overflow: "auto", position: "relative" }}>
+        <ModelErrorBanner />
         {isSourceView ? (
           <CodeMirror
             ref={editorRef}
@@ -1193,6 +1199,8 @@ export function CodeEditor() {
                 (tr) => tr.isUserEvent("input") || tr.isUserEvent("delete") || tr.isUserEvent("move")
               );
               if (isUserEdit) {
+                // #636: messages round the editor hold still while keys come.
+                useEditorTypingStore.getState().typed();
                 if (autoRefreshTimer.current) clearTimeout(autoRefreshTimer.current);
                 setSyncStatus("idle");
                 // #1029: preview, don't save. Typing must not write a file an
@@ -1692,21 +1700,87 @@ function ViewOnlyBanner() {
   );
 }
 
+/**
+ * The editor's sync status: syncing…, synced or sync error (#636).
+ *
+ * It sits in a slot as wide as its widest word, empty when there is nothing
+ * to say, so the header's other controls never move as it changes; and it
+ * holds still while keys are coming (hooks/useSettledValue.ts), so it no
+ * longer blinks off and on with each keystroke.
+ */
+const SYNC_LABELS = { syncing: "syncing…", synced: "synced", error: "sync error" } as const;
+const SYNC_COLOURS = { syncing: "var(--pnv-primary)", synced: "var(--pnv-success)", error: "var(--pnv-danger)" } as const;
+
+function EditorSyncStatus({ status }: { status: "idle" | "syncing" | "synced" | "error" }) {
+  const shown = useSettledValue(status);
+  return (
+    <span
+      data-testid="editor-sync-status"
+      data-status={shown}
+      aria-live="polite"
+      style={{ display: "inline-grid", fontSize: "var(--pnv-fs-10)", marginLeft: 4, whiteSpace: "nowrap" }}
+    >
+      {(Object.keys(SYNC_LABELS) as (keyof typeof SYNC_LABELS)[]).map((k) => (
+        // Every word is laid out in the one cell, so the slot is as wide as the
+        // widest; only the current one is seen (or read out).
+        <span
+          key={k}
+          aria-hidden={shown !== k}
+          style={{ gridArea: "1 / 1", color: SYNC_COLOURS[k], visibility: shown === k ? "visible" : "hidden" }}
+        >
+          {SYNC_LABELS[k]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * A model error, over the foot of the editor (#636).
+ *
+ * It used to be a row above the editor, so the editor jumped down when an
+ * error came and back up when it went, over and over while you typed. Now it
+ * lies over the editor's last lines, and the editor gains room at its end so
+ * the last line can still be scrolled clear of it. It changes only once the
+ * text has settled.
+ */
 function ModelErrorBanner() {
   const modelError = useModelStore((s) => s.modelError);
   const modelErrorLine = useModelStore((s) => s.modelErrorLine);
   const partialExecution = useModelStore((s) => s.partialExecution);
   const revealModelError = useModelStore((s) => s.revealModelError);
+  // One string, so the settled value compares by content.
+  const settled = useSettledValue(JSON.stringify([modelError, modelErrorLine, partialExecution]));
+  const [error, errorLine, partial] = JSON.parse(settled) as [string | null, number | null, boolean];
+  const ref = useRef<HTMLDivElement>(null);
+  const hasDetails = useModelHasErrorDetails();
 
-  if (!modelError) return null;
+  // The room the editor keeps at its end: the banner's height, or none.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const body = el?.parentElement;
+    if (!el || !body) return;
+    const apply = () => body.style.setProperty("--editor-banner-h", `${el.offsetHeight}px`);
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      body.style.removeProperty("--editor-banner-h");
+    };
+  }, [error]);
+
+  if (!error) return null;
 
   // #1103: with a line to go to, the banner is a control, not a caption.
   // A user was told the error was on line 241 while looking at line 203 of a
   // 514-line file, with no way to get there.
-  const canJump = Boolean(modelErrorLine);
+  const canJump = Boolean(errorLine);
 
   return (
     <div
+      ref={ref}
+      data-testid="editor-error-banner"
       onClick={canJump ? revealModelError : undefined}
       onKeyDown={
         canJump
@@ -1720,28 +1794,40 @@ function ModelErrorBanner() {
       }
       role={canJump ? "button" : undefined}
       tabIndex={canJump ? 0 : undefined}
-      title={canJump ? `Go to line ${modelErrorLine}` : undefined}
+      title={canJump ? `Go to line ${errorLine}` : undefined}
       style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 5,
         padding: "6px 12px",
-        background: partialExecution ? "var(--pnv-warning-tint)" : "var(--pnv-danger-tint)",
-        borderBottom: `2px solid ${partialExecution ? "var(--pnv-warning-tag-border)" : "var(--pnv-danger)"}`,
+        background: partial ? "var(--pnv-warning-tint)" : "var(--pnv-danger-tint)",
+        borderTop: `2px solid ${partial ? "var(--pnv-warning-tag-border)" : "var(--pnv-danger)"}`,
         fontSize: "var(--pnv-fs-12)",
-        color: partialExecution ? "var(--pnv-warning-tag-text)" : "var(--pnv-danger)",
+        color: partial ? "var(--pnv-warning-tag-text)" : "var(--pnv-danger)",
         display: "flex",
+        flexWrap: hasDetails ? "wrap" : undefined,
         gap: 8,
         alignItems: "center",
         cursor: canJump ? "pointer" : undefined,
       }}
     >
       <span style={{ fontWeight: 600 }}>
-        {partialExecution ? "Partial execution" : "Error"}
-        {modelErrorLine ? ` (line ${modelErrorLine})` : ""}:
+        {partial ? "Partial execution" : "Error"}
+        {errorLine ? ` (line ${errorLine})` : ""}:
       </span>
-      <span>{modelError}</span>
+      <span>{error}</span>
       {canJump && (
         <span style={{ marginLeft: "auto", fontSize: "var(--pnv-fs-11)", opacity: 0.75, whiteSpace: "nowrap" }}>
-          Go to line {modelErrorLine} →
+          Go to line {errorLine} →
         </span>
+      )}
+      {/* #633: the full traceback, on its own line when shown. */}
+      {hasDetails && (
+        <div style={{ flexBasis: "100%", minWidth: 0, marginTop: -6 }}>
+          <ModelErrorDetails />
+        </div>
       )}
     </div>
   );

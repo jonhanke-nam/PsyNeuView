@@ -103,6 +103,13 @@ def _resolve_auth() -> GithubAuth:
     if not deployment_mode.capabilities().github_token:
         return GithubAuth()
 
+    # GitHub turned off (#639): no token is looked up or checked against
+    # GitHub's /user. Turning it on again drops this cached answer.
+    from app.services import github_access
+
+    if not github_access.enabled():
+        return GithubAuth()
+
     candidate = _discover_token()
     if candidate is None:
         return GithubAuth()

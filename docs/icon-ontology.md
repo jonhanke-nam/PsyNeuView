@@ -30,12 +30,17 @@ missing from `icons.yaml` (`componentIcons.test.ts` fails if one is).
 
 ## PsyNeuLink Class Hierarchy
 
+Checked against PsyNeuLink 0.20.2.0 (each class's `__mro__`, #630). The
+trees leave out PsyNeuLink's internal layers (`Mechanism_Base`,
+`Projection_Base`, `Port_Base`, `Composition_Base`).
+
 ### Mechanisms
 
 ```
 Mechanism
  +-- ProcessingMechanism_Base
  |    +-- ProcessingMechanism          -- Generic processor
+ |    |    +-- DDM                     -- Drift diffusion model
  |    +-- TransferMechanism            -- Input-output transformation (f(x))
  |    |    +-- RecurrentTransferMechanism   -- Self-recurrent transfer
  |    |    |    +-- LCAMechanism           -- Leaky Competing Accumulator
@@ -46,15 +51,16 @@ Mechanism
  |    |    +-- TimerMechanism          -- Temporal accumulation
  |    +-- ObjectiveMechanism           -- Evaluates performance/error
  |    |    +-- ComparatorMechanism     -- Compares sample vs target
- |    |    +-- PredictionErrorMechanism
+ |    |         +-- PredictionErrorMechanism
  |    +-- EpisodicMemoryMechanism      -- Episodic memory storage/retrieval
+ |    +-- LeabraMechanism              -- Leabra network (needs the optional leabra package)
  |    +-- CompositionInterfaceMechanism -- CIM (bridge between compositions)
  +-- ModulatoryMechanism_Base
       +-- ControlMechanism             -- Modulates parameters via control signals
       |    +-- DefaultControlMechanism
       |    +-- GatingMechanism         -- Gates/suppresses signals
       |    +-- OptimizationControlMechanism  -- Uses optimization to control
-      |    |    +-- AGTControlMechanism      -- Adaptive Gain Theory
+      |    +-- AGTControlMechanism     -- Adaptive Gain Theory
       |    +-- LCControlMechanism      -- Locus Coeruleus (norepinephrine)
       +-- LearningMechanism            -- Modulates weights via learning signals
            +-- AutoAssociativeLearningMechanism
@@ -68,7 +74,8 @@ Mechanism
 Projection
  +-- PathwayProjection_Base
  |    +-- MappingProjection            -- Feed-forward weighted connection
- |    +-- AutoAssociativeProjection    -- Self-recurrent weighted connection
+ |         +-- MaskedMappingProjection -- Mapping with a mask on its matrix
+ |              +-- AutoAssociativeProjection -- Self-recurrent weighted connection
  +-- ModulatoryProjection_Base
       +-- ControlProjection            -- Carries control signals
       +-- GatingProjection             -- Carries gating signals
@@ -104,7 +111,7 @@ Port
 
 ```
 Transfer:     Identity, Linear, Logistic, Tanh, ReLU, SoftMax, Exponential, Gaussian, Dropout
-Integrator:   SimpleIntegrator, AccumulatorIntegrator, AdaptiveIntegrator, DriftDiffusionIntegrator, OrnsteinUhlenbeck
+Integrator:   SimpleIntegrator, AccumulatorIntegrator, AdaptiveIntegrator, DriftDiffusionIntegrator, OrnsteinUhlenbeckIntegrator
 Learning:     Hebbian, ContrastiveHebbian, Kohonen, Reinforcement, BackPropagation, BayesGLM
 Objective:    Stability, Distance
 Optimization: GradientOptimization, GridSearch, GaussianProcess

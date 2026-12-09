@@ -47,6 +47,7 @@ import { importModelFiles } from "./utils/importModelFiles";
 import { installDiagnostics, noteUiFact } from "./utils/diagnostics";
 // #111: loading the store puts the remembered text size on <html> at startup.
 import "./stores/textSizeStore";
+import "./stores/reduceMotionStore";
 
 type BottomTab = "inspector" | "scheduler" | "run" | "learn" | "runstate" | "showgraph" | "style" | "assistant";
 

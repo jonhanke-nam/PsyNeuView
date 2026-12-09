@@ -64,10 +64,10 @@ export function baseName(p: string): string {
  * screen and its title stay as they are: nothing new was opened. The words
  * also go in the activity log, as a message shown to the user does.
  */
-export function reportFailedOpen(attempted: string, reason: unknown, retry: () => void): void {
+export function reportFailedOpen(attempted: string, reason: unknown, retry: () => void, errorId?: string | null): void {
   const why = String(reason).replace(/[.\s]+$/, "") || "unknown error";
   record("notification", withStillShowing(`Couldn't open ${attempted}: ${why}`), { type: "error" });
-  useFailedOpenStore.getState().setFailed({ attempted, reason: why, shownPath: shownModelPath(), retry });
+  useFailedOpenStore.getState().setFailed({ attempted, reason: why, shownPath: shownModelPath(), retry, errorId: errorId ?? null });
 }
 
 /**

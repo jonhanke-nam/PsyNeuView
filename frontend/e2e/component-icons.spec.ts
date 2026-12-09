@@ -83,8 +83,10 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await rows.locator("[data-testid=component-icon]").count()).toBe(await rows.count());
       await expectIconsDrawn(rows.locator("[data-testid=component-icon]"), 14);
 
-      // Nothing moved: a row is its label plus 4px above and below, and the
-      // icon is centred where the 8px dot was, 8px before the label.
+      // Nothing moved: a row is its label plus 4px above and below (but at
+      // least 24px, the target-size floor from #627, which CI's smaller Linux
+      // fonts hit), and the icon is centred where the 8px dot was, 8px before
+      // the label.
       const layout = await rows.evaluateAll((els) =>
         els.map((row) => {
           const icon = row.querySelector("[data-testid=component-icon]")!.getBoundingClientRect();
@@ -100,7 +102,7 @@ for (const scheme of ["light", "dark"] as const) {
         }),
       );
       for (const l of layout) {
-        expect(l, `${l.type}`).toMatchObject({ rowH: l.labelH + 8, iconCentreToLabel: 12, iconMiddle: 0 });
+        expect(l, `${l.type}`).toMatchObject({ rowH: Math.max(l.labelH + 8, 24), iconCentreToLabel: 12, iconMiddle: 0 });
       }
 
       // The input port keeps show_graph's green, not its type colour.
