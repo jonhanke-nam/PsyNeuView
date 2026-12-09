@@ -1945,6 +1945,9 @@ def task_run(params):
     label_recorder = watch_output_labels(comp, run_kwargs)
     # #334: time each trial inside the run (added after pnl_call so the shown
     # call stays the user's own).
+    # #658: the controller's chosen values, per trial (before the timing hook
+    # so the timing still measures only the trial itself).
+    control_signals, control_per_trial = watch_control_allocations(comp, run_kwargs)
     trial_seconds = add_trial_timing(
         run_kwargs,
         on_trial=_emit_trial_progress if params.get("stream_progress") else None,
@@ -2023,6 +2026,9 @@ def task_run(params):
         **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
+        "controlAllocations": control_allocations_result(
+            control_signals, control_per_trial, len(trial_results)
+        ),
         "executionTrace": execution_trace,
         "executionTrialBoundaries": execution_trial_boundaries,
         "executionCounts": execution_counts,
@@ -2340,6 +2346,63 @@ def add_trial_timing(run_kwargs, on_trial=None):
     run_kwargs["call_before_trial"] = _before
     run_kwargs["call_after_trial"] = _after
     return seconds
+
+
+def watch_control_allocations(comp, run_kwargs):
+    """Record the controller's chosen values on each trial (#658).
+
+    Chains a ``call_after_trial`` hook into ``run_kwargs`` (in place) that
+    reads every control signal's value in the run's own context, and returns
+    ``(signals, per_trial)``: one entry per signal (its name, the node and the
+    parameter it sets) and, per trial, the value each one chose. Both stay
+    empty when the composition has no controller, or when a compiled mode
+    runs the trials without calling the hook, so nothing is ever shown that
+    the run did not produce.
+    """
+    from psyneulink.core.globals.utilities import call_with_pruned_args
+
+    ctrl = getattr(comp, "controller", None)
+    signals_out, per_trial = [], []
+    if ctrl is None or not getattr(comp, "enable_controller", True):
+        return signals_out, per_trial
+    signals = list(getattr(ctrl, "control_signals", []) or [])
+    if not signals:
+        return signals_out, per_trial
+    for sig in signals:
+        targets = [
+            (p.receiver.owner.name, p.receiver.name)
+            for p in getattr(sig, "efferents", []) or []
+            if getattr(p, "receiver", None) is not None and getattr(p.receiver, "owner", None) is not None
+        ]
+        node, param = targets[0] if targets else (None, None)
+        signals_out.append({"name": sig.name, "node": node, "parameter": param})
+
+    after = run_kwargs.get("call_after_trial")
+
+    def _after(context=None):
+        row = []
+        for sig in signals:
+            try:
+                value = np.asarray(sig.parameters.value.get(context), dtype=float).ravel()
+                row.append(float(value[0]) if value.size == 1 else [float(v) for v in value])
+            except Exception:
+                row.append(None)
+        per_trial.append(row)
+        if after is not None:
+            call_with_pruned_args(after, context=context)
+
+    run_kwargs["call_after_trial"] = _after
+    return signals_out, per_trial
+
+
+def control_allocations_result(signals, per_trial, num_trials):
+    """The ``controlAllocations`` block of a run result, or None (#658).
+
+    Only when there is one row per trial: a partial record would be shown
+    against the wrong trials."""
+    if not signals or len(per_trial) != num_trials or num_trials == 0:
+        return None
+    return {"signals": signals, "values": per_trial}
 
 
 def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None):
@@ -3973,6 +4036,82 @@ def _build_name_index(source, namespace):
     return name_to_var
 
 
+def _controller_settings(ctrl, comp, pnl, line_map, name_to_var):
+    """What a composition's controller monitors, controls and searches for (#658).
+
+    Read from the built PsyNeuLink objects, so it describes any controller,
+    written by PsyNeuView or by hand. Each part is best effort: a part that
+    can't be read is left out rather than guessed.
+    """
+    def handle(name):
+        return _resolve_node_handle(name, line_map, name_to_var)
+
+    def owner_name(port):
+        owner = port.owner
+        if isinstance(owner, pnl.CompositionInterfaceMechanism):
+            return _resolve_cim(owner, comp, "sender") or owner.name
+        return owner.name
+
+    settings = {"type": type(ctrl).__name__}
+    monitored = []
+    try:
+        obj = getattr(ctrl, "objective_mechanism", None)
+        afferents = (
+            [p for ip in obj.input_ports for p in ip.path_afferents] if obj is not None
+            else [p for ip in getattr(ctrl, "outcome_input_ports", []) or [] for p in ip.path_afferents]
+        )
+        for proj in afferents:
+            sender = getattr(proj, "sender", None)
+            if sender is None or sender.owner is None:
+                continue
+            node = owner_name(sender)
+            monitored.append({"node": node, "nodeVar": handle(node), "port": sender.name})
+        if obj is None:
+            settings["objective"] = "default"
+        else:
+            fn = obj.function
+            settings["objectiveFunction"] = type(fn).__name__
+            operation = str(getattr(fn, "operation", "")).lower()
+            if type(fn).__name__ in ("Reduce", "LinearCombination") and operation == "sum":
+                settings["objective"] = "sum"
+            elif type(fn).__name__ == "LinearCombination" and operation == "product" and len(monitored) == 2:
+                settings["objective"] = "ratio"
+            else:
+                settings["objective"] = "other"
+    except Exception:
+        pass
+    settings["monitored"] = monitored
+
+    signals = []
+    try:
+        for sig in getattr(ctrl, "control_signals", []) or []:
+            for proj in getattr(sig, "efferents", []) or []:
+                receiver = getattr(proj, "receiver", None)
+                if receiver is None or receiver.owner is None:
+                    continue
+                node = receiver.owner.name
+                entry = {"node": node, "nodeVar": handle(node), "parameter": receiver.name}
+                samples = getattr(sig, "allocation_samples", None)
+                if samples is not None and getattr(samples, "generator", None) is not None:
+                    entry["values"] = [float(v) for v in samples.generator]
+                elif samples is not None and getattr(samples, "step", None) is not None:
+                    entry["range"] = {
+                        "start": float(samples.start), "stop": float(samples.stop), "step": float(samples.step),
+                    }
+                signals.append(entry)
+    except Exception:
+        pass
+    settings["controlSignals"] = signals
+
+    function = getattr(ctrl, "function", None)
+    if function is not None:
+        settings["search"] = type(function).__name__
+        direction = getattr(function, "direction", None)
+        if direction in ("maximize", "minimize"):
+            settings["direction"] = direction
+    return settings
+
+
 def _resolve_node_handle(node_name, line_map, name_to_var):
     """Resolve a node's PNL name to a stable local-var handle, or None."""
     clean = re.sub(r"-\d+$", "", node_name)
@@ -4676,7 +4815,14 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             except Exception:
                 pass
 
+        # #658: the controller's own handle and settings, so "Edit
+        # controller…" opens on what the model has, and "Remove controller"
+        # knows which declaration to take out.
+        ctrl_handle = _resolve_node_handle(ctrl.name, line_map, name_to_var)
+        if ctrl_handle:
+            ctrl_data["varName"] = ctrl_handle
         controller_info = {
+            "settings": _controller_settings(ctrl, comp, pnl, line_map, name_to_var),
             "mechanism": ctrl_data,
             "objectiveMechanism": obj_mech_data,
             "controlProjections": control_projections,

@@ -614,6 +614,7 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         remove_nodes: {var_names}: several at once, one write (one undo step)
         add_projection: {var_name, sender, receiver, type}
         remove_projection: {var_name}
+        set_controller / remove_controller: see controller_writer (#658)
 
     Returns the updated source.
     """
@@ -647,6 +648,16 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         source = _set_termination_conditions(source, changes)
     elif action == "set_scheduler_mode":
         source = _set_scheduler_mode(source, changes)
+    elif action == "set_controller":
+        # #658: add a composition's controller, or replace it ("Edit
+        # controller…") in the same write, so one Undo restores the old one.
+        from app.services.controller_writer import set_controller
+
+        source = set_controller(source, changes)
+    elif action == "remove_controller":
+        from app.services.controller_writer import remove_controller
+
+        source = remove_controller(source, changes)
     else:
         raise ValueError(f"Unknown structural action: {action}")
 
