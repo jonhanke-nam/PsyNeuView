@@ -12,6 +12,7 @@ import { CONNECT_GESTURE, CONNECT_HANDLE, NODE_TARGET_HANDLE } from "./connectHa
 import { useConnectTargets } from "@/stores/connectTargetsStore";
 import { registerVisibleCentre } from "@/utils/graphViewport";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { adoptTitles } from "@/components/common/AppTooltip";
 import {
   ReactFlow,
   Background,
@@ -475,6 +476,12 @@ export function GraphCanvas() {
   // #53: Settings ▸ Appearance can hide scheduling-condition arrows, as
   // show_graph draws none. Filtered here, so switching needs no reload.
   const schedulingArrows = useSchedulingArrowsStore((s) => s.arrows);
+
+  // #662: React Flow draws its zoom and lock buttons with a browser tooltip
+  // (`title`); after every render, they get the app's own tooltip instead.
+  useEffect(() => {
+    adoptTitles(document);
+  });
 
   useEffect(() => {
     setNodes(storeNodes);

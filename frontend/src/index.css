@@ -748,3 +748,14 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-step-pending * {
   color: var(--pnv-step-pending-text) !important;
 }
+
+/* The app's own tooltip (#662, AppTooltip): it fades in, except under
+   Reduce motion, where it simply appears. */
+.pnv-tooltip { animation: pnv-tooltip-in 120ms ease-out; }
+@keyframes pnv-tooltip-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pnv-tooltip { animation: none; }
+}

@@ -37,7 +37,7 @@ export function clickLabel(item: Element): string {
   const aria = collapse(item.getAttribute("aria-label"));
   if (aria) return aria.slice(0, MAX_LABEL);
   const text = collapse(item.textContent);
-  const title = collapse(item.getAttribute("title"));
+  const title = collapse(item.getAttribute("data-tip") ?? item.getAttribute("title"));
   // "↩" says nothing; its tooltip "Undo: Moved node a (⌘Z)" does.
   const label = LETTER_OR_DIGIT.test(text) ? text : title || text;
   return label.slice(0, MAX_LABEL);
