@@ -25,8 +25,8 @@ export interface RunResults {
   // compared like with like to tell when another one is chosen. Null when none
   // was chosen, which never counts as a switch.
   chosenComposition?: string | null;
-  // #673: which trials ran — the trial set chosen and the inputs sent, as one
-  // string. Set by the Run panel; compared with `currentInputsKey`.
+  // #673: which trials ran, as one string (utils/trialSets inputsKey). Set by
+  // the Run panel; compared with `currentInputsKey`.
   inputsKey?: string;
 }
 
@@ -47,8 +47,8 @@ interface RunResultsState {
    */
   stale: boolean;
   /**
-   * #673: the trials the Run tab shows now (the set chosen and its inputs),
-   * in the form of `RunResults.inputsKey`. Choosing another set or changing a
+   * #673: the trials the Run tab shows now, in the form of
+   * `RunResults.inputsKey`. Choosing another set or changing a
    * trial after a run makes the results stale, as editing the code does.
    */
   currentInputsKey: string | null;

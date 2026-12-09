@@ -182,9 +182,14 @@ export function setsForNode(
   return out;
 }
 
-/** The trials a run sends, with the set chosen: what makes results current (#673). */
-export function inputsKey(setName: string, inputs: Record<string, TrialInput[]>): string {
-  return JSON.stringify({ set: setName, inputs });
+/**
+ * The trials a run sends, as one string: what makes results current (#673).
+ * The trials, not the set's name: another set with other trials makes the
+ * results out of date, while the same trials under another name (a set
+ * just saved, or "Typed trials") leave them as they are, still accurate.
+ */
+export function inputsKey(inputs: Record<string, TrialInput[]>): string {
+  return JSON.stringify(inputs);
 }
 
 /**

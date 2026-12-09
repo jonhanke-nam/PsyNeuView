@@ -43,10 +43,9 @@ describe("the sets that give a node values", () => {
 });
 
 describe("what makes run results current", () => {
-  it("is the set chosen and the trials sent, together", () => {
-    const a = inputsKey("pulse", { a: [[1]] });
-    expect(inputsKey("pulse", { a: [[1]] })).toBe(a);
-    expect(inputsKey("other", { a: [[1]] })).not.toBe(a);
-    expect(inputsKey("pulse", { a: [[0]] })).not.toBe(a);
+  it("is the trials sent, not the name of the set they came from", () => {
+    const a = inputsKey({ a: [[1]] });
+    expect(inputsKey({ a: [[1]] })).toBe(a);
+    expect(inputsKey({ a: [[0]] })).not.toBe(a);
   });
 });

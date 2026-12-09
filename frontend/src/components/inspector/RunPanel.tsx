@@ -588,8 +588,8 @@ export function RunPanel() {
         data.chosenComposition = useModelStore.getState().activeComposition;
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
-        // #673: and the set they came from, so changing either makes these stale.
-        data.inputsKey = inputsKey(inputSetNameRef.current, inputs);
+        // #673: as one string, so other trials shown make these stale.
+        data.inputsKey = inputsKey(inputs);
         outcome = "ok";
         setResults(data);
         setModelWarnings(data.model_warnings ?? null);
@@ -728,8 +728,8 @@ export function RunPanel() {
   // #673: the trials shown now, for telling when the results are from other
   // trials (another set chosen, or a trial changed): stale, as for an edit.
   useEffect(() => {
-    useRunResults.getState().setCurrentInputsKey(inputsKey(inputSetName, sentInputs));
-  }, [inputSetName, sentInputs]);
+    useRunResults.getState().setCurrentInputsKey(inputsKey(sentInputs));
+  }, [sentInputs]);
 
   // Load a record's frozen inputs back into the live form (so the editor
   // reflects them) without running. Shared by re-run and file import (#468).

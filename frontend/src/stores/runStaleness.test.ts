@@ -82,19 +82,19 @@ describe("run results staleness (#337)", () => {
   });
 
   it("choosing another trial set or changing a trial makes results stale; the same trials back make them current (#673)", () => {
-    const ran = JSON.stringify({ set: "congruent", inputs: { a: [[1, 0]] } });
+    const ran = JSON.stringify({ a: [[1, 0]] });
     useRunResults.getState().setCurrentInputsKey(ran);
     useRunResults.getState().setResults({
       results: [], logs: {}, numTrials: 0, sourceHash: cachedSourceHash(RAN),
       compositionName: "stroop", chosenComposition: "stroop", inputsKey: ran,
     });
-    useRunResults.getState().setCurrentInputsKey(JSON.stringify({ set: "incongruent", inputs: { a: [[0, 1]] } }));
+    useRunResults.getState().setCurrentInputsKey(JSON.stringify({ a: [[0, 1]] }));
     vi.advanceTimersByTime(CHECK_DELAY_MS);
     expect(useRunResults.getState().stale).toBe(true);
     useRunResults.getState().setCurrentInputsKey(ran);
     vi.advanceTimersByTime(CHECK_DELAY_MS);
     expect(useRunResults.getState().stale).toBe(false);
-    useRunResults.getState().setCurrentInputsKey(JSON.stringify({ set: "congruent", inputs: { a: [[1, 1]] } }));
+    useRunResults.getState().setCurrentInputsKey(JSON.stringify({ a: [[1, 1]] }));
     vi.advanceTimersByTime(CHECK_DELAY_MS);
     expect(useRunResults.getState().stale).toBe(true);
   });
