@@ -1,7 +1,7 @@
 id: pnl-mini-stroop
 title: The mini Stroop model
 psyneulink: 4
-minutes: 8
+minutes: 10
 docs:
   - tutorials/14-starting-a-model.md
   - tutorials/05-editing-inspector.md
@@ -17,26 +17,25 @@ docs:
 #   https://princetonuniversity.github.io/PsyNeuLink/BasicsAndPrimer.html
 # Validated against PsyNeuLink 0.20.2.0.
 #
-# Built rather than opened: the notebook's first composition that is not a
-# line. Two two-unit input mechanisms, Colors (Linear) and Words
-# (Linear, slope 1.5), converge on a two-unit Logistic Response, through two
-# add_linear_processing_pathway calls. The New Model starter already has one
-# of the two pathways: input_node plays Colors and output_node plays
-# Response. The lesson gives both two units and makes output_node Logistic,
-# adds a third TransferMechanism from the palette and names it words, gives
-# it two units and slope 1.5, and draws the second projection: a
-# MappingProjection dragged from the palette onto output_node, then a click
-# on words, its sender. Then the notebook's two trials: a congruent one
-# (blue ink, the word "blue") and an incongruent one (red ink, the word
-# "blue"). Every number below was measured in the app, and the tutorial spec
-# asserts them.
+# Built rather than opened, from a blank model (#704): the notebook's first
+# composition that is not a line. Two two-unit input mechanisms, Colors
+# (Linear) and Words (Linear, slope 1.5), converge on a two-unit Logistic
+# Response, through two add_linear_processing_pathway calls. The lesson
+# starts New Model blank and places all three from the Components panel:
+# colors, given two units; response, given two units and made Logistic; then
+# the first projection, colors to response, drawn with a MappingProjection
+# from the palette; then words, with two units and slope 1.5, and the second
+# projection, words to response. Each projection is drawn once both of its
+# ends have two units, so it is written as the 2 by 2 identity. Then the
+# notebook's two trials: a congruent one (blue ink, the word "blue") and an
+# incongruent one (red ink, the word "blue"). Every number below was
+# measured in the app, and the tutorial spec asserts them.
 #
 # What stays in the notebook: show_graph(), which is the canvas;
 # add_linear_processing_pathway, since the app writes each projection out as
-# a MappingProjection; default_variable as a default input; and the
-# notebook's names Colors and Response, which input_node and output_node
-# play. Renaming in the Inspector changes a node's name=, not the Python
-# variable it is assigned to. The last step says so.
+# a MappingProjection; and default_variable as a default input. Renaming in
+# the Inspector changes a node's name=, not the Python variable it is
+# assigned to (New_TransferMechanism_1 and so on). The last step says so.
 
 view: nested                    # the view it was written for (#428)
 
@@ -45,109 +44,180 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, call it mini_stroop, and
-      start from Simple pathway (already chosen for you). The
-      notebook's first composition that is not a line: two input
-      mechanisms, Colors and Words, both feeding one Response mechanism,
-      to model the Stroop task, where naming the ink color of a word is
-      slowed when the word names a different color. The starter already
-      has one of the two pathways: input_node will play Colors, and
-      output_node will play Response.
+      Start a new model: Open ▸ New Model…, call it mini_stroop, and start
+      from Blank. The notebook's first composition that is not a line: two
+      input mechanisms, Colors and Words, both feeding one Response
+      mechanism, to model the Stroop task, where naming the ink color of a
+      word is slowed when the word names a different color. The model opens
+      empty, and you build all three.
     say: >-
-      Start a new model. Colours and words will both feed one response.
+      Start a blank model. Colours and words will both feed one response.
     done:
-      nodeExists: output_node
+      visible: canvas-empty-hint
     opens: new model
-    starter: pathway                # the lesson is built on input_node → output_node (#704)
     act:
       newModel: mini_stroop
 
-  - id: add-a-third-mechanism
+  - id: add-colors
     anchor:
       testid: palette-sidebar
     instruct: >-
-      The word needs a mechanism of its own. Search the Components palette
-      for TransferMechanism, click it, then click the graph where it should
-      go. It arrives as
-      New_TransferMechanism_1, Linear with slope 1, and not yet joined to
-      anything.
+      The ink color comes first. Search the Components palette for
+      TransferMechanism, click it, then click the graph where it should go.
+      It arrives as New_TransferMechanism_1, Linear with slope 1.
     say: >-
-      Add a third mechanism from the palette, for the word.
+      Add a mechanism from the palette, for the ink colour.
     done:
       nodeExists: New_TransferMechanism_1
     act:
       addFromPalette: TransferMechanism
 
-  - id: name-it-words
+  - id: name-it-colors
     anchor:
       node: New_TransferMechanism_1
     instruct: >-
       Name it as the notebook does. Select New_TransferMechanism_1,
-      double-click its name at the top of the Inspector, type words and
+      double-click its name at the top of the Inspector, type colors and
       press Enter.
+    say: >-
+      Name it colors.
+    done:
+      nodeExists: colors
+    act:
+      renameNode:
+        node: New_TransferMechanism_1
+        name: colors
+
+  - id: colors-two-units
+    anchor:
+      node: colors
+    instruct: >-
+      Each of the notebook's mechanisms has two units, one for red and one
+      for blue: its default_variable=[0, 0]. With colors selected, change
+      its shape in the Inspector's Inputs from [1] to [2]. An input of
+      [1, 0] is red ink, and [0, 1] is blue ink.
+    say: >-
+      Give the colours two units, one for red and one for blue.
+    done:
+      inputShape:
+        node: colors
+        shape: [2]
+    act:
+      setInputShape:
+        node: colors
+        shape: [2]
+
+  - id: add-response
+    anchor:
+      testid: palette-sidebar
+    instruct: >-
+      Now the response. Add another TransferMechanism from the palette: it
+      arrives as New_TransferMechanism_2.
+    say: >-
+      Add a second mechanism, for the response.
+    done:
+      nodeExists: New_TransferMechanism_2
+    act:
+      addFromPalette: TransferMechanism
+
+  - id: name-it-response
+    anchor:
+      node: New_TransferMechanism_2
+    instruct: >-
+      Select New_TransferMechanism_2, double-click its name at the top of
+      the Inspector, type response and press Enter.
+    say: >-
+      Name it response.
+    done:
+      nodeExists: response
+    act:
+      renameNode:
+        node: New_TransferMechanism_2
+        name: response
+
+  - id: response-two-units
+    anchor:
+      node: response
+    instruct: >-
+      And response too: set its input shape to [2]. Its first unit is the
+      strength of the response "red", its second the strength of "blue".
+    say: >-
+      And the response: one unit for saying red, one for saying blue.
+    done:
+      inputShape:
+        node: response
+        shape: [2]
+    act:
+      setInputShape:
+        node: response
+        shape: [2]
+
+  - id: response-logistic
+    anchor:
+      node: response
+    instruct: >-
+      The notebook's Response is Logistic. With response selected, change
+      its Function from Linear to Logistic in the Inspector.
+    say: >-
+      Make the response Logistic.
+    done:
+      functionIs:
+        node: response
+        type: Logistic
+    act:
+      setFunction:
+        node: response
+        type: Logistic
+
+  - id: connect-colors
+    anchor:
+      node: colors
+    instruct: >-
+      The notebook's first pathway joins Colors to Response. In the
+      Components panel, search for MappingProjection and click it, then
+      click colors, the sender, and then response, the receiver. An arrow
+      appears, and the code gains a MappingProjection from colors to
+      response with the 2 by 2 identity as its matrix: red ink feeds the red
+      response, blue ink the blue one.
+    say: >-
+      Join the colours to the response with a projection.
+    done:
+      projectionExists:
+        sender: colors
+        receiver: response
+    act:
+      connect:
+        sender: colors
+        receiver: response
+
+  - id: add-a-third-mechanism
+    anchor:
+      testid: palette-sidebar
+    instruct: >-
+      The word needs a mechanism of its own. Add a third TransferMechanism
+      from the palette. It arrives as New_TransferMechanism_3, Linear with
+      slope 1, and not yet joined to anything.
+    say: >-
+      Add a third mechanism from the palette, for the word.
+    done:
+      nodeExists: New_TransferMechanism_3
+    act:
+      addFromPalette: TransferMechanism
+
+  - id: name-it-words
+    anchor:
+      node: New_TransferMechanism_3
+    instruct: >-
+      Select New_TransferMechanism_3, double-click its name at the top of
+      the Inspector, type words and press Enter.
     say: >-
       Name it words.
     done:
       nodeExists: words
     act:
       renameNode:
-        node: New_TransferMechanism_1
+        node: New_TransferMechanism_3
         name: words
-
-  - id: colors-two-units
-    anchor:
-      node: input_node
-    instruct: >-
-      Each of the notebook's mechanisms has two units, one for red and one
-      for blue: its default_variable=[0, 0]. Select input_node and, in the
-      Inspector's Inputs, change its shape from [1] to [2]. An input of
-      [1, 0] is red ink, and [0, 1] is blue ink.
-    say: >-
-      Give the colours two units, one for red and one for blue.
-    done:
-      inputShape:
-        node: input_node
-        shape: [2]
-    act:
-      setInputShape:
-        node: input_node
-        shape: [2]
-
-  - id: response-two-units
-    anchor:
-      node: output_node
-    instruct: >-
-      And output_node too: set its input shape to [2]. Its first unit is the
-      strength of the response "red", its second the strength of "blue".
-      The projection between them becomes a 2 by 2 identity matrix: red ink
-      feeds the red response, blue ink the blue one.
-    say: >-
-      And the response: one unit for saying red, one for saying blue.
-    done:
-      inputShape:
-        node: output_node
-        shape: [2]
-    act:
-      setInputShape:
-        node: output_node
-        shape: [2]
-
-  - id: response-logistic
-    anchor:
-      node: output_node
-    instruct: >-
-      The notebook's Response is Logistic. With output_node selected,
-      change its Function from Linear to Logistic in the Inspector.
-    say: >-
-      Make the response Logistic.
-    done:
-      functionIs:
-        node: output_node
-        type: Logistic
-    act:
-      setFunction:
-        node: output_node
-        type: Logistic
 
   - id: words-two-units
     anchor:
@@ -190,41 +260,40 @@ steps:
     anchor:
       node: words
     instruct: >-
-      The notebook's second pathway joins Words to Response. Open the
-      Components panel (the › tab on its right edge, or ⌘4), search for
-      MappingProjection and click it, then click words, the sender, and
-      then output_node, the receiver. A second arrow appears, and the code gains a MappingProjection
-      from words to output_node, with the 2 by 2 identity as its matrix: the
-      word "red" feeds the red response.
+      The notebook's second pathway joins Words to Response. As before,
+      click MappingProjection in the Components panel, then words, the
+      sender, and then response, the receiver. A second arrow appears, and
+      the code gains a MappingProjection from words to response, with the 2
+      by 2 identity as its matrix: the word "red" feeds the red response.
     say: >-
-      Join words to the output node with a second projection.
+      Join words to the response with a second projection.
     done:
       projectionExists:
         sender: words
-        receiver: output_node
+        receiver: response
     act:
       connect:
         sender: words
-        receiver: output_node
+        receiver: response
 
   - id: congruent-trial
     anchor:
       testid: tab-run
     instruct: >-
       A congruent trial: blue ink, and the word "blue". In the Run tab, set
-      input_node to [0, 1] and words to [0, 1], and press Run Model.
-      output_node gives about 0.5 and 0.924: the red unit gets nothing, so
-      it sits at the Logistic's midpoint, and the blue unit gets 1 from the
-      ink and 1.5 from the word, 2.5 in all.
+      colors to [0, 1] and words to [0, 1], and press Run Model. response
+      gives about 0.5 and 0.924: the red unit gets nothing, so it sits at
+      the Logistic's midpoint, and the blue unit gets 1 from the ink and 1.5
+      from the word, 2.5 in all.
     say: >-
       Run a congruent trial: blue ink, the word blue. Blue wins clearly.
     done:
       lastRunInputs:
-        input_node: [[0, 1]]
+        colors: [[0, 1]]
         words: [[0, 1]]
     act:
       setTrialInputs:
-        input_node: [[0, 1]]
+        colors: [[0, 1]]
         words: [[0, 1]]
       runModel: true
 
@@ -232,8 +301,8 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      An incongruent trial: red ink, and the word "blue". Set input_node to
-      [1, 0], keep words at [0, 1], and run again. output_node gives about
+      An incongruent trial: red ink, and the word "blue". Set colors to
+      [1, 0], keep words at [0, 1], and run again. response gives about
       0.731 and 0.818: the ink pushes toward red, but the word, at 1.5,
       pushes harder toward blue. The two responses are close, which is the
       conflict that slows naming the ink in the Stroop task.
@@ -241,11 +310,11 @@ steps:
       Now red ink, the word blue. The word wins, but only just: conflict.
     done:
       lastRunInputs:
-        input_node: [[1, 0]]
+        colors: [[1, 0]]
         words: [[0, 1]]
     act:
       setTrialInputs:
-        input_node: [[1, 0]]
+        colors: [[1, 0]]
         words: [[0, 1]]
       runModel: true
 
@@ -255,12 +324,12 @@ steps:
     instruct: >-
       What this isn't: the notebook builds each pathway with
       add_linear_processing_pathway, and here every projection is written
-      out as a MappingProjection. Its show_graph() is the canvas, and its
-      names Colors and Response stay in the notebook, where input_node and
-      output_node play them. Renaming in the Inspector changes a node's
-      name, not the Python variable that holds it.
+      out as a MappingProjection. Its show_graph() is the canvas. Renaming
+      in the Inspector changes a node's name, not the Python variable that
+      holds it, so the code still says New_TransferMechanism_1, 2 and 3.
     say: >-
-      The notebook's pathway calls and its node names stay in the notebook.
+      The notebook's pathway calls stay in the notebook, and so do its
+      variable names.
     done:
       next: true
     act:
