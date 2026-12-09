@@ -28,6 +28,8 @@ import type { ExecutionModeInfo, LabelsDicts, LearnMetric } from "@/types/model"
 import { checkLabel, nodePortLabels, portLabels, type PortLabel } from "@/utils/pnlLabels";
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnMode } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
+import { TrainedWeightsLine } from "./TrainedWeightsLine";
+import { useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
 
@@ -96,6 +98,8 @@ interface JobResult {
   // #357: seconds each trial took, each trial's mean over the epochs, aligned
   // with `results`. Empty when the mode runs trials in compiled code.
   trial_seconds?: number[];
+  // #672: which weights the model uses now that this Learn is done.
+  weights?: WeightsStatus;
 }
 
 type JobPhase = "idle" | "submitting" | "running" | "done" | "error" | "canceled";
@@ -206,13 +210,15 @@ export function LearnPanel() {
   // (the event stream and its polling fallback) meet.
   useEffect(() => {
     if (phase !== "done" || !result) return;
+    // #672: the model now uses the weights this Learn ended with.
+    if (filePath) useTrainedWeights.getState().set(filePath, result.weights);
     recordLearn({
       epochs: result.epochs,
       finalLoss: result.finalLoss,
       targets: submittedTargetsRef.current,
       inputs: submittedInputsRef.current,
     });
-  }, [phase, result, recordLearn]);
+  }, [phase, result, recordLearn, filePath]);
 
   const closeStream = useCallback(() => {
     if (eventSourceRef.current) {
@@ -730,6 +736,9 @@ export function LearnPanel() {
           </Button>
         )}
       </div>
+
+      {/* #672: which weights the next Learn starts from. */}
+      <TrainedWeightsLine tab="learn" />
 
       {/* Status line */}
       {phase !== "idle" && (

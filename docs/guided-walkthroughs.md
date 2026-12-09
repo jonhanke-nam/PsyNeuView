@@ -451,11 +451,12 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   first declared set only up to `MAX_PRELOAD_TRIALS`; a longer one is in the
   From menu but has to be picked (`pickSet`). The Conflict Monitoring sets are
   150 trials, so that walkthrough picks them.
-- **Trained weights don't survive into a run.** Each run and each training
-  re-executes the model file, so a run after training uses the file's starting
-  weights. A walkthrough that wants to show what a network learned reads the
-  training's last pass (the job's `results`) in its test, and says so in its
-  instruction, as the semantic-network one does.
+- **Trained weights carry into the next run (#672).** As in PsyNeuLink, a
+  run after training uses the learned weights, and another training continues
+  from them, until *Reset to the code's weights*. (Until #672 each run started
+  from the file's weights, so walkthroughs read the training's last pass, the
+  job's `results`; that still works.) A walkthrough that trains twice and
+  expects the same numbers both times must reset in between.
 - **Mind the Learn tab's per-epoch cost.** It trains one epoch at a time to
   stream progress, so a training's time is about epochs × a fixed overhead
   (about 0.16 s per epoch for the 24-trial semantic network, 16 s for 100

@@ -64,6 +64,8 @@ import { echoesSubmitted } from "@/utils/runEcho";
 import { record as recordActivity } from "@/utils/activityLog";
 import type { ExecutionModeInfo, LabelsDicts } from "@/types/model";
 import { PnlCallLine } from "./PnlCallLine";
+import { TrainedWeightsLine } from "./TrainedWeightsLine";
+import { useTrainedWeights } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
@@ -604,6 +606,9 @@ export function RunPanel() {
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
         outcome = "ok";
+        // #672: say which weights this run used.
+        const openPath = useModelStore.getState().filePath;
+        if (openPath) useTrainedWeights.getState().set(openPath, data.weights);
         setResults(data);
         setModelWarnings(data.model_warnings ?? null);
         // #894: record how long the run took — client round-trip + the backend's
@@ -1113,6 +1118,8 @@ export function RunPanel() {
                 </span>
               </div>
             </div>
+            {/* #672: which weights this Run uses, for a model that can learn. */}
+            <TrainedWeightsLine tab="run" />
             {error && (
               <div
                 role="alert"
