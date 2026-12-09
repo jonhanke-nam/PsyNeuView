@@ -116,6 +116,9 @@ test.describe("add a controller to a composition (#658)", { tag: "@ci" }, () => 
     // The chosen value is one of those offered.
     await expect(allocation).toHaveText(/DECISION threshold\s*(0\.5|1|2)$/);
     await allocation.scrollIntoViewIfNeeded();
+    // No warning for the controller: not on loading, not from the run.
+    await expect(page.getByTestId("diagnostics-warning-count")).toHaveCount(0);
+    await expect(panel.getByText(/were not specified for GridSearch/)).toHaveCount(0);
     await review(page, "run-shows-allocation");
 
     // The Inspector now offers Edit controller… and Remove controller.

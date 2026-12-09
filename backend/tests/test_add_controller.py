@@ -234,3 +234,45 @@ def test_spelling_follows_the_files_import():
     code = controller_code("comp", "ctl", {**THRESHOLD}, prefix="")
     assert "ctl = OptimizationControlMechanism(" in code
     assert "GridSearch(direction=MAXIMIZE)" in code
+
+
+def test_dialog_written_controller_loads_and_runs_with_no_warnings(model, tmp_path):
+    """No warning badge for a controller the dialog wrote: the load does not
+    call it an orphan mechanism (a controller is in comp.controller, not
+    comp.nodes), and a run drops PsyNeuLink's known-harmless GridSearch
+    notice (objective_function and aggregation_function not given: the
+    controller supplies them, as in PsyNeuLink's own examples)."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    path = model(DDM_MODEL)
+    apply_structural_change(path, THRESHOLD)
+    loaded = load_and_introspect(path)
+    assert not loaded.get("error"), loaded.get("error")
+    assert loaded["diagnostics"]["warnings"] == []
+
+    response = TestClient(app).post("/api/model/run", json={
+        "file_path": path, "composition_name": "comp", "inputs": {"stim": [[0.5], [1.0]]},
+    })
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert "controllerSearch" not in body
+    shown = (body.get("model_warnings") or {}).get("shown", [])
+    assert [w["message"] for w in shown] == []
+
+
+def test_known_harmless_notice_kept_for_a_hand_written_controller():
+    """Only a controller PsyNeuView wrote has the notice dropped; for one
+    written by hand it is left for the modeller to see."""
+    from app.services.controller_writer import drop_known_harmless_warnings
+
+    notice = {"message": "The following arg(s) were not specified for GridSearch Function-0: "
+                         "objective_function, aggregation_function -- using default(s)"}
+    search = {"controller": "ctl", "function": "GridSearch Function-0"}
+    hand = "ctl = pnl.OptimizationControlMechanism(name='ctl', function=pnl.GridSearch())\n"
+    ours = controller_code("comp", "ctl", THRESHOLD)
+    assert drop_known_harmless_warnings([notice], search, hand) == [notice]
+    assert drop_known_harmless_warnings([notice], search, ours) == []
+    other = {"message": "Something PsyNeuLink wants the modeller to know"}
+    assert drop_known_harmless_warnings([notice, other], search, ours) == [other]
