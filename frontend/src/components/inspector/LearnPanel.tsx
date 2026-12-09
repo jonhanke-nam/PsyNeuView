@@ -325,11 +325,14 @@ export function LearnPanel() {
 
     const sameFile = gridFileRef.current === filePath;
     gridFileRef.current = filePath;
-    const want = pendingSetRef.current ?? trainingSetNameRef.current;
+    const pending = pendingSetRef.current;
+    const want = pending ?? trainingSetNameRef.current;
     const sets = setsFor(inputSets, "learn", compositionName, compositionNames.length);
     const kept = sameFile && want ? sets.find((s) => s.name === want) : undefined;
     const prev = cellsRef.current;
-    const keepTyped = typedRef.current || pendingSetRef.current === TYPED;
+    // Taken once the set it names is here (or it asks to keep the typed trials).
+    if (kept || pending === TYPED || !sameFile) pendingSetRef.current = null;
+    const keepTyped = typedRef.current || pending === TYPED;
     if (!kept && sameFile && want === TYPED && keepTyped && [...inputs, ...targets].some((n) => prev.inputs[n.varName] || prev.targets[n.varName])) {
       // #673: keep the typed trials, node by node; a new node gets defaults.
       const keep = (cells: Record<string, string[][]>, nodes: LearnNodeInfo[]) =>

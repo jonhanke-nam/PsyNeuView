@@ -466,12 +466,15 @@ export function RunPanel() {
     // (#57).
     const sameFile = gridFileRef.current === filePath;
     gridFileRef.current = filePath;
-    const want = pendingSetRef.current ?? inputSetNameRef.current;
+    const pending = pendingSetRef.current;
+    const want = pending ?? inputSetNameRef.current;
     const kept = sameFile && want ? sets.find((s) => s.name === want) : undefined;
     // #673: typed trials ("Typed trials (not saved)") are kept too, node by
     // node: a reload doesn't replace what the learner typed with a set.
     const prev = inputCellsRef.current;
-    const keepTyped = typedRef.current || pendingSetRef.current === TYPED;
+    // Taken once the set it names is here (or it asks to keep the typed trials).
+    if (kept || pending === TYPED || !sameFile) pendingSetRef.current = null;
+    const keepTyped = typedRef.current || pending === TYPED;
     if (!kept && sameFile && want === TYPED && keepTyped && inputs.some((n) => prev[n.varName])) {
       const trials = Math.max(1, ...inputs.map((n) => prev[n.varName]?.length ?? 0));
       const cells: Record<string, string[][]> = {};

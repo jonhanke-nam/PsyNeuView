@@ -53,7 +53,8 @@ interface Props {
   onChoose: (name: string) => void;
   /**
    * The set the tab should show once the code is re-read: a set just
-   * written, or TYPED to keep the trials as they are. Null when done.
+   * written, or TYPED to keep the trials as they are. The tab clears it when
+   * it has; null also when the change failed.
    */
   onExpect: (name: string | null) => void;
   /** The composition's variable, which the set's nodes belong to. */
@@ -103,8 +104,11 @@ export function TrialSetBar(props: Props) {
   const write = async (changes: Record<string, unknown>, description: string, show: string) => {
     onExpect(show);
     const why = await changeTrialSet(changes, description);
-    onExpect(null);
-    if (why) return why;
+    // On success the tab takes the expectation when the code is re-read.
+    if (why) {
+      onExpect(null);
+      return why;
+    }
     setDialog(null);
     return null;
   };
