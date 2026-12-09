@@ -11,6 +11,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const isDev = !!process.env.PW_DEV;
 
+// The crash guard's notes (#684): one folder for the whole run, shared by the
+// global setup, the reporter and the teardown (the config loads more than once).
+process.env.PNV_CRASH_GUARD_STATE ??= mkdtempSync(path.join(tmpdir(), "pnv-crash-guard-"));
+
 // Production mode serves frontend/dist as built. Refuse one older than the
 // source, rather than test (and screenshot) the app as it was.
 if (!isDev && !process.env.PW_ALLOW_STALE_DIST) {
@@ -156,7 +160,13 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI
+    ? [["github"], ["html", { open: "never" }], ["./e2e/crashGuardReporter.ts"]]
+    : [["list"], ["./e2e/crashGuardReporter.ts"]],
+  // The crash guard (#684): a run during which Python crashes (macOS writes a
+  // crash report) fails, naming the test. See e2e/crashGuard.ts.
+  globalSetup: "./e2e/crashGuard.setup.ts",
+  globalTeardown: "./e2e/crashGuard.teardown.ts",
   // Per-test budget. Playwright defaults to 30s, too tight for our backend-heavy
   // specs on a loaded CI runner — real model load+run (e.g. EGO in
   // reference-models-runnable) could exceed it and the test was killed mid-flight
