@@ -105,8 +105,8 @@ export function DiagnosticPanel() {
       title={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
       style={{
         padding: "3px 12px",
-        // Open, the edge goes under the details instead.
-        ...(collapsed ? barColours : {}),
+        // The ground is the panel's (below), so the hover tint still shows.
+        background: "inherit",
         fontSize: "var(--pnv-fs-11)",
         color: "var(--pnv-text-muted)",
         display: "flex",
@@ -159,11 +159,13 @@ export function DiagnosticPanel() {
     </div>
   );
 
-  if (collapsed) return bar;
-
+  // The bar stays the same element open and closed, so a keyboard user's
+  // focus stays on the toggle; the tint and the lower edge wrap the bar and,
+  // when open, the details below it.
   return (
     <div style={barColours}>
       {bar}
+      {!collapsed && (
       <div
         id="pnv-model-diagnostics"
         data-testid="diagnostics-details"
@@ -302,6 +304,7 @@ export function DiagnosticPanel() {
         <RevertButton filePath={filePath} />
       )}
       </div>
+      )}
     </div>
   );
 }
