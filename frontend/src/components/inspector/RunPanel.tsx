@@ -276,6 +276,21 @@ export function RunPanel() {
   const stopping = useStatusStore((s) => s.running && s.stopping);
   // #681: the trials that finished before a run was stopped.
   const [partial, setPartial] = useState<PartialTrial[] | null>(null);
+  // A page that goes away (reload, close) during a run stops it (#681):
+  // nobody is waiting for it, and a run that never ends would hold the model
+  // engine until its time limit. A beacon still goes out as the page unloads.
+  useEffect(() => {
+    if (!running) return;
+    const leave = () => {
+      try {
+        navigator.sendBeacon?.("/api/model/stop-run");
+      } catch {
+        // at worst the time limit ends it
+      }
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [running]);
   // ⌘. stops the run (#681); it declines when none is going, so the key goes on.
   useEffect(
     () =>
@@ -529,7 +544,8 @@ export function RunPanel() {
       setSubmitted(null);
       // A run can be stopped: after a while the bar says it is still running
       // and offers Cancel (#681).
-      setStatus("Running model (this may take a few seconds)…", { running: true });
+      setStatus("Running model (this may take a few seconds)…");
+      useStatusStore.getState().beginRun();
       // #337: tag the run with the source it runs, hashed once, here.
       const sourceHash = cachedSourceHash(useModelStore.getState().source);
 
@@ -694,6 +710,7 @@ export function RunPanel() {
         setRunProgress(null);
         setRunning(false);
         clearStatus();
+        useStatusStore.getState().endRun();
       }
     },
     [filePath, compositionName, inputNodes, modelLabels, executionMode],

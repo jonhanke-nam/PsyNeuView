@@ -30,7 +30,7 @@ export function StatusBar() {
   const message = useStatusStore((s) => s.message);
   const startedAt = useStatusStore((s) => s.startedAt);
   const opening = useStatusStore((s) => s.opening);
-  const running = useStatusStore((s) => s.running);
+  const runStartedAt = useStatusStore((s) => s.runStartedAt);
   const stopping = useStatusStore((s) => s.stopping);
 
   // Live elapsed counter (#874): a slow load reads as *working*, not frozen.
@@ -38,17 +38,20 @@ export function StatusBar() {
   // run long enough to be worth reporting.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!message || startedAt == null) return;
+    if ((!message || startedAt == null) && runStartedAt == null) return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [message, startedAt]);
+  }, [message, startedAt, runStartedAt]);
 
-  if (!message) return null;
+  // A run still going after a while shows here even when another task's
+  // message has come and gone (#681).
+  const runS = runStartedAt != null ? (now - runStartedAt) / 1000 : 0;
+  const stillRunning = runStartedAt != null && runS >= STILL_RUNNING_AFTER_S;
+  if (!message && !stillRunning) return null;
 
-  const elapsedS = startedAt != null ? (now - startedAt) / 1000 : 0;
+  const elapsedS = stillRunning ? runS : startedAt != null ? (now - startedAt) / 1000 : 0;
   const stillBuilding = opening && elapsedS >= STILL_BUILDING_AFTER_S;
-  const stillRunning = running && elapsedS >= STILL_RUNNING_AFTER_S;
   const shown = stopping ? "Stopping the run…" : stillBuilding ? STILL_BUILDING_MESSAGE : stillRunning ? STILL_RUNNING_MESSAGE : message;
 
   return (
@@ -71,7 +74,7 @@ export function StatusBar() {
         animation: "statusPulse 1.5s ease-in-out infinite",
       }}
     >
-      <span data-testid="status-message" title={shown !== message ? message : undefined}>
+      <span data-testid="status-message" title={message && shown !== message ? message : undefined}>
         {shown}
       </span>
       {stillBuilding && (
