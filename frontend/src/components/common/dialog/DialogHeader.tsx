@@ -64,7 +64,7 @@ export function DialogCloseButton({
         type="button"
         onClick={onClick}
         aria-label={label}
-        title={title}
+        data-tip={title}
         data-testid={testId}
         style={{
           background: "none",
@@ -88,7 +88,7 @@ export function DialogCloseButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={title}
+      data-tip={title}
       data-testid={testId}
       style={{
         width: size,

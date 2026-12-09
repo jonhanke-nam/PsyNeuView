@@ -428,7 +428,7 @@ export function GithubFileLoaderModal({ onCancel, onLoaded }: GithubFileLoaderMo
                     void handleOpen();
                   }}
                   style={rowItemStyle(p === path)}
-                  title={p}
+                  data-tip={p}
                 >
                   {p}
                 </div>
@@ -447,7 +447,7 @@ export function GithubFileLoaderModal({ onCancel, onLoaded }: GithubFileLoaderMo
                     void handleOpen();
                   }}
                   style={rowItemStyle(p === path)}
-                  title={p}
+                  data-tip={p}
                 >
                   {p}
                 </div>
