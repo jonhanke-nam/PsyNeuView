@@ -12,7 +12,9 @@
  * Mounted once, at the root of the app, it listens on the whole document:
  * any element with a `data-tip` gets it. Write `data-tip="…"` where a
  * `title="…"` would have gone; src/tooltipGuard.test.ts fails on a bare
- * `title` on an element. While it shows, the control is described by it
+ * `title` on an element. An empty `data-tip=""` means "no tooltip here": a
+ * part with its own hover detail (a node's value pill) inside a control
+ * that has one. While it shows, the control is described by it
  * (`aria-describedby`). It never takes a click, the pointer or Escape; it goes
  * on the next press, key, scroll, or when the pointer or focus leaves.
  *

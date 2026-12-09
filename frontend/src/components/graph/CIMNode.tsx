@@ -53,6 +53,8 @@ export const CIMNode = memo(function CIMNode({ data, selected }: NodeProps) {
 
   return (
     <div
+      // #662: its name and PsyNeuLink type, as on every node.
+      data-tip={`${d.label} · CompositionInterfaceMechanism`}
       style={{
         padding: "6px 14px",
         borderRadius: 4,

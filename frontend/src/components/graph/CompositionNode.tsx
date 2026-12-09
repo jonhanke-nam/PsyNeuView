@@ -212,7 +212,8 @@ export const CompositionNode = memo(function CompositionNode({
         )}
         {showNodeNames && (
           <span
-            data-tip={d.label}
+            // #662: its name and PsyNeuLink type, as on every node.
+            data-tip={`${d.label} · Composition`}
             style={{ fontSize: 13, fontWeight: 600, color: "var(--pnv-node-text-strong)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           >
             {d.label}

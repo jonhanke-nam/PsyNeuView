@@ -305,7 +305,11 @@ export const MechanismNode = memo(function MechanismNode({
   // the Inspector's notice say it either way.
   const showViewOnlyTag = useViewOnlyTagsStore((s) => s.tags === "shown") && isViewOnly;
   const viewOnlyNote = "View only: this node's declaration can't be edited from the GUI.";
-  const nodeTooltip = [shapeTooltip(shape), isViewOnly ? viewOnlyNote : undefined].filter(Boolean).join(" ") || undefined;
+  // #662: every node says what it is (its name and PsyNeuLink type) on hover
+  // and keyboard focus; then its shape's meaning, and view only, below.
+  const identity = [d.label, d.type].filter(Boolean).join(" · ");
+  const nodeNotes = [shapeTooltip(shape), isViewOnly ? viewOnlyNote : undefined].filter(Boolean).join(" ");
+  const nodeTooltip = [identity, nodeNotes].filter(Boolean).join("\n") || undefined;
 
   const typeColor = TYPE_COLORS[d.type] || "var(--pnv-role-internal)";
   const customRoleColors = useGraphSettings((s) => s.customRoleColors);
@@ -838,6 +842,9 @@ export const MechanismNode = memo(function MechanismNode({
         // #210: a node showing just its name is only tall enough for that, so
         // the pill hangs just below it, and stepping doesn't resize the node.
         <div
+          // #662: the pill shows its own detail on hover; an empty data-tip
+          // keeps the node's tooltip from showing over it.
+          data-tip=""
           style={
             showNodeElements
               ? { position: "relative", marginTop: 4 }
