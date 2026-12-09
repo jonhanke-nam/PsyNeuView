@@ -25,13 +25,15 @@ import { foldGutter } from "@codemirror/language";
 /**
  * #662: the fold gutter's markers with the app's own tooltip (data-tip),
  * not the browser's (CodeMirror's default sets title). It replaces the basic
- * setup's fold gutter.
+ * setup's fold gutter, keeping CodeMirror's own markers as they were drawn
+ * (its openText and closedText), so the code editor looks the same.
  */
 const BASIC_SETUP = { foldGutter: false } as const;
+const CM_FOLD_MARKER = { open: "\u2304", closed: "\u203a" } as const;
 const foldGutterWithTips = foldGutter({
   markerDOM: (open) => {
     const marker = document.createElement("span");
-    marker.textContent = open ? "⌄" : "›";
+    marker.textContent = CM_FOLD_MARKER[open ? "open" : "closed"];
     marker.setAttribute("data-tip", open ? "Fold line" : "Unfold line");
     return marker;
   },
