@@ -298,8 +298,18 @@ def fetch(*, root: Optional[Path] = None) -> dict:
         if upstream and "/" in upstream:
             remotes.add(upstream.split("/", 1)[0])
         errors = []
+        from app.services import github_access
+
+        github_on = github_access.enabled()
         for remote in sorted(remotes):
-            if _git(["remote", "get-url", remote], root)[0] != 0:
+            code, url = _git(["remote", "get-url", remote], root)
+            if code != 0:
+                continue
+            if not github_on and github_access.is_github_url(url):
+                # GitHub off (#639): not fetched, and the answer says why.
+                if github_access.OFF_MESSAGE not in errors:
+                    errors.append(github_access.OFF_MESSAGE)
+                result["github_off"] = True
                 continue
             code, _ = _git(["fetch", "--quiet", remote], root, timeout=FETCH_TIMEOUT_S)
             if code == 124:

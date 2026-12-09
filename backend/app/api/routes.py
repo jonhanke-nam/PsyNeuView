@@ -257,6 +257,8 @@ class PnlFreshnessResponse(BaseModel):
     head_commit: Optional[str] = None
     head_date: Optional[str] = None
     detail: str
+    #: The check wasn't made because GitHub is turned off (#639).
+    github_off: bool = False
 
 
 @router.get("/settings/pnl-freshness", response_model=PnlFreshnessResponse)
@@ -413,6 +415,7 @@ def _job_to_response(job: InstallJob) -> InstallJobResponse:
 )
 async def start_install(payload: InstallRequest):
     """Kick off a PsyNeuLink reinstall (#130). Returns the job id for polling."""
+    _refuse_github_install_while_off(payload)
     manager = get_install_manager()
     try:
         # The download fields only when a download is asked for (#1342).
@@ -459,6 +462,25 @@ async def start_install(payload: InstallRequest):
         logger.warning("source_history.remember_source failed", exc_info=True)
 
     return _job_to_response(job)
+
+
+def _refuse_github_install_while_off(payload: "InstallRequest") -> None:
+    """GitHub turned off (#639): a download from GitHub is refused before a
+    job starts, in the words every GitHub feature uses. Switching to a GitHub
+    source already copied to this computer still works, from that copy."""
+    from app.services import clone_manager, github_access
+
+    if github_access.enabled():
+        return
+    needs_github = bool(payload.download_repo or payload.download_ref)
+    if payload.source == "github":
+        repo = payload.repo or "PrincetonUniversity/PsyNeuLink"
+        needs_github = needs_github or not clone_manager.clone_path_for(repo).exists()
+    if needs_github:
+        raise HTTPException(
+            status_code=409,
+            detail={"reason": github_access.OFF_REASON, "message": github_access.OFF_MESSAGE},
+        )
 
 
 class LocalFolderCheckResponse(BaseModel):
@@ -519,6 +541,7 @@ async def list_install_branches(repo: str):
             "not_found": 404,
             "rate_limited": 429,
             "network": 502,
+            "github_off": 409,
         }.get(e.reason, 502)
         raise HTTPException(status_code=status, detail={"reason": e.reason, "message": str(e)})
 
@@ -1055,6 +1078,7 @@ def _github_files_http_status(reason: str) -> int:
         "rate_limited":   429,
         "too_large":      413,
         "network":        502,
+        "github_off":     409,
     }.get(reason, 502)
 
 
@@ -1470,6 +1494,31 @@ async def set_autosave_setting(request: AutosaveRequest):
         return app_settings.set_autosave(enabled=request.enabled, seconds=request.seconds)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+class GitHubConnectionRequest(BaseModel):
+    #: Settings ▸ General ▸ GitHub ▸ Connect to GitHub (#639).
+    enabled: bool
+
+
+@router.get("/settings/github")
+async def get_github_connection():
+    """Whether PsyNeuView may contact GitHub (#639): ``{"enabled", "message",
+    "setting"}``; on by default. ``message`` is what every GitHub feature
+    says while it is off."""
+    from app.services import github_access
+
+    return github_access.get()
+
+
+@router.post("/settings/github")
+async def set_github_connection(request: GitHubConnectionRequest):
+    """Turn PsyNeuView's GitHub connection on or off; takes effect at once."""
+    from app.services import github_access
+
+    result = github_access.set_enabled(request.enabled)
+    logger.info("Connect to GitHub: %s", "on" if result["enabled"] else "off")
+    return result
 
 
 class ExperimentalRequest(BaseModel):

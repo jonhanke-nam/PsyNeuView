@@ -13,6 +13,8 @@ export interface PnlFreshnessResult {
   head_commit: string | null;
   head_date: string | null;
   detail: string;
+  /** The check wasn't made because GitHub is turned off (#639). */
+  github_off?: boolean;
 }
 
 /** What the last check found. */
@@ -47,6 +49,8 @@ export interface CheckoutCheck {
   dirty_files: number;
   upstream: string | null;
   detail: string;
+  /** Not fetched because the remote is on GitHub and GitHub is turned off (#639). */
+  github_off?: boolean;
 }
 
 export interface CheckoutPull {
@@ -155,6 +159,9 @@ export function updateStatusLine(updates: PnlUpdates, now: Date = new Date()): {
   if (fresh?.status === "current") {
     return { text: ["✓ Up to date", installed, checked].filter(Boolean).join(" · "), tone: "ok" };
   }
+  if (fresh?.status === "unknown" && fresh.github_off) {
+    return { text: [installed, "not checked: GitHub is turned off (General ▸ GitHub)", checked].filter(Boolean).join(" · "), tone: "warn" };
+  }
   if (fresh?.status === "unknown") {
     return { text: [installed, "couldn't check (GitHub unreachable)", checked].filter(Boolean).join(" · "), tone: "warn" };
   }
@@ -191,6 +198,9 @@ export function checkoutStatusLine(c: CheckoutUpdate, now: Date = new Date()): {
   }
   if (last.status === "behind") {
     return { text: [`${commits(last.behind_by ?? 0)} behind ${last.upstream}`, dirty, checked].filter(Boolean).join(" · "), tone: dirty ? "warn" : "behind" };
+  }
+  if (last.status === "unknown" && last.github_off) {
+    return { text: ["not checked: GitHub is turned off (General ▸ GitHub)", dirty, checked].filter(Boolean).join(" · "), tone: "warn" };
   }
   if (last.status === "unknown") {
     return { text: ["couldn't check (remote unreachable)", dirty, checked].filter(Boolean).join(" · "), tone: "warn" };

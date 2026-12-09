@@ -12,6 +12,7 @@
 import { DEFAULT_LIVE_PREVIEW_MS, LIVE_PREVIEW_DELAYS, useLivePreviewStore } from "@/stores/livePreviewStore";
 import { useEffect, useState } from "react";
 import { useAutosaveStore } from "@/stores/autosaveStore";
+import { useGitHubStore } from "@/stores/githubStore";
 import {
   BUSY_THRESHOLDS,
   DEFAULT_BUSY_THRESHOLD_MS,
@@ -58,6 +59,9 @@ export function GeneralSection({
         )}
         {/* How current it is, Check now, and automatic updates for Latest development (#1304). */}
         {info && capabilities?.enabled && <PnlUpdateStatus currentPnl={info.psyneulink} />}
+      </Group>
+      <Group id="github" title="GitHub">
+        <GitHubConnectionRow />
       </Group>
       <Group id="model-files" title="Model files">
         <AutosaveRows />
@@ -135,6 +139,51 @@ function InputCellGridRow() {
             Off, each trial's input in the Run tab is one field written as an array, such as [0, 1], the way
             PsyNeuLink's Composition.run takes it. On, each element of the array has its own labelled box instead.
             What runs is the same either way.
+          </span>
+        </span>
+      </label>
+    </div>
+  );
+}
+
+/**
+ * Connect to GitHub (#639): on by default. Off, nothing PsyNeuView does
+ * reaches GitHub, and each GitHub feature says so (docs/github-connection.md).
+ * The backend keeps and enforces it; it takes effect at once.
+ */
+function GitHubConnectionRow() {
+  const enabled = useGitHubStore((s) => s.enabled);
+  const loaded = useGitHubStore((s) => s.loaded);
+  const update = useGitHubStore((s) => s.update);
+  const addNotification = useNotificationStore((s) => s.addNotification);
+
+  useEffect(() => {
+    void useGitHubStore.getState().load();
+  }, []);
+
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          data-testid="setting-github-connection"
+          checked={enabled}
+          disabled={!loaded}
+          onChange={(e) => {
+            update(e.target.checked).catch((err: any) =>
+              addNotification("error", `Couldn't change Connect to GitHub: ${err?.message || err}`),
+            );
+          }}
+          style={{ marginTop: 2 }}
+        />
+        <span>
+          <span style={{ fontWeight: 500 }}>Connect to GitHub</span>
+          <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
+            PsyNeuView uses GitHub to download and update PsyNeuLink, list a repository's branches, open models
+            from a GitHub repository, and check your checkouts for new commits. Off, PsyNeuView sends nothing to
+            GitHub: those features say GitHub is turned off, and a PsyNeuLink already on this computer keeps
+            working.
+            {hasSettingsBridge() && " The Mac app doesn't check for its own updates while this is off."}
           </span>
         </span>
       </label>

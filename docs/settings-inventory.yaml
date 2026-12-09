@@ -274,6 +274,27 @@ settings:
       ~/Documents/PsyNeuView-My-Models (one constant in model_dirs.py); the
       environment variable wins over everything and hides both.
 
+  - id: github-connection
+    label: General ▸ GitHub ▸ Connect to GitHub
+    keywords: ["github", "network", "offline", "internet", "privacy", "connection", "git"]
+    home: settings
+    section: general
+    storage: >-
+      backend (~/.psyneuview.json "github"; GET/POST /api/settings/github);
+      inside the Mac app the page also hands it to the app (pnvSettings key
+      githubConnection, page-owned like developerMode) because the app acts on
+      it before the page loads
+    control: setting-github-connection
+    notes: >-
+      On by default (#639): a connection, not an automatic behaviour; every
+      automatic use of GitHub has its own consent switch, and the default
+      PsyNeuLink comes from GitHub. Off, nothing PsyNeuView does reaches
+      GitHub (the list is docs/github-connection.md), each GitHub feature
+      says "GitHub is turned off. To use it, turn on Settings ▸ General ▸
+      GitHub ▸ Connect to GitHub.", and the Mac app's update checks pause
+      (Check for updates automatically keeps its own value). Takes effect at
+      once.
+
   - id: autosave
     label: General ▸ Model files ▸ Autosave
     keywords: ["save", "auto save", "automatic save"]

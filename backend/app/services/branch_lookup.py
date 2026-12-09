@@ -132,7 +132,12 @@ def _fetch_all_branch_names(slug: str) -> list[str]:
 
 
 def _get_json(url: str) -> object:
-    """Synchronous urlopen → JSON. Maps HTTP failures to BranchLookupError."""
+    """Synchronous urlopen → JSON. Maps HTTP failures to BranchLookupError.
+    Nothing is sent while GitHub is turned off (#639)."""
+    from app.services import github_access
+
+    if not github_access.enabled():
+        raise BranchLookupError(github_access.OFF_REASON, github_access.OFF_MESSAGE)
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": USER_AGENT,

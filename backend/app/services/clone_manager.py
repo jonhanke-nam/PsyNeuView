@@ -72,6 +72,25 @@ class CloneError(Exception):
     """Surface-level error suitable for showing in the gear panel."""
 
 
+class GitHubOffError(CloneError):
+    """GitHub is turned off (#639): nothing was downloaded. The message says
+    how to turn it on."""
+
+    reason = "github_off"
+
+
+def _github_off() -> bool:
+    from app.services import github_access
+
+    return not github_access.enabled()
+
+
+def _github_off_message(what: str) -> str:
+    from app.services import github_access
+
+    return f"{what}: {github_access.OFF_MESSAGE}"
+
+
 class CaseClashError(CloneError):
     """A fetch git refused because two branch names differ only in case (#551).
 
@@ -277,6 +296,8 @@ def ensure_clone(
     url = _https_url(repo)
 
     if not path.exists():
+        if _github_off():
+            raise GitHubOffError(_github_off_message(f"Couldn't download {repo}"))
         on_line(f"Cloning {url} → {path}")
         _git(
             ["clone", "--quiet", *_clone_args(), url, str(path)],
@@ -297,6 +318,15 @@ def ensure_clone(
             f"Managed clone at {path} has origin {actual!r}, expected {url!r}. "
             f"Delete the directory to re-clone, or fix the remote manually."
         )
+
+    if _github_off():
+        # GitHub off (#639): the copy already here is used as it was last
+        # downloaded, and the log says so. A ref it doesn't have can't be
+        # fetched, so that is refused in the same words as everywhere else.
+        on_line("GitHub is turned off, so the copy on this computer is used as last downloaded")
+        if ref and not (_ref_exists(path, f"origin/{ref}") or _ref_exists(path, ref)):
+            raise GitHubOffError(_github_off_message(f"This copy of {repo} doesn't have {ref}"))
+        return path
 
     on_line(f"Fetching origin in {path}")
     _fetch_with_case_clash_recovery(path, token, on_line, ref)
@@ -444,6 +474,8 @@ def clone_into(
     job afterwards, the way it is for a managed clone.
     """
     url = _https_url(repo)
+    if _github_off():
+        raise GitHubOffError(_github_off_message(f"Couldn't download {repo}"))
     on_line(f"Downloading {url} → {target}")
     _git(
         ["clone", "--quiet", *_clone_args(), url, str(target)],

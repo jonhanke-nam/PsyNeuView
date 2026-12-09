@@ -64,6 +64,14 @@ describe("the status line under General ▸ PsyNeuLink version (#1304)", () => {
     expect(line.tone).toBe("warn");
   });
 
+  it("says GitHub is turned off rather than unreachable when it is (#639)", () => {
+    const u = updates(devel, { last_result: result(devel, { freshness: { ...fresh("unknown"), github_off: true } }) });
+    expect(updateStatusLine(u, NOW)).toEqual({
+      text: "PsyNeuLink 0.20.2+260 (devel, commit 7a86e22) · not checked: GitHub is turned off (General ▸ GitHub) · last checked 10:22",
+      tone: "warn",
+    });
+  });
+
   it("says not checked yet, also when the last check was of another install", () => {
     expect(updateStatusLine(updates(devel, { last_check_at: null }), NOW)).toEqual({
       text: "PsyNeuLink 0.20.2+260 (devel, commit 7a86e22) · Not checked yet", tone: "muted",
@@ -123,6 +131,12 @@ describe("a checkout's status line in Developer", () => {
     expect(checkoutStatusLine(checkout({ last_check: check({}) }), NOW)).toEqual({ text: "✓ Up to date with origin/devel · last checked 10:22", tone: "ok" });
     expect(checkoutStatusLine(checkout({ last_check: check({ status: "behind", behind_by: 2 }) }), NOW)).toEqual({
       text: "2 commits behind origin/devel · last checked 10:22", tone: "behind",
+    });
+  });
+
+  it("says a checkout on GitHub wasn't checked while GitHub is turned off (#639)", () => {
+    expect(checkoutStatusLine(checkout({ last_check: check({ status: "unknown", github_off: true }) }), NOW)).toEqual({
+      text: "not checked: GitHub is turned off (General ▸ GitHub) · last checked 10:22", tone: "warn",
     });
   });
 
