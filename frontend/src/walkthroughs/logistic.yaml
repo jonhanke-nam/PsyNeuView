@@ -101,7 +101,8 @@ steps:
     anchor:
       node: output_node
     instruct: >-
-      An input of 1 now sits at the midpoint and gives 0.5. Lift the whole
+      With x_0 at 1, an input of 1 would now sit at the midpoint and give 0.5
+      (the last run is marked out of date until you run again). Lift the whole
       curve by setting offset to 0.5.
     say: >-
       Now lift the whole curve by setting offset to 0.5.
