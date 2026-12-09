@@ -237,6 +237,22 @@ async def set_edit_mode(request: SetEditModeRequest):
     return _edit_mode_response(request.file_path)
 
 
+@router.post("/engine/restart")
+async def restart_model_engine():
+    """Restart the model engine (#634): end the worker processes that build
+    and run models, and start fresh ones. A last resort, from "Restart model
+    engine" in an error's details or the Help menu; an error that may have
+    broken the engine already restarts it on its own."""
+    from app.services import sandbox
+
+    started = time.time()
+    # Off the event loop: it waits for a task in flight, then for the new
+    # worker to import PsyNeuLink.
+    restarted = await run_in_threadpool(sandbox.restart_warm_worker)
+    logger.info("Model engine restarted on request (%.1fs)", time.time() - started)
+    return {"restarted": restarted, "seconds": round(time.time() - started, 2)}
+
+
 @router.get("/errors/recent")
 def recent_model_errors():
     """The last model errors with their full tracebacks, newest first, for the
