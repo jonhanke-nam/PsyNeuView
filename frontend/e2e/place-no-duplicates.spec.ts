@@ -76,12 +76,14 @@ test.describe("placing components quickly writes each once (#698)", { tag: "@ci"
     await tm.click();
     const pane = (await page.locator(".react-flow__pane").boundingBox())!;
     // No waiting between them: the second and third are made while the first
-    // is still being written.
+    // is still being written. The clicks are on empty graph, clear of the two
+    // nodes down the middle: while placing, a click on a mechanism selects it
+    // instead (#696).
     await page.keyboard.down("Alt");
-    await page.mouse.click(pane.x + pane.width * 0.15, pane.y + pane.height * 0.85);
-    await page.mouse.click(pane.x + pane.width * 0.35, pane.y + pane.height * 0.85);
+    await page.mouse.click(pane.x + pane.width * 0.08, pane.y + pane.height * 0.4);
+    await page.mouse.click(pane.x + pane.width * 0.92, pane.y + pane.height * 0.4);
     await page.keyboard.up("Alt");
-    await page.mouse.click(pane.x + pane.width * 0.55, pane.y + pane.height * 0.85);
+    await page.mouse.click(pane.x + pane.width * 0.92, pane.y + pane.height * 0.6);
     await expect.poll(() => answered.n, { timeout: 60_000 }).toBe(3);
 
     const added = declared(file).filter((n) => !before.includes(n));
@@ -104,7 +106,8 @@ test.describe("placing components quickly writes each once (#698)", { tag: "@ci"
     const pane = (await page.locator(".react-flow__pane").boundingBox())!;
     await tm.dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: pane.width * 0.2, y: pane.height * 0.8 } });
     await tm.click();
-    await page.mouse.click(pane.x + pane.width * 0.5, pane.y + pane.height * 0.85);
+    // On empty graph: a click on a mechanism while placing selects it (#696).
+    await page.mouse.click(pane.x + pane.width * 0.92, pane.y + pane.height * 0.45);
     await expect.poll(() => answered.n, { timeout: 60_000 }).toBe(2);
     const added = declared(file).filter((n) => !before.includes(n));
     expect(added).toHaveLength(2);
