@@ -156,7 +156,9 @@ test.describe("a second arrow between connected nodes is drawn apart (#388)", { 
     await checkPairs(page, "Auto");
 
     await layout.selectOption("showgraph");
-    await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30_000 });
+    // Attached, not visible: a straight up-and-down line has an empty box,
+    // which Playwright counts as hidden (#694).
+    await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 30_000 });
     await checkPairs(page, "Like show_graph");
 
     // Custom, with a node moved by hand: the arrows leave show_graph's
