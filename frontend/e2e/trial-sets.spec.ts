@@ -75,7 +75,7 @@ test("typed trials saved as a set are written into the code, and a CSV imports a
   await expect(panel.getByTestId("stale-results-warning")).toHaveCount(0);
   await panel.getByTestId("run-trial-input-color_input-1").fill("green");
   await expect(selector).toHaveValue("");
-  await expect(panel.getByTestId("stale-results-warning")).toContainText("other trials");
+  await expect(panel.getByTestId("stale-results-warning")).toContainText("Out of date: the inputs changed since this run.");
   await panel.getByTestId("stale-results-warning").scrollIntoViewIfNeeded();
   await shot(page, "02-changed-trial-marks-results-out-of-date.png");
 
