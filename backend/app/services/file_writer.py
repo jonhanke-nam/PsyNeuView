@@ -614,6 +614,8 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         remove_nodes: {var_names}: several at once, one write (one undo step)
         add_projection: {var_name, sender, receiver, type}
         remove_projection: {var_name}
+        add_learning_pathway: {composition, learning_type, pathway, learning_rate?} (#657)
+        remove_learning_pathway: {lines?, nodes?} (#657)
 
     Returns the updated source.
     """
@@ -647,6 +649,11 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         source = _set_termination_conditions(source, changes)
     elif action == "set_scheduler_mode":
         source = _set_scheduler_mode(source, changes)
+    elif action in ("add_learning_pathway", "remove_learning_pathway"):
+        # #657: PsyNeuLink's own learning call, written or taken out.
+        from app.services.learning_pathway_writer import add_learning_pathway, remove_learning_pathway
+
+        source = (add_learning_pathway if action.startswith("add") else remove_learning_pathway)(source, changes)
     else:
         raise ValueError(f"Unknown structural action: {action}")
 

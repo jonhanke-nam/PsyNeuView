@@ -33,6 +33,7 @@ from app.services.file_writer import (
     apply_structural_change,
     guard_edit,
     save_source,
+    write_generated_source,
     write_model_source,
 )
 
@@ -3019,6 +3020,7 @@ def structural_change(request: StructuralChangeRequest):
     # app's ModelIsViewOnly handler: 409 with the rule's own reason.
     edit_lock.guard(request.file_path)
 
+    original_source = path.read_text()
     try:
         updated_source = apply_structural_change(request.file_path, request.changes)
     except (ValueError, NotImplementedError) as e:
@@ -3026,6 +3028,14 @@ def structural_change(request: StructuralChangeRequest):
 
     try:
         model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
+        if model.get("error") and str(request.changes.get("action", "")).endswith("learning_pathway"):
+            # #657: learning is added (or taken out) only when PsyNeuLink can
+            # build the result. Otherwise the file goes back as it was and the
+            # reason comes back instead: nothing to undo.
+            write_generated_source(path, original_source, operation="change the graph")
+            raise HTTPException(status_code=400, detail=_learning_refusal(str(model["error"])))
+    except HTTPException:
+        raise
     except Exception as e:
         return LoadModelResponse(
             model=_attach_dangling(
@@ -3037,6 +3047,33 @@ def structural_change(request: StructuralChangeRequest):
 
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
+
+
+def _learning_refusal(error: str) -> str:
+    """PsyNeuLink's reason a learning change didn't build, said plainly (#657)."""
+    hint = ""
+    if "already has an identical Projection" in error:
+        hint = (
+            " The two nodes are already joined by a projection the code doesn't name. Give it a "
+            "variable (for example `a_to_b = pnl.MappingProjection(sender=a, receiver=b)`), and "
+            "the learning pathway will train that projection."
+        )
+    return f"PsyNeuLink couldn't build the model with this change, so it wasn't made: {error}{hint}"
+
+
+class LearningCallsRequest(BaseModel):
+    source: str
+
+
+@router.post("/model/learning-calls")
+def learning_calls(request: LearningCallsRequest):
+    """The learning the model's code adds (#657): each learning-pathway call,
+    and each node built with ``enable_learning=True``. Read from the code the
+    page holds, so the menus and the Inspector offer "Remove learning" for
+    exactly what is written."""
+    from app.services.learning_pathway_writer import list_learning
+
+    return list_learning(request.source)
 
 
 class ConvertRequest(ModelViewRequest):
