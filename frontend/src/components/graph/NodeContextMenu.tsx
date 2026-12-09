@@ -12,6 +12,7 @@ import { toggleCompositionCollapse, renameNode } from "@/utils/nodeActions";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
 import { useMenuInWindow } from "@/components/common/useMenuInWindow";
+import { useNodeMenuActions } from "./nodeMenuActions";
 
 interface Props {
   nodeId: string;
@@ -127,14 +128,17 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
       }}
     >
       {selection && selection.length > 1 ? (
-        <SelectionItems
-          nodeId={nodeId}
-          nodeLabel={nodeLabel}
-          selection={selection}
-          onDeleteNodes={onDeleteNodes}
-          onSelectOnly={onSelectOnly}
-          onClose={onClose}
-        />
+        <>
+          <SelectionItems
+            nodeId={nodeId}
+            nodeLabel={nodeLabel}
+            selection={selection}
+            onDeleteNodes={onDeleteNodes}
+            onSelectOnly={onSelectOnly}
+            onClose={onClose}
+          />
+          <ModelActionItems nodeId={nodeId} selectionIds={selection.map((s) => s.id)} onClose={onClose} />
+        </>
       ) : renaming ? (
         <div style={{ padding: "6px 10px" }}>
           <input
@@ -169,6 +173,7 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
           {!isComposition && !isCollapsedMechComp && (
             <MenuItem onClick={handleWhenFinished}>Runs when… finishes</MenuItem>
           )}
+          <ModelActionItems nodeId={nodeId} selectionIds={[nodeId]} onClose={onClose} />
           {canRename && varName && onDeleteNodes && (
             <MenuItem testId="node-menu-delete" onClick={() => { onClose(); onDeleteNodes([varName]); }}>
               Delete
@@ -216,6 +221,32 @@ function SelectionItems({
           Select only “{nodeLabel}”
         </MenuItem>
       )}
+    </>
+  );
+}
+
+/**
+ * The model actions that apply to what was clicked (#657): "Add learning to
+ * this pathway…" and the others in nodeMenuActions.ts, after a separator.
+ */
+function ModelActionItems({ nodeId, selectionIds, onClose }: { nodeId: string; selectionIds: string[]; onClose: () => void }) {
+  const items = useNodeMenuActions({ nodeId, selectionIds });
+  if (items.length === 0) return null;
+  return (
+    <>
+      <div role="separator" style={{ height: 1, margin: "4px 0", background: "var(--pnv-border-faint)" }} />
+      {items.map(({ action, label }) => (
+        <MenuItem
+          key={action.id}
+          testId={`node-menu-${action.id}`}
+          onClick={() => {
+            onClose();
+            action.run({ nodeId, selectionIds });
+          }}
+        >
+          {label}
+        </MenuItem>
+      ))}
     </>
   );
 }

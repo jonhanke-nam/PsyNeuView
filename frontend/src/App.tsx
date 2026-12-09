@@ -35,6 +35,7 @@ import { useFrameFit } from "./hooks/useFrameFit";
 import { ExternalChangeModal } from "./components/common/ExternalChangeModal";
 import { ChangesSinceSaveDialog } from "./components/common/ChangesSinceSaveDialog";
 import { RevertToSaveDialog } from "./components/common/RevertToSaveDialog";
+import { AddLearningDialog } from "./components/graph/AddLearningDialog";
 import { KeyboardShortcutsReference } from "./components/common/KeyboardShortcutsReference";
 import { TutorialChoiceDialog } from "./components/common/TutorialChoiceDialog";
 import { registerCommand } from "./shortcuts/commands";
@@ -378,6 +379,7 @@ export default function App() {
         {/* What the unsaved changes are, against the file on disk (#1348). */}
         <ChangesSinceSaveDialog />
         <RevertToSaveDialog />
+        <AddLearningDialog />
         <TutorialChoiceDialog />
         {/* Help ▸ Keyboard Shortcuts, ⌘/ and "?" (#292). After Settings in the
             page, so opened from Settings it draws on top. */}
