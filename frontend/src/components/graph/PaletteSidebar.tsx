@@ -39,6 +39,7 @@ import { ComponentIcon } from "./ComponentIcon";
 import { Button } from "@/components/common/Button";
 import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
+import { usePlaceModeStore } from "@/stores/placeModeStore";
 import { buildMenuSections, countLeaves, quickSections } from "@/utils/menuSections";
 
 /** #354: the drag is over, dropped or not. */
@@ -944,11 +945,26 @@ function CompactCategoryIcon({
   node: TaxonomyNode;
   isActive: boolean;
 }) {
+  // #696: while a component of this category is picked up, the tile shows
+  // its icon, shaded and ringed, with a "+" ("+∞" while Keep placing is on);
+  // clicking the tile then ends placing.
+  const armedType = usePaletteStore((s) => s.armed?.type ?? null);
+  const placeMode = usePlaceModeStore((s) => s.mode);
+  const pickedHere = useMemo(
+    () => (armedType && collectAllDefs([node]).some((d) => d.type === armedType) ? armedType : null),
+    [armedType, node],
+  );
+  const pickedDef = pickedHere ? findDefByType(pickedHere) : undefined;
+  const pickedIcon = pickedHere ? iconForType(pickedHere) : undefined;
   const icon = iconForCategory(node.id);
   // #608 decision 1: a readable label under the icon, when asked for.
   const labelled = usePaletteStore((s) => s.stripLabels);
   const toggle = (fromKeyboard = false) => {
     const store = usePaletteStore.getState();
+    if (pickedHere) {
+      store.setArmed(null);
+      return;
+    }
     if (store.compactFlyoutNodeId === node.id) store.closeCompactFlyout();
     else store.openCompactFlyout(node.id, fromKeyboard);
   };
@@ -963,14 +979,15 @@ function CompactCategoryIcon({
       tabIndex={0}
       // #411: opened from the keyboard, the menu takes focus.
       onKeyDown={(e) => activateOnKey(e, () => toggle(true))}
-      aria-label={node.label}
+      aria-label={pickedHere ? `${node.label}: placing ${pickedHere}; click to finish` : node.label}
       aria-expanded={isActive}
+      data-picked={pickedHere ?? undefined}
       // #608 decision 1: says what the icon does (the panel's tooltip, decision 10).
-      data-tip={categoryTooltip(node.label)}
+      data-tip={pickedHere ? `Placing ${pickedHere}: click to finish` : categoryTooltip(node.label)}
       data-testid="palette-category"
       data-category={node.id}
       // #387: the open category is shaded as well as outlined (index.css).
-      data-active={isActive ? "true" : undefined}
+      data-active={isActive || pickedHere ? "true" : undefined}
       className="pnv-palette-tile"
       style={{
         // Labelled, the tile takes the strip's width less a hair each side,
@@ -997,10 +1014,33 @@ function CompactCategoryIcon({
       }}
     >
       {/* #608 decision 12: categories stay black; the corner chevron is what sets them apart. */}
-      {icon ? (
+      {pickedHere ? (
+        pickedIcon ? (
+          <ComponentIcon icon={pickedIcon} size={18} color={pickedDef?.color ?? "var(--pnv-text-body)"} />
+        ) : (
+          <span style={{ color: pickedDef?.color }}>{pickedDef?.icon}</span>
+        )
+      ) : icon ? (
         <ComponentIcon icon={icon} size={18} color="var(--pnv-text-body)" />
       ) : (
         node.label.charAt(0).toUpperCase()
+      )}
+      {pickedHere && (
+        <span
+          data-testid="palette-category-badge"
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            top: 1,
+            right: 2,
+            fontSize: "var(--pnv-fs-9)",
+            fontWeight: 700,
+            lineHeight: 1,
+            color: "var(--pnv-primary)",
+          }}
+        >
+          {placeMode === "keep" ? "+∞" : "+"}
+        </span>
       )}
       {labelled && (
         <span

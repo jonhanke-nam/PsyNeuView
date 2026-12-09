@@ -67,6 +67,8 @@ import { addNodeToModel, deleteProjection, deleteSchedulingCondition, editBroke,
 import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
 import { ParameterEstimationDialog } from "./ParameterEstimationDialog";
+import { PlaceGhost } from "./PlaceGhost";
+import { Button } from "@/components/common/Button";
 import { type Direction, ProjectionDirectionChooser } from "./ProjectionDirectionChooser";
 import { firstRole, useProjectionOrderStore } from "@/stores/projectionOrderStore";
 import { inNodeLayer } from "./canvasLayers";
@@ -1443,7 +1445,11 @@ export function GraphCanvas() {
           // pressed look, the closed hand for a drag, and the pointer over a
           // control point (never the hand).
           // #252: a crosshair while a component waits to be put down.
-          className={graphPointerClass(pointer) + (armed ? " graph-placing" : "")}
+          className={
+            graphPointerClass(pointer) + (armed ? " graph-placing" : "")
+            // #696: placing several, a click on a mechanism selects it, so the pointer there is the plain one.
+            + (armed && placeMode === "keep" && !isProjectionType(armed.type) && !isFunctionType(armed.type) ? " graph-placing-keep" : "")
+          }
           style={{
             flex: 1,
             minWidth: 0,
@@ -1473,7 +1479,11 @@ export function GraphCanvas() {
                 borderRadius: 6,
                 fontSize: "var(--pnv-fs-13)",
                 boxShadow: "var(--pnv-shadow-banner)",
+                // #696: the bar's Done button takes clicks; the rest lets them through.
                 pointerEvents: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
               }}
             >
               Click the node that <b>{pendingConditionGesture.ownerLabel}</b> should
@@ -1521,17 +1531,34 @@ export function GraphCanvas() {
                   <span>{placeMode === "keep" ? "Keep clicking to give it to more · Esc to finish." : "Esc to cancel."}</span>
                 </>
               ) : placeMode === "keep" ? (
-                // #696: placing several until Esc, the default.
-                <>
-                  Click to place <b>{armed.label}</b>{classAfter(armed)} · keep clicking to add more · Esc to finish.
-                </>
+                // #696: placing several until Esc, the default (the owner's wording).
+                <span>
+                  Placing <b>{armed.label}</b>{classAfter(armed)}: click to add · keep clicking for more · Done (Esc)
+                </span>
               ) : (
                 <>
                   Click where the new <b>{armed.label}</b>{classAfter(armed)} should go.{" "}
                   <span>{optionKeyName()}-click to put down several. Esc to cancel.</span>
                 </>
               )}
+              {placeMode === "keep" && !(armed.viaKeyboard && keyboardNote) && (
+                <Button
+                  kind="small"
+                  data-testid="place-component-done"
+                  onClick={() => usePaletteStore.getState().setArmed(null)}
+                  style={{ pointerEvents: "auto" }}
+                >
+                  Done
+                </Button>
+              )}
             </div>
+          )}
+          {/* #696: said once when placing starts, for a screen reader. */}
+          <div aria-live="polite" className="pnv-sr-only" data-testid="place-component-announce">
+            {armed && !armed.viaKeyboard ? `Placing ${armed.label}. Press Escape to finish` : ""}
+          </div>
+          {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && (
+            <PlaceGhost label={armed.label} type={armed.type} container={containerRef} />
           )}
           {directionChooser && (
             <ProjectionDirectionChooser
