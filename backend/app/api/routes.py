@@ -71,6 +71,7 @@ from app.services import deployment_mode
 from app.services import experimental
 from app.services.assistant.same_site import same_site
 from app.services import run_limits
+from app.services import trial_sets
 from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migrate as migrate_placement
 from app.services import sidecar_copy
 from app.services.converter import is_standardized_format, detect_format_issues, convert_to_standard_format, convert_star_imports
@@ -3019,6 +3020,10 @@ def structural_change(request: StructuralChangeRequest):
     # app's ModelIsViewOnly handler: 409 with the rule's own reason.
     edit_lock.guard(request.file_path)
 
+    # #673: a trial set must leave a model that still builds; if it doesn't,
+    # the file is put back as it was and the change is refused.
+    is_set = request.changes.get("action") in trial_sets.SET_ACTIONS
+    before = path.read_text() if is_set else None
     try:
         updated_source = apply_structural_change(request.file_path, request.changes)
     except (ValueError, NotImplementedError) as e:
@@ -3026,7 +3031,16 @@ def structural_change(request: StructuralChangeRequest):
 
     try:
         model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
+        why = trial_sets.failed_to_build(updated_source, request.changes, model) if is_set else None
+        if why:
+            raise RuntimeError(why)
     except Exception as e:
+        if is_set:
+            write_model_source(path, before)
+            raise HTTPException(
+                status_code=400,
+                detail=f"The model didn't build with this change, so the code was left as it was: {e}",
+            )
         return LoadModelResponse(
             model=_attach_dangling(
                 {"compositions": [], "lineMap": {}, "error": str(e)},
@@ -4315,3 +4329,76 @@ def connection_targets_endpoint(request: ConnectionTargetsRequest):
     if "targets" not in result:
         raise HTTPException(status_code=400, detail=result.get("error", "No targets"))
     return result
+
+
+# --- Trial sets (#673) ---
+
+
+class TrialSetNode(BaseModel):
+    varName: str
+    name: str
+    role: str = "input"
+    ports: list[dict] = []
+
+
+class TrialFileParseRequest(BaseModel):
+    nodes: list[TrialSetNode]
+    kind: str = "run"
+    # The file's text (a browser reads it), or its path (the Mac app's
+    # native picker gives a path, PsyNeuView-MacApp's pnvFile bridge).
+    text: str | None = None
+    path: str | None = None
+    filename: str | None = None
+
+
+@router.post("/trial-sets/parse")
+def parse_trial_file(request: TrialFileParseRequest):
+    """Read trials from a CSV, YAML or JSON file for the import preview.
+
+    Nothing is written: the page shows what was read, with each problem
+    named by row and column, and the user chooses what to do with it.
+    """
+    name = request.filename or (Path(request.path).name if request.path else "trials.csv")
+    text = request.text
+    if text is None:
+        if not request.path:
+            raise HTTPException(status_code=400, detail="No file was given.")
+        p = Path(request.path).expanduser()
+        if p.suffix.lower() not in trial_sets.IMPORT_SUFFIXES:
+            raise HTTPException(status_code=400, detail="Trials are read from CSV, YAML or JSON files.")
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail=f"There's no file at {p}.")
+        if p.stat().st_size > trial_sets.MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=400, detail="That file is too large to read as trials (over 5 MB).")
+        text = p.read_text(encoding="utf-8-sig", errors="replace")
+    elif len(text.encode("utf-8")) > trial_sets.MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=400, detail="That file is too large to read as trials (over 5 MB).")
+    fmt = Path(name).suffix.lstrip(".") or "csv"
+    result = trial_sets.parse_trials_file(
+        text, fmt, [n.model_dump() for n in request.nodes], request.kind,
+    )
+    result["filename"] = name
+    return result
+
+
+class TrialSetExportRequest(BaseModel):
+    format: str = "csv"
+    kind: str = "run"
+    name: str | None = None
+    nodes: list[TrialSetNode]
+    inputs: dict
+    targets: dict | None = None
+    epochs: int | None = None
+
+
+@router.post("/trial-sets/export")
+def export_trial_set(request: TrialSetExportRequest):
+    """A set's trials as CSV, YAML or JSON text, for the page to save."""
+    try:
+        text = trial_sets.export_trials(
+            request.format, request.kind, [n.model_dump() for n in request.nodes],
+            request.inputs, request.targets, request.epochs, request.name,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"text": text}
