@@ -206,6 +206,8 @@ reward now, plus the prediction now, minus the prediction a moment ago. Train
 `conditioning` in the **Learn** tab (five trials, the cue on throughout, the
 reward at timestep 7): the prediction error falls from about 0.06 to 0. Inside
 the trial it moved earlier a timestep at a time, reached the start and vanished.
+The model keeps what it learned, as PsyNeuLink does, so click **Reset to the
+code's weights** to start the next training untrained, as the notebook does.
 Then make the cue come on part-way through, as the notebook's light does (one
 trial, the cue's first three timesteps 0, 50 epochs): the error starts at 0.1,
 dips to about 0.02 while it's spread out on its way back, and climbs back to

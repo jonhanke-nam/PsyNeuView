@@ -130,6 +130,20 @@ steps:
     act:
       next: true
 
+  - id: fresh-weights
+    anchor:
+      testid: learn-weights-reset
+    instruct: >-
+      The model keeps what it just learned, as PsyNeuLink does, so another
+      Learn would carry on from it. The notebook starts the late cue from
+      untrained weights: click Reset to the code's weights.
+    say: >-
+      Start again from untrained weights, as the notebook does.
+    done:
+      hidden: learn-weights-reset
+    act:
+      click: learn-weights-reset
+
   - id: train-late-cue
     anchor:
       testid: tab-learn
