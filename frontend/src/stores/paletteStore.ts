@@ -21,6 +21,18 @@
  */
 
 import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
+import {
+  DEFAULT_RECENT_RULE,
+  RECENT_WITHIN_DEFAULT,
+  RECENT_WITHIN_MAX,
+  isRecentMode,
+  isRecentUnit,
+  parseLog,
+  recordRecent,
+  selectRecent,
+  type RecentEntry,
+  type RecentRule,
+} from "@/utils/recents";
 import type { NameMode } from "@/utils/paletteText";
 import { create } from "zustand";
 import { loadComponentsStart } from "./componentsPanelStartStore";
@@ -39,11 +51,50 @@ export const DEFAULT_STRIP_SHORTCUTS = false;
 
 /**
  * #706: Settings ▸ Appearance ▸ Components panel ▸ Show recently used
- * components, off by default, and How many to keep (3; 1 to 10). Recents are
- * recorded either way, so turning it on shows them straight away.
+ * components, off by default, and Recent means: the last N used (3; 1 to
+ * 10), those used in the last k minutes or hours (1 hour), or those used
+ * this session (utils/recents.ts). Recents are recorded either way, with
+ * their times, so turning it on shows them straight away.
  */
 export const SHOW_RECENT_KEY = "psyneuview.components.showRecent";
 export const RECENT_COUNT_KEY = "psyneuview.components.recentCount";
+export const RECENT_MODE_KEY = "psyneuview.components.recentMode";
+export const RECENT_WITHIN_KEY = "psyneuview.components.recentWithin";
+export const RECENT_UNIT_KEY = "psyneuview.components.recentUnit";
+/** When this page was loaded: "this session" starts here. */
+export const SESSION_START = Date.now();
+
+function loadString(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function saveString(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked: the choice holds for this page.
+  }
+}
+
+export function clampRecentWithin(n: number): number {
+  return Number.isFinite(n) ? Math.min(RECENT_WITHIN_MAX, Math.max(1, Math.round(n))) : RECENT_WITHIN_DEFAULT;
+}
+
+export function loadRecentRule(): RecentRule {
+  const mode = loadString(RECENT_MODE_KEY);
+  const unit = loadString(RECENT_UNIT_KEY);
+  const within = loadString(RECENT_WITHIN_KEY);
+  return {
+    mode: isRecentMode(mode) ? mode : DEFAULT_RECENT_RULE.mode,
+    count: loadRecentCount(),
+    within: within === null ? RECENT_WITHIN_DEFAULT : clampRecentWithin(Number(within)),
+    unit: isRecentUnit(unit) ? unit : DEFAULT_RECENT_RULE.unit,
+  };
+}
 
 export function loadShowRecent(): boolean {
   try {
@@ -132,7 +183,15 @@ export function loadNameMode(): NameMode {
 }
 
 const LS_FAVORITES = "psyneuview_palette_favorites";
-const LS_RECENTS = "psyneuview_palette_recents";
+export const LS_RECENTS = "psyneuview_palette_recents";
+
+/** #706: the stored log (names only, before #706) and the list it gives now. */
+function initialRecents(): { recentRule: RecentRule; recentLog: RecentEntry[]; recentlyUsed: string[] } {
+  const now = Date.now();
+  const recentRule = loadRecentRule();
+  const recentLog = parseLog(loadJson<unknown>(LS_RECENTS, []), now);
+  return { recentRule, recentLog, recentlyUsed: selectRecent(recentLog, recentRule, now, SESSION_START) };
+}
 /** Whether the panel was left open (true) or folded (false); absent on a new install. */
 export const LS_OPEN = "psyneuview_palette_open";
 const LS_EXPANDED = "psyneuview_palette_expanded";
@@ -200,9 +259,13 @@ interface PaletteState {
   /** #706: the Recent section, off by default (a setting). */
   showRecent: boolean;
   setShowRecent: (show: boolean) => void;
-  /** #706: how many recently used components are kept (a setting, 1 to 10). */
-  recentCount: number;
-  setRecentCount: (n: number) => void;
+  /** #706: which components count as recent (settings; utils/recents.ts). */
+  recentRule: RecentRule;
+  setRecentRule: (rule: Partial<RecentRule>) => void;
+  /** #706: every component added, with its time, newest first (10 at most, a week at most). */
+  recentLog: RecentEntry[];
+  /** #706: work out the Recent list again, as time has passed. */
+  refreshRecent: () => void;
   /** #706: forget the recently used components. */
   clearRecent: () => void;
   /** #620: the Advanced group: parts PsyNeuLink usually builds for you (a setting). */
@@ -274,7 +337,7 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   searchQuery: "",
   expandedNodes: new Set(loadJson<string[]>(LS_EXPANDED, DEFAULT_EXPANDED)),
   favorites: loadJson<string[]>(LS_FAVORITES, []),
-  recentlyUsed: loadJson<string[]>(LS_RECENTS, []).slice(0, loadRecentCount()),
+  ...initialRecents(),
   compactFlyoutNodeId: null,
   compactFlyoutFromKeyboard: false,
   unavailable: null,
@@ -298,26 +361,31 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     recordSettingChanged("components-show-recent", String(show));
     set({ showRecent: show });
   },
-  recentCount: loadRecentCount(),
-  setRecentCount: (n) => {
-    const count = clampRecentCount(n);
-    const recents = get().recentlyUsed.slice(0, count);
-    try {
-      localStorage.setItem(RECENT_COUNT_KEY, String(count));
-      localStorage.setItem(LS_RECENTS, JSON.stringify(recents));
-    } catch {
-      // Storage blocked: the choice holds for this page.
+  setRecentRule: (change) => {
+    const old = get().recentRule;
+    const rule: RecentRule = {
+      mode: change.mode !== undefined && isRecentMode(change.mode) ? change.mode : old.mode,
+      count: change.count !== undefined ? clampRecentCount(change.count) : old.count,
+      within: change.within !== undefined ? clampRecentWithin(change.within) : old.within,
+      unit: change.unit !== undefined && isRecentUnit(change.unit) ? change.unit : old.unit,
+    };
+    if (rule.mode !== old.mode) { saveString(RECENT_MODE_KEY, rule.mode); recordSettingChanged("components-recent-means", rule.mode); }
+    if (rule.count !== old.count) { saveString(RECENT_COUNT_KEY, String(rule.count)); recordSettingChanged("components-recent-count", String(rule.count)); }
+    if (rule.within !== old.within || rule.unit !== old.unit) {
+      saveString(RECENT_WITHIN_KEY, String(rule.within));
+      saveString(RECENT_UNIT_KEY, rule.unit);
+      recordSettingChanged("components-recent-within", `${rule.within} ${rule.unit}`);
     }
-    recordSettingChanged("components-recent-count", String(count));
-    set({ recentCount: count, recentlyUsed: recents });
+    set({ recentRule: rule, recentlyUsed: selectRecent(get().recentLog, rule, Date.now(), SESSION_START) });
+  },
+  refreshRecent: () => {
+    const next = selectRecent(get().recentLog, get().recentRule, Date.now(), SESSION_START);
+    const cur = get().recentlyUsed;
+    if (next.length !== cur.length || next.some((t, i) => t !== cur[i])) set({ recentlyUsed: next });
   },
   clearRecent: () => {
-    try {
-      localStorage.setItem(LS_RECENTS, "[]");
-    } catch {
-      // Storage blocked: cleared for this page.
-    }
-    set({ recentlyUsed: [] });
+    saveString(LS_RECENTS, "[]");
+    set({ recentLog: [], recentlyUsed: [] });
   },
   showAdvanced: loadShowAdvanced(),
   setShowAdvanced: (show) => {
@@ -409,11 +477,16 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     set({ favorites: favs });
   },
   addRecentlyUsed: (type) => {
-    const recents = [type, ...get().recentlyUsed.filter((t) => t !== type)].slice(0, get().recentCount);
-    localStorage.setItem(LS_RECENTS, JSON.stringify(recents));
-    set({ recentlyUsed: recents });
+    const now = Date.now();
+    const log = recordRecent(get().recentLog, type, now);
+    saveString(LS_RECENTS, JSON.stringify(log));
+    set({ recentLog: log, recentlyUsed: selectRecent(log, get().recentRule, now, SESSION_START) });
   },
-  openCompactFlyout: (nodeId, fromKeyboard = false) => set({ compactFlyoutNodeId: nodeId, compactFlyoutFromKeyboard: fromKeyboard, flyoutQuery: "" }),
+  openCompactFlyout: (nodeId, fromKeyboard = false) => {
+    // #706: "the last k minutes" moves on with the clock.
+    get().refreshRecent();
+    set({ compactFlyoutNodeId: nodeId, compactFlyoutFromKeyboard: fromKeyboard, flyoutQuery: "" });
+  },
   closeCompactFlyout: () => set({ compactFlyoutNodeId: null, compactFlyoutFromKeyboard: false, flyoutQuery: "" }),
   flyoutQuery: "",
   setFlyoutQuery: (flyoutQuery) => set({ flyoutQuery }),

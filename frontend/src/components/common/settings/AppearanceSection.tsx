@@ -41,6 +41,7 @@ import {
 } from "@/stores/componentsPanelStartStore";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
+import { DEFAULT_RECENT_RULE, RECENT_WITHIN_MAX, isRecentMode, isRecentUnit, type RecentMode } from "@/utils/recents";
 import { resetPanelLayout } from "@/utils/resetPanelLayout";
 import { Button } from "../Button";
 import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
@@ -160,12 +161,7 @@ export function AppearanceSection() {
         <div style={{ marginTop: 14 }}>
           <ShowRecentRow />
         </div>
-        <div style={{ marginTop: 14 }}>
-          <RecentCountRow />
-        </div>
-        <div style={{ marginTop: 14 }}>
-          <ClearRecentRow />
-        </div>
+        <RecentDetails />
         <div style={{ marginTop: 14 }}>
           <StripShortcutsRow />
         </div>
@@ -472,29 +468,99 @@ function ShowRecentRow() {
   );
 }
 
-// #706: how many recently used components are kept.
-function RecentCountRow() {
-  const count = usePaletteStore((s) => s.recentCount);
-  const setCount = usePaletteStore((s) => s.setRecentCount);
+// #706: only with Show recently used components on: what Recent means, its
+// own field, and Clear; nested beneath the switch, in line with its words.
+function RecentDetails() {
+  const on = usePaletteStore((s) => s.showRecent);
+  if (!on) return null;
+  return (
+    <div data-testid="components-recent-details" style={{ marginLeft: 21 }}>
+      <div style={{ marginTop: 14 }}>
+        <RecentMeansRow />
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <ClearRecentRow />
+      </div>
+    </div>
+  );
+}
+
+const RECENT_MEANS: { id: RecentMode; label: string }[] = [
+  { id: "count", label: "The last N used" },
+  { id: "time", label: "Used in the last …" },
+  { id: "session", label: "Used this session" },
+];
+
+// #706: the last N used (default), those used in the last k minutes or
+// hours, or those used this session. Only the chosen one's field shows.
+function RecentMeansRow() {
+  const rule = usePaletteStore((s) => s.recentRule);
+  const setRule = usePaletteStore((s) => s.setRecentRule);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
-      <SettingLabel title="How many to keep" htmlFor="setting-components-recent-count">
-        How many recently used components are remembered and shown.
+      <SettingLabel title="Recent means" htmlFor="setting-components-recent-means">
+        Which components Recent lists, newest first and never more than{" "}
+        {RECENT_MAX}. This session means since PsyNeuView was opened or reloaded.
       </SettingLabel>
-      <select
-        id="setting-components-recent-count"
-        data-testid="setting-components-recent-count"
-        value={count}
-        onChange={(e) => setCount(Number(e.target.value))}
-        style={selectStyle}
-      >
-        {Array.from({ length: RECENT_MAX - RECENT_MIN + 1 }, (_, i) => RECENT_MIN + i).map((n) => (
-          <option key={n} value={n}>
-            {n}
-            {n === RECENT_DEFAULT ? " (default)" : ""}
-          </option>
-        ))}
-      </select>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <select
+          id="setting-components-recent-means"
+          data-testid="setting-components-recent-means"
+          value={rule.mode}
+          onChange={(e) => { if (isRecentMode(e.target.value)) setRule({ mode: e.target.value }); }}
+          style={selectStyle}
+        >
+          {RECENT_MEANS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+              {o.id === DEFAULT_RECENT_RULE.mode ? " (default)" : ""}
+            </option>
+          ))}
+        </select>
+        {rule.mode === "count" && (
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            N
+            <select
+              aria-label="How many recent components"
+              data-testid="setting-components-recent-count"
+              value={rule.count}
+              onChange={(e) => setRule({ count: Number(e.target.value) })}
+              style={selectStyle}
+            >
+              {Array.from({ length: RECENT_MAX - RECENT_MIN + 1 }, (_, i) => RECENT_MIN + i).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                  {n === RECENT_DEFAULT ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {rule.mode === "time" && (
+          <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input
+              type="number"
+              min={1}
+              max={RECENT_WITHIN_MAX}
+              aria-label="How many minutes or hours"
+              data-testid="setting-components-recent-within"
+              value={rule.within}
+              onChange={(e) => { if (e.target.value !== "") setRule({ within: Number(e.target.value) }); }}
+              style={{ ...selectStyle, width: 64 }}
+            />
+            <select
+              aria-label="Minutes or hours"
+              data-testid="setting-components-recent-unit"
+              value={rule.unit}
+              onChange={(e) => { if (isRecentUnit(e.target.value)) setRule({ unit: e.target.value }); }}
+              style={selectStyle}
+            >
+              <option value="minutes">minutes</option>
+              <option value="hours">hours (default)</option>
+            </select>
+          </span>
+        )}
+      </div>
     </div>
   );
 }

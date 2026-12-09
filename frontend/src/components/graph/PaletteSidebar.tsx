@@ -40,7 +40,7 @@ import { Button } from "@/components/common/Button";
 import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { usePlaceModeStore } from "@/stores/placeModeStore";
-import { countLeaves, recentItems as categoryRecents, treeLevel } from "@/utils/menuSections";
+import { RECENT_MAX, countLeaves, recentItems as categoryRecents, treeLevel } from "@/utils/menuSections";
 
 /** #354: the drag is over, dropped or not. */
 const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
@@ -661,9 +661,14 @@ function RecentSection({
 }) {
   const show = usePaletteStore((s) => s.showRecent);
   const recent = usePaletteStore((s) => s.recentlyUsed);
-  const count = usePaletteStore((s) => s.recentCount);
+  const log = usePaletteStore((s) => s.recentLog);
+  const rule = usePaletteStore((s) => s.recentRule);
   if (!show) return null;
-  const rows = categoryRecents(category, recent, count);
+  // #706: "the last N" counts within this category; the time and session
+  // rules have already picked the list, newest first, 10 at most.
+  const rows = rule.mode === "count"
+    ? categoryRecents(category, log.map((e) => e.type), rule.count)
+    : categoryRecents(category, recent, RECENT_MAX);
   if (rows.length === 0) return null;
   return (
     <div role="group" aria-labelledby="pnv-menu-heading-recent" data-testid="palette-section" data-section="recent">

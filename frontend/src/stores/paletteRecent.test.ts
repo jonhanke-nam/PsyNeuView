@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The suite runs on node, not jsdom: stub localStorage.
 const mem = new Map<string, string>();
 Object.defineProperty(globalThis, "localStorage", {
@@ -10,41 +10,64 @@ Object.defineProperty(globalThis, "localStorage", {
     clear: () => mem.clear(),
   },
 });
-import { RECENT_COUNT_KEY, SHOW_RECENT_KEY, clampRecentCount, loadRecentCount, loadShowRecent, usePaletteStore } from "./paletteStore";
+import { DEFAULT_RECENT_RULE } from "@/utils/recents";
+import { LS_RECENTS, RECENT_MODE_KEY, SESSION_START, SHOW_RECENT_KEY, clampRecentCount, loadRecentRule, loadShowRecent, usePaletteStore } from "./paletteStore";
 
-describe("Recently used components (#706)", () => {
+// A fixed clock, an hour into this session (which began when the page loaded).
+const T0 = SESSION_START + 60 * 60_000;
+
+describe("Recently used components in the store (#706)", () => {
   beforeEach(() => {
     localStorage.clear();
-    usePaletteStore.setState({ showRecent: false, recentCount: 3, recentlyUsed: [] });
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    usePaletteStore.setState({ showRecent: false, recentRule: { ...DEFAULT_RECENT_RULE }, recentLog: [], recentlyUsed: [] });
   });
+  afterEach(() => vi.useRealTimers());
 
-  it("Show recently used components is off by default; keep 3 by default", () => {
+  it("Show recently used components is off by default; Recent means the last 3 by default", () => {
     expect(loadShowRecent()).toBe(false);
-    expect(loadRecentCount()).toBe(3);
+    expect(loadRecentRule()).toEqual(DEFAULT_RECENT_RULE);
   });
 
-  it("recents are recorded while the setting is off, newest first, up to the count", () => {
+  it("recents are recorded with their time while the setting is off; the list follows the rule", () => {
     const s = usePaletteStore.getState();
-    for (const t of ["A", "B", "C", "D"]) s.addRecentlyUsed(t);
+    for (const t of ["A", "B", "C", "D"]) {
+      s.addRecentlyUsed(t);
+      vi.advanceTimersByTime(10 * 60_000);
+    }
     expect(usePaletteStore.getState().recentlyUsed).toEqual(["D", "C", "B"]);
+    const stored = JSON.parse(localStorage.getItem(LS_RECENTS)!);
+    expect(stored[0]).toEqual({ type: "D", at: T0 + 30 * 60_000 });
+    // In the last 25 minutes (now T0 + 40 min): D (10 min ago) and C (20 min ago).
+    usePaletteStore.getState().setRecentRule({ mode: "time", within: 25, unit: "minutes" });
+    expect(usePaletteStore.getState().recentlyUsed).toEqual(["D", "C"]);
+    expect(localStorage.getItem(RECENT_MODE_KEY)).toBe("time");
+    // Time passes: refreshing drops what has aged out.
+    vi.advanceTimersByTime(10 * 60_000);
+    usePaletteStore.getState().refreshRecent();
+    expect(usePaletteStore.getState().recentlyUsed).toEqual(["D"]);
   });
 
-  it("How many to keep is 1 to 10; lowering it forgets the older ones", () => {
+  it("the last N is 1 to 10; the log keeps 10 whatever N is", () => {
     expect(clampRecentCount(0)).toBe(1);
     expect(clampRecentCount(42)).toBe(10);
-    const s = usePaletteStore.getState();
-    s.setRecentCount(10);
-    for (const t of ["A", "B", "C", "D", "E"]) usePaletteStore.getState().addRecentlyUsed(t);
-    expect(usePaletteStore.getState().recentlyUsed).toHaveLength(5);
-    usePaletteStore.getState().setRecentCount(2);
-    expect(usePaletteStore.getState().recentlyUsed).toEqual(["E", "D"]);
-    expect(localStorage.getItem(RECENT_COUNT_KEY)).toBe("2");
+    for (let i = 0; i < 12; i++) usePaletteStore.getState().addRecentlyUsed(`T${i}`);
+    expect(usePaletteStore.getState().recentLog).toHaveLength(10);
+    expect(usePaletteStore.getState().recentlyUsed).toEqual(["T11", "T10", "T9"]);
+    usePaletteStore.getState().setRecentRule({ count: 10 });
+    expect(usePaletteStore.getState().recentlyUsed).toHaveLength(10);
   });
 
-  it("Clear recent components empties them; the setting is stored", () => {
-    usePaletteStore.getState().addRecentlyUsed("A");
-    usePaletteStore.getState().clearRecent();
-    expect(usePaletteStore.getState().recentlyUsed).toEqual([]);
+  it("Clear recent components empties them in every mode", () => {
+    for (const mode of ["count", "time", "session"] as const) {
+      usePaletteStore.getState().setRecentRule({ mode });
+      usePaletteStore.getState().addRecentlyUsed("A");
+      expect(usePaletteStore.getState().recentlyUsed, mode).toEqual(["A"]);
+      usePaletteStore.getState().clearRecent();
+      expect(usePaletteStore.getState().recentlyUsed, mode).toEqual([]);
+      expect(localStorage.getItem(LS_RECENTS)).toBe("[]");
+    }
     usePaletteStore.getState().setShowRecent(true);
     expect(localStorage.getItem(SHOW_RECENT_KEY)).toBe("true");
   });
