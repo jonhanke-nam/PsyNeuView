@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -84,14 +85,155 @@ class AgentError(Exception):
 
     ``status`` is the HTTP status the agent answered with, when it answered
     with an error; ``unreachable`` is true when no answer came at all (no
-    network, refused, timed out). Test connection (#368) words its message
-    from these."""
+    network, refused, timed out), and ``timed_out`` when it was the wait
+    that ran out. Test connection (#368) words its message from these.
+    ``reason`` names the kind of trouble for the page (#586), one of the
+    ``REASON_*`` values, and ``retry_after`` is the seconds the service
+    asked us to wait, when it said."""
 
-    def __init__(self, message: str, *, status: int | None = None, detail: str = "", unreachable: bool = False):
+    def __init__(
+        self,
+        message: str,
+        *,
+        status: int | None = None,
+        detail: str = "",
+        unreachable: bool = False,
+        timed_out: bool = False,
+        reason: str = "",
+        retry_after: float | None = None,
+        error_type: str = "",
+    ):
         super().__init__(message)
         self.status = status
         self.detail = detail
         self.unreachable = unreachable
+        self.timed_out = timed_out
+        self.reason = reason
+        self.retry_after = retry_after
+        #: The service's own name for the error (Anthropic: ``error.type``), when it gave one.
+        self.error_type = error_type
+
+
+# ── why a turn failed, in plain words (#586) ─────────────────────────────
+
+#: No key is saved for an agent that needs one. Checked before anything is sent.
+REASON_NO_KEY = "no_key"
+#: No agent is chosen, or the chosen one is missing its server address.
+REASON_NOT_SET_UP = "not_set_up"
+#: Claude over MCP is chosen: the conversation happens in Claude, not here.
+REASON_MCP = "mcp"
+#: The service refused the key (401, 403).
+REASON_KEY_REFUSED = "key_refused"
+#: Too many requests (429).
+REASON_RATE_LIMITED = "rate_limited"
+#: The service is down, overloaded, unreachable or too slow (5xx, network, timeout).
+REASON_UNAVAILABLE = "unavailable"
+#: The Anthropic account has run out of credit (a 400 that says so).
+REASON_OUT_OF_CREDIT = "out_of_credit"
+#: The service doesn't know the model chosen.
+REASON_MODEL_NOT_FOUND = "model_not_found"
+#: Anything else: the status and the service's own words, briefly.
+REASON_OTHER = "other"
+
+#: The reasons the fix for is in Settings ▸ AI assistant; the page offers a button there.
+SETTINGS_REASONS = frozenset({REASON_NO_KEY, REASON_NOT_SET_UP, REASON_KEY_REFUSED, REASON_MODEL_NOT_FOUND, REASON_OUT_OF_CREDIT})
+
+NO_KEY_MESSAGE = "No API key is set for the assistant. Add one in Settings ▸ AI assistant, or connect Claude instead."
+
+OUT_OF_CREDIT_MESSAGE = (
+    "Your Anthropic account is out of credit. Add credit in the Anthropic console, "
+    "or connect Claude through your subscription instead."
+)
+
+
+def _is_out_of_credit(e: AgentError) -> bool:
+    """Anthropic says so with ``billing_error``, or a 400 whose text names the credit balance."""
+    if e.error_type == "billing_error":
+        return True
+    return e.status in (400, 402, 403) and "credit balance" in (e.detail or "").lower()
+
+
+#: The service's own words are shown at most this long.
+MAX_DETAIL_SHOWN = 200
+
+
+def _retry_words(seconds: float | None) -> str:
+    if seconds is None:
+        return "Wait a minute, then try again."
+    seconds = max(1, int(round(seconds)))
+    if seconds < 90:
+        return f"Try again in {seconds} second{'s' if seconds != 1 else ''}."
+    minutes = int(round(seconds / 60))
+    return f"Try again in about {minutes} minutes."
+
+
+def plain_error(e: AgentError, *, host: str, model: str, has_key: bool) -> AgentError:
+    """The same failure, said in plain words with what to do (#586). The
+    message never holds the key: the service's own words were scrubbed of
+    it in :func:`_send`, and nothing else here comes from the request."""
+    status = e.status
+    detail = (e.detail or "").strip()
+    model_words = f"the model {model}" if model else "the server's default model"
+
+    def made(message: str, reason: str) -> AgentError:
+        return AgentError(
+            message, status=status, detail=e.detail, unreachable=e.unreachable, timed_out=e.timed_out,
+            reason=reason, retry_after=e.retry_after, error_type=e.error_type,
+        )
+
+    if e.unreachable:
+        if e.timed_out:
+            return made(f"The service at {host} didn't answer in time. Try again in a little while; if it keeps happening, check the network.", REASON_UNAVAILABLE)
+        return made(f"Couldn't reach the service at {host}. Check the network, and the server address in Settings ▸ AI assistant.", REASON_UNAVAILABLE)
+    if _is_out_of_credit(e):
+        return made(OUT_OF_CREDIT_MESSAGE, REASON_OUT_OF_CREDIT)
+    if status in (401, 403):
+        if not has_key:
+            return made(f"The service at {host} needs an API key (HTTP {status}). Add one in Settings ▸ AI assistant.", REASON_NO_KEY)
+        return made(f"The service refused the API key (HTTP {status}). It may be mistyped, expired or revoked: check it in Settings ▸ AI assistant.", REASON_KEY_REFUSED)
+    if status == 404 or (status == 400 and "model" in detail.lower()):
+        return made(f"The service doesn't recognise {model_words} (HTTP {status}). Choose another in Settings ▸ AI assistant.", REASON_MODEL_NOT_FOUND)
+    if status == 429:
+        return made(f"The service is limiting how often it can be used (HTTP 429). {_retry_words(e.retry_after)}", REASON_RATE_LIMITED)
+    if status is not None and 500 <= status <= 599:
+        later = _retry_words(e.retry_after) if e.retry_after is not None else "Try again in a little while."
+        return made(f"The service is unavailable or overloaded right now (HTTP {status}). {later}", REASON_UNAVAILABLE)
+    if status is not None:
+        words = detail[:MAX_DETAIL_SHOWN] + ("…" if len(detail) > MAX_DETAIL_SHOWN else "")
+        return made(f"The service answered with an error (HTTP {status})" + (f": {words}" if words else "."), REASON_OTHER)
+    # A redirect refused, an answer that wasn't JSON, a refusal: already plain.
+    text = str(e)
+    return made(text[:1].upper() + text[1:], e.reason or REASON_OTHER)
+
+
+def _parse_retry_after(value: str | None) -> float | None:
+    """``Retry-After``: seconds, or an HTTP date. None when absent or odd."""
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        seconds = float(value)
+        return seconds if 0 <= seconds < 86400 else None
+    except ValueError:
+        pass
+    from email.utils import parsedate_to_datetime
+
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if when is None:
+        return None
+    seconds = when.timestamp() - time.time()
+    return seconds if 0 <= seconds < 86400 else None
+
+
+def _scrub(text: str, secrets: list[str]) -> str:
+    """The service's words with any echo of the key taken out."""
+    for secret in secrets:
+        if secret and len(secret) >= 8:
+            text = text.replace(secret, "[the key]")
+    return text
 
 
 class Agent(Protocol):
@@ -103,7 +245,8 @@ def make_agent(agent_settings: dict, *, key: str | None) -> Agent:
     kind = agent_settings.get("type", "none")
     if kind == "anthropic":
         if not key:
-            raise AgentError("no API key is set for the Anthropic agent")
+            # Checked here, before anything is sent (#586).
+            raise AgentError(NO_KEY_MESSAGE, reason=REASON_NO_KEY)
         return AnthropicAgent(
             model=agent_settings.get("model") or DEFAULT_ANTHROPIC_MODEL,
             key=key,
@@ -111,15 +254,15 @@ def make_agent(agent_settings: dict, *, key: str | None) -> Agent:
         )
     if kind == "openai_compatible":
         if not agent_settings.get("base_url"):
-            raise AgentError("the OpenAI-compatible agent needs a server address (Settings: AI assistant)")
+            raise AgentError("No server address is set for the assistant's agent. Add one in Settings ▸ AI assistant.", reason=REASON_NOT_SET_UP)
         return OpenAICompatibleAgent(
             model=agent_settings.get("model") or "",
             key=key,
             base_url=agent_settings["base_url"],
         )
     if kind == "claude_mcp":
-        raise AgentError("with Claude over MCP, talk to the assistant in Claude Desktop or Claude Code; proposals appear here")
-    raise AgentError("no agent is chosen in Settings")
+        raise AgentError("With Claude over MCP, talk to the assistant in Claude Desktop or Claude Code; proposals appear here.", reason=REASON_MCP)
+    raise AgentError("No agent is chosen for the assistant. Choose one in Settings ▸ AI assistant, or connect Claude.", reason=REASON_NOT_SET_UP)
 
 
 # ── shared HTTP ──────────────────────────────────────────────────────────
@@ -159,6 +302,8 @@ def _get_json(url: str, headers: dict, *, timeout: float = REQUEST_TIMEOUT_SECON
 def _send(request: urllib.request.Request, headers: dict, timeout: float) -> dict:
     for name, value in headers.items():
         request.add_header(name, value)
+    # What the service says back is shown; if it echoes the key, that isn't.
+    secrets = [str(v).removeprefix("Bearer ").strip() for k, v in headers.items() if k.lower() in ("x-api-key", "authorization")]
     try:
         with _opener.open(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -166,16 +311,27 @@ def _send(request: urllib.request.Request, headers: dict, timeout: float) -> dic
         raise AgentError(str(e)) from None
     except urllib.error.HTTPError as e:
         detail = ""
+        error_type = ""
         try:
             payload = json.loads(e.read().decode("utf-8"))
-            detail = str(payload.get("error", {}).get("message") or payload.get("error") or "")[:300]
+            error = payload.get("error") if isinstance(payload, dict) else None
+            detail = str((error.get("message") if isinstance(error, dict) else error) or (payload.get("message") if isinstance(payload, dict) else "") or "")[:300]
+            if isinstance(error, dict) and isinstance(error.get("type"), str):
+                error_type = error["type"][:64]
         except Exception:
             pass
-        raise AgentError(f"the agent answered HTTP {e.code}" + (f": {detail}" if detail else ""), status=e.code, detail=detail) from None
+        detail = _scrub(detail, secrets)
+        retry_after = _parse_retry_after(e.headers.get("retry-after") if e.headers is not None else None)
+        raise AgentError(
+            f"the agent answered HTTP {e.code}" + (f": {detail}" if detail else ""),
+            status=e.code, detail=detail, retry_after=retry_after, error_type=error_type,
+        ) from None
     except urllib.error.URLError as e:
-        raise AgentError(f"couldn't reach the agent: {e.reason}", unreachable=True) from None
+        if isinstance(e.reason, TimeoutError):
+            raise AgentError("couldn't reach the agent: it didn't answer in time", unreachable=True, timed_out=True) from None
+        raise AgentError(f"couldn't reach the agent: {_scrub(str(e.reason), secrets)}", unreachable=True) from None
     except TimeoutError:
-        raise AgentError("couldn't reach the agent: it didn't answer in time", unreachable=True) from None
+        raise AgentError("couldn't reach the agent: it didn't answer in time", unreachable=True, timed_out=True) from None
     except OSError as e:
         raise AgentError(f"couldn't reach the agent: {e.strerror or type(e).__name__}", unreachable=True) from None
     except ValueError as e:
@@ -243,25 +399,15 @@ def test_connection(agent_settings: dict, *, key: str | None, timeout: float = T
         _post_json(url, headers, body, timeout=timeout)
     except AgentError as e:
         ms = int((time.monotonic() - started) * 1000)
-        return ConnectionResult(False, kind, model, ms, _connection_message(e, host=host, model=model_words))
+        return ConnectionResult(False, kind, model, ms, _connection_message(e, host=host, model=model, has_key=bool(key)))
     ms = int((time.monotonic() - started) * 1000)
     return ConnectionResult(True, kind, model, ms, f"Connected to {name}, model {model_words}, in {ms} ms")
 
 
-def _connection_message(e: AgentError, *, host: str, model: str) -> str:
-    detail = (e.detail or "").lower()
-    if e.unreachable:
-        return f"Couldn't reach {host}. Check the network and the server address."
-    if e.status in (401, 403):
-        return f"The key was refused (HTTP {e.status})"
-    if e.status == 404 or (e.status == 400 and "model" in detail):
-        return f"The model name isn't recognised: {model}"
-    if e.status == 429:
-        return "Rate limited or out of credit (HTTP 429)"
-    if e.status is not None:
-        return f"The agent answered HTTP {e.status}" + (f": {e.detail}" if e.detail else "")
-    # A redirect refused, or an answer that wasn't JSON: the message is safe.
-    return str(e)[:1].upper() + str(e)[1:]
+def _connection_message(e: AgentError, *, host: str, model: str, has_key: bool = True) -> str:
+    """Test connection and the model list say what a conversation would
+    (#586): the same plain words from :func:`plain_error`."""
+    return str(plain_error(e, host=host, model=model, has_key=has_key))
 
 
 # ── The model list (#370) ────────────────────────────────────────────────
@@ -311,7 +457,7 @@ def list_models(agent_settings: dict, *, key: str | None, timeout: float = TEST_
         payload = _get_json(url, headers, timeout=timeout)
     except AgentError as e:
         host = urlparse(url).hostname or base
-        message = f"{host} has no model list (HTTP 404)" if e.status == 404 else _connection_message(e, host=host, model="")
+        message = f"{host} has no model list (HTTP 404)" if e.status == 404 else _connection_message(e, host=host, model="", has_key=bool(key))
         return ModelList(False, kind, [], DEFAULT_ANTHROPIC_MODEL if kind == "anthropic" else "", message)
     models = parse_models(payload)
     if not models:
@@ -372,7 +518,10 @@ class AnthropicAgent:
             ],
         }
         headers = {"x-api-key": self._key, "anthropic-version": ANTHROPIC_VERSION}
-        payload = _post_json(f"{self._base_url}/v1/messages", headers, body)
+        try:
+            payload = _post_json(f"{self._base_url}/v1/messages", headers, body)
+        except AgentError as e:
+            raise plain_error(e, host=urlparse(self._base_url).hostname or self._base_url, model=self.model, has_key=True) from None
         if payload.get("stop_reason") == "refusal":
             raise AgentError("the agent declined this request")
         reply = AgentReply(
@@ -428,7 +577,10 @@ class OpenAICompatibleAgent:
             ],
         }
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
-        payload = _post_json(f"{self._base_url}/v1/chat/completions", headers, body)
+        try:
+            payload = _post_json(f"{self._base_url}/v1/chat/completions", headers, body)
+        except AgentError as e:
+            raise plain_error(e, host=urlparse(self._base_url).hostname or self._base_url, model=self.model, has_key=bool(self._key)) from None
         try:
             message = payload["choices"][0]["message"]
         except (KeyError, IndexError, TypeError):

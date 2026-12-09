@@ -238,3 +238,31 @@ describe("show_graph's picture at the canvas's scale (#389)", () => {
     expect(fitToCanvas(sg, { nodes: [box("Z", 5, 5)], edges: [] })).toBe(sg);
   });
 });
+
+describe("line ends sharing a point (#587)", () => {
+  it("counts two ends on one node within the tolerance, not ends apart or on different nodes", () => {
+    const nodes = [box("W", 0, 0, 160, 160), box("R", 300, 0), box("T", 300, -100)];
+    const s = scoreGeometry({
+      nodes,
+      edges: [
+        // Cohen & Huston's horse race as it was: W→R and T→W a pixel apart on W.
+        line("1", "W", "R", [{ x: 80, y: 4 }, { x: 270, y: 0 }]),
+        line("2", "T", "W", [{ x: 270, y: -100 }, { x: 80, y: 5 }]),
+        // Well apart on W.
+        line("3", "R", "W", [{ x: 270, y: 10 }, { x: 78, y: 20 }]),
+        // Near the others, but its end is on R.
+        line("4", "T", "R", [{ x: 300, y: -85 }, { x: 290, y: -15 }]),
+      ],
+    });
+    expect(s.sharedEndPairs).toBe(1);
+    expect(s.worst.join("\n")).toContain("share a point on W");
+  });
+
+  it("must be 0, or in Like show_graph no more than show_graph's own", () => {
+    const base: Measured = { edges: 2, nodes: 2, throughNodePairs: 0, nodeOverlapPairs: 0, edgeOverlapPairs: 0, edgeOverlapLen: 0, wiggles: 0, hooks: 0 };
+    const bad = { ...base, sharedEndPairs: 1 };
+    expect(ratchet({ k: bad }, { k: bad }).failures).toHaveLength(1);
+    expect(ratchet({ k: { ...bad, showGraphSharedEndPairs: 1 } }, { k: base }).failures).toEqual([]);
+    expect(ratchet({ k: { ...bad, sharedEndPairs: 2, showGraphSharedEndPairs: 1 } }, { k: base }).failures).toHaveLength(1);
+  });
+});

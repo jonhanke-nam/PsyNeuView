@@ -198,8 +198,11 @@ class Session:
                     break
                 self._history.append({"role": "tool_results", "results": results})
         except agents.AgentError as e:
+            # The message is already plain and holds no key (#586); the log
+            # gets the kind and status only, never the service's words.
+            logger.info("assistant turn failed: reason=%s status=%s", e.reason or "other", e.status)
             if self._current(turn_id):
-                self.emit("error", message=str(e))
+                self.emit("error", message=str(e), reason=e.reason or agents.REASON_OTHER)
         except Exception as e:  # never let a turn take the server down
             logger.exception("assistant turn failed")
             if self._current(turn_id):

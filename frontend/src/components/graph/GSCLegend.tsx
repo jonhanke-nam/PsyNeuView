@@ -1,43 +1,47 @@
 /**
- * Draggable, toggleable legend for GraphStructureCondition edge types, and
- * for the node shapes the open model uses (#192, #193: show_graph's octagon
- * for a feedback sender, rectangle for a collapsed composition, and so on).
- * It opens when the model has either.
+ * Toggleable legend for GraphStructureCondition edge types, and for the node
+ * shapes the open model uses (#192, #193: show_graph's octagon for a feedback
+ * sender, rectangle for a collapsed composition, and so on). It opens when
+ * the model has either.
  *
- * - Toggle visibility with the button in the corner
- * - Drag to reposition anywhere on the canvas
- * - Position persists across sessions via localStorage
+ * Where it sits (#593): one anchor, a corner of the graph area and an offset
+ * from it (utils/legendAnchor.ts, stores/legendAnchorStore.ts), shared by the
+ * folded Legend button and the open panel. So the panel opens where its
+ * button is and grows away from the corner.
  *
- * Default placement (before any user drag) auto-picks the viewport
- * corner with the most space outside the node bounding box — refs #275.
- * Once the user drags the legend, `custom` flips true and the saved
- * absolute position takes over.
+ * - It stays wholly on screen: on every change to the graph area (a panel
+ *   opened or resized, the window resized, the Inspector docked right) it is
+ *   kept inside it, at its corner. Only when the area is smaller than the
+ *   panel does it fold to its button, opening again when there is room.
+ * - Drag it by its title anywhere in the graph area; on drop it snaps to the
+ *   nearest corner, keeping its offset from that corner. From the keyboard,
+ *   the title is a button the arrow keys send to another corner. The place
+ *   is remembered; Layout ▸ Reset panel layout puts it back.
+ * - It is an overlay Fit keeps the graph clear of (#533, #567), and a move
+ *   re-fits a view the app placed so nothing ends up under it.
  */
 
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { useGraphLegendStore } from "@/stores/graphLegendStore";
-import { useReactFlow, useStore } from "@xyflow/react";
+import { useLegendAnchorStore } from "@/stores/legendAnchorStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useFitGraph } from "@/hooks/useFitGraph";
+import { isViewUsers } from "@/utils/viewFit";
 import { DialogCloseButton } from "@/components/common/dialog/DialogHeader";
 import { isCircle, nodeShapeFor, polygonPoints, shapeTooltip, SHAPE_INFO, SHAPE_ORDER, type NodeShape } from "@/utils/nodeShape";
 import { PROJECTION_KIND_INFO, PROJECTION_KIND_ORDER, projectionKindsPresent, type ProjectionKind } from "@/utils/projectionLook";
-
-const STORAGE_KEY = "psyneuview-gsc-legend";
-const LEGEND_MARGIN = 12;
-
-type Corner = "tl" | "tr" | "bl" | "br";
-
-interface LegendPosition {
-  x: number;
-  y: number;
-  visible: boolean;
-  // When false, the legend renders in the auto-selected corner (computed
-  // from the post-fitView node bounding box). Flips true on first drag.
-  custom: boolean;
-}
-
-const DEFAULT_POS: LegendPosition = { x: 20, y: 20, visible: true, custom: false };
+import {
+  clampOffset,
+  cornerFloor,
+  cornerToward,
+  fitsIn,
+  passedThreshold,
+  snapToCorner,
+  type Floor,
+  type LegendAnchor,
+  type Size,
+} from "@/utils/legendAnchor";
 
 const LEGEND_ITEMS = [
   { color: "var(--pnv-gsc-before)", label: "before", dash: "6 3", description: "BeforeNode — must execute before target" },
@@ -55,40 +59,24 @@ const PROJECTION_ITEM = {
 };
 
 /**
- * The corner with the most room outside the nodes, never the bottom-left.
- *
- * React Flow's zoom and fit-view controls sit in the bottom-left corner. A
- * legend placed there covers them: the buttons stay visible but every click
- * lands on the legend (the EGO walkthrough's CI failure, #55). When the
- * bottom-left is the roomiest, the legend takes whichever of its neighbours
- * (bottom-right or top-left) has more room instead.
+ * CSS for something of `size` at `anchor`, clear of the controls (`floor`)
+ * and kept inside `area` once both are known.
  */
-export function pickLegendCorner(gaps: { left: number; right: number; top: number; bottom: number }): Corner {
-  const horiz: "l" | "r" = gaps.right >= gaps.left ? "r" : "l";
-  const vert: "t" | "b" = gaps.bottom >= gaps.top ? "b" : "t";
-  if (vert === "b" && horiz === "l") return gaps.right >= gaps.top ? "br" : "tl";
-  return `${vert}${horiz}` as Corner;
+function anchoredStyle(anchor: LegendAnchor, size: Size | null, area: Size | null, floor: Floor): React.CSSProperties {
+  const { dx, dy } = size && area
+    ? clampOffset(anchor, size, area, floor)
+    : { dx: Math.max(anchor.dx, floor.dx), dy: Math.max(anchor.dy, floor.dy) };
+  const left = anchor.corner.endsWith("l");
+  const top = anchor.corner.startsWith("t");
+  return {
+    left: left ? dx : undefined,
+    right: left ? undefined : dx,
+    top: top ? dy : undefined,
+    bottom: top ? undefined : dy,
+  };
 }
 
-// Only where the legend sits is remembered here. Whether it opens folded is
-// the Appearance setting (#7); an older stored `visible` is ignored.
-function loadPosition(): LegendPosition {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      const { visible: _ignored, ...where } = JSON.parse(stored);
-      return { ...DEFAULT_POS, ...where };
-    }
-  } catch {}
-  return DEFAULT_POS;
-}
-
-function savePosition(pos: LegendPosition) {
-  try {
-    const { visible: _notStored, ...where } = pos;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(where));
-  } catch {}
-}
+const sameSize = (a: Size | null, b: Size) => !!a && a.w === b.w && a.h === b.h;
 
 export function GSCLegend() {
   const gscConditions = useModelStore((s) => s.gscConditions);
@@ -96,24 +84,149 @@ export function GSCLegend() {
   const hasModel = useModelStore((s) => s.filePath) !== null;
   const filePath = useModelStore((s) => s.filePath);
   const legendStart = useGraphLegendStore((s) => s.start);
-  const [pos, setPos] = useState<LegendPosition>(() => ({ ...loadPosition(), visible: legendStart === "expanded" }));
-  // How it opens is the setting (#7): on every model opened, and right away
-  // when the setting changes. Show/Hide only folds it for this view.
+  const anchor = useLegendAnchorStore((s) => s.anchor);
+  const setAnchor = useLegendAnchorStore((s) => s.setAnchor);
+  // Whether it is open, as the person left it. How it opens is the setting
+  // (#7): on every model opened, and right away when the setting changes.
+  // Show/Hide only folds it for this view.
+  const [visible, setVisible] = useState(legendStart === "expanded");
   useEffect(() => {
-    setPos((p) => ({ ...p, visible: legendStart === "expanded" }));
+    setVisible(legendStart === "expanded");
   }, [filePath, legendStart]);
-  const [autoCorner, setAutoCorner] = useState<Corner>("br");
-  const legendRef = useRef<HTMLDivElement | null>(null);
-  const dragging = useRef(false);
-  const offset = useRef({ x: 0, y: 0 });
 
-  const { getNodes } = useReactFlow();
-  // React Flow's internal transform updates after fitView; subscribing
-  // here lets us recompute the corner whenever the view zooms/pans.
-  const transform = useStore((s) => s.transform);
+  // The graph area, and the Legend's own size open and folded, measured as
+  // they change (#593): what keeps it on screen.
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [area, setArea] = useState<Size | null>(null);
+  const [panelSize, setPanelSize] = useState<Size | null>(null);
+  const [buttonSize, setButtonSize] = useState<Size | null>(null);
+  // The zoom and fit controls' box, from the area's top left: the Legend
+  // keeps clear of them in the bottom-left (#55).
+  const [controls, setControls] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  // While dragged: where its top left is, from the area's top left.
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const isPanel = el?.dataset.testid === "gsc-legend";
+
+  useLayoutEffect(() => {
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    // The controls come and go with the canvas, so they are looked for each time.
+    let watchedControls: Element | null = null;
+    const measure = () => {
+      const controlsEl = parent.querySelector(".react-flow__controls");
+      if (controlsEl && controlsEl !== watchedControls) {
+        watchedControls = controlsEl;
+        ro.observe(controlsEl);
+      }
+      const a = { w: parent.clientWidth, h: parent.clientHeight };
+      setArea((old) => (sameSize(old, a) ? old : a));
+      if (controlsEl) {
+        const pr = parent.getBoundingClientRect();
+        const r = controlsEl.getBoundingClientRect();
+        const c = { x0: r.left - pr.left, y0: r.top - pr.top, x1: r.right - pr.left, y1: r.bottom - pr.top };
+        setControls((old) =>
+          old && old.x0 === c.x0 && old.y0 === c.y0 && old.x1 === c.x1 && old.y1 === c.y1 ? old : c,
+        );
+      }
+      const own = { w: el.offsetWidth, h: el.offsetHeight };
+      if (own.w === 0 && own.h === 0) return;
+      (isPanel ? setPanelSize : setButtonSize)((old) => (sameSize(old, own) ? old : own));
+    };
+    const ro = new ResizeObserver(measure);
+    measure();
+    ro.observe(parent);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el, isPanel]);
+
+  // Too small to hold the panel: folded to its button until there is room.
+  const foldedForSpace = visible && !!panelSize && !!area && !fitsIn(panelSize, area);
+  const showPanel = visible && !foldedForSpace;
+  const floor = cornerFloor(anchor.corner, controls);
+
+  // A move re-fits a view the app placed, so the fit keeps clear of the
+  // Legend where it now is (#593 point 4). A view the person moved is theirs.
+  const fitGraph = useFitGraph();
+  const refitAfterMove = useCallback(() => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!isViewUsers()) fitGraph();
+      }),
+    );
+  }, [fitGraph]);
+  const moveTo = useCallback(
+    (next: LegendAnchor) => {
+      setAnchor(next);
+      refitAfterMove();
+    },
+    [setAnchor, refitAfterMove],
+  );
+
+  // Drag by the title bar: a press becomes a drag once the pointer has moved
+  // a few px, so a click on the title stays a click.
+  const dragCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => dragCleanup.current?.(), []);
+  const onHeaderPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.button !== 0 || !el) return;
+      if ((e.target as HTMLElement).closest('[data-testid="gsc-legend-hide"]')) return;
+      const parent = el.parentElement;
+      if (!parent) return;
+      const pr = parent.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const start = { px: e.clientX, py: e.clientY, x: r.left - pr.left, y: r.top - pr.top };
+      const size = { w: r.width, h: r.height };
+      let moving = false;
+      let last = { x: start.x, y: start.y };
+      const room = () => ({ w: parent.clientWidth, h: parent.clientHeight });
+      const onMove = (ev: PointerEvent) => {
+        const dx = ev.clientX - start.px;
+        const dy = ev.clientY - start.py;
+        if (!moving && !passedThreshold(dx, dy)) return;
+        moving = true;
+        const a = room();
+        last = {
+          x: Math.min(Math.max(0, start.x + dx), Math.max(0, a.w - size.w)),
+          y: Math.min(Math.max(0, start.y + dy), Math.max(0, a.h - size.h)),
+        };
+        setDrag(last);
+      };
+      const end = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        dragCleanup.current = null;
+      };
+      const onUp = () => {
+        end();
+        if (!moving) return;
+        setDrag(null);
+        moveTo(snapToCorner({ x0: last.x, y0: last.y, x1: last.x + size.w, y1: last.y + size.h }, room()));
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      dragCleanup.current = end;
+    },
+    [el, moveTo],
+  );
+
+  // The keyboard's way (#411): the arrow keys send it to the corner that way.
+  const onHandleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const next = cornerToward(anchor.corner, e.key);
+      if (!e.key.startsWith("Arrow")) return;
+      e.preventDefault();
+      if (next) moveTo({ ...anchor, corner: next });
+    },
+    [anchor, moveTo],
+  );
+
+  const show = useCallback(() => setVisible(true), []);
+  const hide = useCallback(() => setVisible(false), []);
+
+  // The node shapes other than the oval that the open model draws (#192, #193).
   const modelNodes = useModelStore((s) => s.nodes);
-  const nodeCount = modelNodes.length;
-  // The shapes other than the oval that the open model draws (#192, #193).
   const shapesPresent = useMemo(() => {
     const present = new Set<NodeShape>();
     for (const n of modelNodes) {
@@ -132,106 +245,27 @@ export function GSCLegend() {
     return kinds;
   }, [modelEdges]);
 
-  // Pick the viewport corner with the most empty space outside the
-  // current screen-space node bounding box. Skip when the user has
-  // already moved the legend (custom === true) — their choice wins.
-  useEffect(() => {
-    if (pos.custom) return;
-    const container = legendRef.current?.offsetParent as HTMLElement | null;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-
-    const nodes = getNodes();
-    if (nodes.length === 0) return;
-
-    const [tx, ty, tz] = transform;
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const n of nodes) {
-      const w = n.measured?.width ?? n.width ?? 180;
-      const h = n.measured?.height ?? n.height ?? 60;
-      const sx = n.position.x * tz + tx;
-      const sy = n.position.y * tz + ty;
-      minX = Math.min(minX, sx);
-      maxX = Math.max(maxX, sx + w * tz);
-      minY = Math.min(minY, sy);
-      maxY = Math.max(maxY, sy + h * tz);
-    }
-    if (!Number.isFinite(minX)) return;
-
-    setAutoCorner(
-      pickLegendCorner({
-        left: minX,
-        right: rect.width - maxX,
-        top: minY,
-        bottom: rect.height - maxY,
-      }),
-    );
-  }, [transform, nodeCount, pos.custom, getNodes]);
-
-  const onMouseDown = useCallback((e: React.MouseEvent) => {
-    // Only drag from the header area
-    if ((e.target as HTMLElement).closest("[data-legend-body]")) return;
-    e.preventDefault();
-    dragging.current = true;
-    // On first drag, snapshot the legend's current screen rect so we
-    // can convert from "auto corner" to absolute x/y without the legend
-    // jumping under the cursor.
-    const startRect = legendRef.current?.getBoundingClientRect();
-    const parentRect = (legendRef.current?.offsetParent as HTMLElement | null)
-      ?.getBoundingClientRect();
-    const startX = startRect && parentRect ? startRect.left - parentRect.left : pos.x;
-    const startY = startRect && parentRect ? startRect.top - parentRect.top : pos.y;
-    offset.current = { x: e.clientX - startX, y: e.clientY - startY };
-
-    const onMouseMove = (ev: MouseEvent) => {
-      if (!dragging.current) return;
-      setPos((p) => ({
-        ...p,
-        custom: true,
-        x: Math.max(0, ev.clientX - offset.current.x),
-        y: Math.max(0, ev.clientY - offset.current.y),
-      }));
-    };
-
-    const onMouseUp = () => {
-      dragging.current = false;
-      document.removeEventListener("mousemove", onMouseMove);
-      document.removeEventListener("mouseup", onMouseUp);
-      // Save on drop
-      setPos((p) => {
-        savePosition(p);
-        return p;
-      });
-    };
-
-    document.addEventListener("mousemove", onMouseMove);
-    document.addEventListener("mouseup", onMouseUp);
-  }, [pos.x, pos.y]);
-
-  const toggleVisible = useCallback(() => {
-    setPos((p) => ({ ...p, visible: !p.visible }));
-  }, []);
-
   // The condition rows explain the scheduling arrows, so they go when the
   // arrows are hidden (#53). With no arrows to explain and no node shape to
   // name, there is nothing to show.
   const showConditions = gscConditions.length > 0 && schedulingArrows !== "hidden";
   if (!hasModel || (!showConditions && shapesPresent.size === 0 && kindsPresent.size === 0)) return null;
 
-  // Toggle button (always visible)
-  if (!pos.visible) {
+  // Toggle button (always visible), at the same anchor as the panel.
+  if (!showPanel) {
     return (
       <button
-        onClick={toggleVisible}
-        title="Show legend"
+        ref={setEl}
+        onClick={show}
+        title={foldedForSpace ? "Show legend (folded: the graph area is too small for it)" : "Show legend"}
         data-testid="gsc-legend-show"
+        data-legend-corner={anchor.corner}
+        data-legend-folded-for-space={foldedForSpace ? "true" : undefined}
         // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
         data-pnv-canvas-overlay="legend"
         style={{
           position: "absolute",
-          top: 12,
-          left: 12,
+          ...anchoredStyle(anchor, buttonSize, area, floor),
           zIndex: 10,
           background: "var(--pnv-surface)",
           border: "1px solid var(--pnv-border-light)",
@@ -242,6 +276,7 @@ export function GSCLegend() {
           color: "var(--pnv-text-secondary)",
           cursor: "pointer",
           boxShadow: "var(--pnv-shadow-chip)",
+          whiteSpace: "nowrap",
         }}
       >
         Legend
@@ -255,45 +290,61 @@ export function GSCLegend() {
     (e) => !(e.data as any)?.gscType
   );
 
-  const anchorStyle: React.CSSProperties = pos.custom
-    ? { left: pos.x, top: pos.y }
-    : {
-        left: autoCorner.endsWith("l") ? LEGEND_MARGIN : undefined,
-        right: autoCorner.endsWith("r") ? LEGEND_MARGIN : undefined,
-        top: autoCorner.startsWith("t") ? LEGEND_MARGIN : undefined,
-        bottom: autoCorner.startsWith("b") ? LEGEND_MARGIN : undefined,
-      };
-
   return (
     <div
-      ref={legendRef}
+      ref={setEl}
       data-testid="gsc-legend"
+      data-legend-corner={anchor.corner}
+      className={drag ? "pnv-legend-dragging" : undefined}
       // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
       data-pnv-canvas-overlay="legend"
-      onMouseDown={onMouseDown}
       style={{
         position: "absolute",
-        ...anchorStyle,
+        ...(drag ? { left: drag.x, top: drag.y } : anchoredStyle(anchor, panelSize, area, floor)),
         zIndex: 10,
         background: "var(--pnv-surface)",
         border: "1px solid var(--pnv-border-light)",
         borderRadius: 8,
         boxShadow: "var(--pnv-shadow-node-raised)",
         minWidth: 180,
+        // Its own width wherever it sits, so a corner near an edge can't squeeze it.
+        width: "max-content",
         userSelect: "none",
-        cursor: "grab",
       }}
     >
-      {/* Header */}
-      <div style={{
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        padding: "6px 10px 4px",
-        borderBottom: "1px solid var(--pnv-border-faint)",
-      }}>
-        <span style={{ fontSize: "var(--pnv-fs-11)", fontWeight: 700, color: "var(--pnv-node-text-strong)", letterSpacing: 0.5 }}>
-          LEGEND
-        </span>
-        <DialogCloseButton onClick={toggleVisible} label="Hide legend" title="Hide legend" color="var(--pnv-text-faint)" inline testId="gsc-legend-hide" />
+      {/* Header: the title is the handle it is dragged by (#593). */}
+      <div
+        data-testid="gsc-legend-header"
+        onPointerDown={onHeaderPointerDown}
+        className="pnv-legend-header"
+        style={{
+          display: "flex", justifyContent: "space-between", alignItems: "center",
+          padding: "6px 10px 4px",
+          borderBottom: "1px solid var(--pnv-border-faint)",
+          borderRadius: "8px 8px 0 0",
+        }}
+      >
+        <button
+          type="button"
+          className="pnv-legend-handle"
+          data-testid="gsc-legend-handle"
+          title="Drag to move the legend"
+          aria-label="Move the legend: drag it, or press an arrow key to send it to another corner"
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+          onKeyDown={onHandleKeyDown}
+          style={{
+            flex: 1,
+            display: "flex", alignItems: "center", gap: 4,
+            background: "none", border: "none", padding: 0, margin: 0,
+            textAlign: "left", font: "inherit",
+          }}
+        >
+          <span aria-hidden style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", lineHeight: 1 }}>⠿</span>
+          <span style={{ fontSize: "var(--pnv-fs-11)", fontWeight: 700, color: "var(--pnv-node-text-strong)", letterSpacing: 0.5 }}>
+            LEGEND
+          </span>
+        </button>
+        <DialogCloseButton onClick={hide} label="Hide legend" title="Hide legend" color="var(--pnv-text-faint)" inline testId="gsc-legend-hide" />
       </div>
 
       {/* Body */}

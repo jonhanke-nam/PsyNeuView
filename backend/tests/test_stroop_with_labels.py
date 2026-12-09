@@ -54,6 +54,18 @@ def test_model_loads_with_each_nodes_labels():
     assert nodes["response"]["labelsDicts"]["output"][0]["portName"] == "CHOICE"
 
 
+def test_model_loads_with_no_warnings():
+    """The example opens with no warning badge in the status line (#588).
+
+    It once carried a ``# PsyNeuLink: 0.18.0.0`` header line, which warned on
+    every newer PsyNeuLink (the 1 in the status line). The example is kept
+    working with the PsyNeuLink PsyNeuView ships with, so it names none.
+    """
+    result = task_introspect({"file_path": MODEL})
+    assert result.get("warnings", []) == []
+    assert result["diagnostics"]["warnings"] == []
+
+
 def test_element_names_come_from_the_side_file():
     # The third kind of name: PsyNeuView's element names, beside the model.
     from app.services.labels import load_labels

@@ -26,10 +26,13 @@ const width = (m: Awaited<ReturnType<typeof freshStore>>) => {
 describe("node outline width", () => {
   beforeEach(() => localStorage.clear());
 
-  it("defaults to 4 px, with emphasis 2 px and selection 2 px heavier", async () => {
+  it("defaults to 4 px, with emphasis 1 px and selection 2 px heavier", async () => {
     const m = await freshStore();
     expect(width(m)).toBe(4);
-    expect(m.NODE_OUTLINE_EMPHASIS_EXTRA).toBe(2);
+    // #589: the red and green role outlines 1 px thinner (+ 1, was + 2),
+    // while the box keeps the room it had, so no node changes size.
+    expect(m.NODE_OUTLINE_EMPHASIS_EXTRA).toBe(1);
+    expect(m.NODE_OUTLINE_EMPHASIS_ROOM).toBe(2);
     expect(m.NODE_OUTLINE_SELECTED_EXTRA).toBe(2);
   });
 

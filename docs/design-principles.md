@@ -99,6 +99,43 @@ smooth bend, by no more than the gap plus the 12 units, or, if no bend
 clears it, rerouted around the node
 ([#525](https://github.com/jonhanke-nam/PsyNeuView/issues/525)).
 
+### How lines are routed: the goals, in order
+
+Every layout draws its lines by the same goals, in this order; a higher goal
+always wins a conflict
+([#597](https://github.com/jonhanke-nam/PsyNeuView/issues/597)):
+
+0. **Nothing hidden** (the hard rule, never broken): no line through a node,
+   and none within the gap of a node it doesn't connect.
+1. **As little overlap as possible:** lines don't run on top of one another.
+2. **As short as possible.**
+3. **As few control points as possible:** the fewest points a line is drawn
+   through between its ends; one smooth curve over a chain of pieces.
+
+In **Like show_graph**, one more goal sits between 0 and 1: **match
+show_graph's own course**. A line that already keeps the hard rule and
+overlaps no more than in show_graph's own picture is drawn exactly as
+show_graph draws it. The adjustment passes move only lines that break the
+hard rule or overlap, and the goals then choose among their small moves: a
+nudge within the separation's 12 units still counts as show_graph's course,
+anything further is a departure, and a reroute always is.
+
+**Auto Layered and Custom** use goals 0 to 3 as they stand.
+
+The goals are one score, compared goal by goal (`frontend/src/utils/routeScore.ts`).
+The router's candidate choice, the self-loop placement and the Like
+show_graph passes all choose by it; where two candidates tie on every goal,
+the earlier one in the caller's own order of preference wins.
+
+**Self-loops** sit where show_graph puts them, usually on the node's right,
+in every layout, and move to another side only where that spot would put
+the loop on another line or node
+([#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464)). They
+travel **downward**: a loop leaves its node at its higher end and comes back
+at its lower end, so its arrowhead points down. *Settings ▸ Appearance ▸
+Lines between nodes ▸ Self-loop direction* turns them upward; only the
+direction changes, never the place.
+
 The first application is a second arrow dragged between two nodes that are
 already connected, which was drawn exactly on top of the first
 ([#388](https://github.com/jonhanke-nam/PsyNeuView/issues/388)). The wider
@@ -110,7 +147,8 @@ arrow, node or label end up on top of another, or an arrow behind a node?
 
 **What CI checks:** `e2e/nothing-hidden.spec.ts` measures representative
 models in every view and layout. It fails on any arrow through a node, any
-arrow within the gap of a node it doesn't connect to, or any node on another. It also fails if overlapping arrows, wiggles or hooks rise
+arrow within the gap of a node it doesn't connect to, or any node on another. It also fails if overlapping arrows, wiggles, hooks, the
+total length of the lines or their total control points (goals 2 and 3, #597) rise
 above the committed baseline, `docs/testing-coverage/nothing-hidden-baseline.json`.
 In Like show_graph, it fails on an overlap that show_graph's own picture
 doesn't have; the canvas may have fewer than show_graph, since it nudges

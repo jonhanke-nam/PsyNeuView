@@ -105,7 +105,7 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
     await expectPanels(page, GRAPH_ONLY);
     const notice = page.getByTestId("notification-message").filter({ hasText: "Panel layout reset" });
     await expect(notice).toContainText(
-      "Panel layout reset: the graph alone at the default sizes, and the Components panel folded to the icon strip.",
+      "Panel layout reset: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel folded to the icon strip.",
     );
     expect(await page.evaluate((k) => localStorage.getItem(k), OUTER_SIZES_KEY)).toBeNull();
     expect(await page.evaluate((k) => localStorage.getItem(k), DOCK_KEY)).toBeNull();

@@ -17,10 +17,12 @@ import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor
 import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
+import { useRunResults } from "@/stores/runResultsStore";
+import { outputLabelText, outputLabelTitle, pillLabels as pnlPillLabels } from "@/utils/resultLabels";
 import { ranAtStep } from "@/utils/stepHighlight";
 import { ValueGrid, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { useValueViews, valueViewFor } from "@/stores/valueViewStore";
-import { NODE_OUTLINE_EMPHASIS_EXTRA, NODE_OUTLINE_SELECTED_EXTRA, useNodeOutlineWidth } from "@/stores/nodeOutlineStore";
+import { NODE_OUTLINE_EMPHASIS_EXTRA, NODE_OUTLINE_EMPHASIS_ROOM, NODE_OUTLINE_SELECTED_EXTRA, useNodeOutlineWidth } from "@/stores/nodeOutlineStore";
 import { useViewOnlyTagsStore } from "@/stores/viewOnlyTagsStore";
 import {
   resolveOutputLabels,
@@ -30,14 +32,68 @@ import {
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
 import { optionKeyName } from "@/shortcuts/keyLabels";
+import { useCompositionButtonDims } from "@/stores/compositionButtonSizeStore";
 
 /** #409: Option-drag on a Mac, Alt-drag elsewhere — the same key (`altKey`). */
 const PORT_DRAG_TIP = `${optionKeyName()}-drag to move this port around the node`;
 
-/** A collapsed composition's Expand button: the frame buttons' 28 px (#194), and its gap from the edge. */
+/**
+ * The room a collapsed composition keeps for its Expand button at its right
+ * edge (and the same on its left, so the name stays centred): the frame
+ * buttons' 28 px (#194) and a gap either side. The button's size is a setting
+ * now (#594) but the room is not, so no size changes the node or moves
+ * anything: a larger button keeps its gap from the edge and reaches to the
+ * left, no wider than COMPOSITION_EXPAND_MAX_WIDTH, so it stops short of the
+ * name.
+ */
 const EXPAND_BUTTON_WIDTH = 28;
 const EXPAND_BUTTON_GAP = 6;
 const EXPAND_BUTTON_ROOM = EXPAND_BUTTON_WIDTH + 2 * EXPAND_BUTTON_GAP;
+
+/**
+ * A collapsed composition's Expand button, the size of the frame's buttons
+ * (#194, #594), so it is as easy to find and press as the Collapse it undoes.
+ * Unlike the frame's buttons it has no smallest on-screen size: drawn larger
+ * than the zoom makes it, it could only reach over the name or out past the
+ * node's edge, where lines end (Large at 24 px covered three line ends on
+ * EGO's EM zoomed out). It stays inside the node and scales with the zoom.
+ */
+function ExpandButton({ label, onExpand }: { label: string; onExpand: (e: React.MouseEvent) => void }) {
+  const dims = useCompositionButtonDims();
+  return (
+    <button
+      onClick={onExpand}
+      title="Expand this composition to show its contents"
+      aria-label={`Expand composition ${label}`}
+      // #418: + stays its own symbol, but says the composition is collapsed.
+      aria-expanded={false}
+      data-testid="composition-expand"
+      style={{
+        position: "absolute",
+        right: EXPAND_BUTTON_GAP,
+        top: "50%",
+        transform: "translateY(-50%)",
+        cursor: "pointer",
+        fontSize: dims.glyph,
+        lineHeight: 1,
+        minWidth: dims.width,
+        height: dims.height,
+        boxSizing: "border-box",
+        padding: "0 6px",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        border: "1px solid var(--pnv-composition-control-border)",
+        borderRadius: 4,
+        background: "var(--pnv-surface)",
+        color: "var(--pnv-composition-control-text)",
+        fontWeight: 600,
+      }}
+    >
+      +
+    </button>
+  );
+}
 
 /** How tall the value pill's grid is (#1387): its 10px line of text. */
 const PILL_GRID_HEIGHT = 10;
@@ -129,10 +185,11 @@ function getRoleTextColor(roles: string[], custom: Record<string, string> | null
   return (role && (ROLE_TEXT_COLORS[role] || ROLE_COLORS[role])) || ROLE_COLORS.INTERNAL;
 }
 
-function getRoleBorderWidth(roles: string[], regular: number, emphasis: number): number {
-  if (!roles || roles.length === 0) return regular;
-  const boldRoles = ["INPUT", "OUTPUT", "PROBE", "CONTROL", "CONTROLLER", "CONTROLLER_OBJECTIVE"];
-  return roles.some((r) => boldRoles.includes(r)) ? emphasis : regular;
+const BOLD_ROLES = ["INPUT", "OUTPUT", "PROBE", "CONTROL", "CONTROLLER", "CONTROLLER_OBJECTIVE"];
+
+/** Whether a node's outline is drawn heavier for its role (INPUT, OUTPUT, CONTROL…). */
+function hasBoldRole(roles: string[] | undefined): boolean {
+  return !!roles && roles.some((r) => BOLD_ROLES.includes(r));
 }
 
 /** A child of the node laid out with its text, not pinned at an edge (badges, ports, outline). */
@@ -312,9 +369,11 @@ export const MechanismNode = memo(function MechanismNode({
   const roleColor = getRoleColor(d.roles || [], customRoleColors);
   const accentColor = colorByRole ? roleColor : typeColor;
   const accentTextColor = colorByRole ? getRoleTextColor(d.roles || [], customRoleColors) : typeColor;
-  const borderWidth = colorByRole
-    ? getRoleBorderWidth(d.roles || [], nodeBorderWidth, nodeBorderWidthEmphasis)
-    : nodeBorderWidth;
+  const bold = colorByRole && hasBoldRole(d.roles);
+  const borderWidth = bold ? nodeBorderWidthEmphasis : nodeBorderWidth;
+  // The heaviest outline the box allows for: an emphasis outline keeps the
+  // room it had before #589 thinned it, so no node changes size.
+  const roomWidth = bold ? nodeBorderWidth + NODE_OUTLINE_EMPHASIS_ROOM : nodeBorderWidth;
 
   // A feedback sender, a cycle node and a controller now carry their meaning
   // in their shape (#192); the objective mechanism keeps its double oval.
@@ -387,6 +446,22 @@ export const MechanismNode = memo(function MechanismNode({
       : null;
   const pillLabeledLines =
     activeValue !== undefined ? labeledValueLines(activeValue, pillLabels) : null;
+  // #588: PsyNeuLink labels in the pill, as Run State shows them (#540): the
+  // output label the value matches exactly, or the label an input node's
+  // trial was given. `red [[1,0]]`.
+  const trialInputs = useRunResults((s) => s.results?.trialInputs);
+  const pnlLabels =
+    activeValue !== undefined
+      ? pnlPillLabels(d, d.label.replace(/-\d+$/, ""), activeValue, trialInputs, activeTrial)
+      : null;
+  const pillOutputLabel = outputLabelText(pnlLabels?.output);
+  const pillInputLabel = pnlLabels?.input ?? null;
+  const pillLabelText = pillOutputLabel ?? pillInputLabel;
+  const pillLabelTitle = pillOutputLabel
+    ? outputLabelTitle(pnlLabels!.output)
+    : pillInputLabel
+      ? `PsyNeuLink input label: this trial was given "${pillInputLabel}"`
+      : null;
 
   // #1387: a node shown as a grid (chosen in the Run panel or Run State)
   // draws its value in the pill as a tiny grid, one text line tall so the
@@ -463,7 +538,7 @@ export const MechanismNode = memo(function MechanismNode({
   // doesn't change size when selected. With the type and role tags on, it is
   // the roomier slot of #122.
   const double = shape === "doublecircle" || shape === "doubleoctagon";
-  const outline = outlineThickness(double, borderWidth + NODE_OUTLINE_SELECTED_EXTRA);
+  const outline = outlineThickness(double, roomWidth + NODE_OUTLINE_SELECTED_EXTRA);
   // #211: a collapsed composition's Expand button sits at the node's right
   // edge, out of its middle, so a click on the node selects it rather than
   // opening it. The same room on the left keeps the name centred.
@@ -777,40 +852,7 @@ export const MechanismNode = memo(function MechanismNode({
           {d.label}
         </div>
       )}
-      {isCollapsedComposition && (
-        <button
-          onClick={onExpandComposition}
-          title="Expand this composition to show its contents"
-          aria-label={`Expand composition ${d.label}`}
-          // #418: + stays its own symbol, but says the composition is collapsed.
-          aria-expanded={false}
-          data-testid="composition-expand"
-          // The size of the frame's buttons (#194), so Expand is as easy
-          // to find and press as the Collapse it undoes.
-          style={{
-            position: "absolute",
-            right: EXPAND_BUTTON_GAP,
-            top: "50%",
-            transform: "translateY(-50%)",
-            cursor: "pointer",
-            fontSize: 15,
-            lineHeight: 1,
-            minWidth: 28,
-            height: 26,
-            padding: "0 6px",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            border: "1px solid var(--pnv-composition-control-border)",
-            borderRadius: 4,
-            background: "var(--pnv-surface)",
-            color: "var(--pnv-composition-control-text)",
-            fontWeight: 600,
-          }}
-        >
-          +
-        </button>
-      )}
+      {isCollapsedComposition && <ExpandButton label={d.label} onExpand={onExpandComposition} />}
       {showNodeElements && d.function && (
         <div
           data-testid="node-function-line"
@@ -867,6 +909,17 @@ export const MechanismNode = memo(function MechanismNode({
                 `{red_word:0.27, green_word:0.00}` instead of a bare array.
                 Falls back to the raw rendering if labels don't match the
                 value's length. */}
+            {/* #588: the PsyNeuLink label first, so a long value is what the
+                pill's ellipsis cuts; the hover below says which label it is. */}
+            {pillLabelText && (
+              <span
+                data-testid={`value-pill-label-${d.label}`}
+                data-label-kind={pillOutputLabel ? "output" : "input"}
+                style={{ fontWeight: 700, marginRight: 4 }}
+              >
+                {pillLabelText}
+              </span>
+            )}
             {pillGrid && pillCell ? (
               <>
                 {/* A zero-width space holds the text line, so the pill is
@@ -925,6 +978,11 @@ export const MechanismNode = memo(function MechanismNode({
                   ? `${d.outputPorts![0].name || "OutputPort-0"} · shape (${(d.outputPorts![0].shape || []).join(",") || "scalar"})`
                   : "OutputPort-0"}
               </div>
+              {pillLabelTitle && (
+                <div data-testid={`value-pill-label-title-${d.label}`} style={{ whiteSpace: "normal", maxWidth: 320 }}>
+                  {pillLabelTitle}
+                </div>
+              )}
               {/* If labels exist + match the value shape, show one row per
                   element so the reader can read off `red_word: 0.2689`
                   directly. Otherwise fall back to the full array. */}

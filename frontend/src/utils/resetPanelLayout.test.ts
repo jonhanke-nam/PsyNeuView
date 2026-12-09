@@ -26,7 +26,7 @@ describe("Reset panel layout notice", () => {
     expect(useLayoutStore.getState().codeVisible).toBe(false);
     const notice = useNotificationStore.getState().notifications[useNotificationStore.getState().notifications.length - 1];
     expect(notice.message).toBe(
-      "Panel layout reset: the graph alone at the default sizes, and the Components panel folded to the icon strip.",
+      "Panel layout reset: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel folded to the icon strip.",
     );
     expect(notice.action?.label).toBe("Undo");
     notice.action!.onClick();
@@ -39,5 +39,11 @@ describe("Reset panel layout notice", () => {
     localStorage.setItem("psyneuview.components.start", "open");
     const { resetPanelLayoutMessage } = await import("./resetPanelLayout");
     expect(resetPanelLayoutMessage()).toContain("the Components panel open.");
+  });
+
+  it("names the corner the Legend starts in, as Settings chooses (#593)", async () => {
+    localStorage.setItem("psyneuview.graph.legendStartCorner", "tr");
+    const { resetPanelLayoutMessage } = await import("./resetPanelLayout");
+    expect(resetPanelLayoutMessage()).toContain("the Legend in the top-right corner,");
   });
 });

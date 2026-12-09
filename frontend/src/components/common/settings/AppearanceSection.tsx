@@ -30,9 +30,13 @@
  * classic wheel by default, or a PsyNeuLink-style network and others, each
  * shown moving beside its name (stores/busyStore.ts). And the gap a line
  * keeps from nodes it doesn't connect (#525; stores/lineNodeGapStore.ts).
+ * And how big the buttons on a composition are (#594): Medium by default
+ * (stores/compositionButtonSizeStore.ts).
  */
 
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
+import { DEFAULT_LEGEND_START_CORNER, LEGEND_START_CORNERS, useLegendAnchorStore } from "@/stores/legendAnchorStore";
+import { isCorner } from "@/utils/legendAnchor";
 import {
   COMPONENTS_STARTS,
   DEFAULT_COMPONENTS_START,
@@ -75,6 +79,12 @@ import {
   useFitButtonStyleStore,
 } from "@/stores/fitButtonStyleStore";
 import {
+  COMPOSITION_BUTTON_SIZES,
+  DEFAULT_COMPOSITION_BUTTON_SIZE,
+  isCompositionButtonSize,
+  useCompositionButtonSizeStore,
+} from "@/stores/compositionButtonSizeStore";
+import {
   NODE_OUTLINE_EMPHASIS_EXTRA,
   NODE_OUTLINE_SELECTED_EXTRA,
   NODE_OUTLINE_WIDTHS,
@@ -88,6 +98,8 @@ import {
   useEdgeLineWidth,
 } from "@/stores/edgeLineStore";
 import { DEFAULT_LINE_NODE_GAP, LINE_NODE_GAPS, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
+import { SELF_LOOP_DIRECTIONS, useSelfLoopDirectionStore } from "@/stores/selfLoopDirectionStore";
+import { DEFAULT_LOOP_DIRECTION, type LoopDirection } from "@/utils/selfLoop";
 import {
   GRAPH_POINTERS,
   POINTER_SIZES,
@@ -126,9 +138,18 @@ export function AppearanceSection() {
         <div style={{ marginTop: 14 }}>
           <LineNodeGapRow />
         </div>
+        <div style={{ marginTop: 14 }}>
+          <SelfLoopDirectionRow />
+        </div>
       </Group>
       <Group id="canvas-controls" title="Canvas controls">
         <FitButtonStyleRow />
+        <div style={{ marginTop: 14 }}>
+          <LegendStartCornerRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <CompositionButtonSizeRow />
+        </div>
       </Group>
       <Group id="automatic-layout" title="Automatic layout">
         <AutomaticLayoutRow />
@@ -623,6 +644,35 @@ function ViewOnlyTagsRow() {
   );
 }
 
+/** Which corner of the canvas the Legend starts in (#593). */
+function LegendStartCornerRow() {
+  const corner = useLegendAnchorStore((s) => s.startCorner);
+  const setCorner = useLegendAnchorStore((s) => s.setStartCorner);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Legend starts in" htmlFor="setting-graph-legend-start-corner">
+        The corner of the canvas where the graph legend and its button sit when
+        a model first opens and after Layout ▸ Reset panel layout. A legend you
+        have dragged somewhere else stays there until you reset the layout.
+      </SettingLabel>
+      <select
+        id="setting-graph-legend-start-corner"
+        data-testid="setting-graph-legend-start-corner"
+        value={corner}
+        onChange={(e) => isCorner(e.target.value) && setCorner(e.target.value)}
+        style={selectStyle}
+      >
+        {LEGEND_START_CORNERS.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_LEGEND_START_CORNER ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function FitButtonStyleRow() {
   const style = useFitButtonStyleStore((s) => s.style);
   // #409: this platform's keys, as rebound (⌘9 or ⇧1 on a Mac).
@@ -646,6 +696,38 @@ function FitButtonStyleRow() {
           <option key={o.id} value={o.id}>
             {o.label}
             {o.id === DEFAULT_FIT_BUTTON_STYLE ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #594: the buttons on a composition (Enter, Inset, Collapse, and Expand on a
+// collapsed one). Applies at once: the buttons read the store.
+function CompositionButtonSizeRow() {
+  const size = useCompositionButtonSizeStore((s) => s.size);
+  const setSize = useCompositionButtonSizeStore((s) => s.setSize);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Composition button size" htmlFor="setting-graph-composition-button-size">
+        The buttons on a composition in the graph: Enter, Inset and Collapse on
+        an open one, Expand on a collapsed one. They grow and shrink with the
+        zoom; this is their size at 100%, and zoomed out an open composition's
+        buttons stop shrinking at 18, 20 or 24 px on screen. No size moves
+        anything or changes a composition's size.
+      </SettingLabel>
+      <select
+        id="setting-graph-composition-button-size"
+        data-testid="setting-graph-composition-button-size"
+        value={size}
+        onChange={(e) => isCompositionButtonSize(e.target.value) && setSize(e.target.value)}
+        style={selectStyle}
+      >
+        {COMPOSITION_BUTTON_SIZES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label} ({o.dims.width} × {o.dims.height} px)
+            {o.id === DEFAULT_COMPOSITION_BUTTON_SIZE ? " (default)" : ""}
           </option>
         ))}
       </select>
@@ -842,6 +924,38 @@ function LineNodeGapRow() {
         {LINE_NODE_GAPS.map((g) => (
           <option key={g} value={String(g)}>
             {g} px{g === DEFAULT_LINE_NODE_GAP ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #597: which way a self-loop travels round its node. Where it sits follows
+// show_graph; the canvas redraws its loops at once.
+function SelfLoopDirectionRow() {
+  const direction = useSelfLoopDirectionStore((s) => s.direction);
+  const setDirection = useSelfLoopDirectionStore((s) => s.setDirection);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Self-loop direction" htmlFor="setting-self-loop-direction">
+        Which way a projection from a node to itself travels round its loop.
+        Downward leaves the node at the loop's higher end and comes back at
+        the lower one, so the arrowhead points down. Where the loop sits
+        follows show_graph's own placement, usually the node's right, in
+        every layout; it moves only where that spot would hide another line
+        or node.
+      </SettingLabel>
+      <select
+        id="setting-self-loop-direction"
+        data-testid="setting-self-loop-direction"
+        value={direction}
+        onChange={(e) => setDirection(e.target.value as LoopDirection)}
+        style={selectStyle}
+      >
+        {SELF_LOOP_DIRECTIONS.map((d) => (
+          <option key={d.value} value={d.value}>
+            {d.label}{d.value === DEFAULT_LOOP_DIRECTION ? " (default)" : ""}
           </option>
         ))}
       </select>

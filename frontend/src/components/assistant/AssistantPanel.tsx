@@ -15,8 +15,12 @@ import { useAssistantStore } from "@/stores/assistantStore";
 import type { AssistantEvent, Proposal } from "@/stores/assistantTypes";
 import { mcpConnectionWords, modelLabel, pendingProposals } from "@/utils/assistantProposals";
 import { Button } from "../common/Button";
+import { openSettings } from "../common/settings/sections";
 import { SafeText } from "./SafeText";
 import { hasInvisible, showInvisible } from "@/utils/safeText";
+
+/** Errors whose fix is in Settings ▸ AI assistant (#586): the line offers a way there. */
+const SETTINGS_REASONS = new Set(["no_key", "not_set_up", "key_refused", "model_not_found", "out_of_credit"]);
 
 // Code type, the app's one token for it (#303).
 const MONO = "var(--pnv-font-mono)";
@@ -202,8 +206,16 @@ function EventLine({
       return proposal ? <ProposalCard proposal={proposal} onAccept={onAccept} onReject={onReject} /> : null;
     case "error":
       return (
-        <div data-testid="assistant-error" style={{ ...quiet, color: "var(--pnv-danger)" }}>
+        <div data-testid="assistant-error" data-reason={event.reason ?? ""} style={{ ...quiet, color: "var(--pnv-danger)" }}>
           <SafeText text={event.message} />
+          {event.reason && SETTINGS_REASONS.has(event.reason) && (
+            <>
+              {" "}
+              <Button kind="link" data-testid="assistant-error-open-settings" onClick={() => openSettings("assistant")}>
+                Open Settings ▸ AI assistant
+              </Button>
+            </>
+          )}
         </div>
       );
     case "done":

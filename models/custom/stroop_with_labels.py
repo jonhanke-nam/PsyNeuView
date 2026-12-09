@@ -1,6 +1,5 @@
 # PsyNeuLink Model File
 # Format Version: 1.0
-# PsyNeuLink: 0.18.0.0
 # Model: stroop_with_labels
 
 """A small Stroop model that uses PsyNeuLink labels (#534).

@@ -27,7 +27,7 @@ export async function readGeometry(page: Page): Promise<Geometry> {
       });
     });
     const ids = new Set(nodes.map((n) => n.id));
-    const edges: { id: string; s: string; t: string; pts: { x: number; y: number }[] }[] = [];
+    const edges: { id: string; s: string; t: string; pts: { x: number; y: number }[]; d: string; len: number }[] = [];
     canvas.querySelectorAll(".react-flow__edge").forEach((g) => {
       const path = g.querySelector("path.react-flow__edge-path") as SVGPathElement | null;
       if (!path) return;
@@ -49,7 +49,8 @@ export async function readGeometry(page: Page): Promise<Geometry> {
       for (let l = 0; l < total; l += STEP) { const q = path.getPointAtLength(l); pts.push({ x: q.x, y: q.y }); }
       const q = path.getPointAtLength(total);
       pts.push({ x: q.x, y: q.y });
-      edges.push({ id: g.getAttribute("data-id") ?? "", s: ends?.[0] ?? "", t: ends?.[1] ?? "", pts });
+      // #597: the course as drawn, for its length and control points.
+      edges.push({ id: g.getAttribute("data-id") ?? "", s: ends?.[0] ?? "", t: ends?.[1] ?? "", pts, d: path.getAttribute("d") ?? "", len: total });
     });
     // #508: each line's name as drawn, when it shows, and each scheduling
     // condition's badge (shown when Settings shows scheduling arrows).

@@ -544,9 +544,11 @@ settings:
     notes: >-
       An ordinary node's outline, 1–6 px in whole pixels (Chrome draws
       borders at whole pixels); 4 px by default (was 2 after #42, 1 before). The heavier
-      outlines follow it: INPUT, OUTPUT and CONTROL nodes + 4 px (+ 2 before
-      #190, which moved the contrast between roles toward show_graph's 3 to 1;
-      replacing the Style tab's Border width slider, which set them alone), a
+      outlines follow it: INPUT, OUTPUT and CONTROL nodes + 1 px (+ 1 since
+      #589, which found the red and green outlines too heavy; + 2 from #42;
+      + 4 from #190, which moved the contrast between roles toward
+      show_graph's 3 to 1; replacing the Style tab's Border width slider,
+      which set them alone), a
       selected or running node + 2 px more. /rendering-defaults.json can retune the
       default; a width chosen here wins. The Style tab links here.
 
@@ -603,6 +605,24 @@ settings:
       Style tab's Edge ↔ node clearance slider (20 px), which now links
       here.
 
+  - id: self-loop-direction
+    label: Appearance ▸ Lines between nodes ▸ Self-loop direction
+    keywords: ["loop", "recurrent", "self", "arrow", "projection", "downward", "upward", "clockwise"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.selfLoopDirection)
+    control: setting-self-loop-direction
+    notes: >-
+      Which way a node's projection to itself travels round its loop (#597):
+      Downward (default) leaves the node at the loop's higher end and comes
+      back at the lower one, so the arrowhead points down; Upward reverses
+      it. Only the direction changes: where the loop sits follows
+      show_graph's own placement (usually the node's right) in every layout,
+      Like show_graph included, and moves to another side only where that
+      spot would put the loop on another line or node (#464, design
+      principle 3). A loop above or below its node has level ends and keeps
+      its way round.
+
   - id: graph-fit-button-style
     label: Appearance ▸ Canvas controls ▸ Fit button
     keywords: ["fit", "recentre", "recenter", "center", "reset view", "icon", "zoom to fit"]
@@ -617,6 +637,46 @@ settings:
       100%). The corner-brackets icon is the default because it needs no
       translation; the word is easier to spot. Either way it is the same
       26px square as the zoom buttons, and its tooltip names the keys.
+
+  - id: graph-legend-start-corner
+    label: Appearance ▸ Canvas controls ▸ Legend starts in
+    keywords: ["legend", "corner", "position", "place", "move legend", "key"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.legendStartCorner); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-graph-legend-start-corner
+    notes: >-
+      Top left (default), Top right, Bottom left or Bottom right (#593). The
+      corner the graph legend and its button sit in on first open and after
+      Layout ▸ Reset panel layout, whose notice names it. Changing it moves
+      the legend there at once, unless the legend has been dragged (or sent
+      to a corner with the arrow keys on its title): that place
+      (psyneuview.graph.legendAnchor) wins until a reset. In the bottom-left
+      the legend sits beside the zoom controls, never over them.
+
+  - id: graph-composition-button-size
+    label: Appearance ▸ Canvas controls ▸ Composition button size
+    keywords: ["composition", "frame", "button", "fold", "unfold", "expand", "collapse", "enter", "inset", "bigger", "larger", "small", "target", "hit area"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.compositionButtonSize); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-graph-composition-button-size
+    notes: >-
+      Small, Medium (default) or Large (#594): the buttons on a composition in
+      the graph, Enter, Inset and Collapse on an open frame and Expand on a
+      collapsed one, at 100% zoom (they scale with the zoom like everything
+      on the canvas). Small is their old 28 × 26 px with a 15 px symbol;
+      Medium is 32 × 30 px with a 19 px symbol; Large 34 × 34 px with a 23 px
+      symbol. No size changes a frame's or a node's size or moves anything: a
+      frame's buttons keep their bottom edge at the foot of the header row and
+      grow upwards inside the frame, and Expand grows into the room a
+      collapsed composition keeps beside its name. Applies at once. Zoomed
+      out, an open frame's buttons stop shrinking at 18 px on screen (Small),
+      20 px (Medium) or 24 px (Large): they are drawn larger than the zoom
+      makes them, as an overlay from the header's right end that can reach
+      just above the frame's top edge, so they still push nothing; zoomed in,
+      they scale as usual. Expand has no floor: larger, it would cover the
+      collapsed composition's name or the ends of its lines.
 
   - id: graph-layout-default
     label: Appearance ▸ Automatic layout ▸ How models are arranged
@@ -682,8 +742,9 @@ settings:
       Starts collapsed (default) or Starts expanded (#7). Decides how the
       graph-structure-condition legend opens, on every model opened. The
       legend's own Show/Hide folds it for the open model without changing
-      this setting; only the legend's position is remembered by the legend
-      (psyneuview-gsc-legend).
+      this setting. Where it sits is Canvas controls ▸ Legend starts in
+      (#593); a place it was dragged to is remembered by the legend
+      (psyneuview.graph.legendAnchor) until Layout ▸ Reset panel layout.
 
   - id: busy-style
     label: Appearance ▸ Busy wheel ▸ Style

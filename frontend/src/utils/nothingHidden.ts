@@ -19,6 +19,9 @@
  *   - nodes on nodes: node boxes (not frames) that intersect;
  *   - lines on lines: pairs of lines running within TOL of each other for
  *     longer than SUBSTANTIVE (a short crossing doesn't count);
+ *   - line ends sharing a point (#587): two lines' ends on the same node
+ *     within TOL of each other, where a reader sees one end, not two
+ *     (principle 3, #388/#403);
  *   - wiggles (ripples) and hooks (a line turning back on itself), from
  *     `smoothness` in curveSmoothness.ts (#416);
  *   - with Line names on (#508), names on names and names on nodes: line-name
@@ -28,13 +31,15 @@
 import { resample, smoothness } from "./curveSmoothness";
 import { gapTo, outlineOf } from "./clearCourses";
 import { DEFAULT_LINE_NODE_GAP } from "@/stores/lineNodeGapStore";
+import { controlPointsOf, lengthOf } from "./routeScore";
 
 export { resample };
 
 export type P = { x: number; y: number };
 /** A node's box; `shape` "diamond" for a learned projection's diamond (#572), measured by its own outline. */
 export interface NBox { id: string; x0: number; y0: number; x1: number; y1: number; frame?: boolean; shape?: string }
-export interface NEdge { id: string; s: string; t: string; pts: P[] }
+/** A line: `d` and `len` are its SVG path and drawn length, when read off the canvas (#597). */
+export interface NEdge { id: string; s: string; t: string; pts: P[]; d?: string; len?: number }
 /** A line's name as drawn, by its line's id. */
 export interface LBox { id: string; x0: number; y0: number; x1: number; y1: number }
 export interface Geometry { nodes: NBox[]; edges: NEdge[]; labels?: LBox[] }
@@ -55,6 +60,8 @@ export interface GeoScore {
   /** Lines within the gap of a node they don't connect (#525). */
   nearNodePairs: number;
   nodeOverlapPairs: number;
+  /** Pairs of line ends on one node within TOL of each other (#587). */
+  sharedEndPairs: number;
   /** Line names drawn (#508). */
   names: number;
   /** Pairs of line names on each other. */
@@ -166,6 +173,28 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE,
     }
   }
 
+  // #587: line ends on one node that sit on one point. Each line has an end
+  // on the node it leaves and on the node it reaches; a self-loop's two ends
+  // are both on its node.
+  let sharedEndPairs = 0;
+  const endsOn = new Map<string, { p: P; line: NEdge }[]>();
+  for (const e of edges) {
+    if (e.pts.length < 2) continue;
+    for (const [node, p] of [[e.s, e.pts[0]], [e.t, e.pts[e.pts.length - 1]]] as const) {
+      if (!node) continue;
+      (endsOn.get(node) ?? endsOn.set(node, []).get(node)!).push({ p, line: e });
+    }
+  }
+  for (const [node, ends] of endsOn) {
+    for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+      const d = Math.hypot(ends[i].p.x - ends[j].p.x, ends[i].p.y - ends[j].p.y);
+      if (d < tol) {
+        sharedEndPairs++;
+        worst.push({ what: `two line ends share a point on ${node} (${d.toFixed(1)} apart): ${ends[i].line.s}→${ends[i].line.t} / ${ends[j].line.s}→${ends[j].line.t}`, v: 600 });
+      }
+    }
+  }
+
   const solid = nodes.filter((n) => !n.frame);
   let nodeOverlapPairs = 0;
   for (let i = 0; i < solid.length; i++) for (let j = i + 1; j < solid.length; j++) {
@@ -211,6 +240,7 @@ export function scoreGeometry(g: Geometry, tol = TOL, substantive = SUBSTANTIVE,
     throughNodePairs,
     nearNodePairs,
     nodeOverlapPairs,
+    sharedEndPairs,
     overlapPairs,
     worst: worst.slice(0, 6).map((w) => w.what),
   };
@@ -235,6 +265,21 @@ export function smoothnessOf(edges: NEdge[]) {
     if (s.wiggles) worst.push(`${e.s}→${e.t} has ${s.wiggles} wiggles (ripple ${s.ripple})`);
   }
   return { wiggles, hooks, maxInflections, worst: worst.slice(0, 6) };
+}
+
+/**
+ * #597: the lines' total length and total control points, goals 2 and 3 of
+ * the routing order (utils/routeScore.ts), from each line as drawn: its
+ * length along the path, and the points its path is drawn through between
+ * its ends. A line read without its path is measured along its samples.
+ */
+export function courseTotals(edges: NEdge[]): { lineLength: number; controlPoints: number } {
+  let lineLength = 0, controlPoints = 0;
+  for (const e of edges) {
+    lineLength += e.len ?? lengthOf(e.pts);
+    if (e.d) controlPoints += controlPointsOf(e.d);
+  }
+  return { lineLength: Math.round(lineLength), controlPoints };
 }
 
 /**
@@ -284,10 +329,18 @@ export interface Measured {
   /** Lines within the gap of a node they don't connect (#525): must be 0. */
   nearNodePairs?: number;
   nodeOverlapPairs: number;
+  /**
+   * Pairs of line ends sharing a point on a node (#587): must be 0, or in
+   * Like show_graph no more than show_graph's own picture has.
+   */
+  sharedEndPairs?: number;
   edgeOverlapPairs: number;
   edgeOverlapLen: number;
   wiggles: number;
   hooks: number;
+  /** #597: the lines' total length (flow units) and total control points: may not go up. */
+  lineLength?: number;
+  controlPoints?: number;
   /** Line names drawn, with Line names on (#508). */
   names?: number;
   /** Pairs of line names on each other: may not go up. */
@@ -300,6 +353,8 @@ export interface Measured {
    */
   showGraphOverlapPairs?: number;
   showGraphOverlapLen?: number;
+  /** Like show_graph only: show_graph's own picture's line ends sharing a point. */
+  showGraphSharedEndPairs?: number;
   /**
    * Like show_graph only: pairs of lines on lines that show_graph's own
    * picture doesn't have, even at twice the tolerance (`addedOverlaps`).
@@ -332,6 +387,13 @@ export function addedOverlaps(canvasPairs: string[], showGraphLoosePairs: string
 export const LEN_SLACK = 12;
 
 /**
+ * How much the lines' total length may move without counting (#597): read
+ * through the screen, a few units a line; the larger of LEN_SLACK and half a
+ * per cent of the total.
+ */
+export const lineLengthSlack = (total: number) => Math.max(LEN_SLACK, Math.round(total * 0.005));
+
+/**
  * Compare a run with the baseline. Failures break the test; improvements are
  * reported so the baseline can be lowered in the same pull request.
  */
@@ -351,6 +413,14 @@ export function ratchet(
     if (m.throughNodePairs > 0) failures.push(`${key}: ${m.throughNodePairs} line(s) through a node (must be 0)`);
     if ((m.nearNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nearNodePairs} line(s) within the gap of a node they don't connect (must be 0)`);
     if (m.nodeOverlapPairs > 0) failures.push(`${key}: ${m.nodeOverlapPairs} pair(s) of nodes on each other (must be 0)`);
+    // #587: no two line ends on one point, beyond what show_graph's own
+    // picture has (Like show_graph draws show_graph's courses).
+    if ((m.sharedEndPairs ?? 0) > (m.showGraphSharedEndPairs ?? 0)) {
+      failures.push(
+        `${key}: ${m.sharedEndPairs} pair(s) of line ends sharing a point on a node (must be 0` +
+          (m.showGraphSharedEndPairs ? `, or no more than show_graph's own ${m.showGraphSharedEndPairs}` : "") + ")",
+      );
+    }
     if ((m.nameNodePairs ?? 0) > 0) failures.push(`${key}: ${m.nameNodePairs} line name(s) on a node (must be 0)`);
     if (m.showGraphAdded?.length) {
       failures.push(`${key}: lines on each other that show_graph's own picture keeps apart: ${m.showGraphAdded.join("; ")}`);
@@ -378,8 +448,13 @@ export function ratchet(
       ["wiggles", "wiggles", 0, undefined],
       ["hooks", "hooks", 0, undefined],
       ["nameNamePairs", "pairs of line names on each other", 0, undefined],
+      // #597: longer or bendier lines fail too, as overlaps do.
+      ["lineLength", "total line length", lineLengthSlack(b.lineLength ?? 0), undefined],
+      ["controlPoints", "total control points", 0, undefined],
     ];
     for (const [k, what, slack, showGraphs] of counts) {
+      // A measure the baseline doesn't have yet is reported, not held.
+      if (b[k] === undefined && (k === "lineLength" || k === "controlPoints")) continue;
       const now = (m[k] as number | undefined) ?? 0, was = (b[k] as number | undefined) ?? 0;
       const allowed = Math.max(was, showGraphs ?? 0);
       if (now > allowed + slack) {

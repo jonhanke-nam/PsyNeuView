@@ -182,7 +182,10 @@ async def post_message(session_id: str, body: MessageBody, settings: dict = Depe
         # goes in the environment, the session, or a response.
         agent = agents.make_agent(settings["agent"], key=keys.get_key())
     except agents.AgentError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        # Nothing was sent: no key, or no agent set up. Said in plain words
+        # with the reason, so the page can offer Settings (#586).
+        logger.info("assistant message refused before sending: reason=%s", e.reason or "other")
+        raise HTTPException(status_code=400, detail={"reason": e.reason or agents.REASON_OTHER, "message": str(e)})
     try:
         turn_id = session.start_turn(body.text, body.context or {}, agent=agent, settings=settings)
     except RuntimeError as e:

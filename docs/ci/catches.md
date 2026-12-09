@@ -21,6 +21,39 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A Mac-made nothing-hidden baseline held CI to the Mac's Like show_graph length (2026-12-08)
+
+**Caught by:** CI's e2e shard 2/3 on the 0.6.19-rc1 batch (#614) →
+`nothing-hidden.spec.ts`: "Giallanza2024_ego_study2.py | Nested (all
+compositions) | Like show_graph: total line length went up from 14167 to
+14389" (+1.6%, over the 0.5% allowance). Not a batch interaction and not a
+routing regression: #601's own CI run failed the same way with the same
+numbers, and on a Mac both #601 and the batch measure 14167.
+
+The total line length (#597) is new, and it is the first measure held to
+its baseline in Like show_graph. That view follows the course Graphviz
+draws, and the canvas is laid out by the system's Graphviz: 14.1.5 from
+Homebrew on the Mac, 14.1.2 from Ubuntu on CI. The two place this view's
+nodes a little differently, so it is a different (deterministic) picture
+on each. The overlaps already differed before #601: #602's CI run (devel
+plus #602) measured 10 pairs, 850 long, against the Mac baseline's 6 and
+552. That passed only because Like show_graph may draw up to show_graph's
+own overlaps (32 pairs here). On CI every other measure of this view is
+the same as on the Mac or within its allowance: 0 through nodes, 0 in the
+gap, 1 shared end (show_graph's own: 11), 122 control points, no overlap
+show_graph keeps apart. Of the other 30 views on CI, none is more than
+the allowance above the baseline. In Like show_graph, staying on
+show_graph's course comes before both overlap and length, so the longer
+total is that course, not a worse choice among courses.
+
+**Fix:** this one entry's `lineLength` is CI's 14389. The rest of the
+baseline stays as measured on the Mac. A Mac run reports it as 222 shorter,
+which the ratchet allows. **Note:** a later regeneration on a Mac lowers it
+to 14167 again, and CI then fails the same way. Regenerate it on CI's
+Graphviz, or keep this entry at CI's value. The longer-term fix is for
+#597's owner to decide: hold Like show_graph's length with an allowance
+for the Graphviz version, or measure it on CI only.
+
 ## ⌘Z after an edit took back a re-fit instead of the edit (2026-12-08)
 
 **Caught by:** the rc4 batch's local `@ci` e2e → `stale-run-results.spec.ts`,

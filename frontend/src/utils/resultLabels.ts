@@ -14,7 +14,8 @@
  * labels, and on runs from before #459, so every reader here copes with that.
  */
 
-import type { PortLabel, TrialInput } from "@/utils/pnlLabels";
+import type { LabelsDicts } from "@/types/model";
+import { portLabels, type PortLabel, type TrialInput } from "@/utils/pnlLabels";
 
 export interface LabelledTrial {
   trial: number;
@@ -153,4 +154,59 @@ export function typedInputLabels(
       ? value.map((v) => (typeof v === "string" ? v : null))
       : [typeof value === "string" ? value : null];
   return perPort.some((l) => l !== null) ? perPort : null;
+}
+
+/** What the label lookups below need to know about a node. */
+export interface LabelledNode {
+  varName?: string;
+  labelsDicts?: LabelsDicts | null;
+  inputPorts?: unknown[];
+  outputPorts?: unknown[];
+}
+
+/**
+ * The output labels one port's value at a step matches (#540). Run State and
+ * the value pills on the graph (#588) both read labels this way.
+ */
+export function stepOutputLabels(node: LabelledNode | undefined, value: unknown, port: number): string[] {
+  return matchingLabels(value, portLabels(node?.labelsDicts, "output", port));
+}
+
+/**
+ * The label typed for each of a node's input ports on one trial (#540), looked
+ * up in the run's inputs by the node's variable name, then by `name` (the node
+ * name without PsyNeuLink's `-N` suffix).
+ */
+export function stepInputLabels(
+  node: LabelledNode | undefined,
+  name: string,
+  trialInputs: Record<string, TrialInput[]> | undefined,
+  trial: number,
+): (string | null)[] | null {
+  const sent = (node?.varName && trialInputs?.[node.varName]) || trialInputs?.[name];
+  return typedInputLabels(sent || undefined, trial, node?.inputPorts?.length ?? 1);
+}
+
+/**
+ * The labels a value pill on the graph shows beside a node's value (#588), as
+ * Run State does: the output labels the value matches (each port's, for a node
+ * with several), and the labels its trial was given (an input node). Exact
+ * matches only; a value near a label shows none.
+ */
+export function pillLabels(
+  node: LabelledNode | undefined,
+  name: string,
+  value: unknown,
+  trialInputs: Record<string, TrialInput[]> | undefined,
+  trial: number | null,
+): { output: string[]; input: string | null } {
+  const nOut = node?.outputPorts?.length ?? 1;
+  const perPort =
+    nOut > 1 && Array.isArray(value) && value.length === nOut
+      ? value.map((v, i) => stepOutputLabels(node, v, i))
+      : [stepOutputLabels(node, value, 0)];
+  const output = [...new Set(perPort.flat())];
+  const typed = trial === null ? null : stepInputLabels(node, name, trialInputs, trial);
+  const given = typed?.filter((l): l is string => l !== null) ?? [];
+  return { output, input: given.length > 0 ? given.join(", ") : null };
 }

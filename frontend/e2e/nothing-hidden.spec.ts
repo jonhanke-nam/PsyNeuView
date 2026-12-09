@@ -8,8 +8,12 @@
  *   - lines through nodes and nodes on nodes: must be 0;
  *   - lines within the gap of a node they don't connect (#525; the default
  *     gap, Settings ▸ Appearance ▸ Gap between lines and other nodes): must be 0;
- *   - lines on lines (pairs, and their length), wiggles and hooks (#416):
- *     may not go up from docs/testing-coverage/nothing-hidden-baseline.json;
+ *   - line ends sharing a point on a node (#587): must be 0, or in Like
+ *     show_graph no more than show_graph's own picture has;
+ *   - lines on lines (pairs, and their length), wiggles and hooks (#416),
+ *     and the lines' total length and total control points (#597, goals 2
+ *     and 3 of the routing order, utils/routeScore.ts): may not go up from
+ *     docs/testing-coverage/nothing-hidden-baseline.json;
  *   - in Like show_graph, the canvas may draw show_graph's own overlaps but
  *     add none: show_graph's picture (laid out by the same Graphviz from the
  *     description the app fetched, mapped to the canvas's scale, at twice the
@@ -41,7 +45,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { SEPARATION_MEASURE } from "../src/utils/showGraphLayout";
 import { LINE_NAMES_MEASURE } from "../src/utils/lineNamePlacement";
-import { addedOverlaps, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
+import { addedOverlaps, courseTotals, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
 import { readGeometry, showGraphGeometry } from "./nothingHiddenRead";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -216,16 +220,20 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
   const geo = await readGeometry(page);
   const s = scoreGeometry(geo);
   const sm = smoothnessOf(geo.edges);
+  const totals = courseTotals(geo.edges);
   const m: Measured & { worst: string[] } = {
     edges: s.edges,
     nodes: s.nodes,
     throughNodePairs: s.throughNodePairs,
     nearNodePairs: s.nearNodePairs,
     nodeOverlapPairs: s.nodeOverlapPairs,
+    sharedEndPairs: s.sharedEndPairs,
     edgeOverlapPairs: s.edgeOverlapPairs,
     edgeOverlapLen: s.edgeOverlapLen,
     wiggles: sm.wiggles,
     hooks: sm.hooks,
+    lineLength: totals.lineLength,
+    controlPoints: totals.controlPoints,
     names: s.names,
     nameNamePairs: s.nameNamePairs,
     nameNodePairs: s.nameNodePairs,
@@ -253,6 +261,7 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
       const own = scoreGeometry(fitToCanvas(best.geo, geo), 2 * TOL);
       m.showGraphOverlapPairs = own.edgeOverlapPairs;
       m.showGraphOverlapLen = own.edgeOverlapLen;
+      m.showGraphSharedEndPairs = own.sharedEndPairs;
       m.showGraphAdded = addedOverlaps(s.overlapPairs, own.overlapPairs);
       m.worst.push(...own.worst.map((w) => `show_graph's own: ${w}`));
     }
@@ -350,8 +359,8 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
         {
           about:
             "The 'nothing hidden' ratchet (#389): e2e/nothing-hidden.spec.ts fails if, for any model | view | layout, " +
-            "lines on lines (pairs, or length by more than a few units), wiggles or hooks rise above these values. " +
-            "Lines through nodes, lines within the gap of a node they don't connect (#525), nodes on nodes and line names on nodes " +
+            "lines on lines (pairs, or length by more than a few units), wiggles, hooks, total line length or total control points (#597) rise above these values. " +
+            "Lines through nodes, lines within the gap of a node they don't connect (#525), nodes on nodes, line ends sharing a point on a node (#587; in Like show_graph, no more than show_graph's own) and line names on nodes " +
             "(#508, measured with Line names on) must be 0 whatever this says; " +
             "pairs of line names on each other may not rise either. Lower these in the pull request that improves them.",
           regenerate: UPDATE_COMMAND,
