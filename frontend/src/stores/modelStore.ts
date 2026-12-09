@@ -3,6 +3,7 @@
  * Holds the model graph, source code, selected node, and connection state.
  */
 
+import { controlInfoOf, type CompositionControlInfo } from "@/utils/controllerSpec";
 import { create } from "zustand";
 import { MarkerType, type Node, type Edge } from "@xyflow/react";
 import { applyLayout, drawnBox } from "@/utils/layout";
@@ -413,6 +414,10 @@ interface ModelState {
     string,
     { type: string; isAutodiff: boolean; hasLearning?: boolean; executionModes?: CompositionExecutionModeInfo[]; learningProfile?: LearningProfile | null }
   >;
+  // #658: per composition (varName), what "Add a controller…" offers: its
+  // own mechanisms (with their output and parameter ports) and the
+  // controller it has, as the backend described it (null when none).
+  compositionControl: Record<string, CompositionControlInfo>;
   // #515: varName → canonical display label (the composition's name=
   // attribute, cleaned of -N suffixes; falls back to the varName). Keys like
   // activeComposition stay varName-based — surfaces that *show* a composition
@@ -798,6 +803,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   compositionNames: [],
   activeComposition: null,
   compositionMeta: {},
+  compositionControl: {},
   compositionDisplayNames: {},
   compositionOptions: [],
   focusedComposition: null,
@@ -1249,8 +1255,10 @@ export const useModelStore = create<ModelState>((set, get) => ({
       { type: string; isAutodiff: boolean; hasLearning?: boolean; executionModes?: CompositionExecutionModeInfo[]; learningProfile?: LearningProfile | null }
     > = {};
     const compositionDisplayNames: Record<string, string> = {};
+    const compositionControl: Record<string, CompositionControlInfo> = {};
     const walkComp = (c: any) => {
       if (!c || c.kind !== "composition") return;
+      compositionControl[c.varName || c.name] = controlInfoOf(c);
       compositionMeta[c.varName || c.name] = {
         type: c.compositionType || "Composition",
         isAutodiff: !!c.isAutodiff,
@@ -2296,7 +2304,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     set({
       ...(markSaved ? { savedSource: get().source, previewPath: null } : {}),
       nodes: layoutNodes, edges, lineMap,
-      compositionNames: compNames, activeComposition: activeComp, compositionMeta,
+      compositionNames: compNames, activeComposition: activeComp, compositionMeta, compositionControl,
       compositionDisplayNames,
       compositionOptions,
       focusedComposition: resolvedFocus, focusPath: resolvedFocusPath,
