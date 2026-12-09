@@ -210,9 +210,14 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     // By type, not visible text: the palette shows a short display label
     // ("Transfer"), and the exact type keeps "TransferMechanism" off
     // "RecurrentTransferMechanism", which the same search also returns.
-    await palette.locator(`[data-testid="palette-item"][data-type="${type}"]`).first().click();
+    const item = palette.locator(`[data-testid="palette-item"][data-type="${type}"]`).first();
+    await item.click();
     // #252: then a click on the graph says where it goes.
     await clickEmptyCanvas(page);
+    // #696 keeps the component picked up for more; the learner is told to
+    // press Esc to finish, so the next step's click on the palette picks it
+    // up rather than putting it back (#704).
+    if ((await item.getAttribute("data-armed")) === "true") await page.keyboard.press("Escape");
     return;
   }
   if (step.act?.selectNode) {

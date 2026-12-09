@@ -67,8 +67,9 @@ steps:
       testid: palette-sidebar
     instruct: >-
       The ink color comes first. Search the Components palette for
-      TransferMechanism, click it, then click the graph where it should go.
-      It arrives as New_TransferMechanism_1, Linear with slope 1.
+      TransferMechanism, click it, then click the graph where it should go,
+      and press Esc to finish placing. It arrives as New_TransferMechanism_1,
+      Linear with slope 1.
     say: >-
       Add a mechanism from the palette, for the ink colour.
     done:
@@ -115,9 +116,9 @@ steps:
     anchor:
       testid: palette-sidebar
     instruct: >-
-      Now the response. Add another TransferMechanism from the palette. It
-      arrives as New_TransferMechanism_1 again: that name became free when
-      the first one was renamed.
+      Now the response. Add another TransferMechanism from the palette the
+      same way, and press Esc again. It arrives as New_TransferMechanism_1
+      again: that name became free when the first one was renamed.
     say: >-
       Add a second mechanism, for the response.
     done:
@@ -200,7 +201,7 @@ steps:
       testid: palette-sidebar
     instruct: >-
       The word needs a mechanism of its own. Add a third TransferMechanism
-      from the palette. It arrives as New_TransferMechanism_1, Linear with
+      from the palette, and press Esc. It arrives as New_TransferMechanism_1, Linear with
       slope 1, and not yet joined to anything.
     say: >-
       Add a third mechanism from the palette, for the word.
