@@ -42,6 +42,8 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/assistant/files.py", "_write_model_file", "os.rename"): "the rename itself, the `write` handed to write_model_source",
     ("services/assistant/mcp_discovery.py", "write", "os.replace"): "the MCP discovery file (mcp-backend.json)",
     ("services/assistant/guard_integrity.py", "write_manifest", "write_text"): "the guard modules' hash list (guard_hashes.json), a developer command (#560)",
+    ("services/trained_weights.py", "save", "write_bytes"): "the trained-weights sidecar, not model source (#672)",
+    ("services/trained_weights.py", "save", "write_text"): "the trained-weights sidecar, not model source (#672)",
     ("services/assistant/review.py", "_note_written", "write_text"): "the assistant's 'has written files' marker",
     ("services/assistant/review.py", "_save", "os.replace"): "the review state (assistant-review.json)",
     ("services/assistant/review.py", "_save", "write_text"): "the review state (assistant-review.json)",

@@ -21,6 +21,19 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The trained-weights sidecar's writes weren't registered (2026-12-09)
+
+**Caught by:** CI's backend pytest on the 0.6.19-rc3 batch (#686) →
+`test_model_writes_registered.py`: two direct file writes not known to be
+safe, both in `services/trained_weights.py`'s `save()` (#682, #672):
+`write_bytes` for the `.npz` and `write_text` for `<model>.weights.yaml`.
+
+The test lists every direct write in the backend, so a write of a model's
+source can't bypass `write_model_source` and the file watcher. These two
+write the trained-weights sidecar, never model source, so they join
+`NOT_MODEL_WRITES` with that reason. No product change. #682's own branch
+needs the same two lines.
+
 ## The Add port submenu drew its own fold arrow (2026-12-09)
 
 **Caught by:** the unit tests (vitest) on #677 and on the 0.6.19-rc3 batch →
