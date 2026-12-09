@@ -1228,7 +1228,12 @@ def introspect(params: dict, compute: Callable[[dict], dict]) -> dict:
         result = compute(params)
     record = rec.record
     deps = dependencies(file_path, record)
-    if record.replayable(deps) and isinstance(result, dict):
+    if isinstance(result, dict) and result.get("errorDetails"):
+        # A build that raised is never kept (#634): what failed may be the
+        # worker, not the model, and the next ask must build afresh.
+        introspections.stats.not_reusable += 1
+        introspections.stats.last_reason = "the build raised an error"
+    elif record.replayable(deps) and isinstance(result, dict):
         introspections.put(key, _Answer(_digest(parts, deps), deps, copy.copy(result), record.warnings))
     else:
         introspections.stats.not_reusable += 1
