@@ -323,6 +323,22 @@ then re-downloaded on about 40% of runs. Before adding a cache, check
 `gh api repos/OWNER/PsyNeuView/actions/cache/usage` and keep the total well
 under 10 GB.
 
+**CPU-only torch in CI** (#687). The Linux jobs install the backend with
+`scripts/ci-install-backend.sh`: everything from `backend/uv.lock` as before,
+except torch, which comes from PyTorch's CPU index at the lock's version
+(`scripts/ci_cpu_torch.py` reads both from the lock). PyPI's torch pulls about
+2 GB of CUDA wheels on Linux (`nvidia-*`, `cuda-*`, `triton`) that a runner
+without a GPU never uses, and one of them timing out failed a release batch
+(#686). The download drops from about 2.9 GB to about 0.5 GB. The script fails
+if any `nvidia-*` package is installed, and
+`backend/tests/test_ci_cpu_torch.py` fails if a Linux job installs the backend
+any other way. The lock is unchanged, so users and the macOS app (which has no
+CUDA) are unaffected; the macOS job installs straight from the lock. uv waits
+up to 300 s per download and retries five times (`UV_HTTP_TIMEOUT`,
+`UV_HTTP_RETRIES`). The uv cache stays off: setup-uv's cache keeps only wheels
+built locally unless pruning is turned off, and unpruned it would be about
+0.5 GB per Python version per lock, a new copy with every version bump.
+
 ### Automatic code review (CodeRabbit)
 
 Every PR to `devel` gets a review from CodeRabbit, a GitHub App, within minutes (#246). It isn't a required check: its comments are advice, and the gate stays CI. Its instructions are our house rules, in `.coderabbit.yaml` at the repo root:
