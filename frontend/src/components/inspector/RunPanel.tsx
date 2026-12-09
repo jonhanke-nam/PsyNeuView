@@ -49,6 +49,7 @@ import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
 import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "@/utils/runProgress";
 import { nextTrialTexts, stopRun, stoppedRun, type PartialTrial } from "@/utils/runStop";
 import { registerCommand } from "@/shortcuts/commands";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useRunResults } from "@/stores/runResultsStore";
 import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
@@ -344,7 +345,9 @@ export function RunPanel() {
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
   }, [running]);
-  // ⌘. stops the run (#681); it declines when none is going, so the key goes on.
+  // The Stop shortcut (⌘. on a Mac) stops the run (#681); it declines when none
+  // is going, so the key goes on. Its tooltip names this platform's key.
+  const stopKeys = useShortcutKeys("app.stop");
   useEffect(
     () =>
       registerCommand("run.stop", () => {
@@ -1283,7 +1286,7 @@ export function RunPanel() {
                     data-testid="run-stop"
                     onClick={() => void stopRun()}
                     disabled={stopping}
-                    title="Stop the run (⌘.)"
+                    data-tip={`Stop the run (${stopKeys})`}
                     style={{ whiteSpace: "nowrap" }}
                   >
                     {stopping ? "Stopping…" : "Stop"}

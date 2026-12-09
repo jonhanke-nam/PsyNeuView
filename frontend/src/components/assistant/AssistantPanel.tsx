@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { registerCommand } from "@/shortcuts/commands";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useAssistantStore } from "@/stores/assistantStore";
 import type { AssistantEvent, Proposal } from "@/stores/assistantTypes";
 import { mcpConnectionWords, modelLabel, pendingProposals } from "@/utils/assistantProposals";
@@ -54,6 +55,8 @@ export function AssistantPanel() {
   const listRef = useRef<HTMLDivElement>(null);
 
   // The Stop shortcut (Mod+.) reaches here; it declines when nothing runs.
+  // Its tooltip names this platform's key.
+  const stopKeys = useShortcutKeys("app.stop");
   useEffect(
     () =>
       registerCommand("assistant.stop", () => {
@@ -140,7 +143,7 @@ export function AssistantPanel() {
             Send
           </Button>
           {/* Stop is always reachable: shown whatever the state, enabled while a turn runs. */}
-          <Button kind="danger" data-testid="assistant-stop" disabled={turn === "idle"} onClick={() => void stop()} data-tip="Stop the assistant (⌘.)">
+          <Button kind="danger" data-testid="assistant-stop" disabled={turn === "idle"} onClick={() => void stop()} data-tip={`Stop the assistant (${stopKeys})`}>
             Stop
           </Button>
         </div>

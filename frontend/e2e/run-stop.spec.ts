@@ -19,6 +19,7 @@ import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { modLabel } from "./hostPlatform";
 
 type Page = import("@playwright/test").Page;
 type Locator = import("@playwright/test").Locator;
@@ -54,6 +55,8 @@ async function loadStroop(page: Page) {
 async function startRun(panel: Locator, trials: number) {
   await panel.getByRole("button", { name: /Run Model/ }).click();
   await expect(panel.getByTestId("run-stop")).toBeVisible({ timeout: 30_000 });
+  // Its tooltip names this machine's Stop key: ⌘. on a Mac, Ctrl+. on Linux CI.
+  await expect(panel.getByTestId("run-stop")).toHaveAttribute("data-tip", `Stop the run (${modLabel(".")})`);
   await expect(panel.getByTestId("run-trial-progress-live")).toHaveText(
     `Trial ${trials - 1} of ${trials} finished`, { timeout: 30_000 });
 }
