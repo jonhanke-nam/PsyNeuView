@@ -292,8 +292,9 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
   if (step.act?.connect) {
     const { sender, receiver } = step.act.connect;
     // What a learner does with the app's default floating ports, where the
-    // fixed port dots are hidden (#311): drag a MappingProjection from the
-    // Components palette onto the receiver, then click the sender.
+    // fixed port dots are hidden (#311): pick a MappingProjection up in the
+    // Components panel, then click the sender and the receiver, in the
+    // default order (#618, Settings ▸ General ▸ Connecting with a projection).
     await fitGraph(page);
     const palette = page.getByTestId("palette-sidebar");
     // Folded to the icon strip (#553): open it from its edge tab.
@@ -302,13 +303,15 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     await expect(palette.getByTestId("palette-fold")).toBeVisible();
     await palette.getByPlaceholder("Search components…").fill("MappingProjection");
     const item = palette.locator('[data-testid="palette-item"][data-type="MappingProjection"]').first();
-    await item.dragTo(canvasNode(page, receiver).first());
-    await expect(page.getByText("Click the source node to connect into")).toBeVisible({ timeout: 10_000 });
+    await item.click();
+    await expect(page.getByText("Click the node that sends this projection")).toBeVisible({ timeout: 10_000 });
+    await clickCanvasNode(page, sender);
+    await expect(page.getByText("Now click the node that receives this projection")).toBeVisible({ timeout: 10_000 });
     const created = page.waitForResponse(
       (r) => r.url().includes("/api/model/structural-change") && r.request().method() === "POST",
       { timeout: 30_000 },
     );
-    await clickCanvasNode(page, sender);
+    await clickCanvasNode(page, receiver);
     await created;
     await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
     return;

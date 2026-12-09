@@ -249,12 +249,12 @@ function NodesGroup({ expandAll, collapseAll }: { expandAll: () => void; collaps
         onChange={(v) => g.setShowExecutionOrder(v)}
       />
       {/* The one Show ports switch (#112): off by default and remembered per
-          browser (graphSettingsStore); it also shows the Components panel's
-          Ports section. Its test id is the one it had on the toolbar. */}
+          browser (graphSettingsStore). The Components panel has no Ports
+          (#619, until #656). Its test id is the one it had on the toolbar. */}
       <Toggle
         testId="toolbar-show-ports"
         label="Show ports"
-        hint="Port dots on nodes, and Ports in the Components panel"
+        hint="Port dots on nodes"
         checked={g.showPortDots}
         onChange={(v) => g.setShowPortDots(v)}
       />

@@ -190,8 +190,8 @@ steps:
     instruct: >-
       The notebook's second pathway joins Words to Response. Open the
       Components palette (◧ in the graph toolbar), search for
-      MappingProjection, drag it onto output_node, then click words, the
-      sender. A second arrow appears, and the code gains a MappingProjection
+      MappingProjection and click it, then click words, the sender, and
+      then output_node, the receiver. A second arrow appears, and the code gains a MappingProjection
       from words to output_node, with the 2 by 2 identity as its matrix: the
       word "red" feeds the red response.
     say: >-
