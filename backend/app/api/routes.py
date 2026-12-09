@@ -4246,6 +4246,20 @@ async def model_directories():
     return {"directories": dirs, "default_save_dir": str(get_default_save_dir())}
 
 
+@router.get("/models/new-model-name")
+async def new_model_name():
+    """The name Open ▸ New Model suggests (#704): ``new_model_N``, the first N
+    from 1 not used by a model file in the folder a new model is saved to,
+    with the names that are taken there, so the prompt can check as you type."""
+    folder = get_default_save_dir()
+    taken = sorted(p.stem for p in folder.glob("*.py") if p.is_file())
+    used = set(taken)
+    n = 1
+    while f"new_model_{n}" in used:
+        n += 1
+    return {"suggested": f"new_model_{n}", "taken": taken, "folder": str(folder)}
+
+
 # --- Open-menu catalogs and the project folder (#1229) ---
 
 class AddCatalogRequest(BaseModel):
