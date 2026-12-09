@@ -83,7 +83,7 @@ export function RevealButton({ path, testId }: { path: string; testId?: string }
   };
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-      <Button onClick={act} kind="small" data-testid={testId ?? "reveal-path"} title={path}>
+      <Button onClick={act} kind="small" data-testid={testId ?? "reveal-path"} data-tip={path}>
         {inApp ? "Show in Finder" : "Copy path"}
       </Button>
       {note && (
@@ -101,7 +101,7 @@ function Ownership({ editable }: { editable: boolean }) {
   return (
     <span
       data-testid="location-ownership"
-      title={
+      data-tip={
         editable
           ? "Your folder: edit what's in it as you like"
           : "PsyNeuView keeps this one for you; changes here are overwritten"

@@ -210,7 +210,7 @@ export function InstallControls({
               aria-expanded={open}
               aria-labelledby={SWITCH_LABEL_ID}
               disabled={!!isRunning}
-              title={chosen?.title}
+              data-tip={chosen?.title}
               onClick={() => setOpen((o) => !o)}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown" && !open) {
@@ -729,7 +729,7 @@ function ManageKnownSources({
                     {/* The full name, wrapping; never cut off (#1331). */}
                     <span
                       data-testid="pnl-source-name"
-                      title={full}
+                      data-tip={full}
                       style={{ flex: 1, minWidth: 0, fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text)", overflowWrap: "anywhere" }}
                     >
                       <span style={{ color: "var(--pnv-text-muted)" }}>{kindOf(e)}: </span>
@@ -741,7 +741,7 @@ function ManageKnownSources({
                     <Button
                       kind="small"
                       disabled={disabled}
-                      title="Rename this source"
+                      data-tip="Rename this source"
                       onClick={() => {
                         setDraft(e.label ?? "");
                         setEditingId(e.id);
@@ -754,7 +754,7 @@ function ManageKnownSources({
                       <Button
                         kind="danger"
                         disabled={disabled}
-                        title="Remove from this list (no folder is deleted)"
+                        data-tip="Remove from this list (no folder is deleted)"
                         onClick={() => onRemove(e.id)}
                       >
                         Remove

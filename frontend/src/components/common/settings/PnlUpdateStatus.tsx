@@ -66,7 +66,7 @@ export function PnlUpdateStatus({ currentPnl }: { currentPnl: PsyNeuLinkInfo }) 
           onClick={() => void checkNow()}
           disabled={busy}
           data-testid="pnl-update-check-now"
-          title={latest ? "Ask GitHub how far behind the branch this is" : "Ask PyPI whether a newer release is out"}
+          data-tip={latest ? "Ask GitHub how far behind the branch this is" : "Ask PyPI whether a newer release is out"}
           kind="small" style={{ flexShrink: 0 }}
         >
           {busy ? "Checking…" : "Check now"}

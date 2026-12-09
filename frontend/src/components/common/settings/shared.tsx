@@ -142,7 +142,7 @@ export function PathBox({ path, label, testId }: { path: string; label?: string;
   return (
     <div
       data-testid={testId}
-      title={path}
+      data-tip={path}
       style={{
         display: "flex",
         alignItems: "baseline",

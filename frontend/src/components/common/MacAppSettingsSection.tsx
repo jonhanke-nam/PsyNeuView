@@ -350,7 +350,8 @@ export function MacAppInstallSwitcher() {
                     value={abbreviateHome(path)}
                     onChange={(e) => onPathTyped(e.target.value)}
                     placeholder="Folder of your PsyNeuView checkout"
-                    title={path}
+                    data-tip={path}
+                    aria-label={path}
                     data-testid="mac-install-path"
                     disabled={switching}
                     style={{
@@ -373,7 +374,7 @@ export function MacAppInstallSwitcher() {
                         key={p}
                         onClick={() => setPath(p)}
                         data-testid="mac-install-recent"
-                        title={p}
+                        data-tip={p}
                         disabled={switching}
                         kind="link" style={{ fontWeight: p === path ? 600 : 400, fontFamily: "var(--pnv-font-mono)" }}
                       >

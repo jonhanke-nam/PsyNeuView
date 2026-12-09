@@ -98,7 +98,7 @@ function ShortcutRows({ deployment }: { deployment: "macApp" | "browser" }) {
                     kind="link"
                     data-testid={`shortcut-reset-${shortcut.id}`}
                     onClick={() => setOverrides(setOverride(shortcut.id, null))}
-                    title="Reset to the default"
+                    data-tip="Reset to the default"
                     style={{ fontSize: "var(--pnv-fs-10)" }}
                   >
                     reset
@@ -110,7 +110,7 @@ function ShortcutRows({ deployment }: { deployment: "macApp" | "browser" }) {
                     setCaptureError(null);
                     setCapturing(capturing === shortcut.id ? null : shortcut.id);
                   }}
-                  title="Click, then press the keys you want"
+                  data-tip="Click, then press the keys you want"
                   style={{
                     fontFamily: "var(--pnv-font-mono)",
                     fontSize: "var(--pnv-fs-12)",
@@ -147,7 +147,7 @@ function ShortcutRows({ deployment }: { deployment: "macApp" | "browser" }) {
         kind="small"
         data-testid="shortcuts-reset-all"
         disabled={Object.keys(overrides).length === 0}
-        title={Object.keys(overrides).length === 0 ? "Every shortcut is already on its default" : undefined}
+        data-tip={Object.keys(overrides).length === 0 ? "Every shortcut is already on its default" : undefined}
         onClick={() => setOverrides(clearOverrides())}
         style={{ marginTop: 8 }}
       >

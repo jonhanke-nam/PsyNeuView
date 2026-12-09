@@ -58,7 +58,7 @@ export function CheckoutUpdates() {
                     onClick={() => void checkCheckout(c.path)}
                     disabled={busy}
                     data-testid="checkout-update-check-now"
-                    title={`Fetch ${remote} and compare`}
+                    data-tip={`Fetch ${remote} and compare`}
                     kind="small" style={{ flexShrink: 0 }}
                   >
                     {busy ? "Checking…" : "Check now"}

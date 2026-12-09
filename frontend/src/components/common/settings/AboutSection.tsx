@@ -243,7 +243,7 @@ function RunningFrom({
                 kind="small"
                 disabled={busy}
                 onClick={() => void checkNow()}
-                title="Fetch from the remote and compare again; nothing is pulled"
+                data-tip="Fetch from the remote and compare again; nothing is pulled"
               >
                 {busy ? "Checking…" : "Check now"}
               </Button>
