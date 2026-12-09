@@ -51,6 +51,11 @@ def test_the_sandboxed_run_streams_one_event_per_trial():
     events = []
     result = run_model(TEST_MODEL, "stroop_model", THREE_TRIALS, on_progress=events.append)
     assert "error" not in result, result
+    # #681: first the nodes that run until they reach something, then one
+    # event per trial with its output.
+    assert "waits" in events[0]
+    events = events[1:]
+    assert [e["output"] for e in events] == [r["output"] for r in result["results"]]
     assert [e["trial"] for e in events] == [1, 2, 3]
     # The streamed times are the ones the response carries.
     assert [e["seconds"] for e in events] == result["trial_seconds"]
@@ -68,6 +73,11 @@ def test_a_run_in_a_fresh_process_streams_too(mode, monkeypatch):
     events = []
     result = run_model(TEST_MODEL, "stroop_model", THREE_TRIALS, on_progress=events.append)
     assert "error" not in result, result
+    # #681: first the nodes that run until they reach something, then one
+    # event per trial with its output.
+    assert "waits" in events[0]
+    events = events[1:]
+    assert [e["output"] for e in events] == [r["output"] for r in result["results"]]
     assert [e["trial"] for e in events] == [1, 2, 3]
     assert [e["seconds"] for e in events] == result["trial_seconds"]
     assert sandbox.isolation_mode() == mode
