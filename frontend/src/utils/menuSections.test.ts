@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PNL_TAXONOMY_TREE, type TaxonomyNode } from "@/constants/pnlTypes";
-import { COMMON_ITEMS, GROUPS_HEADING, INLINE_MAX, RECENT_IN_MENU, buildMenuSections, countLeaves, quickSections, type MenuSection } from "./menuSections";
+import { RECENT_DEFAULT, countLeaves, isLeaf, mergedGroup, recentItems, treeLevel } from "./menuSections";
 
 function find(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE): TaxonomyNode {
   for (const n of nodes) {
@@ -16,157 +16,67 @@ function find(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE): TaxonomyNo
   throw new Error(`no ${id}`);
 }
 
-/** A section as "HEADING: a, b" or "HEADING: Group ▸". */
-const show = (s: MenuSection) =>
-  s.kind === "items"
-    ? `${s.heading}: ${s.leaves.map((l) => l.label + (l.id === s.baseId ? " (base)" : "")).join(", ")}`
-    : `${s.heading}: ${s.groups.map((g) => `${g.label} ▸`).join(", ")}`;
+/** A level as its rows: "TransferMechanism (base)", "▸ Recurrent (4)". */
+const rows = (n: TaxonomyNode) => {
+  const level = treeLevel(n);
+  return [
+    ...level.items.map((l) => l.label + (l.id === level.baseId ? " (base)" : "")),
+    ...level.groups.map((g) => `▸ ${g.label} (${countLeaves(g.node)})`),
+  ];
+};
 
-describe("menu sections (#695)", () => {
-  it("Transfer: its own components under TRANSFER, Recurrent in place under its own heading", () => {
-    expect(buildMenuSections(find("mechanisms.processing.transfer")).map(show)).toEqual([
-      "Transfer: TransferMechanism (base), KohonenMechanism",
-      "Recurrent: RecurrentTransferMechanism (base), KWTAMechanism, LCAMechanism, ContrastiveHebbianMechanism",
+describe("the Components tree (#706, #707)", () => {
+  it("Mechanisms: every group is a fold; Modulatory › Control is one merged fold", () => {
+    expect(rows(find("mechanisms"))).toEqual(["▸ Processing (14)", "▸ Modulatory › Control (4)", "▸ Advanced (5)"]);
+    expect(mergedGroup(find("mechanisms.modulatory")).id).toBe("mechanisms.modulatory.control");
+  });
+
+  it("Processing: its components first, base first, then its groups, each a fold", () => {
+    expect(rows(find("mechanisms.processing"))).toEqual([
+      "ProcessingMechanism (base)",
+      "▸ Transfer (6)",
+      "▸ Integrator (4)",
+      "▸ Objective (3)",
+    ]);
+    expect(rows(find("mechanisms.processing.transfer"))).toEqual([
+      "TransferMechanism (base)",
+      "KohonenMechanism",
+      "▸ Recurrent (4)",
     ]);
   });
 
-  it("Processing: small subgroups in place, in PsyNeuLink's order", () => {
-    expect(buildMenuSections(find("mechanisms.processing")).map(show)).toEqual([
-      "Processing: ProcessingMechanism (base)",
-      "Transfer: TransferMechanism (base), KohonenMechanism",
-      "Recurrent: RecurrentTransferMechanism (base), KWTAMechanism, LCAMechanism, ContrastiveHebbianMechanism",
-      "Integrator: IntegratorMechanism (base), TimerMechanism, DDM, EpisodicMemoryMechanism",
-      "Objective: ObjectiveMechanism (base)",
-      "Comparator: ComparatorMechanism (base), PredictionErrorMechanism",
-    ]);
-  });
-
-  it("Mechanisms: the large group folds on its own, below the components; a group with nothing of its own passes its name down", () => {
-    expect(buildMenuSections(find("mechanisms")).map(show)).toEqual([
-      "Modulatory › Control: ControlMechanism (base), AGTControlMechanism, LCControlMechanism, GatingMechanism",
-      "Advanced: LearningMechanism, AutoAssociativeLearningMechanism, KohonenLearningMechanism, EMStorageMechanism, OptimizationControlMechanism",
-      `${GROUPS_HEADING}: Processing ▸`,
-    ]);
-  });
-
-  it("#707: at every level of the real tree, no component follows a group, and there is one Groups section at most", () => {
+  it("#707: at every level of the real tree, no component follows a group; nothing lost or shown twice", () => {
     const walk = (n: TaxonomyNode) => {
       if (!n.children) return;
-      const kinds = buildMenuSections(n).map((s) => s.kind);
-      const firstGroup = kinds.indexOf("groups");
-      if (firstGroup >= 0) expect(kinds.slice(firstGroup), n.id).toEqual(["groups"]);
-      n.children.forEach(walk);
+      const level = treeLevel(n);
+      expect(level.items.every(isLeaf), n.id).toBe(true);
+      expect(level.groups.every((g) => !isLeaf(g.node)), n.id).toBe(true);
+      // Each component sits in exactly one fold (or the root level).
+      const shown = level.items.length + level.groups.reduce((sum, g) => sum + countLeaves(g.node), 0);
+      expect(shown, n.id).toBe(countLeaves(n));
+      level.groups.forEach((g) => walk(g.node));
     };
     PNL_TAXONOMY_TREE.forEach(walk);
   });
 
-  it("#707: large groups between small ones still go below every component", () => {
-    const leaves = (p: string, k: number): TaxonomyNode[] =>
-      Array.from({ length: k }, (_, i) => ({ id: `${p}.${i}`, label: `L${i}`, def: { type: `L${i}`, color: "", defaults: {}, icon: "" } }));
-    const tree: TaxonomyNode = {
-      id: "r",
-      label: "Root",
-      children: [
-        { id: "r.big", label: "Big", children: leaves("r.big", INLINE_MAX + 1) },
-        { id: "r.small", label: "Small", children: leaves("r.small", 2) },
-        { id: "r.big2", label: "Big2", children: leaves("r.big2", INLINE_MAX + 1) },
-        ...leaves("r", 1),
-      ],
-    };
-    expect(buildMenuSections(tree).map(show)).toEqual(["Root: L0", "Small: L0, L1", `${GROUPS_HEADING}: Big ▸, Big2 ▸`]);
-  });
-
-  it("every level of the real tree: components only under headings, every component once, groups only when large", () => {
-    const walk = (n: TaxonomyNode) => {
-      if (!n.children) return;
-      const sections = buildMenuSections(n);
-      const shown: string[] = [];
-      for (const s of sections) {
-        expect(s.heading.length).toBeGreaterThan(0);
-        if (s.kind === "items") {
-          expect(s.leaves.every((l) => !!l.def && !l.children)).toBe(true);
-          shown.push(...s.leaves.map((l) => l.id));
-        } else {
-          for (const g of s.groups) {
-            expect(countLeaves(g)).toBeGreaterThan(INLINE_MAX);
-            shown.push(`group:${g.id}`);
-          }
-        }
-      }
-      // Nothing lost, nothing twice: each component appears in place or inside a large group.
-      const expected: string[] = [];
-      const collect = (m: TaxonomyNode) => {
-        for (const c of m.children ?? []) {
-          if (!c.children) expected.push(c.id);
-          else if (countLeaves(c) > INLINE_MAX) expected.push(`group:${c.id}`);
-          else collect(c);
-        }
-      };
-      collect(n);
-      expect([...shown].sort()).toEqual([...expected].sort());
-      n.children.forEach(walk);
-    };
-    PNL_TAXONOMY_TREE.forEach(walk);
-  });
-
-  it("a one-component group is still a headed section", () => {
-    const tree: TaxonomyNode = {
-      id: "f",
-      label: "Functions",
-      children: [{ id: "f.sel", label: "Selection", children: [{ id: "f.sel.onehot", label: "OneHot", def: { type: "OneHot", color: "", defaults: {}, icon: "" } }] }],
-    };
-    expect(buildMenuSections(tree).map(show)).toEqual(["Selection: OneHot"]);
-  });
-
-  it("the size limit is the rule: a group one larger drills down", () => {
-    const leaves = (p: string, k: number): TaxonomyNode[] =>
-      Array.from({ length: k }, (_, i) => ({ id: `${p}.${i}`, label: `L${i}`, def: { type: `L${i}`, color: "", defaults: {}, icon: "" } }));
-    const tree: TaxonomyNode = {
-      id: "r",
-      label: "Root",
-      children: [
-        { id: "r.small", label: "Small", children: leaves("r.small", INLINE_MAX) },
-        { id: "r.big", label: "Big", children: leaves("r.big", INLINE_MAX + 1) },
-        { id: "r.big2", label: "Big2", children: leaves("r.big2", INLINE_MAX + 2) },
-      ],
-    };
-    expect(buildMenuSections(tree).map((s) => `${s.kind}:${s.heading}`)).toEqual(["items:Small", `groups:${GROUPS_HEADING}`]);
-    const groups = buildMenuSections(tree)[1];
-    expect(groups.kind === "groups" && groups.groups.map((g) => g.label)).toEqual(["Big", "Big2"]);
+  it("a merged fold only merges a group holding nothing but one subgroup", () => {
+    const leaf = (id: string): TaxonomyNode => ({ id, label: id, def: { type: id, color: "", defaults: {}, icon: "" } });
+    const chain: TaxonomyNode = { id: "a", label: "A", children: [{ id: "a.b", label: "B", children: [{ id: "a.b.c", label: "C", children: [leaf("x")] }] }] };
+    expect(mergedGroup(chain)).toMatchObject({ id: "a.b.c", label: "A › B › C" });
+    const withItem: TaxonomyNode = { id: "a", label: "A", children: [leaf("y"), { id: "a.b", label: "B", children: [leaf("x")] }] };
+    expect(mergedGroup(withItem)).toMatchObject({ id: "a", label: "A" });
+    // A group with one component stays a group (#608 decision 4).
+    expect(mergedGroup({ id: "s", label: "Selection", children: [leaf("OneHot")] })).toMatchObject({ id: "s", label: "Selection" });
   });
 });
 
-describe("quick sections (#696)", () => {
-  const mech = () => find("mechanisms");
-  it("every category has common items, all of them real components of that category", () => {
-    for (const cat of PNL_TAXONOMY_TREE.filter((n) => n.id !== "ports")) {
-      const common = quickSections(cat, {}).find((s) => s.heading === "Common");
-      if (!(cat.id in COMMON_ITEMS)) continue;
-      expect(common, cat.id).toBeDefined();
-      expect(common!.kind === "items" && common!.leaves.map((l) => l.def!.type)).toEqual(COMMON_ITEMS[cat.id]);
-    }
-  });
-  it("a strip menu: Recent (this category's, newest first), Favorites, then Common", () => {
-    const secs = quickSections(mech(), {
-      recent: ["Linear", "DDM", "KWTAMechanism", "LCAMechanism", "IntegratorMechanism", "TimerMechanism"],
-      favorites: ["LCAMechanism"],
-      withRecent: true,
-    });
-    expect(secs.map(show)).toEqual([
-      "Recent: DDM, KWTAMechanism, IntegratorMechanism".slice(0),
-      "Favorites: LCAMechanism",
-      "Common: TransferMechanism, ProcessingMechanism, DDM",
-    ]);
-    expect(RECENT_IN_MENU).toBe(3);
-    // Rows have their own ids, so the same component can sit in Common and its group.
-    const ids = secs.flatMap((s) => (s.kind === "items" ? s.leaves.map((l) => l.id) : []));
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-  it("the open panel: Common only (its Recent and Favorites are at its top)", () => {
-    expect(quickSections(mech(), { recent: ["DDM"], favorites: ["LCAMechanism"] }).map((s) => s.heading)).toEqual(["Common"]);
-  });
-  it("only components the panel shows are offered", () => {
-    const pruned: TaxonomyNode = { ...mech(), children: [find("mechanisms.processing.integrator")] };
-    expect(quickSections(pruned, {}).map(show)).toEqual(["Common: DDM"]);
+describe("Recent (#706)", () => {
+  it("a category's recent components, newest first, up to the count, with ids of their own", () => {
+    const recent = ["Linear", "DDM", "KWTAMechanism", "LCAMechanism", "IntegratorMechanism"];
+    const got = recentItems(find("mechanisms"), recent, RECENT_DEFAULT);
+    expect(got.map((l) => l.label)).toEqual(["DDM", "KWTAMechanism", "LCAMechanism"]);
+    expect(got.every((l) => l.id.startsWith("mechanisms#recent."))).toBe(true);
+    expect(recentItems(find("mechanisms"), recent, 1).map((l) => l.label)).toEqual(["DDM"]);
+    expect(recentItems(find("functions"), recent, 10).map((l) => l.label)).toEqual(["Linear"]);
   });
 });

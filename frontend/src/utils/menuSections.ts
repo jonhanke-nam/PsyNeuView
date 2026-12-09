@@ -1,45 +1,39 @@
 /**
- * #695: how a Components menu level is laid out, in the open panel and in the
- * strip's menus alike.
+ * How a Components tree level is laid out, in the open panel and in the
+ * strip's folding trees alike (#706), so the two can't drift.
  *
- * - Every component sits under a heading naming its kind ("Transfer",
- *   "Recurrent"); components and groups never share a level unheaded.
- * - A subgroup of up to INLINE_MAX components is shown in place, as its own
- *   headed section, rather than as another level to open.
- * - Only larger subgroups fold (or open) on their own, and they are listed
- *   together under one "Groups" heading.
- * - #707: plain components come first, foldable groups below them, at every
- *   level: the "Groups" section is always a level's last.
+ * The owner's decisions after trying the tree (2026-12-09, on #706):
+ * - Every group is a ▸ fold. Small groups are no longer shown in place under
+ *   a heading (#695's in-place rule is gone).
+ * - A group whose only content is one subgroup merges with it into one row,
+ *   "Modulatory › Control", which folds to that subgroup's components.
+ * - No Common section and no "Groups" heading.
+ * - #707: a level lists its plain components first (the family's base
+ *   first), then its groups, each in PsyNeuLink's order.
+ * - Recent is a setting, off by default (recentItems below).
  *
  * The grouping itself is PsyNeuLink's (#665): this only decides how a level of
  * that tree is shown.
  */
 import type { TaxonomyNode } from "@/constants/pnlTypes";
 
-/** Subgroups this size or smaller are shown in place as headed sections. */
-export const INLINE_MAX = 6;
+/** A ▸ fold row: `node` is the group whose contents it folds over. */
+export interface TreeGroup {
+  /** The fold's id, for its remembered state: the innermost group's. */
+  id: string;
+  /** "Control", or "Modulatory › Control" for a merged chain. */
+  label: string;
+  node: TaxonomyNode;
+}
 
-/** The heading over a level's larger subgroups, each opened in turn. */
-export const GROUPS_HEADING = "Groups";
-
-export type MenuSection =
-  | {
-      kind: "items";
-      /** The group the components belong to. */
-      id: string;
-      heading: string;
-      /** Its components, the family's base first. */
-      leaves: TaxonomyNode[];
-      /** The base component's id, when the group has one. */
-      baseId?: string;
-    }
-  | {
-      kind: "groups";
-      id: string;
-      heading: string;
-      /** Subgroups too large to show in place: each opens on its own. */
-      groups: TaxonomyNode[];
-    };
+export interface TreeLevel {
+  /** The level's own components, the family's base first. */
+  items: TaxonomyNode[];
+  /** The base component's id, when the level has one. */
+  baseId?: string;
+  /** Its subgroups, below the components (#707). */
+  groups: TreeGroup[];
+}
 
 export const isLeaf = (n: TaxonomyNode): boolean => !!n.def && !n.children;
 
@@ -57,83 +51,48 @@ export function baseFirst(node: TaxonomyNode): TaxonomyNode[] {
 }
 
 /**
- * The headed sections for one level of the menu: the level's own components
- * first, under its own name, then each small subgroup in place, in
- * PsyNeuLink's order; then (#707) every large subgroup, below all the
- * components, under one "Groups" heading.
+ * A group as one fold row: a group holding only one subgroup (and no
+ * components of its own) merges with it, its name passed down.
  */
-export function buildMenuSections(node: TaxonomyNode, inlineMax = INLINE_MAX): MenuSection[] {
-  const out: MenuSection[] = [];
-  const large: TaxonomyNode[] = [];
-  const walk = (n: TaxonomyNode, heading: string) => {
-    const kids = baseFirst(n);
-    const leaves = kids.filter(isLeaf);
-    if (leaves.length > 0) {
-      const baseId = n.defaultLeafId && leaves.some((l) => l.id === n.defaultLeafId) ? n.defaultLeafId : undefined;
-      out.push({ kind: "items", id: n.id, heading, leaves, ...(baseId ? { baseId } : {}) });
-    }
-    for (const g of kids) {
-      if (isLeaf(g)) continue;
-      if (countLeaves(g) <= inlineMax) {
-        // A group with nothing of its own ("Modulatory", holding only
-        // "Control") passes its name down, so the heading still says where
-        // its components sit in PsyNeuLink.
-        const prefix = n !== node && leaves.length === 0 ? `${heading} › ` : "";
-        walk(g, `${prefix}${g.label}`);
-        continue;
-      }
-      large.push(g);
-    }
-  };
-  walk(node, node.label);
-  // #707: the groups go below every component of the level.
-  if (large.length) out.push({ kind: "groups", id: `${node.id}#groups`, heading: GROUPS_HEADING, groups: large });
-  return out;
+export function mergedGroup(group: TaxonomyNode): TreeGroup {
+  let node = group;
+  let label = group.label;
+  for (;;) {
+    const kids = node.children ?? [];
+    if (kids.length !== 1 || isLeaf(kids[0])) break;
+    node = kids[0];
+    label = `${label} › ${node.label}`;
+  }
+  return { id: node.id, label, node };
 }
 
-/**
- * #696: each category's most used components, one click from its menu, in
- * this order. Only those the panel shows are offered.
- */
-export const COMMON_ITEMS: Record<string, string[]> = {
-  mechanisms: ["TransferMechanism", "ProcessingMechanism", "DDM"],
-  projections: ["MappingProjection"],
-  compositions: ["Composition", "AutodiffComposition"],
-  functions: ["Linear", "Logistic"],
-};
+/** One level of the tree: components first, then each subgroup as a fold. */
+export function treeLevel(node: TaxonomyNode): TreeLevel {
+  const kids = baseFirst(node);
+  const items = kids.filter(isLeaf);
+  const baseId = node.defaultLeafId && items.some((l) => l.id === node.defaultLeafId) ? node.defaultLeafId : undefined;
+  const groups = kids.filter((k) => !isLeaf(k)).map(mergedGroup);
+  return { items, ...(baseId ? { baseId } : {}), groups };
+}
 
-/** How many recent components a category's menu lists. */
-export const RECENT_IN_MENU = 3;
+/** Recently used components kept, at most (the "How many to keep" choices). */
+export const RECENT_MAX = 10;
+export const RECENT_MIN = 1;
+export const RECENT_DEFAULT = 3;
 
 /**
- * #696: the quick sections at the top of a category's menu: Recent (this
- * category's, newest first), Favorites, then Common. Recent leaves out what
- * is already a favourite, so no row is listed twice in Recent and Favorites;
- * Common always lists the same rows, so they stay where they are.
+ * The Recent rows for one category (newest first, up to `count`), with ids
+ * of their own so they never clash with the same component in its fold.
  */
-export function quickSections(
-  category: TaxonomyNode,
-  opts: { recent?: string[]; favorites?: string[]; withRecent?: boolean },
-): MenuSection[] {
+export function recentItems(category: TaxonomyNode, recent: string[], count: number): TaxonomyNode[] {
   const leaves = new Map<string, TaxonomyNode>();
   const collect = (n: TaxonomyNode) => {
     if (isLeaf(n)) leaves.set(n.def!.type, n);
     else n.children?.forEach(collect);
   };
   collect(category);
-  const rows = (kind: string, types: string[]): TaxonomyNode[] =>
-    types
-      .filter((t) => leaves.has(t))
-      .map((t) => ({ ...leaves.get(t)!, id: `${category.id}#${kind}.${t}` }));
-  const out: MenuSection[] = [];
-  const favs = (opts.favorites ?? []).filter((t) => leaves.has(t));
-  if (opts.withRecent) {
-    const recent = rows("recent", (opts.recent ?? []).filter((t) => !favs.includes(t))).slice(0, RECENT_IN_MENU);
-    if (recent.length) out.push({ kind: "items", id: `${category.id}#recent`, heading: "Recent", leaves: recent });
-    const fav = rows("favorites", favs);
-    if (fav.length) out.push({ kind: "items", id: `${category.id}#favorites`, heading: "Favorites", leaves: fav });
-  }
-  const common = rows("common", COMMON_ITEMS[category.id] ?? []);
-  if (common.length) out.push({ kind: "items", id: `${category.id}#common`, heading: "Common", leaves: common });
-  return out;
+  return recent
+    .filter((t) => leaves.has(t))
+    .slice(0, count)
+    .map((t) => ({ ...leaves.get(t)!, id: `${category.id}#recent.${t}` }));
 }

@@ -40,7 +40,7 @@ import { Button } from "@/components/common/Button";
 import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { usePlaceModeStore } from "@/stores/placeModeStore";
-import { buildMenuSections, countLeaves, quickSections } from "@/utils/menuSections";
+import { countLeaves, recentItems as categoryRecents, treeLevel } from "@/utils/menuSections";
 
 /** #354: the drag is over, dropped or not. */
 const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
@@ -90,6 +90,7 @@ export function PaletteSidebar() {
   const searchQuery = usePaletteStore((s) => s.searchQuery);
   const favorites = usePaletteStore((s) => s.favorites);
   const recentlyUsed = usePaletteStore((s) => s.recentlyUsed);
+  const showRecent = usePaletteStore((s) => s.showRecent);
   const compactFlyoutNodeId = usePaletteStore((s) => s.compactFlyoutNodeId);
   const showStripShortcuts = usePaletteStore((s) => s.showStripShortcuts);
   // #608 decision 3: class names, or short names within a group (a setting).
@@ -365,9 +366,9 @@ export function PaletteSidebar() {
               </div>
             )}
 
-            {/* Recently Used */}
-            {!isCompact && recentItems.length > 0 && (
-              <div style={{ padding: 8 }}>
+            {/* Recently Used: #706, only with Show recently used components on. */}
+            {!isCompact && showRecent && recentItems.length > 0 && (
+              <div data-testid="palette-panel-recent" style={{ padding: 8 }}>
                 <SectionHeader label="Recent" icon={"\u29D6"} />
                 {recentItems.map((item) => (
                   <PaletteLeaf
@@ -381,6 +382,7 @@ export function PaletteSidebar() {
                     onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(item.type)}
                   />
                 ))}
+                <div data-testid="palette-recent-divider" role="separator" style={{ margin: "4px 4px 0", borderTop: "1px solid var(--pnv-border)" }} />
               </div>
             )}
 
@@ -487,8 +489,11 @@ function TreeNode({
   onAdd,
   onDragStart,
   isCategory = depth === 0,
+  label = node.label,
 }: {
   node: TaxonomyNode;
+  /** #706: the row's name: "Modulatory › Control" for a merged group. */
+  label?: string;
   depth: number;
   favorites: string[];
   onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
@@ -520,8 +525,8 @@ function TreeNode({
 
   // #608 decision 4: a group with one component is still a group ("Selection",
   // with OneHot in it), so groups and components never look alike.
-  // #695: an open group shows headed sections; small subgroups sit in place
-  // under their own heading, and only larger ones fold and unfold.
+  // #706: every group is a fold; an open one lists its components, then its
+  // groups (#707).
   const isTopLevel = isCategory;
   // #706: the arrows fold (Left) and unfold (Right) a group, as in a tree;
   // Right on an open group, and Left on a closed one, move in and out.
@@ -572,7 +577,7 @@ function TreeNode({
         {/* #418: the standard row arrow, turned; the row says whether it is open. */}
         {/* line: the 15px line the old ▶ glyph gave the row, so rows keep their height. */}
         <DisclosureArrow open={isExpanded} small line={15} />
-        {node.label}
+        {label}
         {!isTopLevel && node.children && (
           <span style={{ fontSize: "var(--pnv-fs-9)", color: "var(--pnv-text-faint)", marginLeft: 4 }}>
             ({countLeaves(node)})
@@ -580,95 +585,103 @@ function TreeNode({
         )}
       </button>
       {isExpanded && (node.children?.length ?? 0) > 0 && (
-        <MenuSectionsView
-          node={node}
-          depth={depth + 1}
-          quick={isCategory ? "panel" : undefined}
-          favorites={favorites}
-          onAdd={onAdd}
-          onDragStart={onDragStart}
-          renderGroup={(g) => (
-            <TreeNode
-              key={g.id}
-              node={g}
-              depth={depth + 1}
-              favorites={favorites}
-              onAdd={onAdd}
-              onDragStart={onDragStart}
-            />
-          )}
-        />
+        <div role="group" aria-label={label} data-testid="palette-tree-children">
+          <TreeLevelView node={node} depth={depth + 1} favorites={favorites} onAdd={onAdd} onDragStart={onDragStart} />
+        </div>
       )}
     </div>
   );
 }
 
 /**
- * #695: one level of the menu as headed sections, the same in the open panel
- * and the strip's menus (utils/menuSections.ts). Every component sits under a
- * heading naming its kind; larger subgroups are listed under "Groups", each
- * drawn by renderGroup (a folding row in the panel, a row to open in a menu).
+ * #706: one level of the tree (utils/menuSections.ts), the same in the open
+ * panel and the strip's menus: its components first, then each group as a
+ * ▸ fold (#707). No headings: the fold rows say where things sit.
  */
-function MenuSectionsView({
+function TreeLevelView({
   node,
   depth,
   favorites,
   onAdd,
   onDragStart,
-  renderGroup,
-  quick,
 }: {
   node: TaxonomyNode;
   depth: number;
   favorites: string[];
   onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
-  renderGroup: (g: TaxonomyNode) => ReactNode;
-  /**
-   * #696: a category's quick sections first: Common in the open panel
-   * (whose Recent and Favorites are at its top already); Recent, Favorites
-   * and Common in a strip menu.
-   */
-  quick?: "panel" | "menu";
 }) {
-  const recentlyUsed = usePaletteStore((s) => s.recentlyUsed);
-  const sections = [
-    ...(quick ? quickSections(node, { recent: recentlyUsed, favorites, withRecent: quick === "menu" }) : []),
-    ...buildMenuSections(node),
-  ];
+  const level = treeLevel(node);
   return (
     <>
-      {sections.map((sec) => {
-        const headingId = `pnv-menu-heading-${sec.id.replace(/[^\w-]/g, "-")}`;
-        return (
-          <div
-            key={sec.id}
-            role="group"
-            aria-labelledby={headingId}
-            data-testid="palette-section"
-            data-section={sec.id}
-            data-kind={sec.kind}
-          >
-            <MenuHeading id={headingId} label={sec.heading} depth={depth} />
-            {sec.kind === "items"
-              ? sec.leaves.map((leaf) => (
-                  <PaletteLeaf
-                    key={leaf.id}
-                    item={leaf.def!}
-                    compact={false}
-                    depth={depth}
-                    isFavorite={favorites.includes(leaf.def!.type)}
-                    isDefault={leaf.id === sec.baseId}
-                    onAdd={onAdd}
-                    onDragStart={onDragStart}
-                    onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(leaf.def!.type)}
-                  />
-                ))
-              : sec.groups.map(renderGroup)}
-          </div>
-        );
-      })}
+      {level.items.map((leaf) => (
+        <PaletteLeaf
+          key={leaf.id}
+          item={leaf.def!}
+          compact={false}
+          depth={depth}
+          isFavorite={favorites.includes(leaf.def!.type)}
+          isDefault={leaf.id === level.baseId}
+          onAdd={onAdd}
+          onDragStart={onDragStart}
+          onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(leaf.def!.type)}
+        />
+      ))}
+      {level.groups.map((g) => (
+        <TreeNode
+          key={g.id}
+          node={g.node}
+          label={g.label}
+          depth={depth}
+          isCategory={false}
+          favorites={favorites}
+          onAdd={onAdd}
+          onDragStart={onDragStart}
+        />
+      ))}
     </>
+  );
+}
+
+/**
+ * #706: a strip menu's Recent section (its category's recently used
+ * components), shown only with Show recently used components on, above the
+ * tree with a divider below.
+ */
+function RecentSection({
+  category,
+  favorites,
+  onAdd,
+  onDragStart,
+}: {
+  category: TaxonomyNode;
+  favorites: string[];
+  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
+}) {
+  const show = usePaletteStore((s) => s.showRecent);
+  const recent = usePaletteStore((s) => s.recentlyUsed);
+  const count = usePaletteStore((s) => s.recentCount);
+  if (!show) return null;
+  const rows = categoryRecents(category, recent, count);
+  if (rows.length === 0) return null;
+  return (
+    <div role="group" aria-labelledby="pnv-menu-heading-recent" data-testid="palette-section" data-section="recent">
+      <MenuHeading id="pnv-menu-heading-recent" label="Recent" depth={0} />
+      {rows.map((leaf) => (
+        <PaletteLeaf
+          key={leaf.id}
+          item={leaf.def!}
+          compact={false}
+          depth={0}
+          isFavorite={favorites.includes(leaf.def!.type)}
+          onAdd={onAdd}
+          onDragStart={onDragStart}
+          onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(leaf.def!.type)}
+        />
+      ))}
+      <div data-testid="palette-recent-divider" role="separator" style={{ margin: "4px 12px", borderTop: "1px solid var(--pnv-border)" }} />
+    </div>
   );
 }
 
@@ -1279,7 +1292,7 @@ function CompactFlyout({
         onKeyDown={onMenuKey}
         style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}
       >
-        {/* #695: headed sections; #706: larger subgroups fold in place. */}
+        {/* #706: a folding tree; Recent above it only when asked for. */}
         {flyoutQuery ? (
           // #696: typed into, the menu searches every component.
           <div data-testid="palette-flyout-results">
@@ -1304,26 +1317,11 @@ function CompactFlyout({
             ))}
           </div>
         ) : (
-        <MenuSectionsView
-          node={node}
-          depth={0}
-          quick="menu"
-          favorites={favorites}
-          onAdd={onAdd}
-          onDragStart={onDragStart}
-          // #706: each group folds in place, the open panel's own rows.
-          renderGroup={(child) => (
-            <TreeNode
-              key={child.id}
-              node={child}
-              depth={0}
-              isCategory={false}
-              favorites={favorites}
-              onAdd={onAdd}
-              onDragStart={onDragStart}
-            />
-          )}
-        />
+        <>
+          <RecentSection category={node} favorites={favorites} onAdd={onAdd} onDragStart={onDragStart} />
+          {/* #706: the open panel's own tree, rooted at this category. */}
+          <TreeLevelView node={node} depth={0} favorites={favorites} onAdd={onAdd} onDragStart={onDragStart} />
+        </>
         )}
       </div>
     </div>
