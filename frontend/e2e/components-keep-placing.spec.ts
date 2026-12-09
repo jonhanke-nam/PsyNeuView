@@ -5,10 +5,10 @@
  *   another, until Esc. The hint says so. The setting Place once (Settings ▸
  *   General ▸ Editing the graph ▸ After placing a component) restores one
  *   placement per pick.
- * - Each category's strip menu starts with its common components (plus Recent
- *   and Favorites), so they are one click from the strip: opening the strip
- *   menu to placing a TransferMechanism is 2 clicks plus the click on the
- *   graph (it was 4 plus that click before #695 and #696).
+ * - #706 (the owner's revision): no Common section; Recent is a setting, off
+ *   by default, leading a category's strip menu when on. A first pick of
+ *   TransferMechanism from the strip is 4 clicks (menu, Processing, Transfer,
+ *   row); the folds are remembered, so later picks are 2.
  * - Typing in the panel or a strip menu goes to search.
  * - Place mode shows itself (the owner's design): the category's strip tile
  *   shows the picked icon with a "+∞" badge, and a click on it ends placing;
@@ -46,11 +46,8 @@ async function open(page: Page, start: "strip" | "open", extra: Record<string, s
 const nodes = (page: Page) => page.locator(".react-flow__node-mechanismNode");
 const menu = (page: Page) => page.getByTestId("palette-compact-flyout");
 const hint = (page: Page) => page.getByTestId("place-component-hint");
-/** The rows under a section heading in the open strip menu. */
-const sectionRows = (page: Page, heading: string) =>
-  menu(page).getByTestId("palette-section").filter({
-    has: page.locator(':scope > [data-testid="palette-section-heading"]', { hasText: new RegExp(`^${heading}$`) }),
-  }).locator(':scope > [data-testid="palette-item"]');
+/** The Recent rows in the open strip menu (#706). */
+const recentRows = (page: Page) => menu(page).locator('[data-section="recent"] > [data-testid="palette-item"]');
 
 /** Empty spots down the left of the graph, clear of the model's two nodes. */
 async function spots(page: Page, n: number) {
@@ -63,7 +60,17 @@ async function pickTransferFromStrip(page: Page): Promise<number> {
   let clicks = 0;
   await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
   clicks++;
-  await sectionRows(page, "Common").and(page.locator('[data-type="TransferMechanism"]')).click();
+  // #706: no Common section; TransferMechanism is in its fold, Processing ▸ Transfer.
+  const transfer = menu(page).locator('[data-testid="palette-tree-group"][data-node-id="mechanisms.processing.transfer"]');
+  if (!(await transfer.isVisible())) {
+    await menu(page).locator('[data-testid="palette-tree-group"][data-node-id="mechanisms.processing"]').click();
+    clicks++;
+  }
+  if ((await transfer.getAttribute("aria-expanded")) === "false") {
+    await transfer.click();
+    clicks++;
+  }
+  await menu(page).locator('[data-tree-group="mechanisms.processing.transfer"] > [data-testid="palette-tree-children"] > [data-type="TransferMechanism"]').click();
   await expect(menu(page)).toHaveCount(0);
   clicks++;
   return clicks;
@@ -74,8 +81,10 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
     test.setTimeout(120_000);
     await open(page, "strip");
     const before = await nodes(page).count();
-    // Opening the strip menu to placing it: 2 clicks to pick it up, 1 to place.
-    expect(await pickTransferFromStrip(page)).toBe(2);
+    // #706: with Common gone, a first pick opens the menu, unfolds Processing
+    // and Transfer, and picks the row: 4 clicks (the folds are remembered, so
+    // the next pick is 2). 1 click to place.
+    expect(await pickTransferFromStrip(page)).toBe(4);
     await expect(hint(page)).toContainText("Placing TransferMechanism: click to add · keep clicking for more · Done (Esc)");
     await expect(page.getByTestId("place-component-announce")).toHaveText("Placing TransferMechanism. Press Escape to finish");
     for (const p of await spots(page, 3)) {
@@ -118,30 +127,33 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
     expect(await page.evaluate(() => localStorage.getItem("psyneuview.graph.placeMode"))).toBe("once");
   });
 
-  test("common items are one click from each category's strip menu", async ({ page }) => {
-    await open(page, "strip");
-    const want: Record<string, string[]> = {
-      mechanisms: ["TransferMechanism", "ProcessingMechanism", "DDM"],
-      projections: ["MappingProjection"],
-      compositions: ["Composition", "AutodiffComposition"],
-      functions: ["Linear", "Logistic"],
-    };
-    for (const [cat, types] of Object.entries(want)) {
+  test("#706: no Common section; Recent is off by default, and on it leads a category's strip menu", async ({ page }) => {
+    await open(page, "strip", { psyneuview_palette_recents: JSON.stringify(["Linear", "DDM", "LCAMechanism", "KWTAMechanism"]) });
+    for (const cat of ["mechanisms", "projections", "compositions", "functions"]) {
       await page.locator(`[data-testid="palette-category"][data-category="${cat}"]`).click();
       await expect(menu(page)).toBeVisible();
-      // At the top of the menu.
-      await expect(menu(page).getByTestId("palette-section-heading").first()).toHaveText("Common");
-      expect(await sectionRows(page, "Common").evaluateAll((els) => els.map((e) => e.getAttribute("data-type"))), cat).toEqual(types);
+      await expect(menu(page).getByText(/^Common$/i)).toHaveCount(0);
+      await expect(menu(page).locator('[data-section="recent"]')).toHaveCount(0);
       await page.getByTestId("palette-flyout-close").click();
     }
-  });
-
-  test("Recent leads a category's strip menu once something was placed", async ({ page }) => {
-    await open(page, "strip", { psyneuview_palette_recents: JSON.stringify(["Linear", "DDM"]) });
+    // On: this category's recent ones only (Linear is a function), with a divider below.
+    await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-section-appearance").click();
+    await page.getByTestId("setting-components-show-recent").selectOption("on");
+    await page.getByTestId("setting-components-recent-count").selectOption("2");
+    await page.keyboard.press("Escape");
     await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
-    // This category's recent ones only (Linear is a function).
-    await expect(menu(page).getByTestId("palette-section-heading").first()).toHaveText("Recent");
-    expect(await sectionRows(page, "Recent").evaluateAll((els) => els.map((e) => e.getAttribute("data-type")))).toEqual(["DDM"]);
+    expect(await recentRows(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-type")))).toEqual(["DDM"]);
+    await expect(menu(page).locator('[data-section="recent"]').getByTestId("palette-recent-divider")).toBeVisible();
+    // Clear empties it, and the button is then disabled.
+    await page.getByTestId("palette-flyout-close").click();
+    await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-section-appearance").click();
+    await page.getByTestId("setting-components-clear-recent").click();
+    await expect(page.getByTestId("setting-components-clear-recent")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
+    await expect(menu(page).locator('[data-section="recent"]')).toHaveCount(0);
   });
 
   test("typing goes to search, in a strip menu and in the open panel", async ({ page }) => {
@@ -224,7 +236,7 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
   });
 
   test("the picked row in the open panel stays highlighted while placing", async ({ page }) => {
-    await open(page, "open", { psyneuview_palette_expanded: JSON.stringify(["mechanisms"]) });
+    await open(page, "open", { psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]) });
     const row = page.getByTestId("palette-sidebar").locator('[data-testid="palette-item"][data-type="TransferMechanism"]').first();
     await row.click();
     await expect(row).toHaveAttribute("data-armed", "true");

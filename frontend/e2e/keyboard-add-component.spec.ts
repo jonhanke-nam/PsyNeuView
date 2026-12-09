@@ -114,18 +114,13 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("palette-compact-flyout");
     await expect(menu).toBeVisible();
-    // #696: the first row is the first common component.
-    await expect(focused(page)).toHaveAttribute("data-testid", "palette-item-pick");
-    await expect(focused(page)).toContainText("TransferMechanism");
+    // #706: the first row is the first fold, Processing.
+    await expect(focused(page)).toHaveAttribute("data-node-id", "mechanisms.processing");
     // The arrows move between rows, and wrap: Up from the first goes to the last.
     await page.keyboard.press("ArrowUp");
-    await expect(focused(page)).not.toContainText("TransferMechanism");
+    await expect(focused(page)).not.toHaveAttribute("data-node-id", "mechanisms.processing");
     await page.keyboard.press("ArrowDown");
-    await expect(focused(page)).toContainText("TransferMechanism");
-    // #707: the Processing group is below every component, the menu's last row.
-    await page.keyboard.press("End");
-    await expect(focused(page)).toHaveAttribute("data-testid", "palette-tree-group");
-    await expect(focused(page)).toContainText("Processing");
+    await expect(focused(page)).toHaveAttribute("data-node-id", "mechanisms.processing");
     // #706: Right unfolds it in place, and Right again goes to its first row.
     await page.keyboard.press("ArrowRight");
     await expect(focused(page)).toHaveAttribute("aria-expanded", "true");
@@ -187,9 +182,10 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     const functions = palette.locator('[data-testid="palette-category"][data-category="functions"]');
     await functions.focus();
     await page.keyboard.press("Enter");
-    // #696: the common functions first (Linear, Logistic); #707: the groups
-    // come below every function, so Logistic is picked from Common.
-    await expect(focused(page)).toContainText("Linear");
+    // #706: the first fold is Transfer; Right unfolds it and goes in.
+    await expect(focused(page)).toHaveAttribute("data-node-id", "functions.transfer");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
     await pickFromMenu(page, "Logistic");
     await expect(placement).toBeFocused();
     await expect(placement).toHaveAttribute("data-mode", "function");

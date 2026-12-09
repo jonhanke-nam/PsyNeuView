@@ -70,25 +70,32 @@ test.describe("Components strip: a folding tree per category (#706)", { tag: "@c
     const groups = menu.getByTestId("palette-tree-group");
     expect((await groups.evaluateAll((els) => els.map((e) => e.getAttribute("data-node-id")))).every((id) => id!.startsWith("mechanisms."))).toBe(true);
 
+    // #706: no Common section, no headings; Modulatory › Control is one fold.
+    await expect(menu.getByTestId("palette-section-heading")).toHaveCount(0);
+    await expect(groups.filter({ hasText: /^Modulatory › Control\s*\(4\)$/ })).toHaveCount(1);
+    // No component sits outside a fold here (Recent is off by default).
+    await expect(menu.getByTestId("palette-flyout-body").locator(':scope > [data-testid="palette-item"]')).toHaveCount(0);
+
     // Processing folds and unfolds in place.
     const processing = groups.filter({ hasText: /^Processing/ });
     await expect(processing).toHaveAttribute("aria-expanded", "false");
-    await expect(menu.locator('[data-type="KWTAMechanism"]')).toHaveCount(0);
+    await expect(menu.locator('[data-type="ProcessingMechanism"]')).toHaveCount(0);
     await processing.click();
     await expect(processing).toHaveAttribute("aria-expanded", "true");
-    await expect(menu.locator('[data-type="KWTAMechanism"]')).toBeVisible();
+    await expect(menu.locator('[data-type="ProcessingMechanism"]')).toBeVisible();
     // Remembered: closed and opened again, it is still unfolded.
     await category(page, "mechanisms").click();
     await expect(menu).toHaveCount(0);
     await category(page, "mechanisms").click();
     await expect(menu.getByTestId("palette-tree-group").filter({ hasText: /^Processing/ })).toHaveAttribute("aria-expanded", "true");
     await menu.getByTestId("palette-tree-group").filter({ hasText: /^Processing/ }).click();
-    await expect(menu.locator('[data-type="KWTAMechanism"]')).toHaveCount(0);
+    await expect(menu.locator('[data-type="ProcessingMechanism"]')).toHaveCount(0);
 
     // Picking a component picks it up and closes the menu.
-    await menu.locator('[data-testid="palette-section"][data-section="mechanisms#common"] [data-type="DDM"]').click();
+    await menu.getByTestId("palette-tree-group").filter({ hasText: /^Modulatory › Control/ }).click();
+    await menu.locator('[data-type="ControlMechanism"]').click();
     await expect(menu).toHaveCount(0);
-    await expect(category(page, "mechanisms")).toHaveAttribute("data-picked", "DDM");
+    await expect(category(page, "mechanisms")).toHaveAttribute("data-picked", "ControlMechanism");
   });
 
   test("the keyboard folds, unfolds and picks in a strip tree", async ({ page }) => {
@@ -96,9 +103,7 @@ test.describe("Components strip: a folding tree per category (#706)", { tag: "@c
     await category(page, "mechanisms").focus();
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("palette-compact-flyout");
-    await expect(focused(page)).toHaveAttribute("data-testid", "palette-item-pick");
-    // #707: the Processing group is below every component, the menu's last row.
-    await page.keyboard.press("End");
+    // #706: the first row is the first fold, Processing.
     await expect(focused(page)).toHaveAttribute("data-node-id", "mechanisms.processing");
     // Right unfolds, Left folds, focus staying on the group.
     await page.keyboard.press("ArrowRight");
@@ -116,7 +121,7 @@ test.describe("Components strip: a folding tree per category (#706)", { tag: "@c
     // Down into the group, and Enter picks the component.
     await page.keyboard.press("ArrowDown");
     const type = await focused(page).evaluate((e) => e.closest("[data-testid=palette-item]")?.getAttribute("data-type"));
-    expect(type).toBeTruthy();
+    expect(type).toBe("ProcessingMechanism");
     await page.keyboard.press("Enter");
     await expect(menu).toHaveCount(0);
     await expect(page.getByTestId("keyboard-placement")).toBeFocused();
@@ -147,32 +152,24 @@ test.describe("Components strip: a folding tree per category (#706)", { tag: "@c
   });
 });
 
-/** The kinds of a level's own sections, in order ("items" or "groups"). */
-const levelKinds = (root: Locator) =>
-  root.locator(':scope > [data-testid="palette-section"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")!));
-
-async function expectItemsFirst(mechanisms: Locator, processing: Locator) {
-  // Mechanisms: Common, then its components, then the Processing group last.
-  const kinds = await levelKinds(mechanisms);
-  expect(kinds.at(-1)).toBe("groups");
-  expect(kinds.slice(0, -1).every((k) => k === "items")).toBe(true);
-  // Processing, unfolded: only components, its base first.
-  const inner = processing.locator("xpath=..");
-  expect((await levelKinds(inner)).every((k) => k === "items")).toBe(true);
-  await expect(inner.locator('[data-testid="palette-item"]').first()).toHaveAttribute("data-type", "ProcessingMechanism");
-  // No row of the whole tree is a component after a group at the same level.
-  const late = await mechanisms.evaluate((root) => {
-    const bad: string[] = [];
-    const levels = [root, ...Array.from(root.querySelectorAll<HTMLElement>("[data-tree-group]"))];
-    for (const level of levels) {
-      let seenGroup = false;
-      for (const sec of Array.from(level.querySelectorAll(':scope > [data-testid="palette-section"]'))) {
-        if (sec.getAttribute("data-kind") === "groups") seenGroup = true;
-        else if (seenGroup) bad.push(sec.getAttribute("data-section")!);
-      }
-    }
-    return bad;
+/** At every level under root, the rows in order: "item" or "group". */
+const levels = (root: Locator) =>
+  root.evaluate((r) => {
+    const kinds = (el: Element) =>
+      Array.from(el.children)
+        .map((c) => (c.getAttribute("data-testid") === "palette-item" ? "item" : c.hasAttribute("data-tree-group") ? "group" : ""))
+        .filter(Boolean);
+    return [r, ...Array.from(r.querySelectorAll('[data-testid="palette-tree-children"]'))].map((el) => ({
+      id: el.closest("[data-tree-group]")?.getAttribute("data-tree-group") ?? "root",
+      kinds: kinds(el),
+    }));
   });
+
+async function expectItemsFirst(root: Locator, processing: Locator) {
+  // Processing, unfolded: ProcessingMechanism (its base) first, then its folds.
+  const inner = processing.locator('xpath=../*[@data-testid="palette-tree-children"]');
+  await expect(inner.locator(":scope > *").first()).toHaveAttribute("data-type", "ProcessingMechanism");
+  const late = (await levels(root)).filter((l) => l.kinds.indexOf("item", l.kinds.indexOf("group")) > -1 && l.kinds.includes("group"));
   expect(late).toEqual([]);
 }
 
@@ -181,8 +178,8 @@ test.describe("Components menus: items first, groups below (#707)", { tag: "@ci"
     await open(page, "strip");
     await category(page, "mechanisms").click();
     const body = page.getByTestId("palette-flyout-body");
+    await unfoldAll(body);
     const stripProcessing = body.locator('[data-testid="palette-tree-group"][data-node-id="mechanisms.processing"]');
-    await stripProcessing.click();
     await expect(stripProcessing).toHaveAttribute("aria-expanded", "true");
     await expectItemsFirst(body, stripProcessing);
     // The keyboard goes down the rows in the order they are drawn.

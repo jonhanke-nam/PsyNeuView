@@ -1,13 +1,11 @@
 /**
- * Components menu: headed sections (#695).
+ * Components menu: every group a fold (#695, as the owner revised it in #706).
  *
- * - Every component sits under a heading naming its kind: in the strip's
- *   Mechanisms ▸ Processing menu, TRANSFER holds TransferMechanism (base) and
- *   KohonenMechanism, RECURRENT the four recurrent mechanisms; Kohonen no
- *   longer reads as part of Recurrent.
- * - Small subgroups (up to 6) sit in place; larger ones fold (#706: in
- *   place in the strip's menu too, which has no breadcrumb now).
- * - The open panel follows the same rule.
+ * - The owner's decision on #706: every group is a fold, with no headings.
+ *   Processing ▸ Transfer lists TransferMechanism (base) and KohonenMechanism,
+ *   then Recurrent as a fold of its own, so Kohonen never reads as part of
+ *   Recurrent (#695's aim).
+ * - The open panel and the strip's tree are the same.
  */
 import { readOnlyTest as test, expect } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
@@ -38,61 +36,34 @@ async function open(page: Page, start: "strip" | "open", extra: Record<string, s
   await expect(page.getByTestId("palette-sidebar")).toBeVisible();
 }
 
-/** The section whose own heading (not a nested section's) reads `heading`. */
-const section = (root: Locator, heading: string) =>
-  root.getByTestId("palette-section").filter({
-    has: root.page().locator(':scope > [data-testid="palette-section-heading"]', {
-      hasText: new RegExp(`^${heading}$`),
-    }),
-  });
-const types = (sec: Locator) =>
-  sec.locator(':scope > [data-testid="palette-item"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-type")));
+const fold = (root: Locator, id: string) => root.locator(`[data-testid="palette-tree-group"][data-node-id="${id}"]`);
+const kids = (root: Locator, id: string) =>
+  root.locator(`[data-tree-group="${id}"] > [data-testid="palette-tree-children"] > *`).evaluateAll((els) =>
+    els.map((e) => e.getAttribute("data-type") ?? `▸ ${e.getAttribute("data-tree-group")}`));
 
-async function expectTransferSections(root: Locator) {
-  // Headings are shown in capitals but name the kind as PsyNeuLink does.
-  const transfer = section(root, "Transfer");
-  await expect(transfer).toHaveCount(1);
-  await expect(transfer.getByTestId("palette-section-heading")).toHaveCSS("text-transform", "uppercase");
-  expect(await types(transfer)).toEqual(["TransferMechanism", "KohonenMechanism"]);
-  await expect(transfer.locator('[data-type="TransferMechanism"]').getByTestId("palette-base-tag")).toHaveText("base");
-  const recurrent = section(root, "Recurrent");
-  await expect(recurrent).toHaveCount(1);
-  expect(await types(recurrent)).toEqual([
-    "RecurrentTransferMechanism", "KWTAMechanism", "LCAMechanism", "ContrastiveHebbianMechanism",
+/** Processing ▸ Transfer: its two components, base first, then Recurrent as a fold. */
+async function expectTransferFold(root: Locator) {
+  await fold(root, "mechanisms.processing.transfer").click();
+  expect(await kids(root, "mechanisms.processing.transfer")).toEqual([
+    "TransferMechanism", "KohonenMechanism", "▸ mechanisms.processing.transfer.recurrent",
   ]);
+  await expect(root.locator('[data-tree-group="mechanisms.processing.transfer"] [data-type="TransferMechanism"]').getByTestId("palette-base-tag")).toHaveText("base");
+  await expect(root.getByTestId("palette-section-heading")).toHaveCount(0);
 }
 
-test.describe("Components menu: headed sections (#695)", { tag: "@ci" }, () => {
-  test("strip menu: Processing shows TRANSFER and RECURRENT, each with its own components; no unheaded rows", async ({ page }) => {
+test.describe("Components menu: every group a fold, no headings (#695, #706)", { tag: "@ci" }, () => {
+  test("strip menu: Processing ▸ Transfer holds its components, then Recurrent as a fold", async ({ page }) => {
     await open(page, "strip");
     await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     const menu = page.getByTestId("palette-compact-flyout");
-    // Mechanisms: Processing is large, so it is a folding group, under "Groups".
-    const processing = section(menu, "Groups").getByTestId("palette-tree-group").filter({ hasText: /^Processing/ });
-    await expect(processing).toHaveCount(1);
-    // #706: it unfolds in place, in the same menu.
-    await processing.click();
-    await expect(processing).toHaveAttribute("aria-expanded", "true");
-    await expectTransferSections(menu);
-    // Transfer (6) and its Recurrent (4) are small: shown in place, not folding rows.
-    await expect(menu.getByTestId("palette-tree-group").filter({ hasText: /^(Transfer|Recurrent)/ })).toHaveCount(0);
-    // Every row of the menu sits in a headed section.
-    const body = menu.getByTestId("palette-flyout-body");
-    const loose = await body.evaluate((b) =>
-      Array.from(b.querySelectorAll('[data-testid="palette-item"], [data-testid="palette-tree-group"]'))
-        .filter((r) => !r.closest('[data-testid="palette-section"]')?.querySelector('[data-testid="palette-section-heading"]')).length,
-    );
-    expect(loose).toBe(0);
+    await fold(menu, "mechanisms.processing").click();
+    await expectTransferFold(menu);
   });
 
-  test("open panel: the same headed sections", async ({ page }) => {
+  test("open panel: the same folds", async ({ page }) => {
     await open(page, "open", {
       psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing"]),
     });
-    const sidebar = page.getByTestId("palette-sidebar");
-    await expectTransferSections(sidebar);
-    // Transfer is no longer a folding row of its own.
-    await expect(sidebar.getByRole("button", { name: /^Transfer \(\d+\)$/ })).toHaveCount(0);
-    await expect(sidebar.getByRole("button", { name: /^Processing \(\d+\)$/ })).toBeVisible();
+    await expectTransferFold(page.getByTestId("palette-sidebar"));
   });
 });
