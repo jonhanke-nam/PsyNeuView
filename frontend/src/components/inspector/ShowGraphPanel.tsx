@@ -373,7 +373,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
               <input
                 type="checkbox"
                 data-testid={`show-graph-option-${key}`}
-                title={SHARED_OPTIONS.has(key) ? "Shared with the graph's Advanced Graph View Options: changes both views" : undefined}
+                data-tip={SHARED_OPTIONS.has(key) ? "Shared with the graph's Advanced Graph View Options: changes both views" : undefined}
                 checked={options[key]}
                 onChange={() => toggleOption(key)}
                 style={{ margin: 0 }}
