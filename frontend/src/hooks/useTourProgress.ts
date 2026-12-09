@@ -167,6 +167,9 @@ export function useTourProgress(): TourProgress {
         filePath,
         nodeInputShapes,
         projectionEnds: edges.map((e) => ({ source: e.source, target: e.target })),
+        nodeCentreY: Object.fromEntries(
+          nodes.map((n) => [n.id, n.position.y + (n.measured?.height ?? n.height ?? 0) / 2]),
+        ),
       })
     : false;
 

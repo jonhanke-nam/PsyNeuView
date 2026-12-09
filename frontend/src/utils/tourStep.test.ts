@@ -195,6 +195,22 @@ describe("isDone — inputShape (#9)", () => {
   });
 });
 
+describe("isDone — above (#704)", () => {
+  const at = (nodeCentreY: Record<string, number>) => ({ ...state(null), nodeCentreY });
+  const responseOnTop = { above: { node: "response", over: ["colors", "words"] } };
+
+  it("is done once the node is drawn above every one of the others", () => {
+    expect(isDone(responseOnTop, at({ "response-3": 40, "colors-3": 200, "words-3": 210 }))).toBe(true);
+  });
+
+  it("is not done while any of them is level with it or above it, or missing", () => {
+    expect(isDone(responseOnTop, at({ response: 120, colors: 200, words: 80 }))).toBe(false);
+    expect(isDone(responseOnTop, at({ response: 200, colors: 200, words: 300 }))).toBe(false);
+    expect(isDone(responseOnTop, at({ response: 40, colors: 200 }))).toBe(false);
+    expect(isDone(responseOnTop, state(null))).toBe(false);
+  });
+});
+
 describe("isDone — projectionExists (#9)", () => {
   const ends = (projectionEnds: { source: string; target: string }[]) => ({ ...state(null), projectionEnds });
   const wordsIn = { projectionExists: { sender: "words", receiver: "output_node" } };

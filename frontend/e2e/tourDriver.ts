@@ -52,6 +52,7 @@ export interface TourStep {
     fileNamed?: string;
     inputShape?: { node: string; shape: number[] };
     projectionExists?: { sender: string; receiver: string };
+    above?: { node: string; over: string[] };
   };
   act?: {
     selectNode?: string;

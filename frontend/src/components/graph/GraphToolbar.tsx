@@ -171,6 +171,7 @@ export function GraphToolbar() {
         Layout: {autoLayout ? "Auto" : "Custom"}
       </button>
       <button
+        data-testid="layout-reset"
         onClick={() => {
           // Reset = recompute the active layout engine using the *current*
           // direction setting and persist it as the new custom layout.

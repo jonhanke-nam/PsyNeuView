@@ -106,6 +106,12 @@ export interface TourState {
    */
   nodeInputShapes?: Record<string, number[][]>;
   /**
+   * Each node's vertical centre on the canvas, by node name, in the graph's
+   * own coordinates (down is larger) (#704). Optional: a condition that needs
+   * it and has no answer is not met.
+   */
+  nodeCentreY?: Record<string, number>;
+  /**
    * Every projection's two ends, by node name (#9): `source` sends,
    * `target` receives. Optional: a condition that needs it and has no
    * answer is not met.
@@ -195,6 +201,13 @@ export interface TourCondition {
    * notebook's second `add_linear_processing_pathway` is this.
    */
   projectionExists?: { sender: string; receiver: string };
+  /**
+   * Finished once `node` sits above every one of `over` on the canvas (#704):
+   * the convention that inputs are drawn at the bottom and outputs on top
+   * (#212). Judged on where the nodes are drawn, however they got there: a
+   * drag, a placement, or Reset Custom Layout.
+   */
+  above?: { node: string; over: string[] };
 }
 
 /** What the CI driver does to play the learner's part. The app ignores it. */
@@ -501,6 +514,20 @@ export function isDone(condition: TourCondition, state: TourState): boolean {
     return (state.projectionEnds ?? []).some(
       (e) => matchesNodeName(e.source, sender) && matchesNodeName(e.target, receiver),
     );
+  }
+  if (condition.above !== undefined) {
+    const { node, over } = condition.above;
+    const ys = state.nodeCentreY ?? {};
+    const yOf = (name: string) => {
+      const id = Object.keys(ys).find((k) => matchesNodeName(k, name));
+      return id === undefined ? undefined : ys[id];
+    };
+    const top = yOf(node);
+    if (top === undefined || over.length === 0) return false;
+    return over.every((name) => {
+      const y = yOf(name);
+      return y !== undefined && top < y;
+    });
   }
   return false;
 }

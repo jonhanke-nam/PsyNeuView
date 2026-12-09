@@ -232,6 +232,7 @@ than auto-advancing. Node names match exactly, or with a session suffix
 | `fileNamed: <name.py>` | the open model's file has that name, wherever it is: a new model was started, or a particular file opened |
 | `inputShape: { node, shape }` | the node's one input port has that shape, `[2]` for two units, as the model has been parsed. A mechanism with several input ports isn't judged (the Inspector doesn't edit those shapes yet) |
 | `projectionExists: { sender, receiver }` | a projection runs from `sender` to `receiver`, by node name: the learner joined them on the canvas, or wrote it into the code |
+| `above: { node, over: [ … ] }` | `node` is drawn above every one of `over` on the canvas (#704): inputs at the bottom, outputs on top (#212), however the learner got there (Reset Custom Layout, `layout-reset`, or a drag) |
 
 `lastRunInputs` and `lastTraining` judge a **finished** run or training, not
 the form: typing the values isn't enough, and the learner has to run them.
