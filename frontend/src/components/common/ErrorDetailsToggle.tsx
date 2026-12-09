@@ -72,7 +72,7 @@ export function ErrorDetailsToggle({
     <div
       data-testid="error-details"
       onClick={(e) => e.stopPropagation()}
-      style={{ marginTop: 6, textAlign: "left", pointerEvents: "auto", cursor: "auto" }}
+      style={{ marginTop: 6, textAlign: "left", pointerEvents: "auto", cursor: "auto", minWidth: 0, maxWidth: "100%" }}
     >
       <Button kind="link" onClick={toggle} aria-expanded={open} data-testid="error-details-toggle">
         {open ? "Hide details" : "Show details"}
@@ -87,7 +87,7 @@ export function ErrorDetailsToggle({
           )}
           {shown && (
             <>
-              <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-body)", marginBottom: 4 }}>
+              <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-body)", marginBottom: 4, overflowWrap: "anywhere" }}>
                 {raisedInSentence(shown)}
               </div>
               <div
