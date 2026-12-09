@@ -44,7 +44,7 @@ import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
 import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "@/utils/runProgress";
 import { useRunResults } from "@/stores/runResultsStore";
-import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
+import { CHECK_DELAY_MS, STALE_STYLE, isOtherTrials, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
@@ -1492,6 +1492,11 @@ function StaleResultsNote({ onRunAgain, disabled }: { onRunAgain: () => void; di
   const activeComposition = useModelStore((s) => s.activeComposition);
   const ran = useRunResults((s) => s.results?.chosenComposition);
   const ranComposition = ran && activeComposition && ran !== activeComposition ? ran : null;
+  // #673: the code is as it ran, but the trials shown aren't the ones that ran.
+  const source = useModelStore((s) => s.source);
+  const ranHash = useRunResults((s) => s.results?.sourceHash);
+  useRunResults((s) => s.currentInputsKey);
+  const otherTrials = !ranComposition && ranHash === cachedSourceHash(source) && isOtherTrials();
   return (
     <div
       data-testid="stale-results-warning"
@@ -1512,7 +1517,9 @@ function StaleResultsNote({ onRunAgain, disabled }: { onRunAgain: () => void; di
       <span style={{ flex: 1 }}>
         {ranComposition
           ? `These results are from the composition ${ranComposition}. Run again to run the one now chosen.`
-          : "These results are from an earlier version of the model. Run again to update them."}
+          : otherTrials
+            ? "These results are from other trials than the ones shown. Run again to run these."
+            : "These results are from an earlier version of the model. Run again to update them."}
       </span>
       <Button kind="small" onClick={onRunAgain} disabled={disabled} data-testid="stale-results-run-again">
         Run again
