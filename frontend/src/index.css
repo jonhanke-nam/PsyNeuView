@@ -714,3 +714,10 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-step-pending * {
   color: var(--pnv-step-pending-text) !important;
 }
+
+/* #674: a derived view that is out of date keeps its old values, dimmed (the
+   same 0.45 as STALE_STYLE), while its out-of-date note stays at full
+   strength. No transition, so nothing moves for Reduce motion. */
+.pnv-out-of-date > :not([role="status"]) {
+  opacity: 0.45;
+}
