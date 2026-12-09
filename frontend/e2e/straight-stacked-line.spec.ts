@@ -127,29 +127,38 @@ test("a new model's line is straight and centre to centre in every layout", { ta
   await shot(page, "1-like-show-graph");
   expectStraightAndCentred(await read(page), "Like show_graph");
 
-  // Custom: move input_node aside by hand, then back under output_node.
+  // Custom: the layout kept as it is, then input_node moved aside by hand
+  // and back under output_node, so the router draws the line.
+  await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
+  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible({ timeout: 15_000 });
+  await settled(page);
+  await shot(page, "3-custom-as-laid-out");
+  expectStraightAndCentred(await read(page), "Custom, as laid out");
   const node = page.locator('.react-flow__node[data-id="input_node"]');
   const drag = async (dx: number) => {
     const box = (await node.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const [gx, gy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(gx, gy);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + dx / 2, box.y + box.height / 2, { steps: 5 });
-    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.move(gx + dx / 2, gy, { steps: 4 });
+    await page.mouse.move(gx + dx, gy, { steps: 4 });
     await page.mouse.up();
     await settled(page);
   };
-  await drag(120);
-  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible({ timeout: 15_000 });
-  await drag(-120);
-  await shot(page, "3-custom");
+  const xOf = () => node.evaluate((el) => (el as HTMLElement).style.transform);
+  const start = await xOf();
+  await drag(150);
+  expect(await xOf(), "the drag moved input_node").not.toBe(start);
+  await drag(-150);
+  await shot(page, "4-custom-after-a-drag");
+  // Back where it was: Custom keeps a position to the pixel the drag ends on.
+  // Line the check up on where the nodes are now.
   const r = await read(page);
-  // A hand drag lands within a pixel or two of where it started: line the
-  // check up on where the nodes are, which is what Custom keeps.
-  if (Math.abs(r.dx) < 1) expectStraightAndCentred(r, "Custom");
+  if (Math.abs(r.dx) < 1) expectStraightAndCentred(r, "Custom, after a drag back");
   else {
-    console.log(`[#694] Custom: nodes ${r.dx.toFixed(2)} apart after the drag back; checking the line is straight between centres`);
-    expect(r.offChord).toBeLessThan(1);
-    expect(r.sourceOff).toBeLessThan(1);
-    expect(r.targetOff).toBeLessThan(1);
+    console.log(`[#694] Custom: nodes ${r.dx.toFixed(2)} apart after the drag back: ${JSON.stringify(r)}`);
+    expect.soft(r.offChord, "Custom: the line is straight").toBeLessThan(1);
+    expect.soft(r.sourceOff, "Custom: through input_node's centre").toBeLessThan(1);
+    expect.soft(r.targetOff, "Custom: through output_node's centre").toBeLessThan(1);
   }
 });
