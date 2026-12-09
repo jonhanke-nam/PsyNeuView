@@ -41,12 +41,39 @@ describe("menu sections (#695)", () => {
     ]);
   });
 
-  it("Mechanisms: the large group opens on its own; a group with nothing of its own passes its name down", () => {
+  it("Mechanisms: the large group folds on its own, below the components; a group with nothing of its own passes its name down", () => {
     expect(buildMenuSections(find("mechanisms")).map(show)).toEqual([
-      `${GROUPS_HEADING}: Processing ▸`,
       "Modulatory › Control: ControlMechanism (base), AGTControlMechanism, LCControlMechanism, GatingMechanism",
       "Advanced: LearningMechanism, AutoAssociativeLearningMechanism, KohonenLearningMechanism, EMStorageMechanism, OptimizationControlMechanism",
+      `${GROUPS_HEADING}: Processing ▸`,
     ]);
+  });
+
+  it("#707: at every level of the real tree, no component follows a group, and there is one Groups section at most", () => {
+    const walk = (n: TaxonomyNode) => {
+      if (!n.children) return;
+      const kinds = buildMenuSections(n).map((s) => s.kind);
+      const firstGroup = kinds.indexOf("groups");
+      if (firstGroup >= 0) expect(kinds.slice(firstGroup), n.id).toEqual(["groups"]);
+      n.children.forEach(walk);
+    };
+    PNL_TAXONOMY_TREE.forEach(walk);
+  });
+
+  it("#707: large groups between small ones still go below every component", () => {
+    const leaves = (p: string, k: number): TaxonomyNode[] =>
+      Array.from({ length: k }, (_, i) => ({ id: `${p}.${i}`, label: `L${i}`, def: { type: `L${i}`, color: "", defaults: {}, icon: "" } }));
+    const tree: TaxonomyNode = {
+      id: "r",
+      label: "Root",
+      children: [
+        { id: "r.big", label: "Big", children: leaves("r.big", INLINE_MAX + 1) },
+        { id: "r.small", label: "Small", children: leaves("r.small", 2) },
+        { id: "r.big2", label: "Big2", children: leaves("r.big2", INLINE_MAX + 1) },
+        ...leaves("r", 1),
+      ],
+    };
+    expect(buildMenuSections(tree).map(show)).toEqual(["Root: L0", "Small: L0, L1", `${GROUPS_HEADING}: Big ▸, Big2 ▸`]);
   });
 
   it("every level of the real tree: components only under headings, every component once, groups only when large", () => {

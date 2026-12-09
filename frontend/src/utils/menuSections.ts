@@ -6,8 +6,10 @@
  *   "Recurrent"); components and groups never share a level unheaded.
  * - A subgroup of up to INLINE_MAX components is shown in place, as its own
  *   headed section, rather than as another level to open.
- * - Only larger subgroups are opened (drilled into), and they are listed
- *   together under a "Groups" heading.
+ * - Only larger subgroups fold (or open) on their own, and they are listed
+ *   together under one "Groups" heading.
+ * - #707: plain components come first, foldable groups below them, at every
+ *   level: the "Groups" section is always a level's last.
  *
  * The grouping itself is PsyNeuLink's (#665): this only decides how a level of
  * that tree is shown.
@@ -56,11 +58,13 @@ export function baseFirst(node: TaxonomyNode): TaxonomyNode[] {
 
 /**
  * The headed sections for one level of the menu: the level's own components
- * first, under its own name, then each subgroup in PsyNeuLink's order, small
- * ones in place and large ones (consecutive ones together) under "Groups".
+ * first, under its own name, then each small subgroup in place, in
+ * PsyNeuLink's order; then (#707) every large subgroup, below all the
+ * components, under one "Groups" heading.
  */
 export function buildMenuSections(node: TaxonomyNode, inlineMax = INLINE_MAX): MenuSection[] {
   const out: MenuSection[] = [];
+  const large: TaxonomyNode[] = [];
   const walk = (n: TaxonomyNode, heading: string) => {
     const kids = baseFirst(n);
     const leaves = kids.filter(isLeaf);
@@ -78,12 +82,12 @@ export function buildMenuSections(node: TaxonomyNode, inlineMax = INLINE_MAX): M
         walk(g, `${prefix}${g.label}`);
         continue;
       }
-      const last = out[out.length - 1];
-      if (last && last.kind === "groups") last.groups.push(g);
-      else out.push({ kind: "groups", id: `${n.id}#groups`, heading: GROUPS_HEADING, groups: [g] });
+      large.push(g);
     }
   };
   walk(node, node.label);
+  // #707: the groups go below every component of the level.
+  if (large.length) out.push({ kind: "groups", id: `${node.id}#groups`, heading: GROUPS_HEADING, groups: large });
   return out;
 }
 
