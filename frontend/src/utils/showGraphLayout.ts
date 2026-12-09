@@ -29,8 +29,9 @@ import type { Edge, Node } from "@xyflow/react";
 import type { Point, ShowGraphCurve } from "@/stores/showGraphCurvesStore";
 import { LEARNED_PROJECTION_NODE } from "@/utils/learnedProjections";
 import { boundaryDir, nodeShapeFor, onShapeBoundary, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
-import { separateCourses, type SolidBox } from "@/utils/separateCourses";
+import { Grid, MAX_NUDGE, sample, separateCourses, type SolidBox } from "@/utils/separateCourses";
 import { clearCourses } from "@/utils/clearCourses";
+import { straightenCourses } from "@/utils/straightenCourses";
 import { currentLineNodeGap } from "@/stores/lineNodeGapStore";
 import { selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
 import { samplePath } from "@/utils/curveSmoothness";
@@ -815,44 +816,133 @@ function edgeCurves(edges: Edge[], placement: ShowGraphPlacement, placed: Placed
       ...(inner.length ? { inner } : {}),
     };
   }
-  // #389: nudge apart, by a few units, the courses show_graph runs on top of
-  // each other. Once per layout; a drag hands a moved node's lines to the router.
   const solid: SolidBox[] = [];
   for (const [id, b] of placed.boxes) {
     const n = byId.get(id);
     if (n && n.type !== "compositionNode") solid.push({ id, ...b, shape: nodeShapeFor(n.data as ShapedNodeData | undefined) });
   }
   const loops = selfLoopLines(edges, placed);
-  const original = Object.fromEntries(Object.entries(curves).map(([id, c]) => [id, c.pieces]));
-  const { moved, ms } = separateCourses(
+  const gap = currentLineNodeGap();
+
+  // #389, then #525: nudge apart, by a few units, the courses show_graph runs
+  // on top of each other, then keep every course the gap (Settings ▸
+  // Appearance) clear of the nodes it doesn't join: one smooth bow, or a
+  // reroute around the node. Once per layout; a drag hands a moved node's
+  // lines to the router.
+  const settle = (from: Record<string, ShowGraphCurve>) => {
+    const out = { ...from };
+    const original = Object.fromEntries(Object.entries(out).map(([id, c]) => [id, c.pieces]));
+    const { moved, ms } = separateCourses(
+      Object.entries(out).map(([id, c]) => ({ id, pieces: c.pieces, s: c.ends![0], t: c.ends![1] })),
+      solid,
+      loops,
+    );
+    for (const [id, pieces] of moved) {
+      out[id] = { ...out[id], pieces, points: samplePieces(pieces), separated: true };
+    }
+    const cleared = clearCourses(
+      Object.entries(out).map(([id, c]) => ({
+        id, pieces: c.pieces, original: original[id], s: c.ends![0], t: c.ends![1],
+      })),
+      solid,
+      gap,
+    );
+    for (const [id, { pieces, how }] of cleared.moved) {
+      out[id] = { ...out[id], pieces, points: samplePieces(pieces), separated: true, cleared: how };
+    }
+    return { curves: out, left: cleared.left, ms: ms + cleared.ms };
+  };
+
+  // #694: a nearly straight course between two nodes it points straight at
+  // is drawn as the straight line through their centres, when that hides
+  // nothing more and runs on no more of the other lines (the same course,
+  // fewer control points: #597's goals 2 and 3).
+  const centreOf = (id: string): Point | null => {
+    const b = placed.boxes.get(id);
+    return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
+  };
+  const straightened = straightenCourses(
     Object.entries(curves).map(([id, c]) => ({ id, pieces: c.pieces, s: c.ends![0], t: c.ends![1] })),
     solid,
-    loops,
+    gap,
+    (s, t) => {
+      const [a, b] = [centreOf(s), centreOf(t)];
+      const [sb, tb] = [placed.boxes.get(s), placed.boxes.get(t)];
+      if (!a || !b || !sb || !tb) return null;
+      const shapeOf = (id: string) => nodeShapeFor(byId.get(id)?.data as ShapedNodeData | undefined);
+      return cutToOutlines([linePiece(a, b)], sb, tb, shapeOf(s), shapeOf(t));
+    },
   );
-  for (const [id, pieces] of moved) {
-    curves[id] = { ...curves[id], pieces, points: samplePieces(pieces), separated: true };
+  const withStraight = (keep: (id: string) => boolean) => {
+    const out = { ...curves };
+    for (const [id, pieces] of straightened) {
+      if (keep(id)) out[id] = { ...out[id], pieces, points: samplePieces(pieces), straightened: true };
+    }
+    return out;
+  };
+  let result = settle(withStraight(() => true));
+  let took = result.ms;
+  // The straight lines must leave nothing hidden that show_graph's own
+  // courses didn't, and put no more of one line on another (goals 0 and 1
+  // win over goals 2 and 3): the passes after can move a line into a node's
+  // gap, or onto another line, that it would otherwise have kept clear of.
+  // When that happens, the straight lines involved go back to show_graph's
+  // courses, and failing that, all of them do.
+  // Checked only where there is a sign of it (a line left in a gap, or a
+  // straight line running on another), so most layouts settle once.
+  const suspect = () => {
+    if (result.left.length) return true;
+    const on = linesOnLines(result.curves);
+    return [...straightened.keys()].some((id) => (on.get(id) ?? 0) > CROSSING);
+  };
+  if (straightened.size && suspect()) {
+    const t0 = performance.now();
+    const plain = settle(curves);
+    const plainOn = linesOnLines(plain.curves);
+    const worse = (r: typeof result) => {
+      const on = linesOnLines(r.curves);
+      const blamed = new Set(r.left.filter((id) => !plain.left.includes(id)));
+      // A crossing that shifts a little touches a sample or two more or
+      // less; only a longer run along another line counts.
+      for (const [id, n] of on) if (n > (plainOn.get(id) ?? 0) + CROSSING) blamed.add(id);
+      return blamed.size ? blamed : null;
+    };
+    const blamed = worse(result);
+    if (blamed) {
+      const reach = gap + 2 * MAX_NUDGE;
+      const near = (a: Point[], b: Point[]) =>
+        a.some((p) => b.some((q) => Math.abs(p.x - q.x) <= reach && Math.abs(p.y - q.y) <= reach));
+      const lines = [...blamed].map((id) => result.curves[id].points);
+      const retry = settle(withStraight((id) => !blamed.has(id) && !lines.some((pts) => near(samplePieces(straightened.get(id)!, 4), pts))));
+      result = worse(retry) ? plain : retry;
+    }
+    took += performance.now() - t0;
   }
-  // #525: then keep every course the gap (Settings ▸ Appearance) clear of the
-  // nodes it doesn't join: one smooth bow, or a reroute around the node.
-  const cleared = clearCourses(
-    Object.entries(curves).map(([id, c]) => ({
-      id, pieces: c.pieces, original: original[id], s: c.ends![0], t: c.ends![1],
-    })),
-    solid,
-    currentLineNodeGap(),
-  );
-  for (const [id, { pieces, how }] of cleared.moved) {
-    curves[id] = { ...curves[id], pieces, points: samplePieces(pieces), separated: true, cleared: how };
-  }
-  // Its cost, separation and clearance together, for the performance panel
-  // and the e2e checks (#389, #525: well under 20 ms on EGO).
-  const took = ms + cleared.ms;
+  // Its cost, all passes together, for the performance panel and the e2e
+  // checks (#389, #525: well under 20 ms on EGO).
   try {
     performance.measure(SEPARATION_MEASURE, { start: performance.now() - took, duration: took });
   } catch {
     // No User Timing here (an old browser, or a test without it).
   }
-  return curves;
+  return result.curves;
+}
+
+// Samples a line crossing another touches it for (about every 3 units, within 5).
+const CROSSING = 4;
+
+/** How much of each line runs on another (its samples within 5 units of one), by id (#694). */
+function linesOnLines(curves: Record<string, ShowGraphCurve>): Map<string, number> {
+  const ids = Object.keys(curves);
+  const lines = ids.map((id) => sample(curves[id].pieces).pts);
+  const grid = new Grid(lines, 10);
+  const out = new Map<string, number>();
+  lines.forEach((pts, i) => {
+    let n = 0;
+    for (const p of pts) if (grid.any(p, i, 5)) n++;
+    if (n) out.set(ids[i], n);
+  });
+  return out;
 }
 
 /**
