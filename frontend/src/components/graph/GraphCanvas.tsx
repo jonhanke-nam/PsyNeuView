@@ -62,7 +62,7 @@ import { NodeContextMenu } from "./NodeContextMenu";
 import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
 import { TourOverlay } from "./TourOverlay";
 import { KeyboardPlacer } from "./KeyboardPlacer";
-import { addNodeToModel, deleteProjection, deleteSchedulingCondition, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
+import { addNodeToModel, deleteProjection, deleteSchedulingCondition, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
 import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
 import { inNodeLayer } from "./canvasLayers";
@@ -198,7 +198,7 @@ async function createProjectionOnServer(
   // #253 stage 3: a control, gating or learning projection names the kind of
   // port it goes into and, from PsyNeuLink's answer, its own variable.
   extra?: { receiverPortKind?: string; varName?: string },
-) {
+): Promise<boolean> {
   const { setStatus, clearStatus } = useStatusStore.getState();
   const projName = extra?.varName || `${sourceNode}_to_${targetNode}`.replace(/-\d+/g, "");
   recordAction(`Added projection ${sourceNode} → ${targetNode}`);
@@ -221,14 +221,17 @@ async function createProjectionOnServer(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ file_path: filePath, ...modelViewOptions(), changes }),
     });
-    if (!resp.ok) return;
+    if (!resp.ok) return false;
     const data = await resp.json();
     // #353: if what this wrote doesn't run, the warning names this connection.
     useModelStore.getState().noteGraphEdit("connect", `${changes.sender} to ${changes.receiver}`);
     setSource(data.source);
     loadModel(data.model, data.layout);
+    // #625: true only when it was made and the model still runs.
+    return !editBroke(data.model);
   } catch {
     // Silently fail — connection will be reverted on next model load
+    return false;
   } finally {
     clearStatus();
   }
@@ -756,11 +759,11 @@ export function GraphCanvas() {
       addNotification("warning", refusal);
       return false;
     }
+    // #625: Recently Used records it only once it is on the mechanism.
     void setMechanismFunction(
       filePath, d?.varName || onNode.id, d?.label || d?.varName || onNode.id, fnType,
       setSource, loadModelFromServer, addNotification,
-    );
-    usePaletteStore.getState().addRecentlyUsed(fnType);
+    ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(fnType); });
     return true;
   }, [filePath, setSource, loadModelFromServer, addNotification]);
 
@@ -798,12 +801,12 @@ export function GraphCanvas() {
     // knows the composition by its own name.
     const composition = (frame?.data as { varName?: string } | undefined)?.varName?.replace(/^cluster::/, "");
     const origin = composition ? frame!.internals.positionAbsolute : null;
-    addNodeToModel(
+    // #625: Recently Used records it only once it was added.
+    void addNodeToModel(
       filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification,
       origin ? { x: at.x - origin.x, y: at.y - origin.y } : at,
       composition,
-    );
-    usePaletteStore.getState().addRecentlyUsed(pick.type);
+    ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); });
     // Option (Alt) keeps it picked up, for putting down several.
     if (!e.altKey) usePaletteStore.getState().setArmed(null);
     return true;
@@ -814,8 +817,8 @@ export function GraphCanvas() {
   const placeFromKeyboard = useCallback((at: { x: number; y: number }, keep: boolean) => {
     const pick = usePaletteStore.getState().armed;
     if (!pick || !filePath) return;
-    addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, at);
-    usePaletteStore.getState().addRecentlyUsed(pick.type);
+    void addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, at)
+      .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); });
     if (!keep) usePaletteStore.getState().setArmed(null);
   }, [filePath, setSource, loadModelFromServer, addNotification]);
   const giveFunctionFromKeyboard = useCallback((node: { id: string; type?: string; data?: any }, keep: boolean) => {
@@ -872,7 +875,7 @@ export function GraphCanvas() {
           const data = await resp.json();
           const compVarName = data.model?.compositions?.[0]?.varName;
           if (compVarName && filePath) {
-            createProjectionOnServer(
+            const made = await createProjectionOnServer(
               filePath,
               senderVar,
               projGesture.receiverVarName,
@@ -883,6 +886,8 @@ export function GraphCanvas() {
               undefined,
               projGesture.projType
             );
+            // #625: a projection from the panel is recorded once it is made.
+            if (made) usePaletteStore.getState().addRecentlyUsed(projGesture.projType);
           }
         };
         connectAndCreate();
@@ -1269,7 +1274,8 @@ export function GraphCanvas() {
           receiverLabel,
           projType: mechType,
         });
-        usePaletteStore.getState().addRecentlyUsed(mechType);
+        // #625: Recently Used records it once the sender is clicked and the
+        // projection made (the node click below), not on the drop.
         return;
       }
 
@@ -1277,11 +1283,10 @@ export function GraphCanvas() {
       // so the node appears where it was dropped rather than where Dagre would
       // have put it. The projection branch above uses the same point to find a
       // receiver; this is the plain-node case, which used to discard it.
-      addNodeToModel(
+      void addNodeToModel(
         filePath, mechType, defaults, setSource, loadModelFromServer, addNotification,
         screenToFlowPosition({ x: e.clientX, y: e.clientY }),
-      );
-      usePaletteStore.getState().addRecentlyUsed(mechType);
+      ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(mechType); });
     },
     [filePath, setSource, loadModelFromServer, addNotification, setPendingProjectionGesture, screenToFlowPosition, putFunctionOn]
   );

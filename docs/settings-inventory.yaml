@@ -826,8 +826,8 @@ settings:
     storage: browser localStorage (psyneuview.components.stripShortcuts); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-components-strip-shortcuts
     notes: >-
-      Off by default (#372): the icon strip shows just the four category
-      menus. On, your favourite and recently used components sit at the
+      Off by default (#372): the icon strip shows just the category menus,
+      four, or five while Show ports is on (#629). On, your favourite and recently used components sit at the
       bottom of the strip, favourites first and each once, set apart by a
       thin divider (or a small "Recent" heading when the strip's headings
       are on, #395). The word list's Favorites and Recently Used sections

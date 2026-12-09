@@ -412,11 +412,12 @@ function StripShortcutsRow() {
       />
       <span>
         Show favourite and recently used components in the icon strip
+        {/* #629: Ports is a fifth category menu while Show ports is on. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
           apart by a thin line (or a small "Recent" heading, when the strip's
-          headings are shown). Off, the strip shows just the four category
-          menus.
+          headings are shown). Off, the strip shows just the category menus:
+          four, or five while Show ports is on.
         </span>
       </span>
     </label>

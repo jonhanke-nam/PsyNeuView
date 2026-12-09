@@ -165,6 +165,10 @@ export function GraphToolbar() {
           lineHeight: 1,
         }}
         title={paletteOpen ? "Fold the Components panel to the icon strip" : "Show the full Components panel"}
+        // #627: a spoken name (the glyph isn't one), and a hit area of at
+        // least 24 px (pnv-hit-24) with the look and size unchanged.
+        aria-label={paletteOpen ? "Fold the Components panel to the icon strip" : "Show the full Components panel"}
+        className="pnv-hit-24"
         // #418: it opens and folds a panel, so it says whether that panel is open.
         aria-expanded={paletteOpen}
         data-testid="palette-toggle"

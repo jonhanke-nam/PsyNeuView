@@ -628,6 +628,38 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
   opacity: 1;
 }
 
+/* #627: a small control's hit area grows to at least 24×24 (WCAG 2.5.8)
+   without changing how it looks or the room it takes: an invisible box,
+   centred on it, takes the pointer. */
+.pnv-hit-24 {
+  position: relative;
+}
+.pnv-hit-24::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  transform: translate(-50%, -50%);
+}
+
+/* #622: a base row's "base" marker, a small tag after the name. It never
+   shrinks, so the name takes the ellipsis instead; its 12px line is under the
+   name's, so the row keeps its height. */
+.pnv-palette-base-tag {
+  flex-shrink: 0;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--pnv-border);
+  border-radius: 3px;
+  font-size: var(--pnv-fs-10);
+  font-weight: 400;
+  line-height: 12px;
+  color: var(--pnv-text-hint);
+  white-space: nowrap;
+}
+
 /* #387: in the Components panel, the active item is shaded as well as
    outlined, so it is obvious which one is active: the strip icon whose menu
    is open, and a component picked up for placing (in the word list, a strip
