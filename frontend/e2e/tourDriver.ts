@@ -320,6 +320,9 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     await clickCanvasNode(page, receiver);
     await created;
     await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
+    // #696 keeps the projection ready for the next pair; finish, as the
+    // learner is told to (#704).
+    if (await page.locator('[data-testid="palette-item"][data-armed="true"]').count()) await page.keyboard.press("Escape");
     return;
   }
   if (step.act?.pickSet) {

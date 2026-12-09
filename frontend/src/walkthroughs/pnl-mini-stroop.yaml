@@ -181,8 +181,8 @@ steps:
     instruct: >-
       The notebook's first pathway joins Colors to Response. In the
       Components panel, search for MappingProjection and click it, then
-      click colors, the sender, and then response, the receiver. An arrow
-      appears, and the code gains a MappingProjection from colors to
+      click colors, the sender, and then response, the receiver, and press
+      Esc to finish. An arrow appears, and the code gains a MappingProjection from colors to
       response with the 2 by 2 identity as its matrix: red ink feeds the red
       response, blue ink the blue one.
     say: >-
@@ -268,7 +268,8 @@ steps:
     instruct: >-
       The notebook's second pathway joins Words to Response. As before,
       click MappingProjection in the Components panel, then words, the
-      sender, and then response, the receiver. A second arrow appears, and
+      sender, and then response, the receiver, and press Esc. A second
+      arrow appears, and
       the code gains a MappingProjection from words to response, with the 2
       by 2 identity as its matrix: the word "red" feeds the red response.
     say: >-
