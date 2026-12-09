@@ -38,7 +38,8 @@ import { useResolvedShortcuts, useShortcutKeys } from "@/shortcuts/useAppShortcu
 import { focusComposition } from "@/utils/nodeActions";
 import { hasFileBridge, pickSavePath } from "@/utils/fileBridge";
 import { logLoadPerf } from "@/utils/loadPerf";
-import { PromptModal } from "@/components/common/PromptModal";
+import { PromptModal, type PromptChoice } from "@/components/common/PromptModal";
+import { NEW_MODEL_STARTERS, newModelNameProblem, newModelSource, suggestNewModelName, type NewModelStarter } from "@/utils/newModel";
 import { DialogCloseButton, DialogHeader } from "@/components/common/dialog/DialogHeader";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { FileBrowserModal } from "@/components/common/FileBrowserModal";
@@ -97,6 +98,7 @@ import {
   followSavedCopy,
   guardOpen,
   isTutorialCopy,
+  newModelStarter,
   noteNewModel,
   noteTutorialModel,
   tutorialCopyFor,
@@ -110,51 +112,6 @@ import { appendModelView, modelViewOptions, showGraphLoadRequest } from "@/utils
 import { beginModelOpen, isNewestModelOpen, reportFailedOpen } from "@/utils/modelOpenSequence";
 import { ioRowViolations } from "@/utils/ioRows";
 import { canvasTidyHandle } from "@/stores/ioRowsStore";
-
-function newModelTemplate(pnlVersion: string) {
-  return `# PsyNeuLink Model File
-# Format Version: 1.0
-# PsyNeuLink: ${pnlVersion}
-# Model: my_model
-
-import psyneulink as pnl
-
-# ==============================================================
-# Mechanisms
-# ==============================================================
-
-input_node = pnl.TransferMechanism(
-    input_shapes=[1],
-    function=pnl.Linear(),
-    name='input_node'
-)
-
-output_node = pnl.TransferMechanism(
-    input_shapes=[1],
-    function=pnl.Linear(),
-    name='output_node'
-)
-
-# ==============================================================
-# Projections
-# ==============================================================
-
-input_to_output = pnl.MappingProjection(
-    sender=input_node,
-    receiver=output_node,
-    name='input_to_output'
-)
-
-# ==============================================================
-# Compositions
-# ==============================================================
-
-my_model = pnl.Composition(name='my_model')
-my_model.add_node(input_node)
-my_model.add_node(output_node)
-my_model.add_projection(input_to_output)
-`;
-}
 
 /** Opening the Open menu, in the activity log and as the cause of its requests (#176). */
 const OPEN_MENU_OPENED = "Open menu opened";
@@ -363,7 +320,9 @@ export function Toolbar() {
     message: string;
     placeholder?: string;
     defaultValue?: string;
-    onSubmit: (value: string) => void;
+    validate?: (value: string) => string | null;
+    choice?: PromptChoice;
+    onSubmit: (value: string, choice?: string) => void;
   } | null>(null);
   // Plain-web file navigator for "Open from path" (#618).
   const [fileBrowserOpen, setFileBrowserOpen] = useState(false);
@@ -1130,54 +1089,70 @@ export function Toolbar() {
   });
 
   const startNewModel = async () => {
-                setDropdownOpen(false);
-                if (!(await guardOpen({ kind: "newModel" }))) return;
-                setPromptState({
-                  title: "New model",
-                  message: "Name for new model:",
-                  placeholder: "my_model",
-                  onSubmit: async (name) => {
-                    setPromptState(null);
-                    const varName = name.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_]/g, "").toLowerCase();
-                    if (!varName) return;
-                const ticket = beginModelOpen(); // #386
-                try {
-                  // Fetch PNL version for the template header
-                  let pnlVer = "unknown";
-                  try {
-                    const vr = await fetch("/api/pnl-version");
-                    if (vr.ok) { const vd = await vr.json(); pnlVer = vd.version || "unknown"; }
-                  } catch { /* use default */ }
+    setDropdownOpen(false);
+    if (!(await guardOpen({ kind: "newModel" }))) return;
+    // #704: suggest new_model_N, the first not used in the folder it is
+    // saved to, pre-selected so Enter takes it; checked as you type.
+    let taken: string[] = [];
+    let suggested = "new_model_1";
+    try {
+      const r = await fetch("/api/models/new-model-name");
+      if (r.ok) {
+        const d = await r.json();
+        taken = Array.isArray(d.taken) ? d.taken : [];
+        suggested = typeof d.suggested === "string" ? d.suggested : suggestNewModelName(taken);
+      }
+    } catch { /* suggest new_model_1; the save still refuses a name in use */ }
+    setPromptState({
+      title: "New model",
+      message: "Name for new model:",
+      placeholder: "my_model",
+      defaultValue: suggested,
+      validate: (name) => newModelNameProblem(name, taken),
+      // #704: blank, unless the walkthrough step teaching this is written
+      // around the two-node starter.
+      choice: { legend: "Start from:", options: NEW_MODEL_STARTERS, initial: newModelStarter() },
+      onSubmit: async (varName, choice) => {
+        setPromptState(null);
+        const starter: NewModelStarter = choice === "pathway" ? "pathway" : "blank";
+        const ticket = beginModelOpen(); // #386
+        try {
+          // Fetch PNL version for the template header
+          let pnlVer = "unknown";
+          try {
+            const vr = await fetch("/api/pnl-version");
+            if (vr.ok) { const vd = await vr.json(); pnlVer = vd.version || "unknown"; }
+          } catch { /* use default */ }
 
-                  const resp = await fetch("/api/models/save-as", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      source: newModelTemplate(pnlVer).replace(/my_model/g, varName),
-                      file_name: `${varName}.py`,
-                      ...modelViewOptions(), // #428
-                    }),
-                  });
-                  if (!resp.ok) {
-                    const detail = await errorDetail(resp);
-                    addNotification("error", `Failed: ${detail}`);
-                    return;
-                  }
-                  const data = await resp.json();
-                  if (!isNewestModelOpen(ticket)) return; // #386: a newer open since
-                  setFilePath(data.file_path);
-                  // #172: the model a walkthrough step had the learner create is its model.
-                  noteNewModel(data.file_path);
-                  setSource(data.source);
-                  loadModelFromServer(data.model);
-                  setCurrentDemo(null);
-                  setPristineSource(null);
-                  addNotification("success", `Created new model: ${varName}.py`);
-                } catch (e) {
-                  addNotification("error", `Failed to create model: ${e}`);
-                }
-                  },
-                });
+          const resp = await fetch("/api/models/save-as", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              source: newModelSource(varName, pnlVer, starter),
+              file_name: `${varName}.py`,
+              ...modelViewOptions(), // #428
+            }),
+          });
+          if (!resp.ok) {
+            const detail = await errorDetail(resp);
+            addNotification("error", `Failed: ${detail}`);
+            return;
+          }
+          const data = await resp.json();
+          if (!isNewestModelOpen(ticket)) return; // #386: a newer open since
+          setFilePath(data.file_path);
+          // #172: the model a walkthrough step had the learner create is its model.
+          noteNewModel(data.file_path);
+          setSource(data.source);
+          loadModelFromServer(data.model);
+          setCurrentDemo(null);
+          setPristineSource(null);
+          addNotification("success", `Created new model: ${varName}.py`);
+        } catch (e) {
+          addNotification("error", `Failed to create model: ${e}`);
+        }
+      },
+    });
   };
 
   // #172: a window opened to show something else while a walkthrough carries
@@ -2941,6 +2916,8 @@ export function Toolbar() {
           message={promptState.message}
           placeholder={promptState.placeholder}
           defaultValue={promptState.defaultValue}
+          validate={promptState.validate}
+          choice={promptState.choice}
           onSubmit={promptState.onSubmit}
           onCancel={() => setPromptState(null)}
         />

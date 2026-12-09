@@ -565,6 +565,14 @@ describe("the shipped walkthroughs", () => {
     expect(() => parseWalkthrough(bad)).toThrow(/opens must be/);
   });
 
+  it("takes starter: blank or pathway, only on a step that opens a new model (#704)", () => {
+    const step = (extra: string) =>
+      `id: t\ntitle: T\nsteps:\n  - id: s1\n    anchor:\n      testid: x\n    instruct: do it\n${extra}    done:\n      next: true\n`;
+    expect(parseWalkthrough(step("    opens: new model\n    starter: pathway\n")).steps[0].starter).toBe("pathway");
+    expect(() => parseWalkthrough(step("    opens: new model\n    starter: two_nodes\n"))).toThrow(/starter must be/);
+    expect(() => parseWalkthrough(step("    opens: Stroop\n    starter: pathway\n"))).toThrow(/starter must be/);
+  });
+
   /** The driver plays the learner; a step it can't act on would hang CI. */
   it("give every step an action the CI driver can perform", () => {
     for (const [id, w] of Object.entries(WALKTHROUGHS)) {

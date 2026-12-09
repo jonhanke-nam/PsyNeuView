@@ -322,6 +322,12 @@ export interface TourStep {
    * driver's; a unit test keeps the two in step.
    */
   opens?: string;
+  /**
+   * With `opens: new model`, what the New Model prompt starts from while this
+   * step shows (#704): a blank model (the default), or `pathway`, the
+   * two-node input_node → output_node starter a walkthrough is written around.
+   */
+  starter?: "blank" | "pathway";
   act?: TourAction;
 }
 
@@ -586,6 +592,9 @@ export function parseWalkthrough(text: string): Walkthrough {
     }
     if (step.opens !== undefined && (typeof step.opens !== "string" || !step.opens.trim())) {
       throw new Error(`walkthrough: step "${step.id}" opens must be a model's label, or "${OPENS_NEW_MODEL}"`);
+    }
+    if (step.starter !== undefined && (!["blank", "pathway"].includes(step.starter) || step.opens !== OPENS_NEW_MODEL)) {
+      throw new Error(`walkthrough: step "${step.id}" starter must be blank or pathway, on a step that opens "${OPENS_NEW_MODEL}"`);
     }
     if (step.within !== undefined && (typeof step.within !== "string" || !step.anchor.testid)) {
       throw new Error(`walkthrough: step "${step.id}" within must be a testid, and needs a testid anchor`);

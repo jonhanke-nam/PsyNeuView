@@ -155,6 +155,15 @@ export function followSavedCopy(from: string | null, to: string): void {
   if (from && useTourStore.getState().modelPath === from) useTourStore.getState().setModelPath(to);
 }
 
+/**
+ * What the New Model prompt starts from (#704): blank, unless the step
+ * teaching it asks for the two-node pathway its walkthrough is written around.
+ */
+export function newModelStarter(): "blank" | "pathway" {
+  const now = current();
+  return now?.step?.opens === OPENS_NEW_MODEL && now.step.starter === "pathway" ? "pathway" : "blank";
+}
+
 /** A New Model created while the step teaching it shows is the walkthrough's model. */
 export function noteNewModel(path: string): void {
   const now = current();
