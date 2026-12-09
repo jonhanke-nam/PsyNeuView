@@ -39,7 +39,7 @@ import { ComponentIcon } from "./ComponentIcon";
 import { Button } from "@/components/common/Button";
 import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
-import { buildMenuSections, countLeaves } from "@/utils/menuSections";
+import { buildMenuSections, countLeaves, quickSections } from "@/utils/menuSections";
 
 /** #354: the drag is over, dropped or not. */
 const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
@@ -209,6 +209,24 @@ export function PaletteSidebar() {
     if (isFunctionType(item.type)) usePaletteStore.getState().setDraggingFunction(item.type);
   };
 
+  // #696: a letter typed anywhere in the panel or a strip menu goes to
+  // search: the panel's search box, or the open menu's own.
+  const typeToSearch = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey || e.key === " ") return;
+    const t = e.target as HTMLElement;
+    if (t.closest("input, textarea, select, [contenteditable='true']")) return;
+    const store = usePaletteStore.getState();
+    if (store.isCompact) {
+      if (!store.compactFlyoutNodeId) return;
+      e.preventDefault();
+      store.setFlyoutQuery(store.flyoutQuery + e.key);
+      return;
+    }
+    e.preventDefault();
+    store.setSearchQuery(store.searchQuery + e.key);
+    e.currentTarget.querySelector<HTMLInputElement>('input[placeholder="Search components…"]')?.focus();
+  };
+
   // #608 decision 1: the strip widens for its labels; the canvas beside it
   // gives up the room (a flex row), so nothing overlaps.
   const stripLabels = usePaletteStore((s) => s.stripLabels);
@@ -223,6 +241,7 @@ export function PaletteSidebar() {
       className={readOnly ? "pnv-palette-read-only" : undefined}
       role="complementary"
       aria-label="Palette"
+      onKeyDown={typeToSearch}
       style={{
         width,
         height: "100%",
@@ -544,6 +563,7 @@ function TreeNode({
         <MenuSectionsView
           node={node}
           depth={depth + 1}
+          quick={depth === 0 ? "panel" : undefined}
           favorites={favorites}
           onAdd={onAdd}
           onDragStart={onDragStart}
@@ -576,6 +596,7 @@ function MenuSectionsView({
   onAdd,
   onDragStart,
   renderGroup,
+  quick,
 }: {
   node: TaxonomyNode;
   depth: number;
@@ -583,8 +604,18 @@ function MenuSectionsView({
   onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
   renderGroup: (g: TaxonomyNode) => ReactNode;
+  /**
+   * #696: a category's quick sections first: Common in the open panel
+   * (whose Recent and Favorites are at its top already); Recent, Favorites
+   * and Common in a strip menu.
+   */
+  quick?: "panel" | "menu";
 }) {
-  const sections = buildMenuSections(node);
+  const recentlyUsed = usePaletteStore((s) => s.recentlyUsed);
+  const sections = [
+    ...(quick ? quickSections(node, { recent: recentlyUsed, favorites, withRecent: quick === "menu" }) : []),
+    ...buildMenuSections(node),
+  ];
   return (
     <>
       {sections.map((sec) => {
@@ -1026,6 +1057,14 @@ function CompactFlyout({
 }) {
   const node = findNode(nodeId, tree);
   const path = pathTo(nodeId, tree) ?? [];
+  // #696: typing in the menu searches, as the open panel's search does.
+  const flyoutQuery = usePaletteStore((s) => s.flyoutQuery);
+  const allDefs = useMemo(() => collectAllDefs(tree), [tree]);
+  const results = useMemo(() => {
+    if (!flyoutQuery.trim()) return [];
+    const askFavorites = searchesFavorites(flyoutQuery);
+    return allDefs.filter((d) => matchesSearch(d.type, flyoutQuery) || (askFavorites && favorites.includes(d.type)));
+  }, [flyoutQuery, allDefs, favorites]);
   const stripWidth = usePaletteStore((s) => s.stripLabels) ? STRIP_LABELLED_WIDTH : STRIP_WIDTH;
   const ref = useRef<HTMLDivElement | null>(null);
 
@@ -1174,6 +1213,28 @@ function CompactFlyout({
         </button>
       </div>
 
+      {flyoutQuery && (
+        <div style={{ padding: "6px 10px 2px", flexShrink: 0 }}>
+          <input
+            type="text"
+            autoFocus
+            aria-label="Search components"
+            data-testid="palette-flyout-search"
+            value={flyoutQuery}
+            onChange={(e) => usePaletteStore.getState().setFlyoutQuery(e.target.value)}
+            style={{
+              width: "100%",
+              fontSize: "var(--pnv-fs-12)",
+              padding: "5px 8px",
+              border: "1px solid var(--pnv-border)",
+              borderRadius: 4,
+              outline: "none",
+              background: "var(--pnv-surface)",
+              boxSizing: "border-box",
+            }}
+          />
+        </div>
+      )}
       {readOnly && <ReadOnlyNote />}
       {/* Body */}
       <div
@@ -1184,9 +1245,34 @@ function CompactFlyout({
         style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}
       >
         {/* #695: headed sections; only larger subgroups open a level of their own. */}
+        {flyoutQuery ? (
+          // #696: typed into, the menu searches every component.
+          <div data-testid="palette-flyout-results">
+            <MenuHeading id="pnv-menu-heading-results" label={`Results (${results.length})`} depth={0} />
+            {results.length === 0 && (
+              <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", padding: "8px 12px" }}>
+                No matching components
+              </div>
+            )}
+            {results.map((item) => (
+              <PaletteLeaf
+                key={item.type}
+                item={item}
+                compact={false}
+                depth={0}
+                groupText={groupPathText(item.type)}
+                isFavorite={favorites.includes(item.type)}
+                onAdd={onAdd}
+                onDragStart={onDragStart}
+                onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(item.type)}
+              />
+            ))}
+          </div>
+        ) : (
         <MenuSectionsView
           node={node}
           depth={0}
+          quick={path.length === 1 ? "menu" : undefined}
           favorites={favorites}
           onAdd={onAdd}
           onDragStart={onDragStart}
@@ -1222,6 +1308,7 @@ function CompactFlyout({
             </button>
           )}
         />
+        )}
       </div>
     </div>
   );

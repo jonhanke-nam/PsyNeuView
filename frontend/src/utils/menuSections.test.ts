@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PNL_TAXONOMY_TREE, type TaxonomyNode } from "@/constants/pnlTypes";
-import { GROUPS_HEADING, INLINE_MAX, buildMenuSections, countLeaves, type MenuSection } from "./menuSections";
+import { COMMON_ITEMS, GROUPS_HEADING, INLINE_MAX, RECENT_IN_MENU, buildMenuSections, countLeaves, quickSections, type MenuSection } from "./menuSections";
 
 function find(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE): TaxonomyNode {
   for (const n of nodes) {
@@ -106,5 +106,40 @@ describe("menu sections (#695)", () => {
     expect(buildMenuSections(tree).map((s) => `${s.kind}:${s.heading}`)).toEqual(["items:Small", `groups:${GROUPS_HEADING}`]);
     const groups = buildMenuSections(tree)[1];
     expect(groups.kind === "groups" && groups.groups.map((g) => g.label)).toEqual(["Big", "Big2"]);
+  });
+});
+
+describe("quick sections (#696)", () => {
+  const mech = () => find("mechanisms");
+  it("every category has common items, all of them real components of that category", () => {
+    for (const cat of PNL_TAXONOMY_TREE.filter((n) => n.id !== "ports")) {
+      const common = quickSections(cat, {}).find((s) => s.heading === "Common");
+      if (!(cat.id in COMMON_ITEMS)) continue;
+      expect(common, cat.id).toBeDefined();
+      expect(common!.kind === "items" && common!.leaves.map((l) => l.def!.type)).toEqual(COMMON_ITEMS[cat.id]);
+    }
+  });
+  it("a strip menu: Recent (this category's, newest first), Favorites, then Common", () => {
+    const secs = quickSections(mech(), {
+      recent: ["Linear", "DDM", "KWTAMechanism", "LCAMechanism", "IntegratorMechanism", "TimerMechanism"],
+      favorites: ["LCAMechanism"],
+      withRecent: true,
+    });
+    expect(secs.map(show)).toEqual([
+      "Recent: DDM, KWTAMechanism, IntegratorMechanism".slice(0),
+      "Favorites: LCAMechanism",
+      "Common: TransferMechanism, ProcessingMechanism, DDM",
+    ]);
+    expect(RECENT_IN_MENU).toBe(3);
+    // Rows have their own ids, so the same component can sit in Common and its group.
+    const ids = secs.flatMap((s) => (s.kind === "items" ? s.leaves.map((l) => l.id) : []));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it("the open panel: Common only (its Recent and Favorites are at its top)", () => {
+    expect(quickSections(mech(), { recent: ["DDM"], favorites: ["LCAMechanism"] }).map((s) => s.heading)).toEqual(["Common"]);
+  });
+  it("only components the panel shows are offered", () => {
+    const pruned: TaxonomyNode = { ...mech(), children: [find("mechanisms.processing.integrator")] };
+    expect(quickSections(pruned, {}).map(show)).toEqual(["Common: DDM"]);
   });
 });
