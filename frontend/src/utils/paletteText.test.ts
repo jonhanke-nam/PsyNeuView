@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PNL_DEFS } from "@/constants/pnlTypes";
-import { PLACE_HINTS, paletteKind, rowFullName, rowTooltip, shortcutTooltip } from "./paletteText";
+import { PLACE_HINTS, itemShown, paletteKind, rowFullName, rowTooltip, shortcutTooltip } from "./paletteText";
 
 describe("rowFullName (#622)", () => {
   it("a base row names its class and says it is the base", () => {
@@ -34,11 +34,17 @@ describe("one tooltip per kind (#626)", () => {
       "Linear — drag onto a mechanism, or click it and then click a mechanism",
     );
   });
-  it("projections: drop on the receiver, then click the sender; no click route promised", () => {
+  it("projections: click it, then its two ends (#618), or drag it onto one", () => {
     expect(paletteKind("MappingProjection")).toBe("projection");
     const t = rowTooltip({ type: "MappingProjection", label: "Mapping" });
-    expect(t).toBe("Mapping (MappingProjection) — drag onto the node that receives it, then click the node that sends it");
-    expect(t).not.toMatch(/click it/);
+    expect(t).toBe(
+      "Mapping (MappingProjection) — click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
+    );
+  });
+  it("developer-only items say why they are listed (#620)", () => {
+    expect(rowTooltip({ type: "LearningMechanism", label: "Learning", developerOnly: true })).toMatch(
+      /Developer is on: a model normally creates this itself/,
+    );
   });
   it("ports: go on a mechanism, nothing more promised", () => {
     expect(paletteKind("InputPort")).toBe("port");
@@ -55,5 +61,22 @@ describe("one tooltip per kind (#626)", () => {
     expect(shortcutTooltip({ type: "Linear", label: "Linear" }, "favourite")).toBe(
       "Favourite: Linear. Drag onto a mechanism, or click it and then click a mechanism",
     );
+  });
+});
+
+describe("which items the panel lists (#620, #621)", () => {
+  const learning = { type: "LearningMechanism", developerOnly: true };
+  it("developer-only items only with Developer on", () => {
+    expect(itemShown(learning, false, {})).toBe(false);
+    expect(itemShown(learning, true, {})).toBe(true);
+  });
+  it("Angle, Kohonen and Leabra only once the runner says PsyNeuLink can make them", () => {
+    expect(itemShown({ type: "Angle" }, false, null)).toBe(false);
+    expect(itemShown({ type: "Angle" }, false, { Angle: "not exported" })).toBe(false);
+    expect(itemShown({ type: "Angle" }, false, {})).toBe(true);
+    expect(itemShown({ type: "KohonenMechanism" }, false, { KohonenMechanism: "fails" })).toBe(false);
+  });
+  it("everything else straight away", () => {
+    expect(itemShown({ type: "TransferMechanism" }, false, null)).toBe(true);
   });
 });

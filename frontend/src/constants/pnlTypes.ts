@@ -10,6 +10,9 @@ export interface PnlObjectDef {
   color: string;
   defaults: Record<string, string>;
   icon: string;
+  /** #620: listed only with Settings ▸ Developer on. A model normally makes
+   *  one itself (learning, a controller), so added alone it doesn't work. */
+  developerOnly?: boolean;
 }
 
 /** A tree node — either a category (has children) or a leaf (has def) */
@@ -51,7 +54,7 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
                   { id: "mechanisms.processing.transfer.recurrent.recurrent", label: "RecurrentTransferMechanism", def: { type: "RecurrentTransferMechanism", label: "Recurrent", color: "var(--pnv-type-recurrent-transfer-mechanism)", defaults: { input_shapes: "[1]", function: "pnl.Linear()" }, icon: "↻" } },
                   { id: "mechanisms.processing.transfer.recurrent.kwta", label: "KWTAMechanism", def: { type: "KWTAMechanism", label: "KWTA", color: "var(--pnv-type-kwta-mechanism)", defaults: { input_shapes: "[5]" }, icon: "⬆" } },
                   { id: "mechanisms.processing.transfer.recurrent.lca", label: "LCAMechanism", def: { type: "LCAMechanism", label: "LCA", color: "var(--pnv-type-lca-mechanism)", defaults: { input_shapes: "[2]" }, icon: "⊘" } },
-                  { id: "mechanisms.processing.transfer.recurrent.contrastive", label: "ContrastiveHebbianMechanism", def: { type: "ContrastiveHebbianMechanism", label: "Contrastive Hebbian", color: "var(--pnv-type-contrastive-hebbian-mechanism)", defaults: { input_shapes: "[2]" }, icon: "↔" } },
+                  { id: "mechanisms.processing.transfer.recurrent.contrastive", label: "ContrastiveHebbianMechanism", def: { type: "ContrastiveHebbianMechanism", label: "Contrastive Hebbian", color: "var(--pnv-type-contrastive-hebbian-mechanism)", defaults: { input_size: "2", hidden_size: "2", target_size: "2" }, icon: "↔" } },
                 ],
               },
               { id: "mechanisms.processing.transfer.kohonen", label: "KohonenMechanism", def: { type: "KohonenMechanism", label: "Kohonen", color: "var(--pnv-type-kohonen-mechanism)", defaults: { input_shapes: "[3]" }, icon: "Ko" } },
@@ -69,7 +72,7 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
           },
           { id: "mechanisms.processing.ddm", label: "DDM", def: { type: "DDM", label: "DDM", color: "var(--pnv-type-ddm)", defaults: {}, icon: "~" } },
           { id: "mechanisms.processing.episodic", label: "EpisodicMemoryMechanism", def: { type: "EpisodicMemoryMechanism", label: "Episodic Memory", color: "var(--pnv-type-episodic-memory-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Em" } },
-          { id: "mechanisms.processing.leabra", label: "LeabraMechanism", def: { type: "LeabraMechanism", label: "Leabra", color: "var(--pnv-type-leabra-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Lb" } },
+          { id: "mechanisms.processing.leabra", label: "LeabraMechanism", def: { type: "LeabraMechanism", label: "Leabra", color: "var(--pnv-type-leabra-mechanism)", defaults: { input_size: "1", output_size: "1" }, icon: "Lb" } },
         ],
       },
       {
@@ -82,8 +85,8 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
             label: "Comparator",
             defaultLeafId: "mechanisms.evaluation.comparator.comparator",
             children: [
-              { id: "mechanisms.evaluation.comparator.comparator", label: "ComparatorMechanism", def: { type: "ComparatorMechanism", label: "Comparator", color: "var(--pnv-type-comparator-mechanism)", defaults: { input_shapes: "[1]" }, icon: "⇋" } },
-              { id: "mechanisms.evaluation.comparator.prediction_error", label: "PredictionErrorMechanism", def: { type: "PredictionErrorMechanism", label: "Prediction Error", color: "var(--pnv-type-prediction-error-mechanism)", defaults: { input_shapes: "[1]" }, icon: "PE" } },
+              { id: "mechanisms.evaluation.comparator.comparator", label: "ComparatorMechanism", def: { type: "ComparatorMechanism", label: "Comparator", color: "var(--pnv-type-comparator-mechanism)", defaults: {}, icon: "⇋" } },
+              { id: "mechanisms.evaluation.comparator.prediction_error", label: "PredictionErrorMechanism", def: { type: "PredictionErrorMechanism", label: "Prediction Error", color: "var(--pnv-type-prediction-error-mechanism)", defaults: {}, icon: "PE" } },
             ],
           },
         ],
@@ -93,7 +96,7 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         label: "Control",
         children: [
           { id: "mechanisms.control.control", label: "ControlMechanism", def: { type: "ControlMechanism", label: "Control", color: "var(--pnv-type-control-mechanism)", defaults: {}, icon: "⚙" } },
-          { id: "mechanisms.control.optimization", label: "OptimizationControlMechanism", def: { type: "OptimizationControlMechanism", label: "Optimization Control", color: "var(--pnv-type-optimization-control-mechanism)", defaults: {}, icon: "∇" } },
+          { id: "mechanisms.control.optimization", label: "OptimizationControlMechanism", def: { type: "OptimizationControlMechanism", label: "Optimization Control", color: "var(--pnv-type-optimization-control-mechanism)", defaults: {}, icon: "∇", developerOnly: true } },
           { id: "mechanisms.control.agt", label: "AGTControlMechanism", def: { type: "AGTControlMechanism", label: "AGT Control", color: "var(--pnv-type-agt-control-mechanism)", defaults: {}, icon: "AG" } },
           { id: "mechanisms.control.lc", label: "LCControlMechanism", def: { type: "LCControlMechanism", label: "LC Control", color: "var(--pnv-type-lc-control-mechanism)", defaults: {}, icon: "LC" } },
         ],
@@ -109,10 +112,10 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         id: "mechanisms.learning",
         label: "Learning",
         children: [
-          { id: "mechanisms.learning.learning", label: "LearningMechanism", def: { type: "LearningMechanism", label: "Learning", color: "var(--pnv-type-learning-mechanism)", defaults: {}, icon: "Δ" } },
-          { id: "mechanisms.learning.autoassociative", label: "AutoAssociativeLearningMechanism", def: { type: "AutoAssociativeLearningMechanism", label: "AutoAssociative Learning", color: "var(--pnv-type-auto-associative-learning-mechanism)", defaults: {}, icon: "AL" } },
-          { id: "mechanisms.learning.kohonen", label: "KohonenLearningMechanism", def: { type: "KohonenLearningMechanism", label: "Kohonen Learning", color: "var(--pnv-type-kohonen-learning-mechanism)", defaults: {}, icon: "KL" } },
-          { id: "mechanisms.learning.emstorage", label: "EMStorageMechanism", def: { type: "EMStorageMechanism", label: "EM Storage", color: "var(--pnv-type-em-storage-mechanism)", defaults: {}, icon: "ES" } },
+          { id: "mechanisms.learning.learning", label: "LearningMechanism", def: { type: "LearningMechanism", label: "Learning", color: "var(--pnv-type-learning-mechanism)", defaults: {}, icon: "Δ", developerOnly: true } },
+          { id: "mechanisms.learning.autoassociative", label: "AutoAssociativeLearningMechanism", def: { type: "AutoAssociativeLearningMechanism", label: "AutoAssociative Learning", color: "var(--pnv-type-auto-associative-learning-mechanism)", defaults: {}, icon: "AL", developerOnly: true } },
+          { id: "mechanisms.learning.kohonen", label: "KohonenLearningMechanism", def: { type: "KohonenLearningMechanism", label: "Kohonen Learning", color: "var(--pnv-type-kohonen-learning-mechanism)", defaults: {}, icon: "KL", developerOnly: true } },
+          { id: "mechanisms.learning.emstorage", label: "EMStorageMechanism", def: { type: "EMStorageMechanism", label: "EM Storage", color: "var(--pnv-type-em-storage-mechanism)", defaults: {}, icon: "ES", developerOnly: true } },
         ],
       },
     ],
@@ -153,7 +156,7 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         children: [
           { id: "compositions.autodiff.autodiff", label: "AutodiffComposition", def: { type: "AutodiffComposition", label: "Autodiff", color: "var(--pnv-type-autodiff-composition)", defaults: {}, icon: "∂" } },
           { id: "compositions.autodiff.gru", label: "GRUComposition", def: { type: "GRUComposition", label: "GRU", color: "var(--pnv-type-gru-composition)", defaults: {}, icon: "GR" } },
-          { id: "compositions.autodiff.em", label: "EMComposition", def: { type: "EMComposition", label: "EM Composition", color: "var(--pnv-type-em-composition)", defaults: {}, icon: "EM" } },
+          { id: "compositions.autodiff.em", label: "EMComposition", def: { type: "EMComposition", label: "EM Composition", color: "var(--pnv-type-em-composition)", defaults: { memory_capacity: "10" }, icon: "EM" } },
         ],
       },
       { id: "compositions.parameter_estimation", label: "ParameterEstimationComposition", def: { type: "ParameterEstimationComposition", label: "Parameter Estimation", color: "var(--pnv-type-parameter-estimation-composition)", defaults: {}, icon: "Pe" } },
@@ -316,6 +319,10 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
     ],
   },
 ];
+
+/** The categories the Components panel lists, in this order. Ports are left
+ *  out until a mechanism can be given a port (#619, #656). */
+export const PANEL_CATEGORIES: readonly string[] = ["mechanisms", "projections", "compositions", "functions"];
 
 /** Recursively collect all leaf PnlObjectDefs from the tree */
 export function collectAllDefs(nodes: TaxonomyNode[]): PnlObjectDef[] {
