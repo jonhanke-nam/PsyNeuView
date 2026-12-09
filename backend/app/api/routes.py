@@ -2196,6 +2196,16 @@ async def run_model_endpoint(request: RunModelRequest):
     # themselves, so the Run panel can show the former and merely count the
     # latter.
     captured = result.pop("captured_warnings", None)
+    # #658: PsyNeuLink's known-harmless GridSearch notice, for a controller
+    # PsyNeuView wrote, is not shown (see controller_writer).
+    search = result.pop("controllerSearch", None)
+    if captured and search:
+        from app.services.controller_writer import drop_known_harmless_warnings
+
+        try:
+            captured = drop_known_harmless_warnings(captured, search, path.read_text())
+        except OSError:
+            pass
     if captured:
         shown, others = split_model_warnings(classify_model_warnings(captured))
         if shown or others:

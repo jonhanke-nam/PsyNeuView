@@ -37,6 +37,7 @@ import { ChangesSinceSaveDialog } from "./components/common/ChangesSinceSaveDial
 import { RevertToSaveDialog } from "./components/common/RevertToSaveDialog";
 import { AddLearningDialog } from "./components/graph/AddLearningDialog";
 import { AddPortDialog } from "./components/graph/AddPortDialog";
+import { ControllerDialog } from "./components/common/ControllerDialog";
 import { KeyboardShortcutsReference } from "./components/common/KeyboardShortcutsReference";
 import { TutorialChoiceDialog } from "./components/common/TutorialChoiceDialog";
 import { registerCommand } from "./shortcuts/commands";
@@ -382,6 +383,7 @@ export default function App() {
         <RevertToSaveDialog />
         <AddLearningDialog />
         <AddPortDialog />
+        <ControllerDialog />
         <TutorialChoiceDialog />
         {/* Help ▸ Keyboard Shortcuts, ⌘/ and "?" (#292). After Settings in the
             page, so opened from Settings it draws on top. */}

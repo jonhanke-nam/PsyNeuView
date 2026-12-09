@@ -4,6 +4,8 @@
  * Edits are sent to the backend, which updates the .py file and re-introspects.
  */
 
+import { ControllerSection } from "./ControllerSection";
+import { canvasComposition } from "@/utils/controllerActions";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useCallback, useState, useEffect, useRef } from "react";
@@ -750,6 +752,10 @@ export function InspectorPanel() {
                 <div><strong>Format:</strong> {diagnostics.isStandardized ? "Standard format" : "Python script"}</div>
               )}
             </div>
+            {/* #658: the shown composition's controller, or a way to add one */}
+            <div style={{ marginTop: 10 }}>
+              <ControllerSection composition={canvasComposition()} fontPx={s} />
+            </div>
             {diagnostics.lineage && (
               <div style={{ marginTop: 10, fontSize: s(11), color: "var(--pnv-text-faint)", borderTop: "1px solid var(--pnv-border-faint)", paddingTop: 8 }}>
                 <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 4 }} title="Which upstream source this model was vendored from — the exact code being run">
@@ -921,6 +927,8 @@ export function InspectorPanel() {
           </span>
         </div>
 
+        {/* #658: its controller, or a way to add one */}
+        <ControllerSection composition={compData.varName} fontPx={s} />
         {/* #657: the composition's learning, and Add learning… */}
         <LearningSection composition={compData.varName || null} scale={s} />
 

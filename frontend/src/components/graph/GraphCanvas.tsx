@@ -59,6 +59,8 @@ import { ValidationPanel } from "./ValidationPanel";
 import { FocusBreadcrumb } from "./FocusBreadcrumb";
 import { GraphToolbar } from "./GraphToolbar";
 import { PaletteSidebar } from "./PaletteSidebar";
+import { useControllerDialogStore } from "@/stores/controllerDialogStore";
+import { canvasControllerItems } from "./controllerMenuItems";
 import { NodeContextMenu } from "./NodeContextMenu";
 import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
 import { TourOverlay } from "./TourOverlay";
@@ -957,6 +959,12 @@ export function GraphCanvas() {
       // #252: a component picked up goes where you click, on a node too, and
       // into the composition clicked inside.
       if (placeArmed(_, node)) return;
+      // #658: "Pick on the graph…" in the controller dialog: this click names
+      // the node whose output the controller monitors.
+      if (useControllerDialogStore.getState().picking) {
+        useControllerDialogStore.getState().pick((node.data as any)?.varName ?? node.id);
+        return;
+      }
       // #469: a learned projection's diamond is the projection: a click on it
       // selects the projection, and the Inspector shows it.
       if (node.type === LEARNED_PROJECTION_NODE) {
@@ -1680,6 +1688,7 @@ export function GraphCanvas() {
               onSelectAll={() => { selectOnly("all"); setGraphMenu(null); }}
               onFit={() => { fitByUser(); setGraphMenu(null); }}
               onShowComponents={() => { usePaletteStore.getState().setOpen(true); setGraphMenu(null); }}
+              controller={canvasControllerItems(() => setGraphMenu(null))}
               onClose={() => setGraphMenu(null)}
             />
           )}

@@ -7,6 +7,7 @@
  * only way to do something. They close like every other menu (#1289): Escape,
  * a click anywhere else, or a pick.
  */
+import type { ControllerMenuItems } from "./controllerMenuItems";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
@@ -146,12 +147,14 @@ export function EdgeContextMenu({
 }
 
 /** The empty canvas's menu (#261). */
-export function CanvasContextMenu({ x, y, onSelectAll, onFit, onShowComponents, onClose }: {
+export function CanvasContextMenu({ x, y, onSelectAll, onFit, onShowComponents, controller, onClose }: {
   x: number;
   y: number;
   onSelectAll: () => void;
   onFit: () => void;
   onShowComponents: () => void;
+  /** #658: the shown composition's controller items, when it can have one. */
+  controller?: ControllerMenuItems | null;
   onClose: () => void;
 }) {
   return (
@@ -159,6 +162,12 @@ export function CanvasContextMenu({ x, y, onSelectAll, onFit, onShowComponents, 
       <GraphMenuItem testId="canvas-menu-select-all" onClick={onSelectAll}>Select All</GraphMenuItem>
       <GraphMenuItem testId="canvas-menu-fit" onClick={onFit}>Fit the graph to the window</GraphMenuItem>
       <GraphMenuItem testId="canvas-menu-components" onClick={onShowComponents}>Show Components…</GraphMenuItem>
+      {controller && (
+        <GraphMenuItem testId="canvas-menu-controller" onClick={controller.onOpen}>{controller.openLabel}</GraphMenuItem>
+      )}
+      {controller?.onRemove && (
+        <GraphMenuItem testId="canvas-menu-remove-controller" onClick={controller.onRemove}>Remove controller</GraphMenuItem>
+      )}
     </GraphMenu>
   );
 }

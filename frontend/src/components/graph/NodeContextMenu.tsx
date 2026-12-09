@@ -173,6 +173,7 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
           {!isComposition && !isCollapsedMechComp && (
             <MenuItem onClick={handleWhenFinished}>Runs when… finishes</MenuItem>
           )}
+          {/* Model actions (controller #658, learning #657, ports #656), from one list. */}
           <ModelActionItems nodeId={nodeId} selectionIds={[nodeId]} onClose={onClose} />
           {canRename && varName && onDeleteNodes && (
             <MenuItem testId="node-menu-delete" onClick={() => { onClose(); onDeleteNodes([varName]); }}>

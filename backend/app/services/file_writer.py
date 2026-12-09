@@ -618,6 +618,7 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         remove_learning_pathway: {lines?, nodes?} (#657)
         add_port: {var_name, port_kind, name, size?, existing} (#656)
         remove_port: {var_name, port_kind, name} (#656)
+        set_controller / remove_controller: see controller_writer (#658)
 
     Returns the updated source.
     """
@@ -661,6 +662,16 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         from app.services.port_writer import add_port, remove_port
 
         source = (add_port if action == "add_port" else remove_port)(source, changes)
+    elif action == "set_controller":
+        # #658: add a composition's controller, or replace it ("Edit
+        # controller…") in the same write, so one Undo restores the old one.
+        from app.services.controller_writer import set_controller
+
+        source = set_controller(source, changes)
+    elif action == "remove_controller":
+        from app.services.controller_writer import remove_controller
+
+        source = remove_controller(source, changes)
     else:
         raise ValueError(f"Unknown structural action: {action}")
 
