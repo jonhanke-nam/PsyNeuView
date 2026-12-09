@@ -9,7 +9,8 @@
  * one; after 10 seconds the status bar says "Still running" with Cancel, which
  * stops it too; and a 5-second time limit stops it, saying which trial and
  * why. Then, with the added trial fixed, a run finishes: a fresh engine, not
- * one left waiting behind the stuck run.
+ * one left waiting behind the stuck run. Last, a reload during a stuck run
+ * stops it, so the model opens again at once.
  *
  * STUCK681_SHOTS=<dir> also saves the numbered review screenshots there.
  */
@@ -127,4 +128,13 @@ test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and
   await expect(panel.getByText(`Results (${added} trials)`)).toBeVisible({ timeout: 60_000 });
   await expect(panel.getByRole("alert")).toHaveCount(0);
   await shot(page, "06-next-run-finishes", panel);
+
+  // 5. A reload during a stuck run stops it: opening the model again isn't
+  //    left waiting behind it until the 120-second limit.
+  for (const n of NODES) await panel.getByTestId(`run-trial-input-${n}-${added}`).fill("[0, 0]");
+  await startRun(panel, added);
+  await page.reload();
+  const reopened = Date.now();
+  await loadStroop(page);
+  expect(Date.now() - reopened).toBeLessThan(60_000);
 });
