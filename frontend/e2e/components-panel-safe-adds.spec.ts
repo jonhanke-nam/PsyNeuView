@@ -215,7 +215,7 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await search(page, "KohonenMechanism");
     const r = row(page, "KohonenMechanism").first();
     await expect(r).toHaveAttribute("data-unavailable", "true");
-    await expect(r).toHaveAttribute("title", /KohonenMechanism\)? — Not available: a PsyNeuLink 0\.20 bug/);
+    await expect(r).toHaveAttribute("data-tip", /KohonenMechanism\)? — Not available: a PsyNeuLink 0\.20 bug/);
     await r.click();
     await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
     await expect(page.getByText(/KohonenMechanism: Not available: a PsyNeuLink 0\.20 bug/)).toBeVisible();

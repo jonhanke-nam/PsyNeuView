@@ -248,7 +248,7 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await openFromPath(page, scratchModel());
     const palette = page.getByTestId("palette-sidebar");
     await expect(palette).toBeVisible();
-    await palette.locator("div[title]").first().click();
+    await palette.getByTestId("palette-category").first().click();
     await escapeClosesMenu(page, page.getByTestId("palette-compact-flyout"));
   });
 

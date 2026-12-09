@@ -190,7 +190,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await expect(star).toHaveCSS("opacity", "0");
     await star.focus();
     await expect(star).toHaveCSS("opacity", "1");
-    await expect(star).toHaveAccessibleName(/^Add .+ to favorites$/);
+    await expect(star).toHaveAccessibleName(/^Add .+ to Favorites$/);
   });
 
   test("the Run panel and trace bar name their controls and announce progress", async ({ page }) => {

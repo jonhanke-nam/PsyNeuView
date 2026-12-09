@@ -307,7 +307,7 @@ export function PaletteSidebar() {
       {/* Scrollable content */}
       <div
         id="pnv-palette-body"
-        style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: isCompact ? 4 : 0 }}>
+        style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: isCompact ? (stripLabels ? "4px 2px" : 4) : 0 }}>
         {/* Search results mode */}
         {filteredItems !== null ? (
           <div style={{ padding: isCompact ? 0 : 8 }}>
@@ -841,6 +841,14 @@ function activateOnKey(e: KeyboardEvent, act: () => void) {
   act();
 }
 
+/** #608 decision 1: where a strip label may break, with a hyphen, if it must. */
+const STRIP_LABEL_BREAKS: Record<string, string> = {
+  Mechanisms: "Mecha\u00ADnisms",
+  Projections: "Projec\u00ADtions",
+  Compositions: "Compo\u00ADsitions",
+  Functions: "Func\u00ADtions",
+};
+
 function CompactCategoryIcon({
   node,
   isActive,
@@ -877,7 +885,9 @@ function CompactCategoryIcon({
       data-active={isActive ? "true" : undefined}
       className="pnv-palette-tile"
       style={{
-        width: labelled ? STRIP_LABELLED_WIDTH - 8 : 32,
+        // Labelled, the tile takes the strip's width less a hair each side,
+        // so "Compositions" fits on one line at 10 px.
+        width: labelled ? STRIP_LABELLED_WIDTH - 4 : 32,
         height: labelled ? undefined : 32,
         minHeight: 32,
         padding: labelled ? "6px 0 4px" : undefined,
@@ -915,11 +925,12 @@ function CompactCategoryIcon({
             color: "var(--pnv-text-body)",
             textAlign: "center",
             maxWidth: "100%",
-            hyphens: "auto",
+            // Wrapped where needed at a soft hyphen ("Compo-sitions"): the
+            // full word at a readable size, never cut off.
             overflowWrap: "anywhere",
           }}
         >
-          {node.label}
+          {STRIP_LABEL_BREAKS[node.label] ?? node.label}
         </span>
       )}
       {/* #608 decision 12: a category opens a menu to the right, so its tile
@@ -931,7 +942,8 @@ function CompactCategoryIcon({
         width="6"
         height="6"
         viewBox="0 0 6 6"
-        style={{ position: "absolute", right: 2, bottom: 2 }}
+        // Labelled, beside the icon, clear of the label.
+        style={labelled ? { position: "absolute", right: 3, top: 14 } : { position: "absolute", right: 2, bottom: 2 }}
       >
         <path d="M1 1 L5 3 L1 5" fill="none" stroke="var(--pnv-text-hint)" strokeWidth="1.2" />
       </svg>

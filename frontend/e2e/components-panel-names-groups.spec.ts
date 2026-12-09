@@ -159,7 +159,12 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await open(page, { start: "strip", extra: { "psyneuview.components.stripLabels": "true" } });
     await expect(sidebar(page)).toHaveJSProperty("offsetWidth", 64);
     const labels = page.getByTestId("palette-category-label");
-    await expect(labels).toHaveText(["Mechanisms", "Projections", "Compositions", "Functions"]);
+    // The full words (a soft hyphen marks where one may wrap).
+    expect(await labels.evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\u00AD/g, "")))).toEqual(
+      ["Mechanisms", "Projections", "Compositions", "Functions"],
+    );
+    // Never cut off: each fits inside its tile.
+    for (const fits of await labels.evaluateAll((els) => els.map((e) => e.scrollWidth <= e.clientWidth + 0.5))) expect(fits).toBe(true);
     for (const px of await labels.evaluateAll((els) => els.map((e) => parseFloat(getComputedStyle(e).fontSize)))) {
       expect(px).toBeGreaterThanOrEqual(10);
     }
