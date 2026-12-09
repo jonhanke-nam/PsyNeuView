@@ -46,7 +46,11 @@ DOT_DIRNAME = ".psyneuview"
 
 # The sidecar kinds a model can own. Used to decide whether a model "already
 # uses lateral placement" — i.e. carries any visible companion next to its .py.
-SIDECAR_SUFFIXES = (".pnlview.json", ".elements.yaml", ".labels.yaml", ".psyneuview.json")
+SIDECAR_SUFFIXES = (
+    ".pnlview.json", ".elements.yaml", ".labels.yaml", ".psyneuview.json",
+    # Trained weights (#672): the YAML, and the matrices of a large model.
+    ".weights.yaml", ".weights.npz",
+)
 
 _PLACEMENT_ENV = "PSYNEUVIEW_SIDECAR_PLACEMENT"
 AUTO, LATERAL, DOTFOLDER = "auto", "lateral", "dotfolder"
