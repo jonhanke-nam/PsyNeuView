@@ -9,6 +9,7 @@ import { nodeTrialLabels, resultVectorLabels, resultsCsv } from "@/utils/resultL
 import { OutputLabelTag } from "./OutputLabelTag";
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
+import { motionReduced } from "@/stores/reduceMotionStore";
 import {
   defaultPortText,
   formatTensor,
@@ -2605,7 +2606,7 @@ function TrialOutputs({
       const p = panel.getBoundingClientRect();
       if (c.top >= p.top && c.bottom <= p.bottom) return;
     }
-    card.scrollIntoView({ block: "start", behavior: "smooth" });
+    card.scrollIntoView({ block: "start", behavior: motionReduced() ? "auto" : "smooth" }); // #637
   }, [activeTrialIdx]);
 
   // #413: the cards' "Trial N" buttons are one tab stop (roving tabindex):

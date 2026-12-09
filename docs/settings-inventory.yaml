@@ -771,6 +771,25 @@ settings:
       (#593); a place it was dragged to is remembered by the legend
       (psyneuview.graph.legendAnchor) until Layout ▸ Reset panel layout.
 
+  - id: reduce-motion
+    label: Appearance ▸ Motion ▸ Reduce motion
+    keywords: ["animation", "animations", "accessibility", "reduced motion", "still", "transitions"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.appearance.reduceMotion)
+    control: setting-reduce-motion
+    notes: >-
+      Follow the system (default), On or Off (#637). Follows the operating
+      system's reduce-motion request, and keeps following it as it changes;
+      On or Off decide whatever the system says. While on, <html> carries
+      pnv-reduce-motion and index.css stops every CSS animation and
+      transition (the busy wheel, the status line's pulse, notices sliding
+      in, drop-target pulses, the walkthrough ring's pulse and pointer glide,
+      hover fades, folding arrows, animated scheduling arrows); script that
+      moves things (the keyboard placer's pan, the Run panel's scroll to a
+      trial card) moves at once. The busy wheel's Text only style, beside it,
+      is the choice for no picture at all.
+
   - id: busy-style
     label: Appearance ▸ Busy wheel ▸ Style
     keywords: ["spinner", "loading", "busy indicator", "network", "progress"]

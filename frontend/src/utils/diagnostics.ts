@@ -24,6 +24,7 @@
 import { useCatalogStore } from "@/stores/catalogStore";
 import { useEditLockStore } from "@/stores/editLockStore";
 import { useGraphPointerStore } from "@/stores/graphPointerStore";
+import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useModelStore } from "@/stores/modelStore";
@@ -103,6 +104,8 @@ export interface DiagnosticsState {
       layoutStyle: string;
       view: "nested" | "flat" | "pytorch";
     };
+    /** Settings ▸ Appearance ▸ Motion (#637): the choice, the system's request, and the result. */
+    reduceMotion: { choice: string; systemAsks: boolean; reduced: boolean };
     keyboardOverrides: { count: number; ids: string[] };
     walkthrough: { id: string; step: number } | null;
   };
@@ -300,6 +303,7 @@ export function buildDiagnosticsState(
   const layout = useLayoutStore.getState();
   const graph = useGraphSettings.getState();
   const pointer = useGraphPointerStore.getState();
+  const motion = useReduceMotionStore.getState();
   const tour = useTourStore.getState();
   const lock = useEditLockStore.getState();
   const pnlSource = usePnlSourceStore.getState();
@@ -357,6 +361,7 @@ export function buildDiagnosticsState(
         layoutStyle: graph.layoutStyle,
         view: graphView(graph.flat, graph.pytorch),
       },
+      reduceMotion: { choice: motion.choice, systemAsks: motion.systemAsks, reduced: motion.reduced },
       keyboardOverrides: { count: Object.keys(overrides).length, ids: Object.keys(overrides) },
       walkthrough: tour.activeTourId ? { id: tour.activeTourId, step: tour.stepIndex } : null,
     },
