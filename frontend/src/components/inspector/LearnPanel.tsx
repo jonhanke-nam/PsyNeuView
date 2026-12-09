@@ -97,6 +97,9 @@ interface JobResult {
   // #357: seconds each trial took, each trial's mean over the epochs, aligned
   // with `results`. Empty when the mode runs trials in compiled code.
   trial_seconds?: number[];
+  // #683: the training diverged — its loss became infinite ("inf") or stopped
+  // being a number ("nan") at this epoch. Its weights were not kept.
+  diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
 }
 
 type JobPhase = "idle" | "submitting" | "running" | "done" | "error" | "canceled";
@@ -208,7 +211,8 @@ export function LearnPanel() {
   // Publish each completed training (#47): the one place both completion paths
   // (the event stream and its polling fallback) meet.
   useEffect(() => {
-    if (phase !== "done" || !result) return;
+    // A training that diverged (#683) didn't complete: nothing to publish.
+    if (phase !== "done" || !result || result.diverged) return;
     recordLearn({
       epochs: result.epochs,
       finalLoss: result.finalLoss,
@@ -748,7 +752,14 @@ export function LearnPanel() {
               {jobId && <span style={{ color: "var(--pnv-text-faint)" }}> (job {jobId})</span>}
             </span>
           )}
-          {phase === "done" && (
+          {phase === "done" && result?.diverged && (
+            <span data-testid="learn-diverged" style={{ color: "var(--pnv-danger)", fontWeight: 600 }}>
+              Training diverged{result.diverged.epoch != null && <> at epoch {result.diverged.epoch}</>} (the{" "}
+              {metricWord} {result.diverged.value === "nan" ? "stopped being a number" : "became infinite"}). Try a smaller
+              learning rate.
+            </span>
+          )}
+          {phase === "done" && !result?.diverged && (
             <span style={{ color: "var(--pnv-success)", fontWeight: 600 }}>
               Training complete — final {metricWord}{" "}
               {formatMetricValue(result?.finalLoss)} after{" "}
