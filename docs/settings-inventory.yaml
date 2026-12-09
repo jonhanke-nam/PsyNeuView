@@ -804,6 +804,43 @@ settings:
       pathway…, Add a controller to this composition…, or an EM
       Composition). Added alone, one may not make a working model.
 
+  - id: components-show-recent
+    label: Appearance ▸ Components panel ▸ Show recently used components
+    keywords: ["recent", "recently used", "history", "components panel", "icon strip"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.showRecent); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-show-recent
+    notes: >-
+      Off by default (#706, the owner's decision). On, a Recent section sits
+      at the top of the open panel and of each icon strip menu (that
+      category's recently used components), with a divider below it.
+      Components you add are recorded either way, so turning it on shows
+      them straight away. The icon strip's own shortcuts are a separate
+      setting (components-strip-shortcuts).
+
+  - id: components-recent-count
+    label: Appearance ▸ Components panel ▸ How many to keep
+    keywords: ["recent", "recently used", "how many", "count", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.recentCount); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-recent-count
+    notes: >-
+      How many recently used components are kept and shown: 3 by default,
+      1 to 10 (#706). Lowering it forgets the older ones.
+
+  - id: components-clear-recent
+    label: Appearance ▸ Components panel ▸ Clear recent components
+    keywords: ["recent", "clear", "forget", "history", "components panel"]
+    home: settings
+    section: appearance
+    storage: none (an action, not a stored choice); it empties psyneuview_palette_recents in browser localStorage
+    control: setting-components-clear-recent
+    notes: >-
+      A button (#706), enabled only when there are recently used components;
+      it forgets them all.
+
   - id: components-strip-shortcuts
     label: Appearance ▸ Components panel ▸ Show Favorites and Recent components in the icon strip
     keywords: ["favorites", "favourites", "favorite", "favourite", "recent", "shortcuts", "icon strip"]

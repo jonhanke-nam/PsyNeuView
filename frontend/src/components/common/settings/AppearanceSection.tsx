@@ -40,6 +40,7 @@ import {
   useComponentsStartStore,
 } from "@/stores/componentsPanelStartStore";
 import { usePaletteStore } from "@/stores/paletteStore";
+import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
 import { resetPanelLayout } from "@/utils/resetPanelLayout";
 import { Button } from "../Button";
 import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
@@ -155,6 +156,15 @@ export function AppearanceSection() {
         <ComponentsStartRow />
         <div style={{ marginTop: 14 }}>
           <ShowAdvancedRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <ShowRecentRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <RecentCountRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <ClearRecentRow />
         </div>
         <div style={{ marginTop: 14 }}>
           <StripShortcutsRow />
@@ -433,6 +443,76 @@ function StripShortcutsRow() {
         </span>
       </span>
     </label>
+  );
+}
+
+// #706: the Recent section, off by default. Recents are recorded either way.
+function ShowRecentRow() {
+  const on = usePaletteStore((s) => s.showRecent);
+  const setOn = usePaletteStore((s) => s.setShowRecent);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Show recently used components" htmlFor="setting-components-show-recent">
+        On, a Recent section sits at the top of the panel and of each icon
+        strip menu (that category&rsquo;s components), with a line below it.
+        Components you add are remembered either way, so turning this on shows
+        them straight away.
+      </SettingLabel>
+      <select
+        id="setting-components-show-recent"
+        data-testid="setting-components-show-recent"
+        value={on ? "on" : "off"}
+        onChange={(e) => setOn(e.target.value === "on")}
+        style={selectStyle}
+      >
+        <option value="off">Off (default)</option>
+        <option value="on">On</option>
+      </select>
+    </div>
+  );
+}
+
+// #706: how many recently used components are kept.
+function RecentCountRow() {
+  const count = usePaletteStore((s) => s.recentCount);
+  const setCount = usePaletteStore((s) => s.setRecentCount);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="How many to keep" htmlFor="setting-components-recent-count">
+        How many recently used components are remembered and shown.
+      </SettingLabel>
+      <select
+        id="setting-components-recent-count"
+        data-testid="setting-components-recent-count"
+        value={count}
+        onChange={(e) => setCount(Number(e.target.value))}
+        style={selectStyle}
+      >
+        {Array.from({ length: RECENT_MAX - RECENT_MIN + 1 }, (_, i) => RECENT_MIN + i).map((n) => (
+          <option key={n} value={n}>
+            {n}
+            {n === RECENT_DEFAULT ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #706: forget the recently used components; enabled only when there are some.
+function ClearRecentRow() {
+  const some = usePaletteStore((s) => s.recentlyUsed.length > 0);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <Button
+        kind="small"
+        data-testid="setting-components-clear-recent"
+        disabled={!some}
+        onClick={() => usePaletteStore.getState().clearRecent()}
+      >
+        Clear recent components
+      </Button>
+    </div>
   );
 }
 
