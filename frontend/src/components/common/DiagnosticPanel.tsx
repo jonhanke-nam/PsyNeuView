@@ -97,7 +97,7 @@ export function DiagnosticPanel() {
         className="diagnostics-collapsed-bar"
         data-tone={hasIssues ? "attention" : "neutral"}
         // #109: the bar says it expands on hover, not in a line of text.
-        title="Model Diagnostics: click to expand"
+        data-tip="Model Diagnostics: click to expand"
         style={{
           padding: "3px 12px",
           ...barColours,
@@ -117,7 +117,7 @@ export function DiagnosticPanel() {
           aria-expanded={false}
           aria-controls="pnv-model-diagnostics"
           onClick={() => setCollapsed(false)}
-          title="Model Diagnostics: click to expand"
+          data-tip="Model Diagnostics: click to expand"
         >
         <DisclosureArrow open={false} small />
         <span>
@@ -297,7 +297,7 @@ export function DiagnosticPanel() {
                     ? () => useModelStore.getState().setCursorTargetLine(lineMap[jumpVar])
                     : undefined
                 }
-                title={jumpVar ? "Click to jump to relevant code" : undefined}
+                data-tip={jumpVar ? "Click to jump to relevant code" : undefined}
               >
                 {w}
               </div>
@@ -372,7 +372,7 @@ function RevertButton({ filePath }: { filePath: string }) {
         }
       }}
       style={{ marginTop: 6 }}
-      title="Restore the original file from before conversion (.original.py backup)"
+      data-tip="Restore the original file from before conversion (.original.py backup)"
     >
       Revert to Original
     </Button>

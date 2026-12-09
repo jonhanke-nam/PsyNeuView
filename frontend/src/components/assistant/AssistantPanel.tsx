@@ -136,7 +136,7 @@ export function AssistantPanel() {
             Send
           </Button>
           {/* Stop is always reachable: shown whatever the state, enabled while a turn runs. */}
-          <Button kind="danger" data-testid="assistant-stop" disabled={turn === "idle"} onClick={() => void stop()} title="Stop the assistant (⌘.)">
+          <Button kind="danger" data-testid="assistant-stop" disabled={turn === "idle"} onClick={() => void stop()} data-tip="Stop the assistant (⌘.)">
             Stop
           </Button>
         </div>
@@ -146,12 +146,12 @@ export function AssistantPanel() {
           {loadError ?? state}
         </span>
         {model && (
-          <span data-testid="assistant-model-name" style={{ color: "var(--pnv-text-hint)" }} title={`The model in use: ${settings.agent.model || "the service's default"} (Settings: AI assistant)`}>
+          <span data-testid="assistant-model-name" style={{ color: "var(--pnv-text-hint)" }} data-tip={`The model in use: ${settings.agent.model || "the service's default"} (Settings: AI assistant)`}>
             {model}
           </span>
         )}
         {tokensUsed > 0 && (
-          <span data-testid="assistant-tokens-used" style={{ color: "var(--pnv-text-hint)" }} title="Tokens the agent's service has reported for this session, against the limit in Settings">
+          <span data-testid="assistant-tokens-used" style={{ color: "var(--pnv-text-hint)" }} data-tip="Tokens the agent's service has reported for this session, against the limit in Settings">
             {tokensUsed.toLocaleString()} of {maxTokens.toLocaleString()} tokens
           </span>
         )}

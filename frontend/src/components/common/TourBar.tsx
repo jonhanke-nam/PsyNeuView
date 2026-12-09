@@ -470,7 +470,7 @@ export function TourBar() {
               type="button"
               data-testid={`tour-dot-${i + 1}`}
               onClick={() => void goBackToStep(i)}
-              title={`Go back to step ${i + 1}`}
+              data-tip={`Go back to step ${i + 1}`}
               aria-label={`Go back to step ${i + 1}`}
               style={{ ...dot, padding: 0, border: "none", cursor: "pointer" }}
             />
@@ -574,7 +574,7 @@ export function TourBar() {
           <span
             data-testid="tour-caption-line"
             data-spoken={narration ? "true" : "false"}
-            title={narration ? "Narration reads this line" : undefined}
+            data-tip={narration ? "Narration reads this line" : undefined}
             data-speaking={speaking ? "true" : "false"}
             style={
               leads
@@ -605,7 +605,7 @@ export function TourBar() {
                 type="button"
                 data-testid="tour-caption-label"
                 onClick={() => openSettings("tutorials-voice")}
-                title="Narration reads this line. Click to choose the voice."
+                data-tip="Narration reads this line. Click to choose the voice."
                 style={{ border: "none", background: "none", padding: 0, marginRight: 6, cursor: "pointer", font: "inherit", fontStyle: "normal", color: "inherit" }}
               >
                 <span style={{ fontWeight: 700 }}>Narration</span>
@@ -641,12 +641,12 @@ export function TourBar() {
             type="button"
             data-testid="tour-back-to-model"
             onClick={() => void returnToTutorialModel()}
-            title="Open the tutorial's model here again, as you left it"
+            data-tip="Open the tutorial's model here again, as you left it"
             style={{ ...barButton, fontWeight: 600 }}
           >
             Go back to the tutorial's model
           </button>
-          <button type="button" data-testid="tour-end-off-model" onClick={stopTour} title="End this tutorial" style={barButton}>
+          <button type="button" data-testid="tour-end-off-model" onClick={stopTour} data-tip="End this tutorial" style={barButton}>
             End tutorial
           </button>
         </>
@@ -663,7 +663,7 @@ export function TourBar() {
                 setUndoing(true);
                 void undoStepEdits().finally(() => setUndoing(false));
               }}
-              title="Put the code back as it was when this step began. Your edits stay one Undo away."
+              data-tip="Put the code back as it was when this step began. Your edits stay one Undo away."
               style={barButton}
             >
               Undo my edits since this step began
@@ -673,7 +673,7 @@ export function TourBar() {
             type="button"
             data-testid="tour-start-over"
             onClick={startTutorialOver}
-            title="Go back to step 1, with a fresh copy of the tutorial's model"
+            data-tip="Go back to step 1, with a fresh copy of the tutorial's model"
             style={barButton}
           >
             Start the tutorial over
@@ -705,7 +705,7 @@ export function TourBar() {
 
       {/* Next: for a step that only explains. Shown only when the step says so. */}
       {step && !complete && !finished && step.done.next && !holdForPointer && (
-        <button type="button" data-testid="tour-next" onClick={pressNext} title="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
+        <button type="button" data-testid="tour-next" onClick={pressNext} data-tip="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
           Next ▸
         </button>
       )}
@@ -717,7 +717,7 @@ export function TourBar() {
           <span data-testid="tour-done" style={{ fontWeight: 600, color: "var(--pnv-walkthrough-done)", whiteSpace: "nowrap" }}>
             ✓ Done
           </span>
-          <button type="button" data-testid="tour-continue" onClick={advance} title="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
+          <button type="button" data-testid="tour-continue" onClick={advance} data-tip="Go on to the next step" style={{ ...barButton, fontWeight: 600, color: "var(--pnv-walkthrough-current)" }}>
             Next ▸
           </button>
         </>
@@ -731,7 +731,7 @@ export function TourBar() {
             data-testid="tour-back"
             onClick={() => void goBackToStep(stepIndex - 1)}
             disabled={stepIndex === 0}
-            title="Back: the previous step, with the model as it was when that step began"
+            data-tip="Back: the previous step, with the model as it was when that step began"
             style={{ ...barButton, opacity: stepIndex === 0 ? 0.5 : 1 }}
           >
             ◂ Back
@@ -740,7 +740,7 @@ export function TourBar() {
             type="button"
             data-testid="tour-pause"
             onClick={() => setPaused(!paused)}
-            title={paused ? "Resume: the walkthrough moves on again" : "Pause: nothing moves on until you resume"}
+            data-tip={paused ? "Resume: the walkthrough moves on again" : "Pause: nothing moves on until you resume"}
             style={{ ...barButton, background: paused ? "var(--pnv-warning-tint)" : "var(--pnv-surface)" }}
           >
             {paused ? "Resume" : "Pause"}
@@ -749,7 +749,7 @@ export function TourBar() {
             type="button"
             data-testid="tour-replay"
             onClick={replay}
-            title="Replay this step: the pointer and the caption again"
+            data-tip="Replay this step: the pointer and the caption again"
             style={barButton}
           >
             Replay
@@ -758,7 +758,7 @@ export function TourBar() {
             type="button"
             data-testid="tour-skip"
             onClick={advance}
-            title="Skip this step"
+            data-tip="Skip this step"
             style={barButton}
           >
             Skip
@@ -769,7 +769,7 @@ export function TourBar() {
             onClick={() => setNarration(!narration)}
             disabled={!canNarrate}
             aria-pressed={narration}
-            title={
+            data-tip={
               canNarrate
                 ? narration
                   ? "Narration is on: captions are read aloud. Click to turn it off."
@@ -787,7 +787,7 @@ export function TourBar() {
         type="button"
         data-testid="tour-dismiss"
         onClick={stopTour}
-        title="End this walkthrough"
+        data-tip="End this walkthrough"
         style={barButton}
       >
         End

@@ -110,7 +110,7 @@ export function ValueGrid({
           key={i}
           className="value-grid-cell"
           data-value={formatGridNumber(v)}
-          title={`${node}[${i}] (row ${Math.floor(i / shape.cols) + 1}, column ${(i % shape.cols) + 1}): ${formatGridNumber(v)}`}
+          data-tip={`${node}[${i}] (row ${Math.floor(i / shape.cols) + 1}, column ${(i % shape.cols) + 1}): ${formatGridNumber(v)}`}
           style={{ background: cellColour(v, scale) }}
         />
       ))}
@@ -129,7 +129,7 @@ export function GridLegend({ scale, testId }: { scale: GridScale; testId?: strin
   return (
     <span
       data-testid={testId}
-      title={
+      data-tip={
         scale.kind === "diverging"
           ? `Shade: ${formatGridNumber(low)} lightest, ${formatGridNumber(high)} darkest, 0 between`
           : `Shade: ${formatGridNumber(low)} lightest, ${formatGridNumber(high)} darkest`
@@ -212,7 +212,7 @@ export function ValueViewToggle({
               key={o.key}
               data-testid={`${testId}-${o.key}`}
               aria-pressed={on}
-              title={o.hint}
+              data-tip={o.hint}
               onClick={() => {
                 if (on) return;
                 chooseValueView(node, o.key === "grid" ? { as: "grid", ...(view?.width ? { width: view.width } : {}) } : { as: "list", ...(view?.width ? { width: view.width } : {}) });
@@ -236,7 +236,7 @@ export function ValueViewToggle({
       </span>
       {asGrid && (
         <label
-          title={`How many cells across. ${size} values${shape ? `, drawn ${shape.rows} by ${shape.cols}` : ""}`}
+          data-tip={`How many cells across. ${size} values${shape ? `, drawn ${shape.rows} by ${shape.cols}` : ""}`}
           style={{ display: "inline-flex", alignItems: "center", gap: 2, fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-hint)" }}
         >
           width

@@ -1033,7 +1033,8 @@ export function CodeEditor() {
                   minWidth: 0,
                   flexShrink: 1,
                 }}
-                title={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
+                data-tip={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
+                aria-label={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
               >
                 <optgroup label="Source">
                   {bundle.filter((b) => b.kind === "source").map((b) => (
@@ -1052,14 +1053,14 @@ export function CodeEditor() {
               <span
                 data-testid="code-editor-side-file-count"
                 style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap", flexShrink: 0 }}
-                title={`This model is one .py source plus ${bundle.length - 1} associated sidecar file(s)`}
+                data-tip={`This model is one .py source plus ${bundle.length - 1} associated sidecar file(s)`}
               >
                 +{bundle.length - 1} file{bundle.length - 1 === 1 ? "" : "s"}
               </span>
             </>
           ) : (
             <span
-              title={filePath || undefined}
+              data-tip={filePath || undefined}
               style={{
                 fontFamily: filePath ? "var(--pnv-font-mono)" : undefined,
                 // #111: like the bundle picker, the name gives way first.
@@ -1085,10 +1086,10 @@ export function CodeEditor() {
             </>
           )}
           {isSourceView && source !== savedSource && filePath && (
-            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} title="Unsaved changes">*</span>
+            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} data-tip="Unsaved changes">*</span>
           )}
           {!isSourceView && sidecarContent !== null && sidecarContent !== sidecarSavedContent && (
-            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} title="Unsaved changes">*</span>
+            <span style={{ color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-16)", lineHeight: 1 }} data-tip="Unsaved changes">*</span>
           )}
           {filePath && isSourceView && (
             <span style={{ color: "var(--pnv-text-faint)", fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}>
@@ -1119,25 +1120,25 @@ export function CodeEditor() {
                     borderRadius: 3,
                     overflow: "hidden",
                   }}
-                  title="Editor font size"
+                  data-tip="Editor font size"
                 >
-                  <button onClick={editorZoomOut} style={editorZoomCompactBtnStyle} title="Decrease editor font size">−</button>
+                  <button onClick={editorZoomOut} style={editorZoomCompactBtnStyle} data-tip="Decrease editor font size" aria-label="Decrease editor font size">−</button>
                   <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", padding: "0 1px" }}>A</span>
-                  <button onClick={editorZoomIn} style={editorZoomCompactBtnStyle} title="Increase editor font size">+</button>
+                  <button onClick={editorZoomIn} style={editorZoomCompactBtnStyle} data-tip="Increase editor font size" aria-label="Increase editor font size">+</button>
                 </span>
               ) : (
-                <span style={{ display: "flex", gap: 2, alignItems: "center" }} title="Editor font size">
+                <span style={{ display: "flex", gap: 2, alignItems: "center" }} data-tip="Editor font size">
                   <button
                     onClick={editorZoomOut}
                     style={editorZoomBtnStyle}
-                    title="Decrease editor font size"
+                    data-tip="Decrease editor font size"
                   >
                     A-
                   </button>
                   <button
                     onClick={editorZoomIn}
                     style={editorZoomBtnStyle}
-                    title="Increase editor font size"
+                    data-tip="Increase editor font size"
                   >
                     A+
                   </button>
@@ -1492,7 +1493,7 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
           cursor: "pointer",
           whiteSpace: "nowrap",
         }}
-        title="Insert a code snippet at the cursor position"
+        data-tip="Insert a code snippet at the cursor position"
       >
         {compact ? "+" : "+ Snippet"}
       </button>
@@ -1720,7 +1721,7 @@ function ModelErrorBanner() {
       }
       role={canJump ? "button" : undefined}
       tabIndex={canJump ? 0 : undefined}
-      title={canJump ? `Go to line ${modelErrorLine}` : undefined}
+      data-tip={canJump ? `Go to line ${modelErrorLine}` : undefined}
       style={{
         padding: "6px 12px",
         background: partialExecution ? "var(--pnv-warning-tint)" : "var(--pnv-danger-tint)",

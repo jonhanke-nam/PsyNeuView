@@ -188,7 +188,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
           gap: 5,
           alignItems: "center",
         }}
-        title={`Switch or manage ${KIND_LABEL[kind].toLowerCase()} variants`}
+        data-tip={`Switch or manage ${KIND_LABEL[kind].toLowerCase()} variants`}
       >
         <span style={{ color: "var(--pnv-text-faint)" }}>{KIND_LABEL[kind]}:</span>
         <span>{buttonLabel}</span>
@@ -248,7 +248,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
                   <button
                     onClick={() => !v.missing && onSwitch(v.name)}
                     disabled={v.missing}
-                    title={v.missing ? "File missing — can't activate" : "Set active"}
+                    data-tip={v.missing ? "File missing — can't activate" : "Set active"}
                     style={{
                       flex: 1,
                       textAlign: "left",
@@ -307,7 +307,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
 function RowBtn({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
-      title={title}
+      data-tip={title}
       onClick={onClick}
       style={{
         border: "none",
