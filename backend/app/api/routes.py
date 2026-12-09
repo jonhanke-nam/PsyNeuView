@@ -31,6 +31,7 @@ from app.services.file_writer import (
     apply_port_remove,
     apply_port_rename,
     apply_structural_change,
+    file_edit_lock,
     guard_edit,
     save_source,
     write_generated_source,
@@ -3376,6 +3377,13 @@ def structural_change(request: StructuralChangeRequest):
     # app's ModelIsViewOnly handler: 409 with the rule's own reason.
     edit_lock.guard(request.file_path)
 
+    # #698: one change to a file at a time, from reading it to building the
+    # result, so two made together can't each write over the other.
+    with file_edit_lock(request.file_path):
+        return _structural_change(request, path)
+
+
+def _structural_change(request: StructuralChangeRequest, path: Path):
     original_source = path.read_text()
     # #673: a trial set must leave a model that still builds; if it doesn't,
     # the file is put back as it was and the change is refused.
