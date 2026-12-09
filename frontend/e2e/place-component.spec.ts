@@ -20,6 +20,9 @@ function scratchModel(fixture: "two_mech_projection" | "nested_minimal" = "two_m
 }
 
 async function open(page: Page, file: string = scratchModel()) {
+  // #696: these check one placement per pick (and Option-click for several),
+  // so they use Place once; Keep placing is components-keep-placing.spec.ts.
+  await page.addInitScript(() => localStorage.setItem("psyneuview.graph.placeMode", "once"));
   await page.goto("/");
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();

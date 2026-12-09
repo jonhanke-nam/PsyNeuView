@@ -61,8 +61,9 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
   test("decision 3: class names by default; short names are cosmetic only", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, { extra: { psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]) } });
+    // (#696: the first TransferMechanism row is under Common; the base tag is in its group.)
     await expect(row(page, "TransferMechanism").getByTestId("palette-item-name")).toHaveText("TransferMechanism");
-    await expect(row(page, "TransferMechanism").getByTestId("palette-base-tag")).toHaveText("base");
+    await expect(sidebar(page).locator('[data-section="mechanisms.processing.transfer"] [data-type="TransferMechanism"]').getByTestId("palette-base-tag")).toHaveText("base");
     const queries = ["TransferMechanism", "Transfer", "integrator"];
     const full: string[][] = [];
     for (const q of queries) full.push(await results(page, q));
@@ -86,7 +87,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await expect(tooltip(page)).toHaveText(/^TransferMechanism — drag onto the graph/);
     // Picked up: the shown name, then the class.
     await row(page, "TransferMechanism").click();
-    await expect(page.getByTestId("place-component-hint")).toContainText("Click where the new Transfer (TransferMechanism) should go");
+    await expect(page.getByTestId("place-component-hint")).toContainText("Placing Transfer (TransferMechanism): click to add");
     await page.keyboard.press("Escape");
   });
 
@@ -187,7 +188,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await page.locator('[data-testid="palette-category"][data-category="compositions"]').click();
     const menu = page.getByTestId("palette-compact-flyout");
     await expect(menu).toBeVisible();
-    await menu.locator('[data-testid="palette-item"][data-type="Composition"]').click();
+    await menu.locator('[data-testid="palette-item"][data-type="Composition"]').first().click();
     await expect(menu).toHaveCount(0);
     await expect(page.getByTestId("place-component-hint")).toBeVisible();
     await page.keyboard.press("Escape");
