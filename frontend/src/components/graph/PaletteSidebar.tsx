@@ -20,7 +20,7 @@ import {
   type PnlObjectDef,
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
-import { READ_ONLY_NOTE, itemShown, rowTooltip, shortcutTooltip } from "@/utils/paletteText";
+import { READ_ONLY_NOTE, itemShown, rowFullName, rowTooltip, shortcutTooltip } from "@/utils/paletteText";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -146,6 +146,12 @@ export function PaletteSidebar() {
       addNotification("info", READ_ONLY_NOTE);
       return;
     }
+    // #620: this PsyNeuLink can't make it; say why rather than add it.
+    const why = usePaletteStore.getState().unavailable?.[item.type];
+    if (why) {
+      addNotification("info", `${item.type}: ${why}`);
+      return;
+    }
     // #252: pick it up; the next click on the graph says where it goes.
     // Clicking it again puts it back; another component swaps.
     const { armed, setArmed } = usePaletteStore.getState();
@@ -174,7 +180,7 @@ export function PaletteSidebar() {
   };
 
   const handleDragStart = (e: DragEvent, item: PnlObjectDef) => {
-    if (readOnly) {
+    if (readOnly || usePaletteStore.getState().unavailable?.[item.type]) {
       e.preventDefault();
       return;
     }
@@ -615,9 +621,13 @@ function PaletteLeaf({
   // #283: the component's icon, in its type colour. The text glyph is only a
   // fallback; componentIcons.test.ts checks every item has an icon.
   const icon = iconForType(item.type);
+  // #620: listed, greyed, when this PsyNeuLink can't make it.
+  const unavailableWhy = usePaletteStore((s) => s.unavailable?.[item.type]);
   if (compact) {
     // #626: how to place it depends on its kind (utils/paletteText.ts).
-    const title = shortcut ? shortcutTooltip(item, shortcut) : rowTooltip(item);
+    const title = unavailableWhy
+      ? `${item.type} — ${unavailableWhy}`
+      : shortcut ? shortcutTooltip(item, shortcut) : rowTooltip(item);
     return (
       <div
         draggable
@@ -633,6 +643,7 @@ function PaletteLeaf({
         data-testid="palette-item"
         data-type={item.type}
         data-shortcut={shortcut}
+        data-unavailable={unavailableWhy ? "true" : undefined}
         data-armed={armed ? "true" : undefined}
         aria-pressed={armed}
         title={title}
@@ -667,6 +678,7 @@ function PaletteLeaf({
       data-testid="palette-item"
       data-type={item.type}
       data-armed={armed ? "true" : undefined}
+      data-unavailable={unavailableWhy ? "true" : undefined}
       className="pnv-palette-row"
       style={{
         display: "flex",
@@ -681,7 +693,7 @@ function PaletteLeaf({
       }}
       // #622: the name in full, for when the row cuts it short; #626: then
       // how to place it, which depends on its kind.
-      title={rowTooltip(item, isDefault)}
+      title={unavailableWhy ? `${rowFullName(item, isDefault)} — ${unavailableWhy}` : rowTooltip(item, isDefault)}
     >
       {/* Icon, centred where the 8px colour dot was, taking the dot's width in
           the row (the negative margins) so the labels stay where they were. */}

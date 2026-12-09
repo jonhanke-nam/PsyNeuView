@@ -638,8 +638,10 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 
 /* #624: on a read-only model nothing can be added, so the panel's add
    actions (component rows and shortcut tiles) are greyed and say so on a
-   click; the category menus and search still work, to look. */
-.pnv-palette-read-only [data-testid="palette-item"] {
+   click; the category menus and search still work, to look. #620: so is an
+   item this PsyNeuLink can't make, its tooltip saying why. */
+.pnv-palette-read-only [data-testid="palette-item"],
+[data-testid="palette-item"][data-unavailable="true"] {
   opacity: 0.45;
   cursor: not-allowed !important;
 }

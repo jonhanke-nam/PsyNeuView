@@ -3101,25 +3101,34 @@ def task_palette_check(params):
     Asked of the model runner, so the answer follows a switch of PsyNeuLink
     source (the server's own ``psyneulink`` import is the one it started
     with). Returns ``{"unavailable": {type: reason}}``; the panel hides each
-    listed type with its reason, and shows it again once PsyNeuLink can make
-    it (a release whose KohonenMechanism constructor works, say).
+    listed type greyed, its tooltip giving the reason, and makes it
+    available again once PsyNeuLink can make it (a release whose
+    KohonenMechanism constructor works, say).
     """
     import importlib.util
 
     import psyneulink as pnl
 
     version = getattr(pnl, "__version__", "?")
+    major_minor = ".".join(version.split(".")[:2])
     out = {}
     # #620: LeabraMechanism needs the optional leabra package.
     if importlib.util.find_spec("leabra") is None:
-        out["LeabraMechanism"] = "LeabraMechanism needs the optional leabra package, which isn't installed."
+        out["LeabraMechanism"] = "Not available: LeabraMechanism needs the optional leabra package, which isn't installed."
     # #620: KohonenMechanism's constructor passes on a ``params`` it never
-    # takes (PsyNeuLink 0.20.2.0), so no default makes one. Tried, so it
-    # comes back by itself once PsyNeuLink fixes it.
+    # takes (PsyNeuLink 0.20.2.0), so nothing makes one, with any arguments
+    # (``pnl.KohonenMechanism()`` raises NameError). Not PsyNeuView's code
+    # writing. A KohonenLearningMechanism is made by a KohonenMechanism with
+    # learning, so it goes too. Tried each time, so both come back by
+    # themselves once PsyNeuLink fixes it.
     try:
-        pnl.KohonenMechanism(input_shapes=[3], name="__psyneuview_palette_check_kohonen")
+        pnl.KohonenMechanism(name="__psyneuview_palette_check_kohonen")
     except NameError as e:
-        out["KohonenMechanism"] = f"PsyNeuLink {version} can't make a KohonenMechanism: its constructor fails ({e})."
+        out["KohonenMechanism"] = f"Not available: a PsyNeuLink {major_minor} bug (KohonenMechanism's constructor fails: {e})."
+        out["KohonenLearningMechanism"] = (
+            f"Not available: a PsyNeuLink {major_minor} bug (a KohonenMechanism with learning makes it, "
+            "and no KohonenMechanism can be made)."
+        )
     except Exception:
         pass
     return {"unavailable": out, "pnl_version": version}

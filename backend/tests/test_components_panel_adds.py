@@ -91,7 +91,7 @@ def test_unavailable_items_say_why(unavailable):
     known = {t for _, t, _, _ in ITEMS}
     for type_name, reason in unavailable.items():
         assert type_name in known, f"{type_name} isn't a panel item"
-        assert type_name in reason and len(reason) > 30, reason
+        assert reason.startswith("Not available: ") and len(reason) > 40, reason
 
 
 @pytest.mark.parametrize("type_name,defaults,advanced", NODE_ITEMS, ids=[t for t, _, _ in NODE_ITEMS])
@@ -164,3 +164,22 @@ def test_angle_is_not_listed_its_replacement_is():
     types = {t for _, t, _, _ in ITEMS}
     assert "Angle" not in types
     assert "HypersphericalToCartesian" in types
+
+
+def test_kohonen_is_a_pnl_bug_and_is_checked_each_time(unavailable):
+    """#620: in PsyNeuLink 0.20.2 no KohonenMechanism can be made, with any
+    arguments: its constructor passes on a ``params`` it never takes. That's
+    PsyNeuLink's bug, not PsyNeuView's code writing. The runner checks each
+    time, so it (and KohonenLearningMechanism, which one with learning makes)
+    comes back when PsyNeuLink is fixed."""
+    import psyneulink as pnl
+    try:
+        pnl.KohonenMechanism(name="kohonen_repro")
+        broken = False
+    except NameError as e:
+        assert "params" in str(e)
+        broken = True
+    assert ("KohonenMechanism" in unavailable) == broken
+    assert ("KohonenLearningMechanism" in unavailable) == broken
+    if broken:
+        assert "a PsyNeuLink 0.20 bug" in unavailable["KohonenMechanism"] or "bug" in unavailable["KohonenMechanism"]

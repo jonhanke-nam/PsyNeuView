@@ -71,15 +71,20 @@ export function shortcutTooltip(item: Pick<PnlObjectDef, "type" | "label">, shor
  * Items whose availability the model runner is asked about (#620):
  * left out until it says this PsyNeuLink can make them.
  */
-const CHECKED_TYPES = new Set(["KohonenMechanism", "LeabraMechanism"]);
+const CHECKED_TYPES = new Set(["KohonenMechanism", "KohonenLearningMechanism", "LeabraMechanism"]);
 
-/** Whether the panel lists this item now. */
+/**
+ * Whether the panel lists this item now. One this PsyNeuLink can't make is
+ * still listed, greyed, its tooltip giving the runner's reason
+ * (`unavailable[type]`), so it is plain why it can't be added; the checked
+ * ones wait for the runner's answer.
+ */
 export function itemShown(
   def: Pick<PnlObjectDef, "type" | "advanced">,
   showAdvanced: boolean,
   unavailable: Record<string, string> | null,
 ): boolean {
   if (def.advanced && !showAdvanced) return false;
-  if (CHECKED_TYPES.has(def.type)) return unavailable !== null && !(def.type in unavailable);
-  return !unavailable || !(def.type in unavailable);
+  if (CHECKED_TYPES.has(def.type)) return unavailable !== null;
+  return true;
 }

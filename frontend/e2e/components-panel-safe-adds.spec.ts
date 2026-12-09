@@ -208,6 +208,19 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await expect(page.getByText(/broke the model/)).toHaveCount(0);
   });
 
+  test("#620: an item this PsyNeuLink can't make is greyed, its tooltip saying why", async ({ page }) => {
+    await open(page);
+    const { unavailable } = await (await page.request.get("/api/palette/availability")).json();
+    test.skip(!("KohonenMechanism" in unavailable), "this PsyNeuLink can make a KohonenMechanism");
+    await search(page, "KohonenMechanism");
+    const r = row(page, "KohonenMechanism").first();
+    await expect(r).toHaveAttribute("data-unavailable", "true");
+    await expect(r).toHaveAttribute("title", /KohonenMechanism\)? — Not available: a PsyNeuLink 0\.20 bug/);
+    await r.click();
+    await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
+    await expect(page.getByText(/KohonenMechanism: Not available: a PsyNeuLink 0\.20 bug/)).toBeVisible();
+  });
+
   test("#621: Angle (deprecated) isn't listed; HypersphericalToCartesian, its replacement, is", async ({ page }) => {
     await open(page);
     await search(page, "Angle");
