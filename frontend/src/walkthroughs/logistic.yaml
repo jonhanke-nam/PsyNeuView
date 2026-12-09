@@ -22,13 +22,15 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, and call it logistic_demo.
-      It comes with two nodes, input_node feeding output_node.
+      Start a new model: Open ▸ New Model…, call it logistic_demo, and
+      start from Simple pathway (already chosen for you). It comes with two
+      nodes, input_node feeding output_node.
     say: >-
       Start a new model. It comes with an input node feeding an output node.
     done:
       nodeExists: output_node
     opens: new model
+    starter: pathway                # the lesson is built on input_node → output_node (#704)
     act:
       newModel: logistic_demo
 

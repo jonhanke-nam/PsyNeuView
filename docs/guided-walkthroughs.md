@@ -137,6 +137,15 @@ once that model is open. The app reads `opens:`, never `act`; a unit test in
 never interrupted. Replacing unsaved work offers to save it first, rather than
 warning that it will be lost.
 
+**What a new model starts from** (#704). Open ▸ New Model… makes a blank model:
+one empty `Composition`, with a hint on the canvas. A walkthrough written
+around the two-node starter (`input_node` → `output_node`) says so on its
+`opens: new model` step with **`starter: pathway`**: while that step shows, the
+New Model prompt's *Start from* choice is set to *Simple pathway* for the
+learner (and for the CI driver, which leaves it as set). A step that starts
+blank needs no `starter:`; its `done:` can be `visible: canvas-empty-hint`, the
+hint a blank model shows.
+
 **The walkthrough's own model.** The tour store keeps the file the walkthrough
 is using (`modelPath`). A catalog model opened for it (on start, by the step
 that teaches opening it, or by the bar's Open button) is a fresh copy of its

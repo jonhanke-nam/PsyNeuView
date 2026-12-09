@@ -27,12 +27,13 @@ steps:
       testid: open-menu
     instruct: >-
       Start a new model: Open ▸ New Model…, and call it ddm_demo.
-      PsyNeuView scaffolds a runnable two-node starter for you.
+      It opens blank: an empty composition, with a hint where the graph
+      will be.
     say: >-
       Start a new model to build on.
     done:
-      # The starter model's input node — proof the scaffold landed.
-      nodeExists: input_node
+      # A blank model's hint (#704): proof the new model landed, and empty.
+      visible: canvas-empty-hint
     opens: new model
     act:
       newModel: ddm_demo

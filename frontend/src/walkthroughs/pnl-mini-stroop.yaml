@@ -45,7 +45,8 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, and call it mini_stroop. The
+      Start a new model: Open ▸ New Model…, call it mini_stroop, and
+      start from Simple pathway (already chosen for you). The
       notebook's first composition that is not a line: two input
       mechanisms, Colors and Words, both feeding one Response mechanism,
       to model the Stroop task, where naming the ink color of a word is
@@ -57,6 +58,7 @@ steps:
     done:
       nodeExists: output_node
     opens: new model
+    starter: pathway                # the lesson is built on input_node → output_node (#704)
     act:
       newModel: mini_stroop
 
