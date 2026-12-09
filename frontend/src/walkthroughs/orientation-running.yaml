@@ -41,11 +41,11 @@ steps:
     instruct: >-
       Each trial lists every input node's input as an array in brackets,
       the way PsyNeuLink takes it. This model declares
-      its own input sets, so the From menu offers them by name and the first,
+      its own input sets, so the Trial set menu offers them by name and the first,
       kick, is already filled in: a push on the first trial, then nothing for
       nine more.
     say: >-
-      A model can bring its own inputs. The From menu lists them by name.
+      A model can bring its own inputs. The Trial set menu lists them by name.
     done:
       next: true
     act:
@@ -109,7 +109,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      Back in the Run tab, pick steady_difference from the From menu and press
+      Back in the Run tab, pick steady_difference from the Trial set menu and press
       Run Model again. The inputs now differ on every trial, and the two units
       pull apart instead of settling together.
     say: >-

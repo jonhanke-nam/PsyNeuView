@@ -783,10 +783,40 @@ def _node_trials(mapping, nodes, labels=False):
         if trials is None and labels:
             trials = _labelled_trials(values)
         if trials is None:
+            trials = _port_trials(values, len(getattr(key, "input_ports", []) or []), labels)
+        if trials is None:
             return None
         out[key.name] = trials
     lengths = {len(t) for t in out.values()}
     return out if len(lengths) == 1 else None
+
+
+def _port_trials(values, n_ports, labels):
+    """A per-node input list for a node with several input ports (#673): each
+    trial one entry per port, each entry the port's numbers (or, for Run, a
+    label's text). Returns one list of per-port entries per trial, or None."""
+    if n_ports < 2 or isinstance(values, str) or not isinstance(values, (list, tuple)) or not values:
+        return None
+    out = []
+    for trial in values:
+        if not isinstance(trial, (list, tuple)) or len(trial) != n_ports:
+            return None
+        ports = []
+        for entry in trial:
+            if isinstance(entry, str):
+                if not labels:
+                    return None
+                ports.append(entry)
+                continue
+            try:
+                arr = np.asarray(entry, dtype=float)
+            except (TypeError, ValueError):
+                return None
+            if arr.ndim > 1:
+                return None
+            ports.append([float(v) for v in np.atleast_1d(arr)])
+        out.append(ports)
+    return out
 
 
 def _find_input_sets(module, all_comps):
@@ -1025,9 +1055,21 @@ def _compute_diagnostics(module, compositions, line_map, pnl):
             all_comp_nodes.add(name)
             all_comp_nodes.add(re.sub(r'-\d+$', '', name))
 
+    # A composition's controller (and its objective mechanism) belongs to the
+    # composition without being one of its nodes: add_controller puts it in
+    # comp.controller, not comp.nodes. It is not an orphan (#658).
+    controller_ids = set()
+    for comp_obj in comp_objs:
+        ctrl = getattr(comp_obj, "controller", None)
+        if ctrl is not None:
+            controller_ids.add(id(ctrl))
+            objective = getattr(ctrl, "objective_mechanism", None)
+            if objective is not None:
+                controller_ids.add(id(objective))
+
     orphan_mechs = []
     for attr_name, attr_obj in vars(module).items():
-        if attr_name.startswith("_"):
+        if attr_name.startswith("_") or id(attr_obj) in controller_ids:
             continue
         if isinstance(attr_obj, pnl.Mechanism) and not isinstance(attr_obj, pnl.CompositionInterfaceMechanism):
             clean = re.sub(r'-\d+$', '', attr_obj.name)
@@ -1856,6 +1898,8 @@ def task_run(params):
         "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    # #672: a Run after a Learn uses the learned weights, as in PsyNeuLink.
+    weights_report = _apply_session_weights(comp, params)
 
     # Resolve inputs
     pnl_inputs = {}
@@ -1929,6 +1973,7 @@ def task_run(params):
             else f"AutodiffComposition runs under PyTorch; the {effective_mode} selection does not apply."
         )
         result["build"] = build_info
+        result["weightsApplied"] = weights_report
         return result
 
     # Enable logging
@@ -1959,6 +2004,9 @@ def task_run(params):
     label_recorder = watch_output_labels(comp, run_kwargs)
     # #334: time each trial inside the run (added after pnl_call so the shown
     # call stays the user's own).
+    # #658: the controller's chosen values, per trial (before the timing hook
+    # so the timing still measures only the trial itself).
+    control_signals, control_per_trial = watch_control_allocations(comp, run_kwargs)
     trial_seconds = add_trial_timing(
         run_kwargs,
         on_trial=_emit_trial_progress if params.get("stream_progress") else None,
@@ -2037,6 +2085,10 @@ def task_run(params):
         **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
+        "controlAllocations": control_allocations_result(
+            control_signals, control_per_trial, len(trial_results)
+        ),
+        "controllerSearch": controller_search(comp),
         "executionTrace": execution_trace,
         "executionTrialBoundaries": execution_trial_boundaries,
         "executionCounts": execution_counts,
@@ -2045,6 +2097,8 @@ def task_run(params):
         # #468: how long building the model took, and whether a kept build
         # was reused ("hit"), so build and trial time are reported apart.
         "build": build_info,
+        # #672: which weights the run used (None: the code's own).
+        "weightsApplied": weights_report,
     }
 
 
@@ -2091,25 +2145,76 @@ def run_log_entry(log_dict, execution_id):
 def task_learn(params):
     """Train a learning-capable composition (#534 L1; non-autodiff #997)."""
     import psyneulink as pnl
-    from app.services.pathway_learning import METRICS, mean_trial_seconds
 
     file_path = params["file_path"]
     comp_name = params["composition_name"]
-    inputs = params["inputs"]
-    targets = params.get("targets") or {}
-    epochs = int(params.get("epochs", 10))
-    learning_rate = params.get("learning_rate")
     requested_mode = params.get("execution_mode")
 
     # A model file's own driver code may raise once its runs are no-op'd;
-    # the Composition is built by then (#796, #161).
+    # the Composition is built by then (#796, #161). The registry is reset as
+    # for a run, so the projections keep their real names: learned weights
+    # are kept by name (#672), and a warm worker that loaded the model before
+    # would otherwise call them "Input Weights-1".
     def _load():
-        return load_module(file_path, tolerate_exec_error=True)
+        return load_module(file_path, reset_registry=True, tolerate_exec_error=True)
 
     module, comp, build_info = _built_for_execution(
         "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    # #672: continue from the weights this model learned earlier in the
+    # session (or the saved ones the user chose), as PsyNeuLink does.
+    weights_report = _apply_session_weights(comp, params)
+    result = _task_learn_composition(comp, module, params, pnl)
+    if isinstance(result, dict) and "error" not in result:
+        result["build"] = build_info
+        result["compositionName"] = comp_name
+        result["weightsApplied"] = weights_report
+        from app.services import trained_weights
+
+        result["trainedWeights"] = trained_weights.to_lists(trained_weights.extract(comp))
+    return result
+
+
+def task_weights_shapes(params):
+    """The shape of each projection a Learn changes, to match saved weights
+    against (#672)."""
+    import psyneulink as pnl
+    from app.services import trained_weights
+
+    file_path = params["file_path"]
+    comp_name = params["composition_name"]
+
+    def _load():
+        return load_module(file_path, reset_registry=True, tolerate_exec_error=True)
+
+    module, comp, _ = _built_for_execution("run", file_path, comp_name, None, _load)
+    if comp is None or not isinstance(comp, pnl.Composition):
+        return missing_composition_error(module, comp_name)
+    return {"shapes": trained_weights.shapes(comp)}
+
+
+def _apply_session_weights(comp, params):
+    """Put the session's weights for this model on ``comp`` (#672).
+
+    Returns what was applied and skipped, or None when the run uses the
+    code's own weights."""
+    weights = params.get("initial_weights")
+    if not weights:
+        return None
+    from app.services import trained_weights
+
+    return trained_weights.apply(comp, weights)
+
+
+def _task_learn_composition(comp, module, params, pnl):
+    from app.services.pathway_learning import METRICS, mean_trial_seconds
+
+    inputs = params["inputs"]
+    targets = params.get("targets") or {}
+    epochs = int(params.get("epochs", 10))
+    learning_rate = params.get("learning_rate")
+    requested_mode = params.get("execution_mode")
     if not _is_autodiff(comp):
         # #997: a plain Composition trains through its learning pathways under
         # Python. One implementation, shared with the in-process executor. In
@@ -2135,8 +2240,6 @@ def task_learn(params):
             resolve_node=_resolve_input_node, serialize=to_json,
             on_epoch=on_epoch,
         )
-        if isinstance(result, dict):
-            result["build"] = build_info
         return result
     if epochs < 1:
         return {"error": "epochs must be >= 1"}
@@ -2254,7 +2357,6 @@ def task_learn(params):
         "metric": METRICS["loss"],
         # #357: each trial's mean time over the epochs, aligned with `results`.
         "trial_seconds": mean_trial_seconds(learn_trial_seconds, num_trials, epochs),
-        "build": build_info,
     }
 
 
@@ -2354,6 +2456,74 @@ def add_trial_timing(run_kwargs, on_trial=None):
     run_kwargs["call_before_trial"] = _before
     run_kwargs["call_after_trial"] = _after
     return seconds
+
+
+def watch_control_allocations(comp, run_kwargs):
+    """Record the controller's chosen values on each trial (#658).
+
+    Chains a ``call_after_trial`` hook into ``run_kwargs`` (in place) that
+    reads every control signal's value in the run's own context, and returns
+    ``(signals, per_trial)``: one entry per signal (its name, the node and the
+    parameter it sets) and, per trial, the value each one chose. Both stay
+    empty when the composition has no controller, or when a compiled mode
+    runs the trials without calling the hook, so nothing is ever shown that
+    the run did not produce.
+    """
+    from psyneulink.core.globals.utilities import call_with_pruned_args
+
+    ctrl = getattr(comp, "controller", None)
+    signals_out, per_trial = [], []
+    if ctrl is None or not getattr(comp, "enable_controller", True):
+        return signals_out, per_trial
+    signals = list(getattr(ctrl, "control_signals", []) or [])
+    if not signals:
+        return signals_out, per_trial
+    for sig in signals:
+        targets = [
+            (p.receiver.owner.name, p.receiver.name)
+            for p in getattr(sig, "efferents", []) or []
+            if getattr(p, "receiver", None) is not None and getattr(p.receiver, "owner", None) is not None
+        ]
+        node, param = targets[0] if targets else (None, None)
+        signals_out.append({"name": sig.name, "node": node, "parameter": param})
+
+    after = run_kwargs.get("call_after_trial")
+
+    def _after(context=None):
+        row = []
+        for sig in signals:
+            try:
+                value = np.asarray(sig.parameters.value.get(context), dtype=float).ravel()
+                row.append(float(value[0]) if value.size == 1 else [float(v) for v in value])
+            except Exception:
+                row.append(None)
+        per_trial.append(row)
+        if after is not None:
+            call_with_pruned_args(after, context=context)
+
+    run_kwargs["call_after_trial"] = _after
+    return signals_out, per_trial
+
+
+def controller_search(comp):
+    """The composition's controller and its search function's name, or None
+    (#658): the run route needs both to recognise PsyNeuLink's known-harmless
+    GridSearch notice for a controller PsyNeuView wrote."""
+    ctrl = getattr(comp, "controller", None)
+    function = getattr(ctrl, "function", None)
+    if ctrl is None or function is None:
+        return None
+    return {"controller": ctrl.name, "function": getattr(function, "name", "")}
+
+
+def control_allocations_result(signals, per_trial, num_trials):
+    """The ``controlAllocations`` block of a run result, or None (#658).
+
+    Only when there is one row per trial: a partial record would be shown
+    against the wrong trials."""
+    if not signals or len(per_trial) != num_trials or num_trials == 0:
+        return None
+    return {"signals": signals, "values": per_trial}
 
 
 def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None):
@@ -3107,6 +3277,45 @@ def task_connection_options(params):
             receiver, (pnl.Mechanism, pnl.Composition, pnl.MappingProjection)):
         return {"refused": "Drag from one mechanism to another to connect them."}
     return _connection_options(pnl, module, sender, receiver)
+
+
+def task_palette_check(params):
+    """Which Components-panel items this PsyNeuLink can't make (#620).
+
+    Asked of the model runner, so the answer follows a switch of PsyNeuLink
+    source (the server's own ``psyneulink`` import is the one it started
+    with). Returns ``{"unavailable": {type: reason}}``; the panel hides each
+    listed type greyed, its tooltip giving the reason, and makes it
+    available again once PsyNeuLink can make it (a release whose
+    KohonenMechanism constructor works, say).
+    """
+    import importlib.util
+
+    import psyneulink as pnl
+
+    version = getattr(pnl, "__version__", "?")
+    major_minor = ".".join(version.split(".")[:2])
+    out = {}
+    # #620: LeabraMechanism needs the optional leabra package.
+    if importlib.util.find_spec("leabra") is None:
+        out["LeabraMechanism"] = "Not available: LeabraMechanism needs the optional leabra package, which isn't installed."
+    # #620: KohonenMechanism's constructor passes on a ``params`` it never
+    # takes (PsyNeuLink 0.20.2.0), so nothing makes one, with any arguments
+    # (``pnl.KohonenMechanism()`` raises NameError). Not PsyNeuView's code
+    # writing. A KohonenLearningMechanism is made by a KohonenMechanism with
+    # learning, so it goes too. Tried each time, so both come back by
+    # themselves once PsyNeuLink fixes it.
+    try:
+        pnl.KohonenMechanism(name="__psyneuview_palette_check_kohonen")
+    except NameError as e:
+        out["KohonenMechanism"] = f"Not available: a PsyNeuLink {major_minor} bug (KohonenMechanism's constructor fails: {e})."
+        out["KohonenLearningMechanism"] = (
+            f"Not available: a PsyNeuLink {major_minor} bug (a KohonenMechanism with learning makes it, "
+            "and no KohonenMechanism can be made)."
+        )
+    except Exception:
+        pass
+    return {"unavailable": out, "pnl_version": version}
 
 
 def task_connection_targets(params):
@@ -3987,6 +4196,82 @@ def _build_name_index(source, namespace):
     return name_to_var
 
 
+def _controller_settings(ctrl, comp, pnl, line_map, name_to_var):
+    """What a composition's controller monitors, controls and searches for (#658).
+
+    Read from the built PsyNeuLink objects, so it describes any controller,
+    written by PsyNeuView or by hand. Each part is best effort: a part that
+    can't be read is left out rather than guessed.
+    """
+    def handle(name):
+        return _resolve_node_handle(name, line_map, name_to_var)
+
+    def owner_name(port):
+        owner = port.owner
+        if isinstance(owner, pnl.CompositionInterfaceMechanism):
+            return _resolve_cim(owner, comp, "sender") or owner.name
+        return owner.name
+
+    settings = {"type": type(ctrl).__name__}
+    monitored = []
+    try:
+        obj = getattr(ctrl, "objective_mechanism", None)
+        afferents = (
+            [p for ip in obj.input_ports for p in ip.path_afferents] if obj is not None
+            else [p for ip in getattr(ctrl, "outcome_input_ports", []) or [] for p in ip.path_afferents]
+        )
+        for proj in afferents:
+            sender = getattr(proj, "sender", None)
+            if sender is None or sender.owner is None:
+                continue
+            node = owner_name(sender)
+            monitored.append({"node": node, "nodeVar": handle(node), "port": sender.name})
+        if obj is None:
+            settings["objective"] = "default"
+        else:
+            fn = obj.function
+            settings["objectiveFunction"] = type(fn).__name__
+            operation = str(getattr(fn, "operation", "")).lower()
+            if type(fn).__name__ in ("Reduce", "LinearCombination") and operation == "sum":
+                settings["objective"] = "sum"
+            elif type(fn).__name__ == "LinearCombination" and operation == "product" and len(monitored) == 2:
+                settings["objective"] = "ratio"
+            else:
+                settings["objective"] = "other"
+    except Exception:
+        pass
+    settings["monitored"] = monitored
+
+    signals = []
+    try:
+        for sig in getattr(ctrl, "control_signals", []) or []:
+            for proj in getattr(sig, "efferents", []) or []:
+                receiver = getattr(proj, "receiver", None)
+                if receiver is None or receiver.owner is None:
+                    continue
+                node = receiver.owner.name
+                entry = {"node": node, "nodeVar": handle(node), "parameter": receiver.name}
+                samples = getattr(sig, "allocation_samples", None)
+                if samples is not None and getattr(samples, "generator", None) is not None:
+                    entry["values"] = [float(v) for v in samples.generator]
+                elif samples is not None and getattr(samples, "step", None) is not None:
+                    entry["range"] = {
+                        "start": float(samples.start), "stop": float(samples.stop), "step": float(samples.step),
+                    }
+                signals.append(entry)
+    except Exception:
+        pass
+    settings["controlSignals"] = signals
+
+    function = getattr(ctrl, "function", None)
+    if function is not None:
+        settings["search"] = type(function).__name__
+        direction = getattr(function, "direction", None)
+        if direction in ("maximize", "minimize"):
+            settings["direction"] = direction
+    return settings
+
+
 def _resolve_node_handle(node_name, line_map, name_to_var):
     """Resolve a node's PNL name to a stable local-var handle, or None."""
     clean = re.sub(r"-\d+$", "", node_name)
@@ -4673,6 +4958,26 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
 
         # Monitoring projections (from monitored nodes to objective mechanism)
         monitor_projections = []
+        if obj_mech_data is None:
+            # #658: no objective mechanism (an OptimizationControlMechanism's
+            # monitor_for_control): the monitored outputs go straight into the
+            # controller's outcome input ports, and show_graph draws them so.
+            try:
+                for port in getattr(ctrl, "outcome_input_ports", []) or []:
+                    for proj in port.path_afferents:
+                        if not (getattr(proj, "sender", None) and proj.sender.owner):
+                            continue
+                        sender_name = proj.sender.owner.name
+                        if isinstance(proj.sender.owner, pnl.CompositionInterfaceMechanism):
+                            sender_name = _resolve_cim(proj.sender.owner, comp, "sender") or sender_name
+                        monitor_projections.append({
+                            "name": proj.name,
+                            "type": type(proj).__name__,
+                            "sender": {"mechanism": sender_name, "port": proj.sender.name},
+                            "receiver": {"mechanism": ctrl.name, "port": port.name},
+                        })
+            except Exception:
+                pass
         if obj_mech_data is not None:
             try:
                 obj = ctrl.objective_mechanism
@@ -4690,7 +4995,14 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
             except Exception:
                 pass
 
+        # #658: the controller's own handle and settings, so "Edit
+        # controller…" opens on what the model has, and "Remove controller"
+        # knows which declaration to take out.
+        ctrl_handle = _resolve_node_handle(ctrl.name, line_map, name_to_var)
+        if ctrl_handle:
+            ctrl_data["varName"] = ctrl_handle
         controller_info = {
+            "settings": _controller_settings(ctrl, comp, pnl, line_map, name_to_var),
             "mechanism": ctrl_data,
             "objectiveMechanism": obj_mech_data,
             "controlProjections": control_projections,
@@ -5330,12 +5642,14 @@ def _handle_one_task(payload_str: str) -> str:
         "introspect": _introspect_kept,
         "run": task_run,
         "learn": task_learn,
+        "weights_shapes": task_weights_shapes,
         "get_input_nodes": task_get_input_nodes,
         "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
+        "palette_check": task_palette_check,
     }
 
     try:

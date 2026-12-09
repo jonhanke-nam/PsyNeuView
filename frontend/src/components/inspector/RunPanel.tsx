@@ -12,6 +12,8 @@ import { OutputLabelTag } from "./OutputLabelTag";
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import { motionReduced } from "@/stores/reduceMotionStore";
+import { inputsKey, useTrialSetRequest, type ParsedTrials, type TrialSetNode, type TrialsPayload } from "@/utils/trialSets";
+import { TrialSetBar, TrialSetHint, TYPED } from "./TrialSetBar";
 import {
   defaultPortText,
   formatTensor,
@@ -38,6 +40,7 @@ import {
   type TrialInput,
 } from "@/utils/pnlLabels";
 import { realInputNodes } from "@/utils/learnPlan";
+import { useT } from "@/i18n/language";
 import { namedSinglePort } from "@/utils/portWording";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/modelStore";
@@ -47,6 +50,8 @@ import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "
 import { useRunResults } from "@/stores/runResultsStore";
 import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
+import { useInputVersions, versionOf } from "@/stores/computedFrom";
+import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
 import yaml from "js-yaml";
@@ -65,6 +70,8 @@ import { echoesSubmitted } from "@/utils/runEcho";
 import { record as recordActivity } from "@/utils/activityLog";
 import type { ExecutionModeInfo, LabelsDicts } from "@/types/model";
 import { PnlCallLine } from "./PnlCallLine";
+import { TrainedWeightsLine } from "./TrainedWeightsLine";
+import { useTrainedWeights } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
@@ -144,10 +151,34 @@ function defaultTexts(nodes: InputNodeInfo[], numTrials: number): Record<string,
   return out;
 }
 
+/** #674: do typed inputs still fit these input nodes (same nodes, same ports)? */
+function cellsFit(cells: Record<string, string[][]>, nodes: InputNodeInfo[]): boolean {
+  if (nodes.length === 0 || Object.keys(cells).length !== nodes.length) return false;
+  return nodes.every((node) => {
+    const rows = cells[node.varName];
+    const ports = inputPortShapes(node).length;
+    return !!rows && rows.length > 0 && rows.every((row) => row.length === ports);
+  });
+}
+
 /** A trial of zeros for a node, one text per port. */
 function zeroTexts(node: InputNodeInfo | undefined): string[] {
   if (!node) return ["[0]"];
   return inputPortShapes(node).map((sh) => formatTensor(zeros(portShape(sh))));
+}
+
+/**
+ * #674: the versions of what a run sends, published by the panel and recorded
+ * by each run, so `runStaleness` can tell when they change. The inputs are
+ * hashed as sent (numbers or labels), so retyping a value the same way is not
+ * a change; the run settings are the execution mode and the number of trials.
+ */
+function inputsVersion(inputs: Record<string, TrialInput[]>): string {
+  return versionOf(inputs);
+}
+function runSettingsVersion(executionMode: string, inputs: Record<string, TrialInput[]>): string {
+  const trials = Math.max(0, ...Object.values(inputs).map((t) => t.length));
+  return versionOf({ executionMode, trials });
 }
 
 interface TrialResult {
@@ -172,6 +203,12 @@ interface RunResults {
   // #334: seconds each trial took, aligned with `results`; absent on older
   // saved runs and empty when a compiled mode skips the per-trial hooks.
   trial_seconds?: number[];
+  // #658: the value each of the controller's control signals chose, per
+  // trial; absent with no controller, or when the run couldn't record them.
+  controlAllocations?: {
+    signals: { name: string; node: string | null; parameter: string | null }[];
+    values: (number | number[] | null)[][];
+  } | null;
 }
 
 // Snapshot of the inputs that actually produced a run's results, taken at
@@ -229,6 +266,19 @@ export function RunPanel() {
   const gridFileRef = useRef<string | null>(null);
   const inputSetNameRef = useRef("");
   inputSetNameRef.current = inputSetName;
+  // #673: the set to show once the code is re-read after a trial-set edit
+  // (a set just written, or TYPED to keep the typed trials); null otherwise.
+  const pendingSetRef = useRef<string | null>(null);
+  // The typed trials, for keeping them across a same-file reload (#673).
+  const inputCellsRef = useRef<Record<string, string[][]>>({});
+  // True once the trials shown are the learner's own (typed, pasted, loaded
+  // from a file or a record), not a set or the defaults: only those are kept
+  // across a reload as "Typed trials" (#673).
+  const typedRef = useRef(false);
+  const markTyped = useCallback(() => {
+    typedRef.current = true;
+    setInputSetName(TYPED);
+  }, []);
   const storeNodes = useModelStore((s) => s.nodes);
   const storeEdges = useModelStore((s) => s.edges);
   const modelLabels = useModelStore((s) => s.modelLabels);
@@ -246,6 +296,7 @@ export function RunPanel() {
   // nodes share the trial count (numTrials), matching PsyNeuLink's single
   // input dict.
   const [inputCells, setInputCells] = useState<Record<string, string[][]>>({});
+  inputCellsRef.current = inputCells;
   const inputCellGrid = useUIStore((s) => s.inputCellGrid);
   // Undo stack for trial deletion (#528): each ✕ pushes the removed trial's
   // index + per-node values so a mis-click can be reversed. Cleared whenever
@@ -256,6 +307,7 @@ export function RunPanel() {
   const [results, setResults] = useState<RunResults | null>(null);
   // #337: the results ran an earlier version of the open model.
   const resultsStale = useRunResults((s) => s.stale);
+  const staleBecause = useRunResults((s) => s.staleBecause);
   useEffect(() => {
     watchRunStaleness();
   }, []);
@@ -352,6 +404,23 @@ export function RunPanel() {
     ro.observe(el);
     stickyRowObserver.current = ro;
   }, []);
+  // The panel's own height: in a short panel (the dock dragged low, a small
+  // window) a pinned Run row would leave no room to scroll the inputs into,
+  // so a control there could be neither seen nor clicked. The row pins only
+  // while it leaves room below it for a node's header, a trial and its Paste
+  // CSV toggle; otherwise it scrolls with the rest.
+  const [panelHeight, setPanelHeight] = useState(0);
+  const panelObserver = useRef<ResizeObserver | null>(null);
+  const panelRef = useCallback((el: HTMLDivElement | null) => {
+    panelObserver.current?.disconnect();
+    panelObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setPanelHeight(el.clientHeight));
+    ro.observe(el);
+    panelObserver.current = ro;
+  }, []);
+  const pinRunRow = panelHeight === 0 || panelHeight - stickyRowHeight >= RUN_ROW_ROOM_BELOW;
+  const runRowOffset = pinRunRow ? stickyRowHeight : 0;
   // #357: how far the run in flight has got — trials finished of the total and
   // how long the last one took — polled from the backend while it runs.
   const [runProgress, setRunProgress] = useState<RunProgress | null>(null);
@@ -455,9 +524,28 @@ export function RunPanel() {
     // (#57).
     const sameFile = gridFileRef.current === filePath;
     gridFileRef.current = filePath;
-    const kept = sameFile && inputSetNameRef.current
-      ? sets.find((s) => s.name === inputSetNameRef.current)
-      : undefined;
+    const pending = pendingSetRef.current;
+    const want = pending ?? inputSetNameRef.current;
+    const kept = sameFile && want ? sets.find((s) => s.name === want) : undefined;
+    // #673: typed trials ("Typed trials (not saved)") are kept too, node by
+    // node: a reload doesn't replace what the learner typed with a set.
+    const prev = inputCellsRef.current;
+    // Taken once the set it names is here (or it asks to keep the typed trials).
+    if (kept || pending === TYPED || !sameFile) pendingSetRef.current = null;
+    const keepTyped = typedRef.current || pending === TYPED;
+    if (!kept && sameFile && want === TYPED && keepTyped && inputs.some((n) => prev[n.varName])) {
+      const trials = Math.max(1, ...inputs.map((n) => prev[n.varName]?.length ?? 0));
+      const cells: Record<string, string[][]> = {};
+      for (const n of inputs) {
+        cells[n.varName] = prev[n.varName]?.length === trials
+          ? prev[n.varName]
+          : Array.from({ length: trials }, (_, t) => prev[n.varName]?.[t] ?? zeroTexts(n));
+      }
+      setInputCells(cells);
+      setNumTrials(trials);
+      setInputSetName(TYPED);
+      return;
+    }
     const declared = kept ?? preloadable(sets);
     const fromSet = declared
       ? textsFromSet(declared.inputs, inputs, (n) => inputPortShapes(n as InputNodeInfo).length)
@@ -466,9 +554,15 @@ export function RunPanel() {
       setInputCells(fromSet.texts);
       setNumTrials(fromSet.trials);
       setInputSetName(declared.name);
+      typedRef.current = false;
     } else {
-      setInputCells(defaults);
+      // #674: a same-file reload (a code edit, a fold toggle) keeps the inputs
+      // typed in, while they still fit the model's input nodes and ports.
+      // Resetting them swapped the inputs under the learner and made their
+      // run look out of date for a change they never made.
+      setInputCells((prev) => (sameFile && cellsFit(prev, inputs) ? prev : defaults));
       setInputSetName("");
+      typedRef.current = false;
     }
     setRemovedTrials([]);
   }, [filePath, compositionNames, storeNodes, storeEdges, inputSets]);
@@ -478,7 +572,8 @@ export function RunPanel() {
     [inputSets, compositionName, compositionNames.length],
   );
 
-  // Switch the grid to a declared set, or back to the synthesized defaults.
+  // Switch the grid to a declared set. "Typed trials (not saved)" keeps the
+  // trials shown, to change without changing the set in the code (#673).
   const applyInputSet = useCallback(
     (name: string) => {
       const chosen = runSets.find((s) => s.name === name);
@@ -489,13 +584,13 @@ export function RunPanel() {
         setInputCells(fromSet.texts);
         setNumTrials(fromSet.trials);
         setInputSetName(name);
+        typedRef.current = false;
+        setRemovedTrials([]);
       } else {
-        setInputCells(defaultTexts(inputNodes, numTrials));
-        setInputSetName("");
+        markTyped();
       }
-      setRemovedTrials([]);
     },
-    [runSets, inputNodes, numTrials],
+    [runSets, inputNodes],
   );
 
   // Submit a concrete inputs dict to the backend and wire up the results. Split
@@ -570,9 +665,19 @@ export function RunPanel() {
         data.sourceHash = sourceHash;
         data.compositionName = compositionName;
         data.chosenComposition = useModelStore.getState().activeComposition;
+        // #674: everything this run was computed from, for the one check.
+        data.computedFrom = {
+          code: sourceHash,
+          composition: data.chosenComposition ?? null,
+          inputs: inputsVersion(inputs),
+          runSettings: runSettingsVersion(executionMode, inputs),
+        };
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
         outcome = "ok";
+        // #672: say which weights this run used.
+        const openPath = useModelStore.getState().filePath;
+        if (openPath) useTrainedWeights.getState().set(openPath, data.weights);
         setResults(data);
         setModelWarnings(data.model_warnings ?? null);
         // #894: record how long the run took — client round-trip + the backend's
@@ -688,10 +793,11 @@ export function RunPanel() {
     return out;
   }, [inputNodes, inputCells]);
 
-  const handleRun = useCallback(() => {
-    // Run is disabled while any input is invalid, so every trial parses here.
-    // A port holding a label sends the label's text (#459), so PsyNeuLink
-    // swaps it for the value itself; the node's trials are always a list.
+  // What Run sends. Run is disabled while any input is invalid, so every
+  // trial parses when it is sent. A port holding a label sends the label's
+  // text (#459), so PsyNeuLink swaps it for the value itself; the node's
+  // trials are always a list.
+  const sentInputs = useMemo(() => {
     const inputs: Record<string, TrialInput[]> = {};
     for (const node of inputNodes) {
       inputs[node.varName] = (parsedInputs[node.varName] || []).map((ports) => {
@@ -699,8 +805,22 @@ export function RunPanel() {
         return sent.length === 1 ? sent[0] : sent;
       });
     }
-    void executeRun(inputs);
-  }, [inputNodes, parsedInputs, executeRun]);
+    return inputs;
+  }, [inputNodes, parsedInputs]);
+
+  // #674: publish the versions of the inputs and run settings now on screen;
+  // results computed from others are marked out of date. Hashing a trial set
+  // takes microseconds, and the check itself waits for edits to pause.
+  useEffect(() => {
+    if (inputNodes.length === 0) return;
+    const { setVersion } = useInputVersions.getState();
+    setVersion("inputs", inputsVersion(sentInputs));
+    setVersion("runSettings", runSettingsVersion(executionMode, sentInputs));
+  }, [sentInputs, executionMode, inputNodes.length]);
+
+  const handleRun = useCallback(() => {
+    void executeRun(sentInputs);
+  }, [sentInputs, executeRun]);
 
   // Load a record's frozen inputs back into the live form (so the editor
   // reflects them) without running. Shared by re-run and file import (#468).
@@ -717,6 +837,7 @@ export function RunPanel() {
     }
     setInputCells(cells);
     setNumTrials(record.numTrials || record.inputs[0]?.trials.length || 1);
+    markTyped();
   }, [inputNodes]);
 
   // Re-run a saved record: reflect its inputs in the form and submit them
@@ -761,6 +882,8 @@ export function RunPanel() {
         next[trial][port] = value;
         return { ...prev, [varName]: next };
       });
+      // #673: once a trial is changed, the trials are no longer the set's.
+      if (inputCellsRef.current[varName]?.[trial]?.[port] !== value) markTyped();
     },
     [],
   );
@@ -777,6 +900,7 @@ export function RunPanel() {
       return next;
     });
     setNumTrials((n) => n + 1);
+    markTyped();
   }, [inputNodes]);
 
   const removeTrial = useCallback(
@@ -794,6 +918,7 @@ export function RunPanel() {
         return next;
       });
       setNumTrials((n) => Math.max(1, n - 1));
+      markTyped();
     },
     [inputCells],
   );
@@ -822,6 +947,7 @@ export function RunPanel() {
     });
     setNumTrials(restoredLength);
     setRemovedTrials((stack) => stack.slice(0, -1));
+    markTyped();
   }, [removedTrials, inputCells, inputNodes]);
 
   // CSV escape hatch: parse a pasted block (newline = trial, comma = element,
@@ -853,6 +979,7 @@ export function RunPanel() {
         return next;
       });
       setNumTrials(trials);
+      markTyped();
       // A pasted block reshapes every node's grid; stale snapshots from before
       // the paste would restore rows that no longer fit.
       setRemovedTrials([]);
@@ -865,6 +992,18 @@ export function RunPanel() {
     () => Object.values(parsedInputs).some((rows) => rows.some((ports) => ports.some((r) => !r.ok))),
     [parsedInputs],
   );
+  // #674: lend "Run again" to the out-of-date notes on other views (the trace
+  // bar, Run State). Stable, so registering it costs nothing per keystroke.
+  const runAgainRef = useRef<() => void>(() => {});
+  runAgainRef.current = () => {
+    if (!running && !hasInvalid) handleRun();
+  };
+  useEffect(() => {
+    const { setRunAgain } = useRunResults.getState();
+    setRunAgain(() => runAgainRef.current());
+    return () => setRunAgain(null);
+  }, []);
+
   // #542: an invalid input that is flagged, as opposed to a label still being
   // typed. When the only invalid input is one being typed, Run says why it is
   // off without anything showing as wrong.
@@ -878,6 +1017,62 @@ export function RunPanel() {
     [parsedInputs, typingCell],
   );
 
+  // #673: what the trial-set menu needs from this tab.
+  const trialSetNodes = useMemo<TrialSetNode[]>(
+    () =>
+      inputNodes.map((n) => {
+        const labels = inputLabelsOf(n);
+        return {
+          varName: n.varName,
+          name: n.name,
+          role: "input",
+          ports: inputPortShapes(n).map((sh, p) => ({
+            name: n.inputPorts[p]?.name,
+            size: portShape(sh).reduce((a, b) => a * b, 1),
+            labels: Object.fromEntries(
+              (labels[p] ?? []).filter((l) => l.value !== null).map((l) => [l.label, (l.value as number[]).flat(Infinity) as number[]]),
+            ),
+          })),
+        };
+      }),
+    [inputNodes],
+  );
+  const typedTrials = useCallback(
+    (): TrialsPayload | string =>
+      hasInvalid ? "Some trials aren't valid yet: fix the inputs marked in red first." : { inputs: sentInputs },
+    [hasInvalid, sentInputs],
+  );
+  const blankTrials = useCallback((): TrialsPayload => {
+    const inputs: Record<string, TrialInput[]> = {};
+    for (const n of inputNodes) {
+      const ports = inputPortShapes(n).map((sh) => zeros(portShape(sh)) as TrialInput);
+      inputs[n.varName] = [ports.length === 1 ? ports[0] : ports];
+    }
+    return { inputs };
+  }, [inputNodes]);
+  // Trials read from a file go into the grid as typed trials, not saved.
+  const loadParsed = useCallback(
+    (parsed: ParsedTrials) => {
+      const cells: Record<string, string[][]> = {};
+      for (const n of inputNodes) {
+        const nPorts = inputPortShapes(n).length;
+        cells[n.varName] = (parsed.inputs[n.varName] ?? []).map((v) => portValues(v, nPorts).map((x) => inputText(x)));
+      }
+      setInputCells(cells);
+      setNumTrials(parsed.trials);
+      markTyped();
+      setRemovedTrials([]);
+    },
+    [inputNodes],
+  );
+  // The Inspector's "Open in the Run tab" (#673).
+  const setRequest = useTrialSetRequest((s) => s.request);
+  useEffect(() => {
+    if (setRequest?.kind !== "run" || !runSets.some((s) => s.name === setRequest.name)) return;
+    applyInputSet(setRequest.name);
+    useTrialSetRequest.getState().done();
+  }, [setRequest, runSets, applyInputSet]);
+
   if (!filePath) {
     return (
       <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
@@ -889,7 +1084,9 @@ export function RunPanel() {
   return (
     <LabelTypingContext.Provider value={labelTyping}>
     <div
+      ref={panelRef}
       data-testid="run-panel"
+      data-run-row-pinned={pinRunRow ? "true" : "false"}
       style={{
         // No vertical padding on the scroll container: the sticky Inputs
         // header pins to top:0 of this box, so any top padding here would
@@ -915,7 +1112,7 @@ export function RunPanel() {
         <div
           className="pnv-run-inputs"
           // #533: stacked, each column takes the panel's width and no more.
-          style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
+          style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${runRowOffset}px` }}
         >
           {/* Header + Run Model button live in a sticky strip at the top of
               the Run panel so the button is always reachable without scrolling
@@ -924,7 +1121,7 @@ export function RunPanel() {
             ref={stickyRowRef}
             data-testid="run-sticky-row"
             style={{
-              position: "sticky",
+              position: pinRunRow ? "sticky" : "static",
               top: 0,
               background: "var(--pnv-surface)",
               zIndex: 2,
@@ -938,8 +1135,9 @@ export function RunPanel() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                // #533: in the narrower right-hand dock the controls wrap.
-                flexWrap: dockedRight ? "wrap" : undefined,
+                // #533: in the narrower right-hand dock the controls wrap;
+                // #673: and wherever the trial-set controls don't fit.
+                flexWrap: "wrap",
                 gap: 8,
                 marginBottom: 6,
               }}
@@ -954,27 +1152,25 @@ export function RunPanel() {
                 {inputNodes.length > 0 && (
                   <GroupingToggle value={inputGrouping} onChange={setInputGrouping} />
                 )}
-                {runSets.length > 0 && (
-                  <label
-                    style={{ ...RUN_ROW_LABEL }}
-                    title="Inputs this model declares itself, in the shape Composition.run takes (#1216)"
-                  >
-                    From
-                    <select
-                      data-testid="run-input-set"
-                      value={inputSetName}
-                      onChange={(e) => applyInputSet(e.target.value)}
-                      style={{ ...RUN_ROW_SELECT, fontSize: "var(--pnv-fs-12)" }}
-                    >
-                      {runSets.map((set) => (
-                        <option key={set.name} value={set.name}>
-                          {set.name}
-                        </option>
-                      ))}
-                      <option value="">defaults (1 per trial)</option>
-                    </select>
-                  </label>
-                )}
+                {/* #673: always shown, with the sets in the code and the typed trials. */}
+                <TrialSetBar
+                  kind="run"
+                  testId="run-input-set"
+                  sets={runSets}
+                  value={inputSetName}
+                  onChoose={applyInputSet}
+                  onExpect={(name) => {
+                    pendingSetRef.current = name;
+                  }}
+                  composition={compositionName}
+                  nodes={trialSetNodes}
+                  typed={typedTrials}
+                  blank={blankTrials}
+                  onLoad={loadParsed}
+                  disabled={running}
+                  labelStyle={RUN_ROW_LABEL}
+                  selectStyle={{ ...RUN_ROW_SELECT, fontSize: "var(--pnv-fs-12)" }}
+                />
               </div>
               <div style={{ display: "flex", gap: 6, alignItems: "center", alignSelf: "stretch" }}>
                 {executionModes.length > 0 && (
@@ -1055,6 +1251,11 @@ export function RunPanel() {
                 </span>
               </div>
             </div>
+            <div style={{ marginTop: -4, marginBottom: 4 }}>
+              <TrialSetHint kind="run" />
+            </div>
+            {/* #672: which weights this Run uses, for a model that can learn. */}
+            <TrainedWeightsLine tab="run" />
             {error && (
               <div
                 role="alert"
@@ -1207,7 +1408,7 @@ export function RunPanel() {
                 onCell={setCell}
                 onRemoveTrial={removeTrial}
                 onApplyCsv={applyCsv}
-                stickyTop={stickyRowHeight}
+                stickyTop={runRowOffset}
               />
             ))
           ) : (
@@ -1265,10 +1466,17 @@ export function RunPanel() {
               )}
             </div>
 
-            {/* #337: the model was edited since this run. The results stay,
-                dimmed, until a re-run (or Undo back to the source that ran). */}
+            {/* #337, #674: something this run was computed from changed (the
+                code, the composition, the inputs or the run settings). The
+                results stay, dimmed, until a re-run, or Undo back to the
+                state that ran. */}
             {resultsStale && (
-              <StaleResultsNote onRunAgain={handleRun} disabled={running || hasInvalid} />
+              <OutOfDateNote
+                because={staleBecause}
+                onRefresh={handleRun}
+                disabled={running || hasInvalid}
+                testId="stale-results-warning"
+              />
             )}
             <div
               data-testid="run-results-body"
@@ -1391,41 +1599,6 @@ export function RunPanel() {
       <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} />
     </div>
     </LabelTypingContext.Provider>
-  );
-}
-
-/** #337: the results ran an earlier version of the open model, or another composition in it. */
-function StaleResultsNote({ onRunAgain, disabled }: { onRunAgain: () => void; disabled: boolean }) {
-  // Which kind of stale: another composition chosen, or the code edited.
-  const activeComposition = useModelStore((s) => s.activeComposition);
-  const ran = useRunResults((s) => s.results?.chosenComposition);
-  const ranComposition = ran && activeComposition && ran !== activeComposition ? ran : null;
-  return (
-    <div
-      data-testid="stale-results-warning"
-      role="status"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-        margin: "4px 0 8px",
-        padding: "6px 8px",
-        border: "1px solid var(--pnv-warning-border)",
-        borderRadius: 4,
-        background: "var(--pnv-warning-tint)",
-        color: "var(--pnv-warning-text-on-tint)",
-        fontSize: "var(--pnv-fs-12)",
-      }}
-    >
-      <span style={{ flex: 1 }}>
-        {ranComposition
-          ? `These results are from the composition ${ranComposition}. Run again to run the one now chosen.`
-          : "These results are from an earlier version of the model. Run again to update them."}
-      </span>
-      <Button kind="small" onClick={onRunAgain} disabled={disabled} data-testid="stale-results-run-again">
-        Run again
-      </Button>
-    </div>
   );
 }
 
@@ -1892,6 +2065,10 @@ function RecentRunsList({
 // setting on, each element has its own labelled box instead, as before #330.
 // Paste CSV fills every trial at once. Add-trial lives in the parent (shared
 // trial count).
+/** Room the pinned Run row must leave below it: a node's header, one trial
+ * row and the Paste CSV toggle. The default dock leaves about 80 px. */
+const RUN_ROW_ROOM_BELOW = 64;
+
 function InputNodeEditor({
   node,
   labels,
@@ -1916,14 +2093,33 @@ function InputNodeEditor({
 }) {
   const [csvText, setCsvText] = useState("");
   const width = labels.length;
+  // The sticky header's height, which grows when its text wraps: anything
+  // in this node's box scrolled into view (Paste CSV, a trial's boxes)
+  // stops below the header as well as the Run row, never under it.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const headerObserver = useRef<ResizeObserver | null>(null);
+  const headerRef = useCallback((el: HTMLLabelElement | null) => {
+    headerObserver.current?.disconnect();
+    headerObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeaderHeight(el.getBoundingClientRect().height));
+    ro.observe(el);
+    headerObserver.current = ro;
+  }, []);
   return (
-    <div style={{ marginBottom: 12 }} data-testid={`run-input-${node.name}`}>
+    <div
+      className="pnv-run-node"
+      style={{ marginBottom: 12, ["--run-node-header-h" as string]: `${headerHeight}px` }}
+      data-testid={`run-input-${node.name}`}
+    >
       {/* #363: the header sticks just below the sticky Run row while this
           node's trials scroll past; it stays inside this node's box, so the
           next node's header pushes it up. A solid background keeps rows from
           showing through, and padding (not margin) below it keeps the
           layout the same while covering the gap under the text. */}
       <label
+        ref={headerRef}
+        className="pnv-run-node-header"
         data-testid={`run-input-header-${node.name}`}
         style={{
           fontSize: "var(--pnv-fs-12)",
@@ -2887,6 +3083,27 @@ function TrialOutputs({
                 </div>
               )}
 
+              {/* #658: what the controller chose for this trial */}
+              {results.controlAllocations?.values[trialPos] && (
+                <div data-testid={`run-trial-${trialPos + 1}-control`} style={{ marginBottom: 4 }}>
+                  {results.controlAllocations.signals.map((sig, si) => {
+                    const v = results.controlAllocations!.values[trialPos][si];
+                    const text = v === null ? "?" : Array.isArray(v) ? `[${v.map((x) => +x.toPrecision(4)).join(", ")}]` : String(+v.toPrecision(4));
+                    return (
+                      <div
+                        key={sig.name + si}
+                        title={`The controller set ${sig.parameter} on ${sig.node} to ${text} for this trial (control signal ${sig.name})`}
+                        style={{ display: "flex", gap: 6, color: "var(--pnv-text-secondary)", fontFamily: "var(--pnv-font-mono)" }}
+                      >
+                        <span style={{ color: "var(--pnv-role-controller)" }}>controller</span>
+                        <span>{(sig.node ?? "").replace(/-\d+$/, "")} {sig.parameter}</span>
+                        <span style={{ marginLeft: "auto", color: "var(--pnv-text-body)" }}>{text}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               <div style={{ borderTop: "1px dashed var(--pnv-border-light)", margin: "4px 0" }} />
 
               {/* Every node's recorded value for this trial */}
@@ -3163,6 +3380,7 @@ function NodeBand({
   style?: CSSProperties;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div
       data-testid="run-trial-node-band"
@@ -3172,7 +3390,7 @@ function NodeBand({
       // marks it on screen, and aria-current names it to assistive tech.
       aria-current={step === "active" ? "step" : undefined}
       className={step === "active" ? "pnv-step-active" : step === "pending" ? "pnv-step-pending" : undefined}
-      title={`Band: role colour (${role}), as on the graph. The current step is shown in blue.`}
+      title={t(`Band: role color (${role}), as on the graph. The current step is shown in blue.`)}
       style={{
         ...style,
         borderLeft: `3px solid ${color}`,

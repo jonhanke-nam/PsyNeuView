@@ -21,6 +21,7 @@
  *   re-fits a view the app placed so nothing ends up under it.
  */
 
+import { useT } from "@/i18n/language";
 import { useState, useRef, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { useGraphLegendStore } from "@/stores/graphLegendStore";
@@ -417,6 +418,7 @@ export function GSCLegend() {
 
 /** A small drawing of the projection kind beside its name; the tooltip says what it means (#425). */
 function ProjectionKindRow({ kind }: { kind: ProjectionKind }) {
+  const t = useT();
   const info = PROJECTION_KIND_INFO[kind];
   const w = 28, h = 14;
   const stroke = { stroke: info.color, fill: "none" } as const;
@@ -426,7 +428,7 @@ function ProjectionKindRow({ kind }: { kind: ProjectionKind }) {
   return (
     <div
       data-testid={`legend-projection-${kind}`}
-      title={info.meaning}
+      title={t(info.meaning)}
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}
     >
       <svg width={w} height={h} style={{ flexShrink: 0 }}>

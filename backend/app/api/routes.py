@@ -33,6 +33,7 @@ from app.services.file_writer import (
     apply_structural_change,
     guard_edit,
     save_source,
+    write_generated_source,
     write_model_source,
 )
 
@@ -68,6 +69,7 @@ def _attach_dangling(model: dict, source: str) -> dict:
 from app.services.executor import run_model, get_input_nodes, learn_model
 from app.services.jobs import job_manager, build_provenance
 from app.services import run_progress
+from app.services import trained_weights
 from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
 from app.services.labels import load_labels, save_labels, labels_path
 from app.services.sidecar_index import (
@@ -90,6 +92,7 @@ from app.services import deployment_mode
 from app.services import experimental
 from app.services.assistant.same_site import same_site
 from app.services import run_limits
+from app.services import trial_sets
 from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migrate as migrate_placement
 from app.services import sidecar_copy
 from app.services.converter import is_standardized_format, detect_format_issues, convert_to_standard_format, convert_star_imports
@@ -1281,6 +1284,10 @@ def _sidecar_payload(path: Path) -> tuple[dict | None, dict | None, list[dict], 
     for _entry in sidecars["layouts"]:
         if not _entry.get("missing"):
             bundle.append({"kind": "layout", "variant": _entry["name"], "name": _entry["file"]})
+    # #672: saved trained weights.
+    weights_file = trained_weights.weights_path(str(path))
+    if weights_file.is_file():
+        bundle.append({"kind": "weights", "name": weights_file.name})
     return layout, labels, bundle, sidecars
 
 
@@ -1407,6 +1414,9 @@ async def get_sidecar(request: GetSidecarRequest):
     elif request.kind == "layout":
         sidecar = sidecar_path(request.file_path, request.variant)
         language = "json"
+    elif request.kind == "weights":
+        sidecar = trained_weights.weights_path(request.file_path)
+        language = "yaml"
     else:
         raise HTTPException(status_code=400, detail=f"Unknown sidecar kind: {request.kind!r}")
     if not sidecar.exists():
@@ -1442,6 +1452,13 @@ async def save_sidecar(request: SaveSidecarRequest):
             _json.loads(content)
         except _json.JSONDecodeError as e:
             raise HTTPException(status_code=400, detail=f"Invalid JSON: {e}")
+    elif request.kind == "weights":
+        sidecar = trained_weights.weights_path(request.file_path)
+        try:
+            import yaml as _yaml
+            _yaml.safe_load(content)
+        except _yaml.YAMLError as e:
+            raise HTTPException(status_code=400, detail=f"Invalid YAML: {e}")
     else:
         raise HTTPException(status_code=400, detail=f"Unknown sidecar kind: {request.kind!r}")
     try:
@@ -2171,6 +2188,7 @@ async def run_model_endpoint(request: RunModelRequest):
             execution_mode=request.execution_mode,
             log_nodes=request.log_nodes,
             on_progress=on_progress,
+            initial_weights=trained_weights.session_weights.weights_for_run(request.file_path),
         )
     finally:
         if progress_id:
@@ -2195,10 +2213,22 @@ async def run_model_endpoint(request: RunModelRequest):
     # themselves, so the Run panel can show the former and merely count the
     # latter.
     captured = result.pop("captured_warnings", None)
+    # #658: PsyNeuLink's known-harmless GridSearch notice, for a controller
+    # PsyNeuView wrote, is not shown (see controller_writer).
+    search = result.pop("controllerSearch", None)
+    if captured and search:
+        from app.services.controller_writer import drop_known_harmless_warnings
+
+        try:
+            captured = drop_known_harmless_warnings(captured, search, path.read_text())
+        except OSError:
+            pass
     if captured:
         shown, others = split_model_warnings(classify_model_warnings(captured))
         if shown or others:
             result["model_warnings"] = {"shown": shown, "others": others}
+    # #672: say which weights this run used.
+    result["weights"] = trained_weights.status(request.file_path)
     return result
 
 
@@ -2221,6 +2251,7 @@ async def learn_model_endpoint(request: LearnModelRequest):
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
+    started_from = trained_weights.session_weights.in_use(request.file_path)
     result = learn_model(
         request.file_path,
         request.composition_name,
@@ -2229,13 +2260,126 @@ async def learn_model_endpoint(request: LearnModelRequest):
         epochs=request.epochs,
         learning_rate=request.learning_rate,
         execution_mode=request.execution_mode,
+        initial_weights=started_from["weights"] if started_from else None,
     )
+    if "error" not in result:
+        _keep_learned_weights(request.file_path, result, started_from)
     if "error" in result:
         # 422 distinguishes "this model can't learn" from bad request data,
         # so the frontend can surface a capability explanation (#475 pattern).
         status = 422 if result.get("notLearnable") else 400
         raise HTTPException(status_code=status, detail=result["error"], headers=_error_headers(result))
     return result
+
+
+def _keep_learned_weights(file_path: str, result: dict, started_from: dict | None) -> None:
+    """Keep a finished Learn's weights for the model's later Runs and Learns
+    (#672), and answer with which weights the model now uses. The matrices
+    leave the answer: the page asks for them only to save or export."""
+    weights = result.pop("trainedWeights", None)
+    kept = None
+    if weights:
+        kept = trained_weights.session_weights.record_learn(
+            file_path, {**result, "trainedWeights": weights}, started_from=started_from)
+    result["weights"] = trained_weights.status(file_path)
+    if weights and kept is None:
+        result["weights"]["notKept"] = "The training diverged (its weights are not finite), so its weights were not kept."
+
+
+
+class WeightsRequest(BaseModel):
+    file_path: str
+
+
+class UseSavedWeightsRequest(BaseModel):
+    file_path: str
+    composition_name: str
+    # "use": apply the saved weights; "code": start from the code's weights.
+    choice: Literal["use", "code"]
+
+
+@router.get("/model/weights")
+def weights_status(file_path: str):
+    """Which weights the model uses now, and any saved ones (#672)."""
+    return trained_weights.status(file_path)
+
+
+@router.post("/model/weights/reset")
+def reset_weights(request: WeightsRequest):
+    """Reset to the code's weights: drop the session's learned weights."""
+    dropped = trained_weights.session_weights.reset(request.file_path)
+    return {"reset": dropped, **trained_weights.status(request.file_path)}
+
+
+@router.post("/model/weights/keep")
+def keep_weights_after_edit(request: WeightsRequest):
+    """Keep using the learned weights after the code changed (#672)."""
+    if trained_weights.session_weights.keep_after_edit(request.file_path) is None:
+        raise HTTPException(status_code=409, detail="There are no learned weights for this model.")
+    return trained_weights.status(request.file_path)
+
+
+@router.post("/model/weights/save")
+def save_weights(request: WeightsRequest):
+    """Save trained weights… to the model's ``.weights.yaml`` sidecar."""
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    rec = trained_weights.session_weights.get(request.file_path)
+    if not rec:
+        raise HTTPException(status_code=409, detail="There are no learned weights to save: the model uses the code's weights.")
+    if pnl_source_guard.ownership(path) is not None and not pnl_source_guard.ownership(path)["editable"]:
+        raise HTTPException(status_code=403, detail="This PsyNeuLink file is read only, so nothing can be saved beside it.")
+    saved = trained_weights.save(request.file_path, rec)
+    return {**saved, **trained_weights.status(request.file_path)}
+
+
+@router.post("/model/weights/saved")
+def answer_saved_weights(request: UseSavedWeightsRequest):
+    """The answer to "Trained weights saved on <date>": use them, or start
+    from the code's weights. Nothing is applied without it (#672).
+
+    Using them matches each saved projection to the model's by name and
+    shape; the rest are skipped and listed.
+    """
+    if request.choice == "code":
+        trained_weights.session_weights.mark_answered(request.file_path)
+        return trained_weights.status(request.file_path)
+    saved = trained_weights.read_saved(request.file_path)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="This model has no saved weights that can be read.")
+    require_runnable(request.file_path)
+    from app.services.sandbox import run_in_sandbox
+
+    shapes = run_in_sandbox("weights_shapes", {
+        "file_path": request.file_path, "composition_name": request.composition_name})
+    if "error" in shapes:
+        raise HTTPException(status_code=400, detail=shapes["error"])
+    matched = trained_weights.match(saved["weights"], shapes["shapes"])
+    if not matched["weights"]:
+        trained_weights.session_weights.mark_answered(request.file_path)
+        return {**trained_weights.status(request.file_path), "applied": [],
+                "skipped": matched["skipped"], "notSaved": matched["notSaved"]}
+    trained_weights.session_weights.use_saved(request.file_path, saved, matched["weights"])
+    return {**trained_weights.status(request.file_path), "applied": sorted(matched["weights"]),
+            "skipped": matched["skipped"], "notSaved": matched["notSaved"]}
+
+
+@router.get("/model/weights/export")
+def export_weights(file_path: str, format: Literal["csv", "yaml"] = "yaml"):
+    """The weights in use, as CSV or YAML, for the Learn tab's Export."""
+    from fastapi.responses import Response
+
+    rec = trained_weights.session_weights.get(file_path)
+    if not rec:
+        raise HTTPException(status_code=409, detail="There are no learned weights to export.")
+    stem = Path(file_path).stem
+    if format == "csv":
+        body, media = trained_weights.export_csv(rec["weights"]), "text/csv"
+    else:
+        body, media = trained_weights.export_yaml(file_path, rec), "application/yaml"
+    return Response(body, media_type=media, headers={
+        "Content-Disposition": f'attachment; filename="{stem}.weights.{format}"'})
 
 
 class CreateJobRequest(BaseModel):
@@ -2274,6 +2418,7 @@ async def create_job(request: CreateJobRequest):
         "executionMode": execution_mode,
     }
     provenance = build_provenance(request.file_path, config)
+    started_from = trained_weights.session_weights.in_use(request.file_path)
     task_params = {
         "file_path": request.file_path,
         "composition_name": request.composition_name,
@@ -2287,8 +2432,14 @@ async def create_job(request: CreateJobRequest):
         # here would make every plain Composition report a spurious fallback.
         "execution_mode": request.execution_mode,
         "stream_progress": True,
+        # #672: continue from the weights this model learned earlier.
+        "initial_weights": started_from["weights"] if started_from else None,
     }
-    job, active = job_manager.submit(request.kind, "learn", task_params, config, provenance)
+    file_path = request.file_path
+    job, active = job_manager.submit(
+        request.kind, "learn", task_params, config, provenance,
+        on_done=lambda result: _keep_learned_weights(file_path, result, started_from),
+    )
     if job is None:
         raise HTTPException(
             status_code=409,
@@ -3140,6 +3291,11 @@ def structural_change(request: StructuralChangeRequest):
     # app's ModelIsViewOnly handler: 409 with the rule's own reason.
     edit_lock.guard(request.file_path)
 
+    original_source = path.read_text()
+    # #673: a trial set must leave a model that still builds; if it doesn't,
+    # the file is put back as it was and the change is refused.
+    is_set = request.changes.get("action") in trial_sets.SET_ACTIONS
+    before = original_source if is_set else None
     try:
         updated_source = apply_structural_change(request.file_path, request.changes)
     except (ValueError, NotImplementedError) as e:
@@ -3147,7 +3303,29 @@ def structural_change(request: StructuralChangeRequest):
 
     try:
         model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
+        action = str(request.changes.get("action", ""))
+        if model.get("error") and (action.endswith("learning_pathway") or action in ("add_port", "remove_port")):
+            # #657, #656: learning and ports are added (or taken out) only
+            # when PsyNeuLink can build the result. Otherwise the file goes
+            # back as it was and the reason comes back instead: nothing to undo.
+            write_generated_source(path, original_source, operation="change the graph")
+            if action.endswith("learning_pathway"):
+                detail = _learning_refusal(str(model["error"]))
+            else:
+                detail = f"PsyNeuLink couldn't build the model with this change, so it wasn't made: {model['error']}"
+            raise HTTPException(status_code=400, detail=detail)
+        why = trial_sets.failed_to_build(updated_source, request.changes, model) if is_set else None
+        if why:
+            raise RuntimeError(why)
+    except HTTPException:
+        raise
     except Exception as e:
+        if is_set:
+            write_model_source(path, before)
+            raise HTTPException(
+                status_code=400,
+                detail=f"The model didn't build with this change, so the code was left as it was: {e}",
+            )
         return LoadModelResponse(
             model=_attach_dangling(
                 _failed_model(e),
@@ -3158,6 +3336,46 @@ def structural_change(request: StructuralChangeRequest):
 
     layout = load_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
+
+
+def _learning_refusal(error: str) -> str:
+    """PsyNeuLink's reason a learning change didn't build, said plainly (#657)."""
+    hint = ""
+    if "already has an identical Projection" in error:
+        hint = (
+            " The two nodes are already joined by a projection the code doesn't name. Give it a "
+            "variable (for example `a_to_b = pnl.MappingProjection(sender=a, receiver=b)`), and "
+            "the learning pathway will train that projection."
+        )
+    return f"PsyNeuLink couldn't build the model with this change, so it wasn't made: {error}{hint}"
+
+
+class LearningCallsRequest(BaseModel):
+    source: str
+
+
+@router.post("/model/learning-calls")
+def learning_calls(request: LearningCallsRequest):
+    """The learning the model's code adds (#657): each learning-pathway call,
+    and each node built with ``enable_learning=True``. Read from the code the
+    page holds, so the menus and the Inspector offer "Remove learning" for
+    exactly what is written."""
+    from app.services.learning_pathway_writer import list_learning
+
+    return list_learning(request.source)
+
+
+class DeclaredPortsRequest(BaseModel):
+    source: str
+
+
+@router.post("/model/declared-ports")
+def declared_ports(request: DeclaredPortsRequest):
+    """The ports each mechanism's code writes in its constructor (#656), so
+    the Inspector offers "Remove port" for exactly those."""
+    from app.services.port_writer import list_declared_ports
+
+    return list_declared_ports(request.source)
 
 
 class ConvertRequest(ModelViewRequest):
@@ -3260,6 +3478,8 @@ def _tutorial_working_dir(tutorial: str) -> Path:
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
+    # Clean includes the weights: a walkthrough starts from its code's (#672).
+    trained_weights.session_weights.forget_under(folder)
     return folder
 
 
@@ -3309,6 +3529,8 @@ def reset_demo(request: ResetDemoRequest):
     folder = _tutorial_working_dir(request.tutorial) if request.tutorial else working_copies.demo_copies_dir()
     working = folder / f"{request.demo_name}.py"
     write_model_source(working, pristine.read_text())
+    # Back to the original, weights too (#672).
+    trained_weights.session_weights.forget(working)
     # #543: an example's element names come with it (stroop_with_labels.elements.yaml).
     if pristine.parent == CUSTOM_EXAMPLES_DIR:
         elements = pristine.with_name(f"{request.demo_name}.elements.yaml")
@@ -3460,6 +3682,8 @@ def load_reference_model(request: LoadReferenceRequest):
     restored = bool(had_edits and request.restore_pristine)
     if not had_edits or restored:
         write_model_source(working, pristine_text)
+    if restored:
+        trained_weights.session_weights.forget(working)  # #672
 
     # Seed the sidecar bundle — labels/layout plus any named variants and the
     # layout index (.psyneuview.json) — so the working copy reproduces the
@@ -4422,6 +4646,19 @@ class ConnectionTargetsRequest(BaseModel):
     sender: str
 
 
+@router.get("/palette/availability")
+def palette_availability():
+    """Which Components-panel items this PsyNeuLink can't make (#620, #621):
+    ``{"unavailable": {type: reason}}``, asked of the model runner so it
+    follows the PsyNeuLink in use. The panel hides each, saying why."""
+    from app.services.sandbox import run_in_sandbox
+
+    result = run_in_sandbox("palette_check", {})
+    if "unavailable" not in result:
+        raise HTTPException(status_code=503, detail=result.get("error", "No answer"))
+    return result
+
+
 @router.post("/model/connection-targets")
 def connection_targets_endpoint(request: ConnectionTargetsRequest):
     """Which nodes a drag from ``sender`` could be dropped on (#253):
@@ -4436,3 +4673,76 @@ def connection_targets_endpoint(request: ConnectionTargetsRequest):
     if "targets" not in result:
         raise HTTPException(status_code=400, detail=result.get("error", "No targets"))
     return result
+
+
+# --- Trial sets (#673) ---
+
+
+class TrialSetNode(BaseModel):
+    varName: str
+    name: str
+    role: str = "input"
+    ports: list[dict] = []
+
+
+class TrialFileParseRequest(BaseModel):
+    nodes: list[TrialSetNode]
+    kind: str = "run"
+    # The file's text (a browser reads it), or its path (the Mac app's
+    # native picker gives a path, PsyNeuView-MacApp's pnvFile bridge).
+    text: str | None = None
+    path: str | None = None
+    filename: str | None = None
+
+
+@router.post("/trial-sets/parse")
+def parse_trial_file(request: TrialFileParseRequest):
+    """Read trials from a CSV, YAML or JSON file for the import preview.
+
+    Nothing is written: the page shows what was read, with each problem
+    named by row and column, and the user chooses what to do with it.
+    """
+    name = request.filename or (Path(request.path).name if request.path else "trials.csv")
+    text = request.text
+    if text is None:
+        if not request.path:
+            raise HTTPException(status_code=400, detail="No file was given.")
+        p = Path(request.path).expanduser()
+        if p.suffix.lower() not in trial_sets.IMPORT_SUFFIXES:
+            raise HTTPException(status_code=400, detail="Trials are read from CSV, YAML or JSON files.")
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail=f"There's no file at {p}.")
+        if p.stat().st_size > trial_sets.MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=400, detail="That file is too large to read as trials (over 5 MB).")
+        text = p.read_text(encoding="utf-8-sig", errors="replace")
+    elif len(text.encode("utf-8")) > trial_sets.MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=400, detail="That file is too large to read as trials (over 5 MB).")
+    fmt = Path(name).suffix.lstrip(".") or "csv"
+    result = trial_sets.parse_trials_file(
+        text, fmt, [n.model_dump() for n in request.nodes], request.kind,
+    )
+    result["filename"] = name
+    return result
+
+
+class TrialSetExportRequest(BaseModel):
+    format: str = "csv"
+    kind: str = "run"
+    name: str | None = None
+    nodes: list[TrialSetNode]
+    inputs: dict
+    targets: dict | None = None
+    epochs: int | None = None
+
+
+@router.post("/trial-sets/export")
+def export_trial_set(request: TrialSetExportRequest):
+    """A set's trials as CSV, YAML or JSON text, for the page to save."""
+    try:
+        text = trial_sets.export_trials(
+            request.format, request.kind, [n.model_dump() for n in request.nodes],
+            request.inputs, request.targets, request.epochs, request.name,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"text": text}

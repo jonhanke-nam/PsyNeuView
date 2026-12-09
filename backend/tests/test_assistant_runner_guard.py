@@ -475,7 +475,11 @@ def test_a_source_checkout_is_not_purged_or_re_imported(st):
 WORKER_TASKS = [
     "introspect", "run", "learn", "get_input_nodes", "show_graph",
     "export_mdf", "mdf_gaps", "connection_options", "connection_targets",
+    "weights_shapes",
 ]
+# Tasks that open no model file at all, so there is nothing to refuse: the
+# Components panel's check of what this PsyNeuLink can make (#620).
+NO_MODEL_TASKS = ["palette_check"]
 
 
 def _direct_worker(payload: dict, *, env_state=None) -> dict:
@@ -492,7 +496,7 @@ def test_the_worker_lists_exactly_these_tasks():
     """A new task in the worker has to be added to the direct-start test below."""
     source = Path(WORKER_PATH).read_text(encoding="utf-8")
     block = source.split("TASKS = {", 1)[1].split("}", 1)[0]
-    assert sorted(re.findall(r'"(\w+)":', block)) == sorted(WORKER_TASKS)
+    assert sorted(re.findall(r'"(\w+)":', block)) == sorted(WORKER_TASKS + NO_MODEL_TASKS)
 
 
 @pytest.mark.parametrize("task", WORKER_TASKS)
@@ -504,6 +508,16 @@ def test_every_worker_task_refuses_an_unreviewed_model_when_started_directly(st,
               "epochs": 1, "num_trials": 1, "source": "poc", "target": "poc"}
     result = _direct_worker({"task": task, "params": params}, env_state=review.state_path())
     assert result.get("unreviewed_import") == str(st["agent_file"].resolve()), result
+    assert not st["marker"].exists()
+
+
+@pytest.mark.parametrize("task", NO_MODEL_TASKS)
+def test_a_task_with_no_model_never_runs_the_one_it_is_given(st, task):
+    """A task that opens no model (#620), even handed an unreviewed model's
+    path, runs none of it."""
+    params = {"file_path": str(st["agent_file"]), "composition_name": "poc"}
+    result = _direct_worker({"task": task, "params": params}, env_state=review.state_path())
+    assert "error" not in result, result
     assert not st["marker"].exists()
 
 

@@ -116,6 +116,7 @@ def run_model(
     execution_mode: str | None = None,
     log_nodes: list[str] | None = None,
     on_progress=None,
+    initial_weights: dict | None = None,
 ) -> dict:
     """Execute a composition from a .py file with the given inputs.
 
@@ -142,6 +143,8 @@ def run_model(
             "execution_mode": execution_mode,
             "log_nodes": log_nodes,
             "stream_progress": on_progress is not None,
+            # #672: the weights this model learned earlier in the session.
+            "initial_weights": initial_weights,
         }, on_progress=on_progress)
     with assistant_review.guard_imports():
         return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
@@ -234,12 +237,18 @@ def _run_model_inprocess(
             if hasattr(node, "log"):
                 node.log.set_log_conditions("value")
         mode, effective_mode, mode_reason = _resolve_run_execution_mode(pnl, execution_mode)
-        from app.services.sandbox_worker import add_trial_timing
+        from app.services.sandbox_worker import (
+            add_trial_timing,
+            control_allocations_result,
+            controller_search,
+            watch_control_allocations,
+        )
 
         run_kwargs = {"inputs": pnl_inputs, "execution_mode": mode}
         from app.services.output_labels import attach_output_labels, watch_output_labels
 
         label_recorder = watch_output_labels(comp, run_kwargs)  # #459
+        control_signals, control_per_trial = watch_control_allocations(comp, run_kwargs)  # #658
         trial_seconds = add_trial_timing(run_kwargs)  # #334
         comp.run(**run_kwargs)
         raw_results = list(comp.results)
@@ -285,6 +294,10 @@ def _run_model_inprocess(
             **output_labels,
             "logs": node_logs,
             "numTrials": len(trial_results),
+            "controlAllocations": control_allocations_result(
+                control_signals, control_per_trial, len(trial_results)
+            ),
+            "controllerSearch": controller_search(comp),
         }
 
     except Exception as e:
@@ -303,6 +316,7 @@ def learn_model(
     learning_rate: float | None = None,
     execution_mode: str | None = None,
     use_sandbox: bool = True,
+    initial_weights: dict | None = None,
 ) -> dict:
     """Train a learning-capable composition with supervised targets (#534, L1).
 
@@ -331,6 +345,7 @@ def learn_model(
             "epochs": epochs,
             "learning_rate": learning_rate,
             "execution_mode": execution_mode,
+            "initial_weights": initial_weights,
         })
     with assistant_review.guard_imports():
         return _learn_model_inprocess(

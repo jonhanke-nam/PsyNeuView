@@ -9,7 +9,8 @@
  *
  * Now it has two states, open (the word list) and folded (the icon strip),
  * and it is never hidden. Every way in or out is driven here: its edge tab,
- * the graph toolbar's ◧, ⌘4, Layout ▸ Components panel, the layout presets,
+ * ⌘4, Layout ▸ Components panel (open), the layout presets (the graph
+ * toolbar's ◧ went, #608 decision 2),
  * the canvas menu's Show Components…, the "How the panel starts" setting, and
  * an old remembered hide. After each, the tab is on screen and brings the
  * panel back. The same contract is checked on the code editor and the bottom
@@ -104,11 +105,12 @@ test.describe("the Components panel has one control, like the other panels (#553
     }
   });
 
-  test("open and folded are its only states: ◧, the tab and the canvas menu", async ({ page }) => {
+  test("open and folded are its only states: the tab and the canvas menu", async ({ page }) => {
     await openStroop(page);
     const palette = page.getByTestId("palette-sidebar");
     const width = async () => (await palette.boundingBox())?.width ?? 0;
-    const toolbar = page.getByTestId("palette-toggle");
+    // #608 decision 2: no ◧ in the graph toolbar.
+    await expect(page.getByTestId("palette-toggle")).toHaveCount(0);
 
     // No toggle inside the panel any more: the ✕ that hid it outright is gone.
     await expect(palette.getByTitle("Close palette")).toHaveCount(0);
@@ -116,20 +118,16 @@ test.describe("the Components panel has one control, like the other panels (#553
 
     // Open: the word list, the tab says fold.
     await expect(palette.getByTestId("palette-fold")).toBeVisible();
-    await expect(toolbar).toHaveAttribute("aria-expanded", "true");
-    await expect(toolbar).toHaveAttribute("title", "Fold the Components panel to the icon strip");
 
-    // ◧ folds it to the strip, as the tab does; the strip keeps its tab.
-    await toolbar.click();
+    // The tab folds it to the strip; the strip keeps its tab.
+    await palette.getByTestId("palette-fold").click();
     await expect.poll(width).toBe(48);
     await expectOnScreen(palette.getByTestId("palette-strip-expand"));
-    await expect(toolbar).toHaveAttribute("aria-expanded", "false");
-    await expect(toolbar).toHaveAttribute("title", "Show the full Components panel");
-    // ...and again, from the strip: ◧ opens it, never hides it.
-    await toolbar.click();
+    // ...and again, from the strip: the tab opens it, never hides it.
+    await palette.getByTestId("palette-strip-expand").click();
     await expect.poll(width).toBe(260);
     await expectOnScreen(palette.getByTestId("palette-fold"));
-    await toolbar.click();
+    await palette.getByTestId("palette-fold").click();
     await expect.poll(width).toBe(48);
 
     // The canvas menu's Show Components… opens it.

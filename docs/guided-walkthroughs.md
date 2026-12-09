@@ -246,7 +246,7 @@ feeds it inputs that stay different).
 | `runModel: true` | clicks **Run Model** and waits for the results |
 | `setTrialInputs: { <node>: [trials…] }` | fills each node's Run-panel **Paste CSV** box. Combine with `runModel: true` in the same step |
 | `train: { inputs, targets?, epochs }` | sets the Learn tab's trial count, fills every cell, sets epochs, starts learning, and waits for the step's own `done`. Leave `targets` out for a model with none |
-| `pickSet: { tab: run \| learn, name }` | chooses a set the model declares from that tab's **From** menu. For `learn` it then starts learning and waits for the step's own `done`; for `run`, add `runModel: true` |
+| `pickSet: { tab: run \| learn, name }` | chooses a set the model declares from that tab's **Trial set** selector. For `learn` it then starts learning and waits for the step's own `done`; for `run`, add `runModel: true` |
 | `click: <testid>` | clicks the element with that `data-testid` |
 | `next: true` | presses the bar's **Next** |
 | `pressKey: <key>` | presses a key, by Playwright's name (`Escape`) |
@@ -449,13 +449,14 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   "Open the Bistable Attractor demo" matched itself.
 - **A set over 100 trials isn't preloaded.** The Run tab fills in a model's
   first declared set only up to `MAX_PRELOAD_TRIALS`; a longer one is in the
-  From menu but has to be picked (`pickSet`). The Conflict Monitoring sets are
+  Trial set selector but has to be picked (`pickSet`). The Conflict Monitoring sets are
   150 trials, so that walkthrough picks them.
-- **Trained weights don't survive into a run.** Each run and each training
-  re-executes the model file, so a run after training uses the file's starting
-  weights. A walkthrough that wants to show what a network learned reads the
-  training's last pass (the job's `results`) in its test, and says so in its
-  instruction, as the semantic-network one does.
+- **Trained weights carry into the next run (#672).** As in PsyNeuLink, a
+  run after training uses the learned weights, and another training continues
+  from them, until *Reset to the code's weights*. (Until #672 each run started
+  from the file's weights, so walkthroughs read the training's last pass, the
+  job's `results`; that still works.) A walkthrough that trains twice and
+  expects the same numbers both times must reset in between.
 - **Mind the Learn tab's per-epoch cost.** It trains one epoch at a time to
   stream progress, so a training's time is about epochs × a fixed overhead
   (about 0.16 s per epoch for the 24-trial semantic network, 16 s for 100

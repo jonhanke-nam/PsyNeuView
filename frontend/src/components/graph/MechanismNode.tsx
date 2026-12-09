@@ -17,6 +17,7 @@ import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor
 import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
+import { STALE_STYLE } from "@/stores/runStaleness";
 import { useRunResults } from "@/stores/runResultsStore";
 import { outputLabelText, outputLabelTitle, pillLabels as pnlPillLabels } from "@/utils/resultLabels";
 import { ranAtStep } from "@/utils/stepHighlight";
@@ -258,6 +259,25 @@ export const MechanismNode = memo(function MechanismNode({
   // carry no projection) keep their fixed dot.
   const floatingPorts = useGraphSettings((s) => s.floatingPorts);
   const showConnDots = showPortDots && !floatingPorts;
+  // #656: a port no projection uses has no edge to draw its dot, so under
+  // floating attachment it keeps its fixed dot: every port shows with Show
+  // ports on, a newly added one included. Read as one string, so the node
+  // redraws only when its own unused ports change.
+  const unusedPorts = useModelStore((s) => {
+    if (!showPortDots || !floatingPorts) return "";
+    const d = data as { inputPorts?: { name: string }[]; outputPorts?: { name: string }[] };
+    const used = new Set<string>();
+    for (const e of s.edges) {
+      if (e.target === id) used.add(`in:${e.targetHandle ?? d.inputPorts?.[0]?.name ?? ""}`);
+      if (e.source === id) used.add(`out:${e.sourceHandle ?? d.outputPorts?.[0]?.name ?? ""}`);
+    }
+    return [
+      ...(d.inputPorts ?? []).map((p) => `in:${p.name}`),
+      ...(d.outputPorts ?? []).map((p) => `out:${p.name}`),
+    ].filter((k) => !used.has(k)).join("\n");
+  });
+  const portDotShown = (role: "in" | "out", name: string) =>
+    showConnDots || (unusedPorts !== "" && unusedPorts.split("\n").includes(`${role}:${name}`));
   const showNodeNames = useGraphSettings((s) => s.showNodeNames);
   const showNodeElements = useGraphSettings((s) => s.showNodeElements);
   const showExecutionOrder = useGraphSettings((s) => s.showExecutionOrder);
@@ -441,6 +461,9 @@ export const MechanismNode = memo(function MechanismNode({
 
   // Execution trace state
   const executionCounts = useModelStore((s) => s.executionCounts);
+  // #674: the run behind the badge and value pill is out of date: both stay,
+  // dimmed, and say so on hover. Undo back makes them current again.
+  const runOutOfDate = useRunResults((s) => s.stale);
   const executionTrace = useModelStore((s) => s.executionTrace);
   const traceStep = useModelStore((s) => s.traceStep);
 
@@ -805,11 +828,15 @@ export const MechanismNode = memo(function MechanismNode({
             lineHeight: "16px",
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
+            ...(runOutOfDate ? STALE_STYLE : {}),
           }}
+          data-testid={`run-badge-${d.label}`}
+          data-stale={runOutOfDate ? "true" : "false"}
           title={
-            traceStep !== null
+            (traceStep !== null
               ? `Fired ${execCount} of ${totalExecCount} time${totalExecCount > 1 ? "s" : ""} so far`
-              : `Executed ${totalExecCount} time${totalExecCount > 1 ? "s" : ""}`
+              : `Executed ${totalExecCount} time${totalExecCount > 1 ? "s" : ""}`) +
+            (runOutOfDate ? ". Out of date: from an earlier run." : "")
           }
         >
           {traceStep !== null ? `${execCount}/${totalExecCount}` : execCount}
@@ -965,11 +992,13 @@ export const MechanismNode = memo(function MechanismNode({
         // #210: a node showing just its name is only tall enough for that, so
         // the pill hangs just below it, and stepping doesn't resize the node.
         <div
-          style={
-            showNodeElements
+          data-stale={runOutOfDate ? "true" : "false"}
+          style={{
+            ...(showNodeElements
               ? { position: "relative", marginTop: 4 }
-              : { position: "absolute", top: "calc(100% + 2px)", left: "50%", transform: "translateX(-50%)", zIndex: 5 }
-          }
+              : { position: "absolute", top: "calc(100% + 2px)", left: "50%", transform: "translateX(-50%)", zIndex: 5 }),
+            ...(runOutOfDate ? STALE_STYLE : {}),
+          }}
         >
           <div
             data-testid={`value-pill-${d.label}`}
@@ -1200,7 +1229,7 @@ export const MechanismNode = memo(function MechanismNode({
                     width: 8,
                     height: 8,
                     border: "2px solid var(--pnv-surface)",
-                    visibility: showConnDots ? "visible" : "hidden",
+                    visibility: portDotShown("in", port.name) ? "visible" : "hidden",
                     cursor: "help",
                   }}
                 >
@@ -1232,7 +1261,7 @@ export const MechanismNode = memo(function MechanismNode({
                     width: 8,
                     height: 8,
                     border: "2px solid var(--pnv-surface)",
-                    visibility: showConnDots ? "visible" : "hidden",
+                    visibility: portDotShown("out", port.name) ? "visible" : "hidden",
                     cursor: "help",
                   }}
                 >

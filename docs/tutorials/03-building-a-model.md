@@ -21,20 +21,25 @@ run it immediately (see [Running a model](02-running-a-model.md)).
 ## 2. Add components from the palette
 
 The **Components** palette (left of the canvas) holds every PsyNeuLink building
-block, grouped into mechanisms, projections, compositions, functions, and ports.
-The groups start closed so the palette opens short — **click** a heading to open
-one.
+block, grouped as PsyNeuLink groups them: mechanisms (processing, then
+modulatory), projections, compositions and functions. Each is shown by its
+PsyNeuLink class name, such as TransferMechanism; **Names in the panel** in ⚙
+Settings ▸ Appearance ▸ Components panel can show short names instead. The
+groups start closed so the palette opens short — **click** a heading to open
+one. Search finds a component by its class name, its short name or its group,
+and each result shows its group in grey.
 
 ![The Components palette](assets/building/02-palette.png)
 
-The small arrow tab at the top of the panel's right edge (**‹**) folds it to
-the **icon strip**, a narrow column with one menu per category under a small
-**All** heading; the same tab, now **›**, opens the full panel again. To keep your favourite and
-recently used components in the strip too, turn on **Show favourite and
-recently used components in the icon strip** in ⚙ Settings ▸ Appearance ▸
-Components panel: they sit at the bottom under a **Recent** heading. To make a
-component a favourite, hover its row and click the empty star that appears; a
-favourite keeps its filled star.
+The small arrow tab on the panel's right edge (**‹**) folds it to the **icon
+strip**, a narrow column with one menu per category (each with a small corner
+chevron); the same tab, now **›**, opens the full panel again, as do ⌘4 and
+Layout ▸ Components panel (open). Hover or Tab to an icon to see what it is,
+or turn on **Icon strip labels** in Settings for its name under it. To keep
+your Favorites and Recent components in the strip too, turn on **Show
+Favorites and Recent components in the icon strip**: they sit at the bottom,
+under a thin line. To add a component to your Favorites, hover its row and
+click the empty star that appears; a favorite keeps its filled star.
 
 There are two ways to add a component, and they do exactly the same thing:
 

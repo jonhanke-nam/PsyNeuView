@@ -669,6 +669,16 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
   transform: translate(-50%, -50%);
 }
 
+/* #624: on a read-only model nothing can be added, so the panel's add
+   actions (component rows and shortcut tiles) are greyed and say so on a
+   click; the category menus and search still work, to look. #620: so is an
+   item this PsyNeuLink can't make, its tooltip saying why. */
+.pnv-palette-read-only [data-testid="palette-item"],
+[data-testid="palette-item"][data-unavailable="true"] {
+  opacity: 0.45;
+  cursor: not-allowed !important;
+}
+
 /* #622: a base row's "base" marker, a small tag after the name. It never
    shrinks, so the name takes the ellipsis instead; its 12px line is under the
    name's, so the row keeps its height. */
@@ -748,6 +758,13 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-run-inputs * {
   scroll-margin-top: var(--run-sticky-row-h, 0px);
 }
+/* Inside a node's box its own header sticks too, just below the Run row, so
+   the box's contents (Paste CSV, a trial's boxes) stop below both: a control
+   scrolled to under the header can be neither seen nor clicked. The header
+   itself keeps the Run row's margin. */
+.pnv-run-inputs .pnv-run-node *:not(.pnv-run-node-header, .pnv-run-node-header *) {
+  scroll-margin-top: calc(var(--run-sticky-row-h, 0px) + var(--run-node-header-h, 0px));
+}
 
 /* Read by screen readers, not drawn: a live region or a label that takes no
    room (the usual visually-hidden pattern). */
@@ -792,4 +809,11 @@ html.pnv-reduce-motion *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* #674: a derived view that is out of date keeps its old values, dimmed (the
+   same 0.45 as STALE_STYLE), while its out-of-date note stays at full
+   strength. No transition, so nothing moves for Reduce motion. */
+.pnv-out-of-date > :not([role="status"]) {
+  opacity: 0.45;
 }

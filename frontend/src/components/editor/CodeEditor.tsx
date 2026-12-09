@@ -243,6 +243,7 @@ const SIDECAR_ROLE: Record<string, string> = {
   labels: "Element names", // the element-names file (#459)
   layout: "Layout",
   settings: "Settings",
+  weights: "Trained weights", // #672
 };
 const sidecarRole = (kind: string): string =>
   SIDECAR_ROLE[kind] || kind.charAt(0).toUpperCase() + kind.slice(1);

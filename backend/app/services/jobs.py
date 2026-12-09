@@ -43,8 +43,11 @@ TERMINAL_STATUSES = ("done", "error", "canceled")
 
 
 class Job:
-    def __init__(self, kind: str, config: dict, provenance: dict):
+    def __init__(self, kind: str, config: dict, provenance: dict, on_done=None):
         self.id = uuid.uuid4().hex[:12]
+        # Called with a successful job's result before anyone sees it, and may
+        # change it (#672: a Learn's weights are kept, not sent).
+        self._on_done = on_done
         self.kind = kind
         self.config = config
         self.provenance = provenance
@@ -88,6 +91,14 @@ class Job:
             terminal["error"] = error
         if status == "error" and result and result.get("errorId"):
             terminal["errorId"] = result["errorId"]  # its full traceback (#633)
+        with self._lock:
+            if self.status in TERMINAL_STATUSES:
+                return
+        if status == "done" and isinstance(result, dict) and "error" not in result and self._on_done is not None:
+            try:
+                self._on_done(result)
+            except Exception:  # noqa: BLE001 — keeping weights must never fail the job
+                logger.exception("job %s: on_done failed", self.id)
         with self._lock:
             if self.status in TERMINAL_STATUSES:
                 return
@@ -141,7 +152,7 @@ class JobManager:
         )
 
     def submit(self, kind: str, task: str, task_params: dict,
-               config: dict, provenance: dict) -> tuple[Job | None, Job | None]:
+               config: dict, provenance: dict, on_done=None) -> tuple[Job | None, Job | None]:
         """Returns (job, None) on success or (None, active_job) when busy.
 
         One job at a time (v1): matches the single sandbox-worker model
@@ -152,7 +163,7 @@ class JobManager:
             if active is not None:
                 return None, active
             self._prune_finished()
-            job = Job(kind, config, provenance)
+            job = Job(kind, config, provenance, on_done=on_done)
             self._jobs[job.id] = job
         thread = threading.Thread(
             target=self._run, args=(job, task, task_params), daemon=True

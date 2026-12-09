@@ -11,7 +11,7 @@ import secrets
 import stat
 from pathlib import Path
 
-from app.services import edit_lock, pnl_source_guard
+from app.services import edit_lock, pnl_source_guard, trial_sets
 from app.services.code_view import code_only_lines, code_only_text
 from app.services.watcher import file_watcher
 
@@ -614,6 +614,13 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         remove_nodes: {var_names}: several at once, one write (one undo step)
         add_projection: {var_name, sender, receiver, type}
         remove_projection: {var_name}
+        add_learning_pathway: {composition, learning_type, pathway, learning_rate?} (#657)
+        remove_learning_pathway: {lines?, nodes?} (#657)
+        add_port: {var_name, port_kind, name, size?, existing} (#656)
+        remove_port: {var_name, port_kind, name} (#656)
+        set_controller / remove_controller: see controller_writer (#658)
+        add_trial_set / rename_trial_set / duplicate_trial_set /
+        delete_trial_set: see ``trial_sets`` (#673)
 
     Returns the updated source.
     """
@@ -647,6 +654,31 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         source = _set_termination_conditions(source, changes)
     elif action == "set_scheduler_mode":
         source = _set_scheduler_mode(source, changes)
+    elif action in ("add_learning_pathway", "remove_learning_pathway"):
+        # #657: PsyNeuLink's own learning call, written or taken out.
+        from app.services.learning_pathway_writer import add_learning_pathway, remove_learning_pathway
+
+        source = (add_learning_pathway if action.startswith("add") else remove_learning_pathway)(source, changes)
+    elif action in ("add_port", "remove_port"):
+        # #656: a port written into (or taken out of) a mechanism's constructor.
+        from app.services.port_writer import add_port, remove_port
+
+        source = (add_port if action == "add_port" else remove_port)(source, changes)
+    elif action == "set_controller":
+        # #658: add a composition's controller, or replace it ("Edit
+        # controller…") in the same write, so one Undo restores the old one.
+        from app.services.controller_writer import set_controller
+
+        source = set_controller(source, changes)
+    elif action == "remove_controller":
+        from app.services.controller_writer import remove_controller
+
+        source = remove_controller(source, changes)
+    elif action in trial_sets.SET_ACTIONS:
+        # Trial sets (#673): module-level dicts in PsyNeuLink's own shapes.
+        source = trial_sets.apply(source, changes)
+        write_generated_source(path, source, operation="change a trial set")
+        return source
     else:
         raise ValueError(f"Unknown structural action: {action}")
 
@@ -772,6 +804,28 @@ def is_function_type(type_name: str) -> bool:
     )
 
 
+#: Compositions that wrap the model rather than sit inside it (#620): a
+#: ParameterEstimationComposition takes the model as ``model=``, so it can't
+#: be one of that model's nodes. It is written after the model is built.
+WRAPPING_COMPOSITIONS = frozenset({"ParameterEstimationComposition"})
+
+
+def _add_wrapping_composition(source: str, var_name: str, comp_type: str, params: dict, comp_var: str | None) -> str:
+    """Write a composition that wraps ``comp_var`` (``model=comp_var``) once
+    the model is built, never adding it to it (#620): at the end of the file,
+    or before a top-level ``if __name__ == "__main__":`` block."""
+    params = dict(params)
+    if comp_var and "model" not in params:
+        params["model"] = comp_var
+    parts = [f"    {k}={v}" for k, v in params.items()] + [f"    name='{var_name}'"]
+    declaration = f"{var_name} = pnl.{comp_type}(\n" + ",\n".join(parts) + "\n)\n"
+    lines = source.rstrip("\n").splitlines()
+    main = next((i for i, l in enumerate(lines) if re.match(r"^if\s+__name__\s*==", l)), None)
+    if main is None:
+        return "\n".join(lines) + "\n\n" + declaration
+    return "\n".join(lines[:main]).rstrip("\n") + "\n\n" + declaration + "\n\n" + "\n".join(lines[main:]) + "\n"
+
+
 def _add_node(source: str, changes: dict) -> str:
     """Add a new mechanism declaration to the Mechanisms section."""
     var_name = changes["var_name"]
@@ -784,6 +838,9 @@ def _add_node(source: str, changes: dict) -> str:
         )
     params = changes.get("params", {})
     comp_var = changes.get("composition", None)
+
+    if mech_type in WRAPPING_COMPOSITIONS:
+        return _add_wrapping_composition(source, var_name, mech_type, params, comp_var)
 
     # Build parameter string
     param_parts = []

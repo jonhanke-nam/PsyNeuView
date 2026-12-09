@@ -53,12 +53,15 @@ import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
 import { FailedOpenBanner } from "./FailedOpenBanner";
 import { LayoutUpdateNotice } from "./LayoutUpdateNotice";
+import { SavedWeightsNotice } from "./SavedWeightsNotice";
 import { HiddenPartsNotice } from "./HiddenPartsNotice";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { ValidationPanel } from "./ValidationPanel";
 import { FocusBreadcrumb } from "./FocusBreadcrumb";
 import { GraphToolbar } from "./GraphToolbar";
 import { PaletteSidebar } from "./PaletteSidebar";
+import { useControllerDialogStore } from "@/stores/controllerDialogStore";
+import { canvasControllerItems } from "./controllerMenuItems";
 import { NodeContextMenu } from "./NodeContextMenu";
 import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
 import { TourOverlay } from "./TourOverlay";
@@ -66,6 +69,9 @@ import { KeyboardPlacer } from "./KeyboardPlacer";
 import { addNodeToModel, deleteProjection, deleteSchedulingCondition, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
 import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
+import { ParameterEstimationDialog } from "./ParameterEstimationDialog";
+import { type Direction, ProjectionDirectionChooser } from "./ProjectionDirectionChooser";
+import { firstRole, useProjectionOrderStore } from "@/stores/projectionOrderStore";
 import { inNodeLayer } from "./canvasLayers";
 import { registerCommand } from "@/shortcuts/commands";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
@@ -350,6 +356,11 @@ async function resyncFromFile(
   } catch {
     // The error notification above already told the user the edit did not take.
   }
+}
+
+/** #608 decision 3: a short name in the hint is followed by its class name. */
+function classAfter(pick: { type: string; label: string }): string {
+  return pick.label === pick.type ? "" : ` (${pick.type})`;
 }
 
 export function GraphCanvas() {
@@ -744,6 +755,7 @@ export function GraphCanvas() {
 
   // #252: a component picked up in the panel goes where the graph is clicked.
   const armed = usePaletteStore((s) => s.armed);
+  const projectionOrder = useProjectionOrderStore((s) => s.order);
   // #348/#349: a function isn't a node. It goes onto a mechanism, as its
   // function=, and is never written into the code by itself. Picked up and
   // clicked, or dragged and dropped (#354): the same checks, the same change.
@@ -774,6 +786,24 @@ export function GraphCanvas() {
     if (isFunctionType(pick.type)) {
       // Refused, the pick stays; put on, it is put down unless Option is held.
       if (putFunctionOn(pick.type, onNode) && !e.altKey) usePaletteStore.getState().setArmed(null);
+      return true;
+    }
+    if (isProjectionType(pick.type)) {
+      // #618: a projection connects two nodes. Picked up, the first node
+      // clicked is one end (the sender, the receiver or either, by Settings
+      // ▸ General ▸ Connecting with a projection); the next click names the
+      // other. A click elsewhere keeps waiting.
+      if (onNode?.type === "mechanismNode" || onNode?.type === "compositionNode") {
+        const firstVarName = onNode.data?.varName || onNode.id;
+        setPendingProjectionGesture({
+          firstNodeId: onNode.id,
+          firstVarName,
+          firstLabel: onNode.data?.label || firstVarName,
+          firstRole: firstRole(useProjectionOrderStore.getState().order),
+          projType: pick.type,
+        });
+        usePaletteStore.getState().setArmed(null);
+      }
       return true;
     }
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
@@ -811,13 +841,14 @@ export function GraphCanvas() {
     // Option (Alt) keeps it picked up, for putting down several.
     if (!e.altKey) usePaletteStore.getState().setArmed(null);
     return true;
-  }, [filePath, setSource, loadModelFromServer, addNotification, screenToFlowPosition, getInternalNode, putFunctionOn]);
+  }, [filePath, setSource, loadModelFromServer, addNotification, screenToFlowPosition, getInternalNode, putFunctionOn, setPendingProjectionGesture]);
   // #411: picked up from the keyboard, KeyboardPlacer puts it down: at a
   // point it chose (a component, top level), or on the mechanism it chose (a
   // function). The same changes a click makes.
   const placeFromKeyboard = useCallback((at: { x: number; y: number }, keep: boolean) => {
     const pick = usePaletteStore.getState().armed;
-    if (!pick || !filePath) return;
+    // #618: a projection is never put down as a node.
+    if (!pick || !filePath || isProjectionType(pick.type)) return;
     void addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, at)
       .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); });
     if (!keep) usePaletteStore.getState().setArmed(null);
@@ -847,11 +878,94 @@ export function GraphCanvas() {
     return () => registerVisibleCentre(null);
   }, [screenToFlowPosition]);
 
+  // #618: the projection, made once its direction is known.
+  const makePanelProjection = useCallback(async (d: Direction, projType: string) => {
+    if (!filePath) return;
+    const resp = await fetch("/api/model/load", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_path: filePath, ...modelLoadOptions() }),
+    });
+    const data = await resp.json();
+    const compVarName = data.model?.compositions?.[0]?.varName;
+    if (!compVarName) return;
+    const made = await createProjectionOnServer(
+      filePath, d.sender, d.receiver, compVarName, setSource, loadModelFromServer, undefined, undefined, projType,
+    );
+    // #625: a projection from the panel is recorded once it is made.
+    if (made) usePaletteStore.getState().addRecentlyUsed(projType);
+  }, [filePath, setSource, loadModelFromServer]);
+  // #618: Either order, with both ways possible: which way, asked here.
+  const [directionChooser, setDirectionChooser] = useState<
+    { x: number; y: number; projType: string; options: Direction[] } | null
+  >(null);
+  // #618: the second end clicked. In a fixed order the roles are known and
+  // PsyNeuLink is asked whether that way connects; refused, the reason is
+  // said and the gesture keeps waiting for another node. In either order
+  // both ways are asked: one way works, it is made; both, the user picks.
+  const finishProjection = useCallback(async (
+    g: NonNullable<ReturnType<typeof useModelStore.getState>["pendingProjectionGesture"]>,
+    other: { varName: string; label: string },
+    e: React.MouseEvent,
+  ) => {
+    if (!filePath) return;
+    const targetsFrom = async (sender: string): Promise<Record<string, string | null>> => {
+      try {
+        const r = await fetch("/api/model/connection-targets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file_path: filePath, sender }),
+        });
+        return r.ok ? ((await r.json()).targets ?? {}) : {};
+      } catch {
+        return {};
+      }
+    };
+    const first = { varName: g.firstVarName, label: g.firstLabel };
+    const way = (s: typeof first, r: typeof first): Direction => ({
+      sender: s.varName, receiver: r.varName, senderLabel: s.label, receiverLabel: r.label,
+    });
+    const refusal = (why: string | null | undefined, d: Direction) =>
+      `Can't connect ${d.senderLabel} to ${d.receiverLabel} with a ${g.projType}: ${why}`;
+    const x = e.clientX, y = e.clientY;
+    if (g.firstRole !== "either") {
+      const d = g.firstRole === "sender" ? way(first, other) : way(other, first);
+      const why = (await targetsFrom(d.sender))[d.receiver];
+      if (typeof why === "string") {
+        addNotification("warning", `${refusal(why, d)}. Click another node, or press Esc.`);
+        return;
+      }
+      setPendingProjectionGesture(null);
+      await makePanelProjection(d, g.projType);
+      return;
+    }
+    const ab = way(first, other), ba = way(other, first);
+    const [fromA, fromB] = await Promise.all([targetsFrom(ab.sender), targetsFrom(ba.sender)]);
+    const okAB = typeof fromA[ab.receiver] !== "string";
+    const okBA = typeof fromB[ba.receiver] !== "string";
+    if (!okAB && !okBA) {
+      addNotification("warning", `${refusal(fromA[ab.receiver], ab)}; nor the other way: ${fromB[ba.receiver]}. Click another node, or press Esc.`);
+      return;
+    }
+    setPendingProjectionGesture(null);
+    if (okAB && okBA) {
+      setDirectionChooser({ x, y, projType: g.projType, options: [ab, ba] });
+      return;
+    }
+    await makePanelProjection(okAB ? ab : ba, g.projType);
+  }, [filePath, addNotification, setPendingProjectionGesture, makePanelProjection]);
+
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: any) => {
       // #252: a component picked up goes where you click, on a node too, and
       // into the composition clicked inside.
       if (placeArmed(_, node)) return;
+      // #658: "Pick on the graph…" in the controller dialog: this click names
+      // the node whose output the controller monitors.
+      if (useControllerDialogStore.getState().picking) {
+        useControllerDialogStore.getState().pick((node.data as any)?.varName ?? node.id);
+        return;
+      }
       // #469: a learned projection's diamond is the projection: a click on it
       // selects the projection, and the Inspector shows it.
       if (node.type === LEARNED_PROJECTION_NODE) {
@@ -859,39 +973,16 @@ export function GraphCanvas() {
         setSelectedEdgeId((node.data as LearnedProjectionData).projectionId);
         return;
       }
-      // If a projection gesture is armed (#311), a projection was dropped onto
-      // a receiver node and this click names the sender. Clicking the receiver
-      // itself cancels (no self-projection from this gesture).
+      // #311, #618: a projection gesture is waiting for its second end.
+      // Clicking the first node again cancels.
       const projGesture = useModelStore.getState().pendingProjectionGesture;
       if (projGesture) {
-        setPendingProjectionGesture(null);
-        if (node.id === projGesture.receiverNodeId) return;
-        const senderVar = (node.data as any)?.varName || node.id;
-        const connectAndCreate = async () => {
-          const resp = await fetch("/api/model/load", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ file_path: filePath, ...modelLoadOptions() }),
-          });
-          const data = await resp.json();
-          const compVarName = data.model?.compositions?.[0]?.varName;
-          if (compVarName && filePath) {
-            const made = await createProjectionOnServer(
-              filePath,
-              senderVar,
-              projGesture.receiverVarName,
-              compVarName,
-              setSource,
-              loadModelFromServer,
-              undefined,
-              undefined,
-              projGesture.projType
-            );
-            // #625: a projection from the panel is recorded once it is made.
-            if (made) usePaletteStore.getState().addRecentlyUsed(projGesture.projType);
-          }
-        };
-        connectAndCreate();
+        if (node.id === projGesture.firstNodeId) {
+          setPendingProjectionGesture(null);
+          return;
+        }
+        const otherVar = (node.data as any)?.varName || node.id;
+        void finishProjection(projGesture, { varName: otherVar, label: (node.data as any)?.label || otherVar }, _);
         return;
       }
 
@@ -929,7 +1020,7 @@ export function GraphCanvas() {
       }
       setSelectedNodeId(node.id);
     },
-    [setSelectedNodeId, setSelectedEdgeId, setPendingConditionGesture, setPendingProjectionGesture, filePath, setSource, loadModelFromServer, setNodes, placeArmed]
+    [setSelectedNodeId, setSelectedEdgeId, setPendingConditionGesture, setPendingProjectionGesture, filePath, setNodes, placeArmed, finishProjection]
   );
 
   // Esc cancels an armed condition gesture.
@@ -1254,25 +1345,31 @@ export function GraphCanvas() {
         const targetEl = (
           document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
         )?.closest(".react-flow__node");
-        const receiverNodeId = targetEl?.getAttribute("data-id") || null;
-        const label = findDefByType(mechType)?.label || mechType;
-        if (!receiverNodeId) {
+        const firstNodeId = targetEl?.getAttribute("data-id") || null;
+        const label = mechType;
+        // #618: the node it is dropped on is its first end, in the order
+        // Settings ▸ General ▸ Connecting with a projection says.
+        const role = firstRole(useProjectionOrderStore.getState().order);
+        if (!firstNodeId) {
           addNotification(
             "info",
-            `Drop a ${label} projection onto a target node, then click its source — or drag between node ports to connect.`
+            role === "receiver"
+              ? `Drop a ${label} onto the node that receives it, then click the node that sends it — or drag between node ports to connect.`
+              : role === "sender"
+                ? `Drop a ${label} onto the node that sends it, then click the node that receives it — or drag between node ports to connect.`
+                : `Drop a ${label} onto one of the nodes it connects, then click the other — or drag between node ports to connect.`,
           );
           return;
         }
-        const receiverNode = nodesRef.current.find((n) => n.id === receiverNodeId);
-        const receiverVarName =
-          (receiverNode?.data as MechanismData | undefined)?.varName || receiverNodeId;
-        const receiverLabel =
-          (receiverNode?.data as any)?.label || receiverVarName;
+        const firstNode = nodesRef.current.find((n) => n.id === firstNodeId);
+        const firstVarName =
+          (firstNode?.data as MechanismData | undefined)?.varName || firstNodeId;
         // The on-canvas banner (below) carries the instruction; no toast here.
         setPendingProjectionGesture({
-          receiverNodeId,
-          receiverVarName,
-          receiverLabel,
+          firstNodeId,
+          firstVarName,
+          firstLabel: (firstNode?.data as any)?.label || firstVarName,
+          firstRole: role,
           projType: mechType,
         });
         // #625: Recently Used records it once the sender is clicked and the
@@ -1329,6 +1426,8 @@ export function GraphCanvas() {
       <FailedOpenBanner />
       {/* #524: an older saved layout of a reference model; asks, changes nothing itself. */}
       <LayoutUpdateNotice />
+      {/* #672: trained weights saved beside the model; asks, applies nothing itself. */}
+      <SavedWeightsNotice />
       {/* #527: learning or controller parts left out by the shared choice, said in one line. */}
       <HiddenPartsNotice />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
@@ -1402,20 +1501,43 @@ export function GraphCanvas() {
               {armed.viaKeyboard && keyboardNote ? (
                 // #411: placing from the keyboard: each step, said as it happens.
                 keyboardNote
+              ) : isProjectionType(armed.type) ? (
+                <>
+                  {projectionOrder === "senderFirst" ? (
+                    <>Click the node that sends this projection (<b>{armed.label}</b>{classAfter(armed)}), then the node that receives it.</>
+                  ) : projectionOrder === "receiverFirst" ? (
+                    <>Click the node that receives this projection (<b>{armed.label}</b>{classAfter(armed)}), then the node that sends it.</>
+                  ) : (
+                    <>Click either node this projection (<b>{armed.label}</b>{classAfter(armed)}) connects, then the other.</>
+                  )}{" "}
+                  <span>Esc to cancel.</span>
+                </>
               ) : isFunctionType(armed.type) ? (
                 <>
-                  Click a mechanism to give it this function (<b>{armed.label}</b>).{" "}
+                  Click a mechanism to give it this function (<b>{armed.label}</b>{classAfter(armed)}).{" "}
                   {/* Full white: at 0.8 it fell below WCAG AA on the blue. */}
                   <span>Esc to cancel.</span>
                 </>
               ) : (
                 <>
-                  Click where the new <b>{armed.label}</b> should go.{" "}
+                  Click where the new <b>{armed.label}</b>{classAfter(armed)} should go.{" "}
                   <span>{optionKeyName()}-click to put down several. Esc to cancel.</span>
                 </>
               )}
             </div>
           )}
+          {directionChooser && (
+            <ProjectionDirectionChooser
+              x={directionChooser.x}
+              y={directionChooser.y}
+              projType={directionChooser.projType}
+              options={directionChooser.options}
+              onPick={(d) => { setDirectionChooser(null); void makePanelProjection(d, directionChooser.projType); }}
+              onClose={() => setDirectionChooser(null)}
+            />
+          )}
+          {/* #620: asks what a ParameterEstimationComposition needs. */}
+          <ParameterEstimationDialog />
           {portChooser && (
             <PortChooser
               x={portChooser.x}
@@ -1429,6 +1551,8 @@ export function GraphCanvas() {
           )}
           {pendingProjectionGesture && (
             <div
+              data-testid="projection-sender-hint"
+              role="status"
               style={{
                 position: "absolute",
                 top: 12,
@@ -1444,9 +1568,14 @@ export function GraphCanvas() {
                 pointerEvents: "none",
               }}
             >
-              Click the source node to connect into{" "}
-              <b>{pendingProjectionGesture.receiverLabel}</b>.{" "}
-              <span style={{ opacity: 0.8 }}>Esc to cancel.</span>
+              {pendingProjectionGesture.firstRole === "receiver" ? (
+                <>Now click the node that sends this projection into <b>{pendingProjectionGesture.firstLabel}</b>.</>
+              ) : pendingProjectionGesture.firstRole === "sender" ? (
+                <>Now click the node that receives this projection from <b>{pendingProjectionGesture.firstLabel}</b>.</>
+              ) : (
+                <>Now click the other node this projection connects to <b>{pendingProjectionGesture.firstLabel}</b>.</>
+              )}{" "}
+              <span>Esc to cancel.</span>
             </div>
           )}
           {/* Empty state when no nodes exist */}
@@ -1562,6 +1691,7 @@ export function GraphCanvas() {
               onSelectAll={() => { selectOnly("all"); setGraphMenu(null); }}
               onFit={() => { fitByUser(); setGraphMenu(null); }}
               onShowComponents={() => { usePaletteStore.getState().setOpen(true); setGraphMenu(null); }}
+              controller={canvasControllerItems(() => setGraphMenu(null))}
               onClose={() => setGraphMenu(null)}
             />
           )}

@@ -11,6 +11,7 @@
 import yaml from "js-yaml";
 import inventoryText from "../../../../../docs/settings-inventory.yaml?raw";
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "./sections";
+import { normalizeSpelling } from "@/i18n/spelling";
 
 interface InventoryEntry {
   id: string;
@@ -80,7 +81,9 @@ export function buildSettingsIndex(text: string = inventoryText): SettingsSearch
 
 export const SETTINGS_INDEX = buildSettingsIndex();
 
-const norm = (s: string) => s.toLowerCase().replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
+// Either spelling finds a setting (#660): "colour" and "color" are one word
+// here, folded the same way for the query and the index.
+const norm = (s: string) => normalizeSpelling(s).replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
 
 /** How well one term matches an entry; 0 for not at all. */
 function termScore(e: SettingsSearchEntry, term: string): number {

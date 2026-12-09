@@ -4,6 +4,7 @@
  */
 
 import type { ErrorDetails } from "@/utils/errorDetails";
+import { controlInfoOf, type CompositionControlInfo } from "@/utils/controllerSpec";
 import { create } from "zustand";
 import { MarkerType, type Node, type Edge } from "@xyflow/react";
 import { applyLayout, drawnBox } from "@/utils/layout";
@@ -414,6 +415,10 @@ interface ModelState {
     string,
     { type: string; isAutodiff: boolean; hasLearning?: boolean; executionModes?: CompositionExecutionModeInfo[]; learningProfile?: LearningProfile | null }
   >;
+  // #658: per composition (varName), what "Add a controller…" offers: its
+  // own mechanisms (with their output and parameter ports) and the
+  // controller it has, as the backend described it (null when none).
+  compositionControl: Record<string, CompositionControlInfo>;
   // #515: varName → canonical display label (the composition's name=
   // attribute, cleaned of -N suffixes; falls back to the varName). Keys like
   // activeComposition stay varName-based — surfaces that *show* a composition
@@ -592,10 +597,14 @@ interface ModelState {
   // "pick the source" mode: a projection was dropped from the palette onto a
   // receiver node, and the next node click names the sender. The dropped type
   // is the projection class to create. null when idle.
+  // #618: the first node is the sender or the receiver as Settings ▸
+  // General ▸ Connecting with a projection says ("either" works the
+  // direction out once both ends are clicked).
   pendingProjectionGesture: {
-    receiverNodeId: string;
-    receiverVarName: string;
-    receiverLabel: string;
+    firstNodeId: string;
+    firstVarName: string;
+    firstLabel: string;
+    firstRole: "sender" | "receiver" | "either";
     projType: string;
   } | null;
 
@@ -802,6 +811,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   compositionNames: [],
   activeComposition: null,
   compositionMeta: {},
+  compositionControl: {},
   compositionDisplayNames: {},
   compositionOptions: [],
   focusedComposition: null,
@@ -1259,8 +1269,10 @@ export const useModelStore = create<ModelState>((set, get) => ({
       { type: string; isAutodiff: boolean; hasLearning?: boolean; executionModes?: CompositionExecutionModeInfo[]; learningProfile?: LearningProfile | null }
     > = {};
     const compositionDisplayNames: Record<string, string> = {};
+    const compositionControl: Record<string, CompositionControlInfo> = {};
     const walkComp = (c: any) => {
       if (!c || c.kind !== "composition") return;
+      compositionControl[c.varName || c.name] = controlInfoOf(c);
       compositionMeta[c.varName || c.name] = {
         type: c.compositionType || "Composition",
         isAutodiff: !!c.isAutodiff,
@@ -1671,7 +1683,33 @@ export const useModelStore = create<ModelState>((set, get) => ({
         });
       }
 
-      // Monitor projections (monitored nodes → objective mechanism)
+      // Monitor projections (monitored nodes → objective mechanism, or, with
+      // none, straight into the controller: #658)
+      if (!ctrl.objectiveMechanism) {
+        for (const proj of ctrl.monitorProjections || []) {
+          const sourceId = proj.sender?.mechanism;
+          if (!sourceId || !nodes.find((n) => n.id === sourceId)) continue;
+          const own = edges.findIndex((e) => e.id === proj.name);
+          if (own >= 0) edges.splice(own, 1);
+          edges.push({
+            id: proj.name,
+            source: sourceId,
+            target: ctrlMech.name,
+            sourceHandle: proj.sender?.port || undefined,
+            targetHandle: proj.receiver?.port || undefined,
+            type: "projectionEdge",
+            animated: false,
+            style: getEdgeStyle("MappingProjection"),
+            data: {
+              label: cleanName(proj.name),
+              type: proj.type || "MappingProjection",
+              sender: proj.sender,
+              receiver: proj.receiver,
+              fromController: true,
+            },
+          });
+        }
+      }
       if (ctrl.objectiveMechanism) {
         for (const proj of ctrl.monitorProjections || []) {
           const sourceId = proj.sender?.mechanism;
@@ -2306,7 +2344,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     set({
       ...(markSaved ? { savedSource: get().source, previewPath: null } : {}),
       nodes: layoutNodes, edges, lineMap,
-      compositionNames: compNames, activeComposition: activeComp, compositionMeta,
+      compositionNames: compNames, activeComposition: activeComp, compositionMeta, compositionControl,
       compositionDisplayNames,
       compositionOptions,
       focusedComposition: resolvedFocus, focusPath: resolvedFocusPath,

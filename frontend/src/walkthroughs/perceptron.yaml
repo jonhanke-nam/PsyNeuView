@@ -68,7 +68,7 @@ steps:
     anchor:
       testid: tab-learn
     instruct: >-
-      Now XOR: pick xor_gate in the From menu (targets 0, 1, 1, 0) and train
+      Now XOR: pick xor_gate in the Trial set menu (targets 0, 1, 1, 0) and train
       again. The loss
       stalls near 0.25, which is the loss of answering 0.5 to everything. One
       layer of weights draws one straight line, and no straight line separates

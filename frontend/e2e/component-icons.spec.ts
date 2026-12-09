@@ -15,7 +15,8 @@ type Page = import("@playwright/test").Page;
 // Two favourites, so the folded strip shows item icons as well as the
 // category ones: an ordinary one, and the input port, drawn in show_graph's
 // input green rather than its type colour.
-const FAVOURITES = ["TransferMechanism", "InputPort"];
+// #619: no ports in the panel, so a projection stands in for the second kind.
+const FAVOURITES = ["TransferMechanism", "MappingProjection"];
 
 async function open(page: Page, colorScheme: "light" | "dark") {
   await page.emulateMedia({ colorScheme });
@@ -105,17 +106,6 @@ for (const scheme of ["light", "dark"] as const) {
         expect(l, `${l.type}`).toMatchObject({ rowH: Math.max(l.labelH + 8, 24), iconCentreToLabel: 12, iconMiddle: 0 });
       }
 
-      // The input port keeps show_graph's green, not its type colour.
-      const input = palette.locator('[data-testid=palette-item][data-type="InputPort"] [data-testid=component-icon]').first();
-      const green = await page.evaluate(() => {
-        const probe = document.createElement("span");
-        probe.style.color = "var(--pnv-role-input-text)";
-        document.body.appendChild(probe);
-        const c = getComputedStyle(probe).color;
-        probe.remove();
-        return c;
-      });
-      await expect(input).toHaveCSS("color", green);
     });
 
     test("the folded strip shows the category icons and the favourites' icons", async ({ page }) => {

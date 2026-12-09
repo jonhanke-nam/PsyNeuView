@@ -64,10 +64,11 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   },
   "components/layout/ModelTitle.tsx": { count: 1, what: "the model title, which opens the model card (#422)" },
   "components/layout/HelpMenu.tsx": { count: 2, what: "Help ▾, a toolbar menu trigger, and the Help menu's rows (#292)" },
+  "components/inspector/TrialSetBar.tsx": { count: 2, what: "Set ▾, the trial-set menu's trigger, and that menu's rows (#673)" },
   "components/layout/DeveloperModeIndicator.tsx": { count: 3, what: "the Developer badge that opens its menu, and that menu's two rows" },
   "components/graph/GraphToolbar.tsx": {
-    count: 3,
-    what: "the palette ◧ toggle, Layout: Auto/Custom, Reset Custom Layout",
+    count: 2,
+    what: "Layout: Auto/Custom, Reset Custom Layout (the palette ◧ toggle went, #608 decision 2)",
   },
   "components/graph/GraphViewOptionsMenu.tsx": {
     count: 1,
@@ -117,6 +118,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/graph/NodeContextMenu.tsx": { count: 1, what: "a menu row" },
   "components/graph/GraphMenus.tsx": { count: 1, what: "a menu row, as NodeContextMenu's (#261)" },
   "components/graph/PortChooser.tsx": { count: 1, what: "a menu row, as NodeContextMenu's (#253)" },
+  "components/graph/ProjectionDirectionChooser.tsx": { count: 1, what: "a menu row, as PortChooser's (#618)" },
   "components/graph/OffscreenNodesIndicator.tsx": { count: 1, what: "the off-screen notice over the canvas, which fits the graph" },
   "components/common/Combobox.tsx": { count: 1, what: "the ▼ inside the field that opens its list" },
 };

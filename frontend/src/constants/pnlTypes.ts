@@ -5,16 +5,22 @@
 
 /** A leaf node — an instantiable PsyNeuLink component */
 export interface PnlObjectDef {
+  /** The PsyNeuLink class name, which the panel shows (#608 decision 3). */
   type: string;
-  label: string;
   color: string;
   defaults: Record<string, string>;
   icon: string;
+  /** #620: an advanced component, a part PsyNeuLink usually builds for
+   *  you: listed (in the Advanced group) only with Settings ▸ Appearance ▸
+   *  Components panel ▸ Show advanced components on. Says what usually
+   *  creates it. */
+  advanced?: string;
 }
 
 /** A tree node — either a category (has children) or a leaf (has def) */
 export interface TaxonomyNode {
   id: string; // unique path-based key, e.g. "mechanisms.processing.transfer"
+  /** A group's name, as PsyNeuLink names the module (#608 decision 4); a leaf's is its class. */
   label: string;
   children?: TaxonomyNode[];
   def?: PnlObjectDef; // only on leaf nodes
@@ -37,82 +43,89 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         label: "Processing",
         defaultLeafId: "mechanisms.processing.processing",
         children: [
+        { id: "mechanisms.processing.processing", label: "ProcessingMechanism", def: { type: "ProcessingMechanism", color: "var(--pnv-type-processing-mechanism)", defaults: { input_shapes: "[1]" }, icon: "p" } },
+        {
+          id: "mechanisms.processing.transfer",
+          label: "Transfer",
+          defaultLeafId: "mechanisms.processing.transfer.transfer",
+          children: [
+          { id: "mechanisms.processing.transfer.transfer", label: "TransferMechanism", def: { type: "TransferMechanism", color: "var(--pnv-type-transfer-mechanism)", defaults: { input_shapes: "[1]", function: "pnl.Linear()" }, icon: "f" } },
           {
-            id: "mechanisms.processing.transfer",
-            label: "Transfer",
-            defaultLeafId: "mechanisms.processing.transfer.transfer",
+            id: "mechanisms.processing.transfer.recurrent",
+            label: "Recurrent",
+            defaultLeafId: "mechanisms.processing.transfer.recurrent.recurrent",
             children: [
-              { id: "mechanisms.processing.transfer.transfer", label: "TransferMechanism", def: { type: "TransferMechanism", label: "Transfer", color: "var(--pnv-type-transfer-mechanism)", defaults: { input_shapes: "[1]", function: "pnl.Linear()" }, icon: "f" } },
-              {
-                id: "mechanisms.processing.transfer.recurrent",
-                label: "Recurrent",
-                defaultLeafId: "mechanisms.processing.transfer.recurrent.recurrent",
-                children: [
-                  { id: "mechanisms.processing.transfer.recurrent.recurrent", label: "RecurrentTransferMechanism", def: { type: "RecurrentTransferMechanism", label: "Recurrent", color: "var(--pnv-type-recurrent-transfer-mechanism)", defaults: { input_shapes: "[1]", function: "pnl.Linear()" }, icon: "↻" } },
-                  { id: "mechanisms.processing.transfer.recurrent.kwta", label: "KWTAMechanism", def: { type: "KWTAMechanism", label: "KWTA", color: "var(--pnv-type-kwta-mechanism)", defaults: { input_shapes: "[5]" }, icon: "⬆" } },
-                  { id: "mechanisms.processing.transfer.recurrent.lca", label: "LCAMechanism", def: { type: "LCAMechanism", label: "LCA", color: "var(--pnv-type-lca-mechanism)", defaults: { input_shapes: "[2]" }, icon: "⊘" } },
-                  { id: "mechanisms.processing.transfer.recurrent.contrastive", label: "ContrastiveHebbianMechanism", def: { type: "ContrastiveHebbianMechanism", label: "Contrastive Hebbian", color: "var(--pnv-type-contrastive-hebbian-mechanism)", defaults: { input_shapes: "[2]" }, icon: "↔" } },
-                ],
-              },
-              { id: "mechanisms.processing.transfer.kohonen", label: "KohonenMechanism", def: { type: "KohonenMechanism", label: "Kohonen", color: "var(--pnv-type-kohonen-mechanism)", defaults: { input_shapes: "[3]" }, icon: "Ko" } },
+            { id: "mechanisms.processing.transfer.recurrent.recurrent", label: "RecurrentTransferMechanism", def: { type: "RecurrentTransferMechanism", color: "var(--pnv-type-recurrent-transfer-mechanism)", defaults: { input_shapes: "[1]", function: "pnl.Linear()" }, icon: "↻" } },
+            { id: "mechanisms.processing.transfer.recurrent.kwta", label: "KWTAMechanism", def: { type: "KWTAMechanism", color: "var(--pnv-type-kwta-mechanism)", defaults: { input_shapes: "[5]" }, icon: "⬆" } },
+            { id: "mechanisms.processing.transfer.recurrent.lca", label: "LCAMechanism", def: { type: "LCAMechanism", color: "var(--pnv-type-lca-mechanism)", defaults: { input_shapes: "[2]" }, icon: "⊘" } },
+            { id: "mechanisms.processing.transfer.recurrent.contrastive", label: "ContrastiveHebbianMechanism", def: { type: "ContrastiveHebbianMechanism", color: "var(--pnv-type-contrastive-hebbian-mechanism)", defaults: { input_size: "2", hidden_size: "2", target_size: "2" }, icon: "↔" } },
             ],
           },
-          { id: "mechanisms.processing.processing", label: "ProcessingMechanism", def: { type: "ProcessingMechanism", label: "Processing", color: "var(--pnv-type-processing-mechanism)", defaults: { input_shapes: "[1]" }, icon: "p" } },
+          { id: "mechanisms.processing.transfer.kohonen", label: "KohonenMechanism", def: { type: "KohonenMechanism", color: "var(--pnv-type-kohonen-mechanism)", defaults: { input_shapes: "[3]" }, icon: "Ko" } },
+          ],
+        },
+        // PsyNeuLink keeps DDM and EpisodicMemoryMechanism under processing/integrator.
+        {
+          id: "mechanisms.processing.integrator",
+          label: "Integrator",
+          defaultLeafId: "mechanisms.processing.integrator.integrator",
+          children: [
+          { id: "mechanisms.processing.integrator.integrator", label: "IntegratorMechanism", def: { type: "IntegratorMechanism", color: "var(--pnv-type-integrator-mechanism)", defaults: { input_shapes: "[1]" }, icon: "∫" } },
+          { id: "mechanisms.processing.integrator.timer", label: "TimerMechanism", def: { type: "TimerMechanism", color: "var(--pnv-type-timer-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Tm" } },
+          { id: "mechanisms.processing.integrator.ddm", label: "DDM", def: { type: "DDM", color: "var(--pnv-type-ddm)", defaults: {}, icon: "~" } },
+          { id: "mechanisms.processing.integrator.episodic", label: "EpisodicMemoryMechanism", def: { type: "EpisodicMemoryMechanism", color: "var(--pnv-type-episodic-memory-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Em" } },
+          ],
+        },
+        // #608 decision 4: processing/objective in PsyNeuLink (was "Evaluation").
+        {
+          id: "mechanisms.processing.objective",
+          label: "Objective",
+          defaultLeafId: "mechanisms.processing.objective.objective",
+          children: [
+          { id: "mechanisms.processing.objective.objective", label: "ObjectiveMechanism", def: { type: "ObjectiveMechanism", color: "var(--pnv-type-objective-mechanism)", defaults: { input_shapes: "[1]" }, icon: "◎" } },
           {
-            id: "mechanisms.processing.integrator",
-            label: "Integrator",
-            defaultLeafId: "mechanisms.processing.integrator.integrator",
-            children: [
-              { id: "mechanisms.processing.integrator.integrator", label: "IntegratorMechanism", def: { type: "IntegratorMechanism", label: "Integrator", color: "var(--pnv-type-integrator-mechanism)", defaults: { input_shapes: "[1]" }, icon: "∫" } },
-              { id: "mechanisms.processing.integrator.timer", label: "TimerMechanism", def: { type: "TimerMechanism", label: "Timer", color: "var(--pnv-type-timer-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Tm" } },
-            ],
-          },
-          { id: "mechanisms.processing.ddm", label: "DDM", def: { type: "DDM", label: "DDM", color: "var(--pnv-type-ddm)", defaults: {}, icon: "~" } },
-          { id: "mechanisms.processing.episodic", label: "EpisodicMemoryMechanism", def: { type: "EpisodicMemoryMechanism", label: "Episodic Memory", color: "var(--pnv-type-episodic-memory-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Em" } },
-          { id: "mechanisms.processing.leabra", label: "LeabraMechanism", def: { type: "LeabraMechanism", label: "Leabra", color: "var(--pnv-type-leabra-mechanism)", defaults: { input_shapes: "[1]" }, icon: "Lb" } },
-        ],
-      },
-      {
-        id: "mechanisms.evaluation",
-        label: "Evaluation",
-        children: [
-          { id: "mechanisms.evaluation.objective", label: "ObjectiveMechanism", def: { type: "ObjectiveMechanism", label: "Objective", color: "var(--pnv-type-objective-mechanism)", defaults: { input_shapes: "[1]" }, icon: "◎" } },
-          {
-            id: "mechanisms.evaluation.comparator",
+            id: "mechanisms.processing.objective.comparator",
             label: "Comparator",
-            defaultLeafId: "mechanisms.evaluation.comparator.comparator",
+            defaultLeafId: "mechanisms.processing.objective.comparator.comparator",
             children: [
-              { id: "mechanisms.evaluation.comparator.comparator", label: "ComparatorMechanism", def: { type: "ComparatorMechanism", label: "Comparator", color: "var(--pnv-type-comparator-mechanism)", defaults: { input_shapes: "[1]" }, icon: "⇋" } },
-              { id: "mechanisms.evaluation.comparator.prediction_error", label: "PredictionErrorMechanism", def: { type: "PredictionErrorMechanism", label: "Prediction Error", color: "var(--pnv-type-prediction-error-mechanism)", defaults: { input_shapes: "[1]" }, icon: "PE" } },
+            { id: "mechanisms.processing.objective.comparator.comparator", label: "ComparatorMechanism", def: { type: "ComparatorMechanism", color: "var(--pnv-type-comparator-mechanism)", defaults: {}, icon: "⇋" } },
+            { id: "mechanisms.processing.objective.comparator.prediction_error", label: "PredictionErrorMechanism", def: { type: "PredictionErrorMechanism", color: "var(--pnv-type-prediction-error-mechanism)", defaults: {}, icon: "PE" } },
             ],
           },
+          ],
+        },
+        { id: "mechanisms.processing.leabra", label: "LeabraMechanism", def: { type: "LeabraMechanism", color: "var(--pnv-type-leabra-mechanism)", defaults: { input_size: "1", output_size: "1" }, icon: "Lb" } },
         ],
       },
+      // #608 decision 4: PsyNeuLink's split, processing then modulatory.
       {
-        id: "mechanisms.control",
-        label: "Control",
+        id: "mechanisms.modulatory",
+        label: "Modulatory",
         children: [
-          { id: "mechanisms.control.control", label: "ControlMechanism", def: { type: "ControlMechanism", label: "Control", color: "var(--pnv-type-control-mechanism)", defaults: {}, icon: "⚙" } },
-          { id: "mechanisms.control.optimization", label: "OptimizationControlMechanism", def: { type: "OptimizationControlMechanism", label: "Optimization Control", color: "var(--pnv-type-optimization-control-mechanism)", defaults: {}, icon: "∇" } },
-          { id: "mechanisms.control.agt", label: "AGTControlMechanism", def: { type: "AGTControlMechanism", label: "AGT Control", color: "var(--pnv-type-agt-control-mechanism)", defaults: {}, icon: "AG" } },
-          { id: "mechanisms.control.lc", label: "LCControlMechanism", def: { type: "LCControlMechanism", label: "LC Control", color: "var(--pnv-type-lc-control-mechanism)", defaults: {}, icon: "LC" } },
+        // GatingMechanism is a kind of ControlMechanism (modulatory/control/gating).
+        {
+          id: "mechanisms.modulatory.control",
+          label: "Control",
+          defaultLeafId: "mechanisms.modulatory.control.control",
+          children: [
+          { id: "mechanisms.modulatory.control.control", label: "ControlMechanism", def: { type: "ControlMechanism", color: "var(--pnv-type-control-mechanism)", defaults: {}, icon: "⚙" } },
+          { id: "mechanisms.modulatory.control.agt", label: "AGTControlMechanism", def: { type: "AGTControlMechanism", color: "var(--pnv-type-agt-control-mechanism)", defaults: {}, icon: "AG" } },
+          { id: "mechanisms.modulatory.control.lc", label: "LCControlMechanism", def: { type: "LCControlMechanism", color: "var(--pnv-type-lc-control-mechanism)", defaults: {}, icon: "LC" } },
+          { id: "mechanisms.modulatory.control.gating", label: "GatingMechanism", def: { type: "GatingMechanism", color: "var(--pnv-type-gating-mechanism)", defaults: {}, icon: "⊡" } },
+          ],
+        },
         ],
       },
+      // #620: parts PsyNeuLink usually builds for you; only with Show advanced components on.
       {
-        id: "mechanisms.gating",
-        label: "Gating",
+        id: "mechanisms.advanced",
+        label: "Advanced",
         children: [
-          { id: "mechanisms.gating.gating", label: "GatingMechanism", def: { type: "GatingMechanism", label: "Gating", color: "var(--pnv-type-gating-mechanism)", defaults: {}, icon: "⊡" } },
-        ],
-      },
-      {
-        id: "mechanisms.learning",
-        label: "Learning",
-        children: [
-          { id: "mechanisms.learning.learning", label: "LearningMechanism", def: { type: "LearningMechanism", label: "Learning", color: "var(--pnv-type-learning-mechanism)", defaults: {}, icon: "Δ" } },
-          { id: "mechanisms.learning.autoassociative", label: "AutoAssociativeLearningMechanism", def: { type: "AutoAssociativeLearningMechanism", label: "AutoAssociative Learning", color: "var(--pnv-type-auto-associative-learning-mechanism)", defaults: {}, icon: "AL" } },
-          { id: "mechanisms.learning.kohonen", label: "KohonenLearningMechanism", def: { type: "KohonenLearningMechanism", label: "Kohonen Learning", color: "var(--pnv-type-kohonen-learning-mechanism)", defaults: {}, icon: "KL" } },
-          { id: "mechanisms.learning.emstorage", label: "EMStorageMechanism", def: { type: "EMStorageMechanism", label: "EM Storage", color: "var(--pnv-type-em-storage-mechanism)", defaults: {}, icon: "ES" } },
+        { id: "mechanisms.advanced.learning", label: "LearningMechanism", def: { type: "LearningMechanism", color: "var(--pnv-type-learning-mechanism)", defaults: {}, icon: "Δ", advanced: "Usually created by Add learning to this pathway…" } },
+        { id: "mechanisms.advanced.autoassociativelearning", label: "AutoAssociativeLearningMechanism", def: { type: "AutoAssociativeLearningMechanism", color: "var(--pnv-type-auto-associative-learning-mechanism)", defaults: {}, icon: "AL", advanced: "Usually created by Add learning to this pathway…" } },
+        { id: "mechanisms.advanced.kohonenlearning", label: "KohonenLearningMechanism", def: { type: "KohonenLearningMechanism", color: "var(--pnv-type-kohonen-learning-mechanism)", defaults: {}, icon: "KL", advanced: "Usually created by Add learning to this pathway…" } },
+        { id: "mechanisms.advanced.emstorage", label: "EMStorageMechanism", def: { type: "EMStorageMechanism", color: "var(--pnv-type-em-storage-mechanism)", defaults: {}, icon: "ES", advanced: "Created inside an EM Composition" } },
+        { id: "mechanisms.advanced.optimizationcontrol", label: "OptimizationControlMechanism", def: { type: "OptimizationControlMechanism", color: "var(--pnv-type-optimization-control-mechanism)", defaults: {}, icon: "∇", advanced: "Usually created by Add a controller to this composition…" } },
         ],
       },
     ],
@@ -125,18 +138,18 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         id: "projections.pathway",
         label: "Pathway",
         children: [
-          { id: "projections.pathway.mapping", label: "MappingProjection", def: { type: "MappingProjection", label: "Mapping", color: "var(--pnv-type-mapping-projection)", defaults: {}, icon: "→" } },
-          { id: "projections.pathway.masked", label: "MaskedMappingProjection", def: { type: "MaskedMappingProjection", label: "Masked Mapping", color: "var(--pnv-type-masked-mapping-projection)", defaults: {}, icon: "Mm" } },
-          { id: "projections.pathway.autoassociative", label: "AutoAssociativeProjection", def: { type: "AutoAssociativeProjection", label: "AutoAssociative", color: "var(--pnv-type-auto-associative-projection)", defaults: {}, icon: "↺" } },
+        { id: "projections.pathway.mapping", label: "MappingProjection", def: { type: "MappingProjection", color: "var(--pnv-type-mapping-projection)", defaults: {}, icon: "→" } },
+        { id: "projections.pathway.masked", label: "MaskedMappingProjection", def: { type: "MaskedMappingProjection", color: "var(--pnv-type-masked-mapping-projection)", defaults: {}, icon: "Mm" } },
+        { id: "projections.pathway.autoassociative", label: "AutoAssociativeProjection", def: { type: "AutoAssociativeProjection", color: "var(--pnv-type-auto-associative-projection)", defaults: {}, icon: "↺" } },
         ],
       },
       {
         id: "projections.modulatory",
         label: "Modulatory",
         children: [
-          { id: "projections.modulatory.control", label: "ControlProjection", def: { type: "ControlProjection", label: "Control Proj.", color: "var(--pnv-type-control-projection)", defaults: {}, icon: "⇢" } },
-          { id: "projections.modulatory.gating", label: "GatingProjection", def: { type: "GatingProjection", label: "Gating Proj.", color: "var(--pnv-type-gating-projection)", defaults: {}, icon: "Gp" } },
-          { id: "projections.modulatory.learning", label: "LearningProjection", def: { type: "LearningProjection", label: "Learning Proj.", color: "var(--pnv-type-learning-projection)", defaults: {}, icon: "⇝" } },
+        { id: "projections.modulatory.control", label: "ControlProjection", def: { type: "ControlProjection", color: "var(--pnv-type-control-projection)", defaults: {}, icon: "⇢" } },
+        { id: "projections.modulatory.gating", label: "GatingProjection", def: { type: "GatingProjection", color: "var(--pnv-type-gating-projection)", defaults: {}, icon: "Gp" } },
+        { id: "projections.modulatory.learning", label: "LearningProjection", def: { type: "LearningProjection", color: "var(--pnv-type-learning-projection)", defaults: {}, icon: "⇝" } },
         ],
       },
     ],
@@ -145,25 +158,25 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
     id: "compositions",
     label: "Compositions",
     children: [
-      { id: "compositions.composition", label: "Composition", def: { type: "Composition", label: "Composition", color: "var(--pnv-type-composition)", defaults: {}, icon: "⊞" } },
+      { id: "compositions.composition", label: "Composition", def: { type: "Composition", color: "var(--pnv-type-composition)", defaults: {}, icon: "⊞" } },
       {
         id: "compositions.autodiff",
         label: "Autodiff",
         defaultLeafId: "compositions.autodiff.autodiff",
         children: [
-          { id: "compositions.autodiff.autodiff", label: "AutodiffComposition", def: { type: "AutodiffComposition", label: "Autodiff", color: "var(--pnv-type-autodiff-composition)", defaults: {}, icon: "∂" } },
-          { id: "compositions.autodiff.gru", label: "GRUComposition", def: { type: "GRUComposition", label: "GRU", color: "var(--pnv-type-gru-composition)", defaults: {}, icon: "GR" } },
-          { id: "compositions.autodiff.em", label: "EMComposition", def: { type: "EMComposition", label: "EM Composition", color: "var(--pnv-type-em-composition)", defaults: {}, icon: "EM" } },
+        { id: "compositions.autodiff.autodiff", label: "AutodiffComposition", def: { type: "AutodiffComposition", color: "var(--pnv-type-autodiff-composition)", defaults: {}, icon: "∂" } },
+        { id: "compositions.autodiff.gru", label: "GRUComposition", def: { type: "GRUComposition", color: "var(--pnv-type-gru-composition)", defaults: {}, icon: "GR" } },
+        { id: "compositions.autodiff.em", label: "EMComposition", def: { type: "EMComposition", color: "var(--pnv-type-em-composition)", defaults: { memory_capacity: "10" }, icon: "EM" } },
         ],
       },
-      { id: "compositions.parameter_estimation", label: "ParameterEstimationComposition", def: { type: "ParameterEstimationComposition", label: "Parameter Estimation", color: "var(--pnv-type-parameter-estimation-composition)", defaults: {}, icon: "Pe" } },
+      { id: "compositions.parameter_estimation", label: "ParameterEstimationComposition", def: { type: "ParameterEstimationComposition", color: "var(--pnv-type-parameter-estimation-composition)", defaults: {}, icon: "Pe" } },
       {
         id: "compositions.cfa",
         label: "Function Approximator",
         defaultLeafId: "compositions.cfa.cfa",
         children: [
-          { id: "compositions.cfa.cfa", label: "CompositionFunctionApproximator", def: { type: "CompositionFunctionApproximator", label: "Function Approximator", color: "var(--pnv-type-composition-function-approximator)", defaults: {}, icon: "CF" } },
-          { id: "compositions.cfa.regression", label: "RegressionCFA", def: { type: "RegressionCFA", label: "Regression CFA", color: "var(--pnv-type-regression-cfa)", defaults: {}, icon: "Rc" } },
+        { id: "compositions.cfa.cfa", label: "CompositionFunctionApproximator", def: { type: "CompositionFunctionApproximator", color: "var(--pnv-type-composition-function-approximator)", defaults: {}, icon: "CF" } },
+        { id: "compositions.cfa.regression", label: "RegressionCFA", def: { type: "RegressionCFA", color: "var(--pnv-type-regression-cfa)", defaults: {}, icon: "Rc" } },
         ],
       },
     ],
@@ -176,123 +189,129 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         id: "functions.transfer",
         label: "Transfer",
         children: [
-          { id: "functions.transfer.identity", label: "Identity", def: { type: "Identity", label: "Identity", color: "var(--pnv-type-identity)", defaults: {}, icon: "Id" } },
-          { id: "functions.transfer.linear", label: "Linear", def: { type: "Linear", label: "Linear", color: "var(--pnv-type-linear)", defaults: {}, icon: "Li" } },
-          { id: "functions.transfer.exponential", label: "Exponential", def: { type: "Exponential", label: "Exponential", color: "var(--pnv-type-exponential)", defaults: {}, icon: "Ex" } },
-          { id: "functions.transfer.logistic", label: "Logistic", def: { type: "Logistic", label: "Logistic", color: "var(--pnv-type-logistic)", defaults: {}, icon: "Lo" } },
-          { id: "functions.transfer.tanh", label: "Tanh", def: { type: "Tanh", label: "Tanh", color: "var(--pnv-type-tanh)", defaults: {}, icon: "Th" } },
-          { id: "functions.transfer.relu", label: "ReLU", def: { type: "ReLU", label: "ReLU", color: "var(--pnv-type-relu)", defaults: {}, icon: "Re" } },
-          { id: "functions.transfer.gaussian", label: "Gaussian", def: { type: "Gaussian", label: "Gaussian", color: "var(--pnv-type-gaussian)", defaults: {}, icon: "Ga" } },
-          { id: "functions.transfer.gaussiandistort", label: "GaussianDistort", def: { type: "GaussianDistort", label: "Gaussian Distort", color: "var(--pnv-type-gaussian-distort)", defaults: {}, icon: "GD" } },
-          { id: "functions.transfer.binomialdistort", label: "BinomialDistort", def: { type: "BinomialDistort", label: "Binomial Distort", color: "var(--pnv-type-binomial-distort)", defaults: {}, icon: "BD" } },
-          { id: "functions.transfer.softmax", label: "SoftMax", def: { type: "SoftMax", label: "SoftMax", color: "var(--pnv-type-softmax)", defaults: {}, icon: "Sm" } },
-          { id: "functions.transfer.transferwithcosts", label: "TransferWithCosts", def: { type: "TransferWithCosts", label: "Transfer w/ Costs", color: "var(--pnv-type-transfer-with-costs)", defaults: {}, icon: "TC" } },
-          { id: "functions.transfer.angle", label: "Angle", def: { type: "Angle", label: "Angle", color: "var(--pnv-type-angle)", defaults: {}, icon: "An" } },
-          { id: "functions.transfer.hyperspherical", label: "HypersphericalToCartesian", def: { type: "HypersphericalToCartesian", label: "Hyperspherical→Cartesian", color: "var(--pnv-type-hyperspherical-to-cartesian)", defaults: {}, icon: "HC" } },
-          { id: "functions.transfer.dropout", label: "Dropout", def: { type: "Dropout", label: "Dropout", color: "var(--pnv-type-dropout)", defaults: {}, icon: "Dr" } },
-          { id: "functions.transfer.userdefined", label: "UserDefinedFunction", def: { type: "UserDefinedFunction", label: "User Defined", color: "var(--pnv-type-user-defined-function)", defaults: {}, icon: "UF" } },
+        { id: "functions.transfer.identity", label: "Identity", def: { type: "Identity", color: "var(--pnv-type-identity)", defaults: {}, icon: "Id" } },
+        { id: "functions.transfer.linear", label: "Linear", def: { type: "Linear", color: "var(--pnv-type-linear)", defaults: {}, icon: "Li" } },
+        { id: "functions.transfer.exponential", label: "Exponential", def: { type: "Exponential", color: "var(--pnv-type-exponential)", defaults: {}, icon: "Ex" } },
+        { id: "functions.transfer.logistic", label: "Logistic", def: { type: "Logistic", color: "var(--pnv-type-logistic)", defaults: {}, icon: "Lo" } },
+        { id: "functions.transfer.tanh", label: "Tanh", def: { type: "Tanh", color: "var(--pnv-type-tanh)", defaults: {}, icon: "Th" } },
+        { id: "functions.transfer.relu", label: "ReLU", def: { type: "ReLU", color: "var(--pnv-type-relu)", defaults: {}, icon: "Re" } },
+        { id: "functions.transfer.gaussian", label: "Gaussian", def: { type: "Gaussian", color: "var(--pnv-type-gaussian)", defaults: {}, icon: "Ga" } },
+        { id: "functions.transfer.gaussiandistort", label: "GaussianDistort", def: { type: "GaussianDistort", color: "var(--pnv-type-gaussian-distort)", defaults: {}, icon: "GD" } },
+        { id: "functions.transfer.binomialdistort", label: "BinomialDistort", def: { type: "BinomialDistort", color: "var(--pnv-type-binomial-distort)", defaults: {}, icon: "BD" } },
+        { id: "functions.transfer.softmax", label: "SoftMax", def: { type: "SoftMax", color: "var(--pnv-type-softmax)", defaults: {}, icon: "Sm" } },
+        { id: "functions.transfer.transferwithcosts", label: "TransferWithCosts", def: { type: "TransferWithCosts", color: "var(--pnv-type-transfer-with-costs)", defaults: {}, icon: "TC" } },
+        { id: "functions.transfer.hyperspherical", label: "HypersphericalToCartesian", def: { type: "HypersphericalToCartesian", color: "var(--pnv-type-hyperspherical-to-cartesian)", defaults: {}, icon: "HC" } },
+        { id: "functions.transfer.dropout", label: "Dropout", def: { type: "Dropout", color: "var(--pnv-type-dropout)", defaults: {}, icon: "Dr" } },
         ],
       },
       {
         id: "functions.timer",
         label: "Timer",
         children: [
-          { id: "functions.timer.linear", label: "LinearTimer", def: { type: "LinearTimer", label: "Linear Timer", color: "var(--pnv-type-linear-timer)", defaults: {}, icon: "LT" } },
-          { id: "functions.timer.accelerating", label: "AcceleratingTimer", def: { type: "AcceleratingTimer", label: "Accelerating", color: "var(--pnv-type-accelerating-timer)", defaults: {}, icon: "AT" } },
-          { id: "functions.timer.decelerating", label: "DeceleratingTimer", def: { type: "DeceleratingTimer", label: "Decelerating", color: "var(--pnv-type-decelerating-timer)", defaults: {}, icon: "DT" } },
-          { id: "functions.timer.asymptotic", label: "AsymptoticTimer", def: { type: "AsymptoticTimer", label: "Asymptotic", color: "var(--pnv-type-asymptotic-timer)", defaults: {}, icon: "As" } },
+        { id: "functions.timer.linear", label: "LinearTimer", def: { type: "LinearTimer", color: "var(--pnv-type-linear-timer)", defaults: {}, icon: "LT" } },
+        { id: "functions.timer.accelerating", label: "AcceleratingTimer", def: { type: "AcceleratingTimer", color: "var(--pnv-type-accelerating-timer)", defaults: {}, icon: "AT" } },
+        { id: "functions.timer.decelerating", label: "DeceleratingTimer", def: { type: "DeceleratingTimer", color: "var(--pnv-type-decelerating-timer)", defaults: {}, icon: "DT" } },
+        { id: "functions.timer.asymptotic", label: "AsymptoticTimer", def: { type: "AsymptoticTimer", color: "var(--pnv-type-asymptotic-timer)", defaults: {}, icon: "As" } },
         ],
       },
       {
         id: "functions.integrator",
         label: "Integrator",
         children: [
-          { id: "functions.integrator.simple", label: "SimpleIntegrator", def: { type: "SimpleIntegrator", label: "Simple", color: "var(--pnv-type-simple-integrator)", defaults: {}, icon: "Si" } },
-          { id: "functions.integrator.accumulator", label: "AccumulatorIntegrator", def: { type: "AccumulatorIntegrator", label: "Accumulator", color: "var(--pnv-type-accumulator-integrator)", defaults: {}, icon: "Ac" } },
-          { id: "functions.integrator.adaptive", label: "AdaptiveIntegrator", def: { type: "AdaptiveIntegrator", label: "Adaptive", color: "var(--pnv-type-adaptive-integrator)", defaults: {}, icon: "Ai" } },
-          { id: "functions.integrator.dualadaptive", label: "DualAdaptiveIntegrator", def: { type: "DualAdaptiveIntegrator", label: "Dual Adaptive", color: "var(--pnv-type-dual-adaptive-integrator)", defaults: {}, icon: "DA" } },
-          { id: "functions.integrator.driftdiffusion", label: "DriftDiffusionIntegrator", def: { type: "DriftDiffusionIntegrator", label: "Drift Diffusion", color: "var(--pnv-type-drift-diffusion-integrator)", defaults: {}, icon: "DD" } },
-          { id: "functions.integrator.driftonsphere", label: "DriftOnASphereIntegrator", def: { type: "DriftOnASphereIntegrator", label: "Drift on Sphere", color: "var(--pnv-type-drift-on-a-sphere-integrator)", defaults: {}, icon: "DS" } },
-          { id: "functions.integrator.ornstein", label: "OrnsteinUhlenbeckIntegrator", def: { type: "OrnsteinUhlenbeckIntegrator", label: "Ornstein-Uhlenbeck", color: "var(--pnv-type-ornstein-uhlenbeck-integrator)", defaults: {}, icon: "OU" } },
-          { id: "functions.integrator.leaky", label: "LeakyCompetingIntegrator", def: { type: "LeakyCompetingIntegrator", label: "Leaky Competing", color: "var(--pnv-type-leaky-competing-integrator)", defaults: {}, icon: "LC" } },
-          { id: "functions.integrator.fitzhugh", label: "FitzHughNagumoIntegrator", def: { type: "FitzHughNagumoIntegrator", label: "FitzHugh-Nagumo", color: "var(--pnv-type-fitz-hugh-nagumo-integrator)", defaults: {}, icon: "FN" } },
-          { id: "functions.integrator.interactive", label: "InteractiveActivationIntegrator", def: { type: "InteractiveActivationIntegrator", label: "Interactive Activation", color: "var(--pnv-type-interactive-activation-integrator)", defaults: {}, icon: "IA" } },
+        { id: "functions.integrator.simple", label: "SimpleIntegrator", def: { type: "SimpleIntegrator", color: "var(--pnv-type-simple-integrator)", defaults: {}, icon: "Si" } },
+        { id: "functions.integrator.accumulator", label: "AccumulatorIntegrator", def: { type: "AccumulatorIntegrator", color: "var(--pnv-type-accumulator-integrator)", defaults: {}, icon: "Ac" } },
+        { id: "functions.integrator.adaptive", label: "AdaptiveIntegrator", def: { type: "AdaptiveIntegrator", color: "var(--pnv-type-adaptive-integrator)", defaults: {}, icon: "Ai" } },
+        { id: "functions.integrator.dualadaptive", label: "DualAdaptiveIntegrator", def: { type: "DualAdaptiveIntegrator", color: "var(--pnv-type-dual-adaptive-integrator)", defaults: {}, icon: "DA" } },
+        { id: "functions.integrator.driftdiffusion", label: "DriftDiffusionIntegrator", def: { type: "DriftDiffusionIntegrator", color: "var(--pnv-type-drift-diffusion-integrator)", defaults: {}, icon: "DD" } },
+        { id: "functions.integrator.driftonsphere", label: "DriftOnASphereIntegrator", def: { type: "DriftOnASphereIntegrator", color: "var(--pnv-type-drift-on-a-sphere-integrator)", defaults: {}, icon: "DS" } },
+        { id: "functions.integrator.ornstein", label: "OrnsteinUhlenbeckIntegrator", def: { type: "OrnsteinUhlenbeckIntegrator", color: "var(--pnv-type-ornstein-uhlenbeck-integrator)", defaults: {}, icon: "OU" } },
+        { id: "functions.integrator.leaky", label: "LeakyCompetingIntegrator", def: { type: "LeakyCompetingIntegrator", color: "var(--pnv-type-leaky-competing-integrator)", defaults: {}, icon: "LC" } },
+        { id: "functions.integrator.fitzhugh", label: "FitzHughNagumoIntegrator", def: { type: "FitzHughNagumoIntegrator", color: "var(--pnv-type-fitz-hugh-nagumo-integrator)", defaults: {}, icon: "FN" } },
+        { id: "functions.integrator.interactive", label: "InteractiveActivationIntegrator", def: { type: "InteractiveActivationIntegrator", color: "var(--pnv-type-interactive-activation-integrator)", defaults: {}, icon: "IA" } },
         ],
       },
       {
         id: "functions.distribution",
         label: "Distribution",
         children: [
-          { id: "functions.distribution.normal", label: "NormalDist", def: { type: "NormalDist", label: "Normal", color: "var(--pnv-type-normal-dist)", defaults: {}, icon: "No" } },
-          { id: "functions.distribution.uniform", label: "UniformDist", def: { type: "UniformDist", label: "Uniform", color: "var(--pnv-type-uniform-dist)", defaults: {}, icon: "Un" } },
-          { id: "functions.distribution.exponential", label: "ExponentialDist", def: { type: "ExponentialDist", label: "Exponential", color: "var(--pnv-type-exponential-dist)", defaults: {}, icon: "Ed" } },
-          { id: "functions.distribution.gamma", label: "GammaDist", def: { type: "GammaDist", label: "Gamma", color: "var(--pnv-type-gamma-dist)", defaults: {}, icon: "Gm" } },
-          { id: "functions.distribution.wald", label: "WaldDist", def: { type: "WaldDist", label: "Wald", color: "var(--pnv-type-wald-dist)", defaults: {}, icon: "Wd" } },
-          { id: "functions.distribution.uniformtonormal", label: "UniformToNormalDist", def: { type: "UniformToNormalDist", label: "Uniform→Normal", color: "var(--pnv-type-uniform-to-normal-dist)", defaults: {}, icon: "UN" } },
-          { id: "functions.distribution.driftdiffusion_analytical", label: "DriftDiffusionAnalytical", def: { type: "DriftDiffusionAnalytical", label: "DDM Analytical", color: "var(--pnv-type-drift-diffusion-analytical)", defaults: {}, icon: "DA" } },
+        { id: "functions.distribution.normal", label: "NormalDist", def: { type: "NormalDist", color: "var(--pnv-type-normal-dist)", defaults: {}, icon: "No" } },
+        { id: "functions.distribution.uniform", label: "UniformDist", def: { type: "UniformDist", color: "var(--pnv-type-uniform-dist)", defaults: {}, icon: "Un" } },
+        { id: "functions.distribution.exponential", label: "ExponentialDist", def: { type: "ExponentialDist", color: "var(--pnv-type-exponential-dist)", defaults: {}, icon: "Ed" } },
+        { id: "functions.distribution.gamma", label: "GammaDist", def: { type: "GammaDist", color: "var(--pnv-type-gamma-dist)", defaults: {}, icon: "Gm" } },
+        { id: "functions.distribution.wald", label: "WaldDist", def: { type: "WaldDist", color: "var(--pnv-type-wald-dist)", defaults: {}, icon: "Wd" } },
+        { id: "functions.distribution.uniformtonormal", label: "UniformToNormalDist", def: { type: "UniformToNormalDist", color: "var(--pnv-type-uniform-to-normal-dist)", defaults: {}, icon: "UN" } },
+        { id: "functions.distribution.driftdiffusion_analytical", label: "DriftDiffusionAnalytical", def: { type: "DriftDiffusionAnalytical", color: "var(--pnv-type-drift-diffusion-analytical)", defaults: {}, icon: "DA" } },
         ],
       },
       {
         id: "functions.transform",
         label: "Transform",
         children: [
-          { id: "functions.transform.linearcombination", label: "LinearCombination", def: { type: "LinearCombination", label: "Linear Combination", color: "var(--pnv-type-linear-combination)", defaults: {}, icon: "LC" } },
-          { id: "functions.transform.matrixtransform", label: "MatrixTransform", def: { type: "MatrixTransform", label: "Matrix Transform", color: "var(--pnv-type-matrix-transform)", defaults: {}, icon: "Mt" } },
-          { id: "functions.transform.reduce", label: "Reduce", def: { type: "Reduce", label: "Reduce", color: "var(--pnv-type-reduce)", defaults: {}, icon: "Rd" } },
-          { id: "functions.transform.concatenate", label: "Concatenate", def: { type: "Concatenate", label: "Concatenate", color: "var(--pnv-type-concatenate)", defaults: {}, icon: "Cn" } },
-          { id: "functions.transform.rearrange", label: "Rearrange", def: { type: "Rearrange", label: "Rearrange", color: "var(--pnv-type-rearrange)", defaults: {}, icon: "Ra" } },
-          { id: "functions.transform.combinemeans", label: "CombineMeans", def: { type: "CombineMeans", label: "Combine Means", color: "var(--pnv-type-combine-means)", defaults: {}, icon: "CM" } },
-          { id: "functions.transform.predictionerrordelta", label: "PredictionErrorDeltaFunction", def: { type: "PredictionErrorDeltaFunction", label: "Prediction Error Delta", color: "var(--pnv-type-prediction-error-delta-function)", defaults: {}, icon: "PD" } },
+        { id: "functions.transform.linearcombination", label: "LinearCombination", def: { type: "LinearCombination", color: "var(--pnv-type-linear-combination)", defaults: {}, icon: "LC" } },
+        { id: "functions.transform.matrixtransform", label: "MatrixTransform", def: { type: "MatrixTransform", color: "var(--pnv-type-matrix-transform)", defaults: {}, icon: "Mt" } },
+        { id: "functions.transform.reduce", label: "Reduce", def: { type: "Reduce", color: "var(--pnv-type-reduce)", defaults: {}, icon: "Rd" } },
+        { id: "functions.transform.concatenate", label: "Concatenate", def: { type: "Concatenate", color: "var(--pnv-type-concatenate)", defaults: {}, icon: "Cn" } },
+        { id: "functions.transform.rearrange", label: "Rearrange", def: { type: "Rearrange", color: "var(--pnv-type-rearrange)", defaults: {}, icon: "Ra" } },
+        { id: "functions.transform.combinemeans", label: "CombineMeans", def: { type: "CombineMeans", color: "var(--pnv-type-combine-means)", defaults: {}, icon: "CM" } },
+        { id: "functions.transform.predictionerrordelta", label: "PredictionErrorDeltaFunction", def: { type: "PredictionErrorDeltaFunction", color: "var(--pnv-type-prediction-error-delta-function)", defaults: {}, icon: "PD" } },
         ],
       },
       {
         id: "functions.objective",
         label: "Objective",
         children: [
-          { id: "functions.objective.stability", label: "Stability", def: { type: "Stability", label: "Stability", color: "var(--pnv-type-stability)", defaults: {}, icon: "St" } },
-          { id: "functions.objective.energy", label: "Energy", def: { type: "Energy", label: "Energy", color: "var(--pnv-type-energy)", defaults: {}, icon: "En" } },
-          { id: "functions.objective.entropy", label: "Entropy", def: { type: "Entropy", label: "Entropy", color: "var(--pnv-type-entropy)", defaults: {}, icon: "Ey" } },
-          { id: "functions.objective.distance", label: "Distance", def: { type: "Distance", label: "Distance", color: "var(--pnv-type-distance)", defaults: {}, icon: "Di" } },
+        { id: "functions.objective.stability", label: "Stability", def: { type: "Stability", color: "var(--pnv-type-stability)", defaults: {}, icon: "St" } },
+        { id: "functions.objective.energy", label: "Energy", def: { type: "Energy", color: "var(--pnv-type-energy)", defaults: {}, icon: "En" } },
+        { id: "functions.objective.entropy", label: "Entropy", def: { type: "Entropy", color: "var(--pnv-type-entropy)", defaults: {}, icon: "Ey" } },
+        { id: "functions.objective.distance", label: "Distance", def: { type: "Distance", color: "var(--pnv-type-distance)", defaults: {}, icon: "Di" } },
         ],
       },
       {
         id: "functions.optimization",
         label: "Optimization",
         children: [
-          { id: "functions.optimization.gradient", label: "GradientOptimization", def: { type: "GradientOptimization", label: "Gradient", color: "var(--pnv-type-gradient-optimization)", defaults: {}, icon: "GO" } },
-          { id: "functions.optimization.gridsearch", label: "GridSearch", def: { type: "GridSearch", label: "Grid Search", color: "var(--pnv-type-grid-search)", defaults: {}, icon: "GS" } },
-          { id: "functions.optimization.gaussianprocess", label: "GaussianProcess", def: { type: "GaussianProcess", label: "Gaussian Process", color: "var(--pnv-type-gaussian-process)", defaults: {}, icon: "GP" } },
-          { id: "functions.optimization.pecoptimization", label: "PECOptimizationFunction", def: { type: "PECOptimizationFunction", label: "PEC Optimization", color: "var(--pnv-type-pec-optimization-function)", defaults: {}, icon: "PO" } },
+        { id: "functions.optimization.gradient", label: "GradientOptimization", def: { type: "GradientOptimization", color: "var(--pnv-type-gradient-optimization)", defaults: {}, icon: "GO" } },
+        { id: "functions.optimization.gridsearch", label: "GridSearch", def: { type: "GridSearch", color: "var(--pnv-type-grid-search)", defaults: {}, icon: "GS" } },
+        { id: "functions.optimization.gaussianprocess", label: "GaussianProcess", def: { type: "GaussianProcess", color: "var(--pnv-type-gaussian-process)", defaults: {}, icon: "GP" } },
+        { id: "functions.optimization.pecoptimization", label: "PECOptimizationFunction", def: { type: "PECOptimizationFunction", color: "var(--pnv-type-pec-optimization-function)", defaults: {}, icon: "PO" } },
         ],
       },
       {
         id: "functions.selection",
         label: "Selection",
         children: [
-          { id: "functions.selection.onehot", label: "OneHot", def: { type: "OneHot", label: "One-Hot", color: "var(--pnv-type-one-hot)", defaults: {}, icon: "OH" } },
+        { id: "functions.selection.onehot", label: "OneHot", def: { type: "OneHot", color: "var(--pnv-type-one-hot)", defaults: {}, icon: "OH" } },
         ],
       },
       {
         id: "functions.learning",
         label: "Learning",
         children: [
-          { id: "functions.learning.hebbian", label: "Hebbian", def: { type: "Hebbian", label: "Hebbian", color: "var(--pnv-type-hebbian)", defaults: {}, icon: "Hb" } },
-          { id: "functions.learning.contrastivehebbian", label: "ContrastiveHebbian", def: { type: "ContrastiveHebbian", label: "Contrastive Hebbian", color: "var(--pnv-type-contrastive-hebbian)", defaults: {}, icon: "CH" } },
-          { id: "functions.learning.kohonen", label: "Kohonen", def: { type: "Kohonen", label: "Kohonen", color: "var(--pnv-type-kohonen)", defaults: {}, icon: "Kh" } },
-          { id: "functions.learning.reinforcement", label: "Reinforcement", def: { type: "Reinforcement", label: "Reinforcement", color: "var(--pnv-type-reinforcement)", defaults: {}, icon: "Rf" } },
-          { id: "functions.learning.tdlearning", label: "TDLearning", def: { type: "TDLearning", label: "TD Learning", color: "var(--pnv-type-td-learning)", defaults: {}, icon: "TD" } },
-          { id: "functions.learning.backpropagation", label: "BackPropagation", def: { type: "BackPropagation", label: "Backpropagation", color: "var(--pnv-type-back-propagation)", defaults: {}, icon: "BP" } },
-          { id: "functions.learning.bayesglm", label: "BayesGLM", def: { type: "BayesGLM", label: "Bayes GLM", color: "var(--pnv-type-bayes-glm)", defaults: {}, icon: "BG" } },
-          { id: "functions.learning.emstorage", label: "EMStorage", def: { type: "EMStorage", label: "EM Storage", color: "var(--pnv-type-em-storage)", defaults: {}, icon: "EM" } },
+        { id: "functions.learning.hebbian", label: "Hebbian", def: { type: "Hebbian", color: "var(--pnv-type-hebbian)", defaults: {}, icon: "Hb" } },
+        { id: "functions.learning.contrastivehebbian", label: "ContrastiveHebbian", def: { type: "ContrastiveHebbian", color: "var(--pnv-type-contrastive-hebbian)", defaults: {}, icon: "CH" } },
+        { id: "functions.learning.kohonen", label: "Kohonen", def: { type: "Kohonen", color: "var(--pnv-type-kohonen)", defaults: {}, icon: "Kh" } },
+        { id: "functions.learning.reinforcement", label: "Reinforcement", def: { type: "Reinforcement", color: "var(--pnv-type-reinforcement)", defaults: {}, icon: "Rf" } },
+        { id: "functions.learning.tdlearning", label: "TDLearning", def: { type: "TDLearning", color: "var(--pnv-type-td-learning)", defaults: {}, icon: "TD" } },
+        { id: "functions.learning.backpropagation", label: "BackPropagation", def: { type: "BackPropagation", color: "var(--pnv-type-back-propagation)", defaults: {}, icon: "BP" } },
+        { id: "functions.learning.bayesglm", label: "BayesGLM", def: { type: "BayesGLM", color: "var(--pnv-type-bayes-glm)", defaults: {}, icon: "BG" } },
+        { id: "functions.learning.emstorage", label: "EMStorage", def: { type: "EMStorage", color: "var(--pnv-type-em-storage)", defaults: {}, icon: "EM" } },
         ],
       },
       {
         id: "functions.memory",
         label: "Memory",
         children: [
-          { id: "functions.memory.buffer", label: "Buffer", def: { type: "Buffer", label: "Buffer", color: "var(--pnv-type-buffer)", defaults: {}, icon: "Bf" } },
-          { id: "functions.memory.contentaddressable", label: "ContentAddressableMemory", def: { type: "ContentAddressableMemory", label: "Content Addressable", color: "var(--pnv-type-content-addressable-memory)", defaults: {}, icon: "CA" } },
-          { id: "functions.memory.dictionary", label: "DictionaryMemory", def: { type: "DictionaryMemory", label: "Dictionary", color: "var(--pnv-type-dictionary-memory)", defaults: {}, icon: "DM" } },
+        { id: "functions.memory.buffer", label: "Buffer", def: { type: "Buffer", color: "var(--pnv-type-buffer)", defaults: {}, icon: "Bf" } },
+        { id: "functions.memory.contentaddressable", label: "ContentAddressableMemory", def: { type: "ContentAddressableMemory", color: "var(--pnv-type-content-addressable-memory)", defaults: {}, icon: "CA" } },
+        { id: "functions.memory.dictionary", label: "DictionaryMemory", def: { type: "DictionaryMemory", color: "var(--pnv-type-dictionary-memory)", defaults: {}, icon: "DM" } },
+        ],
+      },
+      // PsyNeuLink keeps UserDefinedFunction in its own module, functions/userdefinedfunction.
+      {
+        id: "functions.userdefined",
+        label: "User-defined",
+        children: [
+        { id: "functions.userdefined.userdefined", label: "UserDefinedFunction", def: { type: "UserDefinedFunction", color: "var(--pnv-type-user-defined-function)", defaults: {}, icon: "UF" } },
         ],
       },
     ],
@@ -301,21 +320,25 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
     id: "ports",
     label: "Ports",
     children: [
-      { id: "ports.input", label: "InputPort", def: { type: "InputPort", label: "Input Port", color: "var(--pnv-type-input-port)", defaults: {}, icon: "Ip" } },
-      { id: "ports.output", label: "OutputPort", def: { type: "OutputPort", label: "Output Port", color: "var(--pnv-type-output-port)", defaults: {}, icon: "Op" } },
-      { id: "ports.parameter", label: "ParameterPort", def: { type: "ParameterPort", label: "Parameter Port", color: "var(--pnv-type-parameter-port)", defaults: {}, icon: "Pp" } },
+      { id: "ports.input", label: "InputPort", def: { type: "InputPort", color: "var(--pnv-type-input-port)", defaults: {}, icon: "Ip" } },
+      { id: "ports.output", label: "OutputPort", def: { type: "OutputPort", color: "var(--pnv-type-output-port)", defaults: {}, icon: "Op" } },
+      { id: "ports.parameter", label: "ParameterPort", def: { type: "ParameterPort", color: "var(--pnv-type-parameter-port)", defaults: {}, icon: "Pp" } },
       {
         id: "ports.modulatory",
         label: "Modulatory Signals",
         children: [
-          { id: "ports.modulatory.control", label: "ControlSignal", def: { type: "ControlSignal", label: "Control Signal", color: "var(--pnv-type-control-signal)", defaults: {}, icon: "Cs" } },
-          { id: "ports.modulatory.gating", label: "GatingSignal", def: { type: "GatingSignal", label: "Gating Signal", color: "var(--pnv-type-gating-signal)", defaults: {}, icon: "Gs" } },
-          { id: "ports.modulatory.learning", label: "LearningSignal", def: { type: "LearningSignal", label: "Learning Signal", color: "var(--pnv-type-learning-signal)", defaults: {}, icon: "Ls" } },
+        { id: "ports.modulatory.control", label: "ControlSignal", def: { type: "ControlSignal", color: "var(--pnv-type-control-signal)", defaults: {}, icon: "Cs" } },
+        { id: "ports.modulatory.gating", label: "GatingSignal", def: { type: "GatingSignal", color: "var(--pnv-type-gating-signal)", defaults: {}, icon: "Gs" } },
+        { id: "ports.modulatory.learning", label: "LearningSignal", def: { type: "LearningSignal", color: "var(--pnv-type-learning-signal)", defaults: {}, icon: "Ls" } },
         ],
       },
     ],
   },
 ];
+
+/** The categories the Components panel lists, in this order. Ports are left
+ *  out until a mechanism can be given a port (#619, #656). */
+export const PANEL_CATEGORIES: readonly string[] = ["mechanisms", "projections", "compositions", "functions"];
 
 /** Recursively collect all leaf PnlObjectDefs from the tree */
 export function collectAllDefs(nodes: TaxonomyNode[]): PnlObjectDef[] {

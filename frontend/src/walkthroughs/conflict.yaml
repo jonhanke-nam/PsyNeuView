@@ -32,7 +32,7 @@ steps:
       testid: open-menu
     instruct: >-
       Open the Conflict Monitoring demo: the Stroop model of Botvinick et al.
-      (2001). Colour and word pathways compete for a response, and the
+      (2001). Color and word pathways compete for a response, and the
       response layer reports its own conflict.
     say: >-
       Open the Conflict Monitoring demo.
@@ -46,7 +46,7 @@ steps:
     anchor:
       node: TASK DEMAND
     instruct: >-
-      Select TASK DEMAND. Its two units stand for the two tasks, colour naming
+      Select TASK DEMAND. Its two units stand for the two tasks, color naming
       and word reading. Each inhibits the other (hetero is -2), and each feeds
       its own pathway's hidden layer, so the task cue decides which pathway
       gets attention.
@@ -62,7 +62,7 @@ steps:
       node: WORD HIDDEN
     instruct: >-
       Select WORD HIDDEN, the word-reading pathway. Its weights to the response
-      are 2.5; the colour pathway's are 1.5. Reading is the stronger habit,
+      are 2.5; the color pathway's are 1.5. Reading is the stronger habit,
       which is the whole Stroop effect.
     say: >-
       The word pathway is the stronger one. That is the Stroop effect.
@@ -87,13 +87,13 @@ steps:
       selectNode: RESPONSE
 
   # The three sets are 150 trials each, over the Run tab's preload limit of
-  # 100 (MAX_PRELOAD_TRIALS), so they are in the From menu but not filled in.
+  # 100 (MAX_PRELOAD_TRIALS), so they are in the Trial set menu but not filled in.
   - id: run-incongruent
     anchor:
       testid: tab-run
     instruct: >-
       Open the Run tab. The demo declares the three trial types of the
-      colour-naming task; pick incongruent from the From menu. It is 50
+      color-naming task; pick incongruent from the Trial set menu. It is 50
       trials of the task cue alone to settle, then 100 trials of red ink
       under the word GREEN. Run it.
     say: >-
@@ -141,7 +141,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      Pick congruent from the From menu (red ink, the word RED) and run again.
+      Pick congruent from the Trial set menu (red ink, the word RED) and run again.
       Same settle, same task; this time red reaches 0.96 and the energy ends
       near 0.82, peaking at about 1.19. Low conflict.
     say: >-

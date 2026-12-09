@@ -12,6 +12,8 @@ import { toggleCompositionCollapse, renameNode } from "@/utils/nodeActions";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
 import { useMenuInWindow } from "@/components/common/useMenuInWindow";
+import { useNodeMenuActions } from "./nodeMenuActions";
+import { DisclosureArrow } from "@/components/common/Disclosure";
 
 interface Props {
   nodeId: string;
@@ -127,14 +129,17 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
       }}
     >
       {selection && selection.length > 1 ? (
-        <SelectionItems
-          nodeId={nodeId}
-          nodeLabel={nodeLabel}
-          selection={selection}
-          onDeleteNodes={onDeleteNodes}
-          onSelectOnly={onSelectOnly}
-          onClose={onClose}
-        />
+        <>
+          <SelectionItems
+            nodeId={nodeId}
+            nodeLabel={nodeLabel}
+            selection={selection}
+            onDeleteNodes={onDeleteNodes}
+            onSelectOnly={onSelectOnly}
+            onClose={onClose}
+          />
+          <ModelActionItems nodeId={nodeId} selectionIds={selection.map((s) => s.id)} onClose={onClose} />
+        </>
       ) : renaming ? (
         <div style={{ padding: "6px 10px" }}>
           <input
@@ -169,6 +174,8 @@ export function NodeContextMenu({ nodeId, nodeLabel, nodeType, x, y, selection, 
           {!isComposition && !isCollapsedMechComp && (
             <MenuItem onClick={handleWhenFinished}>Runs when… finishes</MenuItem>
           )}
+          {/* Model actions (controller #658, learning #657, ports #656), from one list. */}
+          <ModelActionItems nodeId={nodeId} selectionIds={[nodeId]} onClose={onClose} />
           {canRename && varName && onDeleteNodes && (
             <MenuItem testId="node-menu-delete" onClick={() => { onClose(); onDeleteNodes([varName]); }}>
               Delete
@@ -220,24 +227,108 @@ function SelectionItems({
   );
 }
 
+/**
+ * The model actions that apply to what was clicked (#657): "Add learning to
+ * this pathway…" and the others in nodeMenuActions.ts, after a separator.
+ */
+function ModelActionItems({ nodeId, selectionIds, onClose }: { nodeId: string; selectionIds: string[]; onClose: () => void }) {
+  const items = useNodeMenuActions({ nodeId, selectionIds });
+  if (items.length === 0) return null;
+  return (
+    <>
+      <div role="separator" style={{ height: 1, margin: "4px 0", background: "var(--pnv-border-faint)" }} />
+      {items.map(({ action, label }) =>
+        action.children ? (
+          <SubmenuItems
+            key={action.id}
+            id={action.id}
+            label={label}
+            items={action.children({ nodeId, selectionIds })}
+            onPick={(run) => {
+              onClose();
+              run({ nodeId, selectionIds });
+            }}
+          />
+        ) : (
+          <MenuItem
+            key={action.id}
+            testId={`node-menu-${action.id}`}
+            onClick={() => {
+              onClose();
+              action.run({ nodeId, selectionIds });
+            }}
+          >
+            {label}
+          </MenuItem>
+        ),
+      )}
+    </>
+  );
+}
+
+/**
+ * An item with a submenu (#656: Add port ▸). Its choices open beneath it,
+ * indented, on hover or a click, so the menu stays one panel that fits the
+ * window wherever it opened. Escape or a click elsewhere closes the menu.
+ */
+function SubmenuItems<R>({
+  id,
+  label,
+  items,
+  onPick,
+}: {
+  id: string;
+  label: string;
+  items: { id: string; label: string; run: R }[];
+  onPick: (run: R) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    // Opens on hover or a click and stays open: the menu may move to fit the
+    // window as it grows, and closing on leave would then make it flicker.
+    <div onMouseEnter={() => setOpen(true)}>
+      <MenuItem testId={`node-menu-${id}`} onClick={() => setOpen(true)} ariaExpanded={open}>
+        <span style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
+          <span>{label}</span>
+          <span style={{ color: "var(--pnv-text-faint)", display: "inline-flex" }}><DisclosureArrow open={open} small /></span>
+        </span>
+      </MenuItem>
+      {open &&
+        items.map((item) => (
+          <MenuItem key={item.id} testId={`node-menu-${id}-${item.id}`} onClick={() => onPick(item.run)} indent>
+            {item.label}
+          </MenuItem>
+        ))}
+    </div>
+  );
+}
+
 function MenuItem({
   onClick,
   testId,
   children,
+  indent,
+  ariaExpanded,
 }: {
   onClick: () => void;
   testId?: string;
   children: React.ReactNode;
+  /** A submenu's choice, set in under its item (#656). */
+  indent?: boolean;
+  ariaExpanded?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       data-testid={testId}
+      aria-haspopup={ariaExpanded === undefined ? undefined : "menu"}
+      aria-expanded={ariaExpanded}
       style={{
         display: "block",
         width: "100%",
         textAlign: "left",
-        padding: "6px 14px",
+        padding: indent ? "6px 14px 6px 28px" : "6px 14px",
         border: "none",
         background: "none",
         cursor: "pointer",

@@ -60,9 +60,14 @@ test.describe("Tutorial: Live editing", () => {
 
     // Re-run with the edit applied — the model still runs, inputs persisted.
     await page.getByRole("button", { name: "Run", exact: true }).click();
-    await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
+    // The first run's results are still on screen (marked out of date, #674),
+    // so wait for the new run itself, then for the results to be current.
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60000 }),
+      page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click(),
+    ]);
     await expect(page.getByTestId("run-panel").getByText(/Results \(\d+ trials?\)/)).toBeVisible({ timeout: 30000 });
-    await page.waitForTimeout(400);
+    await expect(page.getByTestId("stale-results-warning")).toHaveCount(0, { timeout: 10000 });
     await page.screenshot({ path: shot("02-rerun-after-edit.png") });
   });
 });

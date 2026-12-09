@@ -55,7 +55,7 @@ steps:
     pointer: true
     instruct: >-
       The canvas shows the same model as a graph: boxes are mechanisms, arrows are
-      the projections between them, and colour marks their role (inputs green,
+      the projections between them, and color marks their role (inputs green,
       outputs red). The code and the picture are two views of one file.
     say: >-
       The canvas is that same file, drawn. Change one and the other follows.

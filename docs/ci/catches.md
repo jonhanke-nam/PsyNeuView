@@ -21,6 +21,92 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## In a short Run panel the pinned Run row left no room for the inputs (2026-12-09)
+
+**Caught by:** e2e shard 3 on the 0.6.19-rc3 batch (#686) →
+`tour-ring-clear-of-text.spec.ts`, the Simple Configurations walkthrough:
+"no Paste CSV box for "Input"". The click on Paste CSV timed out because
+the node's sticky header lay over it. Trial sets (#680, #673) made the
+sticky Run row taller (the trial-set picker and its hint line), and in the
+walkthrough's short bottom dock the row then took almost the whole panel:
+only the Input header fitted below it, so neither a learner nor the test
+could reach Paste CSV without enlarging the panel.
+
+A product fix, in `RunPanel.tsx`: the Run row stays pinned only while it
+leaves at least 64 px below it (a node's header, a trial and the toggle);
+otherwise it scrolls with the rest. And a node's contents scrolled into
+view stop below that node's sticky header as well as the Run row (a CSS
+scroll margin), so a focused control never sits under the header. Two new
+`@ci` tests in `run-sticky-node-headers.spec.ts` cover both.
+
+## The TD walkthrough's late cue started from already-trained weights (2026-12-09)
+
+**Caught by:** the tutorials job on the 0.6.19-rc3 batch (#686) →
+`tour-demo.tutorial.spec.ts`, "a late cue moves to the cue": the error was
+to dip to about 0.02 but stayed at 0.1. Since #682 (#672) learned weights
+carry over between Learns, as in PsyNeuLink, so the second training
+started from the first one's weights instead of untrained ones as the
+course notebook does, and the numbers the walkthrough quotes no longer
+held.
+
+The walkthrough now has a step, before the late cue, that has the learner
+click **Reset to the code's weights**, saying why. The existing narration
+is unchanged (the new step has its own recorded line); the spec's numbers
+are unchanged because they are again what a learner sees.
+
+## A spec hard-coded the PsyNeuLink version in the Kohonen message (2026-12-09)
+
+**Caught by:** the 0.6.19-rc3 smoke test (#686) →
+`components-panel-safe-adds.spec.ts` (#659, #620) expected the hidden
+KohonenMechanism's reason to say "a PsyNeuLink 0.20 bug". The app names the
+PsyNeuLink actually installed, and the lock now gives 0.21, so the text
+read "a PsyNeuLink 0.21 bug". The product was right; the spec now matches
+any version (`0\.\d+`). #659's own branch needs the same change.
+
+## The trained-weights sidecar's writes weren't registered (2026-12-09)
+
+**Caught by:** CI's backend pytest on the 0.6.19-rc3 batch (#686) →
+`test_model_writes_registered.py`: two direct file writes not known to be
+safe, both in `services/trained_weights.py`'s `save()` (#682, #672):
+`write_bytes` for the `.npz` and `write_text` for `<model>.weights.yaml`.
+
+The test lists every direct write in the backend, so a write of a model's
+source can't bypass `write_model_source` and the file watcher. These two
+write the trained-weights sidecar, never model source, so they join
+`NOT_MODEL_WRITES` with that reason. No product change. #682's own branch
+needs the same two lines.
+
+## The Add port submenu drew its own fold arrow (2026-12-09)
+
+**Caught by:** the unit tests (vitest) on #677 and on the 0.6.19-rc3 batch →
+`disclosureConventions.test.ts`, "no fold picks an old glyph for open and
+closed": `NodeContextMenu.tsx` chose between "▾" and "▸" for the Add port
+submenu (#656). Every fold uses `DisclosureArrow` (#418), so it looks and
+turns the same everywhere. The submenu item now draws `DisclosureArrow`
+(small, in the faint text colour it had). The test is unchanged; #677's own
+branch needs the same fix.
+
+## New model-runner tasks missed the assistant guard's task list (2026-12-09)
+
+**Caught by:** the 0.6.19-rc3 batch's local backend run with the assistant
+on (`PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1`) →
+`test_assistant_runner_guard.py::test_the_worker_lists_exactly_these_tasks`:
+the model runner's task list had one more entry, `palette_check`. The same
+test fails on #659's own branch; with the assistant off it is skipped, so
+only the assistant-on job sees it.
+
+#659 (#620) added `palette_check`, which asks the model runner which
+Components-panel items this PsyNeuLink can't make. The guard test keeps its
+own copy of the runner's tasks so that each new one is checked to refuse an
+unreviewed model when started directly. `palette_check` opens no model at
+all, so there is nothing for it to refuse: adding it to that list made the
+refusal test fail instead. The test now lists such tasks apart
+(`NO_MODEL_TASKS`), still requires the two lists together to match the
+runner's exactly, and checks that a no-model task, handed an unreviewed
+model's path, runs none of it. #682 (#672) added a second new task,
+`weights_shapes`, which does open the model; it joins the main list and
+is checked to refuse an unreviewed one. No product change.
+
 ## The favourite star's hit area lost a pixel to Linux fonts (2026-12-09)
 
 **Caught by:** CI's e2e shard 1/3 on the 0.6.19-rc2 batch (#655) →

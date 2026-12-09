@@ -14,10 +14,16 @@ to wonder whether what they are looking at still applies.
   computed from the model are tagged with the model version that produced
   them (for run results: a hash of the source that ran, plus the composition
   name).
-- **Stale is flagged or cleared, never shown as current.** When the model
-  changes, a derived view either says plainly that it describes an earlier
-  version (and offers to bring it up to date), or is cleared. Highlights that
-  would point at nodes or values that may have changed are turned off.
+- **Every derived view knows what it was computed from** (#674). Not only the
+  model's code: the composition, the inputs or trial set, the run and learning
+  settings, the view options. When any of them changes, the view either
+  **recomputes**, when that is cheap and safe, or is **clearly marked out of
+  date**: its old values stay, dimmed, with a note saying what changed and one
+  action to refresh ("Out of date: the inputs changed since this run. Run
+  again"). Nothing is left showing results that no longer match what is on
+  screen, and nothing is hidden silently. One mechanism does this for every
+  view; the map of views and their inputs is
+  [`docs/design/dependencies.md`](design/dependencies.md).
 - **Going back makes it current again.** If Undo returns the model to the exact
   version a result came from, the result is current again, because the
   versions match.
@@ -25,11 +31,13 @@ to wonder whether what they are looking at still applies.
   folding or expanding a composition, and other layout-only changes leave the
   source alone.
 
-The first application is run results going stale after an edit
-([#337](https://github.com/jonhanke-nam/PsyNeuView/issues/337)).
+The first application was run results going stale after an edit
+([#337](https://github.com/jonhanke-nam/PsyNeuView/issues/337)); #674 extended
+it to every derived view and every input.
 
 **Checking a change:** if it adds or changes a view computed from the model,
-where is the version stored, and what does the view do when the model moves on?
+what is it computed from (a row in `docs/design/dependencies.md`), where is
+that record stored, and what does the view do when one of its inputs moves on?
 
 ## 2. Automatic behaviour only by consent
 

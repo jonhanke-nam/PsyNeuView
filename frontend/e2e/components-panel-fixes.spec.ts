@@ -9,7 +9,7 @@
  *   the server refuses isn't listed; one that works is.
  * - #626: one accurate tooltip per kind of component (mechanism or
  *   composition, function, projection, port).
- * - #627: ◧ in the graph toolbar, the strip menu's ✕ and the favourite star
+ * - #627: the strip menu's ✕ and the favourite star (◧ went, #608 decision 2)
  *   have spoken names and hit areas of at least 24 × 24 px; so does the
  *   search box (a name).
  * - #629: the strip-shortcuts setting's help counts the Ports menu.
@@ -27,9 +27,12 @@ type Locator = import("@playwright/test").Locator;
 const BASE_GROUPS = [
   "mechanisms", "mechanisms.processing", "mechanisms.processing.transfer",
   "mechanisms.processing.transfer.recurrent", "mechanisms.processing.integrator",
-  "mechanisms.evaluation", "mechanisms.evaluation.comparator",
+  "mechanisms.processing.objective", "mechanisms.processing.objective.comparator",
+  "mechanisms.modulatory", "mechanisms.modulatory.control",
   "compositions", "compositions.autodiff", "compositions.cfa",
 ];
+/** #608 decision 4: PsyNeuLink's groups have nine base rows. */
+const BASE_ROWS = 9;
 
 async function open(page: Page, opts: { start?: "strip" | "open"; extra?: Record<string, string> } = {}) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -88,9 +91,9 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
   test("#622: at 1440 px no base tag is cut off, and the rows keep their height", async ({ page }) => {
     await open(page, { extra: { psyneuview_palette_expanded: JSON.stringify(BASE_GROUPS) } });
     const tags = page.getByTestId("palette-base-tag");
-    await expect(tags).toHaveCount(7);
+    await expect(tags).toHaveCount(BASE_ROWS);
     const plainHeight = (await row(page, "KWTAMechanism").boundingBox())!.height;
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < BASE_ROWS; i++) {
       const tag = tags.nth(i);
       const baseRow = tag.locator('xpath=ancestor::*[@data-testid="palette-item"][1]');
       const type = await baseRow.getAttribute("data-type");
@@ -106,11 +109,11 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
       // The row is as tall as a row without a tag.
       expect(Math.abs((await baseRow.boundingBox())!.height - plainHeight), `${type}'s row height`).toBeLessThan(0.5);
       // The tooltip has the name in full.
-      await expect(baseRow).toHaveAttribute("title", new RegExp(`^${type} \\(base\\) — `));
+      await expect(baseRow).toHaveAttribute("data-tip", new RegExp(`^${type} \\(base\\) — `));
     }
     // A long label is cut short on the row, and given in full on hover.
     const long = await search(page, "HypersphericalToCartesian");
-    await expect(long).toHaveAttribute("title", /^Hyperspherical→Cartesian \(HypersphericalToCartesian\) — /);
+    await expect(long).toHaveAttribute("data-tip", /^HypersphericalToCartesian — /);
   });
 
   test("#623: the strip's open menu is drawn over the strip's edge tab", async ({ page }) => {
@@ -174,28 +177,22 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
   test("#626: each kind of component has its own, accurate tooltip", async ({ page }) => {
     await open(page, { extra: { "psyneuview.graph.showPorts": "true" } });
     const placeOnGraph = "drag onto the graph, or click it and then click where it goes";
-    await expect(await search(page, "TransferMechanism")).toHaveAttribute("title", `Transfer (TransferMechanism) — ${placeOnGraph}`);
-    await expect(await search(page, "Composition")).toHaveAttribute("title", `Composition — ${placeOnGraph}`);
+    // #608 decisions 3 and 10: the class name, in the panel's own tooltip (data-tip).
+    await expect(await search(page, "TransferMechanism")).toHaveAttribute("data-tip", `TransferMechanism — ${placeOnGraph}`);
+    await expect(await search(page, "Composition")).toHaveAttribute("data-tip", `Composition — ${placeOnGraph}`);
     await expect(await search(page, "Linear")).toHaveAttribute(
-      "title", "Linear — drag onto a mechanism, or click it and then click a mechanism",
+      "data-tip", "Linear — drag onto a mechanism, or click it and then click a mechanism",
     );
     await expect(await search(page, "MappingProjection")).toHaveAttribute(
-      "title", "Mapping (MappingProjection) — drag onto the node that receives it, then click the node that sends it",
+      "data-tip", "MappingProjection — click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
     );
-    const port = await search(page, "InputPort");
-    await expect(port).toHaveAttribute("title", /^Input Port \(InputPort\) — a port belongs to a mechanism/);
-    await expect(port).not.toHaveAttribute("title", /graph/);
+    // Ports aren't in the panel (#619).
   });
 
   test("#627: the small controls have names and 24 px hit areas", async ({ page }) => {
     await open(page);
-    // ◧ in the graph toolbar.
-    const toggle = page.getByTestId("palette-toggle");
-    await expect(toggle).toHaveAttribute("aria-label", "Fold the Components panel to the icon strip");
-    await expect(page.getByRole("button", { name: "Fold the Components panel to the icon strip" }).first()).toBeVisible();
-    const t = await hitArea(toggle);
-    expect(t.width, "◧ hit width").toBeGreaterThanOrEqual(24);
-    expect(t.height, "◧ hit height").toBeGreaterThanOrEqual(24);
+    // ◧ in the graph toolbar went (#608 decision 2); the edge tab folds the panel.
+    await expect(page.getByTestId("palette-toggle")).toHaveCount(0);
     // The search box.
     await expect(page.getByRole("textbox", { name: "Search components" })).toBeVisible();
     // The favourite star, whose look is unchanged (still a 14 px glyph box).
@@ -212,12 +209,12 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     // The strip menu's ✕. (A search left in the box would show its results
     // in the strip instead of the categories.)
     await page.getByPlaceholder("Search components…").fill("");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-label", "Show the full Components panel");
+    await page.getByTestId("palette-fold").click();
+    await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
     await page.getByTestId("palette-category").first().click();
     const close = page.getByRole("button", { name: "Close menu" });
     await expect(close).toBeVisible();
-    await expect(close).toHaveAttribute("title", "Close menu");
+    await expect(close).toHaveAttribute("data-tip", "Close menu");
     const c = await hitArea(close);
     expect(c.width, "✕ hit width").toBeGreaterThanOrEqual(24);
     expect(c.height, "✕ hit height").toBeGreaterThanOrEqual(24);
@@ -225,13 +222,14 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     await expect(page.getByTestId("palette-compact-flyout")).toHaveCount(0);
   });
 
-  test("#629: the shortcuts setting's help counts the Ports menu", async ({ page }) => {
+  test("#629: the shortcuts setting's help counts the strip's menus", async ({ page }) => {
     await open(page, { start: "strip", extra: { "psyneuview.graph.showPorts": "true" } });
-    await expect(page.getByTestId("palette-category")).toHaveCount(5);
+    // #619: four, with Show ports on too: Ports left the panel.
+    await expect(page.getByTestId("palette-category")).toHaveCount(4);
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
     const setting = page.getByTestId("setting-components-strip-shortcuts").locator("xpath=..");
-    await expect(setting).toContainText("four, or five while Show ports is on");
-    await expect(setting).not.toContainText("the four category menus");
+    await expect(setting).toContainText("the four category menus");
+    await expect(setting).not.toContainText("five");
   });
 });

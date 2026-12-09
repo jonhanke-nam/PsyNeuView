@@ -119,6 +119,7 @@ import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { windowZoomKeys } from "@/shortcuts/keyLabels";
 
@@ -185,10 +186,16 @@ export function AppearanceSection() {
       <Group id="components-panel" title="Components panel">
         <ComponentsStartRow />
         <div style={{ marginTop: 14 }}>
+          <ShowAdvancedRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
           <StripShortcutsRow />
         </div>
         <div style={{ marginTop: 14 }}>
-          <StripHeadingsRow />
+          <StripLabelsRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <NameModeRow />
         </div>
       </Group>
       <Group id="panels" title="Panels">
@@ -379,7 +386,7 @@ function ComponentsStartRow() {
         The Components panel on the left of the graph view. Open, it shows the
         search box and the list of sections; as the icon strip, it is a narrow
         column of icons. The arrow tab on the panel's right edge (‹ when open,
-        › in the strip) switches it, as do ◧ above the graph and Layout ▸
+        › in the strip) switches it, as do ⌘4 and Layout ▸
         Components panel. After that it opens however you left it. This is how
         it starts the first time, and after Reset panel layout (under Panels
         below, or in the Layout menu).
@@ -407,8 +414,36 @@ function ComponentsStartRow() {
   );
 }
 
-// #372: favourites and recents in the icon strip, off by default.
+// #620: the Advanced group, off by default.
+function ShowAdvancedRow() {
+  const show = usePaletteStore((s) => s.showAdvanced);
+  const setShow = usePaletteStore((s) => s.setShowAdvanced);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-components-show-advanced"
+        checked={show}
+        onChange={(e) => setShow(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show advanced components (parts PsyNeuLink usually builds for you)
+        <span style={{ ...mutedStyle, display: "block" }}>
+          An Advanced group under Mechanisms: learning mechanisms, the
+          optimization controller and EM storage. PsyNeuLink usually makes
+          these itself, when you add learning or a controller, or inside an EM
+          Composition, so one added on its own may not work. Each one&rsquo;s
+          tooltip says what usually creates it.
+        </span>
+      </span>
+    </label>
+  );
+}
+
+// #372: Favorites and Recent in the icon strip, off by default.
 function StripShortcutsRow() {
+  const t = useT();
   const show = usePaletteStore((s) => s.showStripShortcuts);
   const setShow = usePaletteStore((s) => s.setShowStripShortcuts);
   return (
@@ -421,42 +456,67 @@ function StripShortcutsRow() {
         style={{ marginTop: 3 }}
       />
       <span>
-        Show favourite and recently used components in the icon strip
-        {/* #629: Ports is a fifth category menu while Show ports is on. */}
+        {/* #608 decision 11: "Favorites" and "Recent", as in the panel. */}
+        {t("Show Favorites and Recent components in the icon strip")}
+        {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
-          apart by a thin line (or a small "Recent" heading, when the strip's
-          headings are shown). Off, the strip shows just the category menus:
-          four, or five while Show ports is on.
+          apart by a thin line. Off, the strip shows just the four category
+          menus.
         </span>
       </span>
     </label>
   );
 }
 
-// #395: the icon strip's tiny headings, off by default.
-function StripHeadingsRow() {
-  const show = usePaletteStore((s) => s.showStripHeadings);
-  const setShow = usePaletteStore((s) => s.setShowStripHeadings);
+// #608 decision 1: tooltips only (default), or labels under the strip's icons.
+function StripLabelsRow() {
+  const on = usePaletteStore((s) => s.stripLabels);
+  const setOn = usePaletteStore((s) => s.setStripLabels);
   return (
-    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
-      <input
-        type="checkbox"
-        data-testid="setting-components-strip-headings"
-        checked={show}
-        onChange={(e) => setShow(e.target.checked)}
-        style={{ marginTop: 3 }}
-      />
-      <span>
-        Show headings in the icon strip
-        <span style={{ ...mutedStyle, display: "block" }}>
-          A tiny "Components" over the category menus and "Recent" over the
-          favourite and recent shortcuts, each sized to fit the strip on one
-          line. Off, there are no words; a thin line separates the shortcuts
-          when they are shown.
-        </span>
-      </span>
-    </label>
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Icon strip labels" htmlFor="setting-components-strip-labels">
+        The folded panel&rsquo;s icons say what they are in a tooltip. On, the
+        strip is a little wider, with each category&rsquo;s name under its icon;
+        the graph gives up the room.
+      </SettingLabel>
+      <select
+        id="setting-components-strip-labels"
+        data-testid="setting-components-strip-labels"
+        value={on ? "on" : "off"}
+        onChange={(e) => setOn(e.target.value === "on")}
+        style={selectStyle}
+      >
+        <option value="off">Off (tooltips only) (default)</option>
+        <option value="on">On</option>
+      </select>
+    </div>
+  );
+}
+
+// #608 decision 3: class names, or short names within a group. Cosmetic only.
+function NameModeRow() {
+  const mode = usePaletteStore((s) => s.nameMode);
+  const setMode = usePaletteStore((s) => s.setNameMode);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Names in the panel" htmlFor="setting-components-names">
+        Full class names are the names in the code (TransferMechanism,
+        ControlProjection). Short names drop the group&rsquo;s word within a
+        group (Transfer under Mechanisms ▸ Processing). Search finds the same
+        components either way, and the tooltip always gives the class name.
+      </SettingLabel>
+      <select
+        id="setting-components-names"
+        data-testid="setting-components-names"
+        value={mode}
+        onChange={(e) => { if (e.target.value === "full" || e.target.value === "short") setMode(e.target.value); }}
+        style={selectStyle}
+      >
+        <option value="full">Full class names (default)</option>
+        <option value="short">Short names within a group</option>
+      </select>
+    </div>
   );
 }
 
@@ -786,23 +846,26 @@ function CompositionButtonSizeRow() {
 const selectStyle = { marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" } as const;
 
 function GraphPointerRow() {
+  const t = useT();
   const pointer = useGraphPointerStore((s) => s.pointer);
   const setPointer = useGraphPointerStore((s) => s.setPointer);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Pointer in the graph view" htmlFor="setting-graph-pointer">
-        The arrow's tip is the exact point that clicks, so small ports, edge
-        labels and the edges themselves are easy to aim at. The hand is the
-        grab hand over the canvas and nodes. Either way, a grabbing hand shows
-        while you drag the canvas, a bend handle or an attachment dot shows
-        the arrow rather than the hand so the exact point is clear, and text
-        fields and dividers keep their own cursors. The crosshair and the
-        circle click at their centre, drawn as a dot, turn heavier while the
-        button is held over a node or edge, and show over handles and dots too.
-        System arrow and hand uses your computer's own pointers and none of
-        PsyNeuView's: the arrow over the canvas, the pointing hand over what
-        you can click, the closed hand while you drag, and an arrow with a
-        plus while a component waits to be placed.
+        {t(
+          "The arrow's tip is the exact point that clicks, so small ports, edge " +
+            "labels and the edges themselves are easy to aim at. The hand is the grab " +
+            "hand over the canvas and nodes. Either way, a grabbing hand shows while " +
+            "you drag the canvas, a bend handle or an attachment dot shows the arrow " +
+            "rather than the hand so the exact point is clear, and text fields and " +
+            "dividers keep their own cursors. The crosshair and the circle click at " +
+            "their center, drawn as a dot, turn heavier while the button is held over " +
+            "a node or edge, and show over handles and dots too. System arrow and " +
+            "hand uses your computer's own pointers and none of PsyNeuView's: the " +
+            "arrow over the canvas, the pointing hand over what you can click, the " +
+            "closed hand while you drag, and an arrow with a plus while a component " +
+            "waits to be placed.",
+        )}
       </SettingLabel>
       <select
         id="setting-graph-pointer"
@@ -1113,6 +1176,7 @@ function BusyStyleRow() {
 
 /** Whether the busy wheel shows how long it has been spinning, and where (#176, #220). */
 function BusyTimerRow() {
+  const t = useT();
   const place = useBusyStore((s) => s.timerPlace);
   const setPlace = useBusyStore((s) => s.setTimerPlace);
   return (
@@ -1133,7 +1197,7 @@ function BusyTimerRow() {
       >
         {BUSY_TIMER_PLACES.map((p) => (
           <option key={p.place} value={p.place}>
-            {p.label}
+            {t(p.label)}
             {p.place === DEFAULT_BUSY_TIMER_PLACE ? " (default)" : ""}
           </option>
         ))}

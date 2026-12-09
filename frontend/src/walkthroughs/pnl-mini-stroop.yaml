@@ -48,8 +48,8 @@ steps:
       Start a new model: Open ▸ New Model…, and call it mini_stroop. The
       notebook's first composition that is not a line: two input
       mechanisms, Colors and Words, both feeding one Response mechanism,
-      to model the Stroop task, where naming the ink colour of a word is
-      slowed when the word names a different colour. The starter already
+      to model the Stroop task, where naming the ink color of a word is
+      slowed when the word names a different color. The starter already
       has one of the two pathways: input_node will play Colors, and
       output_node will play Response.
     say: >-
@@ -169,7 +169,7 @@ steps:
       node: words
     instruct: >-
       The notebook's Words is Linear with slope 1.5, so a word counts one
-      and a half times as much as an ink colour: reading is the stronger
+      and a half times as much as an ink color: reading is the stronger
       habit. In the Inspector, set slope to 1.5.
     say: >-
       Set its slope to one and a half: reading is the stronger habit.
@@ -189,9 +189,9 @@ steps:
       node: words
     instruct: >-
       The notebook's second pathway joins Words to Response. Open the
-      Components palette (◧ in the graph toolbar), search for
-      MappingProjection, drag it onto output_node, then click words, the
-      sender. A second arrow appears, and the code gains a MappingProjection
+      Components panel (the › tab on its right edge, or ⌘4), search for
+      MappingProjection and click it, then click words, the sender, and
+      then output_node, the receiver. A second arrow appears, and the code gains a MappingProjection
       from words to output_node, with the 2 by 2 identity as its matrix: the
       word "red" feeds the red response.
     say: >-

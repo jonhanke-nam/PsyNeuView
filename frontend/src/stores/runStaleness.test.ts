@@ -3,6 +3,7 @@ import { useModelStore } from "./modelStore";
 import { useRunResults } from "./runResultsStore";
 import { CHECK_DELAY_MS, isStale, watchRunStaleness } from "./runStaleness";
 import { cachedSourceHash, hashSource } from "@/utils/sourceHash";
+import { useInputVersions, versionOf } from "./computedFrom";
 
 const RAN = "gain = 1.0\n";
 const EDITED = "gain = 2.0\n";
@@ -15,6 +16,12 @@ function runOn(source: string) {
     sourceHash: cachedSourceHash(source),
     compositionName: "stroop",
     chosenComposition: "stroop",
+    computedFrom: {
+      code: cachedSourceHash(source),
+      composition: "stroop",
+      inputs: useInputVersions.getState().versions.inputs ?? null,
+      runSettings: useInputVersions.getState().versions.runSettings ?? null,
+    },
   });
 }
 
@@ -25,6 +32,7 @@ describe("run results staleness (#337)", () => {
     useModelStore.getState().setSource(RAN);
     useRunResults.getState().clearResults();
     useModelStore.setState({ activeComposition: "stroop" });
+    useInputVersions.setState({ versions: { inputs: versionOf([1, 0]), runSettings: versionOf("Python") } });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -37,7 +45,7 @@ describe("run results staleness (#337)", () => {
     expect(isStale(EDITED)).toBe(false);
   });
 
-  it("an edit makes results stale and clears the trace; undo makes them current", () => {
+  it("an edit makes results stale and keeps the trace (dimmed); undo makes them current", () => {
     runOn(RAN);
     useModelStore.setState({ executionTrace: [["a"]] as never });
     useModelStore.getState().setSource(EDITED);
@@ -45,7 +53,9 @@ describe("run results staleness (#337)", () => {
     expect(useRunResults.getState().stale).toBe(false);
     vi.advanceTimersByTime(CHECK_DELAY_MS);
     expect(useRunResults.getState().stale).toBe(true);
-    expect(useModelStore.getState().executionTrace).toHaveLength(0);
+    expect(useRunResults.getState().staleBecause).toEqual(["code"]);
+    // #674: the trace stays, for the views to dim; it is not cleared.
+    expect(useModelStore.getState().executionTrace).toHaveLength(1);
 
     useModelStore.getState().setSource(RAN);
     vi.advanceTimersByTime(CHECK_DELAY_MS);
@@ -79,5 +89,38 @@ describe("run results staleness (#337)", () => {
     useModelStore.setState({ activeComposition: "stroop" });
     vi.advanceTimersByTime(CHECK_DELAY_MS);
     expect(useRunResults.getState().stale).toBe(false);
+  });
+
+  // #674: the owner's case. Run, change the inputs: out of date. Change
+  // them back (Undo): current again.
+  it("changing the inputs makes results stale; changing them back makes them current", () => {
+    runOn(RAN);
+    useInputVersions.getState().setVersion("inputs", versionOf([0, 1]));
+    vi.advanceTimersByTime(CHECK_DELAY_MS);
+    expect(useRunResults.getState().stale).toBe(true);
+    expect(useRunResults.getState().staleBecause).toEqual(["inputs"]);
+    useInputVersions.getState().setVersion("inputs", versionOf([1, 0]));
+    vi.advanceTimersByTime(CHECK_DELAY_MS);
+    expect(useRunResults.getState().stale).toBe(false);
+  });
+
+  it("changing the run settings makes results stale", () => {
+    runOn(RAN);
+    useInputVersions.getState().setVersion("runSettings", versionOf("PyTorch"));
+    vi.advanceTimersByTime(CHECK_DELAY_MS);
+    expect(useRunResults.getState().staleBecause).toEqual(["runSettings"]);
+  });
+
+  it("results from before #674 (code and composition only) still work", () => {
+    useRunResults.getState().setResults({
+      results: [], logs: {}, numTrials: 0,
+      sourceHash: cachedSourceHash(RAN), chosenComposition: "stroop",
+    });
+    useInputVersions.getState().setVersion("inputs", versionOf([0, 1]));
+    vi.advanceTimersByTime(CHECK_DELAY_MS);
+    expect(useRunResults.getState().stale).toBe(false);
+    useModelStore.getState().setSource(EDITED);
+    vi.advanceTimersByTime(CHECK_DELAY_MS);
+    expect(useRunResults.getState().stale).toBe(true);
   });
 });

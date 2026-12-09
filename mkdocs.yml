@@ -61,6 +61,7 @@ nav:
   - What you can edit, and why: what-you-can-edit.md
   - Saving, autosave and undo: saving-autosave-and-undo.md
   - Labels, and how runs use them: labels.md
+  - Trials and trial sets: trials-and-trial-sets.md
   - Documentation plan: documentation-plan.md
   - Tutorials:
       - Overview: tutorials/README.md
@@ -93,6 +94,7 @@ nav:
       - Icon ontology: icon-ontology.md
       - Design principles: design-principles.md
       - Naming layers (design note): design/naming-layers.md
+      - Interface language and localization (design note): design/localization.md
       - UI interaction conventions: ui-interaction-conventions.md
       - Settings and the Mac app: settings-and-mac-app.md
       - Keyboard shortcuts (the standard set): keyboard-shortcuts.md

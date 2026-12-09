@@ -337,6 +337,23 @@ settings:
       check answers syntax errors and undefined names without running the
       model (#256).
 
+  - id: projection-order
+    label: General ▸ Editing the graph ▸ Connecting with a projection
+    keywords: ["projection", "connect", "sender", "receiver", "order", "direction", "components panel"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.graph.projectionOrder); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-projection-order
+    notes: >-
+      Which end of a projection is clicked first when one is picked up in the
+      Components panel (#618): Sender, then receiver (default, as the arrow
+      runs), Receiver, then sender, or Either order, which works out the
+      direction from what PsyNeuLink can connect (connection-targets) and
+      asks in a small menu when both ways can. Dropping a projection from the
+      panel onto a node makes that node the first end in the same order. A
+      way PsyNeuLink refuses is said, with its reason, and the gesture keeps
+      waiting for another node; Esc cancels.
+
   - id: sidecar-placement-default
     label: General ▸ Model files ▸ Sidecar files (new models)
     keywords: ["sidecar", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
@@ -394,6 +411,21 @@ settings:
       from the copy on disk (~/.psyneuview/activity-log), and a report says
       logging was off.
 
+  - id: interface-language
+    label: General ▸ Language and region ▸ Interface language
+    keywords: ["language", "locale", "spelling", "English", "US", "UK", "British", "American", "localization", "region"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.interfaceLanguage); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-interface-language
+    notes: >-
+      English (US), the default, or English (UK) (#660). It applies at once
+      and respells only PsyNeuView's own interface text (frontend/src/i18n/);
+      PsyNeuLink names, the code PsyNeuView writes, file formats and exported
+      keys are the same under every setting. Search (Settings and the
+      shared normalizeSpelling) finds either spelling whatever it is set to.
+      Recorded walkthrough narration is not respelled. Plan for other
+      languages: docs/design/localization.md.
   - id: tour-ring-thickness
     label: Tutorials and Voice ▸ Highlight ▸ Ring thickness
     home: settings
@@ -413,7 +445,7 @@ settings:
       Off, Gentle (default) or Strong. Never pulses when the system asks for reduced motion (#100).
 
   - id: tour-ring-color
-    label: Tutorials and Voice ▸ Highlight ▸ Ring colour
+    label: Tutorials and Voice ▸ Highlight ▸ Ring color
     keywords: ["color", "highlight"]
     home: settings
     section: tutorials-voice
@@ -860,40 +892,78 @@ settings:
       and the bottom panel (psyneuview_palette_open remembers both ways; the
       owner's follow-up to #553). The arrow tab on the panel's right edge (‹
       on the full panel, › on the strip, #418) folds or opens it without
-      changing this setting, and so do ◧ above the graph and Layout ▸
-      Components panel (⌘4), #553. The panel is never hidden: the strip is
+      changing this setting, and so do ⌘4 and Layout ▸ Components panel
+      (open), #553 (the graph toolbar's ◧ went, #608 decision 2). The panel is never hidden: the strip is
       its folded state, and its tab is always on its edge. The old remembered
       value (psyneuview_palette_compact) is not read. Which sections are
       unfolded is still remembered by the panel.
 
+  - id: components-show-advanced
+    label: Appearance ▸ Components panel ▸ Show advanced components (parts PsyNeuLink usually builds for you)
+    keywords: ["advanced", "learning mechanism", "controller", "EM storage", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.showAdvanced); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-show-advanced
+    notes: >-
+      Off by default (#620). On, the Components panel lists an Advanced group
+      under Mechanisms: LearningMechanism, AutoAssociativeLearningMechanism,
+      KohonenLearningMechanism, EMStorageMechanism and
+      OptimizationControlMechanism, the parts PsyNeuLink usually builds for
+      you. Each tooltip names what usually creates it (Add learning to this
+      pathway…, Add a controller to this composition…, or an EM
+      Composition). Added alone, one may not make a working model.
+
   - id: components-strip-shortcuts
-    label: Appearance ▸ Components panel ▸ Show favourite and recently used components in the icon strip
+    label: Appearance ▸ Components panel ▸ Show Favorites and Recent components in the icon strip
+    keywords: ["favorites", "favourites", "favorite", "favourite", "recent", "shortcuts", "icon strip"]
     home: settings
     section: appearance
     storage: browser localStorage (psyneuview.components.stripShortcuts); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-components-strip-shortcuts
     notes: >-
-      Off by default (#372): the icon strip shows just the category menus,
-      four, or five while Show ports is on (#629). On, your favourite and recently used components sit at the
-      bottom of the strip, favourites first and each once, set apart by a
-      thin divider (or a small "Recent" heading when the strip's headings
-      are on, #395). The word list's Favorites and Recently Used sections
-      are not affected. A stored choice is kept.
+      Off by default (#372): the icon strip shows just the four category
+      menus (Ports left the panel, #619). On, your Favorites and Recent
+      components sit at the bottom of the strip, Favorites first and each
+      once, set apart by a thin divider. Their tiles have no corner chevron,
+      so they never look like categories (#608 decision 12). The word list's
+      Favorites and Recent sections are not affected. US spelling, as
+      everywhere in the panel (#608 decision 11). A stored choice is kept.
+      The strip's tiny headings, and their setting, were removed (#628).
 
-  - id: components-strip-headings
-    label: Appearance ▸ Components panel ▸ Show headings in the icon strip
+  - id: components-strip-labels
+    label: Appearance ▸ Components panel ▸ Icon strip labels
+    keywords: ["labels", "headings", "icon strip", "words", "category names"]
     home: settings
     section: appearance
-    storage: browser localStorage (psyneuview.components.stripHeadings); inside the Mac app, the app keeps it (PagePreferences, #218)
-    control: setting-components-strip-headings
+    storage: browser localStorage (psyneuview.components.stripLabels); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-strip-labels
     notes: >-
-      Off by default (#395): the icon strip shows no words. On, a tiny
-      "Components" heading sits over the category menus and "Recent" over
-      the favourite and recent shortcuts (when those are shown). Each
-      heading stays on one line within the strip's icon column at every
-      Text size: it starts at the smallest text size and shrinks to fit if
-      still too wide (to no less than 5 px). The strip's width and icon sizes do not
-      change. A stored choice is kept.
+      Off (tooltips only) by default (#608 decision 1): each category icon
+      says "Mechanisms: choose one to add" and so on in the panel's own
+      tooltip. On, the strip widens from 48 to 64 px with the category's full
+      name in 10 px under its icon (wrapped if needed); the graph beside it
+      gives up the room, so nothing overlaps. Replaces Show headings in the
+      icon strip (#628), whose 5.7 px words couldn't be read: anyone who had
+      that on starts with this on.
+
+  - id: components-names
+    label: Appearance ▸ Components panel ▸ Names in the panel
+    keywords: ["names", "class names", "short names", "labels", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.names); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-names
+    notes: >-
+      Full class names (default), as in the code (TransferMechanism,
+      ControlProjection, GradientOptimization), or Short names within a
+      group, which drop the kind's suffix and the group's word with readable
+      spacing (Transfer under Mechanisms ▸ Processing, Recurrent Transfer,
+      LCA, Gradient). Cosmetic only (#608 decision 3): search matches the
+      class name, the short name and the group names alike either way, the
+      results and their order, what is picked up and the code written are
+      the same, and the tooltip always gives the class name. The picked-up
+      hint gives the shown name and the class name.
 
   - id: bottom-panel-dock
     label: Appearance ▸ Panels ▸ Inspector panel position
@@ -1258,9 +1328,10 @@ elsewhere:
     home: graph toolbar ▸ Advanced Graph View Options ▸ Nodes ▸ Show ports (data-testid toolbar-show-ports, #123)
     storage: browser localStorage (psyneuview.graph.showPorts; the Mac app keeps psyneuview. keys)
     notes: >-
-      Off by default (#112). One switch for both the port dots drawn on the
-      graph and the Ports section in the Components panel. A value someone
-      already chose wins over the default.
+      Off by default (#112). The port dots drawn on the graph. The
+      Components panel no longer lists Ports (#619) until a mechanism can be
+      given a port directly (#656). A value someone already chose wins over
+      the default.
 
   - id: graph-show-learning
     label: Learning (what the graph shows)

@@ -7,7 +7,7 @@
  * bottom panel have two: open (the word list) and folded (the icon strip).
  * It is never hidden outright, so its edge tab is always there to bring it
  * back. Every control does the same thing through `setOpen` / `toggleOpen`:
- * the edge tab, the graph toolbar's ◧ button, Layout ▸ Components panel and
+ * the edge tab, Layout ▸ Components panel and
  * its key (⌘4), the layout presets and the walkthroughs. `isCompact` is
  * always `!isOpen`; both names are kept for their callers.
  *
@@ -20,6 +20,7 @@
  * (psyneuview_palette_compact) is no longer read.
  */
 
+import type { NameMode } from "@/utils/paletteText";
 import { create } from "zustand";
 import { loadComponentsStart } from "./componentsPanelStartStore";
 import { recordSettingChanged } from "@/utils/activityLog";
@@ -35,6 +36,17 @@ import { recordSettingChanged } from "@/utils/activityLog";
 export const STRIP_SHORTCUTS_KEY = "psyneuview.components.stripShortcuts";
 export const DEFAULT_STRIP_SHORTCUTS = false;
 
+/** #620: advanced components (parts PsyNeuLink usually builds), off by default. */
+export const SHOW_ADVANCED_KEY = "psyneuview.components.showAdvanced";
+
+export function loadShowAdvanced(): boolean {
+  try {
+    return localStorage.getItem(SHOW_ADVANCED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export function loadStripShortcuts(): boolean {
   try {
     const stored = localStorage.getItem(STRIP_SHORTCUTS_KEY);
@@ -45,21 +57,47 @@ export function loadStripShortcuts(): boolean {
 }
 
 /**
- * #395: whether the icon strip shows its tiny headings ("Components" over
- * the category menus, "Recent" over the shortcuts). Settings ▸ Appearance ▸
- * Components panel. Off by default: the icons speak for themselves, and when
- * the shortcuts are shown a thin divider keeps the two groups apart. A stored
- * choice is kept; the `psyneuview.` key lets the Mac app keep it.
+ * #608 decision 3: the names the panel shows, Settings ▸ Appearance ▸
+ * Components panel ▸ Names in the panel: PsyNeuLink's class names (the
+ * default) or short names within a group. Cosmetic only (paletteText.ts).
+ * (The strip's tiny headings and their setting went with #628.)
  */
-export const STRIP_HEADINGS_KEY = "psyneuview.components.stripHeadings";
-export const DEFAULT_STRIP_HEADINGS = false;
+export const NAME_MODE_KEY = "psyneuview.components.names";
+export const DEFAULT_NAME_MODE: NameMode = "full";
 
-export function loadStripHeadings(): boolean {
+/**
+ * #608 decision 1: Icon strip labels, Settings ▸ Appearance ▸ Components
+ * panel. Off (tooltips only) by default; on, the strip widens to
+ * STRIP_LABELLED_WIDTH with a readable label under each category icon.
+ * Anyone who had the strip's old headings on (#395, removed with #628) starts
+ * with labels on.
+ */
+export const STRIP_LABELS_KEY = "psyneuview.components.stripLabels";
+const OLD_STRIP_HEADINGS_KEY = "psyneuview.components.stripHeadings";
+export const STRIP_WIDTH = 48;
+export const STRIP_LABELLED_WIDTH = 64;
+
+export function loadStripLabels(): boolean {
   try {
-    const stored = localStorage.getItem(STRIP_HEADINGS_KEY);
-    return stored === "true" ? true : stored === "false" ? false : DEFAULT_STRIP_HEADINGS;
+    const stored = localStorage.getItem(STRIP_LABELS_KEY);
+    if (stored === "true" || stored === "false") return stored === "true";
+    if (localStorage.getItem(OLD_STRIP_HEADINGS_KEY) === "true") {
+      localStorage.setItem(STRIP_LABELS_KEY, "true");
+      localStorage.removeItem(OLD_STRIP_HEADINGS_KEY);
+      return true;
+    }
   } catch {
-    return DEFAULT_STRIP_HEADINGS;
+    // Storage blocked: the default stands in.
+  }
+  return false;
+}
+
+export function loadNameMode(): NameMode {
+  try {
+    const stored = localStorage.getItem(NAME_MODE_KEY);
+    return stored === "short" || stored === "full" ? stored : DEFAULT_NAME_MODE;
+  } catch {
+    return DEFAULT_NAME_MODE;
   }
 }
 
@@ -130,9 +168,15 @@ interface PaletteState {
   /** #372: favourites and recents shown in the icon strip (a setting). */
   showStripShortcuts: boolean;
   setShowStripShortcuts: (show: boolean) => void;
-  /** #395: the strip's "Components" and "Recent" headings (a setting). */
-  showStripHeadings: boolean;
-  setShowStripHeadings: (show: boolean) => void;
+  /** #620: the Advanced group: parts PsyNeuLink usually builds for you (a setting). */
+  showAdvanced: boolean;
+  setShowAdvanced: (show: boolean) => void;
+  /** #608 decision 1: labels under the strip's icons (a setting). */
+  stripLabels: boolean;
+  setStripLabels: (on: boolean) => void;
+  /** #608 decision 3: class names or short names (a setting). */
+  nameMode: NameMode;
+  setNameMode: (mode: NameMode) => void;
   /**
    * #252: a component picked up, waiting for a click on the graph to say
    * where it goes. Clicking a component used to add it at once, wherever the
@@ -177,7 +221,12 @@ interface PaletteState {
   addRecentlyUsed: (type: string) => void;
   openCompactFlyout: (nodeId: string, fromKeyboard?: boolean) => void;
   closeCompactFlyout: () => void;
-
+  /**
+   * #620, #621: the items this PsyNeuLink can't make, with why, as the model
+   * runner answered; null until it has. The panel leaves them out.
+   */
+  unavailable: Record<string, string> | null;
+  loadAvailability: () => Promise<void>;
 }
 
 export const usePaletteStore = create<PaletteState>((set, get) => ({
@@ -188,6 +237,27 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   recentlyUsed: loadJson<string[]>(LS_RECENTS, []),
   compactFlyoutNodeId: null,
   compactFlyoutFromKeyboard: false,
+  unavailable: null,
+  loadAvailability: async () => {
+    try {
+      const resp = await fetch("/api/palette/availability");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && typeof data.unavailable === "object") set({ unavailable: data.unavailable });
+    } catch {
+      // No answer: the items that need one stay out of the panel.
+    }
+  },
+  showAdvanced: loadShowAdvanced(),
+  setShowAdvanced: (show) => {
+    try {
+      localStorage.setItem(SHOW_ADVANCED_KEY, String(show));
+    } catch {
+      // Storage blocked: the choice holds for this page.
+    }
+    recordSettingChanged("components-show-advanced", String(show));
+    set({ showAdvanced: show });
+  },
   showStripShortcuts: loadStripShortcuts(),
   setShowStripShortcuts: (show) => {
     try {
@@ -198,15 +268,25 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     recordSettingChanged("components-strip-shortcuts", String(show));
     set({ showStripShortcuts: show });
   },
-  showStripHeadings: loadStripHeadings(),
-  setShowStripHeadings: (show) => {
+  stripLabels: loadStripLabels(),
+  setStripLabels: (on) => {
     try {
-      localStorage.setItem(STRIP_HEADINGS_KEY, String(show));
+      localStorage.setItem(STRIP_LABELS_KEY, String(on));
     } catch {
       // Storage blocked: the choice holds for this page.
     }
-    recordSettingChanged("components-strip-headings", String(show));
-    set({ showStripHeadings: show });
+    recordSettingChanged("components-strip-labels", String(on));
+    set({ stripLabels: on });
+  },
+  nameMode: loadNameMode(),
+  setNameMode: (mode) => {
+    try {
+      localStorage.setItem(NAME_MODE_KEY, mode);
+    } catch {
+      // Storage blocked: the choice holds for this page.
+    }
+    recordSettingChanged("components-names", mode);
+    set({ nameMode: mode });
   },
   armed: null,
   setArmed: (armed) => set({ armed }),

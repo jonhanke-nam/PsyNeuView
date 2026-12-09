@@ -11,6 +11,7 @@ import { CodeEditor } from "./components/editor/CodeEditor";
 import { InspectorPanel } from "./components/inspector/InspectorPanel";
 import { RunPanel } from "./components/inspector/RunPanel";
 import { LearnPanel } from "./components/inspector/LearnPanel";
+import { useTrialSetRequest } from "./utils/trialSets";
 import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
 import { RunStatePanel } from "./components/inspector/RunStatePanel";
 import { TraceControls } from "./components/graph/TraceControls";
@@ -35,6 +36,9 @@ import { useFrameFit } from "./hooks/useFrameFit";
 import { ExternalChangeModal } from "./components/common/ExternalChangeModal";
 import { ChangesSinceSaveDialog } from "./components/common/ChangesSinceSaveDialog";
 import { RevertToSaveDialog } from "./components/common/RevertToSaveDialog";
+import { AddLearningDialog } from "./components/graph/AddLearningDialog";
+import { AddPortDialog } from "./components/graph/AddPortDialog";
+import { ControllerDialog } from "./components/common/ControllerDialog";
 import { KeyboardShortcutsReference } from "./components/common/KeyboardShortcutsReference";
 import { TutorialChoiceDialog } from "./components/common/TutorialChoiceDialog";
 import { registerCommand } from "./shortcuts/commands";
@@ -103,6 +107,15 @@ export default function App() {
   // in the Mac app and Settings ▸ About ▸ Download diagnostics in a browser.
   useEffect(() => installDiagnostics(), []);
   useEffect(() => noteUiFact({ activeBottomTab: bottomTab }), [bottomTab]);
+
+  // #673: the Inspector's "Open in the Run tab" shows that tab; the tab
+  // itself takes the request and chooses the set.
+  const trialSetRequest = useTrialSetRequest((s) => s.request);
+  useEffect(() => {
+    if (!trialSetRequest) return;
+    useLayoutStore.getState().setPanelVisible("bottom", true);
+    setBottomTab(trialSetRequest.kind);
+  }, [trialSetRequest]);
 
   const handleFileDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
@@ -378,6 +391,9 @@ export default function App() {
         {/* What the unsaved changes are, against the file on disk (#1348). */}
         <ChangesSinceSaveDialog />
         <RevertToSaveDialog />
+        <AddLearningDialog />
+        <AddPortDialog />
+        <ControllerDialog />
         <TutorialChoiceDialog />
         {/* Help ▸ Keyboard Shortcuts, ⌘/ and "?" (#292). After Settings in the
             page, so opened from Settings it draws on top. */}
