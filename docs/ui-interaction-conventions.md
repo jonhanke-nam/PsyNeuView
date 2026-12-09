@@ -73,6 +73,14 @@ button is held over a node or edge, as feedback for the click. **Pointer
 size** covers all four and the grabbing hand, which is the drag cursor under
 every choice.
 
+**System arrow and hand** (#640) uses the computer's own pointers and none of
+ours, for anyone who wants the pointers they know: the arrow (`default`)
+over the canvas, the pointing hand (`pointer`) over what can be clicked (a
+node, an edge, a control point, a node's connector), the closed hand
+(`grabbing`) while the canvas or a node is dragged, and the copy arrow
+(`copy`) while a component waits to be placed. Pointer size doesn't apply
+to it. The rules are in `index.css` under `.graph-pointer-system`.
+
 The arrow is the *default*, not a replacement for every cursor. A real
 control keeps the cursor that says what it does, under either setting:
 

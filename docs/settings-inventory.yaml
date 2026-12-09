@@ -539,7 +539,12 @@ settings:
       (#40) are our own SVG images too, hot spot exactly at the centre (half
       the image's size), a dot drawn there, the system crosshair as the
       fallback, and a heavier pressed look while the button is held over a
-      node or edge.
+      node or edge. System arrow and hand (#640) uses the computer's own
+      pointers and no image of ours: the arrow (default) over the canvas, the
+      pointing hand (pointer) over nodes, edges, the edge's hit path, control
+      points and a node's connector, the closed hand (grabbing) while the
+      canvas or a node is dragged, and the copy arrow while a component waits
+      to be placed (index.css, .graph-pointer-system).
 
   - id: graph-pointer-size
     label: Appearance ▸ Pointer ▸ Pointer size
@@ -553,7 +558,9 @@ settings:
       custom cursor; the system cursor is the fallback if the image can't
       load. Applies to the arrow, the hand, the crosshair and the circle,
       and to the grabbing hand while dragging (#40). Window zoom doesn't
-      scale cursors, so this is the one control for the size.
+      scale cursors, so this is the one control for the size. Switched off
+      (kept at its value) under System arrow and hand (#640): the computer
+      sizes its own pointers.
 
   - id: node-outline
     label: Appearance ▸ Node outlines ▸ Outline width

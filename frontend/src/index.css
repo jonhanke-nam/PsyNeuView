@@ -153,6 +153,28 @@ button:hover {
   cursor: var(--graph-pointer-point-pressed-cursor, var(--graph-pointer-point-cursor, default));
 }
 
+/* #640: System arrow and hand — the computer's own pointers, none of ours.
+   The arrow over the canvas; the pointing hand over what can be clicked (a
+   node, an edge or its hit path, a bend handle or attachment dot, a node's
+   connector); the closed hand while the canvas or a node is dragged. Placing
+   a component is below, with the other placing rules. */
+.graph-pointer-system .react-flow__pane.draggable,
+.graph-pointer-system .react-flow__nodesselection-rect {
+  cursor: default;
+}
+.graph-pointer-system .react-flow__node.selectable,
+.graph-pointer-system .react-flow__node.draggable,
+.graph-pointer-system .react-flow__edge.selectable,
+.graph-pointer-system .projection-edge-hit,
+.graph-pointer-system .graph-control-point,
+.graph-pointer-system .react-flow__handle.pnv-connector {
+  cursor: pointer;
+}
+.graph-pointer-system .react-flow__pane.dragging,
+.graph-pointer-system .react-flow__node.draggable.dragging {
+  cursor: grabbing;
+}
+
 /* #39: a curve's tangent handle grows under the pointer, as a bend handle does. */
 .pnv-curve-handle .pnv-curve-handle-dot {
   transition: transform 0.1s;
@@ -489,6 +511,12 @@ html.pnv-busy * {
 .graph-placing .react-flow__pane,
 .graph-placing .react-flow__node {
   cursor: crosshair !important;
+}
+/* #640: under System arrow and hand, the system's "copy" arrow (an arrow
+   with a plus) says the same: a click here adds something. */
+.graph-pointer-system.graph-placing .react-flow__pane,
+.graph-pointer-system.graph-placing .react-flow__node:not([data-function-target]) {
+  cursor: copy !important;
 }
 /* #348: a mechanism that can't take the function picked up. */
 .graph-placing [data-function-target="invalid"],
