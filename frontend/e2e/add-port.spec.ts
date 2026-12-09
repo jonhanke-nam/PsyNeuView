@@ -86,7 +86,7 @@ test.describe("Add a port to a mechanism (#656)", { tag: "@ci" }, () => {
     await page.getByTestId("tab-inspector").click();
     const panel = inspector(page);
     await expect(panel.getByRole("textbox", { name: "Display name for port copy" })).toBeVisible();
-    await expect(panel.locator('button[title="Remove port"]')).toHaveCount(1);
+    await expect(panel.locator('button[data-tip="Remove port"]')).toHaveCount(1);
     await expect(panel.getByTestId("inspector-add-port")).toBeVisible();
     await panel.getByTestId("inspector-add-port").scrollIntoViewIfNeeded();
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "3-port-in-inspector-and-graph.png") });

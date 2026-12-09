@@ -10,6 +10,7 @@
  * Also: a rename carries settings saved under the node's shown name (an
  * arrow's shape, a position saved by name) over to the new name.
  */
+import { tip } from "./tip";
 import { readOnlyTest as test, expect, closePalette } from "./test-base";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -87,7 +88,7 @@ test.describe("renaming a node (#632)", { tag: "@ci" }, () => {
     });
     await open(page, file);
     await node(page, "COLOR INPUT").click();
-    await page.getByTitle("Double-click to rename").first().dblclick();
+    await page.locator(tip("Double-click to rename")).first().dblclick();
     const input = page.locator("input:focus");
     const done = page.waitForResponse((r) => r.url().endsWith("/api/model/rename-node") && r.ok(), { timeout: 60_000 });
     await input.fill("HUE");
@@ -100,6 +101,6 @@ test.describe("renaming a node (#632)", { tag: "@ci" }, () => {
     expect(layout.positions).not.toHaveProperty("COLOR INPUT");
     expect(Object.keys(layout.edgeRoutes ?? {}).some((k) => k.startsWith("HUE|"))).toBe(true);
     // Still selected, under its new name.
-    await expect(page.getByTitle("Double-click to rename").first()).toHaveText("HUE");
+    await expect(page.locator(tip("Double-click to rename")).first()).toHaveText("HUE");
   });
 });

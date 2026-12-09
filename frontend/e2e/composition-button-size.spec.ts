@@ -180,7 +180,7 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
     expect(medium.glyph).toBeGreaterThan(OLD.glyph);
     // A real button, with a tooltip.
     expect(await collapse.evaluate((el) => el.tagName)).toBe("BUTTON");
-    await expect(collapse).toHaveAttribute("title", /Collapse this composition/);
+    await expect(collapse).toHaveAttribute("data-tip", /Collapse this composition/);
     const frameMedium = await frameBox(page);
 
     // Settings search finds it and takes you to it; Large applies at once,
@@ -312,7 +312,8 @@ test.describe("composition button size (#594)", { tag: "@ci" }, () => {
     // Double-click, away from the + button.
     await Promise.all([loaded(page), button(page, /^Collapse composition EM$/).click()]);
     await expect(folded).toBeVisible({ timeout: 15_000 });
-    await expect(body).toHaveAttribute("title", /^Collapsed composition: .*Double-click or press \+ to expand\..* Name: EM\./);
+    // #662: its name and PsyNeuLink type first, then what its shape means.
+    await expect(body).toHaveAttribute("data-tip", /^EM( · [^\n]+)?\nCollapsed composition: .*Double-click or press \+ to expand\./);
     // Wait for the view to settle after the rebuild, so the clicks land on EM.
     let box = (await body.boundingBox())!;
     for (let i = 0; i < 20; i++) {

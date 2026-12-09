@@ -2358,7 +2358,7 @@ function PortRow({
           disabled={!canRemove}
           data-tip={
             !canRemove
-              ? `Cannot remove the last ${kind} port — mechanisms must have at least one.`
+              ? "One of the mechanism's own ports, not written in its code, so it can't be removed here."
               : attachedProjections > 0
                 ? `Remove (${attachedProjections} attached projection${attachedProjections === 1 ? "" : "s"} will be orphaned)`
                 : "Remove port"
