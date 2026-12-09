@@ -663,6 +663,9 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
   top: 50%;
   width: max(100%, 24px);
   height: max(100%, 24px);
+  /* An absolute floor, whatever the font or line height makes the control. */
+  min-width: 24px;
+  min-height: 24px;
   transform: translate(-50%, -50%);
 }
 

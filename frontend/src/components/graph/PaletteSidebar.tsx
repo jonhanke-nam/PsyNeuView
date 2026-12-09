@@ -680,7 +680,15 @@ function PaletteLeaf({
           fontSize: isFavorite ? "var(--pnv-fs-11)" : "var(--pnv-fs-13)",
           color: isFavorite ? "var(--pnv-favorite)" : "var(--pnv-text-faint)",
           textDecoration: "none",
-          lineHeight: 1,
+          // #627: a whole-pixel box whatever the font draws the star with, so
+          // it sits at the row's centre and its 24 px hit area (pnv-hit-24)
+          // fills the row exactly; a font's fractional line no longer lets the
+          // next row's hit area take a pixel of this one.
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          height: 14,
+          lineHeight: "14px",
           padding: 0,
           flexShrink: 0,
         }}

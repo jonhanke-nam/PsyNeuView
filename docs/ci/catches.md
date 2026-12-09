@@ -21,6 +21,24 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The favourite star's hit area lost a pixel to Linux fonts (2026-12-09)
+
+**Caught by:** CI's e2e shard 1/3 on the 0.6.19-rc2 batch (#655) →
+`components-panel-fixes.spec.ts`, "#627: the small controls have names and
+24 px hit areas": star hit height 23, expected at least 24. It passes on the
+Mac. Not a batch interaction: it is #643's own code meeting CI's fonts.
+
+Every row's star carries a 24 px hit area (`pnv-hit-24`) centred on the
+star, in rows 24 px tall, so each hit area fills its row and touches the
+next. The star's box took its height from the font (`line-height: 1`): 14.3
+px on the Mac, something else with Ubuntu's fonts, where the ☆ comes from a
+fallback font. A star a fraction off the row's centre moves its hit area the
+same fraction, and the next row's hit area, painted later, covers that
+pixel. Fixed at the source: the star's box is a whole 14 px, centred, so its
+hit area fills its row exactly whatever the font; `.pnv-hit-24` also gets an
+absolute 24 px floor (`min-width`, `min-height`). The test is unchanged.
+#643's own branch needs the same fix.
+
 ## Reduce Motion reached the halo test a moment late (2026-12-09)
 
 **Caught by:** the 0.6.19-rc2 batch's local `@ci` e2e (#655) →
