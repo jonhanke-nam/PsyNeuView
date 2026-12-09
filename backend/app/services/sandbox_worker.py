@@ -5402,6 +5402,12 @@ def _handle_one_task(payload_str: str) -> str:
                     "error": exception_text(e, params.get("file_path")),
                     "errorDetails": error_details.describe(e, params.get("file_path"), task),
                 }
+                # Nothing kept from before a raise is used again (#634): a
+                # build or run that raised may have left it half-made.
+                try:
+                    _built_model_cache().clear()
+                except Exception:
+                    pass
             finally:
                 # The model's folder is on the import path for its own task
                 # only; the next task's model must not find its helpers (#494).

@@ -18,7 +18,7 @@ async function openApp(page: Page) {
 }
 
 test.describe("Help ▸ Keyboard Shortcuts", { tag: "@ci" }, () => {
-  test("the Help menu has its four items, and the reference lists every shortcut", async ({ page }) => {
+  test("the Help menu has its five items, and the reference lists every shortcut", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("help-menu-button").click();
     const menu = page.getByTestId("help-menu-list");
@@ -26,6 +26,7 @@ test.describe("Help ▸ Keyboard Shortcuts", { tag: "@ci" }, () => {
       /^Keyboard Shortcuts/,
       "Tutorials and walkthroughs",
       "Report a Problem…",
+      "Restart model engine", // #634
       "About PsyNeuView",
     ]);
     await menu.getByTestId("help-menu-shortcuts").click();

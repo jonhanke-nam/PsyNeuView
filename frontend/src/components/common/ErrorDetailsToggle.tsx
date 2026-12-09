@@ -6,12 +6,14 @@
  * where the fault is, or to paste it into a report. Given the details (a model
  * payload carries them) or only their id (a run or learn reply names it in a
  * header); with an id, the details are fetched when first shown, and come with
- * the versions that ran it, which Copy includes.
+ * the versions that ran it, which Copy includes. Beside Copy, "Restart model
+ * engine" (#634), the last resort when an error seems to outlast its cause.
  */
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
 import { useModelStore } from "@/stores/modelStore";
+import { restartModelEngine } from "@/utils/modelEngine";
 import { copyText, fetchErrorDetails, OWNER_LABEL, raisedInSentence, type ErrorDetails, type FrameOwner } from "@/utils/errorDetails";
 
 const TAG: Record<FrameOwner, CSSProperties> = {
@@ -136,6 +138,17 @@ export function ErrorDetailsToggle({
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                 <Button kind="small" onClick={copy} data-testid="error-details-copy">
                   {copied ? "Copied" : "Copy"}
+                </Button>
+                <Button
+                  kind="small"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void restartModelEngine();
+                  }}
+                  data-testid="error-details-restart-engine"
+                  title="Start the processes that build and run models afresh (also in Help)"
+                >
+                  Restart model engine
                 </Button>
                 {extraActions}
               </div>

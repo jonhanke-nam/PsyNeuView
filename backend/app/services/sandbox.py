@@ -1229,16 +1229,25 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
 
     # Only a caller that wants progress passes it on.
     extra = {"on_progress": on_progress} if on_progress is not None else {}
-    if gives_way():
-        wait_for_user_tasks()
-        worker = _get_warm_worker()
-        result = worker.send_task(task, params, timeout, **extra)
-    else:
-        with _user_task():
-            worker = _get_warm_worker()
-            # A build the person is waiting for may be cancelled (#509),
-            # in whichever worker it ends up.
-            result = worker.send_task(task, params, timeout, cancellable=task not in _RUN_TASKS, **extra)
+    result = _send(task, params, timeout, extra)
+
+    # #634: a build that raised outside the model's own code (no frame in the
+    # model file) may have left the worker broken: PsyNeuLink's process-wide
+    # state, a half-made kept build. Before #632 one such error made every
+    # later open fail, across page reloads, until the server was restarted.
+    # Start a fresh model engine and build once more, so the person never
+    # meets a worker that raised; the reply says it was restarted.
+    if _engine_may_be_broken(task, result):
+        logger.warning("A %s raised outside the model (%s); restarting the model engine and trying once more",
+                       task, (result.get("errorDetails") or {}).get("type"))
+        first = result
+        restart_warm_worker()
+        result = _send(task, params, timeout, extra)
+        if isinstance(result, dict):
+            result["engineRestarted"] = True
+            if "error" in result:
+                # Still failing in a fresh engine: the first error, kept too.
+                recent_errors.note_result(first, task, params)
 
     # A build the limit or the person stopped is not retried elsewhere (#509).
     if isinstance(result, dict) and result.get("open_stopped"):
@@ -1256,6 +1265,36 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
     if isinstance(result, dict) and result.get("run_limit"):
         raise run_limits.RunStopped(result["run_limit"], result["error"])
     return result
+
+
+# The tasks that build a model to look at it: safe to build again.
+_BUILD_TASKS = ("introspect", "show_graph", "get_input_nodes", "connection_options", "connection_targets")
+
+
+def _send(task: str, params: dict, timeout: int, extra: dict) -> dict:
+    if gives_way():
+        wait_for_user_tasks()
+        worker = _get_warm_worker()
+        return worker.send_task(task, params, timeout, **extra)
+    with _user_task():
+        worker = _get_warm_worker()
+        # A build the person is waiting for may be cancelled (#509),
+        # in whichever worker it ends up.
+        return worker.send_task(task, params, timeout, cancellable=task not in _RUN_TASKS, **extra)
+
+
+def _engine_may_be_broken(task: str, result) -> bool:
+    """A build raised, and not in the model's own code (#634)."""
+    if task not in _BUILD_TASKS or not isinstance(result, dict):
+        return False
+    if result.get("open_stopped") or result.get("run_limit") or result.get("unreviewed_import"):
+        return False
+    if task == "introspect" and result.get("compositions"):
+        return False  # it built: an error beside a graph is the model's
+    details = result.get("errorDetails")
+    if not isinstance(details, dict) or details.get("where"):
+        return False
+    return details.get("raisedIn") in ("psyneuview", "psyneulink", "python", "library")
 
 
 def _raise_if_unreviewed_import(result: dict) -> None:
