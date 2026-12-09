@@ -592,10 +592,14 @@ interface ModelState {
   // "pick the source" mode: a projection was dropped from the palette onto a
   // receiver node, and the next node click names the sender. The dropped type
   // is the projection class to create. null when idle.
+  // #618: the first node is the sender or the receiver as Settings ▸
+  // General ▸ Connecting with a projection says ("either" works the
+  // direction out once both ends are clicked).
   pendingProjectionGesture: {
-    receiverNodeId: string;
-    receiverVarName: string;
-    receiverLabel: string;
+    firstNodeId: string;
+    firstVarName: string;
+    firstLabel: string;
+    firstRole: "sender" | "receiver" | "either";
     projType: string;
   } | null;
 

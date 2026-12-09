@@ -3109,6 +3109,45 @@ def task_connection_options(params):
     return _connection_options(pnl, module, sender, receiver)
 
 
+def task_palette_check(params):
+    """Which Components-panel items this PsyNeuLink can't make (#620).
+
+    Asked of the model runner, so the answer follows a switch of PsyNeuLink
+    source (the server's own ``psyneulink`` import is the one it started
+    with). Returns ``{"unavailable": {type: reason}}``; the panel hides each
+    listed type greyed, its tooltip giving the reason, and makes it
+    available again once PsyNeuLink can make it (a release whose
+    KohonenMechanism constructor works, say).
+    """
+    import importlib.util
+
+    import psyneulink as pnl
+
+    version = getattr(pnl, "__version__", "?")
+    major_minor = ".".join(version.split(".")[:2])
+    out = {}
+    # #620: LeabraMechanism needs the optional leabra package.
+    if importlib.util.find_spec("leabra") is None:
+        out["LeabraMechanism"] = "Not available: LeabraMechanism needs the optional leabra package, which isn't installed."
+    # #620: KohonenMechanism's constructor passes on a ``params`` it never
+    # takes (PsyNeuLink 0.20.2.0), so nothing makes one, with any arguments
+    # (``pnl.KohonenMechanism()`` raises NameError). Not PsyNeuView's code
+    # writing. A KohonenLearningMechanism is made by a KohonenMechanism with
+    # learning, so it goes too. Tried each time, so both come back by
+    # themselves once PsyNeuLink fixes it.
+    try:
+        pnl.KohonenMechanism(name="__psyneuview_palette_check_kohonen")
+    except NameError as e:
+        out["KohonenMechanism"] = f"Not available: a PsyNeuLink {major_minor} bug (KohonenMechanism's constructor fails: {e})."
+        out["KohonenLearningMechanism"] = (
+            f"Not available: a PsyNeuLink {major_minor} bug (a KohonenMechanism with learning makes it, "
+            "and no KohonenMechanism can be made)."
+        )
+    except Exception:
+        pass
+    return {"unavailable": out, "pnl_version": version}
+
+
 def task_connection_targets(params):
     """Every node a drag from ``sender`` could be dropped on, and why not for
     the rest (#253): lights up valid targets while the drag is in progress.
@@ -5336,6 +5375,7 @@ def _handle_one_task(payload_str: str) -> str:
         "mdf_gaps": task_mdf_gaps,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
+        "palette_check": task_palette_check,
     }
 
     try:

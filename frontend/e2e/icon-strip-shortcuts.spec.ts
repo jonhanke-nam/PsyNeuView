@@ -1,7 +1,7 @@
 /**
  * The Components icon strip (#372, #395).
  *
- * A fresh strip shows the four category menus (five with Show ports on), no shortcuts and no heading
+ * A fresh strip shows the four category menus (#619: Ports left the panel), no shortcuts and no heading
  * words. Settings ▸ Appearance ▸ "Show favourite and recently used components
  * in the icon strip" brings the shortcuts back, at the bottom under a thin
  * divider, favourites first, each once. "Show headings in the icon strip"

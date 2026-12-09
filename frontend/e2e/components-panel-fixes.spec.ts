@@ -180,11 +180,9 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
       "title", "Linear — drag onto a mechanism, or click it and then click a mechanism",
     );
     await expect(await search(page, "MappingProjection")).toHaveAttribute(
-      "title", "Mapping (MappingProjection) — drag onto the node that receives it, then click the node that sends it",
+      "title", "Mapping (MappingProjection) — click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
     );
-    const port = await search(page, "InputPort");
-    await expect(port).toHaveAttribute("title", /^Input Port \(InputPort\) — a port belongs to a mechanism/);
-    await expect(port).not.toHaveAttribute("title", /graph/);
+    // Ports aren't in the panel (#619).
   });
 
   test("#627: the small controls have names and 24 px hit areas", async ({ page }) => {
@@ -225,13 +223,14 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     await expect(page.getByTestId("palette-compact-flyout")).toHaveCount(0);
   });
 
-  test("#629: the shortcuts setting's help counts the Ports menu", async ({ page }) => {
+  test("#629: the shortcuts setting's help counts the strip's menus", async ({ page }) => {
     await open(page, { start: "strip", extra: { "psyneuview.graph.showPorts": "true" } });
-    await expect(page.getByTestId("palette-category")).toHaveCount(5);
+    // #619: four, with Show ports on too: Ports left the panel.
+    await expect(page.getByTestId("palette-category")).toHaveCount(4);
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
     const setting = page.getByTestId("setting-components-strip-shortcuts").locator("xpath=..");
-    await expect(setting).toContainText("four, or five while Show ports is on");
-    await expect(setting).not.toContainText("the four category menus");
+    await expect(setting).toContainText("the four category menus");
+    await expect(setting).not.toContainText("five");
   });
 });

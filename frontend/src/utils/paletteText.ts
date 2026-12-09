@@ -44,13 +44,20 @@ const PORT_TYPES: Set<string> = new Set(
 export const PLACE_HINTS: Record<PaletteKind, string> = {
   node: "drag onto the graph, or click it and then click where it goes",
   function: "drag onto a mechanism, or click it and then click a mechanism",
-  projection: "drag onto the node that receives it, then click the node that sends it",
+  // #618: clicking it picks it up; Settings ▸ General ▸ Connecting with a
+  // projection says which end is clicked first.
+  projection: "click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
   port: "a port belongs to a mechanism; this panel can't add one to a mechanism",
 };
 
+/** #624: why nothing can be added to the open model. */
+export const READ_ONLY_NOTE = "This model is read-only. Save a copy to edit.";
+
 /** A component row's tooltip: its name in full, then how to place it. */
-export function rowTooltip(item: Pick<PnlObjectDef, "type" | "label">, isDefault = false): string {
-  return `${rowFullName(item, isDefault)} — ${PLACE_HINTS[paletteKind(item.type)]}`;
+export function rowTooltip(item: Pick<PnlObjectDef, "type" | "label" | "advanced">, isDefault = false): string {
+  const base = `${rowFullName(item, isDefault)} — ${PLACE_HINTS[paletteKind(item.type)]}`;
+  // #620: an advanced component says what usually creates it.
+  return item.advanced ? `${base}. ${item.advanced}` : base;
 }
 
 /** A strip shortcut's tooltip (#372): which shortcut, the name, how to place it. */
@@ -58,4 +65,26 @@ export function shortcutTooltip(item: Pick<PnlObjectDef, "type" | "label">, shor
   const hint = PLACE_HINTS[paletteKind(item.type)];
   const what = shortcut === "favourite" ? "Favourite" : "Recently used";
   return `${what}: ${item.label || item.type}. ${hint.charAt(0).toUpperCase()}${hint.slice(1)}`;
+}
+
+/**
+ * Items whose availability the model runner is asked about (#620):
+ * left out until it says this PsyNeuLink can make them.
+ */
+const CHECKED_TYPES = new Set(["KohonenMechanism", "KohonenLearningMechanism", "LeabraMechanism"]);
+
+/**
+ * Whether the panel lists this item now. One this PsyNeuLink can't make is
+ * still listed, greyed, its tooltip giving the runner's reason
+ * (`unavailable[type]`), so it is plain why it can't be added; the checked
+ * ones wait for the runner's answer.
+ */
+export function itemShown(
+  def: Pick<PnlObjectDef, "type" | "advanced">,
+  showAdvanced: boolean,
+  unavailable: Record<string, string> | null,
+): boolean {
+  if (def.advanced && !showAdvanced) return false;
+  if (CHECKED_TYPES.has(def.type)) return unavailable !== null;
+  return true;
 }

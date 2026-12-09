@@ -14,6 +14,12 @@ import { useEffect, useState } from "react";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { useGitHubStore } from "@/stores/githubStore";
 import {
+  DEFAULT_PROJECTION_ORDER,
+  PROJECTION_ORDERS,
+  isProjectionOrder,
+  useProjectionOrderStore,
+} from "@/stores/projectionOrderStore";
+import {
   BUSY_THRESHOLDS,
   DEFAULT_BUSY_THRESHOLD_MS,
   useBusyStore,
@@ -68,6 +74,9 @@ export function GeneralSection({
         <LivePreviewRow />
         <SidecarPlacementDefaultRow />
         <div style={{ ...mutedStyle, marginTop: 10 }}>Where models are saved, and every other folder: Folders.</div>
+      </Group>
+      <Group id="editing-graph" title="Editing the graph">
+        <ProjectionOrderRow />
       </Group>
       <Group id="run-inputs" title="Run inputs">
         <InputCellGridRow />
@@ -358,6 +367,38 @@ function LivePreviewRow() {
           <option key={d.ms} value={d.ms}>
             {d.label}
             {d.ms === DEFAULT_LIVE_PREVIEW_MS ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/**
+ * #618: which end of a projection is clicked first, when one is picked up
+ * in the Components panel (or dropped from it onto a node).
+ */
+function ProjectionOrderRow() {
+  const order = useProjectionOrderStore((s) => s.order);
+  const setOrder = useProjectionOrderStore((s) => s.setOrder);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Connecting with a projection" htmlFor="setting-projection-order">
+        A projection picked up in the Components panel is made by clicking the two nodes it connects (or by
+        dropping it on one and clicking the other). This says which comes first. Either order works out which
+        way it goes from what PsyNeuLink can connect, and asks when both ways can.
+      </SettingLabel>
+      <select
+        id="setting-projection-order"
+        data-testid="setting-projection-order"
+        value={order}
+        onChange={(e) => { if (isProjectionOrder(e.target.value)) setOrder(e.target.value); }}
+        style={{ marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" }}
+      >
+        {PROJECTION_ORDERS.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_PROJECTION_ORDER ? " (default)" : ""}
           </option>
         ))}
       </select>

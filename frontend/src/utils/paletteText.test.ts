@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_PNL_DEFS } from "@/constants/pnlTypes";
-import { PLACE_HINTS, paletteKind, rowFullName, rowTooltip, shortcutTooltip } from "./paletteText";
+import { PLACE_HINTS, itemShown, paletteKind, rowFullName, rowTooltip, shortcutTooltip } from "./paletteText";
 
 describe("rowFullName (#622)", () => {
   it("a base row names its class and says it is the base", () => {
@@ -34,11 +34,20 @@ describe("one tooltip per kind (#626)", () => {
       "Linear — drag onto a mechanism, or click it and then click a mechanism",
     );
   });
-  it("projections: drop on the receiver, then click the sender; no click route promised", () => {
+  it("projections: click it, then its two ends (#618), or drag it onto one", () => {
     expect(paletteKind("MappingProjection")).toBe("projection");
     const t = rowTooltip({ type: "MappingProjection", label: "Mapping" });
-    expect(t).toBe("Mapping (MappingProjection) — drag onto the node that receives it, then click the node that sends it");
-    expect(t).not.toMatch(/click it/);
+    expect(t).toBe(
+      "Mapping (MappingProjection) — click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
+    );
+  });
+  it("advanced items say what usually creates them (#620)", () => {
+    const learning = ALL_PNL_DEFS.find((d) => d.type === "LearningMechanism")!;
+    expect(rowTooltip(learning)).toMatch(/\. Usually created by Add learning to this pathway…$/);
+    const ocm = ALL_PNL_DEFS.find((d) => d.type === "OptimizationControlMechanism")!;
+    expect(rowTooltip(ocm)).toMatch(/Usually created by Add a controller to this composition…$/);
+    const ems = ALL_PNL_DEFS.find((d) => d.type === "EMStorageMechanism")!;
+    expect(rowTooltip(ems)).toMatch(/Created inside an EM Composition$/);
   });
   it("ports: go on a mechanism, nothing more promised", () => {
     expect(paletteKind("InputPort")).toBe("port");
@@ -55,5 +64,22 @@ describe("one tooltip per kind (#626)", () => {
     expect(shortcutTooltip({ type: "Linear", label: "Linear" }, "favourite")).toBe(
       "Favourite: Linear. Drag onto a mechanism, or click it and then click a mechanism",
     );
+  });
+});
+
+describe("which items the panel lists (#620)", () => {
+  const learning = { type: "LearningMechanism", advanced: "Usually created by Add learning to this pathway…" };
+  it("advanced items only with Show advanced components on", () => {
+    expect(itemShown(learning, false, {})).toBe(false);
+    expect(itemShown(learning, true, {})).toBe(true);
+  });
+  it("Kohonen and Leabra once the runner has answered; listed (greyed) even when it can't make them", () => {
+    expect(itemShown({ type: "LeabraMechanism" }, false, null)).toBe(false);
+    expect(itemShown({ type: "LeabraMechanism" }, false, { LeabraMechanism: "Not available: no leabra" })).toBe(true);
+    expect(itemShown({ type: "LeabraMechanism" }, false, {})).toBe(true);
+    expect(itemShown({ type: "KohonenMechanism" }, false, { KohonenMechanism: "Not available: a PsyNeuLink 0.20 bug" })).toBe(true);
+  });
+  it("everything else straight away", () => {
+    expect(itemShown({ type: "TransferMechanism" }, false, null)).toBe(true);
   });
 });

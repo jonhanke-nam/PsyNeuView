@@ -4422,6 +4422,19 @@ class ConnectionTargetsRequest(BaseModel):
     sender: str
 
 
+@router.get("/palette/availability")
+def palette_availability():
+    """Which Components-panel items this PsyNeuLink can't make (#620, #621):
+    ``{"unavailable": {type: reason}}``, asked of the model runner so it
+    follows the PsyNeuLink in use. The panel hides each, saying why."""
+    from app.services.sandbox import run_in_sandbox
+
+    result = run_in_sandbox("palette_check", {})
+    if "unavailable" not in result:
+        raise HTTPException(status_code=503, detail=result.get("error", "No answer"))
+    return result
+
+
 @router.post("/model/connection-targets")
 def connection_targets_endpoint(request: ConnectionTargetsRequest):
     """Which nodes a drag from ``sender`` could be dropped on (#253):

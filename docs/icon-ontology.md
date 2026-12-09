@@ -214,7 +214,6 @@ checks), give it a file under `component-icons/`, and add its line to
 | BinomialDistort | `binomial-distort.svg` | original | a line with values knocked out at random |
 | SoftMax | `softmax.svg` | original | bars with one standing out: turns values into probabilities |
 | TransferWithCosts | `transfer-with-costs.svg` | original | an S-curve plus a cost line under it |
-| Angle | `angle.svg` | original | an angle: maps values onto angles |
 | HypersphericalToCartesian | `hyperspherical-to-cartesian.svg` | original | a point on a sphere and its x, y: angles to coordinates |
 | Dropout | `dropout.svg` | original | a broken line: some values dropped |
 | UserDefinedFunction | `user-defined-function.svg` | MetaCell `node/green-puzzle.svg` | MetaCell's puzzle piece: plug in your own code |

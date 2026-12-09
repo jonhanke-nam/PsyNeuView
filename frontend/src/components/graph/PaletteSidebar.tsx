@@ -9,16 +9,18 @@ import { type DragEvent, type KeyboardEvent, useEffect, useLayoutEffect, useMemo
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { usePaletteStore } from "@/stores/paletteStore";
-import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { isProtected, usePnlSourceStore } from "@/stores/pnlSourceStore";
+import { useEditLockStore } from "@/stores/editLockStore";
+import { requestSaveCopy } from "@/utils/saveRequest";
 import {
   PNL_TAXONOMY_TREE,
-  ALL_PNL_DEFS,
+  PANEL_CATEGORIES,
+  collectAllDefs,
   findDefByType,
   type PnlObjectDef,
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
-import { addNodeToModel } from "@/utils/nodeActions";
-import { rowTooltip, shortcutTooltip } from "@/utils/paletteText";
+import { READ_ONLY_NOTE, itemShown, rowFullName, rowTooltip, shortcutTooltip } from "@/utils/paletteText";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -53,11 +55,34 @@ function pathTo(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE, acc: Taxo
   return null;
 }
 
+/** The tree with only what is shown: empty groups go too. */
+function prune(nodes: TaxonomyNode[], shown: (d: PnlObjectDef) => boolean): TaxonomyNode[] {
+  const out: TaxonomyNode[] = [];
+  for (const n of nodes) {
+    if (n.def && !n.children) {
+      if (shown(n.def)) out.push(n);
+      continue;
+    }
+    const children = prune(n.children ?? [], shown);
+    if (children.length > 0) out.push({ ...n, children });
+  }
+  return out;
+}
+
 export function PaletteSidebar() {
   const filePath = useModelStore((s) => s.filePath);
-  const setSource = useModelStore((s) => s.setSource);
-  const loadModelFromServer = useModelStore((s) => s.loadModelFromServer);
   const addNotification = useNotificationStore((s) => s.addNotification);
+  // #624: a model that can't be changed (a PsyNeuLink Library model, or one
+  // locked view only): nothing can be added, so the panel says so instead.
+  const pnlProtected = usePnlSourceStore((s) => isProtected(s.status));
+  const viewOnly = useEditLockStore((s) => s.mode === "viewOnly");
+  const readOnly = !!filePath && (pnlProtected || viewOnly);
+  // #620: the Advanced group, only with Show advanced components on.
+  const showAdvanced = usePaletteStore((s) => s.showAdvanced);
+  const unavailable = usePaletteStore((s) => s.unavailable);
+  useEffect(() => {
+    if (usePaletteStore.getState().unavailable === null) void usePaletteStore.getState().loadAvailability();
+  }, []);
 
   const isCompact = usePaletteStore((s) => s.isCompact);
   const searchQuery = usePaletteStore((s) => s.searchQuery);
@@ -67,27 +92,40 @@ export function PaletteSidebar() {
   const showStripShortcuts = usePaletteStore((s) => s.showStripShortcuts);
   const showStripHeadings = usePaletteStore((s) => s.showStripHeadings);
 
+  // #619: the panel's categories (no Ports); #620, #621: only the items
+  // that can be added here, with the advanced ones while they are asked for.
+  const taxonomy = useMemo(
+    () => prune(
+      PNL_TAXONOMY_TREE.filter((n) => PANEL_CATEGORIES.includes(n.id)),
+      (d) => itemShown(d, showAdvanced, unavailable),
+    ),
+    [showAdvanced, unavailable],
+  );
+  const shownDefs = useMemo(() => collectAllDefs(taxonomy), [taxonomy]);
+
   const filteredItems = useMemo(() => {
     if (!searchQuery.trim()) return null;
     const q = searchQuery.toLowerCase();
-    return ALL_PNL_DEFS.filter(
+    return shownDefs.filter(
       (item) =>
         item.type.toLowerCase().includes(q) ||
         item.label.toLowerCase().includes(q),
     );
-  }, [searchQuery]);
+  }, [searchQuery, shownDefs]);
 
+  const shownTypes = useMemo(() => new Set(shownDefs.map((d) => d.type)), [shownDefs]);
   const favoriteItems = useMemo(
-    () => ALL_PNL_DEFS.filter((item) => favorites.includes(item.type)),
-    [favorites],
+    () => shownDefs.filter((item) => favorites.includes(item.type)),
+    [favorites, shownDefs],
   );
 
   const recentItems = useMemo(
     () =>
       recentlyUsed
+        .filter((type) => shownTypes.has(type))
         .map((type) => findDefByType(type))
         .filter(Boolean) as PnlObjectDef[],
-    [recentlyUsed],
+    [recentlyUsed, shownTypes],
   );
 
   // #372: the icon strip's shortcuts, favourites first, then recents, once each.
@@ -99,24 +137,19 @@ export function PaletteSidebar() {
     ];
   }, [favoriteItems, recentItems]);
 
-  // Show ports (#112): the Ports section is there only while ports are shown.
-  const showPorts = useGraphSettings((st) => st.showPortDots);
-  const taxonomy = useMemo(
-    () => (showPorts ? PNL_TAXONOMY_TREE : PNL_TAXONOMY_TREE.filter((n) => n.id !== "ports")),
-    [showPorts],
-  );
-
   // #553: never hidden. Folded, it is the icon strip, and the edge tab is
   // always there to open it again.
 
   const handleAdd = (item: PnlObjectDef, viaKeyboard = false) => {
     if (!filePath) return;
-    // A projection connects two nodes, so it has no place to be put: it
-    // keeps its own route (drop it on the receiver, then click the sender).
-    if (isProjectionType(item.type)) {
-      // #625: Recently Used records it only once it was added.
-      void addNodeToModel(filePath, item.type, item.defaults, setSource, loadModelFromServer, addNotification)
-        .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(item.type); });
+    if (readOnly) {
+      addNotification("info", READ_ONLY_NOTE);
+      return;
+    }
+    // #620: this PsyNeuLink can't make it; say why rather than add it.
+    const why = usePaletteStore.getState().unavailable?.[item.type];
+    if (why) {
+      addNotification("info", `${item.type}: ${why}`);
       return;
     }
     // #252: pick it up; the next click on the graph says where it goes.
@@ -127,7 +160,9 @@ export function PaletteSidebar() {
       return;
     }
     const pick = { type: item.type, defaults: item.defaults, label: item.label || item.type };
-    if (!viaKeyboard) {
+    // #618: a projection picked up waits for a click on the node that
+    // receives it, then one on the node that sends it, from the mouse.
+    if (!viaKeyboard || isProjectionType(item.type)) {
       setArmed(pick);
       return;
     }
@@ -145,6 +180,10 @@ export function PaletteSidebar() {
   };
 
   const handleDragStart = (e: DragEvent, item: PnlObjectDef) => {
+    if (readOnly || usePaletteStore.getState().unavailable?.[item.type]) {
+      e.preventDefault();
+      return;
+    }
     e.dataTransfer.setData(
       "application/psyneuview-node",
       JSON.stringify({ type: item.type, defaults: item.defaults }),
@@ -159,6 +198,9 @@ export function PaletteSidebar() {
   return (
     <div
       data-testid="palette-sidebar"
+      data-read-only={readOnly ? "true" : undefined}
+      // #624: the add actions are greyed while the model is read only.
+      className={readOnly ? "pnv-palette-read-only" : undefined}
       role="complementary"
       aria-label="Palette"
       style={{
@@ -240,8 +282,13 @@ export function PaletteSidebar() {
         </div>
       )}
 
+      {/* #624: nothing can be added to a read-only model. */}
+      {readOnly && !isCompact && <ReadOnlyNote />}
+
       {/* Scrollable content */}
-      <div id="pnv-palette-body" style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: isCompact ? 4 : 0 }}>
+      <div
+        id="pnv-palette-body"
+        style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: isCompact ? 4 : 0 }}>
         {/* Search results mode */}
         {filteredItems !== null ? (
           <div style={{ padding: isCompact ? 0 : 8 }}>
@@ -365,11 +412,42 @@ export function PaletteSidebar() {
       {isCompact && compactFlyoutNodeId && (
         <CompactFlyout
           nodeId={compactFlyoutNodeId}
+          tree={taxonomy}
+          readOnly={readOnly}
           favorites={favorites}
           onAdd={handleAdd}
           onDragStart={handleDragStart}
         />
       )}
+    </div>
+  );
+}
+
+/** #624: why nothing can be added, and the way out. */
+function ReadOnlyNote() {
+  return (
+    <div
+      data-testid="palette-read-only"
+      role="note"
+      style={{
+        margin: "4px 12px",
+        padding: "6px 8px",
+        fontSize: "var(--pnv-fs-11)",
+        color: "var(--pnv-warning-tag-text)",
+        background: "var(--pnv-warning-tint)",
+        border: "1px solid var(--pnv-warning-tag-border)",
+        borderRadius: 4,
+        display: "flex",
+        alignItems: "baseline",
+        gap: 6,
+        flexWrap: "wrap",
+        flexShrink: 0,
+      }}
+    >
+      <span>{READ_ONLY_NOTE}</span>
+      <Button kind="link" data-testid="palette-save-copy" onClick={requestSaveCopy} style={{ whiteSpace: "nowrap" }}>
+        Save a copy…
+      </Button>
     </div>
   );
 }
@@ -543,9 +621,13 @@ function PaletteLeaf({
   // #283: the component's icon, in its type colour. The text glyph is only a
   // fallback; componentIcons.test.ts checks every item has an icon.
   const icon = iconForType(item.type);
+  // #620: listed, greyed, when this PsyNeuLink can't make it.
+  const unavailableWhy = usePaletteStore((s) => s.unavailable?.[item.type]);
   if (compact) {
     // #626: how to place it depends on its kind (utils/paletteText.ts).
-    const title = shortcut ? shortcutTooltip(item, shortcut) : rowTooltip(item);
+    const title = unavailableWhy
+      ? `${item.type} — ${unavailableWhy}`
+      : shortcut ? shortcutTooltip(item, shortcut) : rowTooltip(item);
     return (
       <div
         draggable
@@ -561,6 +643,7 @@ function PaletteLeaf({
         data-testid="palette-item"
         data-type={item.type}
         data-shortcut={shortcut}
+        data-unavailable={unavailableWhy ? "true" : undefined}
         data-armed={armed ? "true" : undefined}
         aria-pressed={armed}
         title={title}
@@ -595,6 +678,7 @@ function PaletteLeaf({
       data-testid="palette-item"
       data-type={item.type}
       data-armed={armed ? "true" : undefined}
+      data-unavailable={unavailableWhy ? "true" : undefined}
       className="pnv-palette-row"
       style={{
         display: "flex",
@@ -614,7 +698,7 @@ function PaletteLeaf({
       }}
       // #622: the name in full, for when the row cuts it short; #626: then
       // how to place it, which depends on its kind.
-      title={rowTooltip(item, isDefault)}
+      title={unavailableWhy ? `${rowFullName(item, isDefault)} — ${unavailableWhy}` : rowTooltip(item, isDefault)}
     >
       {/* Icon, centred where the 8px colour dot was, taking the dot's width in
           the row (the negative margins) so the labels stay where they were. */}
@@ -914,17 +998,22 @@ function CompactCategoryIcon({
 
 function CompactFlyout({
   nodeId,
+  tree,
+  readOnly,
   favorites,
   onAdd,
   onDragStart,
 }: {
   nodeId: string;
+  /** The panel's tree, as shown (#619, #620). */
+  tree: TaxonomyNode[];
+  readOnly: boolean;
   favorites: string[];
   onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
-  const node = findNode(nodeId);
-  const path = pathTo(nodeId) ?? [];
+  const node = findNode(nodeId, tree);
+  const path = pathTo(nodeId, tree) ?? [];
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1060,6 +1149,7 @@ function CompactFlyout({
         </button>
       </div>
 
+      {readOnly && <ReadOnlyNote />}
       {/* Body */}
       <div
         role="group"

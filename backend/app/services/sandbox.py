@@ -375,6 +375,7 @@ class WarmWorker:
                 if _relay_progress(on_progress, line):
                     continue
                 if self._is_result_marker(line):
+                    lines.dropped = False
                     try:
                         result_line = lines.next(deadline)
                     except EOFError:
@@ -384,10 +385,7 @@ class WarmWorker:
                         return {"error": "Worker closed connection"}
                     elapsed = time.time() - t0
                     logger.info(f"[perf] {self.NAME.lower()} {task}: {elapsed:.2f}s")
-                    try:
-                        return json.loads(result_line)
-                    except json.JSONDecodeError as e:
-                        return {"error": f"Failed to parse worker output: {e}"}
+                    return _parse_answer(lines, result_line)
                 elif self.DONE_MARKER and line.startswith(self.DONE_MARKER):
                     # The task's own process ended without an answer.
                     return {"error": "Worker process died during execution"}
@@ -463,6 +461,13 @@ def cancel_open() -> bool:
 #: The longest line read from a worker; an answer is one line of JSON.
 _MAX_LINE = 64 * 1024 * 1024
 
+#: #620: what an answer over _MAX_LINE says, rather than "Failed to parse".
+ANSWER_TOO_BIG = (
+    "The model's description is larger than PsyNeuView can read (over 64 MB). "
+    "A very large parameter, such as a memory with thousands of entries, usually causes this: "
+    "make it smaller and open the model again."
+)
+
 
 def _relay_progress(on_progress, line: str) -> bool:
     """Pass a progress line to ``on_progress`` (#357); True if it was one.
@@ -476,6 +481,17 @@ def _relay_progress(on_progress, line: str) -> bool:
         pass
     return True
 
+def _parse_answer(reader: "_Lines", answer: str) -> dict:
+    """A worker's one-line answer, read; or why it can't be (#620): a line
+    over _MAX_LINE was dropped, so what is left is only its tail."""
+    if reader.dropped:
+        return {"error": ANSWER_TOO_BIG}
+    try:
+        return json.loads(answer)
+    except json.JSONDecodeError as e:
+        return {"error": f"Failed to parse worker output: {e}"}
+
+
 class _Lines:
     """Lines read from a raw fd without blocking past a deadline (no text
     buffering between ``select`` and the read, so nothing is hidden)."""
@@ -483,6 +499,8 @@ class _Lines:
     def __init__(self, fd: int):
         self.fd = fd
         self.buf = b""
+        #: A line over _MAX_LINE was dropped since the last answer was read.
+        self.dropped = False
 
     def next(self, deadline: float) -> str | None:
         """The next line, or None at the deadline; raises EOFError at the end."""
@@ -493,6 +511,9 @@ class _Lines:
                 # A line longer than any answer: what a leftover writes.
                 # Dropped, so it can't grow without end (#311, V1).
                 self.buf = b""
+                # #620: and said, so the tail of an answer too big to read
+                # isn't parsed as if it were the answer.
+                self.dropped = True
             remaining = deadline - time.time()
             if remaining <= 0:
                 return None
@@ -676,13 +697,11 @@ class ForkServer(WarmWorker):
                 if _relay_progress(on_progress, line):
                     continue
                 if result is None and line == expected:
+                    self._out.dropped = False
                     answer = self._out.next(deadline)
                     if answer is None:
                         return self._timed_out(timeout)
-                    try:
-                        result = json.loads(answer)
-                    except json.JSONDecodeError as e:
-                        result = {"error": f"Failed to parse worker output: {e}"}
+                    result = _parse_answer(self._out, answer)
                     # The child's end follows on the control pipe; wait a
                     # little for it so the next task starts in step.
                     self._wait_done(time.time() + 5)
@@ -703,11 +722,9 @@ class ForkServer(WarmWorker):
             if line is None:
                 return None
             if line == expected:
+                self._out.dropped = False
                 answer = self._out.next(time.time() + 1)
-                try:
-                    return json.loads(answer) if answer is not None else None
-                except json.JSONDecodeError as e:
-                    return {"error": f"Failed to parse worker output: {e}"}
+                return _parse_answer(self._out, answer) if answer is not None else None
         return None
 
     def _wait_done(self, until: float) -> bool:

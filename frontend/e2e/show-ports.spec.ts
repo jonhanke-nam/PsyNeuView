@@ -1,7 +1,8 @@
 /**
  * Show ports (#112): ports are hidden by default, and the one Show ports
- * switch, in the graph toolbar's Advanced Graph View Options (#123), shows both the port dots on the graph and the Components
- * panel's Ports section. The choice is remembered across a reload.
+ * switch, in the graph toolbar's Advanced Graph View Options (#123), shows
+ * the port dots on the graph. The Components panel never lists Ports (#619).
+ * The choice is remembered across a reload.
  */
 import { mutatingTest as test, expect } from "./test-base";
 import path from "path";
@@ -28,7 +29,7 @@ async function openModel(page: import("@playwright/test").Page) {
 }
 
 test.describe("Show ports (#112)", { tag: "@ci" }, () => {
-  test("off by default; one switch shows ports on the graph and in Components; remembered", async ({ page }) => {
+  test("off by default; one switch shows ports on the graph, never in Components; remembered", async ({ page }) => {
     // The Components panel open and full width, so its sections show by name.
     await page.addInitScript(() => {
       localStorage.setItem("psyneuview_palette_compact", "false");
@@ -52,7 +53,7 @@ test.describe("Show ports (#112)", { tag: "@ci" }, () => {
     await expect(toggle).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("edge-port-dot")).not.toHaveCount(0);
-    await expect(portsSection).toBeVisible();
+    await expect(portsSection).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "2-ports-on.png") });
 
     // Remembered across a reload.
@@ -61,6 +62,6 @@ test.describe("Show ports (#112)", { tag: "@ci" }, () => {
     await expect(await showPortsSwitch(page)).toBeChecked();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("edge-port-dot")).not.toHaveCount(0);
-    await expect(page.getByTestId("palette-sidebar").getByText(/^\W*ports$/i)).toBeVisible();
+    await expect(page.getByTestId("palette-sidebar").getByText(/^\W*ports$/i)).toHaveCount(0);
   });
 });
