@@ -156,7 +156,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      Pick A_over_Z from the From menu and run it: A's top two rows over Z's
+      Pick A_over_Z from the Trial set menu and run it: A's top two rows over Z's
       bottom three, as trial 1's grid shows. It looks like a bit of both, but
       it differs from A in 10 pixels and from Z in only 5. Trial 2 is Z. The
       network goes to the stored letter nearest the cue.
@@ -183,7 +183,7 @@ steps:
     instruct: >-
       Now store more. In the code, change training_set = [A, Z] to
       training_set = [A, Z, X, O]; the file draws X and O too. Then pick
-      noisy_Z from the From menu and run it again.
+      noisy_Z from the Trial set menu and run it again.
     say: >-
       Store four letters instead of two, and run the noisy Z again.
     done:

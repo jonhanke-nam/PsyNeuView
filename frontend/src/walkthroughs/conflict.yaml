@@ -87,13 +87,13 @@ steps:
       selectNode: RESPONSE
 
   # The three sets are 150 trials each, over the Run tab's preload limit of
-  # 100 (MAX_PRELOAD_TRIALS), so they are in the From menu but not filled in.
+  # 100 (MAX_PRELOAD_TRIALS), so they are in the Trial set menu but not filled in.
   - id: run-incongruent
     anchor:
       testid: tab-run
     instruct: >-
       Open the Run tab. The demo declares the three trial types of the
-      colour-naming task; pick incongruent from the From menu. It is 50
+      colour-naming task; pick incongruent from the Trial set menu. It is 50
       trials of the task cue alone to settle, then 100 trials of red ink
       under the word GREEN. Run it.
     say: >-
@@ -141,7 +141,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      Pick congruent from the From menu (red ink, the word RED) and run again.
+      Pick congruent from the Trial set menu (red ink, the word RED) and run again.
       Same settle, same task; this time red reaches 0.96 and the energy ends
       near 0.82, peaking at about 1.19. Low conflict.
     say: >-
