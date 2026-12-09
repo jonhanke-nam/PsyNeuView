@@ -758,6 +758,13 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-run-inputs * {
   scroll-margin-top: var(--run-sticky-row-h, 0px);
 }
+/* Inside a node's box its own header sticks too, just below the Run row, so
+   the box's contents (Paste CSV, a trial's boxes) stop below both: a control
+   scrolled to under the header can be neither seen nor clicked. The header
+   itself keeps the Run row's margin. */
+.pnv-run-inputs .pnv-run-node *:not(.pnv-run-node-header, .pnv-run-node-header *) {
+  scroll-margin-top: calc(var(--run-sticky-row-h, 0px) + var(--run-node-header-h, 0px));
+}
 
 /* Read by screen readers, not drawn: a live region or a label that takes no
    room (the usual visually-hidden pattern). */

@@ -404,6 +404,23 @@ export function RunPanel() {
     ro.observe(el);
     stickyRowObserver.current = ro;
   }, []);
+  // The panel's own height: in a short panel (the dock dragged low, a small
+  // window) a pinned Run row would leave no room to scroll the inputs into,
+  // so a control there could be neither seen nor clicked. The row pins only
+  // while it leaves room below it for a node's header, a trial and its Paste
+  // CSV toggle; otherwise it scrolls with the rest.
+  const [panelHeight, setPanelHeight] = useState(0);
+  const panelObserver = useRef<ResizeObserver | null>(null);
+  const panelRef = useCallback((el: HTMLDivElement | null) => {
+    panelObserver.current?.disconnect();
+    panelObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setPanelHeight(el.clientHeight));
+    ro.observe(el);
+    panelObserver.current = ro;
+  }, []);
+  const pinRunRow = panelHeight === 0 || panelHeight - stickyRowHeight >= RUN_ROW_ROOM_BELOW;
+  const runRowOffset = pinRunRow ? stickyRowHeight : 0;
   // #357: how far the run in flight has got — trials finished of the total and
   // how long the last one took — polled from the backend while it runs.
   const [runProgress, setRunProgress] = useState<RunProgress | null>(null);
@@ -1067,7 +1084,9 @@ export function RunPanel() {
   return (
     <LabelTypingContext.Provider value={labelTyping}>
     <div
+      ref={panelRef}
       data-testid="run-panel"
+      data-run-row-pinned={pinRunRow ? "true" : "false"}
       style={{
         // No vertical padding on the scroll container: the sticky Inputs
         // header pins to top:0 of this box, so any top padding here would
@@ -1093,7 +1112,7 @@ export function RunPanel() {
         <div
           className="pnv-run-inputs"
           // #533: stacked, each column takes the panel's width and no more.
-          style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${stickyRowHeight}px` }}
+          style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${runRowOffset}px` }}
         >
           {/* Header + Run Model button live in a sticky strip at the top of
               the Run panel so the button is always reachable without scrolling
@@ -1102,7 +1121,7 @@ export function RunPanel() {
             ref={stickyRowRef}
             data-testid="run-sticky-row"
             style={{
-              position: "sticky",
+              position: pinRunRow ? "sticky" : "static",
               top: 0,
               background: "var(--pnv-surface)",
               zIndex: 2,
@@ -1389,7 +1408,7 @@ export function RunPanel() {
                 onCell={setCell}
                 onRemoveTrial={removeTrial}
                 onApplyCsv={applyCsv}
-                stickyTop={stickyRowHeight}
+                stickyTop={runRowOffset}
               />
             ))
           ) : (
@@ -2046,6 +2065,10 @@ function RecentRunsList({
 // setting on, each element has its own labelled box instead, as before #330.
 // Paste CSV fills every trial at once. Add-trial lives in the parent (shared
 // trial count).
+/** Room the pinned Run row must leave below it: a node's header, one trial
+ * row and the Paste CSV toggle. The default dock leaves about 80 px. */
+const RUN_ROW_ROOM_BELOW = 64;
+
 function InputNodeEditor({
   node,
   labels,
@@ -2070,14 +2093,33 @@ function InputNodeEditor({
 }) {
   const [csvText, setCsvText] = useState("");
   const width = labels.length;
+  // The sticky header's height, which grows when its text wraps: anything
+  // in this node's box scrolled into view (Paste CSV, a trial's boxes)
+  // stops below the header as well as the Run row, never under it.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const headerObserver = useRef<ResizeObserver | null>(null);
+  const headerRef = useCallback((el: HTMLLabelElement | null) => {
+    headerObserver.current?.disconnect();
+    headerObserver.current = null;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeaderHeight(el.getBoundingClientRect().height));
+    ro.observe(el);
+    headerObserver.current = ro;
+  }, []);
   return (
-    <div style={{ marginBottom: 12 }} data-testid={`run-input-${node.name}`}>
+    <div
+      className="pnv-run-node"
+      style={{ marginBottom: 12, ["--run-node-header-h" as string]: `${headerHeight}px` }}
+      data-testid={`run-input-${node.name}`}
+    >
       {/* #363: the header sticks just below the sticky Run row while this
           node's trials scroll past; it stays inside this node's box, so the
           next node's header pushes it up. A solid background keeps rows from
           showing through, and padding (not margin) below it keeps the
           layout the same while covering the gap under the text. */}
       <label
+        ref={headerRef}
+        className="pnv-run-node-header"
         data-testid={`run-input-header-${node.name}`}
         style={{
           fontSize: "var(--pnv-fs-12)",
