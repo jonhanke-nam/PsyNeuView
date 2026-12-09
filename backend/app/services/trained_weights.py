@@ -247,6 +247,13 @@ def source_hash(file_path: str | Path) -> str | None:
 
 
 def _key(file_path: str | Path) -> str:
+    """The model a path names: a Run of unsaved edits executes the model's
+    preview file, whose weights are the model's own."""
+    from app.services.preview import owner_of
+
+    owner = owner_of(file_path)
+    if owner:
+        return owner
     try:
         return str(Path(file_path).resolve())
     except OSError:
@@ -273,9 +280,34 @@ class SessionWeights:
             rec = self._weights.get(_key(file_path))
             return dict(rec) if rec else None
 
-    def weights_for_run(self, file_path) -> dict | None:
-        rec = self.get(file_path)
+    def in_use(self, exec_path) -> dict | None:
+        """The record a Run or Learn of ``exec_path`` uses: only while the
+        code is the code they were trained on (or the user chose to keep them
+        after an edit). Editing the code rebuilds the model from it, as
+        re-running a PsyNeuLink script does, so it starts from the code's
+        weights again; the tabs say so and offer to keep the learned ones."""
+        rec = self.get(exec_path)
+        if not rec:
+            return None
+        now = source_hash(exec_path)
+        if rec.get("sourceHash") and now and rec["sourceHash"] != now:
+            return None
+        return rec
+
+    def weights_for_run(self, exec_path) -> dict | None:
+        rec = self.in_use(exec_path)
         return rec["weights"] if rec else None
+
+    def keep_after_edit(self, exec_path) -> dict | None:
+        """Keep using the learned weights with the code as it is now. They
+        are matched by projection name and shape at every Run and Learn;
+        any that no longer fit are skipped and reported."""
+        with self._lock:
+            rec = self._weights.get(_key(exec_path))
+            if rec:
+                rec["sourceHash"] = source_hash(exec_path)
+                rec["keptAfterEdit"] = True
+            return dict(rec) if rec else None
 
     def record_learn(self, file_path, result: dict, *, started_from: dict | None) -> dict | None:
         """Keep a finished Learn's weights. Returns the new record."""
@@ -311,15 +343,17 @@ class SessionWeights:
         rec = {
             "weights": weights,
             "origin": "saved",
+            # Chosen for the code as it is now: they apply to it, matched by
+            # projection name and shape; the code they were trained on is
+            # remembered for the file's own record.
+            "trainedOnSourceHash": meta.get("sourceHash"),
             "epochs": int(meta.get("epochs") or 0),
             "learnCount": 0,
             "learningRate": meta.get("learningRate"),
             "finalLoss": meta.get("finalLoss"),
             "metric": meta.get("metric"),
             "compositionName": meta.get("compositionName"),
-            # The hash of the code the weights were trained on: if the code
-            # has changed since, the tabs say so.
-            "sourceHash": meta.get("sourceHash"),
+            "sourceHash": source_hash(file_path),
             "trainedAt": meta.get("savedAt"),
             "savedFrom": saved.get("file"),
         }
@@ -332,6 +366,23 @@ class SessionWeights:
         with self._lock:
             self._answered.add(_key(file_path))
             return self._weights.pop(_key(file_path), None) is not None
+
+    def forget(self, file_path) -> None:
+        """A model put back to its original (Reset to Demo, a reference
+        model restored): it starts again from its code's weights, and saved
+        weights are asked about again."""
+        with self._lock:
+            self._weights.pop(_key(file_path), None)
+            self._answered.discard(_key(file_path))
+
+    def forget_under(self, folder) -> None:
+        """Every model in ``folder``: a walkthrough's folder, emptied for a
+        fresh start."""
+        prefix = _key(folder).rstrip("/") + "/"
+        with self._lock:
+            for k in [k for k in self._weights if k.startswith(prefix)]:
+                del self._weights[k]
+            self._answered = {k for k in self._answered if not k.startswith(prefix)}
 
     def answered(self, file_path) -> bool:
         with self._lock:
@@ -351,13 +402,16 @@ session_weights = SessionWeights()
 
 
 def status(file_path: str) -> dict:
-    """What the Learn and Run tabs show: which weights are in use, and any
-    saved weights not yet answered for."""
-    rec = session_weights.get(file_path)
-    saved = read_saved_metadata(file_path)
+    """What the Learn and Run tabs show: which weights the next Run or Learn
+    of ``file_path`` uses, and any saved weights not yet answered for.
+
+    ``file_path`` is the file that will run: the model, or the preview of
+    its unsaved edits, which stands for the model."""
+    model = _key(file_path)
+    rec = session_weights.get(model)
+    saved = read_saved_metadata(model)
     out: dict = {"inUse": "code"}
-    if rec:
-        now = source_hash(file_path)
+    if rec and session_weights.in_use(file_path):
         out = {
             "inUse": rec["origin"],  # "learned" or "saved"
             "epochs": rec["epochs"],
@@ -366,10 +420,16 @@ def status(file_path: str) -> dict:
             "metric": rec.get("metric"),
             "trainedAt": rec.get("trainedAt"),
             "projections": sorted(rec["weights"]),
-            "codeChanged": bool(rec.get("sourceHash") and now and rec["sourceHash"] != now),
+            # Kept by choice after an edit, or saved weights from other code.
+            "codeChanged": bool(rec.get("keptAfterEdit")) or bool(
+                rec.get("trainedOnSourceHash") and rec["trainedOnSourceHash"] != rec.get("sourceHash")),
         }
+    elif rec:
+        # Learned, but the code has changed since: the model runs with the
+        # code's weights, and the tabs say what was set aside.
+        out["setAside"] = {"epochs": rec["epochs"], "origin": rec["origin"]}
     out["saved"] = saved
-    out["offerSaved"] = bool(saved) and not rec and not session_weights.answered(file_path)
+    out["offerSaved"] = bool(saved) and not rec and not session_weights.answered(model)
     return out
 
 

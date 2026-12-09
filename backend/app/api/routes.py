@@ -2118,7 +2118,7 @@ async def learn_model_endpoint(request: LearnModelRequest):
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
 
-    started_from = trained_weights.session_weights.get(request.file_path)
+    started_from = trained_weights.session_weights.in_use(request.file_path)
     result = learn_model(
         request.file_path,
         request.composition_name,
@@ -2176,6 +2176,14 @@ def reset_weights(request: WeightsRequest):
     """Reset to the code's weights: drop the session's learned weights."""
     dropped = trained_weights.session_weights.reset(request.file_path)
     return {"reset": dropped, **trained_weights.status(request.file_path)}
+
+
+@router.post("/model/weights/keep")
+def keep_weights_after_edit(request: WeightsRequest):
+    """Keep using the learned weights after the code changed (#672)."""
+    if trained_weights.session_weights.keep_after_edit(request.file_path) is None:
+        raise HTTPException(status_code=409, detail="There are no learned weights for this model.")
+    return trained_weights.status(request.file_path)
 
 
 @router.post("/model/weights/save")
@@ -2277,7 +2285,7 @@ async def create_job(request: CreateJobRequest):
         "executionMode": execution_mode,
     }
     provenance = build_provenance(request.file_path, config)
-    started_from = trained_weights.session_weights.get(request.file_path)
+    started_from = trained_weights.session_weights.in_use(request.file_path)
     task_params = {
         "file_path": request.file_path,
         "composition_name": request.composition_name,
@@ -3270,6 +3278,8 @@ def _tutorial_working_dir(tutorial: str) -> Path:
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
+    # Clean includes the weights: a walkthrough starts from its code's (#672).
+    trained_weights.session_weights.forget_under(folder)
     return folder
 
 
@@ -3319,6 +3329,8 @@ def reset_demo(request: ResetDemoRequest):
     folder = _tutorial_working_dir(request.tutorial) if request.tutorial else working_copies.demo_copies_dir()
     working = folder / f"{request.demo_name}.py"
     write_model_source(working, pristine.read_text())
+    # Back to the original, weights too (#672).
+    trained_weights.session_weights.forget(working)
     # #543: an example's element names come with it (stroop_with_labels.elements.yaml).
     if pristine.parent == CUSTOM_EXAMPLES_DIR:
         elements = pristine.with_name(f"{request.demo_name}.elements.yaml")
@@ -3470,6 +3482,8 @@ def load_reference_model(request: LoadReferenceRequest):
     restored = bool(had_edits and request.restore_pristine)
     if not had_edits or restored:
         write_model_source(working, pristine_text)
+    if restored:
+        trained_weights.session_weights.forget(working)  # #672
 
     # Seed the sidecar bundle — labels/layout plus any named variants and the
     # layout index (.psyneuview.json) — so the working copy reproduces the

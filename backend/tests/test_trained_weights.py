@@ -167,9 +167,15 @@ def test_the_tabs_status_and_reset(model):
                                     started_from=None)
     st = client.get("/api/model/weights", params={"file_path": str(model)}).json()
     assert st["inUse"] == "learned" and st["epochs"] == 50 and st["codeChanged"] is False
-    # An edit to the code is said, not hidden.
+    # Edited code starts from its own weights, as re-running a script does,
+    # and the tabs say what was set aside; keeping them is the user's choice.
     model.write_text(model.read_text() + "\n# an edit\n")
-    assert client.get("/api/model/weights", params={"file_path": str(model)}).json()["codeChanged"] is True
+    st = client.get("/api/model/weights", params={"file_path": str(model)}).json()
+    assert st["inUse"] == "code" and st["setAside"] == {"epochs": 50, "origin": "learned"}
+    assert tw.session_weights.weights_for_run(model) is None
+    st = client.post("/api/model/weights/keep", json={"file_path": str(model)}).json()
+    assert st["inUse"] == "learned" and st["codeChanged"] is True
+    assert tw.session_weights.weights_for_run(model) is not None
     csv_text = client.get("/api/model/weights/export", params={"file_path": str(model), "format": "csv"}).text
     assert csv_text.startswith("projection,Output Weights,shape,10,1")
     saved = client.post("/api/model/weights/save", json={"file_path": str(model)}).json()
@@ -184,3 +190,24 @@ def test_a_diverged_training_is_not_kept(model):
     rec = tw.session_weights.record_learn(
         model, {"trainedWeights": {"Output Weights": [[float("nan")]] * 10}, "epochs": 5}, started_from=None)
     assert rec is None and tw.session_weights.get(model) is None
+
+
+def test_a_run_of_unsaved_edits_uses_the_models_weights(model, tmp_path, monkeypatch):
+    from app.services import preview
+
+    monkeypatch.setenv("PSYNEUVIEW_PREVIEW_ROOT", str(tmp_path / "previews"))
+    weights = {"Output Weights": [[0.1]] * 10}
+    tw.session_weights.record_learn(model, {"trainedWeights": weights, "epochs": 4}, started_from=None)
+    # The same code, unsaved: the preview stands for the model.
+    same = preview.write_preview(model, model.read_text())
+    assert tw.session_weights.weights_for_run(same) == weights
+    assert tw.status(str(same))["epochs"] == 4
+    # Edited, unsaved: the edited code starts from its own weights.
+    edited = preview.write_preview(model, model.read_text() + "\n# edited\n")
+    assert tw.session_weights.weights_for_run(edited) is None
+
+
+def test_putting_a_demo_back_forgets_its_weights(model):
+    tw.session_weights.record_learn(model, {"trainedWeights": {"W": [[1.0]]}, "epochs": 1}, started_from=None)
+    tw.session_weights.forget_under(model.parent)
+    assert tw.session_weights.get(model) is None and not tw.session_weights.answered(model)

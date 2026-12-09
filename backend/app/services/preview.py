@@ -54,9 +54,27 @@ def preview_path(model_path: str | Path) -> Path:
     return _slot(model_path) / Path(model_path).name
 
 
+# Each preview file written in this session, and the model it previews: a
+# Run of unsaved edits names the preview, and the model's learned weights
+# (#672) are kept under the model's own path.
+_owners: dict[str, str] = {}
+
+
+def owner_of(path: str | Path) -> str | None:
+    """The model a preview file previews, or None for any other file."""
+    try:
+        return _owners.get(str(Path(path).expanduser().resolve()))
+    except OSError:
+        return None
+
+
 def write_preview(model_path: str | Path, source: str) -> Path:
     """Write ``source`` to this model's preview file and return its path."""
     path = preview_path(model_path)
+    try:
+        _owners[str(path.expanduser().resolve())] = str(Path(model_path).expanduser().resolve())
+    except OSError:
+        pass
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(source)
     return path
