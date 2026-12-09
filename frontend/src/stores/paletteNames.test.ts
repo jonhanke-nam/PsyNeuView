@@ -19,34 +19,53 @@ async function load() {
   return import("./paletteStore");
 }
 
-describe("Headings in the icon strip (#395)", () => {
+// #628: the strip's headings and their setting are gone; #608 decision 3's
+// names setting took its place in Settings.
+describe("Names in the panel (#608 decision 3)", () => {
   beforeEach(() => localStorage.clear());
 
-  it("are off by default", async () => {
-    const { DEFAULT_STRIP_HEADINGS, loadStripHeadings, usePaletteStore } = await load();
-    expect(DEFAULT_STRIP_HEADINGS).toBe(false);
-    expect(loadStripHeadings()).toBe(false);
-    expect(usePaletteStore.getState().showStripHeadings).toBe(false);
+  it("are PsyNeuLink's class names by default", async () => {
+    const { DEFAULT_NAME_MODE, loadNameMode, usePaletteStore } = await load();
+    expect(DEFAULT_NAME_MODE).toBe("full");
+    expect(loadNameMode()).toBe("full");
+    expect(usePaletteStore.getState().nameMode).toBe("full");
   });
 
   it("keep a stored choice across a reload", async () => {
     const first = await load();
-    first.usePaletteStore.getState().setShowStripHeadings(true);
-    expect(localStorage.getItem(first.STRIP_HEADINGS_KEY)).toBe("true");
-    const again = await load();
-    expect(again.usePaletteStore.getState().showStripHeadings).toBe(true);
-    again.usePaletteStore.getState().setShowStripHeadings(false);
-    expect((await load()).usePaletteStore.getState().showStripHeadings).toBe(false);
+    first.usePaletteStore.getState().setNameMode("short");
+    expect(localStorage.getItem(first.NAME_MODE_KEY)).toBe("short");
+    expect((await load()).usePaletteStore.getState().nameMode).toBe("short");
   });
 
   it("ignore anything else stored", async () => {
-    localStorage.setItem("psyneuview.components.stripHeadings", "maybe");
-    expect((await load()).loadStripHeadings()).toBe(false);
+    localStorage.setItem("psyneuview.components.names", "maybe");
+    expect((await load()).loadNameMode()).toBe("full");
+  });
+});
+
+describe("Icon strip labels (#608 decision 1)", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("are off (tooltips only) by default", async () => {
+    expect((await load()).usePaletteStore.getState().stripLabels).toBe(false);
   });
 
-  it("are a separate choice from the shortcuts", async () => {
-    const s = (await load()).usePaletteStore;
-    s.getState().setShowStripHeadings(true);
-    expect(s.getState().showStripShortcuts).toBe(false);
+  it("are on for anyone who had the old strip headings on, once", async () => {
+    localStorage.setItem("psyneuview.components.stripHeadings", "true");
+    const { usePaletteStore, STRIP_LABELS_KEY } = await load();
+    expect(usePaletteStore.getState().stripLabels).toBe(true);
+    expect(localStorage.getItem(STRIP_LABELS_KEY)).toBe("true");
+    expect(localStorage.getItem("psyneuview.components.stripHeadings")).toBeNull();
+  });
+
+  it("stay off for anyone who had the headings off", async () => {
+    localStorage.setItem("psyneuview.components.stripHeadings", "false");
+    expect((await load()).usePaletteStore.getState().stripLabels).toBe(false);
+  });
+
+  it("keep a stored choice", async () => {
+    (await load()).usePaletteStore.getState().setStripLabels(true);
+    expect((await load()).usePaletteStore.getState().stripLabels).toBe(true);
   });
 });
