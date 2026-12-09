@@ -154,6 +154,9 @@ export function AppearanceSection() {
       <Group id="components-panel" title="Components panel">
         <ComponentsStartRow />
         <div style={{ marginTop: 14 }}>
+          <ShowAdvancedRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
           <StripShortcutsRow />
         </div>
         <div style={{ marginTop: 14 }}>
@@ -376,6 +379,33 @@ function ComponentsStartRow() {
   );
 }
 
+// #620: the Advanced group, off by default.
+function ShowAdvancedRow() {
+  const show = usePaletteStore((s) => s.showAdvanced);
+  const setShow = usePaletteStore((s) => s.setShowAdvanced);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-components-show-advanced"
+        checked={show}
+        onChange={(e) => setShow(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show advanced components (parts PsyNeuLink usually builds for you)
+        <span style={{ ...mutedStyle, display: "block" }}>
+          An Advanced group under Mechanisms: learning mechanisms, the
+          optimisation controller and EM storage. PsyNeuLink usually makes
+          these itself, when you add learning or a controller, or inside an EM
+          Composition, so one added on its own may not work. Each one&rsquo;s
+          tooltip says what usually creates it.
+        </span>
+      </span>
+    </label>
+  );
+}
+
 // #372: favourites and recents in the icon strip, off by default.
 function StripShortcutsRow() {
   const show = usePaletteStore((s) => s.showStripShortcuts);
@@ -391,12 +421,12 @@ function StripShortcutsRow() {
       />
       <span>
         Show favourite and recently used components in the icon strip
-        {/* #629: Ports is a fifth category menu while Show ports is on. */}
+        {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
           apart by a thin line (or a small "Recent" heading, when the strip's
-          headings are shown). Off, the strip shows just the category menus:
-          four, or five while Show ports is on.
+          headings are shown). Off, the strip shows just the four category
+          menus.
         </span>
       </span>
     </label>

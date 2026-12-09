@@ -10,9 +10,11 @@ export interface PnlObjectDef {
   color: string;
   defaults: Record<string, string>;
   icon: string;
-  /** #620: listed only with Settings ▸ Developer on. A model normally makes
-   *  one itself (learning, a controller), so added alone it doesn't work. */
-  developerOnly?: boolean;
+  /** #620: an advanced component, a part PsyNeuLink usually builds for
+   *  you: listed (in the Advanced group) only with Settings ▸ Appearance ▸
+   *  Components panel ▸ Show advanced components on. Says what usually
+   *  creates it. */
+  advanced?: string;
 }
 
 /** A tree node — either a category (has children) or a leaf (has def) */
@@ -96,7 +98,6 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         label: "Control",
         children: [
           { id: "mechanisms.control.control", label: "ControlMechanism", def: { type: "ControlMechanism", label: "Control", color: "var(--pnv-type-control-mechanism)", defaults: {}, icon: "⚙" } },
-          { id: "mechanisms.control.optimization", label: "OptimizationControlMechanism", def: { type: "OptimizationControlMechanism", label: "Optimization Control", color: "var(--pnv-type-optimization-control-mechanism)", defaults: {}, icon: "∇", developerOnly: true } },
           { id: "mechanisms.control.agt", label: "AGTControlMechanism", def: { type: "AGTControlMechanism", label: "AGT Control", color: "var(--pnv-type-agt-control-mechanism)", defaults: {}, icon: "AG" } },
           { id: "mechanisms.control.lc", label: "LCControlMechanism", def: { type: "LCControlMechanism", label: "LC Control", color: "var(--pnv-type-lc-control-mechanism)", defaults: {}, icon: "LC" } },
         ],
@@ -109,13 +110,17 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
         ],
       },
       {
-        id: "mechanisms.learning",
-        label: "Learning",
+        // #620: parts PsyNeuLink usually builds for you (learning, a
+        // controller, an EM Composition's storage): only with Show advanced
+        // components on, and each says what usually creates it.
+        id: "mechanisms.advanced",
+        label: "Advanced",
         children: [
-          { id: "mechanisms.learning.learning", label: "LearningMechanism", def: { type: "LearningMechanism", label: "Learning", color: "var(--pnv-type-learning-mechanism)", defaults: {}, icon: "Δ", developerOnly: true } },
-          { id: "mechanisms.learning.autoassociative", label: "AutoAssociativeLearningMechanism", def: { type: "AutoAssociativeLearningMechanism", label: "AutoAssociative Learning", color: "var(--pnv-type-auto-associative-learning-mechanism)", defaults: {}, icon: "AL", developerOnly: true } },
-          { id: "mechanisms.learning.kohonen", label: "KohonenLearningMechanism", def: { type: "KohonenLearningMechanism", label: "Kohonen Learning", color: "var(--pnv-type-kohonen-learning-mechanism)", defaults: {}, icon: "KL", developerOnly: true } },
-          { id: "mechanisms.learning.emstorage", label: "EMStorageMechanism", def: { type: "EMStorageMechanism", label: "EM Storage", color: "var(--pnv-type-em-storage-mechanism)", defaults: {}, icon: "ES", developerOnly: true } },
+          { id: "mechanisms.advanced.learning", label: "LearningMechanism", def: { type: "LearningMechanism", label: "Learning", color: "var(--pnv-type-learning-mechanism)", defaults: {}, icon: "Δ", advanced: "Usually created by Add learning to this pathway…" } },
+          { id: "mechanisms.advanced.autoassociativelearning", label: "AutoAssociativeLearningMechanism", def: { type: "AutoAssociativeLearningMechanism", label: "AutoAssociative Learning", color: "var(--pnv-type-auto-associative-learning-mechanism)", defaults: {}, icon: "AL", advanced: "Usually created by Add learning to this pathway…" } },
+          { id: "mechanisms.advanced.kohonenlearning", label: "KohonenLearningMechanism", def: { type: "KohonenLearningMechanism", label: "Kohonen Learning", color: "var(--pnv-type-kohonen-learning-mechanism)", defaults: {}, icon: "KL", advanced: "Usually created by Add learning to this pathway…" } },
+          { id: "mechanisms.advanced.emstorage", label: "EMStorageMechanism", def: { type: "EMStorageMechanism", label: "EM Storage", color: "var(--pnv-type-em-storage-mechanism)", defaults: {}, icon: "ES", advanced: "Created inside an EM Composition" } },
+          { id: "mechanisms.advanced.optimizationcontrol", label: "OptimizationControlMechanism", def: { type: "OptimizationControlMechanism", label: "Optimization Control", color: "var(--pnv-type-optimization-control-mechanism)", defaults: {}, icon: "∇", advanced: "Usually created by Add a controller to this composition…" } },
         ],
       },
     ],
@@ -190,7 +195,6 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
           { id: "functions.transfer.binomialdistort", label: "BinomialDistort", def: { type: "BinomialDistort", label: "Binomial Distort", color: "var(--pnv-type-binomial-distort)", defaults: {}, icon: "BD" } },
           { id: "functions.transfer.softmax", label: "SoftMax", def: { type: "SoftMax", label: "SoftMax", color: "var(--pnv-type-softmax)", defaults: {}, icon: "Sm" } },
           { id: "functions.transfer.transferwithcosts", label: "TransferWithCosts", def: { type: "TransferWithCosts", label: "Transfer w/ Costs", color: "var(--pnv-type-transfer-with-costs)", defaults: {}, icon: "TC" } },
-          { id: "functions.transfer.angle", label: "Angle", def: { type: "Angle", label: "Angle", color: "var(--pnv-type-angle)", defaults: {}, icon: "An" } },
           { id: "functions.transfer.hyperspherical", label: "HypersphericalToCartesian", def: { type: "HypersphericalToCartesian", label: "Hyperspherical→Cartesian", color: "var(--pnv-type-hyperspherical-to-cartesian)", defaults: {}, icon: "HC" } },
           { id: "functions.transfer.dropout", label: "Dropout", def: { type: "Dropout", label: "Dropout", color: "var(--pnv-type-dropout)", defaults: {}, icon: "Dr" } },
           { id: "functions.transfer.userdefined", label: "UserDefinedFunction", def: { type: "UserDefinedFunction", label: "User Defined", color: "var(--pnv-type-user-defined-function)", defaults: {}, icon: "UF" } },

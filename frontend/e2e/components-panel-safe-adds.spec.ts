@@ -6,10 +6,14 @@
  *   that receives it, the one after the node that sends it, with a hint at
  *   each step, and Esc cancels.
  * - #619: no Ports in the panel or the strip, even with Show ports on.
- * - #620: developer-only items are listed only with Settings ▸ Developer on,
- *   saying why; a ParameterEstimationComposition asks for its three values
- *   first, and Cancel adds nothing.
- * - #621: Angle is listed only while PsyNeuLink exports it.
+ * - #620: the parts PsyNeuLink usually builds (learning mechanisms, the
+ *   optimisation controller, EM storage) are listed only with Settings ▸
+ *   Appearance ▸ Components panel ▸ Show advanced components on, in an
+ *   Advanced group, each saying what usually creates it; a
+ *   ParameterEstimationComposition asks for its three values first, and
+ *   Cancel adds nothing.
+ * - #621: Angle isn't listed: PsyNeuLink deprecated it for
+ *   HypersphericalToCartesian, which is.
  * - #624: on a read-only model the add actions are greyed, with a one-line
  *   note and Save a copy….
  *
@@ -144,20 +148,33 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await expect(page.locator('[data-testid="palette-category"][data-category="ports"]')).toHaveCount(0);
   });
 
-  test("#620: developer-only items appear only with Developer on, saying why", async ({ page }) => {
-    const devOnly = ["LearningMechanism", "AutoAssociativeLearningMechanism", "KohonenLearningMechanism", "EMStorageMechanism", "OptimizationControlMechanism"];
+  const ADVANCED = ["LearningMechanism", "AutoAssociativeLearningMechanism", "KohonenLearningMechanism", "EMStorageMechanism", "OptimizationControlMechanism"];
+
+  test("#620: advanced components are hidden until Show advanced components is on", async ({ page }) => {
     await open(page);
     await search(page, "Mechanism");
     await expect(row(page, "TransferMechanism").first()).toBeVisible();
-    for (const t of devOnly) await expect(row(page, t), t).toHaveCount(0);
+    for (const t of ADVANCED) await expect(row(page, t), t).toHaveCount(0);
+    // The setting, in Settings ▸ Appearance ▸ Components panel, shows them at once.
+    await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-section-appearance").click();
+    const box = page.getByTestId("setting-components-show-advanced");
+    await expect(box).not.toBeChecked();
+    await expect(box.locator("xpath=..")).toContainText("Show advanced components (parts PsyNeuLink usually builds for you)");
+    await box.check();
+    await page.keyboard.press("Escape");
+    for (const t of ADVANCED) await expect(row(page, t).first(), t).toBeVisible();
   });
 
-  test("#620: with Developer on they are listed, and the tooltip says a model normally creates them", async ({ page }) => {
-    await open(page, { psyneuview_ui_prefs_developerMode: "true" });
-    await search(page, "Learning");
-    await expect(row(page, "LearningMechanism").first()).toHaveAttribute("title", /a model normally creates this itself/);
-    await search(page, "OptimizationControl");
-    await expect(row(page, "OptimizationControlMechanism").first()).toBeVisible();
+  test("#620: on, they sit in an Advanced group, each saying what usually creates it", async ({ page }) => {
+    await open(page, {
+      "psyneuview.components.showAdvanced": "true",
+      psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.advanced"]),
+    });
+    await expect(page.getByTestId("palette-sidebar").getByRole("button", { name: "Advanced (5)" })).toBeVisible();
+    await expect(row(page, "LearningMechanism").first()).toHaveAttribute("title", /Usually created by Add learning to this pathway…$/);
+    await expect(row(page, "OptimizationControlMechanism").first()).toHaveAttribute("title", /Usually created by Add a controller to this composition…$/);
+    await expect(row(page, "EMStorageMechanism").first()).toHaveAttribute("title", /Created inside an EM Composition$/);
   });
 
   test("#620: Parameter Estimation asks for its three values first", async ({ page }) => {
@@ -191,11 +208,12 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await expect(page.getByText(/broke the model/)).toHaveCount(0);
   });
 
-  test("#621: Angle is listed only while PsyNeuLink exports it", async ({ page }) => {
+  test("#621: Angle (deprecated) isn't listed; HypersphericalToCartesian, its replacement, is", async ({ page }) => {
     await open(page);
-    const { unavailable } = await (await page.request.get("/api/palette/availability")).json();
     await search(page, "Angle");
-    await expect(row(page, "Angle")).toHaveCount("Angle" in unavailable ? 0 : 1);
+    await expect(row(page, "Angle")).toHaveCount(0);
+    await search(page, "HypersphericalToCartesian");
+    await expect(row(page, "HypersphericalToCartesian")).toHaveCount(1);
   });
 });
 

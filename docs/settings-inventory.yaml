@@ -771,6 +771,22 @@ settings:
       value (psyneuview_palette_compact) is not read. Which sections are
       unfolded is still remembered by the panel.
 
+  - id: components-show-advanced
+    label: Appearance ▸ Components panel ▸ Show advanced components (parts PsyNeuLink usually builds for you)
+    keywords: ["advanced", "learning mechanism", "controller", "EM storage", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.showAdvanced); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-show-advanced
+    notes: >-
+      Off by default (#620). On, the Components panel lists an Advanced group
+      under Mechanisms: LearningMechanism, AutoAssociativeLearningMechanism,
+      KohonenLearningMechanism, EMStorageMechanism and
+      OptimizationControlMechanism, the parts PsyNeuLink usually builds for
+      you. Each tooltip names what usually creates it (Add learning to this
+      pathway…, Add a controller to this composition…, or an EM
+      Composition). Added alone, one may not make a working model.
+
   - id: components-strip-shortcuts
     label: Appearance ▸ Components panel ▸ Show favourite and recently used components in the icon strip
     home: settings
@@ -1163,9 +1179,10 @@ elsewhere:
     home: graph toolbar ▸ Advanced Graph View Options ▸ Nodes ▸ Show ports (data-testid toolbar-show-ports, #123)
     storage: browser localStorage (psyneuview.graph.showPorts; the Mac app keeps psyneuview. keys)
     notes: >-
-      Off by default (#112). One switch for both the port dots drawn on the
-      graph and the Ports section in the Components panel. A value someone
-      already chose wins over the default.
+      Off by default (#112). The port dots drawn on the graph. The
+      Components panel no longer lists Ports (#619) until a mechanism can be
+      given a port directly (#656). A value someone already chose wins over
+      the default.
 
   - id: graph-show-learning
     label: Learning (what the graph shows)

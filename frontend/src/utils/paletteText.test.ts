@@ -41,10 +41,13 @@ describe("one tooltip per kind (#626)", () => {
       "Mapping (MappingProjection) — click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
     );
   });
-  it("developer-only items say why they are listed (#620)", () => {
-    expect(rowTooltip({ type: "LearningMechanism", label: "Learning", developerOnly: true })).toMatch(
-      /Developer is on: a model normally creates this itself/,
-    );
+  it("advanced items say what usually creates them (#620)", () => {
+    const learning = ALL_PNL_DEFS.find((d) => d.type === "LearningMechanism")!;
+    expect(rowTooltip(learning)).toMatch(/\. Usually created by Add learning to this pathway…$/);
+    const ocm = ALL_PNL_DEFS.find((d) => d.type === "OptimizationControlMechanism")!;
+    expect(rowTooltip(ocm)).toMatch(/Usually created by Add a controller to this composition…$/);
+    const ems = ALL_PNL_DEFS.find((d) => d.type === "EMStorageMechanism")!;
+    expect(rowTooltip(ems)).toMatch(/Created inside an EM Composition$/);
   });
   it("ports: go on a mechanism, nothing more promised", () => {
     expect(paletteKind("InputPort")).toBe("port");
@@ -64,16 +67,16 @@ describe("one tooltip per kind (#626)", () => {
   });
 });
 
-describe("which items the panel lists (#620, #621)", () => {
-  const learning = { type: "LearningMechanism", developerOnly: true };
-  it("developer-only items only with Developer on", () => {
+describe("which items the panel lists (#620)", () => {
+  const learning = { type: "LearningMechanism", advanced: "Usually created by Add learning to this pathway…" };
+  it("advanced items only with Show advanced components on", () => {
     expect(itemShown(learning, false, {})).toBe(false);
     expect(itemShown(learning, true, {})).toBe(true);
   });
-  it("Angle, Kohonen and Leabra only once the runner says PsyNeuLink can make them", () => {
-    expect(itemShown({ type: "Angle" }, false, null)).toBe(false);
-    expect(itemShown({ type: "Angle" }, false, { Angle: "not exported" })).toBe(false);
-    expect(itemShown({ type: "Angle" }, false, {})).toBe(true);
+  it("Kohonen and Leabra only once the runner says PsyNeuLink can make them", () => {
+    expect(itemShown({ type: "LeabraMechanism" }, false, null)).toBe(false);
+    expect(itemShown({ type: "LeabraMechanism" }, false, { LeabraMechanism: "no leabra" })).toBe(false);
+    expect(itemShown({ type: "LeabraMechanism" }, false, {})).toBe(true);
     expect(itemShown({ type: "KohonenMechanism" }, false, { KohonenMechanism: "fails" })).toBe(false);
   });
   it("everything else straight away", () => {

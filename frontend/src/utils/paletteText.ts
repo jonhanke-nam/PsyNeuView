@@ -50,17 +50,14 @@ export const PLACE_HINTS: Record<PaletteKind, string> = {
   port: "a port belongs to a mechanism; this panel can't add one to a mechanism",
 };
 
-/** #620: why a developer-only item is listed only with Developer on. */
-export const DEVELOPER_ONLY_NOTE =
-  "Listed because Settings ▸ Developer is on: a model normally creates this itself, so added alone it may not work.";
-
 /** #624: why nothing can be added to the open model. */
 export const READ_ONLY_NOTE = "This model is read-only. Save a copy to edit.";
 
 /** A component row's tooltip: its name in full, then how to place it. */
-export function rowTooltip(item: Pick<PnlObjectDef, "type" | "label" | "developerOnly">, isDefault = false): string {
+export function rowTooltip(item: Pick<PnlObjectDef, "type" | "label" | "advanced">, isDefault = false): string {
   const base = `${rowFullName(item, isDefault)} — ${PLACE_HINTS[paletteKind(item.type)]}`;
-  return item.developerOnly ? `${base}. ${DEVELOPER_ONLY_NOTE}` : base;
+  // #620: an advanced component says what usually creates it.
+  return item.advanced ? `${base}. ${item.advanced}` : base;
 }
 
 /** A strip shortcut's tooltip (#372): which shortcut, the name, how to place it. */
@@ -71,18 +68,18 @@ export function shortcutTooltip(item: Pick<PnlObjectDef, "type" | "label">, shor
 }
 
 /**
- * Items whose availability the model runner is asked about (#620, #621):
+ * Items whose availability the model runner is asked about (#620):
  * left out until it says this PsyNeuLink can make them.
  */
-const CHECKED_TYPES = new Set(["Angle", "KohonenMechanism", "LeabraMechanism"]);
+const CHECKED_TYPES = new Set(["KohonenMechanism", "LeabraMechanism"]);
 
 /** Whether the panel lists this item now. */
 export function itemShown(
-  def: Pick<PnlObjectDef, "type" | "developerOnly">,
-  developerMode: boolean,
+  def: Pick<PnlObjectDef, "type" | "advanced">,
+  showAdvanced: boolean,
   unavailable: Record<string, string> | null,
 ): boolean {
-  if (def.developerOnly && !developerMode) return false;
+  if (def.advanced && !showAdvanced) return false;
   if (CHECKED_TYPES.has(def.type)) return unavailable !== null && !(def.type in unavailable);
   return !unavailable || !(def.type in unavailable);
 }

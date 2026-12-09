@@ -9,7 +9,6 @@ import { type DragEvent, type KeyboardEvent, useEffect, useLayoutEffect, useMemo
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { usePaletteStore } from "@/stores/paletteStore";
-import { useUIStore } from "@/stores/uiStore";
 import { isProtected, usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { useEditLockStore } from "@/stores/editLockStore";
 import { requestSaveCopy } from "@/utils/saveRequest";
@@ -78,7 +77,8 @@ export function PaletteSidebar() {
   const pnlProtected = usePnlSourceStore((s) => isProtected(s.status));
   const viewOnly = useEditLockStore((s) => s.mode === "viewOnly");
   const readOnly = !!filePath && (pnlProtected || viewOnly);
-  const developerMode = useUIStore((s) => s.developerMode);
+  // #620: the Advanced group, only with Show advanced components on.
+  const showAdvanced = usePaletteStore((s) => s.showAdvanced);
   const unavailable = usePaletteStore((s) => s.unavailable);
   useEffect(() => {
     if (usePaletteStore.getState().unavailable === null) void usePaletteStore.getState().loadAvailability();
@@ -93,13 +93,13 @@ export function PaletteSidebar() {
   const showStripHeadings = usePaletteStore((s) => s.showStripHeadings);
 
   // #619: the panel's categories (no Ports); #620, #621: only the items
-  // that can be added here, with developer-only ones while Developer is on.
+  // that can be added here, with the advanced ones while they are asked for.
   const taxonomy = useMemo(
     () => prune(
       PNL_TAXONOMY_TREE.filter((n) => PANEL_CATEGORIES.includes(n.id)),
-      (d) => itemShown(d, developerMode, unavailable),
+      (d) => itemShown(d, showAdvanced, unavailable),
     ),
-    [developerMode, unavailable],
+    [showAdvanced, unavailable],
   );
   const shownDefs = useMemo(() => collectAllDefs(taxonomy), [taxonomy]);
 

@@ -35,6 +35,17 @@ import { recordSettingChanged } from "@/utils/activityLog";
 export const STRIP_SHORTCUTS_KEY = "psyneuview.components.stripShortcuts";
 export const DEFAULT_STRIP_SHORTCUTS = false;
 
+/** #620: advanced components (parts PsyNeuLink usually builds), off by default. */
+export const SHOW_ADVANCED_KEY = "psyneuview.components.showAdvanced";
+
+export function loadShowAdvanced(): boolean {
+  try {
+    return localStorage.getItem(SHOW_ADVANCED_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 export function loadStripShortcuts(): boolean {
   try {
     const stored = localStorage.getItem(STRIP_SHORTCUTS_KEY);
@@ -130,6 +141,9 @@ interface PaletteState {
   /** #372: favourites and recents shown in the icon strip (a setting). */
   showStripShortcuts: boolean;
   setShowStripShortcuts: (show: boolean) => void;
+  /** #620: the Advanced group: parts PsyNeuLink usually builds for you (a setting). */
+  showAdvanced: boolean;
+  setShowAdvanced: (show: boolean) => void;
   /** #395: the strip's "Components" and "Recent" headings (a setting). */
   showStripHeadings: boolean;
   setShowStripHeadings: (show: boolean) => void;
@@ -203,6 +217,16 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     } catch {
       // No answer: the items that need one stay out of the panel.
     }
+  },
+  showAdvanced: loadShowAdvanced(),
+  setShowAdvanced: (show) => {
+    try {
+      localStorage.setItem(SHOW_ADVANCED_KEY, String(show));
+    } catch {
+      // Storage blocked: the choice holds for this page.
+    }
+    recordSettingChanged("components-show-advanced", String(show));
+    set({ showAdvanced: show });
   },
   showStripShortcuts: loadStripShortcuts(),
   setShowStripShortcuts: (show) => {

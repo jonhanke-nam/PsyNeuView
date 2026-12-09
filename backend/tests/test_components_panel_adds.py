@@ -9,11 +9,14 @@ doesn't add that way must say why:
 - a function goes onto a mechanism (test_add_function_refused.py);
 - a projection is made by clicking its receiver, then its sender (#618);
 - ports aren't in the panel until it can add a port to a mechanism (#619);
-- a developer-only item is listed only with Settings ▸ Developer on, since a
-  model normally makes it itself (#620);
-- an item this PsyNeuLink can't make (Angle while it isn't exported, a
-  KohonenMechanism while its constructor fails, LeabraMechanism without the
-  leabra package) is hidden, with the reason the server gives (#620, #621).
+- an advanced item (a part PsyNeuLink usually builds for you) is listed only
+  with Show advanced components on, saying what usually creates it (#620);
+- an item this PsyNeuLink can't make (a KohonenMechanism while its
+  constructor fails, LeabraMechanism without the leabra package) is hidden,
+  with the reason the server gives (#620).
+
+Angle isn't listed at all (#621): PsyNeuLink deprecated it for
+HypersphericalToCartesian, which is.
 
 The list of items is read from the panel's own taxonomy
 (``frontend/src/constants/pnlTypes.ts``), so a new item is tested as soon as
@@ -54,7 +57,7 @@ PEC_ANSWERS = {
 LEAF = re.compile(
     r'id: "(?P<top>\w+)\.[\w.]+", label: "[^"]*", def: \{ type: "(?P<type>\w+)", '
     r'(?:label: "[^"]*", )?color: "[^"]*", defaults: (?P<defaults>\{[^}]*\}), icon: "[^"]*"'
-    r'(?P<dev>, developerOnly: true)?'
+    r'(?:, advanced: "(?P<adv>[^"]*)")?'
 )
 
 
@@ -63,12 +66,12 @@ def _panel_items():
     items = []
     for m in LEAF.finditer(text):
         defaults = dict(re.findall(r'(\w+): "([^"]*)"', m["defaults"]))
-        items.append((m["top"], m["type"], defaults, bool(m["dev"])))
+        items.append((m["top"], m["type"], defaults, m["adv"]))
     return items
 
 
 ITEMS = _panel_items()
-NODE_ITEMS = [(t, d, dev) for top, t, d, dev in ITEMS if top in ("mechanisms", "compositions")]
+NODE_ITEMS = [(t, d, adv) for top, t, d, adv in ITEMS if top in ("mechanisms", "compositions")]
 
 
 def test_the_taxonomy_was_read():
@@ -89,17 +92,14 @@ def test_unavailable_items_say_why(unavailable):
     for type_name, reason in unavailable.items():
         assert type_name in known, f"{type_name} isn't a panel item"
         assert type_name in reason and len(reason) > 30, reason
-    # #621: hidden exactly while PsyNeuLink doesn't export it.
-    import psyneulink as pnl
-    assert ("Angle" in unavailable) == (not hasattr(pnl, "Angle"))
 
 
-@pytest.mark.parametrize("type_name,defaults,developer_only", NODE_ITEMS, ids=[t for t, _, _ in NODE_ITEMS])
-def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailable, type_name, defaults, developer_only):
-    if developer_only:
-        # Hidden unless Settings ▸ Developer is on, with its reason in the
-        # tooltip (paletteText.ts DEVELOPER_ONLY_NOTE).
-        pytest.skip(f"{type_name} is developer-only: a model normally makes it itself")
+@pytest.mark.parametrize("type_name,defaults,advanced", NODE_ITEMS, ids=[t for t, _, _ in NODE_ITEMS])
+def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailable, type_name, defaults, advanced):
+    if advanced:
+        # Hidden unless Show advanced components is on, its tooltip saying
+        # what usually creates it.
+        pytest.skip(f"{type_name} is advanced: {advanced}")
     if type_name in unavailable:
         pytest.skip(f"hidden: {unavailable[type_name]}")
     params = PEC_ANSWERS if type_name == "ParameterEstimationComposition" else defaults
@@ -122,9 +122,12 @@ def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailabl
     assert not loaded.get("error"), f"{type_name}: {loaded.get('error')}"
 
 
-def test_developer_only_items_are_the_ones_a_model_makes_itself():
-    dev = {t for _, t, _, d in ITEMS if d}
-    assert dev == {
+def test_advanced_items_are_the_parts_pnl_usually_builds():
+    adv = {t: a for _, t, _, a in ITEMS if a}
+    assert adv["LearningMechanism"] == "Usually created by Add learning to this pathway…"
+    assert adv["OptimizationControlMechanism"] == "Usually created by Add a controller to this composition…"
+    assert adv["EMStorageMechanism"] == "Created inside an EM Composition"
+    assert set(adv) == {
         "OptimizationControlMechanism", "LearningMechanism", "AutoAssociativeLearningMechanism",
         "KohonenLearningMechanism", "EMStorageMechanism",
     }
@@ -153,3 +156,11 @@ def test_parameter_estimation_wraps_the_model_rather_than_joining_it(tmp_path):
     assert "    model=comp," in text
     assert text.index("pec = pnl.ParameterEstimationComposition(") < text.index("if __name__")
     assert text.index("comp.add_projection(") < text.index("pec = pnl.")
+
+
+def test_angle_is_not_listed_its_replacement_is():
+    """#621: Angle is deprecated in PsyNeuLink (HypersphericalToCartesian
+    replaces it) and left out of its exports, so the panel doesn't list it."""
+    types = {t for _, t, _, _ in ITEMS}
+    assert "Angle" not in types
+    assert "HypersphericalToCartesian" in types
