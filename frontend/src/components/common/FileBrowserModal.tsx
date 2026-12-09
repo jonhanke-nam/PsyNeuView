@@ -8,10 +8,17 @@
  * manual-entry fallback. (Only `.py` files are listed — that's what the browse
  * endpoint returns; a `.pnlproject` path can still be typed manually.)
  *
+ * Browse… (#641) opens the system file picker: the File System Access API
+ * where the browser has it, a file input otherwise. A browser never says
+ * where a picked file lives, so that file is imported (copied into My Project
+ * Folder) by `onImport`, and the dialog says so beside the button.
+ *
  * Closes the shared ways (#1289): the × in its header, Escape, a click
  * outside, and its own Cancel.
  */
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { IMPORT_ACCEPT_ATTR } from "@/utils/importModelFiles";
+import { hasSystemFilePicker, pickModelFileInBrowser } from "@/utils/openFromPath";
 
 import { DialogHeader } from "./dialog/DialogHeader";
 import { useDismiss } from "./dialog/useDismiss";
@@ -32,9 +39,29 @@ interface Entry {
 interface Props {
   onSelect: (path: string) => void;
   onCancel: () => void;
+  /** A file chosen with the system picker (#641), to import. Without it, no Browse…. */
+  onImport?: (file: File) => void;
 }
 
-export function FileBrowserModal({ onSelect, onCancel }: Props) {
+export function FileBrowserModal({ onSelect, onCancel, onImport }: Props) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
+
+  const browseSystem = async () => {
+    if (!onImport) return;
+    setPickError(null);
+    if (!hasSystemFilePicker()) {
+      fileInputRef.current?.click();
+      return;
+    }
+    try {
+      const file = await pickModelFileInBrowser();
+      if (file) onImport(file);
+    } catch (e) {
+      setPickError(`Couldn't open the file picker: ${(e as Error).message}`);
+    }
+  };
+
   const [roots, setRoots] = useState<Root[]>([]);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [loading, setLoading] = useState(false);
@@ -86,6 +113,32 @@ export function FileBrowserModal({ onSelect, onCancel }: Props) {
       >
         <DialogHeader title="Open a model" titleId="file-browser-title" onClose={onCancel} />
         <div style={BODY}>
+
+        {onImport && (
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <Button kind="secondary" size="compact" data-testid="file-browser-browse" onClick={() => void browseSystem()}>
+              Browse…
+            </Button>
+            <span data-testid="file-browser-browse-note" style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)" }}>
+              Choose a .py model or .pnlproject with your system's file picker. Your browser doesn't say where a
+              file it picks lives, so it is copied into My Project Folder. To open a file where it is, pick it
+              below or type its path.
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={IMPORT_ACCEPT_ATTR}
+              data-testid="file-browser-browse-input"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onImport(file);
+              }}
+            />
+          </div>
+        )}
+        {pickError && <div style={{ ...MUTED, color: "var(--pnv-danger)" }}>{pickError}</div>}
 
         {roots.length > 0 && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>

@@ -35,12 +35,13 @@ import { runCommand } from "@/shortcuts/commands";
 import { setPanelVisibleOrExplain } from "@/shortcuts/lastPanel";
 import { useResolvedShortcuts, useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { focusComposition } from "@/utils/nodeActions";
-import { hasFileBridge, pickOpenPath, pickSavePath } from "@/utils/fileBridge";
+import { hasFileBridge, pickSavePath } from "@/utils/fileBridge";
 import { logLoadPerf } from "@/utils/loadPerf";
 import { PromptModal } from "@/components/common/PromptModal";
 import { DialogCloseButton, DialogHeader } from "@/components/common/dialog/DialogHeader";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { FileBrowserModal } from "@/components/common/FileBrowserModal";
+import { pickModelPathNatively, usesNativePanel } from "@/utils/openFromPath";
 import {
   SAVE_FORMATS,
   getFormatById,
@@ -1378,11 +1379,9 @@ export function Toolbar() {
     setDropdownOpen(false);
     // In the Mac app, ask the OS for the path (#347); typed-path prompt is
     // the plain-web fallback — WKWebView file inputs can't expose real paths.
-    if (hasFileBridge()) {
-      const path = await pickOpenPath({
-        extensions: ["py", "pnlproject"],
-        message: "Choose a .py model or .pnlproject bundle to open",
-      });
+    // The same panel, filtered to model files; it takes a typed path too (#641).
+    if (usesNativePanel()) {
+      const path = await pickModelPathNatively();
       if (!path) return;
       setCurrentDemo(null);
       setPristineSource(null);
@@ -2956,6 +2955,12 @@ export function Toolbar() {
             loadFromPath(path);
           }}
           onCancel={() => setFileBrowserOpen(false)}
+          onImport={(file) => {
+            // A browser's picker gives the file, never its path (#641): it is
+            // imported, as Import model or project… does.
+            setFileBrowserOpen(false);
+            void importModelFiles([file], "choose");
+          }}
         />
       )}
     </div>
