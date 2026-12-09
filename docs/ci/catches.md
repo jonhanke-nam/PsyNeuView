@@ -21,6 +21,15 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A spec hard-coded the PsyNeuLink version in the Kohonen message (2026-12-09)
+
+**Caught by:** the 0.6.19-rc3 smoke test (#686) →
+`components-panel-safe-adds.spec.ts` (#659, #620) expected the hidden
+KohonenMechanism's reason to say "a PsyNeuLink 0.20 bug". The app names the
+PsyNeuLink actually installed, and the lock now gives 0.21, so the text
+read "a PsyNeuLink 0.21 bug". The product was right; the spec now matches
+any version (`0\.\d+`). #659's own branch needs the same change.
+
 ## The trained-weights sidecar's writes weren't registered (2026-12-09)
 
 **Caught by:** CI's backend pytest on the 0.6.19-rc3 batch (#686) →
