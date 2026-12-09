@@ -63,7 +63,7 @@ const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright t
 // graze COLORS_INPUT at the canvas's node sizes (#525). TD Learning is
 // measured twice: as it opens (learning hidden, #527) and with learning shown,
 // where its learned projection is drawn as a diamond that is a node like any
-// other (#572).
+// other (#572). Last, a new model (#694).
 const LEARNING_SHOWN = " (learning shown)";
 const MODELS = [
   "reference_models/stroop_reference_basic.py",
@@ -74,6 +74,9 @@ const MODELS = [
   "reference_models/Kalanthroff_PCTC_2018.py",
   "reference_models/Cohen_Huston1994_horse_race.py",
   "demos/nested_compositions.py",
+  // A new model as Open ▸ New model writes it (#694): its one line, drawn
+  // straight from centre to centre.
+  "../frontend/e2e/fixtures/new_model.py",
 ];
 
 // The study (PNV_NH_STUDY=1): every reference model.
