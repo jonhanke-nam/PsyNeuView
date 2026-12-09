@@ -32,10 +32,12 @@ own; a value you type overrides it.
 A model can bring its own training sets, too: any module-level dict in the shape
 `Composition.learn` takes, `{"inputs": {…}, "targets": {…}, "epochs": n}`
 (leave out `"targets"` for a model that learns without them).
-They're offered in a **From** menu, named by their variables, and the Learn tab
-opens with the first. Choosing one fills the inputs, targets and trial count,
-plus the epochs if the set gives them. The Logic Gate Network demo declares
-`and_gate`, `or_gate` and `xor_gate`.
+They're offered in the **Trial set** selector, named by their variables, and
+the Learn tab opens with the first. Choosing one fills the inputs, targets and
+trial count, plus the epochs if the set gives them. The Logic Gate Network demo
+declares `and_gate`, `or_gate` and `xor_gate`. **Set ▾** beside it saves the
+trials in the tab as a set in the code, and imports and exports sets; see
+[Trials and trial sets](../trials-and-trial-sets.md).
 
 ### Labels for inputs and targets
 
