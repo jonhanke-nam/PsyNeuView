@@ -47,8 +47,6 @@ async function expectTabClear(page: Page, tab: Locator) {
     const b = await node.boundingBox();
     if (b) expect(meets(b), "the tab's hit box overlaps a graph node").toBe(false);
   }
-  const toggle = await page.getByTestId("palette-toggle").boundingBox();
-  if (toggle) expect(meets(toggle), "the tab's hit box overlaps the palette toggle").toBe(false);
   const tabId = await tab.getAttribute("data-testid");
   const others = await page.evaluate(
     ({ h, tabId }) =>
@@ -246,8 +244,8 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     const gutter = (await page.getByTestId("split-inner-gutter").boundingBox())!;
     const canvas = (await page.locator(".react-flow__pane").boundingBox())!;
     expect(canvas.y + canvas.height).toBeLessThanOrEqual(gutter.y + 0.5);
-    // The Components panel's tab, as the strip and open in full (◧ opens it, as the tab does).
-    await page.getByTestId("palette-toggle").click();
+    // The Components panel's tab, as the strip and open in full (its own tab opens it; ◧ went, #608 decision 2).
+    await page.getByTestId("palette-sidebar").getByTestId("palette-strip-expand").click();
     const palette = page.getByTestId("palette-sidebar");
     await expectTabClear(page, palette.getByTestId("palette-fold"));
     await palette.getByTestId("palette-fold").click();

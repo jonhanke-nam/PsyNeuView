@@ -129,7 +129,8 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
       localStorage.setItem("psyneuview_palette_recents", JSON.stringify(["DDM"]));
       localStorage.setItem("psyneuview.components.start", "strip");
       localStorage.setItem("psyneuview.components.stripShortcuts", "true");
-      localStorage.setItem("psyneuview.components.stripHeadings", "true");
+      // #608 decision 1: labels under the icons (the old headings, #628, are gone).
+      localStorage.setItem("psyneuview.components.stripLabels", "true");
     });
     await page.goto("/");
     // A model open, so a picked-up component has a graph to go on.
@@ -163,7 +164,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.keyboard.press("Tab");
     const fav = focused(page);
     await expect(fav).toHaveAttribute("data-shortcut", "favourite");
-    await expect(fav).toHaveAccessibleName(/^Favourite: /);
+    await expect(fav).toHaveAccessibleName(/^Favorite: /);
     expect(await focusRing(page)).not.toBe("none");
     await page.keyboard.press("Tab");
     await expect(focused(page)).toHaveAttribute("data-shortcut", "recent");
@@ -175,9 +176,9 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.keyboard.press("Escape");
     await expect(tile).not.toHaveAttribute("data-armed", "true");
 
-    // The headings read at WCAG AA.
-    for (const id of ["palette-strip-heading-components-text", "palette-strip-heading-shortcuts-text"]) {
-      expect(await contrast(palette.getByTestId(id)), id).toBeGreaterThanOrEqual(4.5);
+    // The labels read at WCAG AA.
+    for (const label of await palette.getByTestId("palette-category-label").all()) {
+      expect(await contrast(label), await label.textContent() ?? "").toBeGreaterThanOrEqual(4.5);
     }
 
     // No text on the strip reads below AA (#412, #421).
