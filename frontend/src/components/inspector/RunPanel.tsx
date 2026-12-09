@@ -950,7 +950,7 @@ export function RunPanel() {
                 {runSets.length > 0 && (
                   <label
                     style={{ ...RUN_ROW_LABEL }}
-                    title="Inputs this model declares itself, in the shape Composition.run takes (#1216)"
+                    data-tip="Inputs this model declares itself, in the shape Composition.run takes (#1216)"
                   >
                     From
                     <select
@@ -974,7 +974,7 @@ export function RunPanel() {
                   <label
                     data-testid="run-backend"
                     style={{ ...RUN_ROW_LABEL }}
-                    title={
+                    data-tip={
                       executionModes.find((m) => m.id === executionMode)?.reason ??
                       "Execution mode used for this run"
                     }
@@ -1005,7 +1005,7 @@ export function RunPanel() {
                   onClick={resetRunState}
                   disabled={running || !results}
                   style={{ whiteSpace: "nowrap" }}
-                  title="Clear results, trace bar, and per-trial highlight"
+                  data-tip="Clear results, trace bar, and per-trial highlight"
                 >
                   Reset
                 </Button>
@@ -1013,7 +1013,7 @@ export function RunPanel() {
                   kind="primary" size="compact"
                   onClick={handleRun}
                   disabled={running || hasInvalid}
-                  title={
+                  data-tip={
                     hasFlagged
                       ? "Fix the highlighted inputs first"
                       : hasInvalid
@@ -1030,7 +1030,7 @@ export function RunPanel() {
                 {running && runProgress && runProgress.trial > 0 && (
                   <span
                     data-testid="run-trial-progress"
-                    title={`Trial ${runProgress.trial} of ${runProgress.total} finished${
+                    data-tip={`Trial ${runProgress.trial} of ${runProgress.total} finished${
                       runProgress.seconds != null ? ` in ${runProgress.seconds.toFixed(2)} s` : ""
                     }`}
                     style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap" }}
@@ -1179,7 +1179,7 @@ export function RunPanel() {
                 <Button
                   kind="small"
                   onClick={undoRemoveTrial}
-                  title="Restore the removed trial's values in every input node"
+                  data-tip="Restore the removed trial's values in every input node"
                 >
                   Undo
                 </Button>
@@ -1220,7 +1220,7 @@ export function RunPanel() {
               kind="small" size="tall"
               onClick={addTrial}
               style={{ marginTop: 2 }}
-              title="Append a trial row to every input node"
+              data-tip="Append a trial row to every input node"
             >
               + Add trial
             </Button>
@@ -1246,7 +1246,7 @@ export function RunPanel() {
               {lastRunTiming && (
                 <span
                   style={{ fontWeight: 400, color: "var(--pnv-text-faint)", marginLeft: 6 }}
-                  title={
+                  data-tip={
                     lastRunTiming.backend?.run_ms != null
                       ? `server run ${(lastRunTiming.backend.run_ms / 1000).toFixed(1)}s`
                       : undefined
@@ -1348,7 +1348,7 @@ export function RunPanel() {
                       {/* 1-indexed for display, raw on hover. #336 gap 5. */}
                       <td
                         style={{ padding: "2px 6px", color: "var(--pnv-text-secondary)" }}
-                        title={`trial_num=${r.trial}`}
+                        data-tip={`trial_num=${r.trial}`}
                       >
                         {r.trial + 1}
                       </td>
@@ -1659,7 +1659,7 @@ function RecordVersionNote({
     <div
       data-testid="run-record-version"
       data-version={v}
-      title={title}
+      data-tip={title}
       style={{
         fontSize: "var(--pnv-fs-10)",
         color: v === "matches" ? "var(--pnv-text-faint)" : "var(--pnv-warning-text)",
@@ -1703,12 +1703,12 @@ function RecentRunsList({
           <Button
             kind="small" size="tall"
             onClick={() => fileRef.current?.click()}
-            title="Load inputs from an exported run file (JSON or YAML)"
+            data-tip="Load inputs from an exported run file (JSON or YAML)"
           >
             Import
           </Button>
           {records.length > 0 && (
-            <Button kind="small" size="tall" onClick={clearRecords} title="Clear the recent-runs history">
+            <Button kind="small" size="tall" onClick={clearRecords} data-tip="Clear the recent-runs history">
               Clear
             </Button>
           )}
@@ -1741,7 +1741,7 @@ function RecentRunsList({
             return (
               <div
                 key={r.id}
-                title={`Saved run — ${r.compositionName}`}
+                data-tip={`Saved run — ${r.compositionName}`}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -1760,7 +1760,7 @@ function RecentRunsList({
                       {/* #894: per-run duration, preserved across reruns. */}
                       {typeof r.runMs === "number" && (
                         <span
-                          title={
+                          data-tip={
                             typeof r.serverRunMs === "number"
                               ? `server run ${(r.serverRunMs / 1000).toFixed(1)}s`
                               : undefined
@@ -1793,13 +1793,13 @@ function RecentRunsList({
                   kind="small" size="tall"
                   onClick={() => onRerun(r)}
                   disabled={running}
-                  title="Re-run this saved input set"
+                  data-tip="Re-run this saved input set"
                   style={{ whiteSpace: "nowrap" }}
                 >
                   Re-run
                 </Button>
                 <div
-                  title="Export this run — JSON (re-import / fitting ingestion) or YAML (human-readable)"
+                  data-tip="Export this run — JSON (re-import / fitting ingestion) or YAML (human-readable)"
                   style={{
                     display: "inline-flex",
                     border: "1px solid var(--pnv-border-light)",
@@ -1814,7 +1814,7 @@ function RecentRunsList({
                   </span>
                   <button
                     onClick={() => downloadRunRecord(r, "json")}
-                    title="Export this run as JSON"
+                    data-tip="Export this run as JSON"
                     style={{
                       fontSize: "var(--pnv-fs-11)",
                       padding: "3px 8px",
@@ -1830,7 +1830,7 @@ function RecentRunsList({
                   </button>
                   <button
                     onClick={() => downloadRunRecord(r, "yaml")}
-                    title="Export this run as YAML"
+                    data-tip="Export this run as YAML"
                     style={{
                       fontSize: "var(--pnv-fs-11)",
                       padding: "3px 8px",
@@ -1846,7 +1846,7 @@ function RecentRunsList({
                   </button>
                   <button
                     onClick={() => downloadResultsCsv(r)}
-                    title="Export this run's results as CSV: one row per trial and output, with its label"
+                    data-tip="Export this run's results as CSV: one row per trial and output, with its label"
                     style={{
                       fontSize: "var(--pnv-fs-11)",
                       padding: "3px 8px",
@@ -1865,7 +1865,8 @@ function RecentRunsList({
                   kind="small" size="icon"
                   className="pnv-remove-x"
                   onClick={() => removeRecord(r.id)}
-                  title="Remove this run from history"
+                  data-tip="Remove this run from history"
+                  aria-label="Remove this run from history"
                 >
                   ✕
                 </Button>
@@ -1960,7 +1961,7 @@ function InputNodeEditor({
             className="pnv-remove-x"
             onClick={() => onRemoveTrial(t)}
             disabled={cells.length <= 1}
-            title="Remove this trial"
+            data-tip="Remove this trial"
             aria-label={`Remove trial ${t + 1}`}
           >
             ✕
@@ -1977,7 +1978,12 @@ function InputNodeEditor({
           onChange={(e) => setCsvText(e.target.value)}
           rows={3}
           placeholder={node.inputPorts.length > 1 ? "1, 0, 1\n[[0, 1], [0]]" : "1, 0\n[0, 1]"}
-          title={
+          data-tip={
+            node.inputPorts.length > 1
+              ? "One trial per line: the trial's whole input in bracket notation, one array per port, or comma-separated numbers dealt out across the ports in order"
+              : "One trial per line: comma-separated numbers, or an array in bracket notation"
+          }
+          aria-label={
             node.inputPorts.length > 1
               ? "One trial per line: the trial's whole input in bracket notation, one array per port, or comma-separated numbers dealt out across the ports in order"
               : "One trial per line: comma-separated numbers, or an array in bracket notation"
@@ -2031,7 +2037,7 @@ function PortNameTag({ node }: { node: InputNodeInfo }) {
   return (
     <span
       data-testid={`run-input-port-name-${node.name}`}
-      title={`${node.name}'s input port is called ${port}`}
+      data-tip={`${node.name}'s input port is called ${port}`}
       style={{ color: "var(--pnv-text-faint)" }}
     >
       {" · "}
@@ -2111,7 +2117,7 @@ function TrialPorts({
                 <select
                   data-testid={`run-trial-label-select-${id}`}
                   aria-label={`${what}, trial ${trial + 1}: label`}
-                  title="One of this port's PsyNeuLink labels, or numbers"
+                  data-tip="One of this port's PsyNeuLink labels, or numbers"
                   value={chosen ?? ""}
                   onChange={(ev) => {
                     const v = ev.target.value;
@@ -2181,7 +2187,7 @@ function TrialPorts({
               onBlur={() => {
                 if (typingCell === key) typing(null);
               }}
-              title={error ?? `${what}, trial ${trial + 1}: ${placeholder.replace(/_/g, "number")}`}
+              data-tip={error ?? `${what}, trial ${trial + 1}: ${placeholder.replace(/_/g, "number")}`}
               style={{
                 // Sized to its text in the monospace font, so a short vector
                 // stays compact and a long one isn't cut off.
@@ -2198,7 +2204,7 @@ function TrialPorts({
             {stands && (
               <span
                 data-testid={`run-trial-label-value-${id}`}
-                title={`The label ${chosen} stands for this value`}
+                data-tip={`The label ${chosen} stands for this value`}
                 style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)", whiteSpace: "nowrap" }}
               >
                 = {stands}
@@ -2207,7 +2213,7 @@ function TrialPorts({
             {hint.length > 0 && (
               <span
                 data-testid={`run-trial-input-hint-${id}`}
-                title="Labels of this port that begin with what you've typed"
+                data-tip="Labels of this port that begin with what you've typed"
                 style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-muted)", whiteSpace: "nowrap" }}
               >
                 … {hint.join(", ")}
@@ -2252,7 +2258,7 @@ function TrialPorts({
       ))}
       <span
         data-testid={`run-trial-whole-${node.name}-${trial + 1}`}
-        title="The node's whole input for this trial, one array per port, as Composition.run takes it"
+        data-tip="The node's whole input for this trial, one array per port, as Composition.run takes it"
         style={{ fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)" }}
       >
         = {wholeTrialText(texts, parsed)}
@@ -2300,7 +2306,7 @@ function InputCell({
         readOnly={readOnly}
         aria-invalid={invalid ? true : undefined}
         onChange={(ev) => onChange(ev.target.value)}
-        title={extra ? "More elements than the node takes" : invalid ? "Not a number" : undefined}
+        data-tip={extra ? "More elements than the node takes" : invalid ? "Not a number" : undefined}
         style={{
           width: 48,
           fontFamily: "var(--pnv-font-mono)",
@@ -2354,7 +2360,7 @@ function GroupingToggle({
   ];
   return (
     <div
-      title={
+      data-tip={
         "By trial: each trial's inputs together, one line per input node. " +
         "By node: each node's inputs across all trials, as in PsyNeuLink's inputs dictionary. " +
         "Only the view changes; the run is the same."
@@ -2448,7 +2454,7 @@ function TrialGroupedEditor({
               className="pnv-remove-x"
               onClick={() => onRemoveTrial(t)}
               disabled={trialCount <= 1}
-              title="Remove this trial"
+              data-tip="Remove this trial"
               aria-label={`Remove trial ${t + 1}`}
             >
               ✕
@@ -2473,7 +2479,7 @@ function TrialGroupedEditor({
               <div key={node.varName} style={{ display: "contents" }}>
                 <span
                   style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", minWidth: 70 }}
-                  title={names ? `${node.name}${names}` : undefined}
+                  data-tip={names ? `${node.name}${names}` : undefined}
                 >
                   {node.name}
                   <PortNameTag node={node} />
@@ -2722,7 +2728,7 @@ function TrialOutputs({
         <button
           data-testid="run-trial-deltas"
           onClick={toggleTrialDeltas}
-          title={
+          data-tip={
             showTrialDeltas
               ? "Hide trial-to-trial Δ (change from the previous trial)"
               : "Show trial-to-trial Δ (change from the previous trial)"
@@ -2786,7 +2792,7 @@ function TrialOutputs({
               data-active={active ? "true" : "false"}
               aria-current={active ? "true" : undefined}
               onClick={clickable ? () => setTraceStep(stepTarget) : undefined}
-              title={
+              data-tip={
                 clickable
                   ? `Jump trace to trial ${r.trial + 1} (step ${stepTarget + 1})`
                   : `trial_num=${r.trial}`
@@ -3027,7 +3033,7 @@ function WithinTrialSteps({
           e.stopPropagation();
           setOpen((o) => !o);
         }}
-        title="This value evolved across scheduler steps within the trial — expand the step-by-step values"
+        data-tip="This value evolved across scheduler steps within the trial — expand the step-by-step values"
         aria-expanded={open}
         style={{
           border: "none",
@@ -3052,7 +3058,7 @@ function WithinTrialSteps({
                 e.stopPropagation();
                 onJump(s.step);
               }}
-              title={`Jump trace to scheduler step ${s.step + 1}`}
+              data-tip={`Jump trace to scheduler step ${s.step + 1}`}
               style={{
                 fontSize: "var(--pnv-fs-10)",
                 fontFamily: "var(--pnv-font-mono)",
@@ -3164,7 +3170,7 @@ function NodeBand({
       // marks it on screen, and aria-current names it to assistive tech.
       aria-current={step === "active" ? "step" : undefined}
       className={step === "active" ? "pnv-step-active" : step === "pending" ? "pnv-step-pending" : undefined}
-      title={`Band: role colour (${role}), as on the graph. The current step is shown in blue.`}
+      data-tip={`Band: role colour (${role}), as on the graph. The current step is shown in blue.`}
       style={{
         ...style,
         borderLeft: `3px solid ${color}`,
@@ -3230,7 +3236,7 @@ function ValueRow({
             lineHeight: 1.4,
             paddingLeft: 12,
           }}
-          title="Change from the previous trial"
+          data-tip="Change from the previous trial"
           data-testid="run-trial-delta"
         >
           Δ {delta}
@@ -3374,7 +3380,7 @@ function DebuggerSnapshotTable() {
                 key={cat}
                 type="button"
                 onClick={() => toggleCat(cat)}
-                title={on ? `Hide ${cat} rows` : `Show ${cat} rows`}
+                data-tip={on ? `Hide ${cat} rows` : `Show ${cat} rows`}
                 style={{
                   fontSize: "var(--pnv-fs-10)",
                   fontFamily: "var(--pnv-font-mono)",
@@ -3466,7 +3472,7 @@ function DebuggerSnapshotTable() {
                     onClick={
                       clickable ? () => setTraceStep(step) : undefined
                     }
-                    title={
+                    data-tip={
                       clickable
                         ? `Jump to scheduler step ${step! + 1}`
                         : "Not associated with a scheduler step"
@@ -3482,7 +3488,7 @@ function DebuggerSnapshotTable() {
                     {/* 1-indexed for display, raw on hover. #336 gap 5. */}
                     <td
                       style={{ padding: "2px 6px", color: "var(--pnv-text-secondary)" }}
-                      title={
+                      data-tip={
                         typeof snap.trial_num === "number"
                           ? `trial_num=${snap.trial_num}`
                           : ""
@@ -3502,14 +3508,14 @@ function DebuggerSnapshotTable() {
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
                       }}
-                      title={snapshotOutputFull(snap)}
+                      data-tip={snapshotOutputFull(snap)}
                     >
                       {snapshotOutputSnippet(snap)}
                     </td>
                     {/* 1-indexed for display, raw on hover. #336 gap 5. */}
                     <td
                       style={{ padding: "2px 6px", color: "var(--pnv-text-hint)" }}
-                      title={step !== null ? `step index ${step}` : ""}
+                      data-tip={step !== null ? `step index ${step}` : ""}
                     >
                       {step === null ? "—" : step + 1}
                     </td>
