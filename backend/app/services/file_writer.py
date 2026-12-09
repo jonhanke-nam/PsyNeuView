@@ -616,6 +616,8 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         remove_projection: {var_name}
         add_learning_pathway: {composition, learning_type, pathway, learning_rate?} (#657)
         remove_learning_pathway: {lines?, nodes?} (#657)
+        add_port: {var_name, port_kind, name, size?, existing} (#656)
+        remove_port: {var_name, port_kind, name} (#656)
 
     Returns the updated source.
     """
@@ -654,6 +656,11 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         from app.services.learning_pathway_writer import add_learning_pathway, remove_learning_pathway
 
         source = (add_learning_pathway if action.startswith("add") else remove_learning_pathway)(source, changes)
+    elif action in ("add_port", "remove_port"):
+        # #656: a port written into (or taken out of) a mechanism's constructor.
+        from app.services.port_writer import add_port, remove_port
+
+        source = (add_port if action == "add_port" else remove_port)(source, changes)
     else:
         raise ValueError(f"Unknown structural action: {action}")
 

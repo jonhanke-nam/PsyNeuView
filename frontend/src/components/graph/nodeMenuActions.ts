@@ -3,8 +3,8 @@
  *
  * The node menu (NodeContextMenu.tsx) has its own view items — Expand,
  * Inspect, Rename, Delete. Actions that change the model around the selected
- * nodes ("Add learning to this pathway…", and next "Add a controller…" (#658)
- * and "Add port") go here instead, each one saying for itself whether it
+ * nodes ("Add learning to this pathway…", "Add port ▸" (#656), and next
+ * "Add a controller…" (#658)) go here instead, each one saying for itself whether it
  * applies to what was clicked, so the menu doesn't grow a special case per
  * feature. They show for one node and for a multi-selection alike.
  *
@@ -16,6 +16,7 @@
 import { useEffect } from "react";
 
 import { useModelStore } from "@/stores/modelStore";
+import { PORT_KIND_LABELS, portKindsFor, portTarget, useAddPortDialog } from "@/utils/addPort";
 import {
   learningTouching,
   canAddLearningToSelection,
@@ -38,6 +39,11 @@ export interface NodeMenuAction {
   /** The item's text, or null when it doesn't apply here. */
   label: (ctx: NodeMenuContext) => string | null;
   run: (ctx: NodeMenuContext) => void;
+  /**
+   * A submenu instead (#656): the item opens these, and `run` isn't used.
+   * Each child's id is appended to the parent's for its test id.
+   */
+  children?: (ctx: NodeMenuContext) => { id: string; label: string; run: (ctx: NodeMenuContext) => void }[];
 }
 
 function declaredMechanisms(ids: string[]) {
@@ -72,7 +78,25 @@ const removeLearningAction: NodeMenuAction = {
   },
 };
 
-export const NODE_MENU_ACTIONS: NodeMenuAction[] = [addLearning, removeLearningAction];
+// #656: Add port ▸ Input port / Output port, plus Control signal on a control
+// mechanism and Gating signal on a gating mechanism. One mechanism at a time:
+// offered when the menu is on one node the code makes.
+const addPortAction: NodeMenuAction = {
+  id: "add-port",
+  label: (ctx) => (ctx.selectionIds.length === 1 && portTarget(ctx.nodeId) ? "Add port" : null),
+  run: () => {},
+  children: (ctx) => {
+    const target = portTarget(ctx.nodeId);
+    if (!target) return [];
+    return portKindsFor(target.type).map((kind) => ({
+      id: kind,
+      label: `${PORT_KIND_LABELS[kind]}…`,
+      run: (c: NodeMenuContext) => useAddPortDialog.getState().show({ nodeId: c.nodeId, kind }),
+    }));
+  },
+};
+
+export const NODE_MENU_ACTIONS: NodeMenuAction[] = [addPortAction, addLearning, removeLearningAction];
 
 /** The actions that apply to this context, with their labels. */
 export function useNodeMenuActions(ctx: NodeMenuContext): { action: NodeMenuAction; label: string }[] {
@@ -85,6 +109,7 @@ export function useNodeMenuActions(ctx: NodeMenuContext): { action: NodeMenuActi
   useLearningCalls((s) => s.calls);
   useLearningCalls((s) => s.enabledNodes);
   useModelStore((s) => s.nodes);
+  useModelStore((s) => s.lineMap);
   const out: { action: NodeMenuAction; label: string }[] = [];
   for (const action of NODE_MENU_ACTIONS) {
     const label = action.label(ctx);

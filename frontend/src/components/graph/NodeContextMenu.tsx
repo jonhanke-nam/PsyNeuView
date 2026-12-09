@@ -235,19 +235,70 @@ function ModelActionItems({ nodeId, selectionIds, onClose }: { nodeId: string; s
   return (
     <>
       <div role="separator" style={{ height: 1, margin: "4px 0", background: "var(--pnv-border-faint)" }} />
-      {items.map(({ action, label }) => (
-        <MenuItem
-          key={action.id}
-          testId={`node-menu-${action.id}`}
-          onClick={() => {
-            onClose();
-            action.run({ nodeId, selectionIds });
-          }}
-        >
-          {label}
-        </MenuItem>
-      ))}
+      {items.map(({ action, label }) =>
+        action.children ? (
+          <SubmenuItems
+            key={action.id}
+            id={action.id}
+            label={label}
+            items={action.children({ nodeId, selectionIds })}
+            onPick={(run) => {
+              onClose();
+              run({ nodeId, selectionIds });
+            }}
+          />
+        ) : (
+          <MenuItem
+            key={action.id}
+            testId={`node-menu-${action.id}`}
+            onClick={() => {
+              onClose();
+              action.run({ nodeId, selectionIds });
+            }}
+          >
+            {label}
+          </MenuItem>
+        ),
+      )}
     </>
+  );
+}
+
+/**
+ * An item with a submenu (#656: Add port ▸). Its choices open beneath it,
+ * indented, on hover or a click, so the menu stays one panel that fits the
+ * window wherever it opened. Escape or a click elsewhere closes the menu.
+ */
+function SubmenuItems<R>({
+  id,
+  label,
+  items,
+  onPick,
+}: {
+  id: string;
+  label: string;
+  items: { id: string; label: string; run: R }[];
+  onPick: (run: R) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    // Opens on hover or a click and stays open: the menu may move to fit the
+    // window as it grows, and closing on leave would then make it flicker.
+    <div onMouseEnter={() => setOpen(true)}>
+      <MenuItem testId={`node-menu-${id}`} onClick={() => setOpen(true)} ariaExpanded={open}>
+        <span style={{ display: "flex", justifyContent: "space-between", gap: 16 }}>
+          <span>{label}</span>
+          <span aria-hidden style={{ color: "var(--pnv-text-faint)" }}>{open ? "▾" : "▸"}</span>
+        </span>
+      </MenuItem>
+      {open &&
+        items.map((item) => (
+          <MenuItem key={item.id} testId={`node-menu-${id}-${item.id}`} onClick={() => onPick(item.run)} indent>
+            {item.label}
+          </MenuItem>
+        ))}
+    </div>
   );
 }
 
@@ -255,20 +306,27 @@ function MenuItem({
   onClick,
   testId,
   children,
+  indent,
+  ariaExpanded,
 }: {
   onClick: () => void;
   testId?: string;
   children: React.ReactNode;
+  /** A submenu's choice, set in under its item (#656). */
+  indent?: boolean;
+  ariaExpanded?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       data-testid={testId}
+      aria-haspopup={ariaExpanded === undefined ? undefined : "menu"}
+      aria-expanded={ariaExpanded}
       style={{
         display: "block",
         width: "100%",
         textAlign: "left",
-        padding: "6px 14px",
+        padding: indent ? "6px 14px 6px 28px" : "6px 14px",
         border: "none",
         background: "none",
         cursor: "pointer",
