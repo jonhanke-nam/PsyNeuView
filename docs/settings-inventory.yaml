@@ -342,6 +342,19 @@ settings:
       Composition.run. On: the per-element boxes the Run tab had before,
       for 1-D inputs. Both edit the same text; what runs is the same.
 
+  - id: run-time-limit
+    label: General ▸ Running models ▸ Stop a run after N seconds
+    keywords: ["timeout", "time limit", "stop", "run", "stuck", "never finishes"]
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "run_time_limit")
+    control: setting-run-time-limit
+    notes: >-
+      Whole seconds, 5 to 3600, default 120 (#681). A run that takes longer
+      is stopped, its worker process ended and a fresh one started, and the
+      Run tab says which trial was running and the likely cause.
+      PSYNEUVIEW_RUN_SECONDS overrides it (tests, launchers).
+
   - id: busy-threshold
     label: General ▸ Busy indicator ▸ Show the busy wheel
     keywords: ["spinner", "loading", "wait"]
