@@ -242,16 +242,18 @@ def recent_model_errors():
     """The last model errors with their full tracebacks, newest first, for the
     diagnostics report (#633). With the versions, so a report says what ran."""
     from app.services import recent_errors
+
+    return {"versions": _versions_for_errors(), "errors": recent_errors.recent()}
+
+
+def _versions_for_errors() -> dict:
     from app.services.settings_info import get_psyneulink_info, get_psyneuview_info
 
     pnl = get_psyneulink_info()
     return {
-        "versions": {
-            "psyneuview": get_psyneuview_info().get("version"),
-            "psyneulink": pnl.get("version"),
-            "psyneulinkCommit": pnl.get("commit"),
-        },
-        "errors": recent_errors.recent(),
+        "psyneuview": get_psyneuview_info().get("version"),
+        "psyneulink": pnl.get("version"),
+        "psyneulinkCommit": pnl.get("commit"),
     }
 
 
@@ -263,7 +265,7 @@ def model_error(error_id: str):
     found = recent_errors.get(error_id)
     if found is None:
         raise HTTPException(status_code=404, detail="That error is no longer kept (only the last 20 are)")
-    return found
+    return {**found, "versions": _versions_for_errors()}
 
 
 @router.get("/settings/info", response_model=SettingsInfoResponse)
