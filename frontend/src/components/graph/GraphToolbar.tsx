@@ -166,7 +166,7 @@ export function GraphToolbar() {
           cursor: "pointer",
           fontWeight: autoLayout ? 600 : 400,
         }}
-        title={autoLayout ? "Using auto layout — click to switch to custom layout" : "Using custom layout — click to switch to auto layout"}
+        data-tip={autoLayout ? "Using auto layout — click to switch to custom layout" : "Using custom layout — click to switch to auto layout"}
       >
         Layout: {autoLayout ? "Auto" : "Custom"}
       </button>
@@ -191,7 +191,7 @@ export function GraphToolbar() {
           background: "var(--pnv-surface)",
           cursor: "pointer",
         }}
-        title="Recompute positions and save as new custom layout"
+        data-tip="Recompute positions and save as new custom layout"
       >
         Reset Custom Layout
       </button>
@@ -226,7 +226,12 @@ export function GraphToolbar() {
           // picker looks inactive, and says so beside it and on hover.
           ...(autoLayout ? {} : { color: "var(--pnv-text-hint)", borderStyle: "dashed" }),
         }}
-        title={
+        data-tip={
+          autoLayout
+            ? "Auto-layout engine (Layered = Dagre DAG; Radial/Force ignore direction; Like show_graph = PsyNeuLink's show_graph arrangement)"
+            : "Layout: Custom shows your saved layout, not this style. The style is what Auto draws, and what Reset Custom Layout lays out; picking one here rearranges the nodes once without saving."
+        }
+        aria-label={
           autoLayout
             ? "Auto-layout engine (Layered = Dagre DAG; Radial/Force ignore direction; Like show_graph = PsyNeuLink's show_graph arrangement)"
             : "Layout: Custom shows your saved layout, not this style. The style is what Auto draws, and what Reset Custom Layout lays out; picking one here rearranges the nodes once without saving."

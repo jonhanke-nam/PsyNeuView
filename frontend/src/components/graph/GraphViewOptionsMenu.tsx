@@ -139,7 +139,7 @@ export function GraphViewOptionsMenu({ reloadModel, flipVertical, flipHorizontal
           fontWeight: open ? 600 : 400,
           whiteSpace: "nowrap",
         }}
-        title="Names, colours, ports, lines, direction, and what the graph shows"
+        data-tip="Names, colours, ports, lines, direction, and what the graph shows"
         data-testid="graph-view-options-button"
       >
         Advanced Graph View Options {"▾"}
@@ -301,10 +301,10 @@ function LayoutGroup({ flipVertical, flipHorizontal }: { flipVertical: () => voi
         </select>
       </Choice>
       <Actions hint="Mirror the graph; saved as your custom layout">
-        <Button kind="small" onClick={flipVertical} data-testid="graph-view-option-flip-y" title="Flip the graph vertically">
+        <Button kind="small" onClick={flipVertical} data-testid="graph-view-option-flip-y" data-tip="Flip the graph vertically">
           {"↕"} Flip up–down
         </Button>
-        <Button kind="small" onClick={flipHorizontal} data-testid="graph-view-option-flip-x" title="Flip the graph horizontally">
+        <Button kind="small" onClick={flipHorizontal} data-testid="graph-view-option-flip-x" data-tip="Flip the graph horizontally">
           {"↔"} Flip left–right
         </Button>
       </Actions>

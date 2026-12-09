@@ -45,7 +45,7 @@ export function FocusBreadcrumb() {
     >
       <button
         onClick={() => void focusComposition(null)}
-        title="Exit focus — show the full model"
+        data-tip="Exit focus — show the full model"
         style={crumbStyle}
       >
         ⌂ Full model
@@ -62,7 +62,7 @@ export function FocusBreadcrumb() {
             ) : (
               <button
                 onClick={() => void focusComposition(crumb.name)}
-                title={`Focus ${crumb.label}`}
+                data-tip={`Focus ${crumb.label}`}
                 style={crumbStyle}
               >
                 {crumb.label}

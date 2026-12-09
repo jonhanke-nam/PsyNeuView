@@ -1642,7 +1642,7 @@ export function GraphCanvas() {
                 <ControlButton
                   className="react-flow__controls-fitview pnv-controls-fit"
                   onClick={fitByUser}
-                  title={`Fit the graph to the window${fitKeys ? ` (${fitKeys})` : ""}`}
+                  data-tip={`Fit the graph to the window${fitKeys ? ` (${fitKeys})` : ""}`}
                   aria-label="Fit the graph to the window"
                 >
                   {fitButtonStyle === "word" ? (
@@ -1751,7 +1751,7 @@ function StaleGraphBanner() {
         cursor: modelErrorLine ? "pointer" : undefined,
       }}
       onClick={modelErrorLine ? revealModelError : undefined}
-      title={modelErrorLine ? `Go to line ${modelErrorLine}` : undefined}
+      data-tip={modelErrorLine ? `Go to line ${modelErrorLine}` : undefined}
     >
       <b>Showing the last version that built.</b>{" "}
       The file does not run right now, so the graph has not been updated.
@@ -1823,7 +1823,7 @@ function EmptyGraphMessage() {
           }
           role={modelErrorLine ? "button" : undefined}
           tabIndex={modelErrorLine ? 0 : undefined}
-          title={modelErrorLine ? `Go to line ${modelErrorLine}` : undefined}
+          data-tip={modelErrorLine ? `Go to line ${modelErrorLine}` : undefined}
           style={{
             pointerEvents: modelErrorLine ? "auto" : "none",
             cursor: modelErrorLine ? "pointer" : undefined,

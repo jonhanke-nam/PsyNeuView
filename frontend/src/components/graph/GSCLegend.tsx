@@ -224,7 +224,7 @@ export function GSCLegend() {
     return (
       <button
         onClick={toggleVisible}
-        title="Show legend"
+        data-tip="Show legend"
         data-testid="gsc-legend-show"
         // Fit keeps the graph clear of it (#533, utils/canvasFreeSpace.ts).
         data-pnv-canvas-overlay="legend"
@@ -375,7 +375,7 @@ function ProjectionKindRow({ kind }: { kind: ProjectionKind }) {
   return (
     <div
       data-testid={`legend-projection-${kind}`}
-      title={info.meaning}
+      data-tip={info.meaning}
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}
     >
       <svg width={w} height={h} style={{ flexShrink: 0 }}>
@@ -416,7 +416,7 @@ function ShapeRow({ shape }: { shape: NodeShape }) {
   return (
     <div
       data-testid={`legend-shape-${shape}`}
-      title={shapeTooltip(shape) ?? SHAPE_INFO.oval.meaning}
+      data-tip={shapeTooltip(shape) ?? SHAPE_INFO.oval.meaning}
       style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0" }}
     >
       <svg width={w} height={h} style={{ flexShrink: 0 }}>
@@ -445,7 +445,7 @@ function LegendRow({
 }) {
   return (
     <div
-      title={description}
+      data-tip={description}
       style={{
         display: "flex", alignItems: "center", gap: 8,
         padding: "3px 0",

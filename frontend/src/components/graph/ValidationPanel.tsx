@@ -63,12 +63,12 @@ export function ValidationPanel() {
           alignItems: "center",
           gap: 6,
         }}
-        title={expanded ? "Hide list" : "Show list"}
+        data-tip={expanded ? "Hide list" : "Show list"}
       >
         {/* #418: the one row arrow, at the start of the row. */}
         <DisclosureArrow open={expanded} />
         <span style={{ fontSize: "var(--pnv-fs-14)" }}>⚠</span>
-        <span data-testid="validation-summary" title={`${issueCount} to fix`}>{kinds.join(", ")}</span>
+        <span data-testid="validation-summary" data-tip={`${issueCount} to fix`}>{kinds.join(", ")}</span>
       </button>
       {expanded && (
         <ul
@@ -96,7 +96,7 @@ export function ValidationPanel() {
               >
                 <button
                   onClick={() => d.line && setCursorTargetLine(d.line)}
-                  title={d.line ? `Jump to line ${d.line}` : ""}
+                  data-tip={d.line ? `Jump to line ${d.line}` : ""}
                   style={{
                     background: "none",
                     border: "none",
@@ -126,7 +126,7 @@ export function ValidationPanel() {
             >
               <button
                 onClick={() => b.line && setCursorTargetLine(b.line)}
-                title={b.line ? `Jump to line ${b.line}` : ""}
+                data-tip={b.line ? `Jump to line ${b.line}` : ""}
                 style={{
                   background: "none",
                   border: "none",

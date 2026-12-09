@@ -72,7 +72,7 @@ export function FailedOpenBanner() {
         kind="small"
         style={{ flexShrink: 0 }}
         data-testid="failed-open-retry"
-        title={`Try opening ${failed.attempted} again`}
+        data-tip={`Try opening ${failed.attempted} again`}
         onClick={() => {
           const { retry } = failed;
           clear();

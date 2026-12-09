@@ -55,7 +55,7 @@ export function HiddenPartsNotice() {
         <Button
           kind="small"
           data-testid="hidden-parts-show-learning"
-          title="Show the learning mechanisms, their targets and learning projections, on the graph and in the show_graph tab"
+          data-tip="Show the learning mechanisms, their targets and learning projections, on the graph and in the show_graph tab"
           onClick={() => show("learning")}
         >
           Show learning
@@ -65,7 +65,7 @@ export function HiddenPartsNotice() {
         <Button
           kind="small"
           data-testid="hidden-parts-show-controller"
-          title="Show the controller and its objective mechanism, on the graph and in the show_graph tab"
+          data-tip="Show the controller and its objective mechanism, on the graph and in the show_graph tab"
           onClick={() => show("controller")}
         >
           Show the controller
