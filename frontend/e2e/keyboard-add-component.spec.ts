@@ -122,12 +122,14 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     await expect(focused(page)).not.toContainText("TransferMechanism");
     await page.keyboard.press("ArrowDown");
     await expect(focused(page)).toContainText("TransferMechanism");
-    // Down to the Processing group, after the common components.
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
-    await expect(focused(page)).toHaveAttribute("data-testid", "palette-flyout-branch");
+    // #707: the Processing group is below every component, the menu's last row.
+    await page.keyboard.press("End");
+    await expect(focused(page)).toHaveAttribute("data-testid", "palette-tree-group");
     await expect(focused(page)).toContainText("Processing");
-    // Enter goes into the sub-menu, focus on its first row.
-    await page.keyboard.press("Enter");
+    // #706: Right unfolds it in place, and Right again goes to its first row.
+    await page.keyboard.press("ArrowRight");
+    await expect(focused(page)).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowRight");
     await expect(focused(page)).toHaveAttribute("data-testid", "palette-item-pick");
     await pickFromMenu(page, "ProcessingMechanism");
 
@@ -185,12 +187,9 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     const functions = palette.locator('[data-testid="palette-category"][data-category="functions"]');
     await functions.focus();
     await page.keyboard.press("Enter");
-    // #696: the common functions first (Linear, Logistic), then the groups.
+    // #696: the common functions first (Linear, Logistic); #707: the groups
+    // come below every function, so Logistic is picked from Common.
     await expect(focused(page)).toContainText("Linear");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await expect(focused(page)).toContainText("Transfer");
-    await page.keyboard.press("Enter");
     await pickFromMenu(page, "Logistic");
     await expect(placement).toBeFocused();
     await expect(placement).toHaveAttribute("data-mode", "function");

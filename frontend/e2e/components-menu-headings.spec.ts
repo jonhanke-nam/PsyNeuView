@@ -1,13 +1,12 @@
 /**
- * Components menu: headed sections and a breadcrumb that keeps the current
- * level (#695).
+ * Components menu: headed sections (#695).
  *
  * - Every component sits under a heading naming its kind: in the strip's
  *   Mechanisms ▸ Processing menu, TRANSFER holds TransferMechanism (base) and
  *   KohonenMechanism, RECURRENT the four recurrent mechanisms; Kohonen no
  *   longer reads as part of Recurrent.
- * - Small subgroups (up to 6) sit in place; larger ones still open a level.
- * - The breadcrumb shows the current level in full, even squeezed.
+ * - Small subgroups (up to 6) sit in place; larger ones fold (#706: in
+ *   place in the strip's menu too, which has no breadcrumb now).
  * - The open panel follows the same rule.
  */
 import { readOnlyTest as test, expect } from "./test-base";
@@ -63,51 +62,27 @@ async function expectTransferSections(root: Locator) {
   ]);
 }
 
-/** The current level's crumb is whole: nothing of it is cut off. */
-async function expectCurrentWhole(menu: Locator, label: string) {
-  const current = menu.getByTestId("palette-flyout-crumb-current");
-  await expect(current).toHaveText(label);
-  await expect(current).toHaveAttribute("aria-current", "location");
-  const { scroll, client } = await current.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
-  expect(scroll, "the current level is not cut short").toBeLessThanOrEqual(client);
-  const crumbs = await menu.getByTestId("palette-flyout-breadcrumb").boundingBox();
-  const box = await current.boundingBox();
-  expect(box!.x + box!.width).toBeLessThanOrEqual(crumbs!.x + crumbs!.width + 0.5);
-}
-
 test.describe("Components menu: headed sections (#695)", { tag: "@ci" }, () => {
   test("strip menu: Processing shows TRANSFER and RECURRENT, each with its own components; no unheaded rows", async ({ page }) => {
     await open(page, "strip");
     await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     const menu = page.getByTestId("palette-compact-flyout");
-    // Mechanisms: Processing is large, so it still opens a level, under "Groups".
-    await expect(section(menu, "Groups").getByTestId("palette-flyout-branch")).toHaveText(/^Processing/);
-    await menu.getByTestId("palette-flyout-branch").filter({ hasText: "Processing" }).click();
-    await expectCurrentWhole(menu, "Processing");
+    // Mechanisms: Processing is large, so it is a folding group, under "Groups".
+    const processing = section(menu, "Groups").getByTestId("palette-tree-group").filter({ hasText: /^Processing/ });
+    await expect(processing).toHaveCount(1);
+    // #706: it unfolds in place, in the same menu.
+    await processing.click();
+    await expect(processing).toHaveAttribute("aria-expanded", "true");
     await expectTransferSections(menu);
-    // Transfer (6) and its Recurrent (4) are small: shown in place, not opened.
-    await expect(menu.getByTestId("palette-flyout-branch")).toHaveCount(0);
+    // Transfer (6) and its Recurrent (4) are small: shown in place, not folding rows.
+    await expect(menu.getByTestId("palette-tree-group").filter({ hasText: /^(Transfer|Recurrent)/ })).toHaveCount(0);
     // Every row of the menu sits in a headed section.
     const body = menu.getByTestId("palette-flyout-body");
     const loose = await body.evaluate((b) =>
-      Array.from(b.querySelectorAll('[data-testid="palette-item"], [data-testid="palette-flyout-branch"]'))
+      Array.from(b.querySelectorAll('[data-testid="palette-item"], [data-testid="palette-tree-group"]'))
         .filter((r) => !r.closest('[data-testid="palette-section"]')?.querySelector('[data-testid="palette-section-heading"]')).length,
     );
     expect(loose).toBe(0);
-  });
-
-  test("breadcrumb: the current level stays whole in a 260 px menu, and when squeezed", async ({ page }) => {
-    await open(page, "strip");
-    await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
-    const menu = page.getByTestId("palette-compact-flyout");
-    await menu.getByTestId("palette-flyout-branch").filter({ hasText: "Processing" }).click();
-    await menu.evaluate((m) => { (m as HTMLElement).style.width = "260px"; });
-    await expectCurrentWhole(menu, "Processing");
-    // Squeezed hard: the earlier level gives way, the current one does not.
-    await menu.evaluate((m) => { (m as HTMLElement).style.width = "130px"; });
-    await expectCurrentWhole(menu, "Processing");
-    await expect(menu.getByTestId("palette-flyout-crumb")).toHaveText("Mechanisms");
-    await expect(menu.getByTestId("palette-flyout-crumb")).toHaveAttribute("data-tip", "Mechanisms");
   });
 
   test("open panel: the same headed sections", async ({ page }) => {

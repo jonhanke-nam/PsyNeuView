@@ -76,7 +76,7 @@ describe("Components panel icons (#283)", () => {
     const svg = processing!.svg;
     const shapes = svg.match(/<(path|circle|ellipse|rect|line|polyline|polygon)\b[^>]*>/g) ?? [];
     expect(shapes).toHaveLength(1);
-    const [, rx, ry] = shapes[0].match(/rx="([\d.]+)" ry="([\d.]+)"/) ?? [];
+    const [, rx, ry] = shapes[0]!.match(/rx="([\d.]+)" ry="([\d.]+)"/) ?? [];
     expect(Number(rx) / Number(ry)).toBeGreaterThan(1.8);
     expect(Number(rx) / Number(ry)).toBeLessThan(2.4);
     // The other mechanisms keep their own drawings.

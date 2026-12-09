@@ -93,7 +93,7 @@ test.describe("Components panel shades the active item (#387)", { tag: "@ci" }, 
 
     // Hovering another row in the menu tints it with the pale hover, lighter
     // than the active shade.
-    const other = flyout.getByTestId("palette-flyout-branch").first();
+    const other = flyout.getByTestId("palette-item").first();
     await other.hover();
     const hover = await bg(other);
     expect(hover).toBe(hoverToken);
