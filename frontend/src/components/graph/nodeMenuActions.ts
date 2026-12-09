@@ -3,8 +3,8 @@
  *
  * The node menu (NodeContextMenu.tsx) has its own view items — Expand,
  * Inspect, Rename, Delete. Actions that change the model around the selected
- * nodes ("Add learning to this pathway…", "Add port ▸" (#656), and next
- * "Add a controller…" (#658)) go here instead, each one saying for itself whether it
+ * nodes ("Add a controller to this composition…" (#658), "Add port ▸" (#656),
+ * "Add learning to this pathway…" (#657)) go here instead, each one saying for itself whether it
  * applies to what was clicked, so the menu doesn't grow a special case per
  * feature. They show for one node and for a multi-selection alike.
  *
@@ -17,6 +17,7 @@ import { useEffect } from "react";
 
 import { useModelStore } from "@/stores/modelStore";
 import { PORT_KIND_LABELS, portKindsFor, portTarget, useAddPortDialog } from "@/utils/addPort";
+import { controllerItemsFor } from "./controllerMenuItems";
 import {
   learningTouching,
   canAddLearningToSelection,
@@ -50,6 +51,32 @@ function declaredMechanisms(ids: string[]) {
   const { nodes } = useModelStore.getState();
   return ids.map((id) => pathwayNode(nodes.find((n) => n.id === id) as never)).filter((p) => p !== null);
 }
+
+/**
+ * The composition a lone composition frame stands for (its variable name), or
+ * null: the controller items are offered on a composition's frame only, for
+ * that one composition (#658).
+ */
+function frameComposition(ctx: NodeMenuContext): string | null {
+  if (ctx.selectionIds.length !== 1) return null;
+  const node = useModelStore.getState().nodes.find((n) => n.id === ctx.nodeId);
+  if (!node || node.type !== "compositionNode") return null;
+  const data = node.data as { varName?: string; label?: string } | undefined;
+  return data?.varName ?? data?.label ?? node.id;
+}
+
+const controllerAction: NodeMenuAction = {
+  // "Add a controller to this composition…", or "Edit controller…" when it has one.
+  id: "controller",
+  label: (ctx) => controllerItemsFor(frameComposition(ctx) ?? undefined)?.openLabel ?? null,
+  run: (ctx) => controllerItemsFor(frameComposition(ctx) ?? undefined)?.onOpen(),
+};
+
+const removeControllerAction: NodeMenuAction = {
+  id: "remove-controller",
+  label: (ctx) => (controllerItemsFor(frameComposition(ctx) ?? undefined)?.onRemove ? "Remove controller" : null),
+  run: (ctx) => controllerItemsFor(frameComposition(ctx) ?? undefined)?.onRemove?.(),
+};
 
 const addLearning: NodeMenuAction = {
   id: "add-learning",
@@ -96,7 +123,13 @@ const addPortAction: NodeMenuAction = {
   },
 };
 
-export const NODE_MENU_ACTIONS: NodeMenuAction[] = [addPortAction, addLearning, removeLearningAction];
+export const NODE_MENU_ACTIONS: NodeMenuAction[] = [
+  controllerAction,
+  removeControllerAction,
+  addPortAction,
+  addLearning,
+  removeLearningAction,
+];
 
 /** The actions that apply to this context, with their labels. */
 export function useNodeMenuActions(ctx: NodeMenuContext): { action: NodeMenuAction; label: string }[] {
@@ -110,6 +143,7 @@ export function useNodeMenuActions(ctx: NodeMenuContext): { action: NodeMenuActi
   useLearningCalls((s) => s.enabledNodes);
   useModelStore((s) => s.nodes);
   useModelStore((s) => s.lineMap);
+  useModelStore((s) => s.compositionControl);
   const out: { action: NodeMenuAction; label: string }[] = [];
   for (const action of NODE_MENU_ACTIONS) {
     const label = action.label(ctx);
