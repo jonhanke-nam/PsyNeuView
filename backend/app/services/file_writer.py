@@ -772,6 +772,28 @@ def is_function_type(type_name: str) -> bool:
     )
 
 
+#: Compositions that wrap the model rather than sit inside it (#620): a
+#: ParameterEstimationComposition takes the model as ``model=``, so it can't
+#: be one of that model's nodes. It is written after the model is built.
+WRAPPING_COMPOSITIONS = frozenset({"ParameterEstimationComposition"})
+
+
+def _add_wrapping_composition(source: str, var_name: str, comp_type: str, params: dict, comp_var: str | None) -> str:
+    """Write a composition that wraps ``comp_var`` (``model=comp_var``) once
+    the model is built, never adding it to it (#620): at the end of the file,
+    or before a top-level ``if __name__ == "__main__":`` block."""
+    params = dict(params)
+    if comp_var and "model" not in params:
+        params["model"] = comp_var
+    parts = [f"    {k}={v}" for k, v in params.items()] + [f"    name='{var_name}'"]
+    declaration = f"{var_name} = pnl.{comp_type}(\n" + ",\n".join(parts) + "\n)\n"
+    lines = source.rstrip("\n").splitlines()
+    main = next((i for i, l in enumerate(lines) if re.match(r"^if\s+__name__\s*==", l)), None)
+    if main is None:
+        return "\n".join(lines) + "\n\n" + declaration
+    return "\n".join(lines[:main]).rstrip("\n") + "\n\n" + declaration + "\n\n" + "\n".join(lines[main:]) + "\n"
+
+
 def _add_node(source: str, changes: dict) -> str:
     """Add a new mechanism declaration to the Mechanisms section."""
     var_name = changes["var_name"]
@@ -784,6 +806,9 @@ def _add_node(source: str, changes: dict) -> str:
         )
     params = changes.get("params", {})
     comp_var = changes.get("composition", None)
+
+    if mech_type in WRAPPING_COMPOSITIONS:
+        return _add_wrapping_composition(source, var_name, mech_type, params, comp_var)
 
     # Build parameter string
     param_parts = []
