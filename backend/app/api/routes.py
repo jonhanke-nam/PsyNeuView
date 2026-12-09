@@ -3028,12 +3028,17 @@ def structural_change(request: StructuralChangeRequest):
 
     try:
         model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-        if model.get("error") and str(request.changes.get("action", "")).endswith("learning_pathway"):
-            # #657: learning is added (or taken out) only when PsyNeuLink can
-            # build the result. Otherwise the file goes back as it was and the
-            # reason comes back instead: nothing to undo.
+        action = str(request.changes.get("action", ""))
+        if model.get("error") and (action.endswith("learning_pathway") or action in ("add_port", "remove_port")):
+            # #657, #656: learning and ports are added (or taken out) only
+            # when PsyNeuLink can build the result. Otherwise the file goes
+            # back as it was and the reason comes back instead: nothing to undo.
             write_generated_source(path, original_source, operation="change the graph")
-            raise HTTPException(status_code=400, detail=_learning_refusal(str(model["error"])))
+            if action.endswith("learning_pathway"):
+                detail = _learning_refusal(str(model["error"]))
+            else:
+                detail = f"PsyNeuLink couldn't build the model with this change, so it wasn't made: {model['error']}"
+            raise HTTPException(status_code=400, detail=detail)
     except HTTPException:
         raise
     except Exception as e:
@@ -3074,6 +3079,19 @@ def learning_calls(request: LearningCallsRequest):
     from app.services.learning_pathway_writer import list_learning
 
     return list_learning(request.source)
+
+
+class DeclaredPortsRequest(BaseModel):
+    source: str
+
+
+@router.post("/model/declared-ports")
+def declared_ports(request: DeclaredPortsRequest):
+    """The ports each mechanism's code writes in its constructor (#656), so
+    the Inspector offers "Remove port" for exactly those."""
+    from app.services.port_writer import list_declared_ports
+
+    return list_declared_ports(request.source)
 
 
 class ConvertRequest(ModelViewRequest):
