@@ -11,6 +11,8 @@
  * A model being opened that is still building after STILL_BUILDING_AFTER_S
  * says so, and offers Cancel, which stops the build (#509): on a slow or busy
  * computer an open can take a while, and the person can wait or give up.
+ * A model run does the same after STILL_RUNNING_AFTER_S (#681): Cancel stops
+ * the run, like the Run tab's Stop.
  */
 
 import { useEffect, useState } from "react";
@@ -18,6 +20,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { useStatusStore } from "@/stores/statusStore";
 import { cancelModelOpen } from "@/utils/modelOpenSequence";
+import { STILL_RUNNING_AFTER_S, STILL_RUNNING_MESSAGE, stopRun } from "@/utils/runStop";
 
 /** After this long, an open that is still building says so and offers Cancel (#509). */
 export const STILL_BUILDING_AFTER_S = 10;
@@ -27,22 +30,29 @@ export function StatusBar() {
   const message = useStatusStore((s) => s.message);
   const startedAt = useStatusStore((s) => s.startedAt);
   const opening = useStatusStore((s) => s.opening);
+  const runStartedAt = useStatusStore((s) => s.runStartedAt);
+  const stopping = useStatusStore((s) => s.stopping);
 
   // Live elapsed counter (#874): a slow load reads as *working*, not frozen.
   // Ticks ~4x/second so whole seconds update promptly; shown once the op has
   // run long enough to be worth reporting.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!message || startedAt == null) return;
+    if ((!message || startedAt == null) && runStartedAt == null) return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
-  }, [message, startedAt]);
+  }, [message, startedAt, runStartedAt]);
 
-  if (!message) return null;
+  // A run still going after a while shows here even when another task's
+  // message has come and gone (#681).
+  const runS = runStartedAt != null ? (now - runStartedAt) / 1000 : 0;
+  const stillRunning = runStartedAt != null && runS >= STILL_RUNNING_AFTER_S;
+  if (!message && !stillRunning) return null;
 
-  const elapsedS = startedAt != null ? (now - startedAt) / 1000 : 0;
+  const elapsedS = stillRunning ? runS : startedAt != null ? (now - startedAt) / 1000 : 0;
   const stillBuilding = opening && elapsedS >= STILL_BUILDING_AFTER_S;
+  const shown = stopping ? "Stopping the run…" : stillBuilding ? STILL_BUILDING_MESSAGE : stillRunning ? STILL_RUNNING_MESSAGE : message;
 
   return (
     <div
@@ -64,8 +74,8 @@ export function StatusBar() {
         animation: "statusPulse 1.5s ease-in-out infinite",
       }}
     >
-      <span data-testid="status-message" data-tip={stillBuilding ? message : undefined}>
-        {stillBuilding ? STILL_BUILDING_MESSAGE : message}
+      <span data-testid="status-message" data-tip={message && shown !== message ? message : undefined}>
+        {shown}
       </span>
       {stillBuilding && (
         // A text button, so the bar keeps its height when it appears.
@@ -74,6 +84,15 @@ export function StatusBar() {
           data-testid="status-cancel-open"
           style={{ textDecoration: "underline" }}
           onClick={() => void cancelModelOpen()}>
+          Cancel
+        </Button>
+      )}
+      {stillRunning && !stopping && (
+        <Button
+          kind="link"
+          data-testid="status-cancel-run"
+          style={{ textDecoration: "underline" }}
+          onClick={() => void stopRun()}>
           Cancel
         </Button>
       )}

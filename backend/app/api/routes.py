@@ -251,6 +251,9 @@ async def restart_model_engine():
     from app.services import sandbox
 
     started = time.time()
+    # A run that never ends would hold the restart for ever (#681): stop it
+    # first, so a restart is always prompt.
+    await run_in_threadpool(sandbox.stop_run)
     # Off the event loop: it waits for a task in flight, then for the new
     # worker to import PsyNeuLink.
     restarted = await run_in_threadpool(sandbox.restart_warm_worker)
@@ -2174,11 +2177,25 @@ async def run_model_endpoint(request: RunModelRequest):
 
     t0 = time.time()
     progress_id = request.progress_id
-    on_progress = None
+    counts = [len(v) for v in request.inputs.values() if isinstance(v, list)]
+    total = max(counts) if counts else 0
+    # #681: every run follows its trials, so a run stopped by Stop or its time
+    # limit can say which trial was running, why it may not end, and keep the
+    # trials that finished.
+    seen: dict = {"trial": 0, "outputs": [], "waits": []}
+
+    def on_progress(ev):
+        if isinstance(ev.get("trial"), int):
+            seen["trial"] = ev["trial"]
+            if "output" in ev:
+                seen["outputs"].append({"trial": ev["trial"] - 1, "output": ev["output"]})
+        if isinstance(ev.get("waits"), list):
+            seen["waits"] = ev["waits"]
+        if progress_id:
+            run_progress.update(progress_id, ev)
+
     if progress_id:
-        counts = [len(v) for v in request.inputs.values() if isinstance(v, list)]
-        run_progress.start(progress_id, max(counts) if counts else 0)
-        on_progress = lambda ev: run_progress.update(progress_id, ev)  # noqa: E731
+        run_progress.start(progress_id, total)
     try:
         # #357: off the event loop, so the progress endpoint (and everything
         # else) still answers while the run is going.
@@ -2195,6 +2212,8 @@ async def run_model_endpoint(request: RunModelRequest):
     finally:
         if progress_id:
             run_progress.finish(progress_id)
+    if result.get("run_stopped"):
+        raise _run_stopped(result, request.inputs, seen, total)
     if "error" in result:
         # #1101: when the worker also emitted warnings, carry them next to the
         # error instead of folding them into the message. detail stays a plain
@@ -2232,6 +2251,68 @@ async def run_model_endpoint(request: RunModelRequest):
     # #672: say which weights this run used.
     result["weights"] = trained_weights.status(request.file_path)
     return result
+
+
+def _run_stopped(result: dict, inputs: dict, seen: dict, total: int) -> HTTPException:
+    """The answer for a run that Stop (409) or its time limit (422) ended
+    (#681): which trial was running, the likely cause, and the trials that
+    finished before it."""
+    from app.services import run_time_limit
+
+    finished = seen["trial"]
+    running = finished + 1 if not total or finished < total else None
+    reason = result["run_stopped"]
+    if reason == run_time_limit.TIME:
+        cause = run_time_limit.likely_cause(seen["waits"], inputs, finished) if running else None
+        message = run_time_limit.time_limit_message(result.get("time_limit") or run_time_limit.run_seconds(),
+                                                     running, total or None, cause)
+        status = 422
+    else:
+        message = run_time_limit.stopped_message(running, total or None)
+        status = 409
+    logger.info("Run stopped (%s) during trial %s of %s", reason, running, total)
+    return HTTPException(status_code=status, detail={
+        "message": message,
+        "run_stopped": reason,
+        "trial": running,
+        "total": total,
+        "time_limit": result.get("time_limit"),
+        "partialResults": seen["outputs"],
+    })
+
+
+@router.post("/model/stop-run")
+async def stop_model_run():
+    """Stop the model run in flight (#681): Stop (⌘.) in the Run tab, or
+    Cancel on "Still running". Ends the worker's process (asked first, then
+    killed) and a fresh one serves the next request; the run answers 409,
+    reason ``stopped``. ``stopped`` says whether there was a run."""
+    from app.services import sandbox
+
+    return {"stopped": await run_in_threadpool(sandbox.stop_run)}
+
+
+class RunTimeLimitRequest(BaseModel):
+    seconds: int
+
+
+@router.get("/settings/run-time-limit")
+async def get_run_time_limit_setting():
+    """Settings ▸ General ▸ Running models (#681): seconds before a run is stopped."""
+    from app.services import run_time_limit
+
+    return {"seconds": app_settings.get_run_time_limit(), "effective": run_time_limit.run_seconds(),
+            "min": app_settings.RUN_LIMIT_MIN_SECONDS, "max": app_settings.RUN_LIMIT_MAX_SECONDS,
+            "default": app_settings.RUN_LIMIT_DEFAULT_SECONDS}
+
+
+@router.post("/settings/run-time-limit")
+async def set_run_time_limit_setting(request: RunTimeLimitRequest):
+    try:
+        app_settings.set_run_time_limit(request.seconds)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return await get_run_time_limit_setting()
 
 
 class LearnModelRequest(BaseModel):

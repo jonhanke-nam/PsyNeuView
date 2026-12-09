@@ -150,6 +150,9 @@ async def lifespan(app: FastAPI):
     if experimental.started_on():
         mcp_link.release()
     pnl_updates.stop()
+    # #681: no model worker outlives the server.
+    from app.services.sandbox import shutdown_workers
+    shutdown_workers()
 
 
 def _announce_what_is_running() -> None:

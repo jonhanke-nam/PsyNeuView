@@ -19,11 +19,11 @@ describe("the reference's rows (#292)", () => {
     expect(changedSummary(rows)).toBeNull();
   });
 
-  it("lists the assistant's shortcut only while the experimental assistant is on (#200)", () => {
-    expect(resolveShortcuts({}, SHORTCUTS, "mac").resolved.some((s) => s.id === "assistant.stop")).toBe(false);
+  it("lists Stop whether or not the experimental assistant is on (#200, #681)", () => {
+    expect(resolveShortcuts({}, SHORTCUTS, "mac").resolved.some((s) => s.id === "app.stop")).toBe(true);
     setAssistantShortcutsShown(true);
     try {
-      expect(resolveShortcuts({}, SHORTCUTS, "mac").resolved.some((s) => s.id === "assistant.stop")).toBe(true);
+      expect(resolveShortcuts({}, SHORTCUTS, "mac").resolved.some((s) => s.id === "app.stop")).toBe(true);
     } finally {
       setAssistantShortcutsShown(false);
     }

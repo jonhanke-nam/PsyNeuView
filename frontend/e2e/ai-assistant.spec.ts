@@ -533,6 +533,6 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     // And it is listed with the other shortcuts.
     await openSettings(page);
     await page.getByTestId("settings-section-shortcuts").click();
-    await expect(page.getByTestId("setting-keyboard-shortcuts")).toContainText("Stop the assistant");
+    await expect(page.getByTestId("setting-keyboard-shortcuts")).toContainText("Stop the run or the assistant");
   });
 });

@@ -47,6 +47,8 @@ import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/m
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
 import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "@/utils/runProgress";
+import { nextTrialTexts, stopRun, stoppedRun, type PartialTrial } from "@/utils/runStop";
+import { registerCommand } from "@/shortcuts/commands";
 import { useRunResults } from "@/stores/runResultsStore";
 import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
@@ -323,6 +325,34 @@ export function RunPanel() {
   useEffect(() => () => window.clearTimeout(pauseTimer.current), []);
   const labelTyping = useMemo(() => ({ cell: typingCell, typing }), [typingCell, typing]);
   const [running, setRunning] = useState(false);
+  // #681: Stop has been asked for the run in flight.
+  const stopping = useStatusStore((s) => s.running && s.stopping);
+  // #681: the trials that finished before a run was stopped.
+  const [partial, setPartial] = useState<PartialTrial[] | null>(null);
+  // A page that goes away (reload, close) during a run stops it (#681):
+  // nobody is waiting for it, and a run that never ends would hold the model
+  // engine until its time limit. A beacon still goes out as the page unloads.
+  useEffect(() => {
+    if (!running) return;
+    const leave = () => {
+      try {
+        navigator.sendBeacon?.("/api/model/stop-run");
+      } catch {
+        // at worst the time limit ends it
+      }
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [running]);
+  // ⌘. stops the run (#681); it declines when none is going, so the key goes on.
+  useEffect(
+    () =>
+      registerCommand("run.stop", () => {
+        if (!running) return false;
+        void stopRun();
+      }),
+    [running],
+  );
   // #764: execution backend for the forward run. Mirrors the Learn panel's
   // selector, but gates on `available` only — every available backend can
   // execute a forward pass; `learnable` is a training-only constraint.
@@ -602,12 +632,16 @@ export function RunPanel() {
       const { setStatus, clearStatus } = useStatusStore.getState();
       setRunning(true);
       setError(null);
+      setPartial(null);
       setErrorId(null);
       setRunWarnings(null);
     setModelWarnings(null);
       setResults(null);
       setSubmitted(null);
+      // A run can be stopped: after a while the bar says it is still running
+      // and offers Cancel (#681).
       setStatus("Running model (this may take a few seconds)…");
+      useStatusStore.getState().beginRun();
       // #337: tag the run with the source it runs, hashed once, here.
       const sourceHash = cachedSourceHash(useModelStore.getState().source);
 
@@ -642,6 +676,16 @@ export function RunPanel() {
           // warnings, in which case it carries them separately so they can be
           // shown without burying the reason the run stopped.
           const detail = err?.detail;
+          // #681: Stop or the run's time limit ended it; say which trial
+          // and why, and keep what finished.
+          const stopped = stoppedRun(detail);
+          if (stopped) {
+            reason = stopped.message;
+            setError(reason);
+            setPartial(stopped.partial);
+            setRunWarnings(null);
+            return;
+          }
           if (detail && typeof detail === "object") {
             reason = detail.message || "Run failed";
             setError(reason);
@@ -772,6 +816,7 @@ export function RunPanel() {
         setRunProgress(null);
         setRunning(false);
         clearStatus();
+        useStatusStore.getState().endRun();
       }
     },
     [filePath, compositionName, inputNodes, modelLabels, executionMode],
@@ -895,7 +940,9 @@ export function RunPanel() {
       const next: Record<string, string[][]> = {};
       for (const [varName, rows] of Object.entries(prev)) {
         const node = inputNodes.find((n) => n.varName === varName);
-        next[varName] = [...rows.map((r) => r.slice()), zeroTexts(node)];
+        // #681: a copy of the last trial, not zeros: an all-zero trial can
+        // leave a decision with no drift, so the run never ends.
+        next[varName] = [...rows.map((r) => r.slice()), nextTrialTexts(rows, zeroTexts(node))];
       }
       return next;
     });
@@ -1229,6 +1276,19 @@ export function RunPanel() {
                     ? `Running… ${runElapsedS.toFixed(1)}s`
                     : "Run Model"}
                 </Button>
+                {/* #681: a run that never ends can be stopped (also ⌘.). */}
+                {running && (
+                  <Button
+                    kind="secondary" size="compact"
+                    data-testid="run-stop"
+                    onClick={() => void stopRun()}
+                    disabled={stopping}
+                    title="Stop the run (⌘.)"
+                    style={{ whiteSpace: "nowrap" }}
+                  >
+                    {stopping ? "Stopping…" : "Stop"}
+                  </Button>
+                )}
                 {/* #357: live trial progress beside the running counter. */}
                 {running && runProgress && runProgress.trial > 0 && (
                   <span
@@ -1268,6 +1328,9 @@ export function RunPanel() {
                 }}
               >
                 {error}
+                {partial && (
+                  <PartialResults partial={partial} />
+                )}
                 <ErrorDetailsToggle key={errorId ?? ""} errorId={errorId} />
               </div>
             )}
@@ -3770,4 +3833,31 @@ function snapshotOutputSnippet(snap: DebuggerSnapshot): string {
 function snapshotOutputFull(snap: DebuggerSnapshot): string {
   const v = snap.output !== undefined ? snap.output : snap.outputs;
   return v === undefined || v === null ? "" : JSON.stringify(v);
+}
+
+/**
+ * The trials that finished before a run was stopped (#681): each one's
+ * output, as the run gave it. None finished says so.
+ */
+function PartialResults({ partial }: { partial: PartialTrial[] }) {
+  return (
+    <div data-testid="run-partial-results" style={{ marginTop: 6, color: "var(--pnv-text-secondary)" }}>
+      {partial.length === 0 ? (
+        "No trial finished before it stopped."
+      ) : (
+        <>
+          <div>
+            {partial.length === 1 ? "1 trial" : `${partial.length} trials`} finished before it stopped:
+          </div>
+          <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>
+            {partial.map((p) => (
+              <li key={p.trial} style={{ fontFamily: "var(--pnv-font-mono)" }}>
+                Trial {p.trial + 1}: {JSON.stringify(p.output)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
 }
