@@ -186,14 +186,16 @@ calls. It models the Stroop task, where naming a word's ink colour is slowed
 when the word names a different colour. The walkthrough starts a **new
 model**, `mini_stroop`, from **Blank**, and builds all three mechanisms
 (#704). It places a **TransferMechanism** from the Components palette and
-**renames** it `colors` (double-click the name in the Inspector's header),
-with an input shape of **[2]**; places a second, **renames** it `response`,
-gives it **[2]** and makes it **Logistic**; and joins them: click
-**MappingProjection** in the palette, then `colors`, the sender, and
-`response`, the receiver. The code gains a `MappingProjection` with the 2 × 2
-identity as its matrix: red ink feeds the red response. Then a third
-mechanism, `words`, with **[2]** and **slope 1.5**, joined to `response` the
-same way: the word "red" feeds the red response too.
+**renames** it `colors` (click the name in the Inspector's header; its
+variable in the code becomes `colors` too), with a **Size** of **2**; places
+a second, **renames** it `response`, gives it a Size of 2 and makes it
+**Logistic**; and joins them: click **MappingProjection** in the palette,
+then `colors`, the sender, and `response`, the receiver. The code gains a
+`MappingProjection` with the 2 × 2 identity as its matrix: red ink feeds the
+red response. Then a third mechanism, `words`, with a Size of 2 and **slope
+1.5**, joined to `response` the same way: the word "red" feeds the red
+response too. **Reset Custom Layout** then draws the model the standard way,
+`colors` and `words` at the bottom and `response` on top.
 
 Then the notebook's two trials, in the **Run** tab. Congruent, blue ink and
 the word "blue" (`colors` **[0, 1]**, `words` **[0, 1]**): **0.5** and
@@ -204,13 +206,14 @@ pushes toward red, the word pushes harder toward blue, and the two responses
 are close: the conflict that slows naming the ink. The tutorial spec asserts
 both trials and both `MappingProjection`s into `response`.
 
-![Both inputs joined to response, before the congruent trial](assets/tour/pnl-mini-stroop-step-15.png)
+![Both inputs below the response, before the congruent trial](assets/tour/pnl-mini-stroop-step-16.png)
 
 **What stays in the notebook.** `add_linear_processing_pathway`, which makes
 each projection for you; here every projection is written out as a
-`MappingProjection`. `show_graph()` is the canvas. Renaming in the Inspector
-changes a node's `name=`, not the Python variable that holds it, so the code
-still calls the three units `New_TransferMechanism_1`, `2` and `3`. The pre-trained Stroop model that follows in the
+`MappingProjection`. `show_graph()` is the canvas. The names are the
+notebook's: renaming a node in the Inspector renames its Python variable as
+well as its `name=`, so the code says `colors`, `response` and `words`
+throughout. The pre-trained Stroop model that follows in the
 notebook is lesson 5.
 
 ### 5. The pre-trained Stroop model — Cohen, Dunbar and McClelland (1990)

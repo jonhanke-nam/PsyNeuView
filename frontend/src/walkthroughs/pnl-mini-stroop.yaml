@@ -26,16 +26,20 @@ docs:
 # the first projection, colors to response, drawn with a MappingProjection
 # from the palette; then words, with two units and slope 1.5, and the second
 # projection, words to response. Each projection is drawn once both of its
-# ends have two units, so it is written as the 2 by 2 identity. Then the
-# notebook's two trials: a congruent one (blue ink, the word "blue") and an
-# incongruent one (red ink, the word "blue"). Every number below was
+# ends have two units, so it is written as the 2 by 2 identity. Then Reset
+# Custom Layout puts the inputs at the bottom and the response on top (#212).
+# Then the notebook's two trials: a congruent one (blue ink, the word "blue")
+# and an incongruent one (red ink, the word "blue"). Every number below was
 # measured in the app, and the tutorial spec asserts them.
+#
+# Renaming a placed node in the Inspector renames its Python variable as
+# well as its name= (#699), so the code reads colors, response and words,
+# and each new mechanism arrives as New_TransferMechanism_1 again.
 #
 # What stays in the notebook: show_graph(), which is the canvas;
 # add_linear_processing_pathway, since the app writes each projection out as
-# a MappingProjection; and default_variable as a default input. Renaming in
-# the Inspector changes a node's name=, not the Python variable it is
-# assigned to (New_TransferMechanism_1 and so on). The last step says so.
+# a MappingProjection; and default_variable as a default input. The last
+# step says so.
 
 view: nested                    # the view it was written for (#428)
 
@@ -76,9 +80,9 @@ steps:
     anchor:
       node: New_TransferMechanism_1
     instruct: >-
-      Name it as the notebook does. Select New_TransferMechanism_1,
-      double-click its name at the top of the Inspector, type colors and
-      press Enter.
+      Name it as the notebook does. Select New_TransferMechanism_1, click
+      its name at the top of the Inspector, type colors and press Enter.
+      Its variable in the code becomes colors too.
     say: >-
       Name it colors.
     done:
@@ -94,8 +98,8 @@ steps:
     instruct: >-
       Each of the notebook's mechanisms has two units, one for red and one
       for blue: its default_variable=[0, 0]. With colors selected, change
-      its shape in the Inspector's Inputs from [1] to [2]. An input of
-      [1, 0] is red ink, and [0, 1] is blue ink.
+      its Size in the Inspector's Ports from 1 to 2. An input of [1, 0] is
+      red ink, and [0, 1] is blue ink.
     say: >-
       Give the colours two units, one for red and one for blue.
     done:
@@ -111,35 +115,36 @@ steps:
     anchor:
       testid: palette-sidebar
     instruct: >-
-      Now the response. Add another TransferMechanism from the palette: it
-      arrives as New_TransferMechanism_2.
+      Now the response. Add another TransferMechanism from the palette. It
+      arrives as New_TransferMechanism_1 again: that name became free when
+      the first one was renamed.
     say: >-
       Add a second mechanism, for the response.
     done:
-      nodeExists: New_TransferMechanism_2
+      nodeExists: New_TransferMechanism_1
     act:
       addFromPalette: TransferMechanism
 
   - id: name-it-response
     anchor:
-      node: New_TransferMechanism_2
+      node: New_TransferMechanism_1
     instruct: >-
-      Select New_TransferMechanism_2, double-click its name at the top of
-      the Inspector, type response and press Enter.
+      Select New_TransferMechanism_1, click its name at the top of the
+      Inspector, type response and press Enter.
     say: >-
       Name it response.
     done:
       nodeExists: response
     act:
       renameNode:
-        node: New_TransferMechanism_2
+        node: New_TransferMechanism_1
         name: response
 
   - id: response-two-units
     anchor:
       node: response
     instruct: >-
-      And response too: set its input shape to [2]. Its first unit is the
+      And response too: set its Size to 2. Its first unit is the
       strength of the response "red", its second the strength of "blue".
     say: >-
       And the response: one unit for saying red, one for saying blue.
@@ -195,35 +200,35 @@ steps:
       testid: palette-sidebar
     instruct: >-
       The word needs a mechanism of its own. Add a third TransferMechanism
-      from the palette. It arrives as New_TransferMechanism_3, Linear with
+      from the palette. It arrives as New_TransferMechanism_1, Linear with
       slope 1, and not yet joined to anything.
     say: >-
       Add a third mechanism from the palette, for the word.
     done:
-      nodeExists: New_TransferMechanism_3
+      nodeExists: New_TransferMechanism_1
     act:
       addFromPalette: TransferMechanism
 
   - id: name-it-words
     anchor:
-      node: New_TransferMechanism_3
+      node: New_TransferMechanism_1
     instruct: >-
-      Select New_TransferMechanism_3, double-click its name at the top of
-      the Inspector, type words and press Enter.
+      Select New_TransferMechanism_1, click its name at the top of the
+      Inspector, type words and press Enter.
     say: >-
       Name it words.
     done:
       nodeExists: words
     act:
       renameNode:
-        node: New_TransferMechanism_3
+        node: New_TransferMechanism_1
         name: words
 
   - id: words-two-units
     anchor:
       node: words
     instruct: >-
-      words has two units as well: set its input shape to [2]. An input of
+      words has two units as well: set its Size to 2. An input of
       [1, 0] is the word "red", and [0, 1] the word "blue".
     say: >-
       Give the words two units too.
@@ -276,6 +281,23 @@ steps:
         sender: words
         receiver: response
 
+  - id: inputs-below
+    anchor:
+      testid: layout-reset
+    instruct: >-
+      Tidy the graph the way PsyNeuView draws every model: inputs at the
+      bottom, outputs on top. Press Reset Custom Layout above the graph, and
+      colors and words move below, with response above them. Dragging
+      response above the other two does the same.
+    say: >-
+      Tidy the graph: the inputs go below, the response on top.
+    done:
+      above:
+        node: response
+        over: [colors, words]
+    act:
+      click: layout-reset
+
   - id: congruent-trial
     anchor:
       testid: tab-run
@@ -324,12 +346,12 @@ steps:
     instruct: >-
       What this isn't: the notebook builds each pathway with
       add_linear_processing_pathway, and here every projection is written
-      out as a MappingProjection. Its show_graph() is the canvas. Renaming
-      in the Inspector changes a node's name, not the Python variable that
-      holds it, so the code still says New_TransferMechanism_1, 2 and 3.
+      out as a MappingProjection. Its show_graph() is the canvas. The names
+      are the notebook's: renaming a node in the Inspector renamed its
+      variable too, so the code says colors, response and words throughout.
     say: >-
-      The notebook's pathway calls stay in the notebook, and so do its
-      variable names.
+      The notebook's pathway calls stay in the notebook. Its names are
+      here too.
     done:
       next: true
     act:

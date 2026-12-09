@@ -6,8 +6,10 @@
  * New Model (#704): three TransferMechanisms placed from the palette and
  * named colors, response and words; all given two units, response made
  * Logistic, words given slope 1.5; and two MappingProjections drawn from the
- * palette, colors to response and words to response. Then the notebook's
- * congruent and incongruent trials. This asserts every output the
+ * palette, colors to response and words to response. Reset Custom Layout
+ * then draws the inputs below the response (#212). Then the notebook's
+ * congruent and incongruent trials. Renamed in the Inspector, each node's
+ * variable takes the new name too (#699). This asserts every output the
  * instructions quote, on the model's own run results, and that both
  * projections reached the code.
  *
@@ -63,6 +65,16 @@ test.describe(`PsyNeuLink Tutorials: ${lesson.title}`, () => {
     });
     await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
 
+    // Inputs below, the response on top (#212), as the layout step left it.
+    const centreY = async (name: string) => {
+      const box = await page.locator(`.react-flow__node[data-id^="${name}"]`).first().boundingBox();
+      expect(box, `${name} on the canvas`).not.toBeNull();
+      return box!.y + box!.height / 2;
+    };
+    const response = await centreY("response");
+    expect(response, "response above colors").toBeLessThan(await centreY("colors"));
+    expect(response, "response above words").toBeLessThan(await centreY("words"));
+
     // The notebook's numbers, measured on the model's own output rather than
     // trusted from the instructions: Response = Logistic(colors + 1.5 words).
     expect(runs.length, "two runs").toBe(2);
@@ -75,16 +87,20 @@ test.describe(`PsyNeuLink Tutorials: ${lesson.title}`, () => {
     expect(incongruent[0][0], "red: Logistic of 1").toBeCloseTo(0.7311, 4);
     expect(incongruent[0][1], "blue: Logistic of 1.5").toBeCloseTo(0.8176, 4);
 
-    // The three mechanisms, named as the notebook does, and its two
-    // pathways as MappingProjections into response.
-    for (const name of ["colors", "response", "words"]) expect(source, `a mechanism named ${name}`).toContain(`name='${name}'`);
+    // The three mechanisms, named as the notebook does, variable and name=
+    // alike, and its two pathways as MappingProjections into response.
+    for (const name of ["colors", "response", "words"]) {
+      expect(source, `a mechanism named ${name}`).toContain(`name='${name}'`);
+      expect(source, `its variable is ${name}`).toMatch(new RegExp(`^${name} = pnl\\.TransferMechanism\\(`, "m"));
+    }
+    expect(source, "no default names left").not.toContain("New_TransferMechanism");
     expect(source, "words has slope 1.5").toMatch(/slope=1\.5/);
     expect(source, "the response is Logistic").toMatch(/function=pnl\.Logistic/);
     expect(source, "colors to response").toMatch(
-      /pnl\.MappingProjection\(\s*sender=New_TransferMechanism_1,\s*receiver=New_TransferMechanism_2/,
+      /pnl\.MappingProjection\(\s*sender=colors,\s*receiver=response/,
     );
     expect(source, "words to response").toMatch(
-      /pnl\.MappingProjection\(\s*sender=New_TransferMechanism_3,\s*receiver=New_TransferMechanism_2/,
+      /pnl\.MappingProjection\(\s*sender=words,\s*receiver=response/,
     );
   });
 });
