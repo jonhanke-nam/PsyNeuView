@@ -602,6 +602,11 @@ function PaletteLeaf({
         gap: 8,
         padding: "4px 12px",
         paddingLeft: 12 + (depth + 1) * 12,
+        // #627: at least 24 px tall whatever the font, so each row's 24 px
+        // favourite-star hit area (pnv-hit-24) has its own 24 px and no
+        // neighbour's overlaps it. The Mac's fonts already give 24 px.
+        minHeight: 24,
+        boxSizing: "border-box",
         cursor: "grab",
         userSelect: "none",
         borderRadius: 4,

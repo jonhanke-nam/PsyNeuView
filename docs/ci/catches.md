@@ -34,9 +34,16 @@ next. The star's box took its height from the font (`line-height: 1`): 14.3
 px on the Mac, something else with Ubuntu's fonts, where the ☆ comes from a
 fallback font. A star a fraction off the row's centre moves its hit area the
 same fraction, and the next row's hit area, painted later, covers that
-pixel. Fixed at the source: the star's box is a whole 14 px, centred, so its
-hit area fills its row exactly whatever the font; `.pnv-hit-24` also gets an
-absolute 24 px floor (`min-width`, `min-height`). The test is unchanged.
+pixel. A first fix made the star's box a whole 14 px, centred, and gave
+`.pnv-hit-24` an absolute 24 px floor (`min-width`, `min-height`); CI still
+measured 23. The real cause: on CI's fonts the leaf rows themselves are under
+24 px tall, so neighbouring stars' 24 px hit areas must overlap, and no
+hit-area trick can give every star 24 px in a 23 px row (WCAG 2.5.8's spacing
+rule says the same). The fix: each leaf row is at least 24 px tall
+(`min-height: 24px`, `box-sizing: border-box`). On the Mac the rows were
+already 24 px, so the panel is pixel-identical before and after. Squeezing
+the rows' font locally (line height 1, 11 px) reproduced it: rows 22 px and
+star hit height 22 before, rows 24 px and 24 after. The test is unchanged.
 #643's own branch needs the same fix.
 
 ## Reduce Motion reached the halo test a moment late (2026-12-09)
