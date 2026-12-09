@@ -266,3 +266,13 @@ def test_a_set_for_a_node_with_several_ports_is_offered(tmp_path):
     assert resp.status_code == 200, resp.text
     assert "a: [[[1, 0], [0.5]], [[0, 1], [1]]]," in path.read_text()
     assert _sets(resp)["two_ports"]["inputs"]["a"] == [[[1.0, 0.0], [0.5]], [[0.0, 1.0], [1.0]]]
+
+
+def test_a_new_set_goes_after_the_sets_already_there(tmp_path):
+    source = MODEL.replace('if __name__ == "__main__":',
+                           'comp.show_graph\n\npulse = {a: [1], b: [[1, 0]]}\n\nif __name__ == "__main__":')
+    path = _model(tmp_path, source)
+    resp = _change(path, action="add_trial_set", name="later", kind="run", composition="comp",
+                   inputs={"a": [[0]], "b": [[0, 1]]}, existing_sets=["pulse"])
+    assert resp.status_code == 200, resp.text
+    assert list(_sets(resp)) == ["pulse", "later"]

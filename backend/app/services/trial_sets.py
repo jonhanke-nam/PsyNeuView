@@ -260,7 +260,8 @@ def add_set(source: str, changes: dict) -> str:
 
     ``changes``: ``name``, ``kind`` ("run" or "learn"), ``composition`` (its
     variable), ``inputs`` and, for Learn, ``targets`` (each ``{node variable:
-    [trial, …]}``), ``epochs``, and ``node_names`` ({variable: node name}).
+    [trial, …]}``), ``epochs``, ``node_names`` ({variable: node name}), and
+    ``existing_sets`` (the sets already in the code, which it goes after).
     """
     name = (changes.get("name") or "").strip()
     check_set_name(source, name)
@@ -297,6 +298,16 @@ def add_set(source: str, changes: dict) -> str:
     block = format_set(name, kind, ins, tgts, epochs)
     at = _insert_line(source, tree, comp_var, [v for v in inputs if v in defined]
                       + [v for v in targets if v in defined])
+    # After the sets already there (``existing_sets``), so the selector lists
+    # them in the order they were made.
+    existing = set(changes.get("existing_sets") or [])
+    ends = [stmt.end_lineno or stmt.lineno for stmt in tree.body
+            if isinstance(stmt, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id in existing for t in stmt.targets)]
+    main = [s.lineno - 1 for s in tree.body
+            if isinstance(s, ast.If) and "__name__" in ast.unparse(s.test)]
+    ends = [e for e in ends if not main or e <= main[0]]
+    at = max([at, *ends])
     return _splice(source, at, block)
 
 

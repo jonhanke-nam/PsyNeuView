@@ -23,6 +23,7 @@ import { menuRowColours, toggleColours } from "@/components/common/toolbarStyles
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import type { InputSet } from "@/types/model";
 import { useEditLockStore } from "@/stores/editLockStore";
+import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { hasFileBridge, pickOpenPath } from "@/utils/fileBridge";
 import { record as recordActivity } from "@/utils/activityLog";
@@ -118,6 +119,7 @@ export function TrialSetBar(props: Props) {
         inputs: payload.inputs,
         ...(kind === "learn" ? { targets: payload.targets ?? {}, epochs: payload.epochs } : {}),
         node_names: Object.fromEntries(nodes.map((n) => [n.varName, n.name])),
+        existing_sets: useModelStore.getState().inputSets.map((s) => s.name),
       },
       description,
       name,
