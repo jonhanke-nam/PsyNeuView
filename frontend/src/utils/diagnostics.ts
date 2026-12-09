@@ -130,6 +130,8 @@ export type ServerPart =
       osSandbox: unknown;
       /** The experimental AI assistant (#200): on or off, and which kind of agent. */
       experimental: unknown;
+      /** Model workers that crashed this launch (#684): signal, task, worker, the model's file name. */
+      engineCrashes: unknown[];
     }
   | { error: string };
 
@@ -389,6 +391,7 @@ export function serverPartFrom(info: SettingsInfo): ServerPart {
     updates: info.updates ?? null,
     osSandbox: info.os_sandbox ?? null,
     experimental: info.experimental ?? null,
+    engineCrashes: info.engine_crashes ?? [],
   };
 }
 

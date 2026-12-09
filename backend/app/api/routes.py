@@ -159,6 +159,8 @@ class SettingsInfoResponse(BaseModel):
     os_sandbox: Optional[dict] = None
     #: Experimental features (#200): {assistant: {enabled, active, agent: {on, type} | null, ...}}.
     experimental: Optional[dict] = None
+    # Model workers that crashed this launch (#684).
+    engine_crashes: Optional[list] = None
 
 
 class EditModeResponse(BaseModel):
