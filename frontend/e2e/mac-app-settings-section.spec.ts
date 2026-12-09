@@ -76,7 +76,10 @@ async function stubMacApp(page: Page, opts: { developerMode?: boolean; openSetti
 
 const messages = (page: Page) => page.evaluate(() => (window as any).__pnvMessages as any[]);
 /** The last "set" sent. A change also re-asks checkInstall, so it may not be the last message. */
-const lastSet = async (page: Page) => (await messages(page)).filter((m) => m.op === "set").at(-1);
+// The page also tells the app its Connect to GitHub setting when it loads
+// (#639), which can land after a click on a slow machine: not the click's.
+const lastSet = async (page: Page) =>
+  (await messages(page)).filter((m) => m.op === "set" && m.key !== "githubConnection").at(-1);
 
 /** Unfold a group that starts folded, by its heading. */
 async function unfold(page: Page, groupId: string, title: string) {

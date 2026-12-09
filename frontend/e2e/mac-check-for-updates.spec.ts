@@ -72,14 +72,14 @@ test.describe("Check for updates automatically (PsyNeuView-MacApp#83)", { tag: "
     const check = page.getByTestId("setting-mac-check-for-updates");
     await check.uncheck();
     await expect(check).not.toBeChecked();
-    expect((await ops(page)).filter((m) => m.op === "set").at(-1)).toEqual({ op: "set", key: "checkForUpdates", value: false });
+    expect((await ops(page)).filter((m) => m.op === "set" && m.key === "checkForUpdates").at(-1)).toEqual({ op: "set", key: "checkForUpdates", value: false });
     await expect(page.getByTestId("setting-mac-auto-install-updates")).toBeDisabled();
     await expect(page.getByTestId("mac-auto-install-updates-note")).toHaveText("Needs Check for updates automatically.");
     await expect(page.getByTestId("settings-group-updates")).toContainText("Check for App Updates…");
 
     // On again: the install switch comes back as it was.
     await check.check();
-    expect((await ops(page)).filter((m) => m.op === "set").at(-1)).toEqual({ op: "set", key: "checkForUpdates", value: true });
+    expect((await ops(page)).filter((m) => m.op === "set" && m.key === "checkForUpdates").at(-1)).toEqual({ op: "set", key: "checkForUpdates", value: true });
     await expect(page.getByTestId("setting-mac-auto-install-updates")).toBeEnabled();
     await expect(page.getByTestId("setting-mac-auto-install-updates")).not.toBeChecked();
   });
