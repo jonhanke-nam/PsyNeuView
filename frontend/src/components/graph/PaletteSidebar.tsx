@@ -5,7 +5,7 @@
  */
 
 import { isFunctionType, isProjectionType } from "@/constants/pnlTypes";
-import { type DragEvent, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { STRIP_LABELLED_WIDTH, STRIP_WIDTH, usePaletteStore } from "@/stores/paletteStore";
@@ -39,6 +39,7 @@ import { ComponentIcon } from "./ComponentIcon";
 import { Button } from "@/components/common/Button";
 import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
+import { buildMenuSections, countLeaves } from "@/utils/menuSections";
 
 /** #354: the drag is over, dropped or not. */
 const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
@@ -501,44 +502,8 @@ function TreeNode({
 
   // #608 decision 4: a group with one component is still a group ("Selection",
   // with OneHot in it), so groups and components never look alike.
-  // Branch node — reorder children so the family's "base" leaf comes first.
-  const rawChildren = node.children ?? [];
-  const defaultChild =
-    node.defaultLeafId
-      ? rawChildren.find((c) => c.id === node.defaultLeafId && c.def)
-      : undefined;
-  const orderedChildren = defaultChild
-    ? [defaultChild, ...rawChildren.filter((c) => c.id !== defaultChild.id)]
-    : rawChildren;
-
-  const renderChild = (child: TaxonomyNode) => {
-    if (defaultChild && child.id === defaultChild.id && child.def) {
-      return (
-        <PaletteLeaf
-          key={child.id}
-          item={child.def}
-          compact={false}
-          depth={depth + 1}
-          isFavorite={favorites.includes(child.def.type)}
-          isDefault
-          onAdd={onAdd}
-          onDragStart={onDragStart}
-          onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(child.def!.type)}
-        />
-      );
-    }
-    return (
-      <TreeNode
-        key={child.id}
-        node={child}
-        depth={depth + 1}
-        favorites={favorites}
-        onAdd={onAdd}
-        onDragStart={onDragStart}
-      />
-    );
-  };
-
+  // #695: an open group shows headed sections; small subgroups sit in place
+  // under their own heading, and only larger ones fold and unfold.
   const isTopLevel = depth === 0;
 
   return (
@@ -575,17 +540,109 @@ function TreeNode({
           </span>
         )}
       </button>
-      {isExpanded && orderedChildren.length > 0 && (
-        <div>{orderedChildren.map(renderChild)}</div>
+      {isExpanded && (node.children?.length ?? 0) > 0 && (
+        <MenuSectionsView
+          node={node}
+          depth={depth + 1}
+          favorites={favorites}
+          onAdd={onAdd}
+          onDragStart={onDragStart}
+          renderGroup={(g) => (
+            <TreeNode
+              key={g.id}
+              node={g}
+              depth={depth + 1}
+              favorites={favorites}
+              onAdd={onAdd}
+              onDragStart={onDragStart}
+            />
+          )}
+        />
       )}
     </div>
   );
 }
 
-/** Count leaf nodes under a branch */
-function countLeaves(node: TaxonomyNode): number {
-  if (node.def && !node.children) return 1;
-  return node.children?.reduce((sum, child) => sum + countLeaves(child), 0) ?? 0;
+/**
+ * #695: one level of the menu as headed sections, the same in the open panel
+ * and the strip's menus (utils/menuSections.ts). Every component sits under a
+ * heading naming its kind; larger subgroups are listed under "Groups", each
+ * drawn by renderGroup (a folding row in the panel, a row to open in a menu).
+ */
+function MenuSectionsView({
+  node,
+  depth,
+  favorites,
+  onAdd,
+  onDragStart,
+  renderGroup,
+}: {
+  node: TaxonomyNode;
+  depth: number;
+  favorites: string[];
+  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
+  renderGroup: (g: TaxonomyNode) => ReactNode;
+}) {
+  const sections = buildMenuSections(node);
+  return (
+    <>
+      {sections.map((sec) => {
+        const headingId = `pnv-menu-heading-${sec.id.replace(/[^\w-]/g, "-")}`;
+        return (
+          <div
+            key={sec.id}
+            role="group"
+            aria-labelledby={headingId}
+            data-testid="palette-section"
+            data-section={sec.id}
+            data-kind={sec.kind}
+          >
+            <MenuHeading id={headingId} label={sec.heading} depth={depth} />
+            {sec.kind === "items"
+              ? sec.leaves.map((leaf) => (
+                  <PaletteLeaf
+                    key={leaf.id}
+                    item={leaf.def!}
+                    compact={false}
+                    depth={depth}
+                    isFavorite={favorites.includes(leaf.def!.type)}
+                    isDefault={leaf.id === sec.baseId}
+                    onAdd={onAdd}
+                    onDragStart={onDragStart}
+                    onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(leaf.def!.type)}
+                  />
+                ))
+              : sec.groups.map(renderGroup)}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** #695: a section's heading, naming the kind of what sits under it. */
+function MenuHeading({ id, label, depth }: { id: string; label: string; depth: number }) {
+  return (
+    <div
+      id={id}
+      data-testid="palette-section-heading"
+      style={{
+        fontSize: "var(--pnv-fs-10)",
+        fontWeight: 600,
+        color: "var(--pnv-text-hint)",
+        padding: "6px 12px 2px",
+        paddingLeft: 12 + depth * 12,
+        textTransform: "uppercase",
+        letterSpacing: "0.05em",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+      }}
+    >
+      {label}
+    </div>
+  );
 }
 
 function PaletteLeaf({
@@ -1019,15 +1076,6 @@ function CompactFlyout({
 
   if (!node) return null;
 
-  // Reorder so the family-base leaf appears first (consistent with #110).
-  const rawChildren = node.children ?? [];
-  const defaultChild = node.defaultLeafId
-    ? rawChildren.find((c) => c.id === node.defaultLeafId && c.def)
-    : undefined;
-  const orderedChildren = defaultChild
-    ? [defaultChild, ...rawChildren.filter((c) => c.id !== defaultChild.id)]
-    : rawChildren;
-
   return (
     <div
       ref={ref}
@@ -1061,28 +1109,49 @@ function CompactFlyout({
           flexShrink: 0,
         }}
       >
-        <div style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {path.map((seg, i) => (
-            <span key={seg.id}>
-              {i > 0 && <span style={{ color: "var(--pnv-text-faint)", margin: "0 4px" }}>{"▸"}</span>}
-              <button
-                onClick={(e) => usePaletteStore.getState().openCompactFlyout(seg.id, e.detail === 0)}
-                disabled={i === path.length - 1}
-                style={{
-                  border: "none",
-                  background: "none",
-                  padding: 0,
-                  cursor: i === path.length - 1 ? "default" : "pointer",
-                  fontSize: "var(--pnv-fs-11)",
-                  color: i === path.length - 1 ? "var(--pnv-text-body)" : "var(--pnv-primary)",
-                  fontWeight: i === path.length - 1 ? 600 : 400,
-                }}
+        {/* #695: the current level is always shown in full; earlier levels
+            give way first (cut short, their full name in the tooltip), and
+            the row wraps rather than hiding the current level. */}
+        <nav
+          aria-label="Menu level"
+          data-testid="palette-flyout-breadcrumb"
+          style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", rowGap: 2 }}
+        >
+          {path.map((seg, i) => {
+            const current = i === path.length - 1;
+            return (
+              <span
+                key={seg.id}
+                style={{ display: "flex", alignItems: "baseline", minWidth: 0, flexShrink: current ? 0 : 1, maxWidth: "100%" }}
               >
-                {seg.label}
-              </button>
-            </span>
-          ))}
-        </div>
+                {i > 0 && <span aria-hidden="true" style={{ color: "var(--pnv-text-faint)", margin: "0 4px", flexShrink: 0 }}>{"▸"}</span>}
+                <button
+                  onClick={(e) => usePaletteStore.getState().openCompactFlyout(seg.id, e.detail === 0)}
+                  disabled={current}
+                  aria-current={current ? "location" : undefined}
+                  data-testid={current ? "palette-flyout-crumb-current" : "palette-flyout-crumb"}
+                  data-tip={current ? undefined : seg.label}
+                  style={{
+                    border: "none",
+                    background: "none",
+                    padding: 0,
+                    minWidth: current ? undefined : "3ch",
+                    cursor: current ? "default" : "pointer",
+                    fontSize: "var(--pnv-fs-11)",
+                    color: current ? "var(--pnv-text-body)" : "var(--pnv-primary)",
+                    fontWeight: current ? 600 : 400,
+                    textAlign: "left",
+                    ...(current
+                      ? { overflowWrap: "anywhere" as const }
+                      : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }),
+                  }}
+                >
+                  {seg.label}
+                </button>
+              </span>
+            );
+          })}
+        </nav>
         {/* #627: a spoken name, and a 24 px hit area (pnv-hit-24) around the
             same small ✕. */}
         <button
@@ -1114,40 +1183,14 @@ function CompactFlyout({
         onKeyDown={onMenuKey}
         style={{ flex: 1, overflowY: "auto", padding: "4px 0" }}
       >
-        {orderedChildren.map((child) => {
-          // Default base leaf — render with isDefault, like in expanded mode.
-          if (defaultChild && child.id === defaultChild.id && child.def) {
-            return (
-              <PaletteLeaf
-                key={child.id}
-                item={child.def}
-                compact={false}
-                depth={0}
-                isFavorite={favorites.includes(child.def.type)}
-                isDefault
-                onAdd={onAdd}
-                onDragStart={onDragStart}
-                onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(child.def!.type)}
-              />
-            );
-          }
-          // Direct leaf
-          if (child.def && !child.children) {
-            return (
-              <PaletteLeaf
-                key={child.id}
-                item={child.def}
-                compact={false}
-                depth={0}
-                isFavorite={favorites.includes(child.def.type)}
-                onAdd={onAdd}
-                onDragStart={onDragStart}
-                onToggleFavorite={() => usePaletteStore.getState().toggleFavorite(child.def!.type)}
-              />
-            );
-          }
-          // Sub-branch — drill in on click
-          return (
+        {/* #695: headed sections; only larger subgroups open a level of their own. */}
+        <MenuSectionsView
+          node={node}
+          depth={0}
+          favorites={favorites}
+          onAdd={onAdd}
+          onDragStart={onDragStart}
+          renderGroup={(child) => (
             <button
               key={child.id}
               // A click from the keyboard (Enter, Space) has no click count:
@@ -1177,8 +1220,8 @@ function CompactFlyout({
               <span style={{ fontSize: "var(--pnv-fs-9)", color: "var(--pnv-text-faint)" }}>({countLeaves(child)})</span>
               <span style={{ color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-10)" }}>{"▸"}</span>
             </button>
-          );
-        })}
+          )}
+        />
       </div>
     </div>
   );
