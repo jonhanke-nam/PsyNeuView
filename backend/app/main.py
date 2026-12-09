@@ -334,6 +334,16 @@ async def _run_stopped(request, exc: _run_limits.RunStopped):
     return JSONResponse(status_code=422, content={"detail": str(exc), "reason": "run_limit", "limit": exc.reason})
 
 
+from app.services import worker_crashes as _worker_crashes  # noqa: E402
+
+
+@app.exception_handler(_worker_crashes.EngineCrashed)
+async def _engine_crashed(request, exc: _worker_crashes.EngineCrashed):
+    """A model worker that crashed (#684): the plain message, with the
+    record; the worker has already been restarted."""
+    return JSONResponse(status_code=500, content={"detail": str(exc), "reason": "engine_crash", "crash": exc.crash})
+
+
 @app.exception_handler(edit_lock.ModelIsViewOnly)
 async def _model_is_view_only(request, exc: edit_lock.ModelIsViewOnly):
     """A generated write refused because the model is locked (#1116, #1309).

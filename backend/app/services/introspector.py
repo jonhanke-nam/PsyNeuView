@@ -13,7 +13,7 @@ import sys
 import numpy as np
 from pathlib import Path
 
-from app.services import model_folder
+from app.services import model_folder, worker_crashes
 from app.services.fresh_source import module_spec
 
 from app.services.open_limits import OpenStopped
@@ -70,6 +70,8 @@ def load_and_introspect(
             # the app answers with the reason, never a server error.
             raise OpenStopped(result["open_stopped"], result["error"])
         if "compositions" not in result and "error" in result:
+            # A worker that crashed is said in plain words (#684).
+            worker_crashes.raise_if_crashed(result)
             raise RuntimeError(result["error"])
         return result
     with assistant_review.guard_imports():

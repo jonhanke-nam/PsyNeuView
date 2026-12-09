@@ -25,7 +25,7 @@ from pathlib import Path
 
 import os
 
-from app.services import bounded_run, os_sandbox, run_limits
+from app.services import bounded_run, os_sandbox, run_limits, worker_crashes
 from app.services.assistant import review as assistant_review
 from app.services.sandbox import WORKER_PATH, RESULT_MARKER
 
@@ -285,6 +285,12 @@ class JobManager:
         limit_reason = limit_watch.reason or limit_reason or run_limits.exit_reason(returncode)
         if limit_reason:
             job.finish("error", error=run_limits.message(limit_reason))
+            return
+        # A worker that crashed is said in plain words and recorded (#684).
+        crash = worker_crashes.record(returncode, task=job.kind, worker="Learn worker",
+                                      model=job.config.get("file_path"), pid=proc.pid)
+        if crash is not None:
+            job.finish("error", error=crash["message"])
             return
         if returncode != 0 or result_str is None:
             stderr = _available(proc.stderr)

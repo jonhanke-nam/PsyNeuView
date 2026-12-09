@@ -21,7 +21,7 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from app.services import os_sandbox, run_limits
+from app.services import os_sandbox, run_limits, worker_crashes
 from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from typing import Callable, Optional
@@ -365,12 +365,10 @@ class WarmWorker:
                 try:
                     line = lines.next(min(deadline, time.time() + 0.5))
                 except EOFError:
-                    self._restart()
-                    return {"error": "Worker closed connection"}
+                    return self._died(task, params, "Worker closed connection")
                 if line is None:
                     if self._proc.poll() is not None:
-                        self._restart()
-                        return {"error": "Worker process died during execution"}
+                        return self._died(task, params, "Worker process died during execution")
                     continue
                 if _relay_progress(on_progress, line):
                     continue
@@ -380,8 +378,7 @@ class WarmWorker:
                     except EOFError:
                         result_line = None
                     if result_line is None:
-                        self._restart()
-                        return {"error": "Worker closed connection"}
+                        return self._died(task, params, "Worker closed connection")
                     elapsed = time.time() - t0
                     logger.info(f"[perf] {self.NAME.lower()} {task}: {elapsed:.2f}s")
                     try:
@@ -398,8 +395,16 @@ class WarmWorker:
 
         except (BrokenPipeError, OSError) as e:
             logger.warning(f"Warm worker pipe error: {e}, restarting...")
-            self._restart()
-            return {"error": f"Worker communication error: {e}"}
+            return self._died(task, params, f"Worker communication error: {e}")
+
+    def _died(self, task: str, params: dict, fallback: str) -> dict:
+        """The worker ended without an answer: restart it, and say so in
+        plain words when it crashed (#684). Caller holds `self._lock`."""
+        proc = self._proc
+        code = worker_crashes.exit_code(proc)
+        self._restart()
+        return worker_crashes.died(code, task=task, worker=self.NAME, model=params.get("file_path"),
+                                   pid=proc.pid if proc is not None else None, fallback=fallback)
 
 
 def _timed_out(task: str, timeout: int) -> dict:
@@ -667,6 +672,12 @@ class ForkServer(WarmWorker):
                         # The child has ended: its answer, if any, is already
                         # in our output pipe.
                         result = self._answer_in_hand(expected)
+                        if result is None:
+                            # No answer: a crash is said in plain words (#684).
+                            result = worker_crashes.died(
+                                worker_crashes.returncode_from_wait_status(_done_status(done)),
+                                task=task, worker=self.NAME, model=params.get("file_path"),
+                                pid=self._child_pid)
                         break
                 line = self._out.next(min(deadline, time.time() + 0.2))
                 if line is None:
@@ -744,6 +755,14 @@ class ForkServer(WarmWorker):
                     kill()
                 except OSError:
                     pass
+
+
+def _done_status(line: str) -> int | None:
+    """The child's raw wait status from the fork server's end line."""
+    try:
+        return int(line.split()[1])
+    except (IndexError, ValueError):
+        return None
 
 
 def _end_group(pid: int) -> None:
@@ -1304,6 +1323,11 @@ def _run_cold_unwatched(task, params, timeout, payload, policy, started, t0) -> 
 
         if run_limits.exit_reason(result.returncode):
             return {"error": run_limits.message(run_limits.CPU), "run_limit": run_limits.CPU}
+        crash = worker_crashes.record(result.returncode, task=task, worker="One-shot worker",
+                                      model=params.get("file_path"),
+                                      pid=started[0].pid if started else None)
+        if crash is not None:
+            return worker_crashes.answer(crash)
         if result.returncode != 0:
             # #1101: this used to drop only FutureWarning and then take the last
             # ten lines. PsyNeuLink emits warnings in volume, so for some models
