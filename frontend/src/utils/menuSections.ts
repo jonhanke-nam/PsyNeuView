@@ -86,3 +86,50 @@ export function buildMenuSections(node: TaxonomyNode, inlineMax = INLINE_MAX): M
   walk(node, node.label);
   return out;
 }
+
+/**
+ * #696: each category's most used components, one click from its menu, in
+ * this order. Only those the panel shows are offered.
+ */
+export const COMMON_ITEMS: Record<string, string[]> = {
+  mechanisms: ["TransferMechanism", "ProcessingMechanism", "DDM"],
+  projections: ["MappingProjection"],
+  compositions: ["Composition", "AutodiffComposition"],
+  functions: ["Linear", "Logistic"],
+};
+
+/** How many recent components a category's menu lists. */
+export const RECENT_IN_MENU = 3;
+
+/**
+ * #696: the quick sections at the top of a category's menu: Recent (this
+ * category's, newest first), Favorites, then Common. Recent leaves out what
+ * is already a favourite, so no row is listed twice in Recent and Favorites;
+ * Common always lists the same rows, so they stay where they are.
+ */
+export function quickSections(
+  category: TaxonomyNode,
+  opts: { recent?: string[]; favorites?: string[]; withRecent?: boolean },
+): MenuSection[] {
+  const leaves = new Map<string, TaxonomyNode>();
+  const collect = (n: TaxonomyNode) => {
+    if (isLeaf(n)) leaves.set(n.def!.type, n);
+    else n.children?.forEach(collect);
+  };
+  collect(category);
+  const rows = (kind: string, types: string[]): TaxonomyNode[] =>
+    types
+      .filter((t) => leaves.has(t))
+      .map((t) => ({ ...leaves.get(t)!, id: `${category.id}#${kind}.${t}` }));
+  const out: MenuSection[] = [];
+  const favs = (opts.favorites ?? []).filter((t) => leaves.has(t));
+  if (opts.withRecent) {
+    const recent = rows("recent", (opts.recent ?? []).filter((t) => !favs.includes(t))).slice(0, RECENT_IN_MENU);
+    if (recent.length) out.push({ kind: "items", id: `${category.id}#recent`, heading: "Recent", leaves: recent });
+    const fav = rows("favorites", favs);
+    if (fav.length) out.push({ kind: "items", id: `${category.id}#favorites`, heading: "Favorites", leaves: fav });
+  }
+  const common = rows("common", COMMON_ITEMS[category.id] ?? []);
+  if (common.length) out.push({ kind: "items", id: `${category.id}#common`, heading: "Common", leaves: common });
+  return out;
+}

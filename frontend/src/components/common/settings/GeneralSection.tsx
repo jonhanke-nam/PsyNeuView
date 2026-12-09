@@ -12,6 +12,8 @@
 
 import { DEFAULT_LIVE_PREVIEW_MS, LIVE_PREVIEW_DELAYS, useLivePreviewStore } from "@/stores/livePreviewStore";
 import { useEffect, useState } from "react";
+import { DEFAULT_PLACE_MODE, PLACE_MODES, isPlaceMode, usePlaceModeStore } from "@/stores/placeModeStore";
+import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { useGitHubStore } from "@/stores/githubStore";
 import {
@@ -79,6 +81,7 @@ export function GeneralSection({
         <div style={{ ...mutedStyle, marginTop: 10 }}>Where models are saved, and every other folder: Folders.</div>
       </Group>
       <Group id="editing-graph" title="Editing the graph">
+        <PlaceModeRow />
         <ProjectionOrderRow />
       </Group>
       <Group id="run-inputs" title="Run inputs">
@@ -379,6 +382,39 @@ function LivePreviewRow() {
           <option key={d.ms} value={d.ms}>
             {d.label}
             {d.ms === DEFAULT_LIVE_PREVIEW_MS ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/**
+ * #696: after placing a component, keep it picked up for the next one (the
+ * default), or put it back after one.
+ */
+function PlaceModeRow() {
+  const mode = usePlaceModeStore((s) => s.mode);
+  const setMode = usePlaceModeStore((s) => s.setMode);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 10 }}>
+      <SettingLabel title="After placing a component" htmlFor="setting-place-mode">
+        A component picked up in the Components panel goes where you click on the graph. Keep placing
+        puts down another at each click until you press Esc, click the picked item again or pick something
+        else; a projection stays ready for the next pair of nodes. Place once puts it back after one
+        ({optionKeyName()}-click still places several).
+      </SettingLabel>
+      <select
+        id="setting-place-mode"
+        data-testid="setting-place-mode"
+        value={mode}
+        onChange={(e) => { if (isPlaceMode(e.target.value)) setMode(e.target.value); }}
+        style={{ marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" }}
+      >
+        {PLACE_MODES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_PLACE_MODE ? " (default)" : ""}
           </option>
         ))}
       </select>

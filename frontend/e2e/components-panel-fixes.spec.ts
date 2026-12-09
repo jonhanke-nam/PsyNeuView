@@ -163,6 +163,9 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     expect(await recents()).toEqual([]);
     await page.getByPlaceholder("Search components…").fill("");
     await expect(page.getByText("Recently Used", { exact: false })).toHaveCount(0);
+    // #696: refused, the pick stays (Keep placing); Esc ends it before the next pick.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
 
     // The same add, now allowed, is recorded.
     await page.unroute("**/api/model/structural-change");

@@ -220,6 +220,9 @@ interface PaletteState {
   toggleFavorite: (type: string) => void;
   addRecentlyUsed: (type: string) => void;
   openCompactFlyout: (nodeId: string, fromKeyboard?: boolean) => void;
+  /** #696: what was typed into a strip menu, which then searches. */
+  flyoutQuery: string;
+  setFlyoutQuery: (query: string) => void;
   closeCompactFlyout: () => void;
   /**
    * #620, #621: the items this PsyNeuLink can't make, with why, as the model
@@ -342,6 +345,8 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
     localStorage.setItem(LS_RECENTS, JSON.stringify(recents));
     set({ recentlyUsed: recents });
   },
-  openCompactFlyout: (nodeId, fromKeyboard = false) => set({ compactFlyoutNodeId: nodeId, compactFlyoutFromKeyboard: fromKeyboard }),
-  closeCompactFlyout: () => set({ compactFlyoutNodeId: null, compactFlyoutFromKeyboard: false }),
+  openCompactFlyout: (nodeId, fromKeyboard = false) => set({ compactFlyoutNodeId: nodeId, compactFlyoutFromKeyboard: fromKeyboard, flyoutQuery: "" }),
+  closeCompactFlyout: () => set({ compactFlyoutNodeId: null, compactFlyoutFromKeyboard: false, flyoutQuery: "" }),
+  flyoutQuery: "",
+  setFlyoutQuery: (flyoutQuery) => set({ flyoutQuery }),
 }));

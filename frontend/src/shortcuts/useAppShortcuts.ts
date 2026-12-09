@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { applyHistoryStep } from "@/hooks/useUndoRedo";
+import { usePaletteStore } from "@/stores/paletteStore";
 import type { AnyPanel } from "@/stores/layoutStore";
 import { useModelStore } from "@/stores/modelStore";
 import { displayBinding } from "./binding";
@@ -80,6 +81,8 @@ function buildActions(): Record<string, () => boolean | void> {
       if (!pending) return false;
       store.setPendingConditionGesture(null);
       store.setPendingProjectionGesture(null);
+      // #696: a projection kept picked up (Keep placing) ends with it.
+      usePaletteStore.getState().setArmed(null);
       return true;
     },
   };

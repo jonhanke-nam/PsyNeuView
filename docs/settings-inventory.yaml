@@ -337,6 +337,23 @@ settings:
       check answers syntax errors and undefined names without running the
       model (#256).
 
+  - id: place-mode
+    label: General ▸ Editing the graph ▸ After placing a component
+    keywords: ["place", "placing", "keep", "several", "once", "add", "Esc", "components panel", "pick up"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.graph.placeMode); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-place-mode
+    notes: >-
+      What happens after a component picked up in the Components panel is put
+      on the graph (#696). Keep placing until Esc (default): it stays picked
+      up and highlighted, each click on the graph places another (each its
+      own Undo), and Esc, a click on the picked item again or picking another
+      ends it; a click on an existing mechanism selects it rather than
+      placing; a projection stays ready for the next pair of nodes, a
+      function for the next mechanism. Place once: one placement, then it is
+      put back; Option-click still places several.
+
   - id: projection-order
     label: General ▸ Editing the graph ▸ Connecting with a projection
     keywords: ["projection", "connect", "sender", "receiver", "order", "direction", "components panel"]

@@ -43,6 +43,7 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { usePaletteStore } from "@/stores/paletteStore";
+import { keepsPicked, usePlaceModeStore } from "@/stores/placeModeStore";
 import { MechanismNode } from "./MechanismNode";
 import { CompositionNode } from "./CompositionNode";
 import { CIMNode } from "./CIMNode";
@@ -71,6 +72,8 @@ import { addNodeToModel, deleteProjection, deleteSchedulingCondition, editBroke,
 import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
 import { ParameterEstimationDialog } from "./ParameterEstimationDialog";
+import { PlaceGhost } from "./PlaceGhost";
+import { Button } from "@/components/common/Button";
 import { type Direction, ProjectionDirectionChooser } from "./ProjectionDirectionChooser";
 import { firstRole, useProjectionOrderStore } from "@/stores/projectionOrderStore";
 import { inNodeLayer } from "./canvasLayers";
@@ -762,6 +765,7 @@ export function GraphCanvas() {
 
   // #252: a component picked up in the panel goes where the graph is clicked.
   const armed = usePaletteStore((s) => s.armed);
+  const placeMode = usePlaceModeStore((s) => s.mode);
   const projectionOrder = useProjectionOrderStore((s) => s.order);
   // #348/#349: a function isn't a node. It goes onto a mechanism, as its
   // function=, and is never written into the code by itself. Picked up and
@@ -787,15 +791,24 @@ export function GraphCanvas() {
     return true;
   }, [filePath, setSource, loadModelFromServer, addNotification]);
 
+  // #696: placements one after another, so each new name is worked out from
+  // the model the one before it made (quick clicks never reuse a name).
+  const placeQueue = useRef<Promise<unknown>>(Promise.resolve());
   const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string; data?: any }): boolean => {
     const pick = usePaletteStore.getState().armed;
     if (!pick || !filePath) return false;
+    // #696: Keep placing (the default) keeps it picked up until Esc; Place
+    // once puts it back after one, unless Option is held.
+    const keep = keepsPicked(usePlaceModeStore.getState().mode, e.altKey);
     if (isFunctionType(pick.type)) {
-      // Refused, the pick stays; put on, it is put down unless Option is held.
-      if (putFunctionOn(pick.type, onNode) && !e.altKey) usePaletteStore.getState().setArmed(null);
+      // Refused, the pick stays; put on, it is put down unless kept.
+      if (putFunctionOn(pick.type, onNode) && !keep) usePaletteStore.getState().setArmed(null);
       return true;
     }
     if (isProjectionType(pick.type)) {
+      // #696: kept picked up, a projection waiting for its second end lets
+      // the node click finish it, as when it is not kept.
+      if (useModelStore.getState().pendingProjectionGesture) return false;
       // #618: a projection connects two nodes. Picked up, the first node
       // clicked is one end (the sender, the receiver or either, by Settings
       // ▸ General ▸ Connecting with a projection); the next click names the
@@ -809,10 +822,14 @@ export function GraphCanvas() {
           firstRole: firstRole(useProjectionOrderStore.getState().order),
           projType: pick.type,
         });
-        usePaletteStore.getState().setArmed(null);
+        // #696: kept, it stays ready for the next pair once this one is made.
+        if (!keep) usePaletteStore.getState().setArmed(null);
       }
       return true;
     }
+    // #696: while placing several, a click on a mechanism (or any node but a
+    // composition, which it can go into) selects it rather than placing.
+    if (usePlaceModeStore.getState().mode === "keep" && onNode && onNode.type !== "compositionNode") return false;
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     // Inside a composition, it goes into that composition: the frame of the
     // node clicked, or else the innermost open frame around the point. (Open
@@ -840,13 +857,12 @@ export function GraphCanvas() {
     const composition = (frame?.data as { varName?: string } | undefined)?.varName?.replace(/^cluster::/, "");
     const origin = composition ? frame!.internals.positionAbsolute : null;
     // #625: Recently Used records it only once it was added.
-    void addNodeToModel(
-      filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification,
-      origin ? { x: at.x - origin.x, y: at.y - origin.y } : at,
-      composition,
-    ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); });
-    // Option (Alt) keeps it picked up, for putting down several.
-    if (!e.altKey) usePaletteStore.getState().setArmed(null);
+    const point = origin ? { x: at.x - origin.x, y: at.y - origin.y } : at;
+    placeQueue.current = placeQueue.current
+      .then(() => addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, point, composition))
+      .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); })
+      .catch(() => {});
+    if (!keep) usePaletteStore.getState().setArmed(null);
     return true;
   }, [filePath, setSource, loadModelFromServer, addNotification, screenToFlowPosition, getInternalNode, putFunctionOn, setPendingProjectionGesture]);
   // #411: picked up from the keyboard, KeyboardPlacer puts it down: at a
@@ -1448,7 +1464,11 @@ export function GraphCanvas() {
           // pressed look, the closed hand for a drag, and the pointer over a
           // control point (never the hand).
           // #252: a crosshair while a component waits to be put down.
-          className={graphPointerClass(pointer) + (armed ? " graph-placing" : "")}
+          className={
+            graphPointerClass(pointer) + (armed ? " graph-placing" : "")
+            // #696: placing several, a click on a mechanism selects it, so the pointer there is the plain one.
+            + (armed && placeMode === "keep" && !isProjectionType(armed.type) && !isFunctionType(armed.type) ? " graph-placing-keep" : "")
+          }
           style={{
             flex: 1,
             minWidth: 0,
@@ -1478,14 +1498,18 @@ export function GraphCanvas() {
                 borderRadius: 6,
                 fontSize: "var(--pnv-fs-13)",
                 boxShadow: "var(--pnv-shadow-banner)",
+                // #696: the bar's Done button takes clicks; the rest lets them through.
                 pointerEvents: "none",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
               }}
             >
               Click the node that <b>{pendingConditionGesture.ownerLabel}</b> should
               wait for, then it runs when that node finishes. <span style={{ opacity: 0.8 }}>Esc to cancel.</span>
             </div>
           )}
-          {armed && (
+          {armed && !pendingProjectionGesture && (
             <div
               data-testid="place-component-hint"
               id="place-component-hint"
@@ -1517,21 +1541,43 @@ export function GraphCanvas() {
                   ) : (
                     <>Click either node this projection (<b>{armed.label}</b>{classAfter(armed)}) connects, then the other.</>
                   )}{" "}
-                  <span>Esc to cancel.</span>
+                  <span>{placeMode === "keep" ? "Then the next pair · Esc to finish." : "Esc to cancel."}</span>
                 </>
               ) : isFunctionType(armed.type) ? (
                 <>
                   Click a mechanism to give it this function (<b>{armed.label}</b>{classAfter(armed)}).{" "}
                   {/* Full white: at 0.8 it fell below WCAG AA on the blue. */}
-                  <span>Esc to cancel.</span>
+                  <span>{placeMode === "keep" ? "Keep clicking to give it to more · Esc to finish." : "Esc to cancel."}</span>
                 </>
+              ) : placeMode === "keep" ? (
+                // #696: placing several until Esc, the default (the owner's wording).
+                <span>
+                  Placing <b>{armed.label}</b>{classAfter(armed)}: click to add · keep clicking for more · Done (Esc)
+                </span>
               ) : (
                 <>
                   Click where the new <b>{armed.label}</b>{classAfter(armed)} should go.{" "}
                   <span>{optionKeyName()}-click to put down several. Esc to cancel.</span>
                 </>
               )}
+              {placeMode === "keep" && !(armed.viaKeyboard && keyboardNote) && (
+                <Button
+                  kind="small"
+                  data-testid="place-component-done"
+                  onClick={() => usePaletteStore.getState().setArmed(null)}
+                  style={{ pointerEvents: "auto" }}
+                >
+                  Done
+                </Button>
+              )}
             </div>
+          )}
+          {/* #696: said once when placing starts, for a screen reader. */}
+          <div aria-live="polite" className="pnv-sr-only" data-testid="place-component-announce">
+            {armed && !armed.viaKeyboard ? `Placing ${armed.label}. Press Escape to finish` : ""}
+          </div>
+          {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && (
+            <PlaceGhost label={armed.label} type={armed.type} container={containerRef} />
           )}
           {directionChooser && (
             <ProjectionDirectionChooser
