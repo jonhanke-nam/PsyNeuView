@@ -44,7 +44,7 @@ steps:
     anchor:
       node: color_hidden
     instruct: >-
-      Select color_hidden — the colour-naming pathway. Its Logistic gain is the
+      Select color_hidden — the color-naming pathway. Its Logistic gain is the
       parameter that makes this pathway weak relative to word reading.
     say: >-
       This is the colour-naming pathway. Its gain keeps it weaker than
@@ -99,7 +99,7 @@ steps:
     anchor:
       node: color_hidden
     instruct: >-
-      Raise color_hidden's gain to 2.5. You are making colour naming compete
+      Raise color_hidden's gain to 2.5. You are making color naming compete
       harder against word reading.
     say: >-
       Raise colour naming's gain to 2.5, so it competes harder.

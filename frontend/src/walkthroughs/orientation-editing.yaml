@@ -148,7 +148,7 @@ steps:
       previewed: the canvas follows, the orange dot shows, and nothing is
       written until you press Save. A change made in the Inspector or on the
       canvas, and an undo or redo, is written to the file straight away, so
-      Save stays greyed out. The next part is about where that file lives.
+      Save stays grayed out. The next part is about where that file lives.
     say: >-
       Typed code is previewed until you save. Inspector and canvas changes are written at once.
       Next: where files live.

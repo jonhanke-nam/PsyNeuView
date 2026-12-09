@@ -55,6 +55,7 @@ import {
 } from "@/utils/tutorialGuard";
 import { clearProgress, progressFor, saveProgress, STALE_MESSAGE } from "@/utils/tutorialProgress";
 import { requestSave } from "@/utils/saveRequest";
+import { useT } from "@/i18n/language";
 import { applyTutorialView, restoreTutorialView } from "@/utils/tutorialView";
 
 /** Where a docs page is read: the repo's `docs/` folder on devel. */
@@ -74,6 +75,9 @@ function speechEngine(): SpeechEngine | null {
 }
 
 export function TourBar() {
+  // Interface spelling (#660): the instruction is on-screen text; the
+  // spoken caption (`say`) matches the recorded audio and is never respelled.
+  const spell = useT();
   const { walkthrough, step, stepIndex, complete, finished, offModel } = useTourProgress();
   const modelPath = useTourStore((s) => s.modelPath);
   const notice = useTourStore((s) => s.notice);
@@ -410,12 +414,12 @@ export function TourBar() {
   const instruction = finished
     ? "✓ Walkthrough complete."
     : waiting
-      ? step && fillShortcutKeys(step.instruct, shortcuts)
+      ? step && spell(fillShortcutKeys(step.instruct, shortcuts))
       : complete
         ? "✓ Done."
       : holdForPointer
         ? "…"
-        : step && fillShortcutKeys(step.instruct, shortcuts);
+        : step && spell(fillShortcutKeys(step.instruct, shortcuts));
 
   return (
     <div
