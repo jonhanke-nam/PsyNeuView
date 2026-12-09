@@ -2321,6 +2321,10 @@ def _task_learn_composition(comp, module, params, pnl):
                 + json.dumps({"epoch": e + 1, "epochs": epochs, "loss": loss, "metric": "loss"}),
                 flush=True,
             )
+            if loss is not None and not np.isfinite(loss):
+                # Diverged (#683): later epochs can only stay NaN or infinite,
+                # so stop here; the job layer reports the epoch.
+                break
         epoch_losses = [l for l in epoch_losses if l is not None]
     else:
         comp.learn(

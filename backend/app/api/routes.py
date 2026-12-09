@@ -68,6 +68,7 @@ def _attach_dangling(model: dict, source: str) -> dict:
     return model
 from app.services.executor import run_model, get_input_nodes, learn_model
 from app.services.jobs import job_manager, build_provenance
+from app.services.json_safe import safe_learn_result
 from app.services import run_progress
 from app.services import trained_weights
 from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
@@ -2352,7 +2353,8 @@ async def learn_model_endpoint(request: LearnModelRequest):
         # so the frontend can surface a capability explanation (#475 pattern).
         status = 422 if result.get("notLearnable") else 400
         raise HTTPException(status_code=status, detail=result["error"], headers=_error_headers(result))
-    return result
+    # NaN and infinity have no JSON form: a diverged training sent as is was a 500 (#683).
+    return safe_learn_result(result)
 
 
 def _keep_learned_weights(file_path: str, result: dict, started_from: dict | None) -> None:

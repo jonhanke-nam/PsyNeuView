@@ -95,6 +95,9 @@ interface ProgressEvent {
 interface JobResult {
   finalLoss: number | null;
   epochLosses: number[];
+  // #683: the training diverged — its loss became infinite ("inf") or stopped
+  // being a number ("nan") at this epoch. Its weights were not kept.
+  diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
   epochs: number;
   learningRate: number | null;
   numTrials: number;
@@ -111,7 +114,8 @@ interface JobResult {
   weights?: WeightsStatus;
 }
 
-type JobPhase = "idle" | "submitting" | "running" | "done" | "error" | "canceled";
+// "diverged" (#683): the job finished, but its loss became NaN or infinite.
+type JobPhase = "idle" | "submitting" | "running" | "done" | "diverged" | "error" | "canceled";
 
 function isValidCell(s: string): boolean {
   const t = s.trim();
@@ -570,7 +574,7 @@ export function LearnPanel() {
             .then((r) => r.json())
             .then((snap) => {
               setResult(snap.result || null);
-              setPhase("done");
+              setPhase(snap.result?.diverged ? "diverged" : "done");
             })
             .catch(() => setPhase("done"));
         } else if (ev.type === "canceled") {
@@ -594,7 +598,7 @@ export function LearnPanel() {
             setProgress(snap.progress || []);
             if (snap.status === "done") {
               setResult(snap.result || null);
-              setPhase("done");
+              setPhase(snap.result?.diverged ? "diverged" : "done");
             } else if (snap.status === "error") {
               setError(snap.error || "Training failed");
               setErrorId(snap.result?.errorId || null);
@@ -957,6 +961,13 @@ export function LearnPanel() {
               Training… epoch {progress.length}/{epochs}
               {lastLoss != null && <> — {metricWord} {formatMetricValue(lastLoss)}</>}
               {jobId && <span style={{ color: "var(--pnv-text-faint)" }}> (job {jobId})</span>}
+            </span>
+          )}
+          {phase === "diverged" && result?.diverged && (
+            <span data-testid="learn-diverged" style={{ color: "var(--pnv-danger)", fontWeight: 600 }}>
+              Training diverged{result.diverged.epoch != null && <> at epoch {result.diverged.epoch}</>} (the{" "}
+              {metricWord} {result.diverged.value === "nan" ? "stopped being a number" : "became infinite"}). Try a
+              smaller learning rate.
             </span>
           )}
           {phase === "done" && (
