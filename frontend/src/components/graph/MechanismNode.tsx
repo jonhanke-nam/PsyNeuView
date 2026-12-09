@@ -240,6 +240,25 @@ export const MechanismNode = memo(function MechanismNode({
   // carry no projection) keep their fixed dot.
   const floatingPorts = useGraphSettings((s) => s.floatingPorts);
   const showConnDots = showPortDots && !floatingPorts;
+  // #656: a port no projection uses has no edge to draw its dot, so under
+  // floating attachment it keeps its fixed dot: every port shows with Show
+  // ports on, a newly added one included. Read as one string, so the node
+  // redraws only when its own unused ports change.
+  const unusedPorts = useModelStore((s) => {
+    if (!showPortDots || !floatingPorts) return "";
+    const d = data as { inputPorts?: { name: string }[]; outputPorts?: { name: string }[] };
+    const used = new Set<string>();
+    for (const e of s.edges) {
+      if (e.target === id) used.add(`in:${e.targetHandle ?? d.inputPorts?.[0]?.name ?? ""}`);
+      if (e.source === id) used.add(`out:${e.sourceHandle ?? d.outputPorts?.[0]?.name ?? ""}`);
+    }
+    return [
+      ...(d.inputPorts ?? []).map((p) => `in:${p.name}`),
+      ...(d.outputPorts ?? []).map((p) => `out:${p.name}`),
+    ].filter((k) => !used.has(k)).join("\n");
+  });
+  const portDotShown = (role: "in" | "out", name: string) =>
+    showConnDots || (unusedPorts !== "" && unusedPorts.split("\n").includes(`${role}:${name}`));
   const showNodeNames = useGraphSettings((s) => s.showNodeNames);
   const showNodeElements = useGraphSettings((s) => s.showNodeElements);
   const showExecutionOrder = useGraphSettings((s) => s.showExecutionOrder);
@@ -1115,7 +1134,7 @@ export const MechanismNode = memo(function MechanismNode({
                     width: 8,
                     height: 8,
                     border: "2px solid var(--pnv-surface)",
-                    visibility: showConnDots ? "visible" : "hidden",
+                    visibility: portDotShown("in", port.name) ? "visible" : "hidden",
                     cursor: "help",
                   }}
                 >
@@ -1147,7 +1166,7 @@ export const MechanismNode = memo(function MechanismNode({
                     width: 8,
                     height: 8,
                     border: "2px solid var(--pnv-surface)",
-                    visibility: showConnDots ? "visible" : "hidden",
+                    visibility: portDotShown("out", port.name) ? "visible" : "hidden",
                     cursor: "help",
                   }}
                 >
