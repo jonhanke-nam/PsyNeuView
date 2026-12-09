@@ -210,10 +210,10 @@ both trials and that the drag wrote a second `MappingProjection` into
 **What stays in the notebook.** `add_linear_processing_pathway`, which makes
 each projection for you; here every projection is written out as a
 `MappingProjection`. `show_graph()` is the canvas. The names `Colors` and
-`Response` stay there, since `input_node` and `output_node` play them; and
-renaming in the Inspector changes a node's `name=`, not the Python variable
-that holds it, so the code still calls the word unit
-`New_TransferMechanism_1`. The pre-trained Stroop model that follows in the
+`Response` stay there, since `input_node` and `output_node` play them.
+Renaming the word unit in the Inspector renames its Python variable as well as
+its `name=`, since the two were the same, so the code calls it `words`
+throughout. The pre-trained Stroop model that follows in the
 notebook is lesson 5.
 
 ### 5. The pre-trained Stroop model — Cohen, Dunbar and McClelland (1990)

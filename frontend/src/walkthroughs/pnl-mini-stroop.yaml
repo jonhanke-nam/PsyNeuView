@@ -81,8 +81,8 @@ steps:
       node: New_TransferMechanism_1
     instruct: >-
       Name it as the notebook does. Select New_TransferMechanism_1,
-      double-click its name at the top of the Inspector, type words and
-      press Enter.
+      click its name at the top of the Inspector, type words and press
+      Enter. Its variable in the code becomes words too.
     say: >-
       Name it words.
     done:
