@@ -21,6 +21,10 @@
  * Switching to another composition in the same file makes them stale too: they
  * describe the composition that ran, not the one now chosen. Switching back
  * makes them current again.
+ *
+ * So does choosing another trial set, or changing a trial, after a run (#673):
+ * the results are from the trials that ran, not the ones the Run tab shows.
+ * Putting the same trials back makes them current again.
  */
 import { useModelStore } from "./modelStore";
 import { useRunResults, type RunResults } from "./runResultsStore";

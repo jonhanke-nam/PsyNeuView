@@ -95,6 +95,9 @@ Escape, which every row has.
 | Layout menu | menu | `layout/Toolbar.tsx` | `layout-menu-list` | Layout ▾ | the Layout button, click outside, a pick | leaves focus |
 | Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs | the Tutorials button, click outside, a pick | leaves focus |
 | Help menu | menu | `layout/HelpMenu.tsx` | `help-menu-list` | Help ▾ | the Help button, click outside, a pick | leaves focus |
+| Trial set menu | menu | `inspector/TrialSetBar.tsx` | `trial-set-menu` | Set ▾ beside the Trial set selector in the Run and Learn tabs (#673) | the Set button, click outside, a pick | leaves focus |
+| Name a trial set | dialog | `inspector/TrialSetDialogs.tsx` | `trial-set-name-dialog` | Set ▾ New set…, Save these trials as a set…, Duplicate…, Rename… (#673) | ×, click outside, Cancel, the action | trap |
+| Import trials | dialog | `inspector/TrialSetDialogs.tsx` | `trial-import-dialog` | Set ▾ Import trials from a file… (#673) | ×, click outside, Cancel, Load, Save as a set | trap |
 | Keyboard Shortcuts | dialog | `common/KeyboardShortcutsReference.tsx` | `shortcuts-reference` | Help ▸ Keyboard Shortcuts; ⌘/ (Ctrl+/); ? away from typing; Settings ▸ Keyboard shortcuts; the Mac app's Help ▸ Keyboard Shortcuts | ×, click outside, Close, Change shortcuts… | trap |
 | Developer-mode menu | menu | `layout/DeveloperModeIndicator.tsx` | `developer-mode-menu` | the Developer badge (developer mode) | the badge, click outside, a pick | leaves focus |
 | History | dialog | `common/HistoryPanel.tsx` | `history-panel` | the History button | ×, click outside, the History button | no trap |

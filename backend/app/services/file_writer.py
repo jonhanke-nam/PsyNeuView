@@ -11,7 +11,7 @@ import secrets
 import stat
 from pathlib import Path
 
-from app.services import edit_lock, pnl_source_guard
+from app.services import edit_lock, pnl_source_guard, trial_sets
 from app.services.code_view import code_only_lines, code_only_text
 from app.services.watcher import file_watcher
 
@@ -619,6 +619,8 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         add_port: {var_name, port_kind, name, size?, existing} (#656)
         remove_port: {var_name, port_kind, name} (#656)
         set_controller / remove_controller: see controller_writer (#658)
+        add_trial_set / rename_trial_set / duplicate_trial_set /
+        delete_trial_set: see ``trial_sets`` (#673)
 
     Returns the updated source.
     """
@@ -672,6 +674,11 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         from app.services.controller_writer import remove_controller
 
         source = remove_controller(source, changes)
+    elif action in trial_sets.SET_ACTIONS:
+        # Trial sets (#673): module-level dicts in PsyNeuLink's own shapes.
+        source = trial_sets.apply(source, changes)
+        write_generated_source(path, source, operation="change a trial set")
+        return source
     else:
         raise ValueError(f"Unknown structural action: {action}")
 

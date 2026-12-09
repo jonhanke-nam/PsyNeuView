@@ -51,6 +51,7 @@
  */
 
 import { create } from "zustand";
+import type { InputSet } from "@/types/model";
 import { sameView, type GraphView } from "@/utils/graphView";
 import type { Node, Edge } from "@xyflow/react";
 import { sameRoutes, type EdgeRouteMap } from "@/utils/edgeRoutes";
@@ -96,6 +97,12 @@ export interface Snapshot {
    * keeps them. Undo and redo put them back.
    */
   edgeRoutes?: EdgeRouteMap;
+  /**
+   * The trial sets the step's code declares (#673). Built with the model, not
+   * kept in the graph, so a Redo back to the code on disk (which isn't
+   * built again) would otherwise keep the sets of the step it left.
+   */
+  inputSets?: InputSet[];
   /**
    * A step that only reshapes arrows (#164): kept when its arrows' routes
    * differ from the step before, though the code and the graph are the same.

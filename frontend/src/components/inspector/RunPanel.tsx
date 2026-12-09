@@ -12,6 +12,8 @@ import { OutputLabelTag } from "./OutputLabelTag";
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import { motionReduced } from "@/stores/reduceMotionStore";
+import { inputsKey, useTrialSetRequest, type ParsedTrials, type TrialSetNode, type TrialsPayload } from "@/utils/trialSets";
+import { TrialSetBar, TrialSetHint, TYPED } from "./TrialSetBar";
 import {
   defaultPortText,
   formatTensor,
@@ -262,6 +264,19 @@ export function RunPanel() {
   const gridFileRef = useRef<string | null>(null);
   const inputSetNameRef = useRef("");
   inputSetNameRef.current = inputSetName;
+  // #673: the set to show once the code is re-read after a trial-set edit
+  // (a set just written, or TYPED to keep the typed trials); null otherwise.
+  const pendingSetRef = useRef<string | null>(null);
+  // The typed trials, for keeping them across a same-file reload (#673).
+  const inputCellsRef = useRef<Record<string, string[][]>>({});
+  // True once the trials shown are the learner's own (typed, pasted, loaded
+  // from a file or a record), not a set or the defaults: only those are kept
+  // across a reload as "Typed trials" (#673).
+  const typedRef = useRef(false);
+  const markTyped = useCallback(() => {
+    typedRef.current = true;
+    setInputSetName(TYPED);
+  }, []);
   const storeNodes = useModelStore((s) => s.nodes);
   const storeEdges = useModelStore((s) => s.edges);
   const modelLabels = useModelStore((s) => s.modelLabels);
@@ -279,6 +294,7 @@ export function RunPanel() {
   // nodes share the trial count (numTrials), matching PsyNeuLink's single
   // input dict.
   const [inputCells, setInputCells] = useState<Record<string, string[][]>>({});
+  inputCellsRef.current = inputCells;
   const inputCellGrid = useUIStore((s) => s.inputCellGrid);
   // Undo stack for trial deletion (#528): each ✕ pushes the removed trial's
   // index + per-node values so a mis-click can be reversed. Cleared whenever
@@ -489,9 +505,28 @@ export function RunPanel() {
     // (#57).
     const sameFile = gridFileRef.current === filePath;
     gridFileRef.current = filePath;
-    const kept = sameFile && inputSetNameRef.current
-      ? sets.find((s) => s.name === inputSetNameRef.current)
-      : undefined;
+    const pending = pendingSetRef.current;
+    const want = pending ?? inputSetNameRef.current;
+    const kept = sameFile && want ? sets.find((s) => s.name === want) : undefined;
+    // #673: typed trials ("Typed trials (not saved)") are kept too, node by
+    // node: a reload doesn't replace what the learner typed with a set.
+    const prev = inputCellsRef.current;
+    // Taken once the set it names is here (or it asks to keep the typed trials).
+    if (kept || pending === TYPED || !sameFile) pendingSetRef.current = null;
+    const keepTyped = typedRef.current || pending === TYPED;
+    if (!kept && sameFile && want === TYPED && keepTyped && inputs.some((n) => prev[n.varName])) {
+      const trials = Math.max(1, ...inputs.map((n) => prev[n.varName]?.length ?? 0));
+      const cells: Record<string, string[][]> = {};
+      for (const n of inputs) {
+        cells[n.varName] = prev[n.varName]?.length === trials
+          ? prev[n.varName]
+          : Array.from({ length: trials }, (_, t) => prev[n.varName]?.[t] ?? zeroTexts(n));
+      }
+      setInputCells(cells);
+      setNumTrials(trials);
+      setInputSetName(TYPED);
+      return;
+    }
     const declared = kept ?? preloadable(sets);
     const fromSet = declared
       ? textsFromSet(declared.inputs, inputs, (n) => inputPortShapes(n as InputNodeInfo).length)
@@ -500,6 +535,7 @@ export function RunPanel() {
       setInputCells(fromSet.texts);
       setNumTrials(fromSet.trials);
       setInputSetName(declared.name);
+      typedRef.current = false;
     } else {
       // #674: a same-file reload (a code edit, a fold toggle) keeps the inputs
       // typed in, while they still fit the model's input nodes and ports.
@@ -507,6 +543,7 @@ export function RunPanel() {
       // run look out of date for a change they never made.
       setInputCells((prev) => (sameFile && cellsFit(prev, inputs) ? prev : defaults));
       setInputSetName("");
+      typedRef.current = false;
     }
     setRemovedTrials([]);
   }, [filePath, compositionNames, storeNodes, storeEdges, inputSets]);
@@ -516,7 +553,8 @@ export function RunPanel() {
     [inputSets, compositionName, compositionNames.length],
   );
 
-  // Switch the grid to a declared set, or back to the synthesized defaults.
+  // Switch the grid to a declared set. "Typed trials (not saved)" keeps the
+  // trials shown, to change without changing the set in the code (#673).
   const applyInputSet = useCallback(
     (name: string) => {
       const chosen = runSets.find((s) => s.name === name);
@@ -527,13 +565,13 @@ export function RunPanel() {
         setInputCells(fromSet.texts);
         setNumTrials(fromSet.trials);
         setInputSetName(name);
+        typedRef.current = false;
+        setRemovedTrials([]);
       } else {
-        setInputCells(defaultTexts(inputNodes, numTrials));
-        setInputSetName("");
+        markTyped();
       }
-      setRemovedTrials([]);
     },
-    [runSets, inputNodes, numTrials],
+    [runSets, inputNodes],
   );
 
   // Submit a concrete inputs dict to the backend and wire up the results. Split
@@ -777,6 +815,7 @@ export function RunPanel() {
     }
     setInputCells(cells);
     setNumTrials(record.numTrials || record.inputs[0]?.trials.length || 1);
+    markTyped();
   }, [inputNodes]);
 
   // Re-run a saved record: reflect its inputs in the form and submit them
@@ -821,6 +860,8 @@ export function RunPanel() {
         next[trial][port] = value;
         return { ...prev, [varName]: next };
       });
+      // #673: once a trial is changed, the trials are no longer the set's.
+      if (inputCellsRef.current[varName]?.[trial]?.[port] !== value) markTyped();
     },
     [],
   );
@@ -837,6 +878,7 @@ export function RunPanel() {
       return next;
     });
     setNumTrials((n) => n + 1);
+    markTyped();
   }, [inputNodes]);
 
   const removeTrial = useCallback(
@@ -854,6 +896,7 @@ export function RunPanel() {
         return next;
       });
       setNumTrials((n) => Math.max(1, n - 1));
+      markTyped();
     },
     [inputCells],
   );
@@ -882,6 +925,7 @@ export function RunPanel() {
     });
     setNumTrials(restoredLength);
     setRemovedTrials((stack) => stack.slice(0, -1));
+    markTyped();
   }, [removedTrials, inputCells, inputNodes]);
 
   // CSV escape hatch: parse a pasted block (newline = trial, comma = element,
@@ -913,6 +957,7 @@ export function RunPanel() {
         return next;
       });
       setNumTrials(trials);
+      markTyped();
       // A pasted block reshapes every node's grid; stale snapshots from before
       // the paste would restore rows that no longer fit.
       setRemovedTrials([]);
@@ -949,6 +994,62 @@ export function RunPanel() {
       ),
     [parsedInputs, typingCell],
   );
+
+  // #673: what the trial-set menu needs from this tab.
+  const trialSetNodes = useMemo<TrialSetNode[]>(
+    () =>
+      inputNodes.map((n) => {
+        const labels = inputLabelsOf(n);
+        return {
+          varName: n.varName,
+          name: n.name,
+          role: "input",
+          ports: inputPortShapes(n).map((sh, p) => ({
+            name: n.inputPorts[p]?.name,
+            size: portShape(sh).reduce((a, b) => a * b, 1),
+            labels: Object.fromEntries(
+              (labels[p] ?? []).filter((l) => l.value !== null).map((l) => [l.label, (l.value as number[]).flat(Infinity) as number[]]),
+            ),
+          })),
+        };
+      }),
+    [inputNodes],
+  );
+  const typedTrials = useCallback(
+    (): TrialsPayload | string =>
+      hasInvalid ? "Some trials aren't valid yet: fix the inputs marked in red first." : { inputs: sentInputs },
+    [hasInvalid, sentInputs],
+  );
+  const blankTrials = useCallback((): TrialsPayload => {
+    const inputs: Record<string, TrialInput[]> = {};
+    for (const n of inputNodes) {
+      const ports = inputPortShapes(n).map((sh) => zeros(portShape(sh)) as TrialInput);
+      inputs[n.varName] = [ports.length === 1 ? ports[0] : ports];
+    }
+    return { inputs };
+  }, [inputNodes]);
+  // Trials read from a file go into the grid as typed trials, not saved.
+  const loadParsed = useCallback(
+    (parsed: ParsedTrials) => {
+      const cells: Record<string, string[][]> = {};
+      for (const n of inputNodes) {
+        const nPorts = inputPortShapes(n).length;
+        cells[n.varName] = (parsed.inputs[n.varName] ?? []).map((v) => portValues(v, nPorts).map((x) => inputText(x)));
+      }
+      setInputCells(cells);
+      setNumTrials(parsed.trials);
+      markTyped();
+      setRemovedTrials([]);
+    },
+    [inputNodes],
+  );
+  // The Inspector's "Open in the Run tab" (#673).
+  const setRequest = useTrialSetRequest((s) => s.request);
+  useEffect(() => {
+    if (setRequest?.kind !== "run" || !runSets.some((s) => s.name === setRequest.name)) return;
+    applyInputSet(setRequest.name);
+    useTrialSetRequest.getState().done();
+  }, [setRequest, runSets, applyInputSet]);
 
   if (!filePath) {
     return (
@@ -1010,8 +1111,9 @@ export function RunPanel() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                // #533: in the narrower right-hand dock the controls wrap.
-                flexWrap: dockedRight ? "wrap" : undefined,
+                // #533: in the narrower right-hand dock the controls wrap;
+                // #673: and wherever the trial-set controls don't fit.
+                flexWrap: "wrap",
                 gap: 8,
                 marginBottom: 6,
               }}
@@ -1026,27 +1128,25 @@ export function RunPanel() {
                 {inputNodes.length > 0 && (
                   <GroupingToggle value={inputGrouping} onChange={setInputGrouping} />
                 )}
-                {runSets.length > 0 && (
-                  <label
-                    style={{ ...RUN_ROW_LABEL }}
-                    title="Inputs this model declares itself, in the shape Composition.run takes (#1216)"
-                  >
-                    From
-                    <select
-                      data-testid="run-input-set"
-                      value={inputSetName}
-                      onChange={(e) => applyInputSet(e.target.value)}
-                      style={{ ...RUN_ROW_SELECT, fontSize: "var(--pnv-fs-12)" }}
-                    >
-                      {runSets.map((set) => (
-                        <option key={set.name} value={set.name}>
-                          {set.name}
-                        </option>
-                      ))}
-                      <option value="">defaults (1 per trial)</option>
-                    </select>
-                  </label>
-                )}
+                {/* #673: always shown, with the sets in the code and the typed trials. */}
+                <TrialSetBar
+                  kind="run"
+                  testId="run-input-set"
+                  sets={runSets}
+                  value={inputSetName}
+                  onChoose={applyInputSet}
+                  onExpect={(name) => {
+                    pendingSetRef.current = name;
+                  }}
+                  composition={compositionName}
+                  nodes={trialSetNodes}
+                  typed={typedTrials}
+                  blank={blankTrials}
+                  onLoad={loadParsed}
+                  disabled={running}
+                  labelStyle={RUN_ROW_LABEL}
+                  selectStyle={{ ...RUN_ROW_SELECT, fontSize: "var(--pnv-fs-12)" }}
+                />
               </div>
               <div style={{ display: "flex", gap: 6, alignItems: "center", alignSelf: "stretch" }}>
                 {executionModes.length > 0 && (
@@ -1126,6 +1226,9 @@ export function RunPanel() {
                     : ""}
                 </span>
               </div>
+            </div>
+            <div style={{ marginTop: -4, marginBottom: 4 }}>
+              <TrialSetHint kind="run" />
             </div>
             {error && (
               <div

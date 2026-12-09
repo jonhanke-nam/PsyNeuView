@@ -75,7 +75,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      Now pick steady_difference in the Run tab's From menu (0 to node_attract1
+      Now pick steady_difference in the Run tab's Trial set menu (0 to node_attract1
       and 1 to node_attract2 on every trial) and run again. This time
       they pull apart. node_attract2 wins, and the gap is still widening at
       the tenth trial.

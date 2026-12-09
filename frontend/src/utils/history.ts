@@ -84,6 +84,7 @@ export function recordAction(description: string, opts?: RecordActionOptions) {
       const ea = useEdgeAttach.getState();
       return serializeRoutes(edges as unknown as RoutableEdge[], ea.shaped, ea.waypoints, ea.overrides, ea);
     })(),
+    inputSets: store.inputSets,
     ...(opts?.moves ? { moves: true } : {}),
     ...(opts?.reshapes ? { reshapes: true } : {}),
     ...(opts?.fromAuto ? { fromAuto: true } : {}),

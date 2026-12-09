@@ -783,10 +783,40 @@ def _node_trials(mapping, nodes, labels=False):
         if trials is None and labels:
             trials = _labelled_trials(values)
         if trials is None:
+            trials = _port_trials(values, len(getattr(key, "input_ports", []) or []), labels)
+        if trials is None:
             return None
         out[key.name] = trials
     lengths = {len(t) for t in out.values()}
     return out if len(lengths) == 1 else None
+
+
+def _port_trials(values, n_ports, labels):
+    """A per-node input list for a node with several input ports (#673): each
+    trial one entry per port, each entry the port's numbers (or, for Run, a
+    label's text). Returns one list of per-port entries per trial, or None."""
+    if n_ports < 2 or isinstance(values, str) or not isinstance(values, (list, tuple)) or not values:
+        return None
+    out = []
+    for trial in values:
+        if not isinstance(trial, (list, tuple)) or len(trial) != n_ports:
+            return None
+        ports = []
+        for entry in trial:
+            if isinstance(entry, str):
+                if not labels:
+                    return None
+                ports.append(entry)
+                continue
+            try:
+                arr = np.asarray(entry, dtype=float)
+            except (TypeError, ValueError):
+                return None
+            if arr.ndim > 1:
+                return None
+            ports.append([float(v) for v in np.atleast_1d(arr)])
+        out.append(ports)
+    return out
 
 
 def _find_input_sets(module, all_comps):

@@ -46,21 +46,24 @@ its boxes; choosing a label fills them, and **numbers** makes them editable.
 [Labels](../labels.md) explains labels in one place, with an example model
 to try them on: **Stroop With Labels**, under **Open ▾ → Demos → Examples**.
 
-### Inputs a model declares
+### Trial sets
 
-A model can bring its own inputs. Any module-level dict in the shape
-`Composition.run` takes, `{input_node: [trial, …]}`, is offered in a **From**
-menu next to **Arrange inputs**, named by its variable, and the Run tab opens with the
-first one. The Bistable Attractor demo, for example, declares the course's
-`kick` and `steady_difference`:
+The **Trial set** selector at the top of the Run tab lists the trial sets in
+the model's code, and **Typed trials (not saved)**. A trial set is any
+module-level dict in the shape `Composition.run` takes, `{input_node: [trial,
+…]}`, named by its variable, and the Run tab opens with the first one. The
+Bistable Attractor demo, for example, declares the course's `kick` and
+`steady_difference`:
 
 ```python
 kick = {node_attract1: [2] + [0] * 9, node_attract2: [6] + [0] * 9}
 ```
 
-**From → defaults** switches back to the synthesized inputs (1 on every trial).
-A dict that doesn't cover every input node, or whose nodes have different trial
-counts, isn't offered.
+Changing a trial makes the trials typed trials, no longer the set's. **Set ▾**
+beside the selector saves typed trials as a set in the code, makes, copies,
+renames and deletes sets (each one Undo), and imports trials from a CSV, YAML
+or JSON file or exports a set to one. [Trials and trial
+sets](../trials-and-trial-sets.md) has the details and examples.
 
 ## 3. Click **Run Model**
 

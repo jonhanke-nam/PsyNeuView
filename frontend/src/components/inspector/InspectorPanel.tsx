@@ -6,6 +6,7 @@
 
 import { ControllerSection } from "./ControllerSection";
 import { canvasComposition } from "@/utils/controllerActions";
+import { TrialSetsCard } from "./TrialSetsCard";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useCallback, useState, useEffect, useRef } from "react";
@@ -1594,6 +1595,9 @@ export function InspectorPanel() {
         outputPorts={data.outputPorts}
         sFn={s}
       />
+
+      {/* #673: the trial sets in the code that give this node values. */}
+      <TrialSetsCard label={data.label} roles={(data as { roles?: string[] }).roles ?? []} sFn={s} />
 
       {isViewOnly && (
         <div style={{

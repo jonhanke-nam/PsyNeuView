@@ -112,7 +112,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      Pick columns_of_B from the From menu and run it: two trials, 7, 8, 9
+      Pick columns_of_B from the Trial set menu and run it: two trials, 7, 8, 9
       and then 10, 11, 12, the two columns of the notebook's B. The outputs,
       50 and 122, then 68 and 167, are the two columns of A times B. Matrix
       times matrix is matrix times vector, one column at a time.

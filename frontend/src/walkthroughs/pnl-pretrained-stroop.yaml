@@ -100,7 +100,7 @@ steps:
     anchor:
       testid: tab-run
     instruct: >-
-      The notebook asks you to try all eight combinations. From the From
+      The notebook asks you to try all eight combinations. From the Trial set
       menu, pick all_eight and run it: the first four trials name the ink,
       the last four read the word. Naming the ink, a word that agrees gives
       1.53 and one that disagrees only 0.55. Reading the word, an agreeing
