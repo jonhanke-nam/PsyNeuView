@@ -3,8 +3,9 @@
  *
  * Follows the executable-spec pattern. Two entry points, both scripted:
  *
- *  - **New Model** generates a valid two-node starter model (input_node ->
- *    output_node) plus its PsyNeuLink source.
+ *  - **New Model** generates a valid blank model, one empty Composition, plus
+ *    its PsyNeuLink source, with a hint on the canvas (#704); its Simple
+ *    pathway starter is the two-node input_node -> output_node model.
  *  - **Clicking a palette item** adds that component to the model. This spec
  *    used to skip the palette entirely, on the grounds that adding a component
  *    meant an HTML5 drag-drop too brittle to script. That was wrong: click-add
@@ -29,7 +30,7 @@ const shot = docsShot("tutorials/assets/building");
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 test.describe("Tutorial: Building a model", () => {
-  test("New Model creates a runnable two-node starter model", async ({ page }) => {
+  test("New Model opens a blank model with a hint, or the simple pathway starter", async ({ page }) => {
     await page.goto("/");
 
     // Open ▾ → + New Model… → name it.
@@ -40,25 +41,35 @@ test.describe("Tutorial: Building a model", () => {
     await name.fill("tutorial_demo");
     await name.press("Enter");
 
-    // Guarantee: a starter model appears — input_node -> output_node + an edge.
-    // Node data-ids carry a session-counter suffix (e.g. "input_node-10"), so
-    // match by prefix.
-    await expect(page.locator('.react-flow__node[data-id^="input_node"]')).toBeVisible({ timeout: 30000 });
-    await expect(page.locator('.react-flow__node[data-id^="output_node"]')).toBeVisible();
-    expect(await page.locator(".react-flow__edge").count()).toBeGreaterThan(0);
+    // Guarantee (#704): a blank model — one empty composition, the hint, no nodes.
+    await expect(page.getByTestId("canvas-empty-hint")).toBeVisible({ timeout: 30000 });
+    await expect(page.locator(".cm-content")).toContainText("tutorial_demo = pnl.Composition(name='tutorial_demo')", { timeout: 10000 });
+    await expect(page.locator(".react-flow__node")).toHaveCount(0);
 
     await page.waitForTimeout(600);
     await page.screenshot({ path: shot("01-new-model.png") });
 
     // The palette is where additional components come from.
     await page.getByTestId("palette-sidebar").screenshot({ path: shot("02-palette.png") });
+
+    // Simple pathway: input_node -> output_node + an edge. Node data-ids
+    // carry a session-counter suffix (e.g. "input_node-10"), so match by prefix.
+    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByRole("button", { name: /New Model/ }).click();
+    await name.fill("tutorial_pathway");
+    await page.getByRole("radio", { name: /Simple pathway/ }).check();
+    await name.press("Enter");
+    await expect(page.locator('.react-flow__node[data-id^="input_node"]')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('.react-flow__node[data-id^="output_node"]')).toBeVisible();
+    expect(await page.locator(".react-flow__edge").count()).toBeGreaterThan(0);
   });
 
   test("picking a palette component and clicking the graph adds it to the model", async ({ page }) => {
     await page.goto("/");
 
-    // Its own starter model, so a palette regression reports separately from a
-    // New Model regression rather than the two failing as one.
+    // Its own new model, so a palette regression reports separately from a
+    // New Model regression rather than the two failing as one. Blank (#704):
+    // the first component placed is the model's first node.
     await page.getByRole("button", { name: /Open/ }).first().click();
     await page.getByRole("button", { name: /New Model/ }).click();
     const name = page.locator('input[placeholder="my_model"]');
@@ -67,7 +78,8 @@ test.describe("Tutorial: Building a model", () => {
     await name.press("Enter");
 
     const nodes = page.locator(".react-flow__node");
-    await expect(nodes).toHaveCount(2, { timeout: 30000 });
+    await expect(page.getByTestId("canvas-empty-hint")).toBeVisible({ timeout: 30000 });
+    await expect(nodes).toHaveCount(0);
 
     // Search rather than walking the taxonomy tree: the groups start closed and
     // their nesting is a presentation choice that may well change, while
@@ -87,7 +99,8 @@ test.describe("Tutorial: Building a model", () => {
 
     // Guarantee: the component lands in the model under the #181 default name,
     // on the canvas and in the generated source together.
-    await expect(nodes).toHaveCount(3, { timeout: 30000 });
+    await expect(nodes).toHaveCount(1, { timeout: 30000 });
+    await expect(page.getByTestId("canvas-empty-hint")).toHaveCount(0);
     await expect(
       page.locator('.react-flow__node[data-id^="New_TransferMechanism_1"]'),
     ).toBeVisible();
