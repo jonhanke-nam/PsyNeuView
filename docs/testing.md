@@ -190,8 +190,9 @@ own tests use a stand-in).
 
 **Never dump a running model's stack from another thread.**
 `faulthandler.dump_traceback_later` (and pytest's `faulthandler_timeout`, which
-uses it) reads another thread's frames without pausing it. On CPython 3.13 that
-crashes Python within seconds while a model runs (#684). A time limit ends the
+uses it) reads another thread's frames without pausing it. On CPython 3.12 and
+3.13 that can crash Python within seconds while a model runs (#684; repro in
+`upstream_repros/cpython-faulthandler-watchdog/`). A time limit ends the
 worker from outside instead (SIGTERM, wait, SIGKILL; #681), and
 `test_nothing_dumps_a_running_model_s_stack` fails if any of these comes back.
 

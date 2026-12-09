@@ -164,7 +164,7 @@ def test_the_one_shot_fallback_says_a_crash(tmp_path):
 def test_nothing_dumps_a_running_model_s_stack():
     """faulthandler's watchdog (``dump_traceback_later``) and in-process
     stack dumps of other threads read a running model's frames without
-    pausing it, which crashes CPython 3.13 (#684). Time limits end the
+    pausing it, which can crash CPython 3.12 and 3.13 (#684). Time limits end the
     worker from outside instead. Checked in the app, the tests and the
     scripts; ``faulthandler.enable()`` alone (a dump after a crash) is fine."""
     from pathlib import Path
