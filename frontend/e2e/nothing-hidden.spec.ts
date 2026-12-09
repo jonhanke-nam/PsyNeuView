@@ -93,9 +93,12 @@ const ALL_REFERENCE_MODELS = () =>
 // Layered layout of EGO's PyTorch view the same from run to run.
 const UNSTEADY: Record<string, string> = {};
 
-// The most one separation pass may take, in the browser (#389). It is about
-// 15 ms on EGO's flattened view; this only catches a pass gone badly wrong.
-const SEPARATION_BUDGET_MS = 100;
+// The most one separation pass may take, in the browser (#389). It was about
+// 15 ms on EGO's flattened view. Straightening show_graph's nearly straight
+// lines (#694), whose cost the owner accepted, makes EGO's largest views
+// about 53 ms on a Mac and 100 to 126 ms on CI's runners, so the budget is
+// 200: it still only catches a pass gone badly wrong.
+const SEPARATION_BUDGET_MS = 200;
 
 // The most one placement of the line names may take, in the browser (#508).
 // Under 10 ms on EGO's views; this only catches a pass gone badly wrong.
