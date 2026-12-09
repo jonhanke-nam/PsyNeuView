@@ -1030,8 +1030,9 @@ export function RunPanel() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                // #533: in the narrower right-hand dock the controls wrap.
-                flexWrap: dockedRight ? "wrap" : undefined,
+                // #533: in the narrower right-hand dock the controls wrap;
+                // #673: and wherever the trial-set controls don't fit.
+                flexWrap: "wrap",
                 gap: 8,
                 marginBottom: 6,
               }}

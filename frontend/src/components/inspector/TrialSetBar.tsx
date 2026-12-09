@@ -216,7 +216,7 @@ export function TrialSetBar(props: Props) {
             value={value}
             onChange={(e) => onChoose(e.target.value)}
             disabled={disabled}
-            style={props.selectStyle}
+            style={{ maxWidth: 220, ...props.selectStyle }}
           >
             {sets.map((set) => (
               <option key={set.name} value={set.name}>
@@ -238,7 +238,7 @@ export function TrialSetBar(props: Props) {
               setMenuOpen((o) => !o);
             }}
             title="New, save, duplicate, rename, delete, import and export trial sets"
-            style={{ fontSize: "var(--pnv-fs-12)", padding: "0 8px", borderRadius: 4, cursor: "pointer", ...toggleColours(menuOpen) }}
+            style={{ fontSize: "var(--pnv-fs-12)", padding: "0 8px", borderRadius: 4, cursor: "pointer", whiteSpace: "nowrap", ...toggleColours(menuOpen) }}
           >
             Set {"▾"}
           </button>
