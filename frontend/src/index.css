@@ -746,3 +746,10 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-step-pending * {
   color: var(--pnv-step-pending-text) !important;
 }
+
+/* #636: the editor's error banner lies over its foot. The editor keeps that
+   much room after its last line, so the last line can be scrolled clear of
+   it; nothing above moves when the banner comes or goes. */
+.pnv-editor-body .cm-content {
+  padding-bottom: calc(4px + var(--editor-banner-h, 0px));
+}
