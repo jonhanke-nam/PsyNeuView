@@ -4,6 +4,7 @@
  * Edits are sent to the backend, which updates the .py file and re-introspects.
  */
 
+import { TrialSetsCard } from "./TrialSetsCard";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useCallback, useState, useEffect, useRef } from "react";
@@ -1651,6 +1652,9 @@ export function InspectorPanel() {
         sFn={s}
       />
 
+      {/* #673: the trial sets in the code that give this node values. */}
+      <TrialSetsCard label={data.label} roles={(data as { roles?: string[] }).roles ?? []} sFn={s} />
+
       {isViewOnly && (
         <div style={{
           padding: "6px 10px", marginBottom: 10, borderRadius: 4,
@@ -1844,7 +1848,7 @@ function TrajectoryCard({
     <div
       data-testid="trajectory-card"
       data-stale={stale ? "true" : "false"}
-      title={stale ? "From an earlier version of the model. Run again to update it." : undefined}
+      title={stale ? "Out of date: the model or the trials changed since this run. Run again to update it." : undefined}
       style={{
         marginBottom: 12,
         padding: "8px 10px",
