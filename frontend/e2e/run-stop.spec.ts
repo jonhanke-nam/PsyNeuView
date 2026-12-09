@@ -1,0 +1,130 @@
+/**
+ * A run that never finishes can be stopped, and the next run works (#681).
+ *
+ * On Stroop — Basic, an all-zero trial never ends: the decision DDM gets no
+ * drift, so it never reaches its threshold. "+ Add trial" now copies the last
+ * trial instead of appending zeros; the zeros are typed in here. Run, then:
+ * the Stop button ends the run, and the Run tab says it was stopped during
+ * the added trial, with the finished trials' outputs kept; ⌘. (Ctrl+. elsewhere) stops the next
+ * one; after 10 seconds the status bar says "Still running" with Cancel, which
+ * stops it too; and a 5-second time limit stops it, saying which trial and
+ * why. Then, with the added trial fixed, a run finishes: a fresh engine, not
+ * one left waiting behind the stuck run.
+ *
+ * STUCK681_SHOTS=<dir> also saves the numbered review screenshots there.
+ */
+import { mutatingTest as test, expect } from "./test-base";
+import { copyFileSync, mkdtempSync, realpathSync } from "fs";
+import { tmpdir } from "os";
+import path from "path";
+import { fileURLToPath } from "url";
+
+type Page = import("@playwright/test").Page;
+type Locator = import("@playwright/test").Locator;
+
+const REF = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../backend/reference_models");
+const SHOTS = process.env.STUCK681_SHOTS;
+const NODES = ["color_input", "word_input", "task_input"];
+
+if (SHOTS) test.use({ viewport: { width: 1200, height: 800 } });
+
+async function shot(page: Page, name: string, target?: Locator) {
+  if (!SHOTS) return;
+  const file = path.join(SHOTS, `${name}.png`);
+  if (target) await target.screenshot({ path: file });
+  else await page.screenshot({ path: file });
+}
+
+async function loadStroop(page: Page) {
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), "stuck681-"));
+  for (const f of ["stroop_reference_basic.py", "stroop_reference_basic.elements.yaml", "stroop_reference_basic.pnlview.json"]) {
+    copyFileSync(path.join(REF, f), path.join(dir, f));
+  }
+  await page.goto("/");
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
+  const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
+  await prompt.fill(path.join(dir, "stroop_reference_basic.py"));
+  await prompt.press("Enter");
+  await expect(page.locator(".react-flow__edge").first()).toBeVisible({ timeout: 60_000 });
+}
+
+/** Start a run and wait until it is stuck on its last trial, with Stop shown. */
+async function startRun(panel: Locator, trials: number) {
+  await panel.getByRole("button", { name: /Run Model/ }).click();
+  await expect(panel.getByTestId("run-stop")).toBeVisible({ timeout: 30_000 });
+  await expect(panel.getByTestId("run-trial-progress-live")).toHaveText(
+    `Trial ${trials - 1} of ${trials} finished`, { timeout: 30_000 });
+}
+
+/** The run was stopped during its last trial, keeping the ones before. */
+async function expectStopped(panel: Locator, trials: number) {
+  const alert = panel.getByRole("alert");
+  await expect(alert).toContainText(`The run was stopped during trial ${trials} of ${trials}.`, { timeout: 20_000 });
+  const kept = alert.getByTestId("run-partial-results");
+  await expect(kept).toContainText(`${trials - 1 === 1 ? "1 trial" : `${trials - 1} trials`} finished before it stopped`);
+  await expect(kept).toContainText(`Trial ${trials - 1}:`);
+  await expect(panel.getByTestId("run-stop")).toHaveCount(0);
+}
+
+test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and the time limit end a run that never finishes, and the next run works", { tag: "@ci" }, async ({ page }) => {
+  test.setTimeout(180_000);
+  await loadStroop(page);
+  await page.getByTestId("tab-run").click();
+  const panel = page.getByTestId("run-panel");
+  await expect(panel.getByRole("button", { name: /Run Model/ })).toBeVisible();
+  // The model's own trials; the one added is the next.
+  const had = await panel.locator('[data-testid^="run-trial-input-color_input-"]').count();
+  expect(had).toBeGreaterThan(0);
+  const added = had + 1;
+
+  // + Add trial copies the last trial, not zeros.
+  const last = await Promise.all(NODES.map((n) => panel.getByTestId(`run-trial-input-${n}-${had}`).inputValue()));
+  await panel.getByRole("button", { name: "+ Add trial" }).click();
+  for (const [i, n] of NODES.entries()) {
+    await expect(panel.getByTestId(`run-trial-input-${n}-${added}`)).toHaveValue(last[i]);
+  }
+  await shot(page, "01-add-trial-copies-the-last", panel);
+
+  // An all-zero last trial: the decision never reaches its threshold.
+  for (const n of NODES) await panel.getByTestId(`run-trial-input-${n}-${added}`).fill("[0, 0]");
+
+  // 1. The Stop button.
+  await startRun(panel, added);
+  await shot(page, "02-running-with-stop", panel);
+  await panel.getByTestId("run-stop").click();
+  await expectStopped(panel, added);
+  await shot(page, "03-stopped-finished-trials-kept", panel);
+
+  // 2. ⌘. (Ctrl+. elsewhere), from anywhere on the page.
+  await startRun(panel, added);
+  await page.keyboard.press("ControlOrMeta+.");
+  await expectStopped(panel, added);
+
+  // 3. After 10 seconds the status bar says it is still running, with Cancel.
+  await startRun(panel, added);
+  const cancel = page.getByTestId("status-cancel-run");
+  await expect(cancel).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("status-message")).toHaveText("Still running the model…");
+  await shot(page, "04-still-running-with-cancel");
+  await cancel.click();
+  await expectStopped(panel, added);
+
+  // 4. The time limit (Settings ▸ General ▸ Running models) stops it and
+  //    says which trial and why.
+  expect((await page.request.post("/api/settings/run-time-limit", { data: { seconds: 5 } })).ok()).toBe(true);
+  await startRun(panel, added);
+  const alert = panel.getByRole("alert");
+  await expect(alert).toContainText(`The run was stopped after 5 seconds, the time limit for a run, during trial ${added} of ${added}.`, { timeout: 30_000 });
+  await expect(alert).toContainText(`Every input on trial ${added} is zero.`);
+  await expect(alert).toContainText("'decision' (a DDM) keeps going until its evidence reaches its threshold of 100.");
+  await shot(page, "05-time-limit-says-which-trial-and-why", panel);
+  expect((await page.request.post("/api/settings/run-time-limit", { data: { seconds: 120 } })).ok()).toBe(true);
+
+  // The next run, with the added trial fixed, finishes: the engine isn't stuck.
+  for (const [i, n] of NODES.entries()) await panel.getByTestId(`run-trial-input-${n}-${added}`).fill(last[i]);
+  await panel.getByRole("button", { name: /Run Model/ }).click();
+  await expect(panel.getByText(`Results (${added} trials)`)).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await shot(page, "06-next-run-finishes", panel);
+});
