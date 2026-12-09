@@ -196,17 +196,17 @@ test("the Inspector and the toolbars keep their row heights", { tag: "@ci" }, as
   await clickCanvasNode(page, "B");
   await page.getByTestId("tab-inspector").click();
   const panel = sidePanel(page);
-  const addPort = panel.locator('button[title="Add input port"]');
+  const addPort = panel.locator('button[data-tip="Add input port"]');
   await expectHeight(addPort, BASELINE.portHeaderButton, "Inputs +");
   await expectHeight(addPort.locator("xpath=.."), BASELINE.portHeaderRow, "the Inputs header line");
 
-  const remove = panel.locator('button[title="Remove condition"]');
+  const remove = panel.locator('button[data-tip="Remove condition"]');
   await expectHeight(remove, BASELINE.conditionRemove, "a condition's ✕");
   await expectHeight(remove.locator("xpath=.."), BASELINE.conditionRow, "the condition's line");
-  await expectHeight(panel.locator('button[title="Edit condition"]'), BASELINE.conditionRemove, "a condition's Edit");
+  await expectHeight(panel.locator('button[data-tip="Edit condition"]'), BASELINE.conditionRemove, "a condition's Edit");
   await expectHeight(panel.getByRole("button", { name: "+ Add Graph Condition" }), BASELINE.addGraphCondition, "+ Add Graph Condition");
 
-  await panel.locator('button[title="Edit condition"]').click();
+  await panel.locator('button[data-tip="Edit condition"]').click();
   const save = panel.getByRole("button", { name: "Save", exact: true });
   await expectHeight(save, BASELINE.conditionFormButtons, "the condition builder's Save");
   await expectLevel(save.locator("xpath=.."), "the condition builder's Save and Cancel");
@@ -246,10 +246,10 @@ test("the Run and Learn panels keep their row heights", { tag: "@ci" }, async ({
   const addTrial = panel.getByRole("button", { name: "+ Add trial" });
   await expectHeight(addTrial, BASELINE.runAddTrial, "+ Add trial");
   await addTrial.click();
-  await expectHeight(panel.locator('button[title="Remove this trial"]').first(), BASELINE.runTrialX, "a trial's ✕");
+  await expectHeight(panel.locator('button[data-tip="Remove this trial"]').first(), BASELINE.runTrialX, "a trial's ✕");
 
   await page.getByRole("button", { name: "By trial", exact: true }).click();
-  const trialX = panel.locator('button[title="Remove this trial"]').first();
+  const trialX = panel.locator('button[data-tip="Remove this trial"]').first();
   await expectHeight(trialX.locator("xpath=.."), BASELINE.runTrialHeaderRow, "the Trial 1 ✕ line");
 
   // Learn: Start Learning, on the autodiff demo.

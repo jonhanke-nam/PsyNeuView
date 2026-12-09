@@ -48,7 +48,7 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
       const header = page.getByRole("button", { name });
       await expect(header.getByTestId("developer-badge")).toBeVisible();
       await expect(header.getByTestId("developer-badge")).toHaveAttribute(
-        "title",
+        "data-tip",
         "Shown because developer mode is on; regular users don't see this",
       );
     }

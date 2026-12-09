@@ -21,6 +21,7 @@ import { mutatingTest, readOnlyTest as test, expect, LAYOUT_BOTTOM_VISIBLE_KEY, 
 import { fixturePath, type FixtureName } from "./fixtures";
 import { EVERYTHING, GRAPH_ONLY, GRAPH_VISIBLE_KEY, PALETTE_OPEN_KEY, expectPanels, type Panels } from "./panels";
 import { modLabel } from "./hostPlatform";
+import { tip } from "./tip";
 
 type Page = import("@playwright/test").Page;
 
@@ -256,7 +257,7 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     // The toolbar's picker: choosing what to look at on a blank screen.
     await expectGraphDrawnInView(page);
     await blankAgain();
-    const picker = page.getByTitle("View a composition — nested ones open in focus mode");
+    const picker = page.locator(tip("View a composition — nested ones open in focus mode"));
     await picker.selectOption("__flat__");
     await expectPanels(page, GRAPH_ONLY);
 
@@ -284,7 +285,7 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     await blankAgain();
     await dropModel();
     await expectPanels(page, GRAPH_ONLY);
-    await expect(page.getByTestId("model-name").getByTitle(/blank215_dropped\.py/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("model-name").locator(tip(/blank215_dropped\.py/))).toBeVisible({ timeout: 60_000 });
     await blankAgain();
     await dropModel();
     await expectPanels(page, GRAPH_ONLY);

@@ -62,7 +62,7 @@ test.describe("Components icon strip (#372)", { tag: "@ci" }, () => {
     // The fold-out is the arrow tab on the strip's right edge (#418), out of
     // the icons' column, narrower than an icon, and it says what it does.
     const chevron = palette.getByTestId("palette-strip-expand");
-    await expect(chevron).toHaveAttribute("title", "Show the full Components panel");
+    await expect(chevron).toHaveAttribute("data-tip", "Show the full Components panel");
     const c = (await chevron.boundingBox())!;
     expect(c.width).toBeLessThan(first.width / 2);
     // It sits across the strip's edge, clear of the icons' column.

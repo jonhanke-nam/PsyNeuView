@@ -16,6 +16,7 @@ import { copyFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { tip } from "./tip";
 
 type Page = import("@playwright/test").Page;
 
@@ -104,7 +105,7 @@ test.describe("A graph-condition row selects its edge (#1370)", { tag: "@ci" }, 
     await openFromPath(page, scratchModel());
 
     await page.getByRole("button", { name: "Scheduler", exact: true }).click();
-    const row = page.getByTestId("panel-scheduler").getByTitle("Click to inspect AfterNodes");
+    const row = page.getByTestId("panel-scheduler").locator(tip("Click to inspect AfterNodes"));
     await expect(row).toBeVisible({ timeout: 30_000 });
 
     await row.click();

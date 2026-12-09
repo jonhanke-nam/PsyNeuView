@@ -165,7 +165,7 @@ test("Developer: picking the installed release is nothing to apply; another rele
   await expect(releases.getByRole("option")).toHaveCount(3);
   await expect(releases.getByRole("option", { name: /0\.19\.1\.0/ })).toContainText("in use");
   await expect(releases.getByRole("option", { name: /0\.21\.0\.0/ })).toBeDisabled();
-  await expect(releases.getByRole("option", { name: /0\.21\.0\.0/ })).toHaveAttribute("title", "PyPI 0.21.0.0 — Needs Python >=3.14");
+  await expect(releases.getByRole("option", { name: /0\.21\.0\.0/ })).toHaveAttribute("data-tip", "PyPI 0.21.0.0 — Needs Python >=3.14");
   await expect(releases.getByRole("option", { name: /0\.20\.2\.0/ })).toContainText("released 2026-08-14");
   await expect(releases.getByRole("option", { name: /0\.19\.1\.0/ })).toContainText("released 2026-03-01 · kept");
 

@@ -55,7 +55,7 @@ const ROUTES: Record<string, Route> = {
     await openMenu(page);
     await Promise.all([
       loaded(page),
-      menuList(page).locator('button[title$="library/models/Giallanza2024_EGO_Study2.py"]').first().click(),
+      menuList(page).locator('button[data-tip$="library/models/Giallanza2024_EGO_Study2.py"]').first().click(),
     ]);
   },
   "the Recent list": async (page) => {
@@ -65,7 +65,7 @@ const ROUTES: Record<string, Route> = {
     await openMenu(page);
     await expect(page.getByTestId("open-menu-section-recent")).toBeVisible();
     // The bundled catalog lists the same file higher up; Recent is the last.
-    await Promise.all([loaded(page), menuList(page).locator(`button[title="${EGO}"]`).last().click()]);
+    await Promise.all([loaded(page), menuList(page).locator(`button[data-tip="${EGO}"]`).last().click()]);
   },
   "Open from path": async (page) => openPath(page, EGO),
 };

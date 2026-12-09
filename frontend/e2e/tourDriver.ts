@@ -21,6 +21,7 @@ import { fileURLToPath } from "url";
 import yaml from "js-yaml";
 
 import { canvasNode, clickCanvasNode, fitGraph } from "./test-base";
+import { tip } from "./tip";
 
 export interface TourStep {
   id: string;
@@ -276,7 +277,7 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     // The Inspector's header (#612): double-click the name, type, Enter.
     await clickCanvasNode(page, node);
     await page.getByTestId("tab-inspector").click();
-    await page.getByTitle("Double-click to rename").first().dblclick();
+    await page.locator(tip("Double-click to rename")).first().dblclick();
     const field = page.locator("input:focus");
     await expect(field, `no rename field for "${node}"`).toBeVisible({ timeout: 10_000 });
     await field.fill(name);
@@ -368,12 +369,12 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     await page.getByTestId("tab-inspector").click();
     // The Inspector's function-class dropdown, by its title: the one select
     // there whose job is exactly this.
-    const picker = page.getByTitle(/^Change function class/);
+    const picker = page.locator(tip(/^Change function class/));
     await expect(picker, `no function-class dropdown for "${node}"`).toBeVisible({ timeout: 10_000 });
     await picker.selectOption(type);
     // Switching rewrites the source and reloads the model; the step's `done`
     // reads the reloaded node, so wait for the dropdown to show the new class.
-    await expect(page.getByTitle(/^Change function class/)).toHaveValue(type, { timeout: 30_000 });
+    await expect(page.locator(tip(/^Change function class/))).toHaveValue(type, { timeout: 30_000 });
     return;
   }
   if (step.act?.setTrialInputs) {

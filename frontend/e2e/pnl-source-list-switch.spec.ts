@@ -15,6 +15,7 @@
  */
 import { readOnlyTest as test, expect } from "./test-base";
 import { stubFolderCheck } from "./pnl-switch-stub";
+import { tip } from "./tip";
 
 type Page = import("@playwright/test").Page;
 
@@ -151,7 +152,7 @@ test("Settings shows the local checkout in use, and switches to another one from
   await page.getByTestId("settings-section-developer").click();
   const details = page.getByTestId("settings-group-pnl-details");
   await expect(details.getByText(`Your PsyNeuLink checkout · ${PRINCETON} @ devel (72dde34)`)).toBeVisible();
-  await expect(details.getByTitle(A)).toBeVisible(); // the path, in its own box
+  await expect(details.locator(tip(A))).toBeVisible(); // the path, in its own box
 
   // Change install: the status line, nothing chosen, no fields, no button (#1303).
   const group = page.getByTestId("settings-group-pnl-install");
@@ -230,19 +231,19 @@ test("long names are shown in full, in the dropdown and under Manage known sourc
   await princeton.getByTestId("pnl-switch-group-heading").click();
   const longRow = princeton.getByRole("option", { name: LONG, exact: true });
   await expect(longRow).toBeVisible();
-  await expect(longRow).toHaveAttribute("title", `${PRINCETON} @ ${LONG}`);
+  await expect(longRow).toHaveAttribute("data-tip", `${PRINCETON} @ ${LONG}`);
   expect(await shownInFull(longRow), "the long branch name is cut off in the dropdown").toBe(true);
   // A named source shows its name, with the branch it names as the detail.
   const named = princeton.getByRole("option", { name: /EM mechanism work/ });
   await expect(named).toContainText("refactor/emcomposition/em_mech");
   await expect(named).not.toContainText(PRINCETON);
-  await expect(named).toHaveAttribute("title", `EM mechanism work — ${PRINCETON} @ refactor/emcomposition/em_mech`);
+  await expect(named).toHaveAttribute("data-tip", `EM mechanism work — ${PRINCETON} @ refactor/emcomposition/em_mech`);
   // Chosen, the trigger shows it in full, repo and all.
   await longRow.click();
   const dropdown = group.getByTestId("setting-pnl-source");
   await expect(dropdown).toContainText(LONG);
   expect(await shownInFull(dropdown), "the long branch name is cut off on the dropdown").toBe(true);
-  await expect(dropdown).toHaveAttribute("title", `${PRINCETON} @ ${LONG}`);
+  await expect(dropdown).toHaveAttribute("data-tip", `${PRINCETON} @ ${LONG}`);
   await expect(group.getByTestId("install-choice-name")).toHaveText(`${PRINCETON} @ ${LONG}`);
 
   // Manage known sources: folded; open, every row in full, Rename on each,

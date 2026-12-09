@@ -105,7 +105,7 @@ test.describe("panel-edge tabs: centred and hanging off the panel (#530)", { tag
     await expect.poll(async () => (await palette.boundingBox())!.width).toBe(48);
     const expand = palette.getByTestId("palette-strip-expand");
     await expect(expand).toHaveAttribute("aria-expanded", "false");
-    await expect(expand).toHaveAttribute("title", "Show the full Components panel");
+    await expect(expand).toHaveAttribute("data-tip", "Show the full Components panel");
     await expectHangsRight(expand, (await palette.boundingBox())!);
     // It moves with the edge and turns round.
     await expect(expand.locator("svg")).toHaveAttribute("data-direction", "right");

@@ -30,7 +30,7 @@ test.describe("the trace bar's auto-play button (#338)", { tag: "@ci" }, () => {
     const next = page.getByTestId("trace-next-step");
     await expect(play).toBeVisible({ timeout: 15_000 });
     await expect(play).toHaveText("▶ Auto-play");
-    await expect(play).toHaveAttribute("title", "Step through the run automatically. Choose the speed beside it.");
+    await expect(play).toHaveAttribute("data-tip", "Step through the run automatically. Choose the speed beside it.");
     await expect(page.getByTestId("trace-autoplay-speed"), "the speed select is labelled Speed").toHaveAccessibleName(/^Speed/);
 
     // One row at the default width, and the button as tall as the step buttons.

@@ -71,7 +71,7 @@ test("Run State shows the typed input labels and the response's output label", {
   // The response step: naming the colour of a red ink says red.
   const response = await stepUntil(page, "runstate-label-response");
   await expect(response).toHaveText("red");
-  await expect(response).toHaveAttribute("title", /PsyNeuLink output label/);
+  await expect(response).toHaveAttribute("data-tip", /PsyNeuLink output label/);
   if (SHOTS) await state.locator("table").screenshot({ path: path.join(SHOTS, "run-state-response-label.png") });
 
   // On into trial 2: reading the word says green, and the task reads as typed.

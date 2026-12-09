@@ -20,6 +20,7 @@ import { mkdtempSync, copyFileSync, existsSync, readFileSync } from "fs";
 import { homedir, tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
+import { tip } from "./tip";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.resolve(HERE, "..", "..", "backend", "reference_models");
@@ -63,9 +64,9 @@ test("placement toggle migrates sidecars on disk (#933)", { tag: "@ci" }, async 
 
   // The model has lateral companions, so `auto` resolves to lateral and the
   // control should say so before anything is touched.
-  const picker = page.getByTitle(
+  const picker = page.locator(tip(
     "Where this model's sidecar files (layouts, labels) are stored on disk",
-  );
+  ));
   await expect(picker).toBeVisible({ timeout: 15_000 });
   await expect(picker).toContainText("beside .py");
 
@@ -156,9 +157,9 @@ test("global placement default is followed, and stays out of the real prefs file
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
     // Inheriting, so the model follows the global default.
-    const picker = page.getByTitle(
+    const picker = page.locator(tip(
       "Where this model's sidecar files (layouts, labels) are stored on disk",
-    );
+    ));
     await expect(picker).toContainText(".psyneuview/", { timeout: 15_000 });
 
     // Pin it the other way. The **Use default** row must now name where the
@@ -176,7 +177,7 @@ test("global placement default is followed, and stays out of the real prefs file
     await expect(picker).toContainText("beside .py", { timeout: 15_000 });
     await picker.click();
     await expect(page.getByRole("button", { name: /Use default/ })).toHaveAttribute(
-      "title",
+      "data-tip",
       /now: \.psyneuview\//,
     );
     await page.keyboard.press("Escape");
@@ -231,9 +232,9 @@ for (const { label, width, height } of [
         .catch(() => {});
       await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
-      const picker = page.getByTitle(
+      const picker = page.locator(tip(
         "Where this model's sidecar files (layouts, labels) are stored on disk",
-      );
+      ));
       await expect(picker).toBeVisible({ timeout: 15_000 });
       // The long label the issue was filed with (its spans carry no spaces).
       await expect(picker).toContainText(/\.psyneuview\/\s*\(default\)/);

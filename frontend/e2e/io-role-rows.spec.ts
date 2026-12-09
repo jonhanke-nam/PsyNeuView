@@ -619,14 +619,14 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
     // Automatic: the setting looks after it.
     await openLayoutMenu();
     await expect(tidy).toHaveAttribute("aria-disabled", "true");
-    await expect(tidy).toHaveAttribute("title", /automatic/);
+    await expect(tidy).toHaveAttribute("data-tip", /automatic/);
     await page.keyboard.press("Escape");
 
     await toCustomLayout(page);
     // Nothing to tidy yet.
     await openLayoutMenu();
     await expect(tidy).toHaveAttribute("aria-disabled", "true");
-    await expect(tidy).toHaveAttribute("title", /already/);
+    await expect(tidy).toHaveAttribute("data-tip", /already/);
     await page.keyboard.press("Escape");
 
     // Dragging is free by default: an input dragged to the top breaks the rule.

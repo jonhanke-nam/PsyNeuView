@@ -206,7 +206,7 @@ test.describe("Saves in History (#1349)", { tag: "@ci" }, () => {
       await expect(marker).toHaveAttribute("data-kind", "auto");
       await expect(marker).toContainText("Autosaved");
       await expect(marker.getByTestId("history-save-automatic")).toHaveText("automatic");
-      await expect(marker).toHaveAttribute("title", /Saved automatically/);
+      await expect(marker).toHaveAttribute("data-tip", /Saved automatically/);
       await shot(page, "07-history-autosave-marker");
     } finally {
       await setAutosave(page, { enabled: false, seconds: 10 });
