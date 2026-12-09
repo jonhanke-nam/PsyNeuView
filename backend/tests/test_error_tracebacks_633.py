@@ -62,7 +62,9 @@ def test_a_load_error_reaches_the_page_and_the_diagnostics(work):
     r = client.post("/api/model/load", json={"file_path": str(path)})
     assert r.status_code == 200, r.text
     model = r.json()["model"]
-    assert "ProjectionError" in model["error"] or "Width" in model["error"]
+    # PsyNeuLink's own words for the mismatch: a ProjectionError naming the
+    # width in releases so far; PsyNeuLink devel now says the shapes don't match.
+    assert any(w in model["error"] for w in ("ProjectionError", "Width", "does not match the shape")), model["error"]
     details = model["errorDetails"]
     owners = [f["owner"] for f in details["frames"]]
     assert "model" in owners and "psyneulink" in owners
