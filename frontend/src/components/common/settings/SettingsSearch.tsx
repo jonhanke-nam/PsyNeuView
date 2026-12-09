@@ -9,6 +9,7 @@
 import { forwardRef, useEffect, type RefObject } from "react";
 import { searchSettings, type SettingsSearchEntry } from "./settingsSearchIndex";
 import { REVEAL_SETTING_EVENT } from "./shared";
+import { useT } from "@/i18n/language";
 
 interface Props {
   query: string;
@@ -62,6 +63,7 @@ export const SettingsSearchField = forwardRef<HTMLInputElement, Props>(function 
 });
 
 export function SettingsSearchResults({ query, inMacApp, assistant = false, onChoose }: Omit<Props, "onQueryChange">) {
+  const t = useT();
   const { matches, closest } = searchSettings(query, { inMacApp, assistant });
   const item = (e: SettingsSearchEntry) => (
     <button
@@ -84,9 +86,9 @@ export function SettingsSearchResults({ query, inMacApp, assistant = false, onCh
         cursor: "pointer",
       }}
     >
-      <span style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-body)" }}>{e.name}</span>
+      <span style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-body)" }}>{t(e.name)}</span>
       <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)" }}>
-        {e.where}
+        {t(e.where)}
         {e.shownWhen && <span data-testid="settings-search-shown-when"> · shown when {e.shownWhen}</span>}
       </span>
     </button>

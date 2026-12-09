@@ -93,6 +93,7 @@ nav:
       - Icon ontology: icon-ontology.md
       - Design principles: design-principles.md
       - Naming layers (design note): design/naming-layers.md
+      - Interface language and localization (design note): design/localization.md
       - UI interaction conventions: ui-interaction-conventions.md
       - Settings and the Mac app: settings-and-mac-app.md
       - Keyboard shortcuts (the standard set): keyboard-shortcuts.md

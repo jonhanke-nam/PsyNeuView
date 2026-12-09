@@ -119,6 +119,7 @@ import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { windowZoomKeys } from "@/shortcuts/keyLabels";
 
@@ -430,7 +431,7 @@ function ShowAdvancedRow() {
         Show advanced components (parts PsyNeuLink usually builds for you)
         <span style={{ ...mutedStyle, display: "block" }}>
           An Advanced group under Mechanisms: learning mechanisms, the
-          optimisation controller and EM storage. PsyNeuLink usually makes
+          optimization controller and EM storage. PsyNeuLink usually makes
           these itself, when you add learning or a controller, or inside an EM
           Composition, so one added on its own may not work. Each one&rsquo;s
           tooltip says what usually creates it.
@@ -442,6 +443,7 @@ function ShowAdvancedRow() {
 
 // #372: Favorites and Recent in the icon strip, off by default.
 function StripShortcutsRow() {
+  const t = useT();
   const show = usePaletteStore((s) => s.showStripShortcuts);
   const setShow = usePaletteStore((s) => s.setShowStripShortcuts);
   return (
@@ -455,7 +457,7 @@ function StripShortcutsRow() {
       />
       <span>
         {/* #608 decision 11: "Favorites" and "Recent", as in the panel. */}
-        Show Favorites and Recent components in the icon strip
+        {t("Show Favorites and Recent components in the icon strip")}
         {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
@@ -844,23 +846,26 @@ function CompositionButtonSizeRow() {
 const selectStyle = { marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" } as const;
 
 function GraphPointerRow() {
+  const t = useT();
   const pointer = useGraphPointerStore((s) => s.pointer);
   const setPointer = useGraphPointerStore((s) => s.setPointer);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Pointer in the graph view" htmlFor="setting-graph-pointer">
-        The arrow's tip is the exact point that clicks, so small ports, edge
-        labels and the edges themselves are easy to aim at. The hand is the
-        grab hand over the canvas and nodes. Either way, a grabbing hand shows
-        while you drag the canvas, a bend handle or an attachment dot shows
-        the arrow rather than the hand so the exact point is clear, and text
-        fields and dividers keep their own cursors. The crosshair and the
-        circle click at their centre, drawn as a dot, turn heavier while the
-        button is held over a node or edge, and show over handles and dots too.
-        System arrow and hand uses your computer's own pointers and none of
-        PsyNeuView's: the arrow over the canvas, the pointing hand over what
-        you can click, the closed hand while you drag, and an arrow with a
-        plus while a component waits to be placed.
+        {t(
+          "The arrow's tip is the exact point that clicks, so small ports, edge " +
+            "labels and the edges themselves are easy to aim at. The hand is the grab " +
+            "hand over the canvas and nodes. Either way, a grabbing hand shows while " +
+            "you drag the canvas, a bend handle or an attachment dot shows the arrow " +
+            "rather than the hand so the exact point is clear, and text fields and " +
+            "dividers keep their own cursors. The crosshair and the circle click at " +
+            "their center, drawn as a dot, turn heavier while the button is held over " +
+            "a node or edge, and show over handles and dots too. System arrow and " +
+            "hand uses your computer's own pointers and none of PsyNeuView's: the " +
+            "arrow over the canvas, the pointing hand over what you can click, the " +
+            "closed hand while you drag, and an arrow with a plus while a component " +
+            "waits to be placed.",
+        )}
       </SettingLabel>
       <select
         id="setting-graph-pointer"
@@ -1171,6 +1176,7 @@ function BusyStyleRow() {
 
 /** Whether the busy wheel shows how long it has been spinning, and where (#176, #220). */
 function BusyTimerRow() {
+  const t = useT();
   const place = useBusyStore((s) => s.timerPlace);
   const setPlace = useBusyStore((s) => s.setTimerPlace);
   return (
@@ -1191,7 +1197,7 @@ function BusyTimerRow() {
       >
         {BUSY_TIMER_PLACES.map((p) => (
           <option key={p.place} value={p.place}>
-            {p.label}
+            {t(p.label)}
             {p.place === DEFAULT_BUSY_TIMER_PLACE ? " (default)" : ""}
           </option>
         ))}

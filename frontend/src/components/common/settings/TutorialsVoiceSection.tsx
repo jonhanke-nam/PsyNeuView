@@ -30,6 +30,7 @@ import {
 import { NarrationVoiceSetting } from "./NarrationVoiceSetting";
 import { useTutorialsMenuStore } from "@/stores/tutorialsMenuStore";
 import { Group, SettingLabel, linkStyle, mutedStyle, selectStyle } from "./shared";
+import { useT } from "@/i18n/language";
 
 export function TutorialsVoiceSection() {
   return (
@@ -167,6 +168,7 @@ function HideCourseSetting() {
  * shows the choice.
  */
 function HighlightSettings() {
+  const t = useT();
   const h = useTourHighlightStore();
   const row = { fontSize: "var(--pnv-fs-13)", marginTop: 10 } as const;
   return (
@@ -205,7 +207,7 @@ function HighlightSettings() {
           </select>
           <select
             data-testid="setting-tour-ring-color"
-            aria-label="Ring colour"
+            aria-label={t("Ring color")}
             value={h.color}
             onChange={(e) => h.setColor(e.target.value as RingColor)}
             style={selectStyle}

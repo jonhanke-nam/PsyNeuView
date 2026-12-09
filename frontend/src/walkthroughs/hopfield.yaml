@@ -37,7 +37,7 @@ steps:
     instruct: >-
       Open the Hopfield Network demo: one layer of 25 units, one for each
       pixel of a 5 by 5 letter. It has stored two letters, A and Z, and
-      recalls one from a noisy copy, as you recognise a view through rain.
+      recalls one from a noisy copy, as you recognize a view through rain.
     say: >-
       Open the Hopfield Network demo.
     done:

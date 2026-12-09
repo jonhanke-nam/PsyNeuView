@@ -26,6 +26,8 @@ import {
 } from "@/stores/busyStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useLanguageStore, useT } from "@/i18n/language";
+import { DEFAULT_INTERFACE_LANGUAGE, INTERFACE_LANGUAGES, type InterfaceLanguage } from "@/i18n/spelling";
 import { actionLoggingOn, onActionLoggingChanged, setActionLogging } from "@/utils/activityLog";
 import { AUTOSAVE_MAX_SECONDS, AUTOSAVE_MIN_SECONDS, clampAutosaveSeconds } from "@/utils/autosave";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -87,6 +89,9 @@ export function GeneralSection({
       <Group id="activity-log" title="Problem reports">
         <ActionLoggingRow />
       </Group>
+      <Group id="language" title="Language and region">
+        <InterfaceLanguageRow />
+      </Group>
     </>
   );
 }
@@ -130,6 +135,7 @@ function ActionLoggingRow() {
  * `Composition.run`. On: each element has its own box, as before.
  */
 function InputCellGridRow() {
+  const t = useT();
   const on = useUIStore((s) => s.inputCellGrid);
   const setOn = useUIStore((s) => s.setInputCellGrid);
   return (
@@ -145,9 +151,11 @@ function InputCellGridRow() {
         <span>
           <span style={{ fontWeight: 500 }}>Edit each element in its own box</span>
           <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
-            Off, each trial's input in the Run tab is one field written as an array, such as [0, 1], the way
-            PsyNeuLink's Composition.run takes it. On, each element of the array has its own labelled box instead.
-            What runs is the same either way.
+            {t(
+              "Off, each trial's input in the Run tab is one field written as an array, such as [0, 1], the way " +
+                "PsyNeuLink's Composition.run takes it. On, each element of the array has its own labeled box instead. " +
+                "What runs is the same either way.",
+            )}
           </span>
         </span>
       </label>
@@ -399,6 +407,37 @@ function ProjectionOrderRow() {
           <option key={o.id} value={o.id}>
             {o.label}
             {o.id === DEFAULT_PROJECTION_ORDER ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/**
+ * Interface language (#660): US English by default, or UK English. Changes
+ * PsyNeuView's own words at once; never a PsyNeuLink name or written code.
+ */
+function InterfaceLanguageRow() {
+  const language = useLanguageStore((s) => s.language);
+  const setLanguage = useLanguageStore((s) => s.setLanguage);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Interface language" htmlFor="setting-interface-language">
+        The spelling of PsyNeuView's own menus, labels and messages. PsyNeuLink's names and the code
+        PsyNeuView writes are the same in every language, and search finds either spelling.
+      </SettingLabel>
+      <select
+        id="setting-interface-language"
+        data-testid="setting-interface-language"
+        value={language}
+        onChange={(e) => setLanguage(e.target.value as InterfaceLanguage)}
+        style={{ marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" }}
+      >
+        {INTERFACE_LANGUAGES.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label}
+            {l.id === DEFAULT_INTERFACE_LANGUAGE ? " (default)" : ""}
           </option>
         ))}
       </select>

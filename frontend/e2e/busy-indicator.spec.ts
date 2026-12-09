@@ -364,7 +364,7 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("setting-busy-timer").locator("option")).toHaveText([
       "Off",
       "Below the wheel (default)",
-      "In the centre of the wheel",
+      "In the center of the wheel",
     ]);
   });
 

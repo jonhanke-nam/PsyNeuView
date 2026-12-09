@@ -76,6 +76,7 @@ settings touch different lines.
   - under it, how current it is ("3 commits behind · last checked 10:42", "✓ Up to date", "a newer release is available"), **Check now**, and **Keep Latest development up to date automatically** (on by default; an update installs at the next start, #1304)
 - **Model files**: **Autosave**, off by default, and when on *after N seconds without activity* (10; 2–600) (#1347, [What you can edit](what-you-can-edit.md#autosave)), and where new models' sidecar files go
 - *Mac app only:* **Mac app**: restart PsyNeuView if it crashes, open PsyNeuView when you log in
+- **Language and region ▸ Interface language** — English (US) (default) or English (UK), applied at once; respells only PsyNeuView's own words, never PsyNeuLink names or the code it writes; search finds either spelling (#660, [design note](design/localization.md))
 
 #### Appearance (#1301)
 
@@ -96,7 +97,7 @@ How the app looks and feels, remembered per browser:
   - follows the computer's own reduce-motion setting as it changes; the busy wheel's **Text only** style is the choice for no picture at all
 - **Components panel** — how the panel opens: Starts as the icon strip (default since #345) or Starts open, as the word list (#113)
   - the arrow tab on the panel's right edge (‹ folds it to the strip, › opens the full panel, #418) switches it for the session only
-  - **Show favourite and recently used components in the icon strip**, off by default: the strip shows the category menus under an "All" heading, and with this on, your favourites and recent picks below them under "Recent" (#372)
+  - **Show favorite and recently used components in the icon strip**, off by default: the strip shows the category menus under an "All" heading, and with this on, your favourites and recent picks below them under "Recent" (#372)
 - **Panels** (#215) — **Allow a blank screen**, off by default: on, the graph, the code editor and the Inspector panel can all be hidden, with a hint on the blank screen saying how to bring one back; off, the last of them stays, with the notice (#213), and turning it off while blank brings the graph back
   - **Panels to open when a model loads on a blank screen** — the graph (default), the code editor, the Inspector panel, the Components panel; greyed out while the first is off; one of the first three stays ticked
 - *Not here:* **Learning** and **Controller** (#527) — what the graph shows — are one value each for the canvas and the show_graph tab: the graph toolbar's **Advanced Graph View Options** and the show_graph tab's checkboxes both change it. Learning starts hidden and the controller shown, as in show_graph; with either off, a one-line notice above the canvas says what is hidden, with a button to show it

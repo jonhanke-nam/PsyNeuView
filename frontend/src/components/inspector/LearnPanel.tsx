@@ -28,6 +28,7 @@ import { flatTrial, gridPortSizes, trialForPorts } from "@/utils/learnPorts";
 import { record as recordActivity } from "@/utils/activityLog";
 import type { ExecutionModeInfo, LabelsDicts, LearnMetric } from "@/types/model";
 import { checkLabel, nodePortLabels, portLabels, type PortLabel } from "@/utils/pnlLabels";
+import { useT } from "@/i18n/language";
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnMode } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
 import { Button } from "@/components/common/Button";
@@ -131,6 +132,7 @@ function defaultCells(size: number, numTrials: number): string[][] {
 }
 
 export function LearnPanel() {
+  const spell = useT();
   const filePath = useModelStore((s) => s.filePath);
   // #1029: run what the user is looking at. While the buffer has unsaved
   // edits this is the preview file, not the model on disk.
@@ -807,14 +809,14 @@ export function LearnPanel() {
         <div data-testid="learn-metric-chart" style={{ marginBottom: 12 }}>
           <div
             data-testid="learn-metric-title"
-            title={`${metric.description} (${metric.unit})`}
+            title={spell(`${metric.description} (${metric.unit})`)}
             style={{ fontSize: "var(--pnv-fs-12)", fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 4, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}
           >
             {metric.label} by Epoch
           </div>
           {metric.id !== "loss" && (
             <div data-testid="learn-metric-note" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-hint)", marginBottom: 4 }}>
-              {metric.description} Shown as {metric.unit}.
+              {spell(metric.description)} Shown as {metric.unit}.
             </div>
           )}
           <Plot
