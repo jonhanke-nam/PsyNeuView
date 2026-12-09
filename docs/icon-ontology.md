@@ -126,7 +126,7 @@ Transform:    Concatenate, Rearrange, Reduce, MatrixTransform, CombineMeans
 
 | Kind | Frame | Example |
 |------|-------|---------|
-| Mechanism | a ring (show_graph's oval) around a mark saying what it does | Transfer: an S-curve; Integrator: an integral sign; Control: a dial |
+| Mechanism | a ring (show_graph's oval) around a mark saying what it does; the plain mechanism and the Mechanisms category are the node oval itself, as the graph draws a mechanism (#706) | Processing: the bare oval; Transfer: an S-curve; Integrator: an integral sign; Control: a dial |
 | Projection | a link from a sender at the **bottom** to a receiver at the **top** (inputs below, outputs above, as on the canvas); pathway ones solid, modulatory ones dashed and ending in their mark | Control: a square end; Gating: a bar; Learning: a triangle |
 | Composition | MetaCell's dashed boundary (show_graph's rectangle) around what it holds | Composition: a small graph; EM Composition: a book |
 | Function | no frame, just the function's shape: transfer functions bare curves, timers and distributions on a baseline, integrators from a left axis | Logistic: an S-curve; Normal: a bell on a baseline |
@@ -161,12 +161,12 @@ checks), give it a file under `component-icons/`, and add its line to
 
 | Palette entry | Icon file | Source | What it shows |
 |---|---|---|---|
-| *mechanisms* (folded strip) | `processing-mechanism.svg` | MetaCell `node/gray.svg` | MetaCell's node: the plain mechanism, a ring with a core |
+| *mechanisms* (folded strip) | `node-oval.svg` | original | the node oval: a mechanism as the graph draws it, a horizontal ellipse about twice as wide as tall (#706) |
 | *projections* (folded strip) | `mapping-projection.svg` | MetaCell `node/composition.svg` | MetaCell's link between two nodes, turned to run bottom to top |
 | *compositions* (folded strip) | `composition.svg` | original, on MetaCell `comp.svg` | MetaCell's dashed boundary around a small graph |
 | *functions* (folded strip) | `functions.svg` | original | an italic f: a function |
 | *ports* (folded strip) | `ports.svg` | original | a node with a port on each edge |
-| ProcessingMechanism | `processing-mechanism.svg` | MetaCell `node/gray.svg` | MetaCell's node: the plain mechanism, a ring with a core |
+| ProcessingMechanism | `node-oval.svg` | original | the node oval: a mechanism as the graph draws it, a horizontal ellipse about twice as wide as tall (#706) |
 | TransferMechanism | `transfer-mechanism.svg` | original | ring + a logistic curve: input in, transformed out |
 | RecurrentTransferMechanism | `recurrent-transfer-mechanism.svg` | original | ring + a loop arrow: its output feeds back |
 | KWTAMechanism | `kwta-mechanism.svg` | original | ring + bars, one winner: the k strongest win |
