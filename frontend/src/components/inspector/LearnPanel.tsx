@@ -30,6 +30,10 @@ import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnM
 import { PnlCallLine } from "./PnlCallLine";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
+import { changedInputs, versionOf, type ComputedFrom } from "@/stores/computedFrom";
+import { CHECK_DELAY_MS } from "@/stores/runStaleness";
+import { cachedSourceHash } from "@/utils/sourceHash";
+import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 
 interface PortInfo {
   name: string;
@@ -470,9 +474,43 @@ export function LearnPanel() {
     [closeStream],
   );
 
+  // #674: what this training is computed from, besides the code and the
+  // composition: everything the Learn form sends. Small, hashed per edit.
+  const learnSettings = useMemo(
+    () => versionOf({ inputCells, targetCells, inputChoices, targetChoices, epochs, learningRate, executionMode }),
+    [inputCells, targetCells, inputChoices, targetChoices, epochs, learningRate, executionMode],
+  );
+  const [learnFrom, setLearnFrom] = useState<ComputedFrom | null>(null);
+  // The code's version, hashed only after edits pause and only while there is
+  // a training to compare it with (the #337 rule: typing pays nothing).
+  // Subscribed outside React, so a keystroke doesn't re-render the panel.
+  const [codeNow, setCodeNow] = useState<string | null>(null);
+  useEffect(() => {
+    if (!learnFrom) return;
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = useModelStore.subscribe((s, prev) => {
+      if (s.source === prev.source) return;
+      clearTimeout(id);
+      id = setTimeout(() => setCodeNow(cachedSourceHash(useModelStore.getState().source)), CHECK_DELAY_MS);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(id);
+    };
+  }, [learnFrom]);
+  const learnStale = useMemo(
+    () => changedInputs(learnFrom, { code: codeNow, composition: compositionName, learnSettings }),
+    [learnFrom, codeNow, compositionName, learnSettings],
+  );
+  useEffect(() => setLearnFrom(null), [filePath]);
+
   const handleStart = useCallback(async () => {
     if (!filePath || !compositionName) return;
     learnStartedAt.current = performance.now();
+    // #674: record what this training is computed from.
+    const code = cachedSourceHash(useModelStore.getState().source);
+    setCodeNow(code);
+    setLearnFrom({ code, composition: compositionName, learnSettings });
     recordActivity("learn", `Learning started: ${compositionName}`, { composition: compositionName, epochs, executionMode });
     setPhase("submitting");
     setError(null);
@@ -559,7 +597,7 @@ export function LearnPanel() {
       setError(e.message || "Failed to start training");
       setPhase("error");
     }
-  }, [filePath, compositionName, inputCells, targetCells, inputNodes, targetNodes, epochs, learningRate, executionMode, subscribe]);
+  }, [filePath, compositionName, inputCells, targetCells, inputNodes, targetNodes, epochs, learningRate, executionMode, subscribe, learnSettings]);
 
   const handleCancel = useCallback(async () => {
     if (!jobId) return;
@@ -731,6 +769,22 @@ export function LearnPanel() {
         )}
       </div>
 
+      {/* #674: the training's inputs changed since: its results and loss
+          chart stay, dimmed, with one action to train again. */}
+      {phase === "done" && (
+        <OutOfDateNote
+          because={learnStale}
+          since="this training"
+          onRefresh={handleStart}
+          refreshLabel="Learn again"
+          testId="learn-out-of-date"
+        />
+      )}
+      <div
+        data-testid="learn-results-body"
+        data-stale={phase === "done" && learnStale.length > 0 ? "true" : "false"}
+        className={phase === "done" && learnStale.length > 0 ? "pnv-out-of-date" : undefined}
+      >
       {/* Status line */}
       {phase !== "idle" && (
         <div style={{ marginBottom: 10, color: "var(--pnv-text-secondary)" }}>
@@ -822,6 +876,7 @@ export function LearnPanel() {
           />
         </div>
       )}
+      </div>
 
       {/* Inputs / targets grids */}
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
