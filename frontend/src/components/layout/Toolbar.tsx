@@ -3947,11 +3947,12 @@ function LayoutMenu() {
   const allowBlank = useLayoutStore((s) => s.allowBlank);
   const lastTopLevel = !allowBlank && [codeVisible, graphVisible, bottomVisible].filter(Boolean).length === 1;
   const panels: { id: AnyPanel; label: string; visible: boolean; locked: boolean; shortcut: string; onToggle: () => void }[] = [
-    { id: "graph", label: "Graph", visible: graphVisible, locked: lastTopLevel && graphVisible, shortcut: keyFor("layout.toggleGraph"), onToggle: () => setPanelVisibleOrExplain("graph", !graphVisible) },
-    { id: "code", label: "Code", visible: codeVisible, locked: lastTopLevel && codeVisible, shortcut: keyFor("layout.toggleCode"), onToggle: () => setPanelVisibleOrExplain("code", !codeVisible) },
+    { id: "graph", label: "Graph canvas", visible: graphVisible, locked: lastTopLevel && graphVisible, shortcut: keyFor("layout.toggleGraph"), onToggle: () => setPanelVisibleOrExplain("graph", !graphVisible) },
+    { id: "code", label: "Code editor", visible: codeVisible, locked: lastTopLevel && codeVisible, shortcut: keyFor("layout.toggleCode"), onToggle: () => setPanelVisibleOrExplain("code", !codeVisible) },
     { id: "bottom", label: "Inspector / tabs", visible: bottomVisible, locked: lastTopLevel && bottomVisible, shortcut: keyFor("layout.toggleBottom"), onToggle: () => setPanelVisibleOrExplain("bottom", !bottomVisible) },
     // #553: ticked while open; unticking folds it to the icon strip, as its edge tab does.
-    { id: "palette", label: "Components", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
+    // #608 decision 14: the tick means open; the strip, its folded state, is always there.
+    { id: "palette", label: "Components panel (open)", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
   ];
 
   return (
@@ -3989,7 +3990,7 @@ function LayoutMenu() {
               keys={panel.shortcut}
               checked={panel.visible}
               // Greyed, but a click still explains why it can't go (#213).
-              style={panel.locked ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+              explainOnClick={panel.locked}
               tip={
                 panel.locked
                   ? "One panel has to stay open: show another panel before hiding this one"

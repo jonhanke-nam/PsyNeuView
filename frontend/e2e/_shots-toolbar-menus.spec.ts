@@ -11,7 +11,7 @@ import { fixturePath } from "./fixtures";
 //
 // Run: TOOLBAR_SHOTS=<folder> npx playwright test e2e/_shots-toolbar-menus.spec.ts --workers=1
 //
-// Not in CI: review pictures: it writes screenshots and a measurements file for a person to compare, with no assertions about the app.
+// Not in CI: pictures only: it writes screenshots and a measurements file for a person to compare, with no assertions about the app.
 
 const OUT = process.env.TOOLBAR_SHOTS;
 

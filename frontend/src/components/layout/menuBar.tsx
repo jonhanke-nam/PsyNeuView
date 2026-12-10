@@ -338,21 +338,27 @@ export interface MenuItemProps {
   checked?: boolean;
   /** Why the row can't be used now; the row stays focusable and says so. */
   disabledReason?: string | null;
+  /**
+   * Looks unavailable (aria-disabled) but still answers a click, which says
+   * why nothing changed: View's last visible panel (#213).
+   */
+  explainOnClick?: boolean;
   /** Coloured like the Open menu's action rows (New Model…). */
   tone?: "primary" | "developer";
   style?: CSSProperties;
 }
 
 /** One row of a toolbar menu: its label, a tick if it has one, and its key. */
-export function MenuItem({ label, onSelect, testId, tip, keys, checked, disabledReason, tone, style }: MenuItemProps) {
+export function MenuItem({ label, onSelect, testId, tip, keys, checked, disabledReason, explainOnClick, tone, style }: MenuItemProps) {
   const scope = useContext(SubmenuScopeContext);
   const disabled = !!disabledReason;
+  const looksDisabled = disabled || !!explainOnClick;
   return (
     <button
       type="button"
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={checked === undefined ? undefined : checked}
-      aria-disabled={disabled || undefined}
+      aria-disabled={looksDisabled || undefined}
       data-testid={testId}
       data-tip={disabledReason || tip}
       className="pnv-menu-row"
@@ -367,8 +373,8 @@ export function MenuItem({ label, onSelect, testId, tip, keys, checked, disabled
         alignItems: "center",
         justifyContent: "space-between",
         gap: 16,
-        cursor: disabled ? "not-allowed" : "pointer",
-        opacity: disabled ? 0.5 : 1,
+        cursor: looksDisabled ? "not-allowed" : "pointer",
+        opacity: looksDisabled ? 0.5 : 1,
         color: tone === "primary" ? "var(--pnv-primary)" : tone === "developer" ? "var(--pnv-developer)" : "var(--pnv-text-body)",
         ...style,
       }}
