@@ -127,6 +127,8 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.addInitScript(() => {
       localStorage.setItem("psyneuview_palette_favorites", JSON.stringify(["TransferMechanism"]));
       localStorage.setItem("psyneuview_palette_recents", JSON.stringify(["DDM"]));
+      // #706: Recent is a setting, off by default; this spec uses it.
+      localStorage.setItem("psyneuview.components.showRecent", "true");
       localStorage.setItem("psyneuview.components.start", "strip");
       localStorage.setItem("psyneuview.components.stripShortcuts", "true");
       // #608 decision 1: labels under the icons (the old headings, #628, are gone).

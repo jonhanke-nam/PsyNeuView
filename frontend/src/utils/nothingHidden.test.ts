@@ -11,6 +11,15 @@ const box = (id: string, x: number, y: number, w = 60, h = 30, frame = false): N
 });
 
 describe("nothing-hidden score (#389)", () => {
+  it("scores a model with no nodes (a new, blank model, #704) as nothing hidden", () => {
+    const empty = { nodes: [], edges: [] };
+    const s = scoreGeometry(empty);
+    expect(s.edgeOverlapPairs).toBe(0);
+    expect(s.throughNodePairs).toBe(0);
+    expect(s.worst).toEqual([]);
+    expect(fitToCanvas(empty, empty)).toEqual(empty);
+  });
+
   it("counts two lines drawn on one course as lines on lines", () => {
     const s = scoreGeometry({
       nodes: [],

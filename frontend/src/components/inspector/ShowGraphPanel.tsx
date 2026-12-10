@@ -9,6 +9,7 @@
  * size, until the user zooms or pans it themselves (#526).
  */
 
+import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { useModelStore, selectExecPath } from "@/stores/modelStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -73,6 +74,7 @@ interface ShowGraphPanelProps {
 
 export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   const filePath = useModelStore((s) => s.filePath);
+  const emptyModel = useEmptyModel(); // #704: a model with no nodes yet
   // #1029: run what the user is looking at. While the buffer has unsaved
   // edits this is the preview file, not the model on disk.
   const execPath = useModelStore(selectExecPath);
@@ -352,6 +354,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       </div>
     );
   }
+  if (emptyModel) return <EmptyModelNotice to="draw" />; // #704
 
   return (
     <div

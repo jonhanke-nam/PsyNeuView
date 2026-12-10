@@ -62,6 +62,7 @@ import { ValidationPanel } from "./ValidationPanel";
 import { FocusBreadcrumb } from "./FocusBreadcrumb";
 import { GraphToolbar } from "./GraphToolbar";
 import { PaletteSidebar } from "./PaletteSidebar";
+import { EmptyCanvasHint, useEmptyModel } from "@/components/common/EmptyModel";
 import { useControllerDialogStore } from "@/stores/controllerDialogStore";
 import { canvasControllerItems } from "./controllerMenuItems";
 import { NodeContextMenu } from "./NodeContextMenu";
@@ -1416,6 +1417,7 @@ export function GraphCanvas() {
   // The panes settle their dimensions after mount, so on first render the
   // container is 0×0, which triggers React Flow's "parent needs width/height" warning.
   const containerRef = useRef<HTMLDivElement>(null);
+  const emptyModel = useEmptyModel(); // #704
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -1632,9 +1634,8 @@ export function GraphCanvas() {
             </div>
           )}
           {/* Empty state when no nodes exist */}
-          {ready && nodes.length === 0 && (
-            <EmptyGraphMessage />
-          )}
+          {/* #704: a model with no nodes yet (a new model) gets a hint instead. */}
+          {ready && nodes.length === 0 && (emptyModel ? <EmptyCanvasHint /> : <EmptyGraphMessage />)}
           {ready && nodes.length > 0 && <StaleGraphBanner />}
           {ready && (
             <ReactFlow

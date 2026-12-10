@@ -165,7 +165,7 @@ export function categoryTooltip(label: string): string {
  * Items whose availability the model runner is asked about (#620):
  * left out until it says this PsyNeuLink can make them.
  */
-const CHECKED_TYPES = new Set(["KohonenMechanism", "KohonenLearningMechanism", "LeabraMechanism"]);
+const CHECKED_TYPES = new Set(["KohonenMechanism", "KohonenLearningMechanism"]);
 
 /**
  * Whether the panel lists this item now. One this PsyNeuLink can't make is

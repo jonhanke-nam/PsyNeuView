@@ -3,6 +3,7 @@
  * Shows input fields for each input node, a Run button, and Plotly charts.
  */
 
+import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { ERROR_ID_HEADER } from "@/utils/errorDetails";
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
@@ -255,6 +256,7 @@ function heldWhileTyping(parsed: LabeledParse | undefined, key: string, typingCe
 export function RunPanel() {
   const dockedRight = useLayoutStore((s) => s.bottomDock === "right");
   const filePath = useModelStore((s) => s.filePath);
+  const emptyModel = useEmptyModel(); // #704: a model with no nodes yet
   // #1029: run what the user is looking at. While the buffer has unsaved
   // edits this is the preview file, not the model on disk.
   const execPath = useModelStore(selectExecPath);
@@ -1130,6 +1132,8 @@ export function RunPanel() {
       </div>
     );
   }
+
+  if (emptyModel) return <EmptyModelNotice to="run" />; // #704
 
   return (
     <LabelTypingContext.Provider value={labelTyping}>

@@ -137,6 +137,15 @@ once that model is open. The app reads `opens:`, never `act`; a unit test in
 never interrupted. Replacing unsaved work offers to save it first, rather than
 warning that it will be lost.
 
+**What a new model starts from** (#704). Open ▸ New Model… makes a blank model:
+one empty `Composition`, with a hint on the canvas. A walkthrough written
+around the two-node starter (`input_node` → `output_node`) says so on its
+`opens: new model` step with **`starter: pathway`**: while that step shows, the
+New Model prompt's *Start from* choice is set to *Simple pathway* for the
+learner (and for the CI driver, which leaves it as set). A step that starts
+blank needs no `starter:`; its `done:` can be `visible: canvas-empty-hint`, the
+hint a blank model shows.
+
 **The walkthrough's own model.** The tour store keeps the file the walkthrough
 is using (`modelPath`). A catalog model opened for it (on start, by the step
 that teaches opening it, or by the bar's Open button) is a fresh copy of its
@@ -223,6 +232,7 @@ than auto-advancing. Node names match exactly, or with a session suffix
 | `fileNamed: <name.py>` | the open model's file has that name, wherever it is: a new model was started, or a particular file opened |
 | `inputShape: { node, shape }` | the node's one input port has that shape, `[2]` for two units, as the model has been parsed. A mechanism with several input ports isn't judged (the Inspector doesn't edit those shapes yet) |
 | `projectionExists: { sender, receiver }` | a projection runs from `sender` to `receiver`, by node name: the learner joined them on the canvas, or wrote it into the code |
+| `above: { node, over: [ … ] }` | `node` is drawn above every one of `over` on the canvas (#704): inputs at the bottom, outputs on top (#212), however the learner got there (Reset Custom Layout, `layout-reset`, or a drag) |
 
 `lastRunInputs` and `lastTraining` judge a **finished** run or training, not
 the form: typing the values isn't enough, and the learner has to run them.
@@ -417,8 +427,8 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   answer gives 1.38, not 1, and the Episodic Memory notebook's STORE and MATCH
   nodes don't exist. Name what the app draws, and cite PsyNeuLink's own
   docstrings for what a node does.
-- **Build small models, open large ones.** The New Model starter
-  (`input_node → output_node`), a palette node or two, and a projection or
+- **Build small models, open large ones.** A blank New Model, or its Simple
+  pathway starter (`input_node → output_node`, `starter: pathway`), a palette node or two, and a projection or
   two joined with `connect` (the palette's MappingProjection dropped on the
   receiver, then a click on the sender) are buildable: the mini Stroop lesson
   adds a third node and joins it that way. Anything with a loop or many

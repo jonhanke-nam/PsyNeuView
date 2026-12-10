@@ -42,7 +42,8 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, and call it first_composition.
+      Start a new model: Open ▸ New Model…, call it first_composition,
+      and start from Simple pathway (already chosen for you).
       The notebook puts its mechanism in a Composition, the graph a model
       runs in: mechanisms are its nodes and projections its edges. Here a
       model is always a composition, and the starter already is one, with
@@ -53,6 +54,7 @@ steps:
     done:
       nodeExists: output_node
     opens: new model
+    starter: pathway                # the lesson is built on input_node → output_node (#704)
     act:
       newModel: first_composition
 

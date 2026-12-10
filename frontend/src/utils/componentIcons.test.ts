@@ -66,6 +66,24 @@ describe("Components panel icons (#283)", () => {
     }
   });
 
+  it("the Mechanisms category and ProcessingMechanism are the node oval, as the graph draws a mechanism (#706)", () => {
+    const category = iconForCategory("mechanisms");
+    const processing = iconForType("ProcessingMechanism");
+    expect(category?.file).toBe("node-oval.svg");
+    expect(processing?.file).toBe("node-oval.svg");
+    // One horizontal ellipse, wider than tall like the graph's 170 by 80 node,
+    // with nothing inside it.
+    const svg = processing!.svg;
+    const shapes = svg.match(/<(path|circle|ellipse|rect|line|polyline|polygon)\b[^>]*>/g) ?? [];
+    expect(shapes).toHaveLength(1);
+    const [, rx, ry] = shapes[0]!.match(/rx="([\d.]+)" ry="([\d.]+)"/) ?? [];
+    expect(Number(rx) / Number(ry)).toBeGreaterThan(1.8);
+    expect(Number(rx) / Number(ry)).toBeLessThan(2.4);
+    // The other mechanisms keep their own drawings.
+    expect(iconForType("TransferMechanism")?.file).not.toBe("node-oval.svg");
+    expect(iconForType("DDM")?.file).not.toBe("node-oval.svg");
+  });
+
   it("the input and output ports keep show_graph's green and red", () => {
     expect(iconForType("InputPort")?.tint).toBe("var(--pnv-role-input-text)");
     expect(iconForType("OutputPort")?.tint).toBe("var(--pnv-role-output-text)");

@@ -106,6 +106,12 @@ export interface TourState {
    */
   nodeInputShapes?: Record<string, number[][]>;
   /**
+   * Each node's vertical centre on the canvas, by node name, in the graph's
+   * own coordinates (down is larger) (#704). Optional: a condition that needs
+   * it and has no answer is not met.
+   */
+  nodeCentreY?: Record<string, number>;
+  /**
    * Every projection's two ends, by node name (#9): `source` sends,
    * `target` receives. Optional: a condition that needs it and has no
    * answer is not met.
@@ -195,6 +201,13 @@ export interface TourCondition {
    * notebook's second `add_linear_processing_pathway` is this.
    */
   projectionExists?: { sender: string; receiver: string };
+  /**
+   * Finished once `node` sits above every one of `over` on the canvas (#704):
+   * the convention that inputs are drawn at the bottom and outputs on top
+   * (#212). Judged on where the nodes are drawn, however they got there: a
+   * drag, a placement, or Reset Custom Layout.
+   */
+  above?: { node: string; over: string[] };
 }
 
 /** What the CI driver does to play the learner's part. The app ignores it. */
@@ -322,6 +335,12 @@ export interface TourStep {
    * driver's; a unit test keeps the two in step.
    */
   opens?: string;
+  /**
+   * With `opens: new model`, what the New Model prompt starts from while this
+   * step shows (#704): a blank model (the default), or `pathway`, the
+   * two-node input_node → output_node starter a walkthrough is written around.
+   */
+  starter?: "blank" | "pathway";
   act?: TourAction;
 }
 
@@ -496,6 +515,20 @@ export function isDone(condition: TourCondition, state: TourState): boolean {
       (e) => matchesNodeName(e.source, sender) && matchesNodeName(e.target, receiver),
     );
   }
+  if (condition.above !== undefined) {
+    const { node, over } = condition.above;
+    const ys = state.nodeCentreY ?? {};
+    const yOf = (name: string) => {
+      const id = Object.keys(ys).find((k) => matchesNodeName(k, name));
+      return id === undefined ? undefined : ys[id];
+    };
+    const top = yOf(node);
+    if (top === undefined || over.length === 0) return false;
+    return over.every((name) => {
+      const y = yOf(name);
+      return y !== undefined && top < y;
+    });
+  }
   return false;
 }
 
@@ -586,6 +619,9 @@ export function parseWalkthrough(text: string): Walkthrough {
     }
     if (step.opens !== undefined && (typeof step.opens !== "string" || !step.opens.trim())) {
       throw new Error(`walkthrough: step "${step.id}" opens must be a model's label, or "${OPENS_NEW_MODEL}"`);
+    }
+    if (step.starter !== undefined && (!["blank", "pathway"].includes(step.starter) || step.opens !== OPENS_NEW_MODEL)) {
+      throw new Error(`walkthrough: step "${step.id}" starter must be blank or pathway, on a step that opens "${OPENS_NEW_MODEL}"`);
     }
     if (step.within !== undefined && (typeof step.within !== "string" || !step.anchor.testid)) {
       throw new Error(`walkthrough: step "${step.id}" within must be a testid, and needs a testid anchor`);

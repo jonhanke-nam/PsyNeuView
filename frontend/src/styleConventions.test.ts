@@ -95,10 +95,10 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   },
   "App.tsx": { count: 2, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418), and the panel's dock button (#533)" },
   "components/graph/PaletteSidebar.tsx": {
-    count: 4,
+    count: 2,
     what:
-      "a category's fold heading (the ◀ / › fold is the edge handle, #418; the header's ✕ is gone, #553); the compact flyout's breadcrumb segments, " +
-      "its ✕ and a sub-category row",
+      "a tree's fold row, in the open panel and a strip menu alike (#706; the ◀ / › fold is the edge handle, #418; the header's ✕ is gone, #553); " +
+      "the strip menu's ✕ (its breadcrumb went with #706)",
   },
   "components/common/DeveloperTestsModal.tsx": { count: 1, what: "a test file's fold heading, sticky above its tests (#418)" },
   "components/common/DiagnosticPanel.tsx": { count: 1, what: "the auto-conversion's Undo chip, 10px in a line of 11px text (#638 removed the quiet collapse)" },

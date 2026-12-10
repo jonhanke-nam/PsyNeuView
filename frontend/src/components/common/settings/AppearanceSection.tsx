@@ -48,6 +48,8 @@ import {
   useComponentsStartStore,
 } from "@/stores/componentsPanelStartStore";
 import { usePaletteStore } from "@/stores/paletteStore";
+import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
+import { DEFAULT_RECENT_RULE, RECENT_WITHIN_MAX, isRecentMode, isRecentUnit, type RecentMode } from "@/utils/recents";
 import { resetPanelLayout } from "@/utils/resetPanelLayout";
 import { Button } from "../Button";
 import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
@@ -188,6 +190,10 @@ export function AppearanceSection() {
         <div style={{ marginTop: 14 }}>
           <ShowAdvancedRow />
         </div>
+        <div style={{ marginTop: 14 }}>
+          <ShowRecentRow />
+        </div>
+        <RecentDetails />
         <div style={{ marginTop: 14 }}>
           <StripShortcutsRow />
         </div>
@@ -466,6 +472,146 @@ function StripShortcutsRow() {
         </span>
       </span>
     </label>
+  );
+}
+
+// #706: the Recent section, off by default. Recents are recorded either way.
+function ShowRecentRow() {
+  const on = usePaletteStore((s) => s.showRecent);
+  const setOn = usePaletteStore((s) => s.setShowRecent);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Show recently used components" htmlFor="setting-components-show-recent">
+        On, a Recent section sits at the top of the panel and of each icon
+        strip menu (that category&rsquo;s components), with a line below it.
+        Components you add are remembered either way, so turning this on shows
+        them straight away.
+      </SettingLabel>
+      <select
+        id="setting-components-show-recent"
+        data-testid="setting-components-show-recent"
+        value={on ? "on" : "off"}
+        onChange={(e) => setOn(e.target.value === "on")}
+        style={selectStyle}
+      >
+        <option value="off">Off (default)</option>
+        <option value="on">On</option>
+      </select>
+    </div>
+  );
+}
+
+// #706: only with Show recently used components on: what Recent means, its
+// own field, and Clear; nested beneath the switch, in line with its words.
+function RecentDetails() {
+  const on = usePaletteStore((s) => s.showRecent);
+  if (!on) return null;
+  return (
+    <div data-testid="components-recent-details" style={{ marginLeft: 21 }}>
+      <div style={{ marginTop: 14 }}>
+        <RecentMeansRow />
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <ClearRecentRow />
+      </div>
+    </div>
+  );
+}
+
+const RECENT_MEANS: { id: RecentMode; label: string }[] = [
+  { id: "count", label: "The last N used" },
+  { id: "time", label: "Used in the last …" },
+  { id: "session", label: "Used this session" },
+];
+
+// #706: the last N used (default), those used in the last k minutes or
+// hours, or those used this session. Only the chosen one's field shows.
+function RecentMeansRow() {
+  const rule = usePaletteStore((s) => s.recentRule);
+  const setRule = usePaletteStore((s) => s.setRecentRule);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Recent means" htmlFor="setting-components-recent-means">
+        Which components Recent lists, newest first and never more than{" "}
+        {RECENT_MAX}. This session means since PsyNeuView was opened or reloaded.
+      </SettingLabel>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <select
+          id="setting-components-recent-means"
+          data-testid="setting-components-recent-means"
+          value={rule.mode}
+          onChange={(e) => { if (isRecentMode(e.target.value)) setRule({ mode: e.target.value }); }}
+          style={selectStyle}
+        >
+          {RECENT_MEANS.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+              {o.id === DEFAULT_RECENT_RULE.mode ? " (default)" : ""}
+            </option>
+          ))}
+        </select>
+        {rule.mode === "count" && (
+          <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            N
+            <select
+              aria-label="How many recent components"
+              data-testid="setting-components-recent-count"
+              value={rule.count}
+              onChange={(e) => setRule({ count: Number(e.target.value) })}
+              style={selectStyle}
+            >
+              {Array.from({ length: RECENT_MAX - RECENT_MIN + 1 }, (_, i) => RECENT_MIN + i).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                  {n === RECENT_DEFAULT ? " (default)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {rule.mode === "time" && (
+          <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <input
+              type="number"
+              min={1}
+              max={RECENT_WITHIN_MAX}
+              aria-label="How many minutes or hours"
+              data-testid="setting-components-recent-within"
+              value={rule.within}
+              onChange={(e) => { if (e.target.value !== "") setRule({ within: Number(e.target.value) }); }}
+              style={{ ...selectStyle, width: 64 }}
+            />
+            <select
+              aria-label="Minutes or hours"
+              data-testid="setting-components-recent-unit"
+              value={rule.unit}
+              onChange={(e) => { if (isRecentUnit(e.target.value)) setRule({ unit: e.target.value }); }}
+              style={selectStyle}
+            >
+              <option value="minutes">minutes</option>
+              <option value="hours">hours (default)</option>
+            </select>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// #706: forget the recently used components; enabled only when there are some.
+function ClearRecentRow() {
+  const some = usePaletteStore((s) => s.recentlyUsed.length > 0);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <Button
+        kind="small"
+        data-testid="setting-components-clear-recent"
+        disabled={!some}
+        onClick={() => usePaletteStore.getState().clearRecent()}
+      >
+        Clear recent components
+      </Button>
+    </div>
   );
 }
 
