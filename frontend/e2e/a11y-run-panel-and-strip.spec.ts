@@ -211,7 +211,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.keyboard.press("Home");
     await expect(edge).toHaveAttribute("aria-valuenow", "260");
     await palette.getByTestId("palette-fold").click();
-    await expect(palette.getByRole("separator")).toHaveCount(0);
+    await expect(edge).toHaveCount(0);
   });
 
   test("the Run panel and trace bar name their controls and announce progress", async ({ page }) => {

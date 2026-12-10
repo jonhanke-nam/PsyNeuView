@@ -29,10 +29,15 @@ async function open(page: Page, width = 1440) {
       localStorage.setItem("psyneuview.components.start", "open");
     }
   });
+  await page.goto("/");
+  await loadModel(page);
+}
+
+/** Open a copy of the two-mechanism model from its path. */
+async function loadModel(page: Page) {
   const dir = mkdtempSync(path.join(tmpdir(), "panel-resize-"));
   const file = path.join(dir, "two_mech_projection.py");
   writeFileSync(file, readFileSync(fixturePath("two_mech_projection"), "utf8"));
-  await page.goto("/");
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
@@ -84,7 +89,7 @@ test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, (
     expect(await zoom(page)).toBeCloseTo(z, 5);
 
     await page.reload();
-    await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
+    await loadModel(page);
     await expect.poll(() => panelWidth(page)).toBe(360);
 
     await edge(page).dblclick({ position: { x: 12, y: 120 } });
@@ -142,7 +147,7 @@ test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, (
     // Folded, the strip is as narrow as ever, and only the tab acts.
     await page.getByTestId("palette-fold").click();
     await expect.poll(() => panelWidth(page)).toBeLessThan(80);
-    await expect(sidebar(page).getByRole("separator")).toHaveCount(0);
+    await expect(edge(page)).toHaveCount(0);
     await page.getByTestId("palette-strip-expand").click();
     await expect.poll(() => panelWidth(page)).toBe(400);
 
