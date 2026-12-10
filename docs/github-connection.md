@@ -34,7 +34,7 @@ also hands it to the app through the `pnvSettings` bridge (key
 | `pnl_freshness.check` | GitHub compare API: how far behind its branch the installed PsyNeuLink is | Not asked; `status: unknown`, `github_off: true`, the message as `detail`. |
 | `pnl_updates.run_at_start` | installs a ready automatic update from GitHub at start | Skipped ("GitHub is turned off"); the update stays ready. |
 | `branch_lookup` | GitHub API: a repo's branches, for the Branch box | Refused (409, `reason: github_off`). |
-| `github_files` | GitHub API: tree and file contents for *Open ▸ From GitHub repo…* | Refused (409, `reason: github_off`). |
+| `github_files` | GitHub API: tree and file contents for *File ▸ Import ▸ From GitHub repo…* | Refused (409, `reason: github_off`). |
 | `github_auth` | `GET api.github.com/user` to check a token | Not checked; no token is used. Turning the switch on looks it up again. |
 | `checkout_updates.check` / `pull` | `git fetch` of a checkout's remote (Developer ▸ Keep your checkouts current) | A remote on GitHub isn't fetched; the checkout says so. A remote elsewhere is fetched as usual. |
 | `running_from.fetch` | `git fetch` for Settings ▸ About ▸ Check now | A remote on GitHub isn't fetched; Check now says so. |
@@ -47,7 +47,7 @@ providers, and every local `git` command (status, rev-parse, checkout).
 The page never contacts GitHub itself: every GitHub feature goes through the
 backend calls above. What it shows with the switch off:
 
-- Open ▸ From GitHub repo…: a notice in place of the form.
+- File ▸ Import ▸ From GitHub repo…: a notice in place of the form.
 - Settings ▸ General ▸ PsyNeuLink version and Developer ▸ Switch to: the
   notice above the choice; a switch that needs a download is refused with it.
 - The PsyNeuLink update status, the checkouts' status and About ▸ Check now:

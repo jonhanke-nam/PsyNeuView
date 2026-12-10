@@ -34,9 +34,9 @@ responses. It's a single flat composition.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/cohen-huston-horse-race/open.png)
+![File ▸ Open with the reference-model catalog](assets/cohen-huston-horse-race/open.png)
 
-Open → the **Reference Models** section → **"Stroop — Horse Race (Cohen & Huston
+**File ▸ Open ▸ Reference Models** → **"Stroop — Horse Race (Cohen & Huston
 1994)"**. The graph above draws immediately.
 
 ### Run it

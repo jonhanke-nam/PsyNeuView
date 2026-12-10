@@ -143,7 +143,11 @@ changing what the mouse does. Adding a component is the worked example:
   and a button can't hold a button.
 - **Menus take focus when the keyboard opens them**, and the arrow keys move
   between their rows; Esc gives focus back to what opened them. Opened with
-  the mouse, focus stays put.
+  the mouse, focus stays put. The toolbar's File, Edit, View, Tutorials and
+  Help menus work as one menu bar (#712): while one is open, hovering
+  another's button opens that one; Right and Left go into and out of a
+  submenu, or on to the next or previous menu; Esc closes the innermost
+  ([keyboard shortcuts](keyboard-shortcuts.md#the-toolbars-menus)).
 - **Where the mouse clicks a point, the keyboard gets a preview.**
   `KeyboardPlacer` shows the component, dashed: beside the selected node, or
   with nothing selected in empty space just beside the graph (right, else
@@ -172,7 +176,7 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   round, so it always comes back from where it went. No pane can vanish
   leaving nothing on screen.
 - **One control per panel (#553).** Whatever else opens or collapses a panel
-  (a toolbar button, a Layout menu row, a key, a preset) does exactly what
+  (a toolbar button, a View menu row, a key, a layout in View ▸ Layouts) does exactly what
   its tab does. The Components panel has two states, open and folded to the
   icon strip, and is never hidden: the strip keeps its tab.
 - **Tab placement (#530):** centred along the edge, and **hanging off the
@@ -222,7 +226,7 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   `<summary>`) with `aria-expanded`. Hover tints it `--pnv-selection-hover`;
   focus gets the 2px primary ring.
 - Used on: Inspector and Run panel sections, Run State, Settings sections and
-  lists, the Components tree, the Open and Tutorials menus, Validation, Model
+  lists, the Components tree, File ▸ Open and the Tutorials menu, Validation, Model
   Diagnostics, Developer tests and History steps.
 
 **The arrow points the way the content will move.** An open pane's arrow points

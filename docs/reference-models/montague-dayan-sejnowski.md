@@ -31,9 +31,9 @@ plus learning components). It's a single flat composition.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/montague-dayan-sejnowski/open.png)
+![File ▸ Open with the reference-model catalog](assets/montague-dayan-sejnowski/open.png)
 
-Open → the **Reference Models** section → **"TD Learning / dopamine (Montague,
+**File ▸ Open ▸ Reference Models** → **"TD Learning / dopamine (Montague,
 Dayan & Sejnowski 1996)"**. The graph above draws immediately.
 
 ### Run it

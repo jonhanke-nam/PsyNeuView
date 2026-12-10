@@ -30,16 +30,16 @@ Ask, in this order:
    the pointer in the graph view and its size (#1301), and whatever
    look-and-feel settings come next (sizes, colours, a theme)? Then
    **Appearance**. A look-and-feel setting is remembered per browser, like
-   the Open menu's order: a personal preference on a shared backend. Window
+   File ▸ Open's order: a personal preference on a shared backend. Window
    zoom (⌘+ / ⌘−) is the browser's, not a setting, and doesn't scale the
    pointer; the size setting is the one control for that.
-4. **Is it about the Open menu's shape** — the sections' order, which
+4. **Is it about the shape of File ▸ Open** — the sections' order, which
    catalogs under development show? Then **Open menu**. Only the shape: what
    a section lists is Folders.
 5. **Is it something you can open, and where it lives** — My Project Folder,
    a catalog (adding, renaming, removing one), the Library and Examples from
    the selected PsyNeuLink, the models included with PsyNeuView? Then
-   **Folders**, one compact row each in the Open menu's order, with its path,
+   **Folders**, one compact row each in File ▸ Open's order, with its path,
    whose it is, and Show in Finder (#1295). Where PsyNeuView and PsyNeuLink
    themselves are installed is Developer's.
 6. **Is it a keyboard binding?** Then **Keyboard shortcuts**.
@@ -60,14 +60,14 @@ it is listed only inside the app (`macAppOnly` in `sections.ts`).
 A new section needs a reason the eight can't absorb, and goes between General
 and Keyboard shortcuts, never after Developer. Appearance (#1301) is the
 one added so far: look and feel is neither a preference about your work
-(General) nor the Open menu's shape, and it will grow.
+(General) nor File ▸ Open's shape, and it will grow.
 
 > **TODO (naming, pending a decision):** "My Project Folder" and "catalogs"
 > keep their names for now. "Project" is ambiguous — a project folder, a
 > folder of scripts, a catalog, a project, or a PsyNeuLink repo could all be
 > meant. The candidates on the table: *My Project Folder*, *script folders*,
 > *catalogs*, *projects*, *PsyNeuLink repos*. Decide once, then rename in the
-> Open menu, Settings ▸ General and Settings ▸ Open menu, the inventory and
+> File ▸ Open, Settings ▸ General and Settings ▸ Open menu, the inventory and
 > the docs together.
 
 ## 2. Simple before advanced
@@ -122,8 +122,8 @@ mark in one colour, with a tooltip that explains itself. It has two readings:
 
 - **Shown because developer mode is on** — the tooltip *"Shown because
   developer mode is on; regular users don't see this"*. Used wherever
-  developer mode added something: the Open menu's catalogs under development
-  and its Developer / Tests entry, the toolbar indicator.
+  developer mode added something: the catalogs under development in File ▸
+  Open, the File menu's Developer / Tests entry, the toolbar indicator.
 - **For developers** — the tooltip *"A developer's setting; regular users
   don't need it"*. Used on the Developer section's own groups, which are
   listed whether or not developer mode is on, and on a note that only
@@ -131,7 +131,7 @@ mark in one colour, with a tooltip that explains itself. It has two readings:
   variable). The sidebar item itself says "(advanced)" instead of carrying
   the badge.
 
-An Open menu section is marked **only when it is visible because of developer
+A File ▸ Open section is marked **only when it is visible because of developer
 mode**. One the user switched on in Settings, or one a running walkthrough
 opened, is shown for a different reason and is not marked
 (`isShownOnlyByDeveloperMode` in `frontend/src/stores/openMenuOrder.ts`).
@@ -146,7 +146,7 @@ section is `developer`; the check enforces that.
   *"Auto-restart"*. No abbreviations a newcomer would have to look up.
 - **The same names as PsyNeuLink** for PsyNeuLink's things (a Composition is
   a Composition; the Library is the Library), and the same names PsyNeuView
-  already uses elsewhere (the **Open menu**, not "the Load Model dropdown";
+  already uses elsewhere (**File ▸ Open**, not "the Load Model dropdown";
   **My Project Folder**; **nested**, not "flat"). Don't invent a second name
   for something that has one.
 - **A setting is named by what it does**, with the choices as nouns: *"Sidecar
@@ -176,7 +176,7 @@ section is `developer`; the check enforces that.
   it changes and, if it matters, what it doesn't: *"Existing files aren't
   moved."* No help text for a setting whose name says it all.
 - **A note under a group**, in the same style, for what applies to the whole
-  group: *"You can also drag a section by its heading in the Open menu."*
+  group: *"You can also drag a section by its heading in File ▸ Open."*
 - **A tooltip** only for something that is already visible and only needs
   its full form: a truncated name, a badge, the × ("Close (Escape)").
 - **Longer explanations** go in `docs/` and are linked, not inlined.
@@ -272,7 +272,7 @@ and was easily confused with the PsyNeuLink install protection
   PsyNeuLink file shows no lock tag, and the lock items are hidden for it.
 
 The action that changes a state has a home that does not depend on the tag
-being there. Locking lives in the Layout menu (*Lock this model (view
+being there. Locking lives in the File menu (*Lock this model (view
 only)*); unlocking is on the tag and in the same menu. Otherwise the tag
 would have to be shown in the normal state just to be clickable, which is
 the mistake above. The user-facing rules are on
@@ -289,8 +289,8 @@ The one control is **Settings ▸ Developer ▸ Under development ▸ Show what'
 | Where | What developer mode adds | Marked how |
 |---|---|---|
 | Toolbar | A **Developer** indicator beside the app name and gear; clicking it offers *Turn off developer mode* and *Developer settings…* | it is the badge |
-| Open menu | The catalogs under development: **PsyNeuLink Examples**, **Reference Models**, **Demo Models** (when not switched on in Settings ▸ Open menu, and no walkthrough has opened them) | badge after the section name |
-| Open menu | The **Developer / Tests…** entry (open a PsyNeuLink pytest test as a model) | badge after the entry |
+| File ▸ Open | The catalogs under development: **PsyNeuLink Examples**, **Reference Models**, **Demo Models** (when not switched on in Settings ▸ Open menu, and no walkthrough has opened them) | badge after the section name |
+| File menu | The **Developer / Tests…** entry (open a PsyNeuLink pytest test as a model) | badge after the entry |
 | Settings ▸ Open menu | The *show* switches for the catalogs above read as on and are disabled; the rows carry the badge when developer mode alone shows them (the catalogs under development always sit below the everyday sections, whoever shows them) | badge after the row's name; tooltip *"Always shown in developer mode"* |
 | Settings ▸ Folders | The rows of the catalogs under development carry the badge under the same rule | badge after the row's name |
 | Settings ▸ Developer (advanced) | Nothing: the section is always listed. Its developer-only groups carry the "for developers" badge whether or not the mode is on | badge on the groups; "(advanced)" in the sidebar |

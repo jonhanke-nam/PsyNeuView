@@ -32,9 +32,9 @@ and initial values set as in the paper. It's a single flat composition.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/nieuwenhuis-2005/open.png)
+![File ▸ Open with the reference-model catalog](assets/nieuwenhuis-2005/open.png)
 
-Open → the **Reference Models** section → **"Locus Coeruleus / P300 (Nieuwenhuis
+**File ▸ Open ▸ Reference Models** → **"Locus Coeruleus / P300 (Nieuwenhuis
 et al. 2005)"**. The graph above draws immediately.
 
 ### Run it

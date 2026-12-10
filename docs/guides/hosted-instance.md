@@ -37,10 +37,10 @@ Three ways to bring your own:
 
 | What you have | How |
 |---|---|
-| A `.py` model on your laptop | **Drag it onto the window.** Also under Open → *Import model or project…* |
-| A `.pnlproject` bundle | Same — drag it on, or use the Open menu |
-| A model in a public GitHub repo | Open → *From GitHub repo…* |
-| An MDF file | Open → *Import MDF…* |
+| A `.py` model on your laptop | **Drag it onto the window.** Also under *File ▸ Import ▸ Model or project…* |
+| A `.pnlproject` bundle | Same — drag it on, or use *File ▸ Import ▸ Model or project…* |
+| A model in a public GitHub repo | *File ▸ Import ▸ From GitHub repo…* |
+| An MDF file | *File ▸ Import ▸ MDF…* |
 
 Dragging a `.py` sends the file's *contents*, not a path, so it works exactly
 the same against a remote instance as it does locally.

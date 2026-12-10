@@ -738,7 +738,7 @@ settings:
     notes: >-
       Top left (default), Top right, Bottom left or Bottom right (#593). The
       corner the graph legend and its button sit in on first open and after
-      Layout ▸ Reset panel layout, whose notice names it. Changing it moves
+      View ▸ Reset panel layout, whose notice names it. Changing it moves
       the legend there at once, unless the legend has been dragged (or sent
       to a corner with the arrow keys on its title): that place
       (psyneuview.graph.legendAnchor) wins until a reset. In the bottom-left
@@ -822,7 +822,7 @@ settings:
       sideways Layered layout are left alone, and the setting says so.
       While dragging, inputs and outputs slide along their row and other
       nodes stay between the two rows; frames stay free. Saved layouts
-      never move by themselves: the Layout menu's Tidy inputs and outputs
+      never move by themselves: the View menu's Tidy inputs and outputs
       does it, and can be undone. Changing it re-arranges the open model
       if its layout is automatic.
 
@@ -838,7 +838,7 @@ settings:
       legend's own Show/Hide folds it for the open model without changing
       this setting. Where it sits is Canvas controls ▸ Legend starts in
       (#593); a place it was dragged to is remembered by the legend
-      (psyneuview.graph.legendAnchor) until Layout ▸ Reset panel layout.
+      (psyneuview.graph.legendAnchor) until View ▸ Reset panel layout.
 
   - id: reduce-motion
     label: Appearance ▸ Motion ▸ Reduce motion
@@ -922,7 +922,7 @@ settings:
       and the bottom panel (psyneuview_palette_open remembers both ways; the
       owner's follow-up to #553). The arrow tab on the panel's right edge (‹
       on the full panel, › on the strip, #418) folds or opens it without
-      changing this setting, and so do ⌘4 and Layout ▸ Components panel
+      changing this setting, and so do ⌘4 and View ▸ Components panel
       (open), #553 (the graph toolbar's ◧ went, #608 decision 2). The panel is never hidden: the strip is
       its folded state, and its tab is always on its edge. The old remembered
       value (psyneuview_palette_compact) is not read. Which sections are
@@ -1103,7 +1103,7 @@ settings:
       Off by default (#215): one of the graph, the code editor and the
       Inspector panel always stays, and hiding the last is refused with a
       notice (#213). On, all three can be hidden; the toolbar stays and a
-      hint on the blank screen says how to bring a panel back (the Layout
+      hint on the blank screen says how to bring a panel back (the View
       menu and each panel's key, as bound). Turning it off while the screen
       is blank brings the graph back, and a stored blank layout read while
       it is off opens as the graph. Only "true" counts as on.
@@ -1134,7 +1134,7 @@ settings:
     storage: none (an action, not a stored choice); it clears the layout keys in browser localStorage
     control: setting-reset-panel-layout
     notes: >-
-      A button, the same action as Layout ▸ Reset panel layout
+      A button, the same action as View ▸ Reset panel layout
       (utils/resetPanelLayout.ts). Puts every panel back as on a new
       install: the graph shown, the code editor and the bottom panel hidden,
       the bottom panel docked at the bottom (#578), the default split sizes
@@ -1164,7 +1164,7 @@ settings:
     storage: browser localStorage
     control: setting-open-menu-sections
     notes: >-
-      Known exception, to decide (#1279): the Open menu itself also reorders
+      Known exception, to decide (#1279): File ▸ Open itself also reorders
       its sections by dragging a heading (#1135). Both write the same stored
       order.
 
@@ -1407,17 +1407,17 @@ settings:
 elsewhere:
   - id: panel-layout
     label: Which panels show (graph, code editor, Inspector panel, Components panel)
-    home: toolbar ▸ Layout menu ▸ Panels (data-testid layout-menu-panel-<graph|code|bottom|palette>), and the keyboard (Mod+1 to Mod+4, listed under Settings ▸ Keyboard shortcuts, #191)
+    home: toolbar ▸ View menu ▸ Panels (data-testid layout-menu-panel-<graph|code|bottom|palette>), and the keyboard (Mod+1 to Mod+4, listed under Settings ▸ Keyboard shortcuts, #191)
     storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible, psyneuview_palette_open; the Mac app keeps psyneuview_ keys)
     notes: >-
       The graph alone by default (#189): the code editor and the Inspector
-      panel start hidden, and come back from the Layout menu, its presets, or
+      panel start hidden, and come back from the View menu, View ▸ Layouts, or
       their keys. A choice already stored wins over the default. At least one
       of graph, code and Inspector panel always stays; hiding the last is
       refused and the key says so, unless Settings ▸ Appearance ▸ Allow a
       blank screen is on (allow-blank-screen, #215). How the Components panel
       starts is its own setting (components-start, #113); it is never hidden,
-      and its row here (and a preset) opens it or folds it to the icon strip,
+      and its row here (and a layout in View ▸ Layouts) opens it or folds it to the icon strip,
       as its edge tab does (#553). A walkthrough shows
       every panel while it runs and puts the stored layout back afterwards
       (psyneuview_layout_before_walkthrough holds it meanwhile); a blank

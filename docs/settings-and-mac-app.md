@@ -27,8 +27,8 @@ come to show different things. These rules keep that from happening again
 ## Settings
 
 1. **One Settings surface:** PsyNeuView's Settings. The ⚙ button (next to the
-   app name) and, in the Mac app, **Settings… ⌘,** open it (#109: not the
-   Layout menu as well, one obvious way in). The Mac app has no settings UI of its own.
+   app name) and, in the Mac app, **Settings… ⌘,** open it (#109: not a menu row as
+   well, one obvious way in). The Mac app has no settings UI of its own.
 2. **One control per setting.** A setting has exactly one home and one
    control. A second way to change it is a bug. The one allowed exception is
    a *simple view* of a Developer setting, which edits the same value
@@ -119,7 +119,7 @@ How the app looks and feels, remembered per browser:
 
 #### Folders (#1295)
 
-Everything you can open and where it lives, in the Open menu's order, one row each with its path, whose it is (yours to edit / managed for you) and Show in Finder:
+Everything you can open and where it lives, in File ▸ Open's order, one row each with its path, whose it is (yours to edit / managed for you) and Show in Finder:
 
 - **My Project Folder** (Change…, **Move…**, and the one-time offer to move out of a hidden legacy folder), **your catalogs** (add, rename, remove), the PsyNeuLink Library and Examples ("from the PsyNeuLink you've selected", with a link to Developer), the Reference and Demo models included with PsyNeuView
 - a note on where app data stays
@@ -237,7 +237,7 @@ snapshot) and `frontend/src/utils/activityLog.ts` (the log).
 | Field | What's there |
 |---|---|
 | `app` | `psyneuviewVersion`, `buildCommit` (the server's); `pageVersion`, `pageCommit` (this page's own build), `pageMatchesServer` (true, false, or null when it can't be told) and `versionWarning` (a sentence when they differ — a window showing a stored copy of an older page, #2); `deployment` (`local`, `mac_app`, `container`, `hosted`); `running` (#1356), from `/api/settings/running` (3-second timeout; `{error, page}` when it fails): `summary` (the start-up log's line), `kind` (`included` — the Mac app's copy; `checkout`; `copy` — no git), `deployment`, `appFlavor` (`release`/`test`, from the Mac app), `path` (as `~`), `version`, `branch`, `onMainBranch`, `commit`, `commitDate`, `dirtyFiles`, `upstream`, `aheadBy`, `behindBy` (against the branch it tracks), `mainBranch` and `behindMain` (against `origin/devel`), `lastFetched` — all as last fetched — `gitError`, `startedCommit` (the code the server runs) and `movedSinceStart`; `page` — this page's build: `version`, `commit`, `commitDate`, `dirty`, `builtAt`, `devServer`, and `relation` to the server (`same`, `page_older`, `page_newer`, `different`, `unknown`); `pageFiles` — what `frontend/dist/build-info.json` on disk came from, and its `relation`; `mismatch` — the warning About shows (`page-older`, `page-newer`, `different`, `page-files-older`) or null |
-| `model` | `open`; `path` (the home folder as `~`); `section` — the Open menu section it came from (`myModels`, `library`, `examples`, `references`, `demos`, `catalog:<id>`) — and `catalog`, its name; `kind` (`yours`, `library`, `example`, `reference`, `demo`, `other`); `unsavedChanges`; `viewOnlyLock`; `editRule` — which of the model's own rules makes it read only: `lock`, or a protection line in the file, `protected` or `protectedPermanently` (#1346); `protectedByLocation` with `protectedReason` (a PsyNeuLink file that can't be edited, #1225/#1305) |
+| `model` | `open`; `path` (the home folder as `~`); `section` — the File ▸ Open section it came from (`myModels`, `library`, `examples`, `references`, `demos`, `catalog:<id>`) — and `catalog`, its name; `kind` (`yours`, `library`, `example`, `reference`, `demo`, `other`); `unsavedChanges`; `viewOnlyLock`; `editRule` — which of the model's own rules makes it read only: `lock`, or a protection line in the file, `protected` or `protectedPermanently` (#1346); `protectedByLocation` with `protectedReason` (a PsyNeuLink file that can't be edited, #1225/#1305) |
 | `ui` | `developerMode`; `openMenu` — `order`, `shownDevSections`, `collapsed`; `layout` — `visiblePanes` (`code`, `graph`, `bottom`, `palette`), `activeBottomTab`, `settingsOpen`, `activeSettingsSection`; `graph` — `edgeStyle`, `pointer`, `pointerSize`, `direction`, `layoutStyle`, `view` (`nested`, `flat`, `pytorch`); `keyboardOverrides` — `count` and the `ids` rebound; `walkthrough` — the running one's `id` and `step`, or null |
 | `psyneulink` | `source` in words ("PrincetonUniversity/PsyNeuLink @ devel", "your checkout at ~/code/PsyNeuLink"), `kind` (`pypi`, `github`, `editable`, `unknown`), `version`, `commit`, `path` (as `~`), `editable` (a checkout), `updateStatus` — the `updates` summary of `/api/settings/info` (#1304) |
 | `server` | the relevant parts of `/api/settings/info`, fetched fresh with a 3-second timeout: `versions` (PsyNeuView and its commit, PsyNeuLink, ModECI MDF), `deployment`, `health`, `features`, `githubAuth` (`source` and `hasRepoScope` only — never the user name), `updates`. When the fetch fails, `{error}` stands here instead and `app` and `psyneulink` fall back to the last answer the page saw; the call itself never fails for this |
@@ -252,7 +252,7 @@ logged, and which aren't and why, is the audit:
 
 | `kind` | Recorded for |
 |---|---|
-| `menu` | a menu opened; an item chosen in the Open, Tutorials or Layout menu (its label); a Settings section shown; a keyboard shortcut that did something |
+| `menu` | a menu opened; an item chosen in the File, Edit, View, Tutorials or Help menu (its label); a Settings section shown; a keyboard shortcut that did something |
 | `click` | a button or a tab pressed anywhere else, by its label and where it is: `Toolbar › Save`, `Bottom tabs › Run` (#177, one click listener: `frontend/src/utils/clickLog.ts`) |
 | `canvas` | a node or an edge selected on the graph, or the selection cleared (#177) |
 | `edit` | a change undo knows about — `Moved node a`, `Modified gain in a`, `Edited the code` — and undo and redo themselves (#177); the name of what changed, never the new text or value |

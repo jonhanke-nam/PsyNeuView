@@ -35,9 +35,9 @@ once.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/cohen-huston-1994/open.png)
+![File ▸ Open with the reference-model catalog](assets/cohen-huston-1994/open.png)
 
-Open → the **Reference Models** section → **"Stroop — Bidirectional (Cohen &
+**File ▸ Open ▸ Reference Models** → **"Stroop — Bidirectional (Cohen &
 Huston 1994)"**. The graph above draws immediately.
 
 ### Run it

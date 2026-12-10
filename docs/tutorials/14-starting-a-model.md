@@ -30,7 +30,7 @@ model = pnl.Composition(name='model')
 model.add_node(decision)
 ```
 
-Save it. **In PsyNeuView**, *Open ▸ from path…* and give it that file. You get
+Save it. **In PsyNeuView**, *File ▸ Open from path…* and give it that file. You get
 one node on the canvas.
 
 From here you're in the loop: add a mechanism in PyCharm, save, and watch it
@@ -54,7 +54,7 @@ saving deliberately rather than on focus-loss —
 ## B. A model that already exists
 
 Someone else's script, one of the PsyNeuLink examples, or something you wrote
-before you had PsyNeuView. Just open it — *Open ▸ from path…*.
+before you had PsyNeuView. Just open it — *File ▸ Open from path…*.
 
 **PsyNeuView takes models as they are.** It doesn't require a particular layout
 or house style, and it won't ask to rewrite your file on the way in. Verbatim

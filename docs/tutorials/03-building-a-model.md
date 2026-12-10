@@ -8,7 +8,7 @@ How to start a brand-new model and grow it on the canvas.
 
 ## 1. Start a new model
 
-Click **Open ▾ → + New Model…**. The name box is filled in and selected with
+Choose **File ▸ New Model…**. The name box is filled in and selected with
 `new_model_1` (or the first `new_model_N` not already in your project folder),
 so **Enter** takes it; type over it for a name of your own. A name must be a
 Python name (letters, digits and underscores, not starting with a digit) that
@@ -49,7 +49,7 @@ and each result shows its group in grey.
 The small arrow tab on the panel's right edge (**‹**) folds it to the **icon
 strip**, a narrow column with one menu per category (each with a small corner
 chevron); the same tab, now **›**, opens the full panel again, as do ⌘4 and
-Layout ▸ Components panel (open). Hover or Tab to an icon to see what it is,
+View ▸ Components panel (open). Hover or Tab to an icon to see what it is,
 or turn on **Icon strip labels** in Settings for its name under it. To keep
 your Favorites and Recent components in the strip too, turn on **Show
 Favorites and Recent components in the icon strip**: they sit at the bottom,
@@ -68,7 +68,8 @@ take it glow). The mechanism's `function=` changes, with a notice such as
 can't take the function says why.
 
 Rather than opening groups, you can **search**: type into the box at the top of
-the palette and the matching components are listed directly.
+the palette and the matching components are listed directly. **Edit ▸ Add
+component…** opens the panel with its search box ready to type in.
 
 > **Labels are short; types are full.** The palette lists a component as
 > *Transfer*, not *TransferMechanism* — hover it and the tooltip gives the real

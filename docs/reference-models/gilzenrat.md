@@ -31,9 +31,9 @@ monitors the decision layer to modulate gain. It's a single flat composition.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/gilzenrat/open.png)
+![File ▸ Open with the reference-model catalog](assets/gilzenrat/open.png)
 
-Open → the **Reference Models** section → **"Locus Coeruleus — gain model
+**File ▸ Open ▸ Reference Models** → **"Locus Coeruleus — gain model
 (Gilzenrat et al.)"**. The graph above draws immediately.
 
 ### Run it
