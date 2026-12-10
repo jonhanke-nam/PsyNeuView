@@ -95,6 +95,25 @@ test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, (
       [searchBox.x + searchBox.width - 2, searchBox.y + searchBox.height / 2] as const,
     );
     expect(atSearchEnd).toBe("Search components");
+    // ...and a row's trailing favourite star keeps its 24 px hit area across,
+    // swept point by point with the band present (#627).
+    await page.getByRole("textbox", { name: "Search components" }).fill("TransferMechanism");
+    const star = sidebar(page).getByTestId("palette-fav-star").first();
+    await star.locator("xpath=ancestor::*[contains(@class,'pnv-palette-row')][1]").hover();
+    const starHit = await star.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const on = (x: number) => {
+        const h = document.elementFromPoint(x, cy);
+        return !!h && (h === node || node.contains(h));
+      };
+      let left = 0, right = 0;
+      while (left < 40 && on(cx - left - 1)) left++;
+      while (right < 40 && on(cx + right + 1)) right++;
+      return { width: left + right + 1, starRightFromPanelEdge: (node.closest('[data-testid="palette-sidebar"]') as HTMLElement).getBoundingClientRect().right - r.right };
+    });
+    expect(starHit.width, `star hit width beside the band: ${JSON.stringify(starHit)}`).toBeGreaterThanOrEqual(24);
+    await page.getByRole("textbox", { name: "Search components" }).fill("");
     // Folded to the strip there is nothing to resize: no band, only the tab.
     await page.getByTestId("palette-fold").click();
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
