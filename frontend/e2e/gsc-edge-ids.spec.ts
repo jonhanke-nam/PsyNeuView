@@ -27,8 +27,8 @@ test.describe("GSC scheduler-edge id uniqueness (#651/#699)", { tag: "@ci" }, ()
   test("AfterNodes on a shared target renders one distinct edge per source", async ({ page }) => {
     await page.goto("/");
 
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: "Open from path…" }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-open-from-path").click();
     const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
     await prompt.fill(MODEL);
     await prompt.press("Enter");

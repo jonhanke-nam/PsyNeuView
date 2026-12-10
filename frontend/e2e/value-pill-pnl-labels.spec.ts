@@ -40,6 +40,8 @@ test("value pills show the typed input label and the response's output label", {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByTestId("open-menu-example-stroop_with_labels").click();
   await expect(page.locator('.react-flow__node[data-id="task_input"]')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("diagnostics-toggle")).toBeVisible();

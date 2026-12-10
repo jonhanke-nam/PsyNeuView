@@ -76,6 +76,8 @@ test("the horse race opens with every line at rest and no two line ends on one p
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   // The menu item is clicked where it is; the pointer stays on that spot.
   await page.getByTestId("open-menu-list").locator(`[data-catalog-label="${TITLE}"]`).click();
   await expect(page.getByTestId("model-title-label")).toHaveText(TITLE, { timeout: 60000 });
@@ -95,7 +97,7 @@ test("the horse race opens with every line at rest and no two line ends on one p
   const at = await middleOf(hit);
   await page.mouse.move(5, 450);
   await page.getByTestId("open-menu").click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(MODEL);
   await page.mouse.move(at.x, at.y);

@@ -25,6 +25,8 @@ test.describe("Guided walkthroughs are discoverable", () => {
   test("the Tutorials menu lists them and starts one", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByText(demo.model!).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 

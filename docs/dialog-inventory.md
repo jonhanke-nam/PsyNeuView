@@ -35,7 +35,7 @@ on top, so nothing on the graph is hidden under it; the guard test lets a
 notice be either.
 
 **Size of the ×.** A dialog's × is the full-size one in its header. A small
-box that is one line of text — a toast, the graph legend, the Open menu's
+box that is one line of text — a toast, the graph legend, File ▸ Open's
 note — uses the `inline` ×, the small one those boxes always had, so it stays
 centred on the line. Where a box already had a × that looked right, keep its
 size; the full-size × is for places that had none.
@@ -61,7 +61,11 @@ each one does:
   beside it stays usable.
 - **takes focus** — a menu that moves the focus into itself when it opens and
   moves with the arrow keys (the PsyNeuLink list; the variant list's search,
-  when it has more than five).
+  when it has more than five). The toolbar's menu bar (File, Edit, View,
+  Tutorials, Help; #712) does this when a menu is opened from the keyboard
+  (Enter, Space or Down on its button); opened with a click, the focus stays
+  on the button until an arrow key moves it in. Left and Right move along the
+  bar and in and out of submenus.
 - **leaves focus** — a menu that leaves the focus on its button or field.
 - **none** — a notice: it never takes the focus.
 
@@ -82,7 +86,8 @@ Escape, which every row has.
 | Switch to (the PsyNeuLink list) | menu | `common/settings/SwitchListbox.tsx` | `pnl-switch-listbox` | Settings ▸ Developer ▸ Which PsyNeuLink is installed ▸ Switch to | click outside, a pick (Settings stays open) | takes focus |
 | New to PsyNeuView? (the orientation offer) | dialog | `common/OrientationOffer.tsx` | `orientation-offer` | the first launch in a browser | ×, click outside, any of its three answers | trap |
 | Install updates automatically? (the one-time offer) | dialog | `common/AutoInstallOffer.tsx` | `auto-install-offer` | the first launch of the Mac app after PsyNeuView-MacApp#79, until answered | ×, click outside (both: asked again next launch), either answer | trap |
-| Open menu | menu | `layout/Toolbar.tsx` | `open-menu-list` | Open ▾ | the Open button, click outside | leaves focus |
+| File menu (the Open menu until #712) | menu | `layout/Toolbar.tsx` | `open-menu-list` | File ▾; hovering File ▾ while another menu of the bar is open | the File button, click outside, a pick, Escape (an open submenu, File ▸ Open, Open Recent or Import, first) | takes focus |
+| Edit menu | menu | `layout/Toolbar.tsx` | `edit-menu-list` | Edit ▾ (#712), or hovering it while another menu of the bar is open | the Edit button, click outside, a pick | takes focus |
 | New model | dialog | `common/PromptModal.tsx` | `prompt-modal` | Open ▾ New Model | ×, click outside, Cancel, OK | trap |
 | Open a model | dialog | `common/FileBrowserModal.tsx` | `file-browser-modal` | Open ▾ Open from path… (in a browser) | ×, click outside, Cancel, a pick | trap |
 | Open file from GitHub | dialog | `common/GithubFileLoaderModal.tsx` | `github-file-loader-modal` | Open ▾ From GitHub… | ×, click outside, Cancel, Open | trap |
@@ -92,15 +97,15 @@ Escape, which every row has.
 | Why this file is read only | dialog | `layout/Toolbar.tsx` | `pnl-read-only-note` | the "PsyNeuLink from … · read only" tag beside the model name (a managed PsyNeuLink) | ×, click outside, the tag again, Save a copy as… | no trap |
 | Python script / Standard format (the file's format) | dialog | `layout/Toolbar.tsx` | `format-note` | the format tag beside the model name, "Python script · not standard format" or "Standard format" (#523) | ×, Escape, click outside, the tag again, Convert to Standard Format | no trap |
 | This model (the model card) | dialog | `layout/ModelTitle.tsx` | `model-card` | the model title in the toolbar (#422) | ×, click outside, the title again | no trap |
-| Layout menu | menu | `layout/Toolbar.tsx` | `layout-menu-list` | Layout ▾ | the Layout button, click outside, a pick | leaves focus |
-| Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs | the Tutorials button, click outside, a pick | leaves focus |
-| Help menu | menu | `layout/HelpMenu.tsx` | `help-menu-list` | Help ▾ | the Help button, click outside, a pick | leaves focus |
+| View menu (the Layout menu until #712) | menu | `layout/Toolbar.tsx` | `layout-menu-list` | View ▾, or hovering it while another menu of the bar is open | the View button, click outside, a pick, Escape (View ▸ Layouts first) | takes focus |
+| Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs; hovering it while another menu of the bar is open | the Tutorials button, click outside, a pick | takes focus |
+| Help menu | menu | `layout/HelpMenu.tsx` | `help-menu-list` | Help ▾, or hovering it while another menu of the bar is open | the Help button, click outside, a pick | takes focus |
 | Trial set menu | menu | `inspector/TrialSetBar.tsx` | `trial-set-menu` | Set ▾ beside the Trial set selector in the Run and Learn tabs (#673) | the Set button, click outside, a pick | leaves focus |
 | Name a trial set | dialog | `inspector/TrialSetDialogs.tsx` | `trial-set-name-dialog` | Set ▾ New set…, Save these trials as a set…, Duplicate…, Rename… (#673) | ×, click outside, Cancel, the action | trap |
 | Import trials | dialog | `inspector/TrialSetDialogs.tsx` | `trial-import-dialog` | Set ▾ Import trials from a file… (#673) | ×, click outside, Cancel, Load, Save as a set | trap |
 | Keyboard Shortcuts | dialog | `common/KeyboardShortcutsReference.tsx` | `shortcuts-reference` | Help ▸ Keyboard Shortcuts; ⌘/ (Ctrl+/); ? away from typing; Settings ▸ Keyboard shortcuts; the Mac app's Help ▸ Keyboard Shortcuts | ×, click outside, Close, Change shortcuts… | trap |
 | Developer-mode menu | menu | `layout/DeveloperModeIndicator.tsx` | `developer-mode-menu` | the Developer badge (developer mode) | the badge, click outside, a pick | leaves focus |
-| History | dialog | `common/HistoryPanel.tsx` | `history-panel` | the History button | ×, click outside, the History button | no trap |
+| History | dialog | `common/HistoryPanel.tsx` | `history-panel` | Edit ▸ History… (#712; it had a button of its own) | ×, click outside | no trap |
 | Advanced Graph View Options | dialog | `graph/GraphViewOptionsMenu.tsx` | `graph-view-options-menu` | Advanced Graph View Options ▾ in the graph toolbar (it took in the More menu, #123) | ×, its button, click outside; stays open while you change options | no trap |
 | Node context menu | menu | `graph/NodeContextMenu.tsx` | `node-context-menu` | a secondary click (Control-click, right-click) on a node | click outside, a pick | leaves focus |
 | Add a ParameterEstimationComposition | dialog | `graph/ParameterEstimationDialog.tsx` | `pec-dialog` | adding a ParameterEstimationComposition from the Components panel (#620): it asks for `parameters`, `outcome_variables` and `optimization_function` first | ×, click outside, Cancel, Add | trap |
@@ -130,7 +135,7 @@ Escape, which every row has.
 ## Drawn on top, but not a dialog
 
 These draw a fixed or floating layer and are listed so the guard test knows
-they were looked at. None of them asks anything, so none closes with Escape or
+they were looked at. None of them asks anything or stands on its own, so none
 needs a ×.
 
 | What | File | Why it is not one |
@@ -139,6 +144,7 @@ needs a ×.
 | The walkthrough's spotlight and pointer | `graph/TourOverlay.tsx` | pointer-events none; the walkthrough bar (a real row, not an overlay) has Stop |
 | The canvas gesture hints and the stale-graph banner | `graph/GraphCanvas.tsx` | status; Escape there cancels the gesture, which runs before the stack |
 | The drop strips while the bottom panel is dragged to dock it (#533) | `layout/PanelDockDrag.tsx` | shown only during the drag, pointer-events none; Escape cancels the drag |
+| A submenu of the toolbar's menus: File ▸ Open, Open Recent, Import; View ▸ Layouts (#712) | `layout/menuBar.tsx` | part of the menu it opens from, listed above with it: it closes with that menu, and before it on Escape (useDismiss), on Left, or when another row of the menu is hovered |
 | The GSC legend | `graph/GSCLegend.tsx` | canvas furniture with its own hide button and a remembered position |
 | The dangling-projection notice | `graph/ValidationPanel.tsx` | folds, never closes: the problems are still there |
 | The busy wheel, over the graph or the workspace | `common/BusyIndicator.tsx` | status (#38, #220); one at a time, pointer-events none, and it goes when the work is done |
@@ -147,5 +153,5 @@ needs a ×.
 | The app's own tooltip (#608 decision 10; everywhere since #662) | `common/AppTooltip.tsx` | a tooltip for any element with a `data-tip`, on hover or keyboard focus; pointer-events none; goes on the next press, scroll or key |
 | Edge bend handles | `graph/ProjectionEdge.tsx` | parts of the edge |
 | Composition frame buttons | `graph/CompositionNode.tsx` | parts of the frame, drawn above the canvas so an edge can't lie over them |
-| The palette sidebar itself | `graph/PaletteSidebar.tsx` | a layout panel (Layout ▸ Components panel opens it or folds it to the icon strip, #553); its compact flyout is the menu above |
-| The hint on a blank screen | `layout/BlankScreen.tsx` | status (#215): covers the pane area while every panel is hidden, and goes when a panel comes back from the Layout menu or its key |
+| The palette sidebar itself | `graph/PaletteSidebar.tsx` | a layout panel (View ▸ Components panel opens it or folds it to the icon strip, #553); its compact flyout is the menu above |
+| The hint on a blank screen | `layout/BlankScreen.tsx` | status (#215): covers the pane area while every panel is hidden, and goes when a panel comes back from the View menu or its key |

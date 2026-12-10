@@ -22,9 +22,10 @@ test.describe("Open menu: your own catalogs", { tag: "@ci" }, () => {
     writeFileSync(path.join(folder, "sub", "nested_model.py"), MODEL);
 
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await expect(page.getByRole("button", { name: /My Project Folder/ })).toBeVisible();
-    await page.getByRole("button", { name: /Open/ }).first().click(); // closes it
+    await page.getByTestId("open-menu").click(); // closes it
 
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByTestId("settings-section-folders").click();
@@ -38,7 +39,8 @@ test.describe("Open menu: your own catalogs", { tag: "@ci" }, () => {
     const [catalog] = (await res.json()).catalogs;
     try {
       await page.getByRole("button", { name: "Close", exact: true }).click();
-      await page.getByRole("button", { name: /Open/ }).first().click();
+      await page.getByTestId("open-menu").click();
+      await page.getByTestId("file-menu-open").click();
       await expect(page.getByRole("button", { name: /Lab models/ })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Lab Model/ })).toBeVisible();
       await expect(page.getByText("sub/nested_model.py")).toBeVisible();
@@ -48,7 +50,9 @@ test.describe("Open menu: your own catalogs", { tag: "@ci" }, () => {
     expect(existsSync(path.join(folder, "lab_model.py"))).toBe(true);
 
     await page.reload();
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click();
+    await expect(page.getByRole("button", { name: /My Project Folder/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /Lab models/ })).toBeHidden();
   });
 });

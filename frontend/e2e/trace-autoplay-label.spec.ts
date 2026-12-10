@@ -20,6 +20,8 @@ test.describe("the trace bar's auto-play button (#338)", { tag: "@ci" }, () => {
     await page.goto("/");
 
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: "Hopfield Network", exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("tab-run").click();

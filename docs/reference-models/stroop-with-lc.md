@@ -32,9 +32,9 @@ flat composition.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/stroop-with-lc/open.png)
+![File ▸ Open with the reference-model catalog](assets/stroop-with-lc/open.png)
 
-Open → the **Reference Models** section → **"Stroop — with Locus Coeruleus (LC)"**.
+**File ▸ Open ▸ Reference Models** → **"Stroop — with Locus Coeruleus (LC)"**.
 The graph above draws immediately.
 
 ### Run it

@@ -26,7 +26,8 @@ test.describe("stroop_with_lc reference model", { tag: "@ci" }, () => {
   test("loads and renders all four LC modulatory edges", async ({ page }) => {
     await page.goto("/");
 
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     const loadResp = page.waitForResponse(
       (r) => r.url().includes("/api/reference-models/load") && r.ok(),
     );
@@ -100,7 +101,8 @@ test.describe("stroop_with_lc reference model", { tag: "@ci" }, () => {
   // reduces it to a scalar so a trial completes.
   test("runs a trial without the scalar-conflict shape error", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText(REF_LABEL).click();
     await expect(
       page.locator('.react-flow__node[data-id="LC"]'),

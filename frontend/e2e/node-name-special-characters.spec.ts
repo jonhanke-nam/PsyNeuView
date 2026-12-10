@@ -28,6 +28,8 @@ test.describe("Node names with special characters", { tag: "@ci" }, () => {
 
     await page.goto("/");
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: LABEL, exact: true }).click();
 
     // The app is still up, and the renamed node is on the canvas.
@@ -36,9 +38,14 @@ test.describe("Node names with special characters", { tag: "@ci" }, () => {
     await expect(page.locator(".react-flow__node").filter({ hasText: "odd" })).toHaveCount(1);
 
     // The edited copy can be put back to the bundled version.
+    // File ▸ Reset this reference model (#712; a button beside the name before).
     page.once("dialog", (d) => d.accept());
+    await page.getByTestId("open-menu").click();
     await page.getByTestId("reference-reset").click();
     await expect(canvasNode(page, "word_input")).toBeVisible({ timeout: 30000 });
+    await page.getByTestId("open-menu").click();
+    await expect(page.getByTestId("open-menu-list")).toBeVisible();
     await expect(page.getByTestId("reference-reset")).toHaveCount(0);
+    await page.keyboard.press("Escape");
   });
 });

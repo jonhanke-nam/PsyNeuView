@@ -30,9 +30,9 @@ can render it directly.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/ego/open.png)
+![File ▸ Open with the reference-model catalog](assets/ego/open.png)
 
-Open → the **Reference Models** section → **"EGO — Giallanza et al. 2024 (Study
+**File ▸ Open ▸ Reference Models** → **"EGO — Giallanza et al. 2024 (Study
 2)"**. The graph above draws immediately.
 
 ### Run it

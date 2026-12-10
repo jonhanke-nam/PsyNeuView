@@ -5,7 +5,7 @@
  * Open or folded, the panel opens next time as it was left, like the code
  * editor and the bottom panel. Settings ▸ Appearance ▸ Components panel ▸
  * "How the panel starts" only decides how it starts on a new install, or
- * after Reset panel layout. That reset (Layout ▸ Reset panel layout, or the
+ * after Reset panel layout. That reset (View ▸ Reset panel layout, or the
  * button in Settings ▸ Appearance ▸ Panels: one action) puts every panel back
  * as on a new install, says so in a notice, and the notice's Undo puts the
  * layout back.
@@ -86,7 +86,7 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
     expect(await page.evaluate((k) => localStorage.getItem(k), START_KEY)).toBeNull();
   });
 
-  test("Layout ▸ Reset panel layout returns the defaults, says so, and its Undo puts them back", async ({ page }) => {
+  test("View ▸ Reset panel layout returns the defaults, says so, and its Undo puts them back", async ({ page }) => {
     await page.addInitScript(([sizesKey, dockKey]) => {
       if (sessionStorage.getItem("seeded") === null) {
         localStorage.setItem(sizesKey, JSON.stringify([500, 700]));
@@ -97,7 +97,8 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
     }, [OUTER_SIZES_KEY, DOCK_KEY]);
     await openApp(page);
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("layout-menu-list").getByRole("button", { name: "Everything", exact: true }).click();
+    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("layout-menu-preset-everything").click();
     await expectPanels(page, EVERYTHING);
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "right");
 
@@ -124,7 +125,8 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
     await expectPanels(page, GRAPH_ONLY);
     // Shown again, the Inspector panel is at the bottom.
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("layout-menu-list").getByRole("button", { name: "Everything", exact: true }).click();
+    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("layout-menu-preset-everything").click();
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "bottom");
   });
 

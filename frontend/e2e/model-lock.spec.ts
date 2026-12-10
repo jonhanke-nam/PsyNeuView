@@ -34,7 +34,8 @@ const LABEL = "Stroop — Basic";
 
 const lockTag = (page: Page) => page.getByTestId("edit-mode-badge");
 const lockMenuItem = (page: Page) => page.getByTestId("layout-menu-lock-model");
-const layoutButton = (page: Page) => page.getByTestId("layout-menu-button");
+// Lock this model is in the File menu (#712; the Layout menu before).
+const fileButton = (page: Page) => page.getByTestId("open-menu");
 const editor = (page: Page) => page.locator(".cm-content");
 const viewOnlyBanner = (page: Page) => page.getByTestId("view-only-banner");
 
@@ -67,7 +68,8 @@ function layoutFileFor(workingCopy: string): string | null {
 }
 
 async function openReference(page: Page): Promise<string> {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   const [resp] = await Promise.all([
     page.waitForResponse(
       (r) => r.url().includes("/api/reference-models/load") && r.request().method() === "POST",
@@ -94,7 +96,7 @@ mutatingTest("no tag when unlocked; lock from the Layout menu, unlock from the t
   await docsShot(page, "unlocked-no-tag");
 
   // The lock lives in the Layout menu, under "This model".
-  await layoutButton(page).click();
+  await fileButton(page).click();
   await expect(lockMenuItem(page)).toHaveText("Lock this model (view only)");
   await shot(page, "02-lock-menu-item");
   await docsShot(page, "lock-menu-item", 420);
@@ -134,7 +136,7 @@ mutatingTest("no tag when unlocked; lock from the Layout menu, unlock from the t
   await expect(editor(page)).toHaveAttribute("aria-readonly", "true");
   await expect(viewOnlyBanner(page)).toBeVisible();
   await expect(viewOnlyBanner(page)).toContainText("This model is view only");
-  await expect(viewOnlyBanner(page)).toContainText("Layout ▸ Unlock this model");
+  await expect(viewOnlyBanner(page)).toContainText("File ▸ Unlock this model");
   await shot(page, "01-locked-editor-readonly-banner");
   const saveRefused = await page.request.post("/api/model/save-source", {
     data: { file_path: workingCopy, source: `${before}\n# typed while locked\n`, base_source: before },
@@ -152,7 +154,7 @@ mutatingTest("no tag when unlocked; lock from the Layout menu, unlock from the t
   expect(JSON.parse(readFileSync(layoutFile!, "utf8")).editLock).toBe("viewOnly");
 
   // The menu now offers to unlock, but the tag is the shorter way.
-  await layoutButton(page).click();
+  await fileButton(page).click();
   await expect(lockMenuItem(page)).toHaveText("Unlock this model");
   await page.keyboard.press("Escape");
   await lockTag(page).click();
@@ -195,8 +197,9 @@ readOnlyTest("the lock items are hidden for a protected PsyNeuLink file (#1309)"
     await expect(page.getByTestId("pnl-protected-banner")).toBeVisible();
     await expect(lockTag(page)).toHaveCount(0);
     await docsShot(page, "managed-read-only", 190);
-    await layoutButton(page).click();
-    await expect(page.getByTestId("layout-menu-list")).toBeVisible();
+    await fileButton(page).click();
+    // The lock lives in File (#712), whose list keeps the Open menu's id.
+    await expect(page.getByTestId("open-menu-list")).toBeVisible();
     await expect(lockMenuItem(page)).toHaveCount(0);
     await expect(page.getByText("This model", { exact: true })).toHaveCount(0);
     await shot(page, "04-protected-file-no-lock-items");

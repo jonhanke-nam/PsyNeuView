@@ -11,7 +11,8 @@ const DEMO_ITEM = "Simple Stroop";
 test.describe("Open menu: foldable sections", { tag: "@ci" }, () => {
   test("collapse hides a section's items, expand restores, and it persists", async ({ page }) => {
     await page.goto("/");
-    const openBtn = page.getByRole("button", { name: /Open/ }).first();
+    // File ▸ Open, where the catalogs are (#712).
+    const openBtn = { click: async () => { await page.getByTestId("open-menu").click(); await page.getByTestId("file-menu-open").click(); } };
     const item = () => page.getByRole("button", { name: DEMO_ITEM, exact: true });
     const demoHeader = () => page.getByRole("button", { name: /Demo Models/ });
 
@@ -43,7 +44,8 @@ test.describe("Open menu: foldable sections", { tag: "@ci" }, () => {
     await page.addInitScript((key) => localStorage.removeItem(key), COLLAPSED_SECTIONS_KEY);
     await page.goto("/");
 
-    const openBtn = page.getByRole("button", { name: /Open/ }).first();
+    // File ▸ Open, where the catalogs are (#712).
+    const openBtn = { click: async () => { await page.getByTestId("open-menu").click(); await page.getByTestId("file-menu-open").click(); } };
     const item = () => page.getByRole("button", { name: DEMO_ITEM, exact: true });
 
     await openBtn.click();

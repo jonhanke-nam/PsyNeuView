@@ -170,9 +170,9 @@ steps:
   - id: open-menu
     anchor:
       testid: open-menu
-    instruct: Click Open to see what developer mode adds to the menu.
+    instruct: Click File to see what developer mode adds to the menu.
     say: >-
-      Developer mode adds to the Open menu, too.
+      Developer mode adds to the File menu, too.
     done:
       visible: open-menu-list
     act:
@@ -185,8 +185,8 @@ steps:
     pointer: true
     instruct: >-
       Developer / Tests… opens one of PsyNeuLink's own tests as a model. It,
-      and the catalogs under development below, carry the Developer badge: they
-      are here because the mode is on.
+      and the catalogs under development in File ▸ Open, carry the Developer
+      badge: they are here because the mode is on.
     say: >-
       Developer Tests, and the catalogs under development, carry the badge.
     done:
@@ -197,7 +197,7 @@ steps:
   - id: editing-psyneulink
     anchor:
       testid: open-menu-section-library
-    within: open-menu
+    within: [open-menu, file-menu-open]
     pointer: true
     instruct: >-
       The Library opens PsyNeuLink's own files in place. From a managed
@@ -206,7 +206,7 @@ steps:
       PsyNeuLink checkout · editing": type, Save, and the change is in your
       repository. Click that tag to protect the checkout; click again to allow
       edits. PsyNeuView remembers this per checkout. To keep just one model
-      from changing, lock it instead: Layout ▸ Lock this model (view only).
+      from changing, lock it instead: File ▸ Lock this model (view only).
     say: >-
       Library files are read only from a managed PsyNeuLink, and
       editable from your own checkout.
@@ -218,7 +218,7 @@ steps:
   - id: mac-app
     anchor:
       testid: open-menu-section-library
-    within: open-menu
+    within: [open-menu, file-menu-open]
     instruct: >-
       In the Mac app, Settings ▸ Developer also chooses which PsyNeuView runs,
       the copy included with the app or a checkout of yours, which is how a

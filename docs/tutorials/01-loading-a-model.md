@@ -15,17 +15,17 @@ How to get a PsyNeuLink model onto the PsyNeuView canvas.
 
 When PsyNeuView starts with no model, the canvas is empty and prompts you to
 load one. Only the canvas shows at first: the code editor and the Inspector
-are a key away (⌘2 and ⌘3; Ctrl outside a Mac) or in the **Layout** menu, and
+are a key away (⌘2 and ⌘3; Ctrl outside a Mac) or in the **View** menu, and
 the later tutorials bring them in as they need them.
 
 ![PsyNeuView on first launch, with an empty canvas](assets/loading/01-initial.png)
 
-## 2. Open the model menu
+## 2. Open the File menu
 
-Click **Open** in the top toolbar. The menu groups every way to get a model in:
+Click **File** in the top toolbar. The menu holds every way to get a model in:
 
-- **Actions** — start a **New Model**, **Open from path** (any PsyNeuLink `.py`
-  file), **Import MDF**, or pull **From GitHub repo**.
+- **New Model…** starts a blank model, and **Open from path…** opens any
+  PsyNeuLink `.py` file.
 
 > **Open from path looks different in the Mac app.** In a browser it opens
 > PsyNeuView's own file browser, with a box for typing a path. The Mac app hands
@@ -33,20 +33,23 @@ Click **Open** in the top toolbar. The menu groups every way to get a model in:
 > every Mac app uses, including ⇧⌘G to type a path. Both end up loading the same
 > file; only the chooser differs. Screenshots in these pages show the browser
 > version.
-- **Catalogs → My Project Folder** — your own models, and where new ones are
-  saved — and **PsyNeuLink Library**, the models that ship with the PsyNeuLink
-  you have installed. Add other folders as catalogs of their own in ⚙ Settings ▸
-  Open menu; each gets a section here, and removing one leaves its files alone.
+- **Open ▸** holds the catalogs: **My Project Folder** — your own models, and
+  where new ones are saved — and **PsyNeuLink Library**, the models that ship
+  with the PsyNeuLink you have installed. Add other folders as catalogs of their
+  own in ⚙ Settings ▸ Folders; each gets a section here, and removing one leaves
+  its files alone.
 - **Reference Models**, **Demo Models** and **PsyNeuLink Examples** are still
   under development, so they're hidden unless you ask for them: turn on
   developer mode, or tick **show** next to one in ⚙ Settings ▸ Open menu. They
   also appear on their own while a guided walkthrough is running.
+- **Open Recent ▸** lists the models you opened lately, and **Import ▸** brings
+  one in from a model or project file, an MDF file, or a GitHub repo.
 
-![The Open menu showing model sources and the reference-model catalog](assets/loading/02-open-menu.png)
+![File ▸ Open showing model sources and the reference-model catalog](assets/loading/02-open-menu.png)
 
 ## 3. Pick a reference model
 
-With Reference Models shown (above), click one — for example **EGO — Giallanza et al. 2024 (Study 2)**.
+With Reference Models shown (above), choose **File ▸ Open ▸ Reference Models** and click one — for example **EGO — Giallanza et al. 2024 (Study 2)**.
 PsyNeuView loads the model, its saved layout, and its node labels, then renders
 the graph on the canvas.
 

@@ -15,6 +15,7 @@ import { useDismiss } from "./dialog/useDismiss";
 import { Button } from "./Button";
 import { SyncIndicator } from "./SyncIndicator";
 import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
+import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
@@ -80,7 +81,9 @@ export function DiagnosticPanel() {
   const activeComposition = useModelStore((s) => s.activeComposition);
   const compositionNames = useModelStore((s) => s.compositionNames);
   const compositionDisplayNames = useModelStore((s) => s.compositionDisplayNames);
-  const [collapsed, setCollapsed] = useState(true);
+  // Open and closed here or from View ▸ Model diagnostics (#712): one state.
+  const collapsed = !useMenuBarStore((s) => s.diagnosticsOpen);
+  const setDiagnosticsOpen = useMenuBarStore((s) => s.setDiagnosticsOpen);
   const [showTiming, setShowTiming] = useState(false);
   const loadTiming = useLoadTimingStore((s) => s.last);
   // Where the app-update notice goes while a model is open (#522).
@@ -132,7 +135,7 @@ export function DiagnosticPanel() {
         data-testid="diagnostics-toggle"
         aria-expanded={!collapsed}
         aria-controls="pnv-model-diagnostics"
-        onClick={() => setCollapsed((c) => !c)}
+        onClick={() => setDiagnosticsOpen(collapsed)}
         data-tip={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
       >
       <DisclosureArrow open={!collapsed} small />

@@ -70,13 +70,23 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await page.getByTestId("open-menu").click();
     await escapeClosesMenu(page, page.getByTestId("open-menu-list"));
 
+    // A submenu closes first, its menu on the next Escape (#712).
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click();
+    await escapeClosesMenu(page, page.getByTestId("file-menu-open-list"));
+    await escapeClosesMenu(page, page.getByTestId("open-menu-list"));
+
+    await page.getByTestId("edit-menu-button").click();
+    await escapeClosesMenu(page, page.getByTestId("edit-menu-list"));
+
     await page.getByTestId("layout-menu-button").click();
     await escapeClosesMenu(page, page.getByTestId("layout-menu-list"));
 
     await page.getByTestId("walkthrough-menu").click();
     await escapeClosesMenu(page, page.getByTestId("walkthrough-menu-list"));
 
-    // History is a panel with the fixed header, anchored to its button.
+    // History is a panel with the fixed header, under the Edit menu it opens from.
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     await escapeClosesDialog(page, page.getByTestId("history-panel"));
 
@@ -101,7 +111,7 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await escapeClosesMenu(page, page.getByTestId("node-context-menu"));
   });
 
-  test("the dialogs the Open menu opens, and a list inside one", async ({ page }) => {
+  test("the dialogs the File menu opens, and a list inside one", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("psyneuview_ui_prefs_developerMode", "true");
     });
@@ -132,7 +142,8 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
 
     // From GitHub: a combobox's list inside it closes first, the dialog after.
     await page.getByTestId("open-menu").click();
-    await page.getByRole("button", { name: "From GitHub repo…" }).click();
+    await page.getByTestId("file-menu-import").click(); // File ▸ Import (#712)
+    await page.getByTestId("file-menu-import-github").click();
     const github = page.getByTestId("github-file-loader-modal");
     await expect(github).toBeVisible();
     // The Branch combobox lists the stubbed branches; the Repo one lists only
@@ -175,6 +186,7 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     const model = scratchModel(true);
     await openFromPath(page, model);
 
+    await page.getByTestId("open-menu").click(); // Save a copy as… is in File (#712)
     await page.getByTestId("toolbar-save-copy").click();
     await escapeClosesDialog(page, page.getByTestId("save-copy-dialog"));
 
@@ -230,6 +242,7 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     }
     const onDisk = readFileSync(model, "utf8");
 
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     await page.getByTestId("history-save-marker").first().click();
     await page.getByTestId("history-revert-save").click();

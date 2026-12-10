@@ -30,8 +30,8 @@ const MODELS = [
 const OFFSET = 12;
 
 async function openModel(page: Page, file: string) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(file);
   await Promise.all([
@@ -256,7 +256,7 @@ for (const model of MODELS) {
       expect(Math.abs(c3.x1 - resized.x1 - offset.x), "the offset kept after a resize").toBeLessThanOrEqual(2);
       expect(Math.abs(c3.y1 - resized.y1 - offset.y), "the offset kept after a resize").toBeLessThanOrEqual(2);
 
-      // Layout ▸ Reset panel layout: back to the top-left.
+      // View ▸ Reset panel layout: back to the top-left.
       await page.getByTestId("layout-menu-button").click();
       await page.getByTestId("layout-menu-reset-panels").click();
       await expectInCorner(page, await shownLegend(page), "tl", "after Reset panel layout");

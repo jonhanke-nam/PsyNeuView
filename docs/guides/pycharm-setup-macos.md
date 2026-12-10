@@ -306,7 +306,7 @@ The way to see neither dialog is the habit from
 | Interpreter set, but the package list stays empty | You picked a system Python from the dropdown rather than the one in `PsyNeuView/backend/.venv` |
 | Set the interpreter but imports are still red | You may have set it in the *other* PyCharm. Settings are per application |
 | PyCharm opened but there is no project | You skipped **Step 2** — make `~/PsyNeuView-models` and open that folder |
-| Saving in PyCharm changes nothing in PsyNeuView | Reopen the model in PsyNeuView (*Open ▸ from path…*). A backend restart after you opened it is the usual cause. |
+| Saving in PyCharm changes nothing in PsyNeuView | Reopen the model in PsyNeuView (*File ▸ Open from path…*). A backend restart after you opened it is the usual cause. |
 | `import psyneulink` underlined red | Step 3 — the interpreter isn't set |
 | PyCharm won't accept typing | A dialog is waiting — see the table above |
 | Companion files cluttering the tree | Step 5 |

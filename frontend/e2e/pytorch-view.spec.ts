@@ -16,8 +16,8 @@ const EGO = path.resolve(here, "../../backend/reference_models/Giallanza2024_ego
 
 async function openModel(page: any, file: string, label: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(file);
   await prompt.press("Enter");

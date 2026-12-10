@@ -36,9 +36,9 @@ the task-conflict signal that defines the theory. It's a single flat composition
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/kalanthroff-pctc/open.png)
+![File ▸ Open with the reference-model catalog](assets/kalanthroff-pctc/open.png)
 
-Open → the **Reference Models** section → **"Stroop — PCTC (Kalanthroff, Davelaar
+**File ▸ Open ▸ Reference Models** → **"Stroop — PCTC (Kalanthroff, Davelaar
 & Usher 2018)"**. The graph above draws immediately.
 
 ### Run it

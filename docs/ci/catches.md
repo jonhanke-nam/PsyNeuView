@@ -21,6 +21,47 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The Components panel's resize band took clicks meant for the graph (2026-12-10)
+
+**Caught by:** e2e on the Components panel resize PR (#720) and the
+0.6.20-rc3 batch (#721) → `undo-notices.spec.ts`, `trial-sets.spec.ts` and
+`inspector-name-size.spec.ts`. Each clicked the graph a few pixels from its
+left edge and timed out: "the Components panel width separator intercepts
+pointer events". The 24 px resize band was centred on the panel's border,
+so it reached 11 px into the graph, and a learner's click there (selecting,
+placing, panning, clearing a selection) grabbed the resize instead.
+
+A product fix, in `index.css`: the band keeps its 24 px (WCAG 2.5.8) but
+lies over the panel, reaching 5 px into the graph; the line, the grip and
+the fold tab stay on the border. The panel's own small controls under the band (a row's
+favourite star, the search box) sit above it, so they keep their clicks
+(`components-panel-fixes` #627 caught the star losing 3 px of its 24 px
+hit area when the band first moved over the panel). Folded, there is
+still no band. A new
+`@ci` test in `components-panel-resize.spec.ts` checks that a click 6 px
+into the graph reaches the graph and that the band is gone when folded. The
+same PR's hover test measured the band while the panel was still opening;
+it now waits for the opening to finish.
+
+## At 760 px the menu bar squeezed the model's title and cut its badge (2026-12-10)
+
+**Caught by:** e2e on the menu bar PR (#716) and the 0.6.20-rc3 batch (#721) →
+`toolbar-no-split-buttons.spec.ts` at 760 and 900 px: "Standard format"
+counted as two lines. At 900 px that was the spec's own count: a compact
+badge keeps its full words in a visually hidden box for screen readers, and
+the spec read that box's text as a second line. At 760 px it pointed at a
+real regression. The title chip's starting width was a fixed 160 px, so it
+stayed on the first row beside the menus, its title shortened
+("two_mec…tion.py") and its "Standard" badge cut to "Standa", while Help
+wrapped alone onto a second row. On `devel` before the menu bar, the title
+and badge sat whole on the second row.
+
+A product fix, in `Toolbar.tsx`: the chip starts at the title's own width
+(160 to 300 px), so a row too narrow for it moves the title down whole
+beside Help, and a long title still shortens rather than wraps (#422). The
+spec skips visually hidden text and now also checks that a short title is
+shown in full and its badges aren't cut.
+
 ## In a short Run panel the pinned Run row left no room for the inputs (2026-12-09)
 
 **Caught by:** e2e shard 3 on the 0.6.19-rc3 batch (#686) →

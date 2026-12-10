@@ -11,7 +11,8 @@ test("surfaces a reference model's version-mismatch warning in the Diagnostics b
   await page.goto("/");
   await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
 
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop — Basic", { exact: true }).first().click();
 
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });

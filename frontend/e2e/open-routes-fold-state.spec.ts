@@ -30,6 +30,11 @@ const loaded = (page: Page) =>
   );
 
 const openMenu = (page: Page) => page.getByTestId("open-menu").click();
+/** File ▸ Open, where the catalogs are (#712). */
+const openCatalogs = async (page: Page) => {
+  await openMenu(page);
+  await page.getByTestId("file-menu-open").click();
+};
 const menuList = (page: Page) => page.getByTestId("open-menu-list");
 
 /** The view menu: Nested (all compositions), PyTorch, the compositions. */
@@ -48,11 +53,11 @@ type Route = (page: Page) => Promise<void>;
 
 const ROUTES: Record<string, Route> = {
   "the Reference Models section": async (page) => {
-    await openMenu(page);
+    await openCatalogs(page);
     await Promise.all([loaded(page), menuList(page).getByText(EGO_LABEL, { exact: true }).first().click()]);
   },
   "the PsyNeuLink Library": async (page) => {
-    await openMenu(page);
+    await openCatalogs(page);
     await Promise.all([
       loaded(page),
       menuList(page).locator('button[data-tip$="library/models/Giallanza2024_EGO_Study2.py"]').first().click(),
@@ -62,10 +67,10 @@ const ROUTES: Record<string, Route> = {
     // Opened once from its path, then something else, so EGO is in Recent.
     await ROUTES["Open from path"](page);
     await openPath(page, path.resolve(__dirname, "..", "..", "backend", "reference_models", "stroop_reference_basic.py"));
+    // File ▸ Open Recent (#712; Recent was a section of the Open menu).
     await openMenu(page);
-    await expect(page.getByTestId("open-menu-section-recent")).toBeVisible();
-    // The bundled catalog lists the same file higher up; Recent is the last.
-    await Promise.all([loaded(page), menuList(page).locator(`button[data-tip="${EGO}"]`).last().click()]);
+    await page.getByTestId("file-menu-recent").click();
+    await Promise.all([loaded(page), page.getByTestId("file-menu-recent-list").locator(`button[data-tip="${EGO}"]`).click()]);
   },
   "Open from path": async (page) => openPath(page, EGO),
 };

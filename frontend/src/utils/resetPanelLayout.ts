@@ -1,5 +1,5 @@
 /**
- * Reset panel layout: the one action behind Layout ▸ Reset panel layout and
+ * Reset panel layout: the one action behind View ▸ Reset panel layout and
  * the button in Settings ▸ Appearance ▸ Panels.
  *
  * Every panel goes back as on a new install (stores/layoutStore.ts,

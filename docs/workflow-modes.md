@@ -65,7 +65,7 @@ owns the presentation.** As long as that holds, the two never collide.
 ### The loop
 
 1. **Write the model in PyCharm** and save.
-2. **Open it in PsyNeuView** — *Open ▸ from path…*, or drop the file in.
+2. **Open it in PsyNeuView** — *File ▸ Open from path…*, or drop the file in.
 3. **Arrange and label in PsyNeuView.** This writes only the companion files,
    never your `.py`.
 4. **Go back to PyCharm, change the code, and save.** PsyNeuView notices and

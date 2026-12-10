@@ -62,8 +62,9 @@ test.describe("@smoke github file loader", { tag: "@ci" }, () => {
     await expect(page.getByTestId("app-toolbar")).toBeVisible();
 
     // Open the Open ▾ dropdown, then the GitHub entry.
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /From GitHub repo/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-import").click(); // File ▸ Import (#712)
+    await page.getByTestId("file-menu-import-github").click();
 
     const modal = page.getByTestId("github-file-loader-modal");
     await expect(modal).toBeVisible();
@@ -106,8 +107,9 @@ test.describe("@smoke github file loader", { tag: "@ci" }, () => {
     });
 
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /From GitHub repo/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-import").click(); // File ▸ Import (#712)
+    await page.getByTestId("file-menu-import-github").click();
 
     const modal = page.getByTestId("github-file-loader-modal");
     await expect(modal).toBeVisible();

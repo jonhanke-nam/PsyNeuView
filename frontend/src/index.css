@@ -60,6 +60,17 @@ button:hover {
   filter: none;
 }
 
+/* #712: a row of a toolbar menu (File, Edit, View and their submenus) greys
+   under the pointer or the keyboard's focus, and a row whose submenu is open
+   stays grey; a row that can't be used now (aria-disabled) does not. */
+.pnv-menu-row:not([aria-disabled="true"]):hover,
+.pnv-menu-row:focus-visible,
+.pnv-menu-row[aria-expanded="true"] {
+  background: var(--pnv-surface-sunken) !important;
+  filter: none;
+  outline: none;
+}
+
 /* Selection color */
 ::selection {
   background: var(--pnv-text-selection);
@@ -296,6 +307,39 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-handle--v.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 0 0 6px; }
 .pnv-handle--h.pnv-handle--side-after .pnv-handle__tab { border-radius: 0 0 6px 6px; }
 .pnv-handle--h.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 6px 0 0; }
+/* #718: the open Components panel's edge. A 24px band for the pointer
+   (WCAG 2.5.8), and on hover, focus or drag a grip: a small primary pill
+   with three dots, just above the fold tab, beside the line that thickens
+   as on every handle. The band lies mostly over the panel, reaching only
+   5px into the graph, so a click near the graph's left edge (selecting,
+   placing, panning) still reaches the graph. Centred, it took 11px. The line, the grip and the tab stay on the
+   border (--edge from the band's left). */
+.pnv-handle--v.pnv-handle--wide { --edge: 18px; width: 24px; margin-left: calc(-1 * var(--edge)); }
+.pnv-handle--v.pnv-handle--wide .pnv-handle__line::before { left: var(--edge); }
+.pnv-handle.pnv-handle--v.pnv-handle--wide.pnv-handle--side-after .pnv-handle__tab { left: var(--edge); }
+/* The panel's own small controls near its right edge (a row's favourite
+   star, the search box) stay above the band, so it never takes their
+   clicks; the band takes the rest of its 24px. */
+.pnv-palette-row .pnv-fav-star,
+.pnv-palette-search { position: relative; z-index: 36; }
+.pnv-handle--wide .pnv-handle__line::after {
+  content: "";
+  position: absolute;
+  left: var(--edge, 50%);
+  top: calc(50% - var(--tab-along, 40px) / 2 - 34px);
+  width: 6px;
+  height: 26px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, var(--pnv-on-primary) 1px, transparent 1.6px) center / 6px 7px repeat-y,
+    var(--pnv-primary);
+  opacity: 0;
+  pointer-events: none;
+}
+.pnv-handle--wide.pnv-handle--resizable[data-expanded="true"]:hover .pnv-handle__line::after,
+.pnv-handle--wide.pnv-handle--dragging .pnv-handle__line::after,
+.pnv-handle--wide .pnv-handle__line:focus-visible::after { opacity: 1; }
 /* A collapsed bottom panel leaves a slim gutter at the window's foot for its tab (SplitPane). */
 .pnv-split-gutter {
   background: var(--pnv-surface-muted);
@@ -471,6 +515,17 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-tour-ring-pulse-strong { animation: pnv-tour-ring-pulse 1.1s ease-out infinite; --pnv-tour-pulse-spread: 16px; }
 html.pnv-reduce-motion .pnv-tour-ring-pulse-gentle,
 html.pnv-reduce-motion .pnv-tour-ring-pulse-strong { animation: none; }
+
+/* #717: a click on the component already picked keeps it picked, and the
+   place-mode hint bar pulses twice with a halo in its own blue to say
+   "still placing". Off while motion is reduced (#637): the note still shows. */
+@keyframes pnv-place-hint-pulse {
+  0% { box-shadow: var(--pnv-shadow-banner), 0 0 0 0 var(--pnv-primary-ring); }
+  70% { box-shadow: var(--pnv-shadow-banner), 0 0 0 10px transparent; }
+  100% { box-shadow: var(--pnv-shadow-banner), 0 0 0 0 transparent; }
+}
+.pnv-place-hint-pulse { animation: pnv-place-hint-pulse 0.7s ease-out 2; }
+html.pnv-reduce-motion .pnv-place-hint-pulse { animation: none; }
 
 
 /* The spinning wheel of patience (#38, BusyIndicator): twelve spokes that

@@ -21,7 +21,8 @@ const LABEL = process.env.FOLD_ARROW_LABEL === "after" ? "after" : "before";
 
 async function openStroop(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop").first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
@@ -151,10 +152,17 @@ test.describe("fold arrows turn with the fold (#463)", { tag: "@ci" }, () => {
 
     // The Open menu: section headings.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     const section = page.locator('[data-testid^="open-menu-section-"] button[aria-expanded]').first();
     await expectFoldTurns(section);
     await expectEveryArrowMatches(page);
+    // Escape closes the innermost first (#712): File ▸ Open, then File. With
+    // File still open, the pointer reaching Tutorials would open it on hover
+    // and the click below would close it again.
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("open-menu-list")).toHaveCount(0);
 
     // The Tutorials menu: its groups.
     await page.getByTestId("walkthrough-menu").click();
@@ -217,6 +225,7 @@ test.describe("fold arrows turn with the fold (#463)", { tag: "@ci" }, () => {
       const hook = (window as any).__pnvUndoTest;
       hook.recordCodeEdit(hook.source() + "# an edit\n", "An edit");
     });
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     const step = page.getByTestId("history-step").filter({ hasText: "An edit" }).first();
     await expectFoldTurns(step);
@@ -256,6 +265,8 @@ test.describe("fold arrow screenshots (#463)", () => {
 
     // 3. The Open menu's sections.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     const section = page.locator('[data-testid^="open-menu-section-"] button[aria-expanded]').first();
     const menu = page.locator('[data-testid^="open-menu-section-"]').first().locator("xpath=..");
     if ((await section.getAttribute("aria-expanded")) === "true") await section.click();

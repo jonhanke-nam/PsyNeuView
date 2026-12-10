@@ -194,7 +194,11 @@ then `colors`, the sender, and `response`, the receiver. The code gains a
 `MappingProjection` with the 2 × 2 identity as its matrix: red ink feeds the
 red response. Then a third mechanism, `words`, with a Size of 2 and **slope
 1.5**, joined to `response` the same way: the word "red" feeds the red
-response too. **Reset Custom Layout** then draws the model the standard way,
+response too. With Keep placing (#696), a component stays picked up after
+it is placed, and clicking it again keeps it picked (#717). So each
+mechanism is put down with **Esc** or **Done** before it is renamed (while
+it is picked up, a click on the graph adds another), and the second
+projection is put down before the layout step. **Reset Custom Layout** then draws the model the standard way,
 `colors` and `words` at the bottom and `response` on top.
 
 Then the notebook's two trials, in the **Run** tab. Congruent, blue ink and

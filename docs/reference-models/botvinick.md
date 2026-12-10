@@ -34,9 +34,9 @@ since the whole architecture is visible at once.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/botvinick/open.png)
+![File ▸ Open with the reference-model catalog](assets/botvinick/open.png)
 
-Open → the **Reference Models** section → **"Conflict Monitoring — Stroop
+**File ▸ Open ▸ Reference Models** → **"Conflict Monitoring — Stroop
 (Botvinick et al. 2001)"**. The graph above draws immediately.
 
 ### Run it

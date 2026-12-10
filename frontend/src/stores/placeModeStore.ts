@@ -2,8 +2,9 @@
  * After placing a component: Settings ▸ General ▸ Editing the graph (#696).
  *
  * - "keep" (default): a component picked up in the Components panel stays
- *   picked up, so every click on the graph places another, until Esc, a
- *   click on the picked item again, or picking something else. A projection
+ *   picked up, so every click on the graph places another, until Esc,
+ *   Done, or a click on the strip tile; picking something else switches, and
+ *   a click on the picked item again keeps it picked (#717). A projection
  *   stays ready for the next pair of nodes; a function for the next mechanism.
  * - "once": one placement, then the pick is put back (Option-click still
  *   places several, as before).

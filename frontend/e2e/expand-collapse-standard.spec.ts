@@ -16,7 +16,8 @@ import type { Locator, Page } from "@playwright/test";
 
 async function openStroop(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop").first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
@@ -270,11 +271,13 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     expect(f.x).toBeGreaterThanOrEqual(p.x + p.width - 1.5);
     expect(f.x).toBeLessThanOrEqual(p.x + p.width + 1);
     expect(Math.abs(f.y + f.height / 2 - (p.y + p.height / 2))).toBeLessThanOrEqual(2);
-    // The panel doesn't resize, so the line itself is no separator.
-    await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveCount(0);
+    // #718: open, the line resizes the panel, so it is the width separator;
+    // folded to the strip, it doesn't resize and is no separator.
+    await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveAccessibleName("Components panel width");
 
     await fold.click();
     await expect.poll(() => width(palette)).toBe(48);
+    await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveCount(0);
     const expand = palette.getByTestId("palette-strip-expand");
     await expect(expand).toHaveAttribute("aria-expanded", "false");
     // From the keyboard: the same button, so focus stays on it as it turns.
@@ -322,10 +325,17 @@ test.describe("rows and sections share the arrow (#418)", { tag: "@ci" }, () => 
 
     // The Open menu: section headings.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     const section = page.locator('[data-testid^="open-menu-section-"] button[aria-expanded]').first();
     await expectKeyToggles(section);
     await expectArrowsAnnounced(page);
+    // Escape closes the innermost first (#712): File ▸ Open, then File. With
+    // File still open, the pointer reaching Tutorials would open it on hover
+    // and the click below would close it again.
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("open-menu-list")).toHaveCount(0);
 
     // The Tutorials menu: its groups.
     await page.getByTestId("walkthrough-menu").click();
@@ -351,6 +361,7 @@ test.describe("rows and sections share the arrow (#418)", { tag: "@ci" }, () => 
       const hook = (window as any).__pnvUndoTest;
       hook.recordCodeEdit(hook.source() + "# an edit\n", "An edit");
     });
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     const step = page.getByTestId("history-step").filter({ hasText: "An edit" }).first();
     await expect(step).toHaveAttribute("aria-expanded", "false");

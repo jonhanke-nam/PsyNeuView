@@ -26,7 +26,8 @@ test.describe("Tutorial: Training a learning model", () => {
     // failure). Give the whole test a budget that comfortably covers a cold run.
     test.setTimeout(150_000);
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Autodiff Feedforward", { exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 
@@ -53,7 +54,8 @@ test.describe("Tutorial: Training a learning model", () => {
   test("the Learn panel trains a Hebbian model and reports weight change", async ({ page }) => {
     test.setTimeout(150_000);
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Hebbian Learning", { exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 

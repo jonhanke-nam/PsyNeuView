@@ -6,7 +6,9 @@
  * button with a visible focus ring; Enter opens a category's menu (and says
  * so with aria-expanded) and picks up a shortcut, whose placing hint is a
  * status message; Escape backs out. Keyboard focus shows a row's hidden ☆ in
- * the full list. The strip's headings read at WCAG AA.
+ * the full list. The strip's headings read at WCAG AA. #718: the open
+ * panel's edge is a separator named "Components panel width", its value the
+ * width in pixels ("260 pixels"), and the arrow keys and Home work on it.
  *
  * Run panel: "Arrange inputs" is a named group; a bad bracket input is marked
  * invalid and points at its error message; each trial's ✕ says which trial it
@@ -136,7 +138,8 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     });
     await page.goto("/");
     // A model open, so a picked-up component has a graph to go on.
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     const palette = page.getByTestId("palette-sidebar");
@@ -193,6 +196,23 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await star.focus();
     await expect(star).toHaveCSS("opacity", "1");
     await expect(star).toHaveAccessibleName(/^Add .+ to Favorites$/);
+
+    // #718: the open panel's edge is a named, focusable separator whose
+    // value is the width in pixels, said as such; the strip has none.
+    const edge = palette.getByRole("separator", { name: "Components panel width" });
+    await expect(edge).toHaveCount(1);
+    await expect(edge).toHaveAttribute("aria-orientation", "vertical");
+    await expect(edge).toHaveAttribute("aria-valuenow", "260");
+    await expect(edge).toHaveAttribute("aria-valuemin", "220");
+    await expect(edge).toHaveAttribute("aria-valuemax", "480");
+    await expect(edge).toHaveAttribute("aria-valuetext", "260 pixels");
+    await edge.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(edge).toHaveAttribute("aria-valuetext", "276 pixels");
+    await page.keyboard.press("Home");
+    await expect(edge).toHaveAttribute("aria-valuenow", "260");
+    await palette.getByTestId("palette-fold").click();
+    await expect(edge).toHaveCount(0);
   });
 
   test("the Run panel and trace bar name their controls and announce progress", async ({ page }) => {
@@ -200,7 +220,8 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto("/");
     await expect(page.getByTestId("notification-stack")).toHaveAttribute("aria-live", "polite");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     await closePalette(page);

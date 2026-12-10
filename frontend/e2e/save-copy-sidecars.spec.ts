@@ -46,8 +46,8 @@ function sidecarOf(model: string, suffix: string): string | null {
 
 async function openModel(page: Page, model: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(model);
   await prompt.press("Enter");
@@ -60,7 +60,8 @@ const placement = (page: Page, name: string) =>
   canvasNode(page, name).first().evaluate((el) => (el as HTMLElement).style.transform);
 
 async function saveCopyAs(page: Page, name: string) {
-  await page.getByRole("button", { name: /Save a copy as/ }).click();
+  await page.getByTestId("open-menu").click(); // Save a copy as… is in File (#712)
+  await page.getByTestId("toolbar-save-copy").click();
   const nameInput = page.locator('input[placeholder="my_model.py"]');
   await expect(nameInput).toBeVisible({ timeout: 10_000 });
   await nameInput.fill(name);

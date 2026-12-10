@@ -8,7 +8,14 @@ import { isFunctionType, isProjectionType } from "@/constants/pnlTypes";
 import { type DragEvent, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { STRIP_LABELLED_WIDTH, STRIP_WIDTH, usePaletteStore } from "@/stores/paletteStore";
+import {
+  PANEL_MIN_WIDTH,
+  STRIP_LABELLED_WIDTH,
+  STRIP_WIDTH,
+  clampPanelWidth,
+  panelMaxWidth,
+  usePaletteStore,
+} from "@/stores/paletteStore";
 import { isProtected, usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { useEditLockStore } from "@/stores/editLockStore";
 import { requestSaveCopy } from "@/utils/saveRequest";
@@ -68,6 +75,21 @@ function prune(nodes: TaxonomyNode[], shown: (d: PnlObjectDef) => boolean): Taxo
     if (children.length > 0) out.push({ ...n, children });
   }
   return out;
+}
+
+/** #718: one arrow-key step on the panel's edge, and a Shift step, in px. */
+const PANEL_KEY_STEP_PX = 16;
+const PANEL_KEY_STEP_LARGE_PX = 64;
+
+/** The window's width, followed as it changes (#718: the panel's 40% limit). */
+function useWindowWidth(): number {
+  const [w, setW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const on = () => setW(window.innerWidth);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return w;
 }
 
 export function PaletteSidebar() {
@@ -155,10 +177,14 @@ export function PaletteSidebar() {
       return;
     }
     // #252: pick it up; the next click on the graph says where it goes.
-    // Clicking it again puts it back; another component swaps.
+    // Another component swaps. #717: clicking the picked one again keeps it
+    // picked (in Place once too), and the hint bar pulses to say so; Esc,
+    // Done and the strip tile are what end placing. From the keyboard, or
+    // after a keyboard pick, it is picked up afresh, as before.
     const { armed, setArmed } = usePaletteStore.getState();
-    if (armed?.type === item.type) {
-      setArmed(null);
+    if (armed?.type === item.type && !viaKeyboard && !armed.viaKeyboard) {
+      usePaletteStore.getState().closeCompactFlyout();
+      usePaletteStore.getState().pulseStillPlacing();
       return;
     }
     const pick = { type: item.type, defaults: item.defaults, label: displayName(item.type, nameMode) };
@@ -220,7 +246,38 @@ export function PaletteSidebar() {
   // gives up the room (a flex row), so nothing overlaps.
   const stripLabels = usePaletteStore((s) => s.stripLabels);
   const stripWidth = stripLabels ? STRIP_LABELLED_WIDTH : STRIP_WIDTH;
-  const width = isCompact ? stripWidth : 260;
+  // #718: the open panel's width is dragged on its edge and remembered,
+  // within 220–480 px and 40% of the window (the window can hold it
+  // narrower than remembered without forgetting it).
+  const panelWidth = usePaletteStore((s) => s.panelWidth);
+  const windowWidth = useWindowWidth();
+  const openWidth = clampPanelWidth(panelWidth, windowWidth);
+  const maxWidth = panelMaxWidth(windowWidth);
+  const [resizing, setResizing] = useState(false);
+  const dragFrom = useRef(openWidth);
+  const width = isCompact ? stripWidth : openWidth;
+  const panelResize = {
+    valueNow: openWidth,
+    valueMin: PANEL_MIN_WIDTH,
+    valueMax: maxWidth,
+    valueText: `${openWidth} pixels`,
+    keyStep: PANEL_KEY_STEP_PX,
+    keyStepLarge: PANEL_KEY_STEP_LARGE_PX,
+    onDragStart: () => {
+      dragFrom.current = openWidth;
+      setResizing(true);
+    },
+    // Followed at once, not remembered until the drag ends.
+    onDragMove: (delta: number) =>
+      usePaletteStore.getState().setPanelWidth(clampPanelWidth(dragFrom.current + delta, window.innerWidth), false),
+    onDragEnd: () => {
+      setResizing(false);
+      const s = usePaletteStore.getState();
+      s.setPanelWidth(s.panelWidth);
+    },
+    onStep: (delta: number) => usePaletteStore.getState().setPanelWidth(clampPanelWidth(openWidth + delta, window.innerWidth)),
+    onReset: () => usePaletteStore.getState().resetPanelWidth(),
+  };
 
   return (
     <div
@@ -231,8 +288,12 @@ export function PaletteSidebar() {
       role="complementary"
       aria-label="Palette"
       onKeyDown={typeToSearch}
+      data-resizing={resizing ? "true" : undefined}
       style={{
         width,
+        // #718: a flex item that keeps its width; the graph beside it gives
+        // up or takes the room.
+        flexShrink: 0,
         height: "100%",
         background: "var(--pnv-surface-muted)",
         borderRight: "1px solid var(--pnv-border-faint)",
@@ -240,15 +301,18 @@ export function PaletteSidebar() {
         flexDirection: "column",
         overflow: "visible",
         position: "relative",
-        transition: "width 0.15s ease",
+        // Smooth for a fold, a key or a reset; under the pointer while dragged.
+        transition: resizing ? "none" : "width 0.15s ease",
       }}
     >
       {/* #418, #530: the fold between the full panel and the icon strip is
           the panel-edge handle on the right edge, its tab centred top to
           bottom and hanging off the edge: › on the strip shows the full
-          panel, ‹ folds it back. The panel is not resizable, so only the tab
-          acts. #553: the strip is the folded panel, never hidden, so the tab
-          is always there; ⌘4 and the Layout menu do the same as it. */}
+          panel, ‹ folds it back. #553: the strip is the folded panel, never
+          hidden, so the tab is always there; ⌘4 and the View menu do the
+          same as it. #718: open, the line resizes the panel: drag it, use
+          ←/→ (Shift for more) on it, or double-click it or press Home to
+          go back to the default width. The strip is not resizable. */}
       <PanelEdgeHandle
         orientation="vertical"
         foldToward="left"
@@ -259,6 +323,10 @@ export function PaletteSidebar() {
         expandLabel="Show the full Components panel"
         testId="palette-handle"
         tabTestId={isCompact ? "palette-strip-expand" : "palette-fold"}
+        resizeLabel="Components panel width"
+        resize={isCompact ? undefined : panelResize}
+        // A wider band, so the line is easy to catch (24 px, #718).
+        className={isCompact ? undefined : "pnv-handle--wide"}
         // Off the panel's right edge, drawn above the canvas (#530).
         tabSide="after"
         // Over the panel's own border, so the line and the border are one.
@@ -292,6 +360,8 @@ export function PaletteSidebar() {
           <input
             type="text"
             placeholder="Search components…"
+            // Above the panel's resize band (#718, index.css).
+            className="pnv-palette-search"
             // #627: a spoken name; the placeholder isn't one.
             aria-label="Search components"
             value={searchQuery}

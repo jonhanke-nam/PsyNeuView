@@ -196,7 +196,7 @@ test.describe("pick a component, then click where it goes (#252)", { tag: "@ci" 
     expect(box.y + box.height / 2).toBeLessThanOrEqual(pane.y + pane.height);
   });
 
-  test("Esc, the same component again, or another one: nothing is added", async ({ page }) => {
+  test("Esc, or another one: nothing is added; the same one again keeps it picked (#717)", async ({ page }) => {
     const added = adds(page);
     await open(page);
     const tm = await item(page, "TransferMechanism");
@@ -204,12 +204,12 @@ test.describe("pick a component, then click where it goes (#252)", { tag: "@ci" 
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
 
+    // #717: the same one again keeps it picked (it used to put it down).
     await tm.click();
     await tm.click();
-    await expect(tm).not.toHaveAttribute("data-armed", "true");
-    await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
+    await expect(tm).toHaveAttribute("data-armed", "true");
+    await expect(page.getByTestId("place-component-hint")).toContainText("Still placing");
 
-    await tm.click();
     const pm = await item(page, "ProcessingMechanism");
     await pm.click();
     await expect(pm).toHaveAttribute("data-armed", "true");

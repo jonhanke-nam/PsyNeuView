@@ -72,13 +72,13 @@ you can look at a working model before building one.
 | **Trace bar** | Step through a completed run one execution step at a time. |
 | **Run State** | What every node held at the step you are looking at. |
 
-The window opens with the canvas alone. The **Layout** menu brings the others
+The window opens with the canvas alone. The **View** menu brings the others
 in, and so does a key each: ⌘2 for the code editor, ⌘3 for the Inspector and
 the other bottom tabs (Run, Learn, Run State, Scheduler), ⌘4 for the
 Components panel, and ⌘1 for the canvas itself while another panel is showing
 (Ctrl in place of ⌘ outside a Mac). The keys are listed under Settings ▸
 Keyboard shortcuts, where they can be changed; a browser keeps ⌘1 to ⌘9 for
-its own tabs, so there the Layout menu is the way. Whatever you choose is
+its own tabs, so there the View menu is the way. Whatever you choose is
 remembered. One of the canvas, the code editor and the Inspector always stays
 on screen: try to hide the last of them, from the menu, its key or the
 Inspector's collapse button, and it stays, with a notice naming the panels to
@@ -96,7 +96,7 @@ Appearance ▸ Canvas controls can show the word "Fit" there instead) brings
 all of it back into view, and so do ⌘9 and ⇧1;
 ⌘0 shows it at actual size (100%). These keys follow Preview; ⇧1, as in Figma
 and Sketch, is there because a browser keeps ⌘9 and ⌘0 for its own tabs and
-page zoom. Both are also in the Layout menu, and on the canvas's right-click
+page zoom. Both are also in the View menu, and on the canvas's right-click
 menu as **Fit the graph to the window**.
 
 ## Where to go next

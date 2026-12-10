@@ -18,7 +18,8 @@ async function shot(page: Page, name: string) {
 }
 
 async function openXor(page: Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByRole("button", { name: "XOR Learning", exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });

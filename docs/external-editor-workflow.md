@@ -99,7 +99,7 @@ personal viewer), ignore all of them instead:
 ## The recommended PyCharm ↔ PsyNeuView loop
 
 1. **Write / edit the model in PyCharm** as usual, and save.
-2. **Open it in PsyNeuView** (Open ▸ from path…, or drop the file in). PsyNeuView
+2. **Open it in PsyNeuView** (File ▸ Open from path…, or drop the file in). PsyNeuView
    introspects the `.py` and renders the graph.
 3. **Arrange, label, and run in PsyNeuView.** Layout and label edits write only to
    the sidecars — they never touch your `.py`'s code.

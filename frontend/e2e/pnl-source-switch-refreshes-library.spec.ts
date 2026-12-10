@@ -63,6 +63,8 @@ test("a source switch in Settings points the Library at the new install", { tag:
 
   // No reload. Open the model from the Library.
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   const item = page.getByRole("button", { name: "Gilzenratmodel", exact: true });
   if (!(await item.isVisible())) await page.getByText("PsyNeuLink Library", { exact: true }).click();
   await item.click();

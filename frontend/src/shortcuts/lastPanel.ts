@@ -61,7 +61,7 @@ export function lastPanelMessage(panel: LayoutPanel, keys: Record<LayoutPanel, s
   );
   return (
     `One panel has to stay open, so PsyNeuView can't hide ${PANEL_NAMES[panel]}. ` +
-    `Show ${others[0]} or ${others[1]} first, with its key or from the Layout menu.`
+    `Show ${others[0]} or ${others[1]} first, with its key or from the View menu.`
   );
 }
 

@@ -15,6 +15,8 @@ async function openStroop(page: Page) {
   await page.goto("/");
   await closePalette(page);
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByRole("button", { name: STROOP, exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("tab-run").click();
@@ -59,7 +61,8 @@ test.describe("Run and Learn follow-ups (#357)", { tag: "@ci" }, () => {
   test("Learn shows each trial's time", async ({ page }) => {
     test.setTimeout(150_000);
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("TD Learning", { exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
     await page.getByText("Learn", { exact: true }).first().click();

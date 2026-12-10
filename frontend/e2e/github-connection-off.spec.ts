@@ -37,8 +37,9 @@ test.describe("Connect to GitHub off", { tag: "@ci" }, () => {
     await page.keyboard.press("Escape");
 
     // The dialog says so instead of offering a form, and asks nothing.
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /From GitHub repo/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-import").click(); // File ▸ Import (#712)
+    await page.getByTestId("file-menu-import-github").click();
     const modal = page.getByTestId("github-file-loader-modal");
     await expect(modal.getByTestId("github-file-loader-off")).toContainText(OFF_MESSAGE);
     await expect(modal.getByPlaceholder("path/to/file.py")).toHaveCount(0);

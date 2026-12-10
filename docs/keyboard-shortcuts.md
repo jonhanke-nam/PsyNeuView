@@ -62,6 +62,28 @@ Canvas controls, #289), not a shortcut.
 | Show keyboard shortcuts | `help.shortcuts` | ⌘/ | Ctrl+/ | Help | Google's apps, Slack, GitHub |
 | Show keyboard shortcuts (second key) | `help.shortcutsQuestion` | ? | ? | Help | Gmail, GitHub, Figma. Never while typing |
 
+## The toolbar's menus
+
+The toolbar's menus show a shortcut beside the row it runs, as a Mac menu
+does:
+
+- **File ▸ Save**: ⌘S.
+- **Edit ▸ Undo**: ⌘Z. **Edit ▸ Redo**: ⇧⌘Z.
+- **View ▸ Graph canvas, Code editor, Inspector / tabs, Components panel
+  (open)**: ⌘1 to ⌘4.
+- **View ▸ Fit the graph**: ⌘9 and ⇧1. **View ▸ Actual size**: ⌘0.
+
+A shortcut changed in Settings shows its new key there too. New Model… has
+no shortcut: a browser keeps ⌘N for a new window.
+
+The menus work like a menu bar. Click a menu to open it; while one is open,
+moving the pointer onto another menu's button opens that one. With the
+keyboard: on a menu's button, Enter, Space or Down opens the menu on its
+first row. Up and Down move between rows. Right opens a submenu, or, on a
+row without one, moves to the next menu. Left closes a submenu, or, at the
+top level, moves to the previous menu. Escape closes the innermost open
+menu or submenu.
+
 
 ## Keys the Mac app's menus keep
 

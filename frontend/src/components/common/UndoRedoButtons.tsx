@@ -21,7 +21,11 @@ import { useHistoryStore } from "@/stores/historyStore";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { REFIT_LABEL, redoableRefit, undoableRefit, useViewUndoStore } from "@/utils/viewUndo";
 
-export function UndoRedoButtons() {
+/**
+ * What Undo and Redo would do now, for the ↩ ↪ buttons and Edit ▸ Undo / Redo
+ * (#712): whether each can, its tooltip, and its key as bound.
+ */
+export function useUndoRedoState() {
   // Read the history so a model step makes this re-render; the re-fit's
   // entry is live only on the step it was recorded on.
   useHistoryStore((s) => s.past[s.past.length - 1]);
@@ -43,20 +47,35 @@ export function UndoRedoButtons() {
   const historyDepth = useHistoryStore((s) => s.past.length - 1);
   const undoKeys = useShortcutKeys("history.undo");
   const redoKeys = useShortcutKeys("history.redo");
+  const undoTip = refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo";
+  const redoTip = refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo";
+  return {
+    canUndo,
+    canRedo,
+    undoTip,
+    redoTip,
+    undoKeys,
+    redoKeys,
+    historyDepth,
+    undo: () => void applyHistoryStep(false),
+    redo: () => void applyHistoryStep(true),
+  };
+}
 
-  const handleUndo = () => void applyHistoryStep(false);
-  const handleRedo = () => void applyHistoryStep(true);
+export function UndoRedoButtons() {
+  const { canUndo, canRedo, undoTip, redoTip, historyDepth, undo: handleUndo, redo: handleRedo } = useUndoRedoState();
 
   return (
-    // #109: the pair stands as tall as the toolbar's other buttons (Layout ▾,
-    // Open ▾), the arrows keeping their size.
+    // #109: the pair stands as tall as the toolbar's other buttons (File ▾,
+    // Save), the arrows keeping their size. They stay one click (#712), as
+    // well as Edit ▸ Undo and Redo.
     <div style={{ display: "flex", alignItems: "stretch", alignSelf: "stretch", gap: 2 }}>
       <button
         onClick={handleUndo}
         data-testid="undo-button"
         disabled={!canUndo}
-        data-tip={refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
-        aria-label={refitUndo ? `Undo ${REFIT_LABEL} (${undoKeys})` : undoDesc ? `Undo: ${undoDesc} (${undoKeys})` : "Nothing to undo"}
+        data-tip={undoTip}
+        aria-label={undoTip}
         style={{
           fontSize: "var(--pnv-fs-14)",
           padding: "2px 6px",
@@ -74,8 +93,8 @@ export function UndoRedoButtons() {
         onClick={handleRedo}
         data-testid="redo-button"
         disabled={!canRedo}
-        data-tip={refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
-        aria-label={refitRedo ? `Redo ${REFIT_LABEL} (${redoKeys})` : redoDesc ? `Redo: ${redoDesc} (${redoKeys})` : "Nothing to redo"}
+        data-tip={redoTip}
+        aria-label={redoTip}
         style={{
           fontSize: "var(--pnv-fs-14)",
           padding: "2px 6px",

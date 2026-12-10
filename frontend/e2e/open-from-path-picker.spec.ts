@@ -28,8 +28,8 @@ function scratchModel(name: string): string {
 }
 
 async function openFromPath(page: Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
 }
 
 async function expectModelOpen(page: Page) {

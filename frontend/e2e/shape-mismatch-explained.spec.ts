@@ -28,6 +28,8 @@ test.describe("A shape mismatch is explained", { tag: "@ci" }, () => {
 
     await page.goto("/");
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: LABEL, exact: true }).click();
     await expect(canvasNode(page, "color_hidden")).toBeVisible({ timeout: 30000 });
 

@@ -58,6 +58,18 @@ describe("menuToReopen (#170)", () => {
     expect(menuToReopen(step, page({ "open-menu": button(null) }))).toBeNull();
   });
 
+  it("in a submenu, presses the outermost closed button first, then the submenu's (#712)", () => {
+    const sub = { anchor: { testid: "open-menu-section-library" }, within: ["open-menu", "file-menu-open"] };
+    const file = button("false");
+    // File closed: its submenu's row isn't on screen, so File is pressed.
+    expect(menuToReopen(sub, page({ "open-menu": file }))).toBe(file);
+    // File open, File ▸ Open closed: the row is pressed.
+    const row = button("false");
+    expect(menuToReopen(sub, page({ "open-menu": button("true"), "file-menu-open": row }))).toBe(row);
+    // Both open, the anchor still loading: nothing to press.
+    expect(menuToReopen(sub, page({ "open-menu": button("true"), "file-menu-open": button("true") }))).toBeNull();
+  });
+
   it("leaves it alone behind a dialog, and for a step without within", () => {
     expect(menuToReopen(step, page({ "open-menu": button("false") }, [fakeEl()]))).toBeNull();
     expect(menuToReopen({ anchor: step.anchor }, page({ "open-menu": button("false") }))).toBeNull();

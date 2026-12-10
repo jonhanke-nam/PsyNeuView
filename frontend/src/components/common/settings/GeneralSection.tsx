@@ -335,7 +335,7 @@ function SidecarPlacementDefaultRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Sidecar files (new models)" htmlFor="setting-sidecar-placement">
         Where a new model's layout / element-names files go by default. Individual
-        models can override this from the Layout menu. Existing files aren't
+        models can override this from the Files menu at the top of the code editor. Existing files aren't
         moved — a model that already has files beside its <code>.py</code> keeps
         them there.
       </SettingLabel>
@@ -400,8 +400,9 @@ function PlaceModeRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 10 }}>
       <SettingLabel title="After placing a component" htmlFor="setting-place-mode">
         A component picked up in the Components panel goes where you click on the graph. Keep placing
-        puts down another at each click until you press Esc, click the picked item again or pick something
-        else; a projection stays ready for the next pair of nodes. Place once puts it back after one
+        puts down another at each click until you press Esc or click Done; clicking the picked item again
+        keeps it picked, and picking something else switches to it. A projection stays ready for the next
+        pair of nodes. Place once puts it back after one
         ({optionKeyName()}-click still places several).
       </SettingLabel>
       <select

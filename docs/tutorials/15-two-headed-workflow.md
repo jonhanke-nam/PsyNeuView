@@ -29,7 +29,7 @@ Save it (**⌘S**). Ordinary PsyNeuLink — nothing PsyNeuView-specific.
 
 ## 2. Open it in PsyNeuView
 
-**Open ▸ from path…**, and give it the full path to `model.py`. Two nodes, one
+**File ▸ Open from path…**, and give it the full path to `model.py`. Two nodes, one
 projection between them.
 
 In the **Mac app** this is the standard macOS Open panel rather than

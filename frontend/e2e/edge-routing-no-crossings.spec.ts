@@ -26,7 +26,8 @@ test("EGO PyTorch view: no projection edge crosses a node (#914)", { tag: "@ci" 
   await page.goto("/");
   await page.getByTestId("app-toolbar").waitFor({ timeout: 30_000 });
 
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page
     .getByText("EGO — Giallanza et al. 2024 (Study 2)", { exact: true })
     .first()
@@ -124,8 +125,8 @@ test("an edge routes around a node moved onto it", { tag: "@ci" }, async ({ page
   copyFileSync(path.resolve(__dirname, "..", "..", "backend", "demos", "feedforward_network.py"), model);
   await page.goto("/");
   await closePalette(page);
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(model);
   await prompt.press("Enter");
@@ -200,8 +201,8 @@ test("a node dragged while the layout switch reloads stays where it was dropped 
   copyFileSync(path.resolve(__dirname, "..", "..", "backend", "demos", "feedforward_network.py"), model);
   await page.goto("/");
   await closePalette(page);
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(model);
   await prompt.press("Enter");

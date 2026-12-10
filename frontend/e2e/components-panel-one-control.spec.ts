@@ -2,14 +2,14 @@
  * The Components panel opens and folds like the other panels (#553).
  *
  * The code editor and the bottom panel each have one control, the tab on
- * their edge, and everything else that shows or hides them (the Layout menu,
+ * their edge, and everything else that shows or hides them (the View menu,
  * a key) does exactly what the tab does; collapsed, the tab is still there.
  * The Components panel used to have a ✕ inside it, and ◧ / ⌘4 / the Layout
  * menu, that hid it outright with no tab left to bring it back.
  *
  * Now it has two states, open (the word list) and folded (the icon strip),
  * and it is never hidden. Every way in or out is driven here: its edge tab,
- * ⌘4, Layout ▸ Components panel (open), the layout presets (the graph
+ * ⌘4, View ▸ Components panel (open), the layout presets (the graph
  * toolbar's ◧ went, #608 decision 2),
  * the canvas menu's Show Components…, the "How the panel starts" setting, and
  * an old remembered hide. After each, the tab is on screen and brings the
@@ -22,7 +22,8 @@ import { tip } from "./tip";
 
 async function openStroop(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop").first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
@@ -46,7 +47,7 @@ interface PanelUnderTest {
   name: string;
   /** The edge tab, whatever state the panel is in. */
   tab: (page: Page) => Locator;
-  /** The Layout menu row and the key that show it. */
+  /** The View menu row and the key that show it. */
   row: string;
   key: string;
 }
@@ -84,7 +85,9 @@ async function layoutRow(page: Page, testid: string) {
 
 async function preset(page: Page, label: string) {
   await page.getByTestId("layout-menu-button").click();
-  await page.getByTestId("layout-menu-list").getByRole("button", { name: label, exact: true }).click();
+  // The presets are in View ▸ Layouts (#712).
+  await page.getByTestId("view-menu-layouts").click();
+  await page.getByTestId("view-menu-layouts-list").getByRole("menuitem", { name: label, exact: true }).click();
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
 }
 
@@ -97,7 +100,7 @@ test.describe("the Components panel has one control, like the other panels (#553
       // The tab: collapse, then back.
       await expectFlips(page, panel, () => tab.click());
       await expectFlips(page, panel, () => tab.click());
-      // The Layout menu row: the same flip, and back.
+      // The View menu row: the same flip, and back.
       await expectFlips(page, panel, () => layoutRow(page, panel.row));
       await expectFlips(page, panel, () => layoutRow(page, panel.row));
       // The key: the same flip, and back.

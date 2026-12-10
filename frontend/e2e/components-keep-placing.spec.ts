@@ -14,6 +14,10 @@
  *   shows the picked icon with a "+∞" badge, and a click on it ends placing;
  *   a hint bar with a Done button; a ghost at the pointer that hides over an
  *   existing mechanism; a screen-reader announcement.
+ * - #717: a click on the picked component again keeps it picked (it used to
+ *   put it down), and the hint bar pulses "Still placing …", standing still
+ *   under Reduce motion. Esc, Done and the strip tile still end placing; in
+ *   Place once, the repeat click keeps the pick for its one placement.
  */
 import { readOnlyTest as test, expect } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
@@ -300,6 +304,81 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
     await expect(nodes(page)).toHaveCount(n + 1, { timeout: 30_000 });
     await expect(row).toHaveAttribute("data-armed", "true");
     await page.keyboard.press("Escape");
+    await expect(row).not.toHaveAttribute("data-armed", /.*/);
+  });
+
+  test("#717: clicking the picked row again keeps it picked; 3 graph clicks then give 3 nodes; Esc ends it", async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, "open", { psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]) });
+    const row = page.getByTestId("palette-sidebar").locator('[data-testid="palette-item"][data-type="TransferMechanism"]').first();
+    const before = await nodes(page).count();
+    await row.click();
+    await expect(row).toHaveAttribute("data-armed", "true");
+    await expect(hint(page)).not.toHaveAttribute("data-still-placing", /.*/);
+    // Clicked again: still picked, and the hint says so, with its pulse.
+    await row.click();
+    await expect(row).toHaveAttribute("data-armed", "true");
+    await expect(hint(page)).toHaveAttribute("data-still-placing", "true");
+    await expect(hint(page)).toContainText("Still placing TransferMechanism. Click the graph to add · Done (Esc)");
+    await expect(hint(page)).toHaveClass(/pnv-place-hint-pulse/);
+    expect(await hint(page).evaluate((e) => getComputedStyle(e).animationName)).toBe("pnv-place-hint-pulse");
+    await expect(page.getByTestId("place-component-announce")).toHaveText("Still placing TransferMechanism. Press Escape to finish");
+    // The note goes back to the usual one after a moment.
+    await expect(hint(page)).not.toHaveAttribute("data-still-placing", /.*/, { timeout: 5_000 });
+    await expect(hint(page)).toContainText("Placing TransferMechanism: click to add");
+    for (const p of await spots(page, 3)) {
+      const n = await nodes(page).count();
+      await page.mouse.click(p.x, p.y);
+      await expect(nodes(page)).toHaveCount(n + 1, { timeout: 30_000 });
+    }
+    await expect(nodes(page)).toHaveCount(before + 3);
+    await expect(row).toHaveAttribute("data-armed", "true");
+    // Esc still ends it.
+    await page.keyboard.press("Escape");
+    await expect(hint(page)).toHaveCount(0);
+    await expect(row).not.toHaveAttribute("data-armed", /.*/);
+  });
+
+  test("#717: picking a different component switches; Reduce motion keeps the note but stills the pulse", async ({ page }) => {
+    await open(page, "open", {
+      psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]),
+      "psyneuview.appearance.reduceMotion": "on",
+    });
+    const sidebar = page.getByTestId("palette-sidebar");
+    const transfer = sidebar.locator('[data-testid="palette-item"][data-type="TransferMechanism"]').first();
+    await transfer.click();
+    await transfer.click();
+    await expect(hint(page)).toHaveAttribute("data-still-placing", "true");
+    expect(await hint(page).evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
+    // Another component, found by search: switched, and the "still" note
+    // clears at once.
+    await page.getByPlaceholder("Search components…").fill("LCAMechanism");
+    const lca = sidebar.locator('[data-testid="palette-item"][data-type="LCAMechanism"]').first();
+    await lca.click();
+    await expect(lca).toHaveAttribute("data-armed", "true");
+    await expect(sidebar.locator('[data-testid="palette-item"][data-armed="true"]')).toHaveCount(1);
+    await expect(hint(page)).not.toHaveAttribute("data-still-placing", /.*/);
+    await expect(hint(page)).toContainText("Placing LCAMechanism");
+    await page.getByTestId("place-component-done").click();
+    await expect(hint(page)).toHaveCount(0);
+  });
+
+  test("#717: Place once: a repeat click keeps the pick, and one placement puts it back", async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, "open", {
+      psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]),
+      "psyneuview.graph.placeMode": "once",
+    });
+    const row = page.getByTestId("palette-sidebar").locator('[data-testid="palette-item"][data-type="TransferMechanism"]').first();
+    const before = await nodes(page).count();
+    await row.click();
+    await row.click();
+    await expect(row).toHaveAttribute("data-armed", "true");
+    await expect(hint(page)).toContainText("Still placing TransferMechanism. Click the graph to add · Esc to cancel");
+    const [p] = await spots(page, 1);
+    await page.mouse.click(p.x, p.y);
+    await expect(nodes(page)).toHaveCount(before + 1, { timeout: 30_000 });
+    await expect(hint(page)).toHaveCount(0);
     await expect(row).not.toHaveAttribute("data-armed", /.*/);
   });
 });

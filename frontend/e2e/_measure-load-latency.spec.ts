@@ -31,7 +31,8 @@ for (const { label, tag } of MODELS) {
     await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
 
     // t0 = user clicks the model in the Open menu
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     const t0 = Date.now();
     await page.getByText(label, { exact: true }).first().click();
 

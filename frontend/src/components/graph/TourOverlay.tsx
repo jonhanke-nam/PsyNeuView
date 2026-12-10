@@ -62,9 +62,9 @@ function shown(el: Element | null): Element | null {
 }
 
 /**
- * Where a step that opens a catalog model points once the Open menu is open
+ * Where a step that opens a catalog model points once the File menu is open
  * (#1392): the model's own entry, or, while its section is folded, the
- * section's header. Null before the menu opens, so the step's anchor (the Open
+ * section's header, or, while File ▸ Open is closed, its row (#712). Null before the menu opens, so the step's anchor (the Open
  * button) is ringed. Without this the ring stayed on the Open button, and the
  * PsyNeuLink Library's EGO looked like the one to pick.
  */
@@ -73,7 +73,11 @@ function openModelAnchor(label: string, sectionOf: ((label: string) => string | 
   const entry = shown(document.querySelector(`[data-catalog-label="${CSS.escape(label)}"]`));
   if (entry) return entry;
   const section = sectionOf?.(label);
-  return section ? shown(document.querySelector(`[data-testid="open-menu-section-${section}"]`)) : null;
+  const header = section ? shown(document.querySelector(`[data-testid="open-menu-section-${section}"]`)) : null;
+  if (header) return header;
+  // The catalogs are one level in, in File ▸ Open (#712): until it is open,
+  // its row is the next thing to press.
+  return shown(document.querySelector('[data-testid="file-menu-open"]'));
 }
 
 /**
@@ -108,14 +112,21 @@ export const MENU_REOPEN_MS = 400;
  * so pressing it can only open the menu, never close it.
  */
 export function menuToReopen(
-  step: { anchor: { testid?: string }; within?: string },
+  step: { anchor: { testid?: string }; within?: string | string[] },
   doc: Document = document,
 ): HTMLElement | null {
   if (!step.within || !step.anchor.testid) return null;
   if (shown(doc.querySelector(`[data-testid="${cssEscape(step.anchor.testid)}"]`))) return null;
-  const opener = doc.querySelector<HTMLElement>(`[data-testid="${cssEscape(step.within)}"]`);
-  if (!opener || !shown(opener) || coveredByDialog(opener, doc)) return null;
-  return opener.getAttribute("aria-expanded") === "false" ? opener : null;
+  // A submenu's item names its buttons from the outside in (#712): the first
+  // one on screen and closed is the one to press; the next press, once that
+  // menu is open, is the submenu's.
+  const openers = Array.isArray(step.within) ? step.within : [step.within];
+  for (const id of openers) {
+    const opener = doc.querySelector<HTMLElement>(`[data-testid="${cssEscape(id)}"]`);
+    if (!opener || !shown(opener) || coveredByDialog(opener, doc)) return null;
+    if (opener.getAttribute("aria-expanded") === "false") return opener;
+  }
+  return null;
 }
 
 function sameRect(a: Rect | null, b: Rect | null): boolean {

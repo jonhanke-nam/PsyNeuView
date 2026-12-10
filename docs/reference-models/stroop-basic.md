@@ -34,9 +34,9 @@ model to read since the whole architecture is visible at once.
 
 ### Load it
 
-![The Open menu with the reference-model catalog](assets/stroop-basic/open.png)
+![File ▸ Open with the reference-model catalog](assets/stroop-basic/open.png)
 
-Open → the **Reference Models** section → **"Stroop — Basic"**. The
+**File ▸ Open ▸ Reference Models** → **"Stroop — Basic"**. The
 graph above draws immediately.
 
 ### Run it

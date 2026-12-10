@@ -19,7 +19,7 @@ is on [What you can edit, and why](what-you-can-edit.md).
 
 ### My Project Folder
 
-Where new models are saved, and the first section of the Open menu.
+Where new models are saved, and the first section of File ▸ Open.
 
 | | Folder |
 |---|---|
@@ -35,11 +35,11 @@ They are part of the folder and move with it.
 ### Your catalogs
 
 Any other folder of models you add in **Settings ▸ Folders**. Each is its
-own section of the Open menu, listing that folder's `.py` files. Renaming
+own section of File ▸ Open, listing that folder's `.py` files. Renaming
 and removing happen there too; removing a catalog takes it off the menu and
 never touches the files. The section heading shows the folder.
 
-**Settings ▸ Open menu** is only the menu's shape: the order of the
+**Settings ▸ Open menu** is only the shape of File ▸ Open: the order of the
 sections, and which of the catalogs still under development (PsyNeuLink
 Examples, Reference Models, Demo Models) show. Those always sit below the
 everyday sections — My Project Folder, the PsyNeuLink Library and your
@@ -72,7 +72,7 @@ never the one in use. When PyPI can't be reached, Settings shows the last
 list it saw, or the kept releases alone, and says so.
 
 Switching reinstalls PsyNeuLink and restarts the model runner; Settings says
-what will change first (the Open menu's Library, Examples and Tests) and
+what will change first (File ▸ Open's Library and Examples, and Developer / Tests) and
 what won't (My Project Folder and your catalogs). Another repo, branch or a
 checkout of your own is a developer matter, set in **Settings ▸ Developer ▸
 Which PsyNeuLink is installed** — the same setting, in full. While one of
@@ -171,14 +171,14 @@ PsyNeuLink details, the repo, branch, commit and freshness:
 | PyPI (a release) | inside PsyNeuView's Python environment | No |
 | A local checkout | the folder you chose | Yes, unless you protect it from the toolbar tag |
 
-Three sections of the Open menu list models **from the installed
+Three places in the File menu list models **from the installed
 PsyNeuLink**: **PsyNeuLink Library**, **PsyNeuLink Examples** and the
 **Developer / Tests** entry. Their headings say where they come from
 ("from PrincetonUniversity/PsyNeuLink @ devel"). Switching PsyNeuLink in
 **Settings ▸ Developer** changes what those three list, and nothing else:
 My Project Folder and your catalogs stay the same. Settings says so before
-you apply a switch, and the Open menu says once afterwards what the three
-sections now list.
+you apply a switch, and File ▸ Open says once afterwards what the three
+now list.
 
 **Reference Models** and **Demo Models** are included with PsyNeuView and
 don't change with PsyNeuLink. They open as working copies in PsyNeuView's
@@ -203,7 +203,7 @@ changed. All working copies go in one folder, outside every install
 with Show in Finder. What it means for your edits:
 
 - A Reference Model or PsyNeuLink Example keeps your edits. Reopening it from
-  the Open menu loads your working copy and says so ("Loaded your edited copy
+  File ▸ Open loads your working copy and says so ("Loaded your edited copy
   … your changes were kept"), with the choice to restore the included
   version. Restoring is something you ask for; it never happens on its own.
 - A Demo starts fresh every time it is opened.
@@ -306,7 +306,7 @@ What a move promises:
   setting is unchanged;
 - a destination that already has files is merged into, as long as no names
   clash. If any do, the move is refused and the clashing names are listed;
-- the Open menu, recent files and any catalog inside the folder follow;
+- File ▸ Open, recent files and any catalog inside the folder follow;
 - moving back is just another move;
 - the outcome is recorded, so Report a Problem can include it.
 
@@ -393,7 +393,7 @@ source again clones it afresh. The copy in use can't be removed.
                               layout, element-names and index files (#1319)
     cache/                    answers kept only to save time, safe to delete
         examples-status.json  whether each PsyNeuLink example loads, for the marks on
-                              the Open menu, keyed by the source's commit and the
+                              File ▸ Open, keyed by the source's commit and the
                               example files' names, sizes and modification times (#175)
 ~/.psyneuview.json            the preferences file (the misspelling is historical and load-bearing)
 ```

@@ -40,7 +40,7 @@ symbol (↩, ⚙). Where the control is comes from the nearest ancestor marked:
 | `data-pnv-where="Toolbar"` on an area | `click` | `Toolbar › Save` |
 | none | `click` | `Run Model` |
 
-Marked today: the Open, Tutorials and Layout menus (`data-pnv-menu`); the
+Marked today: the File, Edit, View and Tutorials menus (`data-pnv-menu`; File and View were the Open and Layout menus until #712); the
 toolbar, the bottom tab bar and the Settings dialog (`data-pnv-where`). A new
 button needs nothing to be logged; a new menu or area adds the one attribute
 to say where it is.
@@ -66,7 +66,7 @@ shouldn't be two entries.
 | Save a copy… — the dialog's buttons | yes (#177) | `click` · the button's label |
 | Undo, Redo | yes (#177) | `click` · `Toolbar › Undo: Moved node a (⌘Z)`, and `edit` · `Undo: Moved node a` once applied |
 | History panel — jump to a step | yes (#177) | `click` · the step; `edit` · `Undo: …`/`Redo: …` with `steps` |
-| Layout menu — opening, and each item | yes (#176, items earlier) | `menu` · `Layout menu opened`, `Layout › <item>` |
+| File, Edit and View menus — opening, and each item | yes (#176, items earlier; #712) | `menu` · `File menu opened`, `File › <item>` (likewise Edit and View) |
 | Tutorials menu — opening, and each item | yes | `menu` · `Tutorials menu opened`, `Tutorials › <item>` |
 | Settings gear, Developer indicator | yes (#177) | `click` · `Toolbar › Settings`, `Toolbar › Developer` |
 | Model name, unsaved dot, lock tag, PsyNeuLink source badge | yes (#177) | `click` · the label; a lock or unlock also `model` · `Locked (view only): ~/…` |

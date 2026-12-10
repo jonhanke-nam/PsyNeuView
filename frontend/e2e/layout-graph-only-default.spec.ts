@@ -48,11 +48,12 @@ freshProfileTest.describe("the default layout (#189)", { tag: "@ci" }, () => {
     await expectPanels(page, GRAPH_ONLY);
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
 
-    // The Layout menu agrees, and still offers each panel.
+    // The View menu (Layout until #712) agrees, and still offers each panel.
     await page.getByTestId("layout-menu-button").click();
     const menu = page.getByTestId("layout-menu-list");
-    await expect(menu.getByTestId("layout-menu-panel-code")).toContainText("·");
-    await expect(menu.getByTestId("layout-menu-panel-bottom")).toContainText("·");
+    await expect(menu.getByTestId("layout-menu-panel-code")).toHaveAttribute("aria-checked", "false");
+    await expect(menu.getByTestId("layout-menu-panel-bottom")).toHaveAttribute("aria-checked", "false");
+    await expect(menu.getByTestId("layout-menu-panel-graph")).toHaveAttribute("aria-checked", "true");
     await expect(menu.getByTestId("layout-menu-panel-graph")).toContainText("✓");
     // #109: Settings is the ⚙ beside the app name, not a Layout row as well.
     await expect(menu.getByText(/^Settings/)).toHaveCount(0);
@@ -166,7 +167,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await expectPanels(page, GRAPH_ONLY);
     await expect(graphStays).toBeVisible();
     await expect(graphStays).toContainText(`Show the code editor (${modLabel("2")}) or the Inspector panel (${modLabel("3")}) first`);
-    await expect(graphStays).toContainText("from the Layout menu");
+    await expect(graphStays).toContainText("from the View menu");
 
     // Trying again doesn't stack a second notice.
     await page.keyboard.press("ControlOrMeta+1");

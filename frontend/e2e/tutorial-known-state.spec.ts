@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => showCourse(page));
 
 async function openFromMenu(page: Page, label: string) {
   if (!(await page.getByTestId("open-menu-list").isVisible())) await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByRole("button", { name: label, exact: true }).click();
 }
 
@@ -217,6 +218,8 @@ test.describe("A file path in the address", { tag: "@ci" }, () => {
     await page.goto(`/?open=${encodeURIComponent("/tmp/from-a-link.py")}`);
     // A window acts on its request once the catalog lists are in: wait for those.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await expect(page.getByRole("button", { name: OTHER, exact: true })).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1_000);
     expect(loads).toEqual([]);
