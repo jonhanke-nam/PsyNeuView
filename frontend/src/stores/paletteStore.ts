@@ -194,6 +194,41 @@ function initialRecents(): { recentRule: RecentRule; recentLog: RecentEntry[]; r
 }
 /** Whether the panel was left open (true) or folded (false); absent on a new install. */
 export const LS_OPEN = "psyneuview_palette_open";
+
+/**
+ * #718: the open panel's width, dragged on its edge and remembered with its
+ * other remembered state; Reset panel layout forgets it. 220 to 480 px, and
+ * never more than 40% of the window (the smaller wins, the minimum above
+ * all). The strip's width is its own and doesn't change.
+ */
+export const LS_PANEL_WIDTH = "psyneuview.components.panelWidth";
+export const PANEL_DEFAULT_WIDTH = 260;
+export const PANEL_MIN_WIDTH = 220;
+export const PANEL_MAX_WIDTH = 480;
+export const PANEL_MAX_SHARE = 0.4;
+
+/** The widest the open panel may be in a window this wide. */
+export function panelMaxWidth(windowWidth: number): number {
+  return Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, Math.floor(windowWidth * PANEL_MAX_SHARE)));
+}
+
+/** A width within the limits, in whole pixels, for a window this wide. */
+export function clampPanelWidth(width: number, windowWidth: number): number {
+  if (!Number.isFinite(width)) return Math.min(PANEL_DEFAULT_WIDTH, panelMaxWidth(windowWidth));
+  return Math.round(Math.min(panelMaxWidth(windowWidth), Math.max(PANEL_MIN_WIDTH, width)));
+}
+
+/** The remembered width, or the default; one outside the limits is brought within them. */
+export function loadPanelWidth(): number {
+  try {
+    const raw = localStorage.getItem(LS_PANEL_WIDTH);
+    const n = raw === null ? NaN : Number(raw);
+    if (Number.isFinite(n)) return Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, n)));
+  } catch {
+    // Storage blocked: the default stands in.
+  }
+  return PANEL_DEFAULT_WIDTH;
+}
 const LS_EXPANDED = "psyneuview_palette_expanded";
 
 function loadJson<T>(key: string, fallback: T): T {
@@ -303,6 +338,13 @@ interface PaletteState {
    */
   draggingFunction: string | null;
   setDraggingFunction: (type: string | null) => void;
+
+  /** #718: the open panel's width in px, as remembered (the window may hold it narrower). */
+  panelWidth: number;
+  /** Set the width; `remember` false while a drag is under way, true when it ends. */
+  setPanelWidth: (width: number, remember?: boolean) => void;
+  /** Back to the default width, forgotten (double-click or Home on the edge; Reset panel layout). */
+  resetPanelWidth: () => void;
 
   setOpen: (open: boolean) => void;
   toggleOpen: () => void;
@@ -431,6 +473,27 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   setArmed: (armed) => set({ armed }),
   draggingFunction: null,
   setDraggingFunction: (draggingFunction) => set({ draggingFunction }),
+
+  panelWidth: loadPanelWidth(),
+  setPanelWidth: (width, remember = true) => {
+    const w = Math.round(Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width)));
+    if (remember) {
+      try {
+        localStorage.setItem(LS_PANEL_WIDTH, String(w));
+      } catch {
+        // Storage blocked: the width holds for this page.
+      }
+    }
+    if (w !== get().panelWidth) set({ panelWidth: w });
+  },
+  resetPanelWidth: () => {
+    try {
+      localStorage.removeItem(LS_PANEL_WIDTH);
+    } catch {
+      // Storage blocked: nothing was remembered beyond this page.
+    }
+    set({ panelWidth: PANEL_DEFAULT_WIDTH });
+  },
 
   // #553: one state, open or folded to the strip, whichever control asks.
   setOpen: (open) => {
