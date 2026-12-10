@@ -3,7 +3,9 @@
  *
  * - The line on the open panel's border with the graph is a 24px band with
  *   the column-resize pointer and a grip that shows on hover and focus. The
- *   band lies over the panel, reaching at most 6 px into the graph.
+ *   band lies over the panel, reaching at most 6 px into the graph, and the
+ *   panel's own controls under it (the search box, a row's star) keep their
+ *   clicks.
  * - Dragged, the width follows the pointer, within 220 px and the smaller of
  *   480 px and 40% of the window; it is remembered across a reload.
  * - Double-click the line, or Home on it, for the default 260 px. ←/→ change
@@ -85,6 +87,14 @@ test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, (
       }, [x, y] as const);
     expect(await hit(panel.x + panel.width + 6)).toBe("graph");
     expect(await hit(panel.x + panel.width - 10)).toBe("band");
+    // The panel's own controls under the band keep their clicks: the search
+    // box to its right end.
+    const searchBox = (await page.getByRole("textbox", { name: "Search components" }).boundingBox())!;
+    const atSearchEnd = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.getAttribute("aria-label") ?? "",
+      [searchBox.x + searchBox.width - 2, searchBox.y + searchBox.height / 2] as const,
+    );
+    expect(atSearchEnd).toBe("Search components");
     // Folded to the strip there is nothing to resize: no band, only the tab.
     await page.getByTestId("palette-fold").click();
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();

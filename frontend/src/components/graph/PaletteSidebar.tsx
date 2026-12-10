@@ -360,6 +360,8 @@ export function PaletteSidebar() {
           <input
             type="text"
             placeholder="Search components…"
+            // Above the panel's resize band (#718, index.css).
+            className="pnv-palette-search"
             // #627: a spoken name; the placeholder isn't one.
             aria-label="Search components"
             value={searchQuery}

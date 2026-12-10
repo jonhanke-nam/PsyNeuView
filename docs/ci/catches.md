@@ -33,7 +33,11 @@ placing, panning, clearing a selection) grabbed the resize instead.
 
 A product fix, in `index.css`: the band keeps its 24 px (WCAG 2.5.8) but
 lies over the panel, reaching 5 px into the graph; the line, the grip and
-the fold tab stay on the border. Folded, there is still no band. A new
+the fold tab stay on the border. The panel's own small controls under the band (a row's
+favourite star, the search box) sit above it, so they keep their clicks
+(`components-panel-fixes` #627 caught the star losing 3 px of its 24 px
+hit area when the band first moved over the panel). Folded, there is
+still no band. A new
 `@ci` test in `components-panel-resize.spec.ts` checks that a click 6 px
 into the graph reaches the graph and that the band is gone when folded. The
 same PR's hover test measured the band while the panel was still opening;

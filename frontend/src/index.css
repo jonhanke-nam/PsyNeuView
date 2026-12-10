@@ -317,6 +317,11 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-handle--v.pnv-handle--wide { --edge: 18px; width: 24px; margin-left: calc(-1 * var(--edge)); }
 .pnv-handle--v.pnv-handle--wide .pnv-handle__line::before { left: var(--edge); }
 .pnv-handle.pnv-handle--v.pnv-handle--wide.pnv-handle--side-after .pnv-handle__tab { left: var(--edge); }
+/* The panel's own small controls near its right edge (a row's favourite
+   star, the search box) stay above the band, so it never takes their
+   clicks; the band takes the rest of its 24px. */
+.pnv-palette-row .pnv-fav-star,
+.pnv-palette-search { position: relative; z-index: 36; }
 .pnv-handle--wide .pnv-handle__line::after {
   content: "";
   position: absolute;
