@@ -12,10 +12,9 @@
 
 categories:
   mechanisms:
-    file: processing-mechanism.svg
-    source: metacell
-    metacell_path: src/client/assets/svg/node/gray.svg
-    meaning: "MetaCell's node: the plain mechanism, a ring with a core"
+    file: node-oval.svg
+    source: original
+    meaning: "the node oval: a mechanism as the graph draws it, a horizontal ellipse (#706)"
   projections:
     file: mapping-projection.svg
     source: metacell
@@ -37,10 +36,9 @@ categories:
 
 items:
   ProcessingMechanism:
-    file: processing-mechanism.svg
-    source: metacell
-    metacell_path: src/client/assets/svg/node/gray.svg
-    meaning: "MetaCell's node: the plain mechanism, a ring with a core"
+    file: node-oval.svg
+    source: original
+    meaning: "the node oval: a mechanism as the graph draws it, a horizontal ellipse (#706)"
   TransferMechanism:
     file: transfer-mechanism.svg
     source: original
@@ -82,10 +80,6 @@ items:
     source: metacell
     metacell_path: src/client/assets/svg/node/green-book.svg
     meaning: "MetaCell's book: a store of episodes"
-  LeabraMechanism:
-    file: leabra-mechanism.svg
-    source: original
-    meaning: "ring + stacked layers: a layered network"
   ObjectiveMechanism:
     file: objective-mechanism.svg
     source: metacell

@@ -52,7 +52,7 @@ async function expectIconsDrawn(scope: import("@playwright/test").Locator, size:
     els.map((el) => {
       const svg = el.querySelector("svg");
       const box = svg?.getBoundingClientRect();
-      const mark = svg?.querySelector("path, circle, rect");
+      const mark = svg?.querySelector("path, circle, ellipse, rect");
       const cs = mark ? getComputedStyle(mark) : null;
       const colour = getComputedStyle(el).color;
       return {

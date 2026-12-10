@@ -94,7 +94,6 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
           },
           ],
         },
-        { id: "mechanisms.processing.leabra", label: "LeabraMechanism", def: { type: "LeabraMechanism", color: "var(--pnv-type-leabra-mechanism)", defaults: { input_size: "1", output_size: "1" }, icon: "Lb" } },
         ],
       },
       // #608 decision 4: PsyNeuLink's split, processing then modulatory.

@@ -61,9 +61,8 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
   test("decision 3: class names by default; short names are cosmetic only", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, { extra: { psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]) } });
-    // (#696: the first TransferMechanism row is under Common; the base tag is in its group.)
     await expect(row(page, "TransferMechanism").getByTestId("palette-item-name")).toHaveText("TransferMechanism");
-    await expect(sidebar(page).locator('[data-section="mechanisms.processing.transfer"] [data-type="TransferMechanism"]').getByTestId("palette-base-tag")).toHaveText("base");
+    await expect(row(page, "TransferMechanism").getByTestId("palette-base-tag")).toHaveText("base");
     const queries = ["TransferMechanism", "Transfer", "integrator"];
     const full: string[][] = [];
     for (const q of queries) full.push(await results(page, q));
@@ -101,23 +100,22 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
       },
     });
     const group = (name: RegExp) => sidebar(page).getByRole("button", { name });
-    // #695: small groups are headed sections in place; large ones fold.
-    const heading = (name: string) => sidebar(page).getByTestId("palette-section-heading").getByText(name, { exact: true });
+    // #706: every group is a fold; Modulatory, holding only Control, merges with it.
     await expect(group(/^Processing \(\d+\)$/)).toBeVisible();
-    // (Functions has an Objective group of its own, further down.)
-    await expect(heading("Objective").first()).toBeVisible();
-    await expect(heading("Modulatory › Control")).toBeVisible();
+    await expect(group(/^Objective \(\d+\)$/).first()).toBeVisible();
+    await expect(group(/^Modulatory › Control \(4\)$/)).toBeVisible();
     await expect(row(page, "GatingMechanism")).toBeVisible();
-    await expect(sidebar(page).getByTestId("palette-section-heading").getByText(/^(Evaluation|Gating)$/)).toHaveCount(0);
     await expect(group(/^Evaluation \(/)).toHaveCount(0);
     await expect(group(/^Gating \(/)).toHaveCount(0);
-    // Selection is a group, with OneHot inside, under its own heading.
-    await expect(heading("Selection")).toBeVisible();
+    await expect(sidebar(page).getByTestId("palette-section-heading")).toHaveCount(0);
+    // Selection is a group, with OneHot inside.
+    await expect(group(/^Selection \(1\)$/)).toBeVisible();
     await expect(row(page, "OneHot")).toBeVisible();
   });
 
   test("decision 11: Favorites and Recent; either spelling finds the Favorites", async ({ page }) => {
-    await open(page, { extra: { psyneuview_palette_favorites: JSON.stringify(["DDM"]), psyneuview_palette_recents: JSON.stringify(["Linear"]) } });
+    // #706: Recent shows only with Show recently used components on.
+    await open(page, { extra: { psyneuview_palette_favorites: JSON.stringify(["DDM"]), psyneuview_palette_recents: JSON.stringify(["Linear"]), "psyneuview.components.showRecent": "true" } });
     await expect(sidebar(page).getByText(/^\W*Favorites$/)).toBeVisible();
     await expect(sidebar(page).getByText(/^\W*Recent$/)).toBeVisible();
     await expect(sidebar(page).getByText(/Recently Used|Favourites/)).toHaveCount(0);

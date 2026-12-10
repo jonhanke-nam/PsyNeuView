@@ -12,11 +12,11 @@ doesn't add that way must say why:
 - an advanced item (a part PsyNeuLink usually builds for you) is listed only
   with Show advanced components on, saying what usually creates it (#620);
 - an item this PsyNeuLink can't make (a KohonenMechanism while its
-  constructor fails, LeabraMechanism without the leabra package) is hidden,
-  with the reason the server gives (#620).
+  constructor fails) is hidden, with the reason the server gives (#620).
 
 Angle isn't listed at all (#621): PsyNeuLink deprecated it for
-HypersphericalToCartesian, which is.
+HypersphericalToCartesian, which is. LeabraMechanism isn't either (#708):
+it is deprecated in PsyNeuLink; models that use it still open and run.
 
 The list of items is read from the panel's own taxonomy
 (``frontend/src/constants/pnlTypes.ts``), so a new item is tested as soon as
@@ -164,6 +164,14 @@ def test_angle_is_not_listed_its_replacement_is():
     types = {t for _, t, _, _ in ITEMS}
     assert "Angle" not in types
     assert "HypersphericalToCartesian" in types
+
+
+def test_leabra_is_not_listed():
+    """#708: LeabraMechanism is deprecated in PsyNeuLink, so the panel leaves
+    it out, as it does Angle (#621), and the runner no longer reports on it."""
+    types = {t for _, t, _, _ in ITEMS}
+    assert "LeabraMechanism" not in types
+    assert "Leabra" not in PNL_TYPES.read_text()
 
 
 def test_kohonen_is_a_pnl_bug_and_is_checked_each_time(unavailable):

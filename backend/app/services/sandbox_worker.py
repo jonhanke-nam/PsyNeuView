@@ -3359,16 +3359,13 @@ def task_palette_check(params):
     available again once PsyNeuLink can make it (a release whose
     KohonenMechanism constructor works, say).
     """
-    import importlib.util
-
     import psyneulink as pnl
 
     version = getattr(pnl, "__version__", "?")
     major_minor = ".".join(version.split(".")[:2])
     out = {}
-    # #620: LeabraMechanism needs the optional leabra package.
-    if importlib.util.find_spec("leabra") is None:
-        out["LeabraMechanism"] = "Not available: LeabraMechanism needs the optional leabra package, which isn't installed."
+    # #708: LeabraMechanism (deprecated) is no longer in the panel, so its
+    # optional leabra package isn't checked for here.
     # #620: KohonenMechanism's constructor passes on a ``params`` it never
     # takes (PsyNeuLink 0.20.2.0), so nothing makes one, with any arguments
     # (``pnl.KohonenMechanism()`` raises NameError). Not PsyNeuView's code

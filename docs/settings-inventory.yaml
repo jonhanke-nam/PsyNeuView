@@ -944,6 +944,87 @@ settings:
       pathway…, Add a controller to this composition…, or an EM
       Composition). Added alone, one may not make a working model.
 
+  - id: components-show-recent
+    label: Appearance ▸ Components panel ▸ Show recently used components
+    keywords: ["recent", "recently used", "history", "components panel", "icon strip"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.showRecent); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-show-recent
+    notes: >-
+      Off by default (#706, the owner's decision). On, a Recent section sits
+      at the top of the open panel and of each icon strip menu (that
+      category's recently used components), with a divider below it.
+      Components you add are recorded either way, so turning it on shows
+      them straight away. The icon strip's own shortcuts are a separate
+      setting (components-strip-shortcuts).
+
+  - id: components-recent-means
+    label: Appearance ▸ Components panel ▸ Recent means
+    keywords: ["recent", "recently used", "last", "session", "minutes", "hours", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.recentMode); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-recent-means
+    shown_when: Show recently used components is on
+    notes: >-
+      Nested under Show recently used components, shown only while that is
+      on (#706, the owner's decision). The last N used (default), Used in
+      the last k minutes or hours, or Used this session (since PsyNeuView
+      was opened or reloaded). Only the chosen one's own field shows. The
+      list is newest first and never longer than 10 (utils/recents.ts).
+      Recents are recorded with their time, 10 at most, and dropped after 7
+      days, whatever is chosen.
+
+  - id: components-recent-count
+    label: Appearance ▸ Components panel ▸ Recent means ▸ How many recent components
+    keywords: ["recent", "recently used", "how many", "count", "last N", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.recentCount); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-recent-count
+    shown_when: Recent means is The last N used
+    notes: >-
+      N, for The last N used: 3 by default, 1 to 10 (#706). In a strip menu
+      it counts that category's recents.
+
+  - id: components-recent-within
+    label: Appearance ▸ Components panel ▸ Recent means ▸ How many minutes or hours
+    keywords: ["recent", "recently used", "minutes", "hours", "time", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.recentWithin); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-recent-within
+    shown_when: Recent means is Used in the last …
+    notes: >-
+      k, for Used in the last k minutes or hours: 1 by default, 1 to 999
+      (#706). Its unit is the menu beside it (components-recent-unit).
+
+  - id: components-recent-unit
+    label: Appearance ▸ Components panel ▸ Recent means ▸ Minutes or hours
+    keywords: ["recent", "recently used", "minutes", "hours", "unit", "components panel"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.components.recentUnit); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-components-recent-unit
+    shown_when: Recent means is Used in the last …
+    notes: >-
+      The unit of k, for Used in the last k minutes or hours: hours by
+      default (#706).
+
+  - id: components-clear-recent
+    label: Appearance ▸ Components panel ▸ Clear recent components
+    keywords: ["recent", "clear", "forget", "history", "components panel"]
+    home: settings
+    section: appearance
+    storage: none (an action, not a stored choice); it empties psyneuview_palette_recents in browser localStorage
+    control: setting-components-clear-recent
+    shown_when: Show recently used components is on
+    notes: >-
+      A button (#706), nested under Show recently used components and shown
+      only while that is on; enabled only when there are recently used
+      components. It forgets them all, in every Recent means mode.
+
   - id: components-strip-shortcuts
     label: Appearance ▸ Components panel ▸ Show Favorites and Recent components in the icon strip
     keywords: ["favorites", "favourites", "favorite", "favourite", "recent", "shortcuts", "icon strip"]

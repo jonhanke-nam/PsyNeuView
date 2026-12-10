@@ -146,7 +146,9 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
 
   test("#625: an add that fails isn't in Recently Used; one that works is", async ({ page }) => {
     await open(page);
-    const recents = () => page.evaluate(() => JSON.parse(localStorage.getItem("psyneuview_palette_recents") ?? "[]") as string[]);
+    // #706: recorded with the time each was added.
+    const recents = () => page.evaluate(() =>
+      (JSON.parse(localStorage.getItem("psyneuview_palette_recents") ?? "[]") as { type: string }[]).map((e) => e.type));
     expect(await recents()).toEqual([]);
     const pane = (await page.locator(".react-flow__pane").boundingBox())!;
     const spot = { x: pane.x + pane.width * 0.2, y: pane.y + pane.height * 0.8 };
