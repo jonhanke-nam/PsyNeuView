@@ -31,7 +31,7 @@ describe("the last-panel notice (#213)", () => {
     const keys = { graph: "⌘1", code: "⌘2", bottom: "⌘3" };
     expect(lastPanelMessage("graph", keys)).toBe(
       "One panel has to stay open, so PsyNeuView can't hide the graph. " +
-        "Show the code editor (⌘2) or the Inspector panel (⌘3) first, with its key or from the Layout menu.",
+        "Show the code editor (⌘2) or the Inspector panel (⌘3) first, with its key or from the View menu.",
     );
     expect(lastPanelMessage("code", keys)).toContain("can't hide the code editor. Show the graph (⌘1) or the Inspector panel (⌘3)");
     expect(lastPanelMessage("bottom", keys)).toContain("can't hide the Inspector panel. Show the graph (⌘1) or the code editor (⌘2)");

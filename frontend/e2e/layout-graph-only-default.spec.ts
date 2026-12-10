@@ -167,7 +167,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await expectPanels(page, GRAPH_ONLY);
     await expect(graphStays).toBeVisible();
     await expect(graphStays).toContainText(`Show the code editor (${modLabel("2")}) or the Inspector panel (${modLabel("3")}) first`);
-    await expect(graphStays).toContainText("from the Layout menu");
+    await expect(graphStays).toContainText("from the View menu");
 
     // Trying again doesn't stack a second notice.
     await page.keyboard.press("ControlOrMeta+1");

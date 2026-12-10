@@ -23,7 +23,7 @@ export function blankScreenHint(keys: { graph: string; code: string; bottom: str
     keys.code && `${keys.code} for the code editor`,
     keys.bottom && `${keys.bottom} for the Inspector panel`,
   ].filter(Boolean);
-  const lead = "Every panel is hidden. Bring one back from the Layout menu";
+  const lead = "Every panel is hidden. Bring one back from the View menu";
   if (named.length === 0) return `${lead}.`;
   const last = named.pop();
   return `${lead}, or press ${named.length ? `${named.join(", ")} or ${last}` : last}.`;

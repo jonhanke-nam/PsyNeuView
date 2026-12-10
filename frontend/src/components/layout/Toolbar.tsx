@@ -3056,7 +3056,7 @@ function FilePathChip({
  * The lock lives in the model's layout file rather than in a user preference,
  * so a curated model can ship locked and stay locked for whoever opens it. The
  * API enforces it; this shows it, and clicking the tag unlocks. Locking lives
- * in the Layout menu ("Lock this model (view only)"), so an unlocked model —
+ * in the File menu ("Lock this model (view only)"), so an unlocked model —
  * the normal case — shows nothing: a status is shown only when it is the
  * exception (docs/settings-etiquette.md).
  *
@@ -3141,13 +3141,13 @@ function EditModeBadge() {
         rule === "protected"
           ? "This model's file says \"# PsyNeuView: protected\" near the top, so it opens read only: the " +
             "graph, the inspector and the code editor can't change it. Moving nodes is still fine. Click to " +
-            "unlock it (also Layout ▸ Unlock this model); PsyNeuView remembers the unlock for this file on " +
+            "unlock it (also File ▸ Unlock this model); PsyNeuView remembers the unlock for this file on " +
             "this computer, and the line stays in the file."
           : (inCheckout
               ? "This model is locked (view only) inside your PsyNeuLink checkout: the graph, the inspector " +
                 "and the code editor can't change it, while the checkout's other files stay editable. "
               : "This model is locked: the graph, the inspector and the code editor can't change it. ") +
-            "Moving nodes is still fine. Click to unlock it (also Layout ▸ Unlock this model).",
+            "Moving nodes is still fine. Click to unlock it (also File ▸ Unlock this model).",
       )}
     />
   );
@@ -3272,10 +3272,10 @@ function modelRuleNote(rule: string | null, checkoutProtected: boolean): string 
     return `This model's file ${also}says "# PsyNeuView: protected permanently", so it stays read only whatever this tag says; only removing that line outside PsyNeuView changes it.`;
   }
   if (rule === "protected") {
-    return `This model's file ${also}says "# PsyNeuView: protected", so it stays read only until you unlock it${checkoutProtected ? " too" : ""} (Layout ▸ Unlock this model).`;
+    return `This model's file ${also}says "# PsyNeuView: protected", so it stays read only until you unlock it${checkoutProtected ? " too" : ""} (File ▸ Unlock this model).`;
   }
   return checkoutProtected
-    ? "This model is also locked (view only), so it stays read only until you unlock it too (Layout ▸ Unlock this model)."
+    ? "This model is also locked (view only), so it stays read only until you unlock it too (File ▸ Unlock this model)."
     : 'This model is locked (view only), so it stays read only: click the "view only" tag to unlock it.';
 }
 

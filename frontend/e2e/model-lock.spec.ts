@@ -136,7 +136,7 @@ mutatingTest("no tag when unlocked; lock from the Layout menu, unlock from the t
   await expect(editor(page)).toHaveAttribute("aria-readonly", "true");
   await expect(viewOnlyBanner(page)).toBeVisible();
   await expect(viewOnlyBanner(page)).toContainText("This model is view only");
-  await expect(viewOnlyBanner(page)).toContainText("Layout ▸ Unlock this model");
+  await expect(viewOnlyBanner(page)).toContainText("File ▸ Unlock this model");
   await shot(page, "01-locked-editor-readonly-banner");
   const saveRefused = await page.request.post("/api/model/save-source", {
     data: { file_path: workingCopy, source: `${before}\n# typed while locked\n`, base_source: before },
