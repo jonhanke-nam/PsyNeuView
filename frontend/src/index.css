@@ -60,6 +60,17 @@ button:hover {
   filter: none;
 }
 
+/* #712: a row of a toolbar menu (File, Edit, View and their submenus) greys
+   under the pointer or the keyboard's focus, and a row whose submenu is open
+   stays grey; a row that can't be used now (aria-disabled) does not. */
+.pnv-menu-row:not([aria-disabled="true"]):hover,
+.pnv-menu-row:focus-visible,
+.pnv-menu-row[aria-expanded="true"] {
+  background: var(--pnv-surface-sunken) !important;
+  filter: none;
+  outline: none;
+}
+
 /* Selection color */
 ::selection {
   background: var(--pnv-text-selection);

@@ -15,7 +15,7 @@ import { useModelIdentityStore } from "@/stores/modelIdentityStore";
 import { errorDetail } from "@/utils/errorDetail";
 import { Button } from "@/components/common/Button";
 import { resetPanelLayout } from "@/utils/resetPanelLayout";
-import { MENU_ROW_HOVER, menuRowColours, toggleColours } from "@/components/common/toolbarStyles";
+import { MENU_ROW_HOVER, toggleColours } from "@/components/common/toolbarStyles";
 import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useTourStore } from "@/stores/tourStore";
@@ -72,7 +72,10 @@ import {
   persistSectionOrder,
 } from "@/stores/openMenuOrder";
 import { useCatalogStore } from "@/stores/catalogStore";
-import { UndoRedoButtons } from "@/components/common/UndoRedoButtons";
+import { UndoRedoButtons, useUndoRedoState } from "@/components/common/UndoRedoButtons";
+import { useMenuBarStore } from "@/stores/menuBarStore";
+import { useSyncStore } from "@/stores/syncStore";
+import { MENU_PANEL_STYLE, MenuItem, MenuSeparator, Submenu, SubmenuScope, menuRowStyle, useMenuBarMenu } from "./menuBar";
 import { HistoryPanel } from "@/components/common/HistoryPanel";
 import { useChangesSinceSaveStore } from "@/stores/changesSinceSaveStore";
 import { GithubFileLoaderModal } from "@/components/common/GithubFileLoaderModal";
@@ -113,8 +116,10 @@ import { beginModelOpen, isNewestModelOpen, reportFailedOpen } from "@/utils/mod
 import { ioRowViolations } from "@/utils/ioRows";
 import { canvasTidyHandle } from "@/stores/ioRowsStore";
 
-/** Opening the Open menu, in the activity log and as the cause of its requests (#176). */
-const OPEN_MENU_OPENED = "Open menu opened";
+/** Opening the File menu (the Open menu until #712), in the activity log and as the cause of its requests (#176). */
+const OPEN_MENU_OPENED = "File menu opened";
+/** Opening File ▸ Open, where the catalogs are (#712). */
+const CATALOGS_OPENED = "File ▸ Open opened";
 const EXAMPLES_SECTION_EXPANDED = "PsyNeuLink examples expanded";
 const EXPANDED_FOLDERS_KEY = "psyneuview.loadModelDropdown.expandedFolders";
 const REFERENCE_ORDER_KEY = "psyneuview.referenceModels.order";
@@ -212,21 +217,6 @@ const sectionHeaderStyle: React.CSSProperties = {
   fontWeight: 700,
 };
 
-// Top-level zone divider in the Open menu (#350): separates "do an action"
-// from "pick from a catalog" from "go back to something recent". Visually
-// dominant over sectionHeaderStyle (the catalog sub-headers nested under it).
-const zoneHeaderStyle: React.CSSProperties = {
-  padding: "8px 12px 6px",
-  fontSize: "var(--pnv-fs-10)",
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pnv-text-body)",
-  background: "var(--pnv-surface-band)",
-  borderTop: "2px solid var(--pnv-border)",
-  borderBottom: "1px solid var(--pnv-border-light)",
-  fontWeight: 800,
-};
-
 /** One known MDF round-trip gap in the model, from /api/model/mdf-gaps. */
 interface MdfGap {
   issue: number;
@@ -263,7 +253,19 @@ export function Toolbar() {
   const addNotification = useNotificationStore((s) => s.addNotification);
   const clearNotifications = useNotificationStore((s) => s.clearAll);
 
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  // The File menu (#712), which took in the Open menu: one of the menu bar's
+  // menus, so hovering from it to Edit or View opens those instead.
+  const fileMenu = useMenuBarMenu("file", () => {
+    recordActivity("menu", OPEN_MENU_OPENED);
+    causedBy(OPEN_MENU_OPENED, () => {
+      refreshUserModels();
+      void refreshCatalogs();
+    });
+  });
+  const dropdownOpen = fileMenu.open;
+  const setDropdownOpen = fileMenu.setOpen;
+  // File ▸ Open, the catalogs: whether it is on show, for the examples' marks.
+  const [catalogsShown, setCatalogsShown] = useState(false);
   const [recentPaths, setRecentPaths] = useState<string[]>(getRecentPaths());
   const [demos, setDemos] = useState<DemoModel[]>([]);
   const [referenceModels, setReferenceModels] = useState<ReferenceModel[]>([]);
@@ -368,7 +370,7 @@ export function Toolbar() {
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() =>
     getExpandedFolders()
   );
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = fileMenu.ref;
 
   const toggleFolder = (folder: string) => {
     setExpandedFolders((prev) => {
@@ -648,34 +650,16 @@ export function Toolbar() {
       .catch(() => {});
   };
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as HTMLElement) &&
-        // A walkthrough explaining the menu uses the bar's own buttons (Next,
-        // Replay) while the menu is open; those are not "elsewhere" (#1310).
-        !(e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')
-      ) {
-        setDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-  // Escape closes the menu — the innermost open thing first (#1289).
-  useDismiss(dropdownOpen, () => setDropdownOpen(false));
   // Save a copy as… closes the same ways, but not while it is saving.
   useDismiss(saveAsOpen && !exporting, () => setSaveAsOpen(false));
 
-  // Leave reference-model reorder mode whenever the dropdown closes.
+  // Leave reference-model reorder mode whenever the catalogs close.
   useEffect(() => {
-    if (!dropdownOpen) {
+    if (!dropdownOpen || !catalogsShown) {
       setReorderReference(false);
       setRefDragIndex(null);
     }
-  }, [dropdownOpen]);
+  }, [dropdownOpen, catalogsShown]);
 
   // Ask for the live examples' load marks only once their section is
   // actually on show (#843/#839, #175). To answer, the server loads every
@@ -685,7 +669,7 @@ export function Toolbar() {
   // shown and unfolded — whether it was already unfolded when the menu opened
   // or the user unfolds it now — and once per source. The server keeps the
   // answer on disk, so a later launch has it at once.
-  const examplesOnShow = dropdownOpen && sectionVisible("examples") && !isSectionCollapsed("examples");
+  const examplesOnShow = dropdownOpen && catalogsShown && sectionVisible("examples") && !isSectionCollapsed("examples");
   useEffect(() => {
     if (!examplesOnShow || pnlStatusFetched.current || pnlExamples.length === 0) return;
     pnlStatusFetched.current = true;
@@ -1815,148 +1799,67 @@ export function Toolbar() {
       {/* Developer mode, visible whenever it is on (#1291). */}
       <DeveloperModeIndicator />
 
-      <LayoutMenu />
-
-      <WalkthroughMenu />
-
-      <UndoRedoButtons />
-      <HistoryPanel />
-
       <div ref={dropdownRef} style={{ position: "relative" }}>
         <button
-          onClick={() => {
-            setDropdownOpen(!dropdownOpen);
-            if (!dropdownOpen) {
-              recordActivity("menu", OPEN_MENU_OPENED);
-              pnlStatusCause.current = OPEN_MENU_OPENED;
-              causedBy(OPEN_MENU_OPENED, () => {
-                refreshUserModels();
-                void refreshCatalogs();
-              });
-            }
-          }}
+          {...fileMenu.triggerProps}
           // Stable handle for the entry point to every model: specs and guided
-          // walkthroughs both start here, and "Open ▾" is free to be reworded.
+          // walkthroughs both start here. It was "Open ▾" until the File menu
+          // took the Open menu in (#712); the test id stayed, so "File ▾" is
+          // free to be reworded too.
           data-testid="open-menu"
           // A walkthrough step inside the menu reopens it only while this says
           // it is closed (#170), so it never clicks the menu shut.
-          aria-haspopup="menu"
-          aria-expanded={dropdownOpen}
-          style={{
-            fontSize: "var(--pnv-fs-13)",
-            padding: "4px 12px",
-            cursor: "pointer",
-            background: "var(--pnv-surface)",
-            border: "1px solid var(--pnv-border)",
-            borderRadius: 4,
-          }}
+          data-tip="New, open, import and save models"
+          style={menuTriggerStyle(dropdownOpen)}
         >
-          Open ▾
+          File {"▾"}
         </button>
 
         {dropdownOpen && (
           <div
-            className="open-menu-dropdown"
             role="menu"
+            aria-label="File"
             data-testid="open-menu-list"
-            data-pnv-menu="Open"
+            data-pnv-menu="File"
+            onKeyDown={fileMenu.onMenuKeyDown}
             style={{
               position: "absolute",
-              top: "100%",
+              top: "calc(100% + 4px)",
               left: 0,
-              marginTop: 4,
-              background: "var(--pnv-surface)",
-              border: "1px solid var(--pnv-border-light)",
-              borderRadius: 6,
-              boxShadow: "var(--pnv-shadow-popover)",
-              zIndex: Z_MENU,
-              minWidth: 380,
-              maxWidth: 600,
-              maxHeight: 500,
-              overflowY: "auto",
+              minWidth: 250,
+              ...MENU_PANEL_STYLE,
             }}
           >
-            {/* ACTIONS — "do something" entrypoints (#350) */}
-            <div style={zoneHeaderStyle}>Actions</div>
-
-            {/* New Model */}
-            <button
-              onClick={() => void startNewModel()}
-              data-testid="open-menu-new-model"
-              style={{
-                ...itemStyle,
-                color: "var(--pnv-primary)",
-                fontWeight: 500,
+            <SubmenuScope gutter>
+            <MenuItem
+              label="New Model…"
+              testId="open-menu-new-model"
+              tone="primary"
+              tip="Start a new model file in My Project Folder"
+              onSelect={() => void startNewModel()}
+            />
+            <MenuItem
+              label="Open from path…"
+              testId="open-menu-open-from-path"
+              tip="Open any PsyNeuLink .py file on this computer by its path"
+              onSelect={handleLoadCustom}
+            />
+            {/* The catalogs (#350, #1135): the Open menu's sections, in the
+                user's order, folding as before, now one level in (#712). */}
+            <Submenu
+              id="open"
+              label="Open"
+              testId="file-menu-open"
+              listTestId="file-menu-open-list"
+              tip="Your project folder, the PsyNeuLink Library, and the other catalogs"
+              panelClassName="open-menu-dropdown"
+              panelStyle={{ padding: 0, minWidth: 380, maxWidth: 600, maxHeight: 500, overflowY: "auto" }}
+              onOpen={() => {
+                recordActivity("menu", CATALOGS_OPENED);
+                pnlStatusCause.current = CATALOGS_OPENED;
               }}
+              onOpenChange={setCatalogsShown}
             >
-              + New Model…
-            </button>
-
-            <button
-              onClick={handleLoadCustom}
-              data-testid="open-menu-open-from-path"
-              style={{
-                ...itemStyle,
-                color: "var(--pnv-primary)",
-              }}
-            >
-              Open from path…
-            </button>
-            <button
-              onClick={handleImportModelClick}
-              style={{
-                ...itemStyle,
-                color: "var(--pnv-primary)",
-              }}
-              data-tip="Import a .py model or .pnlproject bundle from your computer (you can also drag one onto the window)"
-            >
-              Import model or project…
-            </button>
-            <button
-              onClick={handleImportMdfClick}
-              style={{
-                ...itemStyle,
-                color: "var(--pnv-primary)",
-              }}
-              data-tip="Import a ModECI MDF file (.mdf.json, .mdf.yaml, or sniffed bare .json/.yaml)"
-            >
-              Import MDF…
-            </button>
-            <button
-              onClick={() => { setDropdownOpen(false); setGithubLoaderOpen(true); }}
-              style={{
-                ...itemStyle,
-                color: "var(--pnv-primary)",
-              }}
-              data-tip="Browse and load a .py file from a public GitHub repo (#258)"
-            >
-              From GitHub repo…
-            </button>
-            {developerMode && (
-              <button
-                onClick={() => { setDropdownOpen(false); setDevTestsOpen(true); }}
-                data-testid="open-menu-dev-tests"
-                style={{
-                  ...itemStyle,
-                  color: "var(--pnv-developer)",
-                }}
-                data-tip="Browse PsyNeuLink pytest tests and open one as a standalone model (#274)"
-              >
-                Developer / Tests…
-                <DeveloperBadge />
-                {pnlSectionSource && (
-                  <span
-                    data-testid="open-menu-section-source"
-                    style={{ marginLeft: 8, fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", fontWeight: 400 }}
-                  >
-                    {pnlSectionSource}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {/* CATALOGS — "pick from a curated set" (#350) */}
-            <div style={zoneHeaderStyle}>Catalogs</div>
             {switchNote && (
               <div
                 data-testid="open-menu-source-switch-note"
@@ -2348,42 +2251,144 @@ export function Toolbar() {
                 })}
               </div>
 
-            {/* HISTORY — "go back to something recent" (#350). Bookmarks land
-                here too once #253 ships its persistent-sources model. */}
-            {recentPaths.length > 0 && (
-              <>
-                <div style={zoneHeaderStyle}>History</div>
-                {renderSectionHeader("recent", "Recent", {
-                  style: { borderTop: "none" },
-                })}
-                {!isSectionCollapsed("recent") &&
-                  recentPaths.map((path) => (
-                  <button
+            </Submenu>
+            <Submenu
+              id="recent"
+              label="Open Recent"
+              testId="file-menu-recent"
+              listTestId="file-menu-recent-list"
+              tip="The models you opened last, newest first"
+              panelStyle={{ maxWidth: 480 }}
+            >
+              {recentPaths.length === 0 ? (
+                <MenuItem
+                  label="No recent models"
+                  testId="file-menu-recent-none"
+                  disabledReason="Models you open are listed here"
+                  onSelect={() => {}}
+                />
+              ) : (
+                recentPaths.map((path) => (
+                  <MenuItem
                     key={path}
-                    onClick={() => {
+                    testId="file-menu-recent-item"
+                    tip={path}
+                    onSelect={() => {
                       setCurrentDemo(null);
                       setPristineSource(null);
                       loadFromPath(path);
                     }}
-                    style={{
-                      ...itemStyle,
-                      fontSize: "var(--pnv-fs-12)",
-                      color: "var(--pnv-text-body)",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                    data-tip={path}
-                  >
-                    {path.split("/").pop()}
-                    <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>
-                      {path.split("/").slice(-3, -1).join("/")}
-                    </span>
-                  </button>
-                ))}
-              </>
+                    label={
+                      <>
+                        {path.split("/").pop()}
+                        <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>
+                          {path.split("/").slice(-3, -1).join("/")}
+                        </span>
+                      </>
+                    }
+                  />
+                ))
+              )}
+            </Submenu>
+            <MenuSeparator />
+            <Submenu id="import" label="Import" testId="file-menu-import" listTestId="file-menu-import-list">
+              <MenuItem
+                label="Model or project…"
+                testId="file-menu-import-model"
+                tip="Import a .py model or .pnlproject bundle from your computer (you can also drag one onto the window)"
+                onSelect={handleImportModelClick}
+              />
+              <MenuItem
+                label="MDF…"
+                testId="file-menu-import-mdf"
+                tip="Import a ModECI MDF file (.mdf.json, .mdf.yaml, or sniffed bare .json/.yaml)"
+                onSelect={handleImportMdfClick}
+              />
+              <MenuItem
+                label="From GitHub repo…"
+                testId="file-menu-import-github"
+                tip="Browse and load a .py file from a public GitHub repo (#258)"
+                onSelect={() => { setDropdownOpen(false); setGithubLoaderOpen(true); }}
+              />
+            </Submenu>
+            {developerMode && (
+              <MenuItem
+                testId="open-menu-dev-tests"
+                tone="developer"
+                tip="Browse PsyNeuLink pytest tests and open one as a standalone model (#274)"
+                onSelect={() => { setDropdownOpen(false); setDevTestsOpen(true); }}
+                label={
+                  <>
+                    Developer / Tests…
+                    <DeveloperBadge />
+                    {pnlSectionSource && (
+                      <span
+                        data-testid="open-menu-section-source"
+                        style={{ marginLeft: 8, fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", fontWeight: 400 }}
+                      >
+                        {pnlSectionSource}
+                      </span>
+                    )}
+                  </>
+                }
+              />
             )}
-
+            <MenuSeparator />
+            <MenuItem
+              label="Save"
+              keys={saveKeys}
+              testId="file-menu-save"
+              disabledReason={!filePath ? "No file loaded" : source === savedSource ? "No unsaved changes" : null}
+              tip="Save changes to the current file"
+              onSelect={() => {
+                setDropdownOpen(false);
+                handleSave();
+              }}
+            />
+            <MenuItem
+              label="Save a copy as…"
+              testId="toolbar-save-copy"
+              disabledReason={!filePath ? "No file loaded" : null}
+              tip="Save a copy as .py, a .pnlproject bundle, or MDF"
+              onSelect={() => {
+                setDropdownOpen(false);
+                openSaveAs();
+              }}
+            />
+            {currentDemo && pristineSource && source !== pristineSource && (
+              <MenuItem
+                label="Reset this demo model"
+                testId="demo-reset"
+                tip="Reset this demo model to its original state"
+                onSelect={() => {
+                  setDropdownOpen(false);
+                  void resetCurrentDemo();
+                }}
+              />
+            )}
+            {/* #1236: a reference model's edited copy can be put back. */}
+            {currentReference && referenceEdited && (
+              <MenuItem
+                label="Reset this reference model"
+                testId="reference-reset"
+                tip="Put this reference model back to the bundled version, discarding your edits to it"
+                onSelect={() => {
+                  setDropdownOpen(false);
+                  const rm = referenceModels.find((r) => r.name === currentReference);
+                  if (rm) {
+                    void loadReference(rm, { restore: true });
+                    return;
+                  }
+                  // A PsyNeuLink example's edited copy, too (#422).
+                  const ex = pnlExamples.find((e) => e.name === currentReference);
+                  if (ex) void loadPnlExample(ex, { restore: true });
+                }}
+              />
+            )}
+            {filePath && <MenuSeparator />}
+            <LockModelMenuItem onDone={() => setDropdownOpen(false)} />
+            <PauseWatchingMenuItem onDone={() => setDropdownOpen(false)} />
+            </SubmenuScope>
           </div>
         )}
         <input
@@ -2402,49 +2407,39 @@ export function Toolbar() {
         />
       </div>
 
-      {/* File cluster — Save / Save As, grouped with Load Model */}
-      <div style={{ display: "flex", gap: 4 }}>
-        <button
-          onClick={handleSave}
-          data-testid="toolbar-save"
-          disabled={!filePath || source === savedSource}
-          style={{
-            fontSize: "var(--pnv-fs-13)",
-            padding: "4px 12px",
-            cursor: !filePath || source === savedSource ? "default" : "pointer",
-            background: !filePath || source === savedSource ? "var(--pnv-surface-sunken)" : "var(--pnv-surface)",
-            border: "1px solid var(--pnv-border)",
-            borderRadius: 4,
-            color: !filePath || source === savedSource ? "var(--pnv-text-faint)" : "inherit",
-          }}
-          data-tip={
-            !filePath
-              ? "No file loaded"
-              : source === savedSource
-              ? "No unsaved changes"
-              : `Save changes to the current file (${saveKeys})`
-          }
-        >
-          Save
-        </button>
-        <button
-          onClick={openSaveAs}
-          data-testid="toolbar-save-copy"
-          disabled={!filePath}
-          style={{
-            fontSize: "var(--pnv-fs-13)",
-            padding: "4px 12px",
-            cursor: !filePath ? "default" : "pointer",
-            background: !filePath ? "var(--pnv-surface-sunken)" : "var(--pnv-surface)",
-            border: "1px solid var(--pnv-border)",
-            borderRadius: 4,
-            color: !filePath ? "var(--pnv-text-faint)" : "inherit",
-          }}
-          data-tip="Save a copy as .py, a .pnlproject bundle, or MDF"
-        >
-          Save a copy as…
-        </button>
-      </div>
+      <EditMenu />
+
+      {/* View ▾: the Layout menu until #712. */}
+      <LayoutMenu />
+
+      <WalkthroughMenu />
+
+      {/* One click each, as before the menus (#712): also in Edit and File. */}
+      <UndoRedoButtons />
+      <button
+        onClick={handleSave}
+        data-testid="toolbar-save"
+        disabled={!filePath || source === savedSource}
+        style={{
+          fontSize: "var(--pnv-fs-13)",
+          padding: "4px 12px",
+          cursor: !filePath || source === savedSource ? "default" : "pointer",
+          background: !filePath || source === savedSource ? "var(--pnv-surface-sunken)" : "var(--pnv-surface)",
+          border: "1px solid var(--pnv-border)",
+          borderRadius: 4,
+          color: !filePath || source === savedSource ? "var(--pnv-text-faint)" : "inherit",
+        }}
+        data-tip={
+          !filePath
+            ? "No file loaded"
+            : source === savedSource
+            ? "No unsaved changes"
+            : `Save changes to the current file (${saveKeys})`
+        }
+      >
+        Save
+      </button>
+
 
       {/* Composition selector — lists top-level AND nested compositions (#426).
           Picking a nested one focuses it full-canvas (with breadcrumb to climb
@@ -2521,59 +2516,6 @@ export function Toolbar() {
           bundleOrigin={bundleOrigin}
           dirty={source !== savedSource}
         />
-      )}
-
-      {currentDemo && pristineSource && source !== pristineSource && (
-        <button
-          onClick={resetCurrentDemo}
-          style={{
-            fontSize: "var(--pnv-fs-11)",
-            padding: "3px 10px",
-            border: "1px solid var(--pnv-warning-tag-border)",
-            borderRadius: 4,
-            background: "var(--pnv-warning-tint)",
-            color: "var(--pnv-warning-tag-text)",
-            cursor: "pointer",
-            fontWeight: 500,
-            whiteSpace: "nowrap",
-          }}
-          data-tip="Reset this demo model to its original state"
-        >
-          Reset to Original
-        </button>
-      )}
-
-      {/* #1236: a reference model's edited copy can be put back. Before this the
-          backend could restore it but nothing asked, so a copy broken by an
-          edit stayed broken on every reopen. */}
-      {currentReference && referenceEdited && (
-        <button
-          onClick={() => {
-            const rm = referenceModels.find((r) => r.name === currentReference);
-            if (rm) {
-              void loadReference(rm, { restore: true });
-              return;
-            }
-            // A PsyNeuLink example's edited copy, too (#422).
-            const ex = pnlExamples.find((e) => e.name === currentReference);
-            if (ex) void loadPnlExample(ex, { restore: true });
-          }}
-          data-testid="reference-reset"
-          style={{
-            fontSize: "var(--pnv-fs-11)",
-            padding: "3px 10px",
-            border: "1px solid var(--pnv-warning-tag-border)",
-            borderRadius: 4,
-            background: "var(--pnv-warning-tint)",
-            color: "var(--pnv-warning-tag-text)",
-            cursor: "pointer",
-            fontWeight: 500,
-            whiteSpace: "nowrap",
-          }}
-          data-tip="Put this reference model back to the bundled version, discarding your edits to it"
-        >
-          Reset to Original
-        </button>
       )}
 
       {/* An app update is waiting (PsyNeuView-MacApp#6). Inside the Mac app
@@ -3212,7 +3154,7 @@ function EditModeBadge() {
 }
 
 /**
- * Tidy inputs and outputs, as a row of the Layout menu (#219).
+ * Tidy inputs and outputs, as a row of the View menu (#219; the Layout menu until #712).
  *
  * A layout you saved never moves by itself, whatever Settings ▸ Appearance ▸
  * Keep inputs on the bottom and outputs on top says. Where one breaks the
@@ -3235,31 +3177,21 @@ function TidyIoRowsMenuItem({ onDone }: { onDone: () => void }) {
         ? "Every composition already has its inputs on the bottom row and its outputs on the top"
         : null;
   return (
-    <>
-      <button
-        data-testid="layout-menu-tidy-io-rows"
-        aria-disabled={why ? true : undefined}
-        onClick={() => {
-          if (why) return;
-          onDone();
-          canvas?.tidy();
-        }}
-        data-tip={why ?? "Move each composition's inputs onto its bottom row and its outputs onto its top row. Undo puts them back."}
-        style={{ ...menuRowStyle(false), cursor: why ? "not-allowed" : "pointer", opacity: why ? 0.5 : 1 }}
-        onMouseEnter={(e) => {
-          if (!why) e.currentTarget.style.background = MENU_ROW_HOVER;
-        }}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-      >
-        Tidy inputs and outputs
-      </button>
-      <span style={{ display: "block", height: 1, background: "var(--pnv-border-faint)", margin: "4px 4px" }} />
-    </>
+    <MenuItem
+      label="Tidy inputs and outputs"
+      testId="layout-menu-tidy-io-rows"
+      disabledReason={why}
+      tip="Move each composition's inputs onto its bottom row and its outputs onto its top row. Undo puts them back."
+      onSelect={() => {
+        onDone();
+        canvas?.tidy();
+      }}
+    />
   );
 }
 
 /**
- * Lock / Unlock, as a row of the Layout menu (#1309).
+ * Lock / Unlock, as a row of the File menu (#1309; the Layout menu's until #712).
  *
  * Hidden when no model is open, and for a PsyNeuLink that PsyNeuView manages
  * (GitHub, PyPI, a kept release, #1305): that file is read only whatever the
@@ -3283,27 +3215,16 @@ function LockModelMenuItem({ onDone }: { onDone: () => void }) {
 
   if (!filePath || !mode || managed) return null;
 
-  const heading = (
-    <div style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-faint)", padding: "4px 8px 2px", textTransform: "uppercase", letterSpacing: 0.5 }}>
-      This model
-    </div>
-  );
-  const divider = <span style={{ display: "block", height: 1, background: "var(--pnv-border-faint)", margin: "4px 4px" }} />;
-
   // #1346: "# PsyNeuView: protected permanently" in the file. No unlock is
   // offered anywhere, so the row says why instead of offering one.
   if (rule === "protectedPermanently") {
     return (
-      <>
-        {heading}
-        <div
-          data-testid="layout-menu-protected-permanently"
-          style={{ ...menuRowStyle(false), cursor: "default", color: "var(--pnv-text-hint)", whiteSpace: "normal", maxWidth: 260 }}
-        >
-          Protected permanently by a line in its file. Use Save a copy as… to work on a copy.
-        </div>
-        {divider}
-      </>
+      <div
+        data-testid="layout-menu-protected-permanently"
+        style={{ ...menuRowStyle(false), cursor: "default", color: "var(--pnv-text-hint)", whiteSpace: "normal", maxWidth: 260 }}
+      >
+        Protected permanently by a line in its file. Use Save a copy as… to work on a copy.
+      </div>
     );
   }
 
@@ -3315,12 +3236,11 @@ function LockModelMenuItem({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <>
-      {heading}
-      <button
-        onClick={choose}
-        data-testid="layout-menu-lock-model"
-        data-tip={
+    <MenuItem
+        label={locked ? "Unlock this model" : "Lock this model (view only)"}
+        testId="layout-menu-lock-model"
+        onSelect={() => void choose()}
+        tip={
           (locked
             ? rule === "protected"
               ? "Let the graph, the inspector and the code editor change this model again. Its file says \"# PsyNeuView: protected\"; the unlock is remembered for this file on this computer and the line stays."
@@ -3330,14 +3250,7 @@ function LockModelMenuItem({ onDone }: { onDone: () => void }) {
               : "Keep the graph, the inspector and the code editor from changing this model. Moving nodes is still fine. The lock is saved with the model's layout file.") +
           (inCheckout && !locked ? " The rest of your PsyNeuLink checkout stays as it is." : "")
         }
-        style={menuRowStyle(false)}
-        onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-      >
-        {locked ? "Unlock this model" : "Lock this model (view only)"}
-      </button>
-      {divider}
-    </>
+      />
   );
 }
 
@@ -3651,30 +3564,17 @@ function WalkthroughMenu() {
   const activeTourId = useTourStore((s) => s.activeTourId);
   const stopTour = useTourStore((s) => s.stopTour);
 
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      // The walkthrough bar's buttons (Next, Replay) aren't "elsewhere": a
-      // step can open this menu and the next one point inside it (#569).
-      if ((e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')) return;
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
-  useDismiss(open, () => setOpen(false));
+  // One of the menu bar's menus (#712): hovering from View opens it.
+  const menu = useMenuBarMenu("tutorials", () => recordActivity("menu", "Tutorials menu opened"));
+  const open = menu.open;
+  const setOpen = menu.setOpen;
+  const ref = menu.ref;
   // Help ▸ Tutorials and walkthroughs opens this menu (#292).
   useEffect(() => {
-    const show = () => {
-      recordActivity("menu", "Tutorials menu opened");
-      setOpen(true);
-    };
+    const show = () => setOpen(true);
     window.addEventListener(OPEN_TUTORIALS_MENU, show);
     return () => window.removeEventListener(OPEN_TUTORIALS_MENU, show);
-  }, []);
+  }, [setOpen]);
 
   // #136: the course's section can be hidden from Settings; hidden means
   // left out of the menu, nothing more (a course walkthrough still opens
@@ -3723,12 +3623,7 @@ function WalkthroughMenu() {
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
       <button
-        onClick={() => {
-          if (!open) recordActivity("menu", "Tutorials menu opened");
-          setOpen((o) => !o);
-        }}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        {...menu.triggerProps}
         data-testid="walkthrough-menu"
         data-reminder={remind ? "true" : undefined}
         style={{
@@ -3751,8 +3646,10 @@ function WalkthroughMenu() {
       {open && (
         <div
           role="menu"
+          aria-label="Tutorials"
           data-testid="walkthrough-menu-list"
           data-pnv-menu="Tutorials"
+          onKeyDown={menu.onMenuKeyDown}
           style={{
             position: "absolute",
             top: "calc(100% + 4px)",
@@ -3895,28 +3792,144 @@ function WalkthroughMenu() {
   );
 }
 
+/** A menu bar button (File ▾, Edit ▾, View ▾, Tutorials ▾): the size Layout ▾ always had. */
+function menuTriggerStyle(open: boolean): React.CSSProperties {
+  return {
+    fontSize: "var(--pnv-fs-13)",
+    padding: "4px 10px",
+    cursor: "pointer",
+    ...toggleColours(open),
+    borderRadius: 4,
+  };
+}
+
+/**
+ * Pause watching for changes, as a row of the File menu (#712). The same
+ * switch as in the file-watch popover at the right end of the diagnostics bar
+ * (SyncIndicator), which stays: pausing stops PsyNeuView picking up edits
+ * made outside it, and resuming picks them up again.
+ */
+function PauseWatchingMenuItem({ onDone }: { onDone: () => void }) {
+  const filePath = useModelStore((s) => s.filePath);
+  const paused = useSyncStore((s) => s.paused);
+  const setPaused = useSyncStore((s) => s.setPaused);
+  if (!filePath) return null;
+  return (
+    <MenuItem
+      label="Pause watching for changes"
+      testId="file-menu-pause-watching"
+      checked={paused}
+      tip={
+        paused
+          ? "Watching is paused: edits made outside PsyNeuView are not picked up. Choose again to resume."
+          : "Stop picking up edits made to the file outside PsyNeuView, until you resume"
+      }
+      onSelect={() => {
+        onDone();
+        setPaused(!paused);
+      }}
+    />
+  );
+}
+
+/**
+ * Edit ▾ (#712): Undo and Redo (also one click on ↩ ↪ beside the menus),
+ * History… (the History panel, which had a button of its own), and Add
+ * component…, which opens the Components panel with its search ready.
+ */
+function EditMenu() {
+  const menu = useMenuBarMenu("edit", () => recordActivity("menu", "Edit menu opened"));
+  const undo = useUndoRedoState();
+  const setHistoryOpen = useMenuBarStore((s) => s.setHistoryOpen);
+  const graphVisible = useLayoutStore((s) => s.graphVisible);
+  const pick = (action: () => void) => () => {
+    menu.setOpen(false);
+    action();
+  };
+  return (
+    <div ref={menu.ref} style={{ position: "relative", display: "inline-block" }}>
+      <button
+        {...menu.triggerProps}
+        data-testid="edit-menu-button"
+        data-tip="Undo, redo, the History of your changes, and adding a component"
+        style={menuTriggerStyle(menu.open)}
+      >
+        Edit {"▾"}
+      </button>
+      {menu.open && (
+        <div
+          role="menu"
+          aria-label="Edit"
+          data-testid="edit-menu-list"
+          data-pnv-menu="Edit"
+          onKeyDown={menu.onMenuKeyDown}
+          style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, minWidth: 220, ...MENU_PANEL_STYLE }}
+        >
+          <SubmenuScope>
+            <MenuItem
+              label="Undo"
+              keys={undo.undoKeys}
+              testId="edit-menu-undo"
+              disabledReason={undo.canUndo ? null : "Nothing to undo"}
+              tip={undo.undoTip}
+              onSelect={pick(undo.undo)}
+            />
+            <MenuItem
+              label="Redo"
+              keys={undo.redoKeys}
+              testId="edit-menu-redo"
+              disabledReason={undo.canRedo ? null : "Nothing to redo"}
+              tip={undo.redoTip}
+              onSelect={pick(undo.redo)}
+            />
+            <MenuItem
+              label="History…"
+              testId="history-button"
+              tip="Show action history, and how each action changed the code"
+              onSelect={pick(() => setHistoryOpen(true))}
+            />
+            <MenuSeparator />
+            <MenuItem
+              label="Add component…"
+              testId="edit-menu-add-component"
+              tip="Open the Components panel, ready to search for a component to add"
+              onSelect={pick(() => {
+                // The Components panel sits beside the graph.
+                if (!graphVisible) setPanelVisibleOrExplain("graph", true);
+                usePaletteStore.getState().setOpen(true);
+                requestAnimationFrame(() =>
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLInputElement>('input[aria-label="Search components"]')?.focus(),
+                  ),
+                );
+              })}
+            />
+          </SubmenuScope>
+        </div>
+      )}
+      <HistoryPanel />
+    </div>
+  );
+}
+
+/**
+ * View ▾ (#712): the Layout menu as it was, under the name every app uses.
+ * Which panels show (with their keys), the layouts, fitting the graph, tidying
+ * inputs and outputs, and the model's diagnostics bar. Its test ids kept
+ * their layout-menu- names, so the specs and walkthroughs reach it as before.
+ */
 function LayoutMenu() {
   const codeVisible = useLayoutStore((s) => s.codeVisible);
   const graphVisible = useLayoutStore((s) => s.graphVisible);
   const bottomVisible = useLayoutStore((s) => s.bottomVisible);
   const applyPreset = useLayoutStore((s) => s.applyPreset);
   const paletteOpen = usePaletteStore((s) => s.isOpen);
+  const diagnosticsOpen = useMenuBarStore((s) => s.diagnosticsOpen);
+  const setDiagnosticsOpen = useMenuBarStore((s) => s.setDiagnosticsOpen);
+  const hasDiagnostics = useModelStore((s) => !!s.filePath && !!s.diagnostics);
 
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      // The walkthrough bar's buttons (Next, Replay) aren't "elsewhere": a
-      // step can open this menu and the next one point inside it (#569).
-      if ((e.target as HTMLElement).closest?.('[data-testid="tour-bar"]')) return;
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
-  useDismiss(open, () => setOpen(false));
+  const menu = useMenuBarMenu("view", () => recordActivity("menu", "View menu opened"));
+  const close = () => menu.setOpen(false);
 
   // #191: each row shows its shortcut, read from the same resolved set the
   // keys fire from, so a rebinding in Settings shows here at once.
@@ -3928,192 +3941,126 @@ function LayoutMenu() {
 
   // Hiding the last visible of code/graph/bottom is blocked by the store, so
   // grey out that row's toggle to signal it can't be turned off right now. The
-  // row stays clickable (aria-disabled, not disabled): a click on it brings up
-  // the notice that says why nothing changed and what to do instead (#213).
+  // row stays clickable: a click on it brings up the notice that says why
+  // nothing changed and what to do instead (#213).
   // Unless a blank screen is allowed (#215): then nothing is locked.
   const allowBlank = useLayoutStore((s) => s.allowBlank);
   const lastTopLevel = !allowBlank && [codeVisible, graphVisible, bottomVisible].filter(Boolean).length === 1;
   const panels: { id: AnyPanel; label: string; visible: boolean; locked: boolean; shortcut: string; onToggle: () => void }[] = [
-    { id: "graph", label: "Graph canvas", visible: graphVisible, locked: lastTopLevel && graphVisible, shortcut: keyFor("layout.toggleGraph"), onToggle: () => setPanelVisibleOrExplain("graph", !graphVisible) },
-    { id: "code", label: "Code editor", visible: codeVisible, locked: lastTopLevel && codeVisible, shortcut: keyFor("layout.toggleCode"), onToggle: () => setPanelVisibleOrExplain("code", !codeVisible) },
+    { id: "graph", label: "Graph", visible: graphVisible, locked: lastTopLevel && graphVisible, shortcut: keyFor("layout.toggleGraph"), onToggle: () => setPanelVisibleOrExplain("graph", !graphVisible) },
+    { id: "code", label: "Code", visible: codeVisible, locked: lastTopLevel && codeVisible, shortcut: keyFor("layout.toggleCode"), onToggle: () => setPanelVisibleOrExplain("code", !codeVisible) },
     { id: "bottom", label: "Inspector / tabs", visible: bottomVisible, locked: lastTopLevel && bottomVisible, shortcut: keyFor("layout.toggleBottom"), onToggle: () => setPanelVisibleOrExplain("bottom", !bottomVisible) },
     // #553: ticked while open; unticking folds it to the icon strip, as its edge tab does.
-    // #608 decision 14: the tick means open; the strip, its folded state, is always there.
-    { id: "palette", label: "Components panel (open)", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
+    { id: "palette", label: "Components", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
   ];
 
   return (
-    <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
+    <div ref={menu.ref} style={{ position: "relative", display: "inline-block" }}>
       <button
-        onClick={() => {
-          if (!open) recordActivity("menu", "Layout menu opened");
-          setOpen((o) => !o);
-        }}
-        style={{
-          fontSize: "var(--pnv-fs-13)",
-          padding: "4px 10px",
-          cursor: "pointer",
-          ...toggleColours(open),
-          borderRadius: 4,
-        }}
-        data-tip="Layout presets, panel visibility, and locking this model"
-        aria-haspopup="menu"
-        aria-expanded={open}
+        {...menu.triggerProps}
+        style={menuTriggerStyle(menu.open)}
+        data-tip="Panels, layouts, fitting the graph, and the model's diagnostics"
         data-testid="layout-menu-button"
       >
-        Layout {"▾"}
+        View {"▾"}
       </button>
-      {open && (
+      {menu.open && (
         <div
           role="menu"
+          aria-label="View"
           data-testid="layout-menu-list"
-          data-pnv-menu="Layout"
+          data-pnv-menu="View"
+          onKeyDown={menu.onMenuKeyDown}
           style={{
             position: "absolute",
             top: "calc(100% + 4px)",
             left: 0,
-            // Above the panel dividers (panel-edge handles, z-index 35), like the Open menu (#1391).
-            zIndex: Z_MENU,
-            // Wide enough for "Components panel" and its key on one line (#191).
+            // Wide enough for each row and its key on one line (#191).
             minWidth: 240,
-            background: "var(--pnv-surface)",
-            border: "1px solid var(--pnv-border)",
-            borderRadius: 6,
-            boxShadow: "var(--pnv-shadow-popover)",
-            padding: 4,
+            ...MENU_PANEL_STYLE,
           }}
         >
-          <div style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-faint)", padding: "4px 8px 2px", textTransform: "uppercase", letterSpacing: 0.5 }}>
-            Presets
-          </div>
-          {LAYOUT_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => {
-                applyPreset(p.id);
-                setOpen(false);
-              }}
-              data-tip={p.title}
-              style={menuRowStyle(false)}
-              onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            >
-              {p.label}
-            </button>
-          ))}
-          <span style={{ display: "block", height: 1, background: "var(--pnv-border-faint)", margin: "4px 4px" }} />
-          <div style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-faint)", padding: "4px 8px 2px", textTransform: "uppercase", letterSpacing: 0.5 }}>
-            Panels
-          </div>
+          <SubmenuScope gutter>
           {panels.map((panel) => (
-            <button
+            <MenuItem
               key={panel.id}
-              data-testid={`layout-menu-panel-${panel.id}`}
-              onClick={panel.onToggle}
-              aria-disabled={panel.locked || undefined}
-              data-tip={
+              testId={`layout-menu-panel-${panel.id}`}
+              label={panel.label}
+              keys={panel.shortcut}
+              checked={panel.visible}
+              // Greyed, but a click still explains why it can't go (#213).
+              style={panel.locked ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+              tip={
                 panel.locked
                   ? "One panel has to stay open: show another panel before hiding this one"
-                  : `Show/hide ${panel.label}${panel.shortcut ? ` (${panel.shortcut})` : ""}`
+                  : `Show/hide ${panel.label}`
               }
-              style={{
-                ...menuRowStyle(panel.visible),
-                cursor: panel.locked ? "not-allowed" : "pointer",
-                opacity: panel.locked ? 0.5 : 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
-              onMouseEnter={(e) => {
-                if (!panel.visible && !panel.locked) e.currentTarget.style.background = MENU_ROW_HOVER;
-              }}
-              onMouseLeave={(e) => {
-                if (!panel.visible) e.currentTarget.style.background = "transparent";
-              }}
-            >
-              <span style={{ whiteSpace: "nowrap" }}>{panel.label}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                {panel.shortcut && (
-                  <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", whiteSpace: "nowrap" }}>
-                    {panel.shortcut}
-                  </span>
-                )}
-                <span style={{ opacity: panel.visible ? 1 : 0.25 }}>{panel.visible ? "✓" : "·"}</span>
-              </span>
-            </button>
+              onSelect={panel.onToggle}
+            />
           ))}
+          <MenuSeparator />
+          <Submenu id="layouts" label="Layouts" testId="view-menu-layouts" listTestId="view-menu-layouts-list" tip="Arrange the panels in one of the standard layouts">
+            {LAYOUT_PRESETS.map((p) => (
+              <MenuItem
+                key={p.id}
+                label={p.label}
+                testId={`layout-menu-preset-${p.id}`}
+                tip={p.title}
+                onSelect={() => {
+                  applyPreset(p.id);
+                  close();
+                }}
+              />
+            ))}
+          </Submenu>
           {/* Every panel back as on a new install; the notice says what and can undo it. */}
-          <button
-            data-testid="layout-menu-reset-panels"
-            onClick={() => {
+          <MenuItem
+            label="Reset panel layout"
+            testId="layout-menu-reset-panels"
+            tip="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
+            onSelect={() => {
               resetPanelLayout();
-              setOpen(false);
+              close();
             }}
-            data-tip="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
-            style={menuRowStyle(false)}
-            onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-          >
-            Reset panel layout
-          </button>
-          <span style={{ display: "block", height: 1, background: "var(--pnv-border-faint)", margin: "4px 4px" }} />
+          />
+          <MenuSeparator />
           {/* #289: recentring the graph, with the keys that do it. The same fit
               as the canvas's Fit button; nothing to fit while the graph is hidden. */}
           {[
-            { testId: "layout-menu-fit", label: "Fit the graph to the window", keys: [keyFor("view.fitGraph"), keyFor("view.fitGraphShift")], command: "graph.fit" as const },
-            { testId: "layout-menu-actual-size", label: "Actual size (100%)", keys: [keyFor("view.actualSize")], command: "graph.actualSize" as const },
+            { testId: "layout-menu-fit", label: "Fit the graph", tip: "Fit the graph to the window", keys: [keyFor("view.fitGraph"), keyFor("view.fitGraphShift")], command: "graph.fit" as const },
+            { testId: "layout-menu-actual-size", label: "Actual size", tip: "Show the graph at actual size (100%)", keys: [keyFor("view.actualSize")], command: "graph.actualSize" as const },
           ].map((row) => (
-            <button
+            <MenuItem
               key={row.testId}
-              data-testid={row.testId}
-              aria-disabled={!graphVisible || undefined}
-              onClick={() => {
-                if (!graphVisible) return;
+              testId={row.testId}
+              label={row.label}
+              keys={row.keys.filter(Boolean).join("  ")}
+              tip={row.tip}
+              disabledReason={graphVisible ? null : "Show the graph canvas first"}
+              onSelect={() => {
                 runCommand(row.command);
-                setOpen(false);
+                close();
               }}
-              data-tip={graphVisible ? row.label : "Show the graph canvas first"}
-              style={{
-                ...menuRowStyle(false),
-                cursor: graphVisible ? "pointer" : "not-allowed",
-                opacity: graphVisible ? 1 : 0.5,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-              }}
-              onMouseEnter={(e) => {
-                if (graphVisible) e.currentTarget.style.background = MENU_ROW_HOVER;
-              }}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            >
-              <span style={{ whiteSpace: "nowrap" }}>{row.label}</span>
-              <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", whiteSpace: "nowrap" }}>
-                {row.keys.filter(Boolean).join("  ")}
-              </span>
-            </button>
+            />
           ))}
-          <span style={{ display: "block", height: 1, background: "var(--pnv-border-faint)", margin: "4px 4px" }} />
-          <TidyIoRowsMenuItem onDone={() => setOpen(false)} />
-          <LockModelMenuItem onDone={() => setOpen(false)} />
+          <TidyIoRowsMenuItem onDone={close} />
+          <MenuSeparator />
+          <MenuItem
+            label="Model diagnostics"
+            testId="view-menu-diagnostics"
+            checked={hasDiagnostics && diagnosticsOpen}
+            disabledReason={hasDiagnostics ? null : "Open a model to see its diagnostics"}
+            tip="Open or close the model's diagnostics, in the bar under the toolbar"
+            onSelect={() => {
+              setDiagnosticsOpen(!diagnosticsOpen);
+              close();
+            }}
+          />
           {/* #109: no Settings… here. One obvious way in: the ⚙ beside the
               app name (and ⌘, in the Mac app). */}
+          </SubmenuScope>
         </div>
       )}
     </div>
   );
-}
-
-function menuRowStyle(active: boolean): React.CSSProperties {
-  return {
-    width: "100%",
-    fontSize: "var(--pnv-fs-12)",
-    textAlign: "left",
-    padding: "5px 8px",
-    border: "none",
-    borderRadius: 4,
-    ...menuRowColours(active),
-    cursor: "pointer",
-  };
 }

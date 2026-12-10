@@ -1,6 +1,6 @@
 /**
  * History Panel — shows the full undo/redo action history.
- * Displays as a small dropdown from the undo/redo buttons.
+ * Displays as a small dropdown under the Edit menu (Edit ▸ History…, #712).
  *
  * #1093: each entry expands to show how that action changed the .py source.
  * A graph edit rewrites the file, but the user never saw what it wrote — which
@@ -28,12 +28,12 @@
  * not one per step.
  *
  * Closes the shared ways (#1289): the × in its fixed header (the list under
- * it is what scrolls), Escape, a click outside, and the History button that
- * opened it.
+ * it is what scrolls), Escape and a click outside. Edit ▸ History… opens it
+ * (#712); it used to have a button of its own in the toolbar.
  */
 
 import { DisclosureArrow } from "@/components/common/Disclosure";
-import { toggleColours } from "@/components/common/toolbarStyles";
+import { useMenuBarStore } from "@/stores/menuBarStore";
 import { useEffect, useRef, useState } from "react";
 import { useHistoryStore, type Snapshot } from "@/stores/historyStore";
 import { useEditLockStore } from "@/stores/editLockStore";
@@ -193,7 +193,10 @@ function SaveMarker({
 }
 
 export function HistoryPanel() {
-  const [open, setOpen] = useState(false);
+  // Opened from Edit ▸ History… (#712), which the toolbar's own History
+  // button used to do; the panel hangs under the Edit menu.
+  const open = useMenuBarStore((s) => s.historyOpen);
+  const setOpen = useMenuBarStore((s) => s.setHistoryOpen);
   const [expanded, setExpanded] = useState<number | null>(null);
   const past = useHistoryStore((s) => s.past);
   const future = useHistoryStore((s) => s.future);
@@ -243,26 +246,9 @@ export function HistoryPanel() {
     showRevert({ snapshot: save.snapshot, mark: save.mark });
   };
 
+  // Placed by the Edit menu's box (position: relative): just under it.
   return (
-    <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
-      <button
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        data-testid="history-button"
-        // #109: a toolbar menu trigger like Layout ▾ and Tutorials ▾ beside it,
-        // at their size and in their colours (it was a smaller, fainter box).
-        style={{
-          fontSize: "var(--pnv-fs-13)",
-          padding: "4px 10px",
-          ...toggleColours(open),
-          borderRadius: 4,
-          cursor: "pointer",
-        }}
-        data-tip="Show action history, and how each action changed the code"
-      >
-        History
-      </button>
+    <div ref={ref} style={{ position: "absolute", left: 0, top: "100%" }}>
       {open && (
         <div
           role="dialog"
@@ -270,8 +256,8 @@ export function HistoryPanel() {
           data-testid="history-panel"
           style={{
             position: "absolute",
-            top: "100%",
-            right: 0,
+            top: 0,
+            left: 0,
             marginTop: 4,
             background: "var(--pnv-surface)",
             border: "1px solid var(--pnv-border-light)",

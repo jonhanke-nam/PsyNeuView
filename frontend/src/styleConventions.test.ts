@@ -41,7 +41,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/common/settings/ShortcutsSection.tsx": { count: 1, what: "a shortcut's key chip, which records when pressed" },
   "components/common/settings/SwitchListbox.tsx": { count: 3, what: "a group heading, an option row, Show older" },
   "components/common/FileBrowserModal.tsx": { count: 2, what: "a root folder chip, ↑ Up" },
-  "components/common/HistoryPanel.tsx": { count: 3, what: "the History toggle in the toolbar, a menu trigger drawn like Layout ▾ (#109); a save marker row (#1349); a step row, which folds open (#418)" },
+  "components/common/HistoryPanel.tsx": { count: 2, what: "a save marker row (#1349); a step row, which folds open (#418). Edit ▸ History… opens it (#712)" },
   "components/common/ValueGrid.tsx": { count: 1, what: "the list / grid segments beside a layer's values (#1387)" },
   "components/common/dialog/DialogHeader.tsx": { count: 2, what: "the × at its full/compact size, and inline" },
   "components/common/SyncIndicator.tsx": { count: 1, what: "the file-watch status in the diagnostics bar, which opens its popover (#103)" },
@@ -55,12 +55,17 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
       "the Show N warnings fold on a failed run; a trial card's ×N steps fold; a debugger-snapshot category chip",
   },
   "components/layout/Toolbar.tsx": {
-    count: 35,
+    count: 20,
     what:
-      "toolbar-sized buttons and menu triggers (⚙, Open ▾, Save, Save a copy as…, Layout ▾, Tutorials ▾: 6); " +
-      "the Open menu's rows (actions, catalog models, a folder heading, recent files: 14) and a section's fold heading and ⇅ reorder (2); " +
-      "the Layout and Tutorials menus' rows (8, with Tidy inputs and outputs, #219, Fit / Actual size, #289, and Reset panel layout; Settings… left the Layout menu, #109) and a Tutorials section's fold heading (1); the unsaved dot beside the model name, and Reset to Original for a demo and for a reference model (3; the badges beside the name are chips styled by layout/badgeChip.ts, #522); " +
-      "the reminder's quiet Don't remind me (1)",
+      "toolbar-sized buttons and the menu bar's triggers (⚙, File ▾, Edit ▾, View ▾, Tutorials ▾, Save: 6; #712); " +
+      "File ▸ Open's catalog rows (catalog models, a folder heading: 7) and a section's fold heading and ⇅ reorder (2); " +
+      "the Tutorials menu's rows (a walkthrough, Stop the current walkthrough: 2) and a Tutorials section's fold heading (1); " +
+      "the unsaved dot beside the model name (1; the badges beside the name are chips styled by layout/badgeChip.ts, #522); " +
+      "the reminder's quiet Don't remind me (1). The File, Edit and View menus' rows are menuBar.tsx's MenuItem",
+  },
+  "components/layout/menuBar.tsx": {
+    count: 2,
+    what: "a row of a toolbar menu (MenuItem) and a row that opens a submenu, File ▸ Open and the like (#712)",
   },
   "components/layout/ModelTitle.tsx": { count: 1, what: "the model title, which opens the model card (#422)" },
   "components/layout/HelpMenu.tsx": { count: 2, what: "Help ▾, a toolbar menu trigger, and the Help menu's rows (#292)" },
