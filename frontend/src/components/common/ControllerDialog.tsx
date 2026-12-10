@@ -240,7 +240,7 @@ function ControllerEditor({ composition, info }: { composition: string; info: Co
                 >
                   {(node?.outputPorts ?? []).map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
                 </select>
-                <Button kind="small" aria-label="Stop monitoring this output" title="Stop monitoring this output" onClick={() => update({ monitor: draft.monitor.filter((_, j) => j !== i) })}>
+                <Button kind="small" aria-label="Stop monitoring this output" data-tip="Stop monitoring this output" onClick={() => update({ monitor: draft.monitor.filter((_, j) => j !== i) })}>
                   Remove
                 </Button>
               </div>
@@ -320,7 +320,7 @@ function ControllerEditor({ composition, info }: { composition: string; info: Co
                 <span style={{ ...hint, minWidth: 64, color: typeof count === "string" ? "var(--pnv-danger)" : hint.color }}>
                   {typeof count === "number" ? `${count} value${count === 1 ? "" : "s"}` : ""}
                 </span>
-                <Button kind="small" aria-label="Stop controlling this parameter" title="Stop controlling this parameter" onClick={() => update({ signals: draft.signals.filter((_, j) => j !== i) })}>
+                <Button kind="small" aria-label="Stop controlling this parameter" data-tip="Stop controlling this parameter" onClick={() => update({ signals: draft.signals.filter((_, j) => j !== i) })}>
                   Remove
                 </Button>
               </div>
@@ -345,7 +345,7 @@ function ControllerEditor({ composition, info }: { composition: string; info: Co
             {OBJECTIVES.map((o) => {
               const block = draft.monitor.length ? objectiveBlock(o.id, draft.monitor, nodes) : null;
               return (
-                <label key={o.id} title={block ?? o.code} style={{ display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, fontSize: "var(--pnv-fs-13)", color: block ? "var(--pnv-text-faint)" : "var(--pnv-text-body)", cursor: block ? "default" : "pointer" }}>
+                <label key={o.id} data-tip={block ?? o.code} style={{ display: "flex", gap: 6, alignItems: "baseline", marginTop: 4, fontSize: "var(--pnv-fs-13)", color: block ? "var(--pnv-text-faint)" : "var(--pnv-text-body)", cursor: block ? "default" : "pointer" }}>
                   <input
                     type="radio"
                     name="controller-objective"

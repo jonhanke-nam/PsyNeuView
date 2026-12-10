@@ -49,7 +49,7 @@ async function drawn(page: Page, name: string) {
     text: (n as HTMLElement).innerText.trim(),
     tagRow: n.querySelector("[data-testid=node-tags]") !== null,
     viewOnlyTag: n.querySelector("[data-testid=node-view-only-tag]") !== null,
-    title: n.querySelector<HTMLElement>("[data-node-shape]")?.title ?? "",
+    title: n.querySelector<HTMLElement>("[data-node-shape]")?.getAttribute("data-tip") ?? "",
   }));
 }
 

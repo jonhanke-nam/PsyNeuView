@@ -320,7 +320,7 @@ export function PanelEdgeHandle({
         aria-expanded={expanded}
         aria-controls={controls}
         aria-label={label}
-        title={label}
+        data-tip={label}
         onClick={() => {
           if (suppressClick.current) {
             suppressClick.current = false;

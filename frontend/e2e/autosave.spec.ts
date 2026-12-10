@@ -132,7 +132,7 @@ test.describe("autosave (#1347)", { tag: "@ci" }, () => {
     await shot(page, "03-settings-model-files-autosave-on");
     await closeSettings(page);
     await expect(status(page)).toHaveText("Autosave on");
-    await expect(status(page)).toHaveAttribute("title", /saved 3 s after your last edit[\s\S]*Settings ▸ General ▸ Model files/);
+    await expect(status(page)).toHaveAttribute("data-tip", /saved 3 s after your last edit[\s\S]*Settings ▸ General ▸ Model files/);
 
     await typeIntoEditor(page, EDITED);
     // Not before the wait is over…

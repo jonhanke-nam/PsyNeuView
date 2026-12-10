@@ -19,6 +19,9 @@ function scratchStroop(): string {
 }
 
 async function open(page: Page, file: string) {
+  // #696: these check one placement per pick (and Option-click for several),
+  // so they use Place once; Keep placing is components-keep-placing.spec.ts.
+  await page.addInitScript(() => localStorage.setItem("psyneuview.graph.placeMode", "once"));
   await page.goto("/");
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();
@@ -97,12 +100,12 @@ test.describe("a function goes onto a mechanism (#348, #349)", { tag: "@ci" }, (
 
     // The Inspector shows it.
     await page.locator('.react-flow__node[data-id="decision"]').click();
-    await expect(page.locator('select[title^="Change function class"]')).toHaveValue("DriftDiffusionIntegrator");
+    await expect(page.locator('select[data-tip^="Change function class"]')).toHaveValue("DriftDiffusionIntegrator");
 
     // One Undo step puts it back, in the code and the Inspector. (Undo
     // restores the code in the editor; the file is written on Save.)
     await page.getByTestId("undo-button").click();
-    await expect(page.locator('select[title^="Change function class"]')).toHaveValue("DriftDiffusionAnalytical");
+    await expect(page.locator('select[data-tip^="Change function class"]')).toHaveValue("DriftDiffusionAnalytical");
     await expect(page.locator(".cm-content")).toContainText("name='decision'");
     await expect(page.locator(".cm-content")).not.toContainText("DriftDiffusionIntegrator");
   });

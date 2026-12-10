@@ -63,7 +63,7 @@ const UPDATE_COMMAND = "cd frontend && PNV_NH_UPDATE_BASELINE=1 npx playwright t
 // graze COLORS_INPUT at the canvas's node sizes (#525). TD Learning is
 // measured twice: as it opens (learning hidden, #527) and with learning shown,
 // where its learned projection is drawn as a diamond that is a node like any
-// other (#572).
+// other (#572). Last, a new model (#694).
 const LEARNING_SHOWN = " (learning shown)";
 const MODELS = [
   "reference_models/stroop_reference_basic.py",
@@ -74,6 +74,9 @@ const MODELS = [
   "reference_models/Kalanthroff_PCTC_2018.py",
   "reference_models/Cohen_Huston1994_horse_race.py",
   "demos/nested_compositions.py",
+  // A new model as Open ▸ New model writes it (#694): its one line, drawn
+  // straight from centre to centre.
+  "../frontend/e2e/fixtures/new_model.py",
 ];
 
 // The study (PNV_NH_STUDY=1): every reference model.
@@ -90,9 +93,12 @@ const ALL_REFERENCE_MODELS = () =>
 // Layered layout of EGO's PyTorch view the same from run to run.
 const UNSTEADY: Record<string, string> = {};
 
-// The most one separation pass may take, in the browser (#389). It is about
-// 15 ms on EGO's flattened view; this only catches a pass gone badly wrong.
-const SEPARATION_BUDGET_MS = 100;
+// The most one separation pass may take, in the browser (#389). It was about
+// 15 ms on EGO's flattened view. Straightening show_graph's nearly straight
+// lines (#694), whose cost the owner accepted, makes EGO's largest views
+// about 53 ms on a Mac and 100 to 126 ms on CI's runners, so the budget is
+// 200: it still only catches a pass gone badly wrong.
+const SEPARATION_BUDGET_MS = 200;
 
 // The most one placement of the line names may take, in the browser (#508).
 // Under 10 ms on EGO's views; this only catches a pass gone badly wrong.

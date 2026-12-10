@@ -53,6 +53,8 @@ export const CIMNode = memo(function CIMNode({ data, selected }: NodeProps) {
 
   return (
     <div
+      // #662: its name and PsyNeuLink type, as on every node.
+      data-tip={`${d.label} · CompositionInterfaceMechanism`}
       style={{
         padding: "6px 14px",
         borderRadius: 4,
@@ -89,7 +91,7 @@ export const CIMNode = memo(function CIMNode({ data, selected }: NodeProps) {
                 height: 6,
                 border: "1.5px solid var(--pnv-surface)",
               }}
-              title={port.name}
+              data-tip={port.name}
             />
           );
         })
@@ -119,7 +121,7 @@ export const CIMNode = memo(function CIMNode({ data, selected }: NodeProps) {
                 height: 6,
                 border: "1.5px solid var(--pnv-surface)",
               }}
-              title={port.name}
+              data-tip={port.name}
             />
           );
         })

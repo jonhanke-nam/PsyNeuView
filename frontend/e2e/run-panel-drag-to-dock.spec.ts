@@ -60,7 +60,7 @@ test.describe("drag the bottom panel to dock it (#533)", { tag: "@ci" }, () => {
 
     // The grip says what it does.
     const grip = page.getByTestId("bottom-panel-grip");
-    await expect(grip).toHaveAttribute("title", "Drag to the right or bottom edge to move this panel");
+    await expect(grip).toHaveAttribute("data-tip", "Drag to the right or bottom edge to move this panel");
     await expect(grip).toHaveCSS("cursor", "move");
     expect(await dockOf(page)).toBe("bottom");
     const bottomStart = await panelBox(page);

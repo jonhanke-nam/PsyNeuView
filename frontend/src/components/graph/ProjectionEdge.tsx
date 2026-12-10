@@ -947,11 +947,11 @@ export function ProjectionEdge({
         data-selected={isSelected ? "true" : undefined}
         data-connect-target={dropStatus ?? undefined}
         style={{ pointerEvents: "stroke" }}
-      >
-        <title>{`${tooltip ? tooltip + "\n" : ""}${autoLayout
+        // #662: the app's tooltip, by the pointer, not the browser's <title>.
+        data-tip={`${tooltip ? tooltip + "\n" : ""}${autoLayout
           ? "drag: bend (the layout becomes Custom) · double-click: reset route"
-          : "drag: bend · double-click: reset route"}`}</title>
-      </path>
+          : "drag: bend · double-click: reset route"}`}
+      />
       {/* Hidden measurement path — same geometry as the visible edge,
           referenced for getPointAtLength to position the chevron. */}
       <path ref={pathRef} data-testid="edge-measure-path" d={edgePath} fill="none" stroke="none" style={{ pointerEvents: "none" }} />
@@ -1003,7 +1003,7 @@ export function ProjectionEdge({
                   // (index.css); it has nothing to say under Auto, so it is
                   // left as it is there.
                   className="nodrag nopan graph-control-point"
-                  title={`${d.label}\ndrag: move this edge · ${optionKeyName()}-drag: move the whole port${autoLayout ? "\n(the layout becomes Custom)" : ""}`}
+                  data-tip={`${d.label}\ndrag: move this edge · ${optionKeyName()}-drag: move the whole port${autoLayout ? "\n(the layout becomes Custom)" : ""}`}
                   onPointerDown={startDotDrag(d.end)}
                   // #250: the dot sits on the node's rim, above it, so a click
                   // on it is a click on the node: hand it on, and stop it here.
@@ -1062,7 +1062,7 @@ export function ProjectionEdge({
                   // matches unrelated toolbar tooltips.
                   data-testid="edge-bend-handle"
                   data-bend-kind={wp.forced ? "forced" : "user"}
-                  title={wp.forced
+                  data-tip={wp.forced
                     ? "auto bend (geometry) · drag to take manual control"
                     : "drag: move bend · double-click: remove"}
                   onPointerDown={startWaypointDrag(i)}
@@ -1115,7 +1115,7 @@ export function ProjectionEdge({
                   data-anchor={k.i}
                   data-side={k.side}
                   data-pinned={pin ? "true" : "false"}
-                  title={pin
+                  data-tip={pin
                     ? "drag: shape the curve · double-click: let the curve choose again"
                     : "drag: shape the curve"}
                   onPointerDown={startTangentDrag(k.i, k.side)}
@@ -1190,7 +1190,7 @@ export function ProjectionEdge({
             data-edge-id={id}
             data-shortened={namePlace?.short ? "true" : undefined}
             // #508: a name shortened to fit says its whole self on hover.
-            title={namePlace?.short ? String(label) : undefined}
+            data-tip={namePlace?.short ? String(label) : undefined}
             // #587: on a move, as the line itself.
             onMouseMove={() => { if (!hovered) setHovered(true); }}
             onMouseLeave={() => setHovered(false)}

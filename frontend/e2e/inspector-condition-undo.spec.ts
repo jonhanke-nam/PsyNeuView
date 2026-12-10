@@ -15,6 +15,7 @@ import { mutatingTest as test, expect, showSchedulingArrows } from "./test-base"
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
+import { tip } from "./tip";
 
 type Page = import("@playwright/test").Page;
 
@@ -119,7 +120,7 @@ test.describe("Inspector condition removes record their own undo step (#1369)", 
 
     await selectNode(page, "B");
     await expect(inspector(page).getByText("Execution condition", { exact: true })).toBeVisible();
-    await inspector(page).getByTitle("Remove condition", { exact: true }).click();
+    await inspector(page).locator(tip("Remove condition", { exact: true })).click();
 
     await expect.poll(() => readFileSync(model, "utf8"), { timeout: 30_000 }).not.toContain("EveryNCalls");
     await expect(editor(page)).not.toContainText("EveryNCalls");
@@ -130,8 +131,8 @@ test.describe("Inspector condition removes record their own undo step (#1369)", 
 
     await expect(editor(page)).toContainText("pnl.EveryNCalls(A, 2)");
     await selectNode(page, "B");
-    await expect(inspector(page).getByTitle("Edit condition", { exact: true })).toBeVisible({ timeout: 30_000 });
-    await expect(inspector(page).getByTitle("Remove condition", { exact: true })).toBeVisible();
+    await expect(inspector(page).locator(tip("Edit condition", { exact: true }))).toBeVisible({ timeout: 30_000 });
+    await expect(inspector(page).locator(tip("Remove condition", { exact: true }))).toBeVisible();
     await expect(page.getByTestId("unsaved-dot")).toBeVisible();
     await holdsFor(page, 3_000, () => expect(readFileSync(model, "utf8")).toBe(removed));
   });

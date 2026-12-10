@@ -119,7 +119,7 @@ export function SavedWeightsNotice() {
         kind="small"
         disabled={busy}
         data-testid="saved-weights-use"
-        title={`Use the weights in ${saved.file} for this session's Runs and Learns`}
+        data-tip={`Use the weights in ${saved.file} for this session's Runs and Learns`}
         onClick={() => void answer("use")}
       >
         Use trained weights
@@ -128,7 +128,7 @@ export function SavedWeightsNotice() {
         kind="small"
         disabled={busy}
         data-testid="saved-weights-code"
-        title="Use the weights the code sets; not asked again this session"
+        data-tip="Use the weights the code sets; not asked again this session"
         onClick={() => void answer("code")}
       >
         Start from the code's weights

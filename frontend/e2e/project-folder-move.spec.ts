@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "os";
 import path from "path";
 import { readOnlyTest as test, expect } from "./test-base";
+import { tip } from "./tip";
 
 const MODEL = "import psyneulink as pnl\nA = pnl.TransferMechanism(name='A')\ncomp = pnl.Composition(pathways=[A])\n";
 
@@ -36,7 +37,7 @@ test("Move… carries the models and sidecars, and lists them from the new place
     await page.goto("/");
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-folders").click();
-    await expect(page.getByTestId("project-folder-current")).toHaveAttribute("title", src);
+    await expect(page.getByTestId("project-folder-current")).toHaveAttribute("data-tip", src);
     await expect(page.getByTestId("project-folder-fixed")).toHaveCount(0);
 
     // A destination with a clashing name is refused, by name, and nothing moves.
@@ -53,7 +54,7 @@ test("Move… carries the models and sidecars, and lists them from the new place
     await dialog.getByTestId("project-folder-move-to").fill(dst);
     await dialog.getByTestId("project-folder-move-confirm").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByTestId("project-folder-current")).toHaveAttribute("title", dst);
+    await expect(page.getByTestId("project-folder-current")).toHaveAttribute("data-tip", dst);
     expect(existsSync(path.join(dst, "moved_model.py"))).toBe(true);
     expect(existsSync(path.join(dst, "moved_model.pnlview.json"))).toBe(true);
     expect(existsSync(path.join(dst, ".psyneuview", "moved_model.elements.yaml"))).toBe(true);
@@ -66,7 +67,7 @@ test("Move… carries the models and sidecars, and lists them from the new place
     // The Open menu lists the model from the new place, and says where that is.
     await page.getByTestId("open-menu").click();
     await expect(page.getByRole("button", { name: /My Project Folder/ }).getByTestId("open-menu-section-source")).toHaveText(dst);
-    await expect(page.getByTitle(path.join(dst, "moved_model.py"))).toBeVisible();
+    await expect(page.locator(tip(path.join(dst, "moved_model.py")))).toBeVisible();
   } finally {
     await page.request.post("/api/test/models-dir", { data: { path: cleared.previous } });
   }

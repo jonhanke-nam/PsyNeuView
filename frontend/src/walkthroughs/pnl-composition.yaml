@@ -23,7 +23,7 @@ docs:
 # the number through, and output_node is the notebook's mechanism. The
 # notebook's run of 4; its sweep from -3 to 3 (five trials in one run here);
 # its two-unit Logistic mechanism (default_variable=[0, 0], which is the
-# Inspector's input shape [2]) fed x and 3x; and its step mechanism
+# Inspector's Size 2) fed x and 3x; and its step mechanism
 # (gain 100) with [0.9, 1.1] are all run as they are. Every number below was
 # measured in the app, and the tutorial spec asserts them.
 #
@@ -119,7 +119,7 @@ steps:
     instruct: >-
       The notebook's second composition has a mechanism with two units,
       made with default_variable=[0, 0]. Select input_node and, in the
-      Inspector's Inputs, change its shape from [1] to [2]. The code
+      Inspector's Ports, change its Size from 1 to 2. The code
       changes to input_shapes=[2], today's name for that size.
     say: >-
       Give the input node two units: set its input shape to two.
@@ -136,7 +136,7 @@ steps:
     anchor:
       node: output_node
     instruct: >-
-      And output_node too: set its input shape to [2]. The projection
+      And output_node too: set its Size to 2. The projection
       between them is resized to a 2 by 2 identity matrix, so each unit of
       input_node feeds its own unit of output_node.
     say: >-

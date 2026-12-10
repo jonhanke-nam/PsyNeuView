@@ -133,7 +133,7 @@ function LabelEditor({
           data-testid={`labels-${kind}-edit-value`}
           value={valueText}
           placeholder={`[${shapeHint}]`}
-          title={`The whole port value this label stands for: ${shapeHint}, such as [1, 0, 0].`}
+          data-tip={`The whole port value this label stands for: ${shapeHint}, such as [1, 0, 0].`}
           onChange={(e) => setValueText(e.target.value)}
           onKeyDown={onKey}
           style={{ ...field, flex: 1 }}
@@ -145,7 +145,7 @@ function LabelEditor({
           data-testid={`labels-${kind}-edit-save`}
           disabled={busy || (touched && problem !== null)}
           onClick={save}
-          title="Write this label into the model code"
+          data-tip="Write this label into the model code"
         >
           {from === null ? "Add" : "Save"}
         </Button>
@@ -185,7 +185,7 @@ function PortGroup({
         {unknownPort ? (
           <span
             style={{ fontSize: s(11), color: "var(--pnv-warning-text)" }}
-            title="PsyNeuLink keeps these labels but no port has this name or index, so it will refuse them as inputs."
+            data-tip="PsyNeuLink keeps these labels but no port has this name or index, so it will refuse them as inputs."
           >
             no such port
           </span>
@@ -193,7 +193,7 @@ function PortGroup({
           <span
             data-testid={`labels-${kind}-port-position-${portId}`}
             style={{ fontSize: s(11), color: "var(--pnv-text-faint)" }}
-            title={group.fromShorthand
+            data-tip={group.fromShorthand
               ? `These labels are given to the node itself, not to one of its ports. PsyNeuLink applies them to its first ${kind} port (index 0).`
               : `Labels for the ${portPosition(group.portIndex ?? 0)} of the node's ${kind} ports (index ${group.portIndex}).`}
           >
@@ -233,7 +233,7 @@ function PortGroup({
                   size="icon"
                   data-testid={`labels-${kind}-edit-${entry.label}`}
                   aria-label={`Edit label ${entry.label}`}
-                  title="Rename this label or change its value"
+                  data-tip="Rename this label or change its value"
                   disabled={edit.busy || edit.editing !== null}
                   onClick={() => edit.start(entry.label)}
                 >
@@ -245,7 +245,7 @@ function PortGroup({
                   className="pnv-remove-x"
                   data-testid={`labels-${kind}-remove-${entry.label}`}
                   aria-label={`Remove label ${entry.label}`}
-                  title="Remove this label from the model code"
+                  data-tip="Remove this label from the model code"
                   disabled={edit.busy || edit.editing !== null}
                   onClick={() => edit.remove(entry.label)}
                 >
@@ -276,7 +276,7 @@ function PortGroup({
           data-testid={`labels-${kind}-add-${edit.port}`}
           disabled={edit.busy}
           onClick={() => edit.start(null)}
-          title={`Add a label for a whole value of ${group.portName ?? "this port"}`}
+          data-tip={`Add a label for a whole value of ${group.portName ?? "this port"}`}
           style={{ marginLeft: 4, fontSize: s(11) }}
         >
           + Add label
@@ -353,7 +353,7 @@ function OneKind({
         userSelect: "none", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3,
       }}
       summary={
-        <span title={`PsyNeuLink's ${kind}_labels_dict: names for whole ${kind} port values, read from the model.`}>
+        <span data-tip={`PsyNeuLink's ${kind}_labels_dict: names for whole ${kind} port values, read from the model.`}>
           {kind === "input" ? "Input labels" : "Output labels"} ({count})
         </span>
       }
@@ -439,7 +439,7 @@ export function LabelsDictsSection({
       <Button
         kind="link"
         data-testid={`labels-${kind}-start`}
-        title={`Add PsyNeuLink ${kind} labels: names for whole ${kind} port values, written into the model code.`}
+        data-tip={`Add PsyNeuLink ${kind} labels: names for whole ${kind} port values, written into the model code.`}
         onClick={() => {
           setOpened((o) => [...o, kind]);
           setEditing({ kind, port: 0, from: null });

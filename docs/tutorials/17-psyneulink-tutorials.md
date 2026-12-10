@@ -187,8 +187,8 @@ when the word names a different colour. The walkthrough starts a **new
 model**, `mini_stroop`, whose starter is already one of the two pathways:
 `input_node` plays Colors and `output_node` plays Response. It adds a
 **TransferMechanism** from the Components palette and **renames** it `words`
-(double-click the name in the Inspector's header); gives `words`,
-`input_node` and `output_node` an input shape of **[2]**; makes
+(click the name in the Inspector's header); gives `words`,
+`input_node` and `output_node` a **Size** of **2**; makes
 `output_node` **Logistic** and sets `words`' **slope** to **1.5**; then
 joins `words` to `output_node`: drag **MappingProjection** from the palette
 onto `output_node` and click `words`, its sender. A second arrow appears,
@@ -210,10 +210,10 @@ both trials and that the drag wrote a second `MappingProjection` into
 **What stays in the notebook.** `add_linear_processing_pathway`, which makes
 each projection for you; here every projection is written out as a
 `MappingProjection`. `show_graph()` is the canvas. The names `Colors` and
-`Response` stay there, since `input_node` and `output_node` play them; and
-renaming in the Inspector changes a node's `name=`, not the Python variable
-that holds it, so the code still calls the word unit
-`New_TransferMechanism_1`. The pre-trained Stroop model that follows in the
+`Response` stay there, since `input_node` and `output_node` play them.
+Renaming the word unit in the Inspector renames its Python variable as well as
+its `name=`, since the two were the same, so the code calls it `words`
+throughout. The pre-trained Stroop model that follows in the
 notebook is lesson 5.
 
 ### 5. The pre-trained Stroop model — Cohen, Dunbar and McClelland (1990)
@@ -565,7 +565,7 @@ here) and the User's Guide.
       which captures the screenshots on this page and asserts the outputs the
       steps quote (2, 12, 17, 0.119).
 - [x] Lesson 2 is built the same way (`pnl-composition.tutorial.spec.ts`):
-      it gives both nodes two units through the Inspector's Inputs row and
+      it gives both nodes two units through the Inspector's Size field and
       asserts the four runs (4; the sweep; 0.269/0.047 and 0.731/0.953; the
       step's 0.00005/0.99995).
 - [x] Lesson 3 is built the same way (`pnl-projections.tutorial.spec.ts`):

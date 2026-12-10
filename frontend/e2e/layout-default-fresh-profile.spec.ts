@@ -41,7 +41,9 @@ test("an empty browser profile opens EGO Like show_graph @ci", async ({ page }) 
   // The toolbar's layout menu says Like show_graph, and show_graph's own edge
   // courses are drawn (they appear only once its layout arrived).
   await expect(page.locator('select:has(option[value="showgraph"])')).toHaveValue("showgraph");
-  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 60000 });
+  // Attached, not visible: a straight up-and-down line has an empty box,
+  // which Playwright counts as hidden (#694).
+  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 60000 });
   // Opening the model didn't store a layout choice either.
   expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
 });

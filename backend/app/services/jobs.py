@@ -25,8 +25,9 @@ from pathlib import Path
 
 import os
 
-from app.services import bounded_run, os_sandbox, recent_errors, run_limits
+from app.services import bounded_run, os_sandbox, recent_errors, run_limits, worker_crashes
 from app.services.assistant import review as assistant_review
+from app.services.json_safe import json_safe, non_finite_kind, safe_learn_result
 from app.services.sandbox import WORKER_PATH, RESULT_MARKER
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,8 @@ class Job:
         self.error: str | None = None
         self.created_at = time.time()
         self.finished_at: float | None = None
+        # Where a training diverged, e.g. {"epoch": 4, "value": "inf"} (#683).
+        self.diverged: dict | None = None
         self._proc: subprocess.Popen | None = None
         self._cancel_requested = False
         self._lock = threading.Lock()
@@ -75,11 +78,21 @@ class Job:
                 "error": self.error,
                 "createdAt": self.created_at,
                 "finishedAt": self.finished_at,
+                "diverged": self.diverged,
             }
 
     def add_progress(self, ev: dict):
+        # A loss of NaN or ±Inf can't go out as JSON (#683): it is sent as
+        # null, with "nonFinite" saying which it was, and the first one marks
+        # the epoch where the training diverged.
+        kind = ev.get("nonFinite") or non_finite_kind(ev.get("loss"))
+        ev, _ = json_safe(ev)
+        if kind:
+            ev["nonFinite"] = kind
         event = {"type": "progress", **ev}
         with self._lock:
+            if kind and self.diverged is None and isinstance(ev.get("epoch"), int):
+                self.diverged = {"epoch": ev["epoch"], "value": kind}
             self.progress.append(ev)
             subs = list(self._subscribers)
         for q in subs:
@@ -301,6 +314,12 @@ class JobManager:
         if limit_reason:
             job.finish("error", error=run_limits.message(limit_reason))
             return
+        # A worker that crashed is said in plain words and recorded (#684).
+        crash = worker_crashes.record(returncode, task=job.kind, worker="Learn worker",
+                                      model=job.config.get("file_path"), pid=proc.pid)
+        if crash is not None:
+            job.finish("error", error=crash["message"])
+            return
         if returncode != 0 or result_str is None:
             stderr = _available(proc.stderr)
             tail = "\n".join(
@@ -332,7 +351,8 @@ class JobManager:
             # trained too, since a plain Composition resolves to Python (#997).
             if isinstance(result, dict) and result.get("executionMode"):
                 job.provenance["effectiveExecutionMode"] = result["executionMode"]
-            job.finish("done", result=result)
+            # JSON-safe, and a diverged training marked without its weights (#683).
+            job.finish("done", result=safe_learn_result(result, job.diverged))
 
 
 def _available(stream) -> str:

@@ -98,7 +98,7 @@ export function AppUpdateNotice() {
         <div role="status" data-testid="app-update-notice" data-kind={kind} data-place={slot ? "bar" : "toolbar"} style={slot ? inBarStyle : noticeStyle}>
           <span
             data-testid="app-update-text"
-            title={kind !== "updated" && update?.releasedAt ? `Released ${new Date(update.releasedAt).toLocaleString()}` : undefined}
+            data-tip={kind !== "updated" && update?.releasedAt ? `Released ${new Date(update.releasedAt).toLocaleString()}` : undefined}
           >
             {kind === "ready"
               ? readyNoticeText(update!)
@@ -143,7 +143,7 @@ export function AppUpdateNotice() {
               kind="link"
               data-testid="app-update-later"
               style={ON_TINT}
-              title="Hide this for a day"
+              data-tip="Hide this for a day"
               onClick={() => setDismissal(saveDismissal(update!.version!, Date.now()))}
             >
               Later

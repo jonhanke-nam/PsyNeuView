@@ -122,7 +122,7 @@ scored in flow units, so zoom doesn't matter. The scoring is `src/utils/nothingH
 | Line length and control points (#597) | Goals 2 and 3 of the routing order (design principle 3): the lines' total length, along each path as drawn, and their total control points, the points each path is drawn through between its ends. **May not go up.** Length may move by half a per cent (at least 12 units). |
 | Line names on nodes (#508) | A line name's box that intersects a node's box (not a frame's). **Must be 0.** |
 | Line names on names (#508) | Pairs of line-name boxes that intersect. **May not go up** (0 in every view today). Placing the names must take under 30 ms (under 5 ms on EGO). |
-| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and keeps every course the gap clear of nodes it doesn't join (#525); the two passes together must take under 100 ms (well under 20 ms on EGO). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
+| Like show_graph | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and keeps every course the gap clear of nodes it doesn't join (#525); the two passes together must take under 200 ms (about 53 ms on EGO's largest views on a Mac since #694 straightens nearly straight lines; 100 to 126 ms on CI). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
 
 The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
 `model | view | layout`. It also records how many nodes and lines each view
@@ -154,6 +154,47 @@ models left out are then reported as not measured.
 
 The full study is in the #389 review notes: every reference model, the marked
 screenshots and the design options. This check is the part of it sized for CI.
+
+### The crash guard: no test run may crash Python (#684) {#crash-guard}
+
+Nothing may ever crash on the user's machine, so nothing may crash on a
+developer's machine or a runner either. On macOS a Python process that
+crashes makes the system write a crash report to
+`~/Library/Logs/DiagnosticReports` (`Python-<date>.ips`, `python3.13-<date>.ips`)
+and may show "Python quit unexpectedly". **Any new Python crash report during a
+run fails the run**, and the failure names the test that was running when macOS
+caught the crash (matched by the report's capture time), with the crashing
+thread's top frames:
+
+- **pytest** (every local run and every CI job): `backend/tests/crash_guard.py`,
+  registered in `conftest.py`. Under `-n auto` the controller checks once, at
+  the end, for all workers.
+- **Playwright**: `frontend/e2e/crashGuard.ts`. The global setup notes the
+  reports already there, `crashGuardReporter.ts` notes when each test ran, and
+  the global teardown fails the run on a new report.
+- **CI's macOS job** (`macOS PyTorch runs`): `python backend/tests/crash_guard.py
+  snapshot FILE` as an early step and `… check FILE` as the last, so a crash
+  outside pytest fails the job too.
+
+It looks at the real home folder even when `HOME` is a temporary one. On Linux
+and Windows there is no such folder and the guard does nothing; there a crash
+shows as a worker dying from a signal, which the app itself records, says in
+plain words, restarts and lists in the diagnostics
+(`backend/app/services/worker_crashes.py`, `engine_crashes` in
+`/api/settings/info`). `tests/test_worker_crashes_684.py` makes real workers
+crash on Linux only, never on a Mac.
+
+`PNV_CRASH_GUARD=off` turns the guard off for one run (say, while crashing
+Python on purpose). `PNV_CRASH_REPORTS_DIR` points it at another folder (its
+own tests use a stand-in).
+
+**Never dump a running model's stack from another thread.**
+`faulthandler.dump_traceback_later` (and pytest's `faulthandler_timeout`, which
+uses it) reads another thread's frames without pausing it. On CPython 3.12 and
+3.13 that can crash Python within seconds while a model runs (#684; repro in
+`upstream_repros/cpython-faulthandler-watchdog/`). A time limit ends the
+worker from outside instead (SIGTERM, wait, SIGKILL; #681), and
+`test_nothing_dumps_a_running_model_s_stack` fails if any of these comes back.
 
 ## CI workflows
 
@@ -266,7 +307,7 @@ The AI assistant ships as an experimental feature, off by default. So CI tests b
 - **Backend.**
   - `backend pytest` (and 3.14) runs with `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=0`, as users have it. `tests/conftest.py` skips the assistant's own test files then, and `tests/test_assistant_experimental.py` proves the assistant is absent.
   - **`backend pytest (assistant on)`** runs the whole suite with it on. It then runs the runner guard under the worker pool, and the guard's and the sandbox's attacks with every run sandboxed.
-  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox. A run that makes macOS write a Python crash report fails.
+  - **`macOS PyTorch runs (#458)`** (`macos-latest`) runs `tests/test_torch_runs_macos.py` and `tests/test_no_fork_on_darwin.py` with the assistant off and on, then under the OS sandbox, and the crash guard's own tests. A run that makes macOS write a Python crash report fails, and so does the whole job when any step leaves one ([the crash guard](#crash-guard), #684).
 - **Browser.** The e2e shards run `@ci` with the assistant off. The specs that stub the assistant also stub the switch, so they run there too; those that need the real backend's assistant skip. A fourth matrix entry, **`e2e shard assistant on`**, runs `--grep @assistant` with it on.
 - **Locally**, set `PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1` for pytest or Playwright to run the "on" state. Leave it unset or `0` for "off". The suite fixes it to `0` when unset, so your own Settings never decides it.
 
@@ -322,6 +363,22 @@ another copy; three filled the quota and evicted the browser cache, which was
 then re-downloaded on about 40% of runs. Before adding a cache, check
 `gh api repos/OWNER/PsyNeuView/actions/cache/usage` and keep the total well
 under 10 GB.
+
+**CPU-only torch in CI** (#687). The Linux jobs install the backend with
+`scripts/ci-install-backend.sh`: everything from `backend/uv.lock` as before,
+except torch, which comes from PyTorch's CPU index at the lock's version
+(`scripts/ci_cpu_torch.py` reads both from the lock). PyPI's torch pulls about
+2 GB of CUDA wheels on Linux (`nvidia-*`, `cuda-*`, `triton`) that a runner
+without a GPU never uses, and one of them timing out failed a release batch
+(#686). The download drops from about 2.9 GB to about 0.5 GB. The script fails
+if any `nvidia-*` package is installed, and
+`backend/tests/test_ci_cpu_torch.py` fails if a Linux job installs the backend
+any other way. The lock is unchanged, so users and the macOS app (which has no
+CUDA) are unaffected; the macOS job installs straight from the lock. uv waits
+up to 300 s per download and retries five times (`UV_HTTP_TIMEOUT`,
+`UV_HTTP_RETRIES`). The uv cache stays off: setup-uv's cache keeps only wheels
+built locally unless pruning is turned off, and unpruned it would be about
+0.5 GB per Python version per lock, a new copy with every version bump.
 
 ### Automatic code review (CodeRabbit)
 

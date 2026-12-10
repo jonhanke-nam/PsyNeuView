@@ -470,7 +470,7 @@ function GithubFileLoaderForm({ onCancel, onLoaded }: GithubFileLoaderModalProps
                     void handleOpen();
                   }}
                   style={rowItemStyle(p === path)}
-                  title={p}
+                  data-tip={p}
                 >
                   {p}
                 </div>
@@ -489,7 +489,7 @@ function GithubFileLoaderForm({ onCancel, onLoaded }: GithubFileLoaderModalProps
                     void handleOpen();
                   }}
                   style={rowItemStyle(p === path)}
-                  title={p}
+                  data-tip={p}
                 >
                   {p}
                 </div>

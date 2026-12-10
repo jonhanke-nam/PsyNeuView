@@ -104,7 +104,7 @@ function OpenMenuOrderRows() {
       <button
         onClick={() => move(i, to)}
         disabled={!can}
-        title={can ? title : "The catalogs under development stay below the everyday sections"}
+        data-tip={can ? title : "The catalogs under development stay below the everyday sections"}
         style={{ ...arrow, opacity: can ? 1 : 0.3, cursor: can ? "pointer" : "default" }}
       >
         {glyph}
@@ -132,7 +132,7 @@ function OpenMenuOrderRows() {
           <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
             {(DEV_SECTIONS as readonly string[]).includes(id) && (
               <label
-                title={
+                data-tip={
                   developerMode
                     ? "Always shown in developer mode"
                     : "Show this catalog in the Open menu without developer mode"

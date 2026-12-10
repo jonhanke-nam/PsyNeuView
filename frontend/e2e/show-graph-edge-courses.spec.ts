@@ -211,7 +211,9 @@ test("a slow show_graph answer after an open in Auto still shows the whole graph
   // Longer than the view keeps fitting a newly opened graph (1.5 s).
   await page.waitForTimeout(2500);
   release();
-  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30000 });
+  // Attached, not visible: a straight up-and-down line has an empty box,
+  // which Playwright counts as hidden (#694).
+  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 30000 });
   await expectAllNodesInView(page);
 });
 
@@ -235,7 +237,9 @@ test("a slow show_graph answer leaves a view the user moved alone @ci", async ({
     .toBe(true);
 
   release();
-  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30000 });
+  // Attached, not visible: a straight up-and-down line has an empty box,
+  // which Playwright counts as hidden (#694).
+  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 30000 });
   // Long enough for a fit to have happened (it runs 50 ms after the layout).
   await page.waitForTimeout(1000);
   expect(await viewport(page)).toBe(before);

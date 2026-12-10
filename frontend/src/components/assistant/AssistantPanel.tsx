@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { registerCommand } from "@/shortcuts/commands";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useAssistantStore } from "@/stores/assistantStore";
 import type { AssistantEvent, Proposal } from "@/stores/assistantTypes";
 import { mcpConnectionWords, modelLabel, pendingProposals } from "@/utils/assistantProposals";
@@ -54,10 +55,12 @@ export function AssistantPanel() {
   const listRef = useRef<HTMLDivElement>(null);
 
   // The Stop shortcut (Mod+.) reaches here; it declines when nothing runs.
+  // Its tooltip names this platform's key.
+  const stopKeys = useShortcutKeys("app.stop");
   useEffect(
     () =>
       registerCommand("assistant.stop", () => {
-        if (useAssistantStore.getState().turn === "idle") return;
+        if (useAssistantStore.getState().turn === "idle") return false;
         void stop();
       }),
     [stop],
@@ -140,7 +143,7 @@ export function AssistantPanel() {
             Send
           </Button>
           {/* Stop is always reachable: shown whatever the state, enabled while a turn runs. */}
-          <Button kind="danger" data-testid="assistant-stop" disabled={turn === "idle"} onClick={() => void stop()} title="Stop the assistant (⌘.)">
+          <Button kind="danger" data-testid="assistant-stop" disabled={turn === "idle"} onClick={() => void stop()} data-tip={`Stop the assistant (${stopKeys})`}>
             Stop
           </Button>
         </div>
@@ -150,12 +153,12 @@ export function AssistantPanel() {
           {loadError ?? state}
         </span>
         {model && (
-          <span data-testid="assistant-model-name" style={{ color: "var(--pnv-text-hint)" }} title={`The model in use: ${settings.agent.model || "the service's default"} (Settings: AI assistant)`}>
+          <span data-testid="assistant-model-name" style={{ color: "var(--pnv-text-hint)" }} data-tip={`The model in use: ${settings.agent.model || "the service's default"} (Settings: AI assistant)`}>
             {model}
           </span>
         )}
         {tokensUsed > 0 && (
-          <span data-testid="assistant-tokens-used" style={{ color: "var(--pnv-text-hint)" }} title="Tokens the agent's service has reported for this session, against the limit in Settings">
+          <span data-testid="assistant-tokens-used" style={{ color: "var(--pnv-text-hint)" }} data-tip="Tokens the agent's service has reported for this session, against the limit in Settings">
             {tokensUsed.toLocaleString()} of {maxTokens.toLocaleString()} tokens
           </span>
         )}

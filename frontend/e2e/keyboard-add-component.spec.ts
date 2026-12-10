@@ -114,12 +114,17 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     await page.keyboard.press("Enter");
     const menu = page.getByTestId("palette-compact-flyout");
     await expect(menu).toBeVisible();
-    await expect(focused(page)).toHaveAttribute("data-testid", "palette-flyout-branch");
-    await expect(focused(page)).toContainText("Processing");
-    // The arrows move between rows, and wrap.
-    await page.keyboard.press("ArrowDown");
-    await expect(focused(page)).not.toContainText("Processing");
+    // #696: the first row is the first common component.
+    await expect(focused(page)).toHaveAttribute("data-testid", "palette-item-pick");
+    await expect(focused(page)).toContainText("TransferMechanism");
+    // The arrows move between rows, and wrap: Up from the first goes to the last.
     await page.keyboard.press("ArrowUp");
+    await expect(focused(page)).not.toContainText("TransferMechanism");
+    await page.keyboard.press("ArrowDown");
+    await expect(focused(page)).toContainText("TransferMechanism");
+    // Down to the Processing group, after the common components.
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
+    await expect(focused(page)).toHaveAttribute("data-testid", "palette-flyout-branch");
     await expect(focused(page)).toContainText("Processing");
     // Enter goes into the sub-menu, focus on its first row.
     await page.keyboard.press("Enter");
@@ -180,6 +185,10 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     const functions = palette.locator('[data-testid="palette-category"][data-category="functions"]');
     await functions.focus();
     await page.keyboard.press("Enter");
+    // #696: the common functions first (Linear, Logistic), then the groups.
+    await expect(focused(page)).toContainText("Linear");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
     await expect(focused(page)).toContainText("Transfer");
     await page.keyboard.press("Enter");
     await pickFromMenu(page, "Logistic");
@@ -214,7 +223,7 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
     await expect(functions).toBeFocused();
     // The graph shows it: the Inspector for color_input names Logistic.
     await page.locator('.react-flow__node[data-id="color_input"]').click();
-    await expect(page.locator('select[title^="Change function class"]')).toHaveValue("Logistic");
+    await expect(page.locator('select[data-tip^="Change function class"]')).toHaveValue("Logistic");
   });
 
   test("Esc cancels a keyboard pick and gives focus back; the mouse still places by click", async ({ page }) => {
@@ -240,7 +249,7 @@ test.describe("adding a component from the keyboard (#411)", { tag: "@ci" }, () 
 
     // A click picks it up with no keyboard placement: the hint says click.
     await page.locator('[data-testid="palette-item"][data-type="TransferMechanism"]').first().click();
-    await expect(page.getByTestId("place-component-hint")).toContainText("Click where the new");
+    await expect(page.getByTestId("place-component-hint")).toContainText("Placing TransferMechanism: click to add");
     await expect(placement).toHaveCount(0);
     await page.keyboard.press("Escape");
   });

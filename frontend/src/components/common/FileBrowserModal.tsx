@@ -147,7 +147,7 @@ export function FileBrowserModal({ onSelect, onCancel, onImport }: Props) {
                 key={r.path}
                 disabled={!r.exists}
                 onClick={() => browse(r.path)}
-                title={r.path}
+                data-tip={r.path}
                 style={chipStyle(entry?.path === r.path, r.exists)}
               >
                 {r.path.split("/").filter(Boolean).pop() || r.path}
@@ -161,11 +161,11 @@ export function FileBrowserModal({ onSelect, onCancel, onImport }: Props) {
             onClick={() => entry?.parent && browse(entry.parent)}
             disabled={!entry?.parent}
             style={UP_BTN}
-            title="Parent folder"
+            data-tip="Parent folder"
           >
             ↑ Up
           </button>
-          <span style={PATH_LABEL} title={entry?.path || ""}>
+          <span style={PATH_LABEL} data-tip={entry?.path || ""}>
             {entry?.path || ""}
           </span>
         </div>
@@ -182,7 +182,7 @@ export function FileBrowserModal({ onSelect, onCancel, onImport }: Props) {
             ))}
           {entry && !loading &&
             entry.files.map((f) => (
-              <div key={f.path} onClick={() => onSelect(f.path)} style={ROW} title={f.path}>
+              <div key={f.path} onClick={() => onSelect(f.path)} style={ROW} data-tip={f.path}>
                 <span style={{ width: 18 }}>📄</span>
                 {f.name}.py
               </div>

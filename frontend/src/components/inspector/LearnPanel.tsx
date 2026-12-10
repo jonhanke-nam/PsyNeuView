@@ -95,6 +95,9 @@ interface ProgressEvent {
 interface JobResult {
   finalLoss: number | null;
   epochLosses: number[];
+  // #683: the training diverged — its loss became infinite ("inf") or stopped
+  // being a number ("nan") at this epoch. Its weights were not kept.
+  diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
   epochs: number;
   learningRate: number | null;
   numTrials: number;
@@ -111,7 +114,8 @@ interface JobResult {
   weights?: WeightsStatus;
 }
 
-type JobPhase = "idle" | "submitting" | "running" | "done" | "error" | "canceled";
+// "diverged" (#683): the job finished, but its loss became NaN or infinite.
+type JobPhase = "idle" | "submitting" | "running" | "done" | "diverged" | "error" | "canceled";
 
 function isValidCell(s: string): boolean {
   const t = s.trim();
@@ -570,7 +574,7 @@ export function LearnPanel() {
             .then((r) => r.json())
             .then((snap) => {
               setResult(snap.result || null);
-              setPhase("done");
+              setPhase(snap.result?.diverged ? "diverged" : "done");
             })
             .catch(() => setPhase("done"));
         } else if (ev.type === "canceled") {
@@ -594,7 +598,7 @@ export function LearnPanel() {
             setProgress(snap.progress || []);
             if (snap.status === "done") {
               setResult(snap.result || null);
-              setPhase("done");
+              setPhase(snap.result?.diverged ? "diverged" : "done");
             } else if (snap.status === "error") {
               setError(snap.error || "Training failed");
               setErrorId(snap.result?.errorId || null);
@@ -860,7 +864,7 @@ export function LearnPanel() {
             style={{ width: 70 }}
           />
         </label>
-        <label title="Leave empty to use the model's own learning rate">
+        <label data-tip="Leave empty to use the model's own learning rate">
           Learning rate{" "}
           <input
             type="text"
@@ -872,7 +876,7 @@ export function LearnPanel() {
           />
         </label>
         {executionModes.length > 0 && (
-          <label title={selectedModeReason ?? "Execution mode used for training"}>
+          <label data-tip={selectedModeReason ?? "Execution mode used for training"}>
             Execution mode{" "}
             {/* #329: capped so the longer label keeps Start Learning on this
                 row at the Mac app's 1200px window. Closed, the select only
@@ -915,7 +919,7 @@ export function LearnPanel() {
             kind="primary" size="slim"
             onClick={handleStart}
             disabled={!allCellsValid || !lrValid || !compositionName}
-            title={!allCellsValid ? "Fix the highlighted cells first" : undefined}
+            data-tip={!allCellsValid ? "Fix the highlighted cells first" : undefined}
           >
             Start Learning
           </Button>
@@ -959,6 +963,13 @@ export function LearnPanel() {
               {jobId && <span style={{ color: "var(--pnv-text-faint)" }}> (job {jobId})</span>}
             </span>
           )}
+          {phase === "diverged" && result?.diverged && (
+            <span data-testid="learn-diverged" style={{ color: "var(--pnv-danger)", fontWeight: 600 }}>
+              Training diverged{result.diverged.epoch != null && <> at epoch {result.diverged.epoch}</>} (the{" "}
+              {metricWord} {result.diverged.value === "nan" ? "stopped being a number" : "became infinite"}). Try a
+              smaller learning rate.
+            </span>
+          )}
           {phase === "done" && (
             <span style={{ color: "var(--pnv-success)", fontWeight: 600 }}>
               Training complete — final {metricWord}{" "}
@@ -970,7 +981,7 @@ export function LearnPanel() {
           {phase === "done" && (result?.trial_seconds?.length ?? 0) > 0 && (
             <div
               data-testid="learn-trial-seconds"
-              title={`Each trial's mean time over the ${result?.epochs ?? ""} epochs`}
+              data-tip={`Each trial's mean time over the ${result?.epochs ?? ""} epochs`}
               style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", marginTop: 2 }}
             >
               Per trial:{" "}
@@ -1005,7 +1016,7 @@ export function LearnPanel() {
         <div data-testid="learn-metric-chart" style={{ marginBottom: 12 }}>
           <div
             data-testid="learn-metric-title"
-            title={spell(`${metric.description} (${metric.unit})`)}
+            data-tip={spell(`${metric.description} (${metric.unit})`)}
             style={{ fontSize: "var(--pnv-fs-12)", fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 4, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}
           >
             {metric.label} by Epoch
@@ -1192,7 +1203,7 @@ function NodeGrid({
                   {labelled.map((p) => (
                     <th
                       key={`l${p}`}
-                      title="One of this port's PsyNeuLink labels, or numbers"
+                      data-tip="One of this port's PsyNeuLink labels, or numbers"
                       style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", fontWeight: 500, padding: "0 4px" }}
                     >
                       {multi ? `${node.ports[p]?.name ?? `port ${p}`} label` : "label"}

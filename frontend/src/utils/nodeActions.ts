@@ -10,7 +10,7 @@ import { shapedBoxFor } from "@/utils/nodeBox";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { recordAction } from "@/utils/history";
-import { generateDefaultVarName } from "@/utils/defaultNaming";
+import { assignedNames, generateDefaultVarName } from "@/utils/defaultNaming";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { withBusy } from "@/stores/busyStore";
@@ -139,16 +139,36 @@ export async function focusComposition(label: string | null) {
 // backend and apply the result. Shared by the Inspector header (#612) and the
 // graph context menu (#737) so both surfaces use one implementation. Returns
 // null on success, or an error message (e.g. a collision) on failure.
+//
+// #699: a node whose variable and name are the same (one put down from the
+// Components panel) keeps them the same: `renameVariable` renames the variable
+// too, everywhere the code uses it, in the same write. One Undo step.
 export async function renameNode(
   varName: string,
   currentName: string,
   newName: string,
+  opts?: { renameVariable?: boolean },
 ): Promise<string | null> {
   const existing = useModelStore.getState().nodes
     .filter((n) => n.type === "mechanismNode" || n.type === "compositionNode")
     .map((n) => (n.data as { label?: string } | undefined)?.label)
-    .filter((l): l is string => !!l);
-  return renameDeclaration(varName, currentName, newName, existing);
+    .filter((l): l is string => !!l && l !== currentName);
+  const err = await renameDeclaration(varName, currentName, newName, existing, !!opts?.renameVariable);
+  // The step holds the renamed model, as adding a node's does: Undo goes back
+  // to the step before it.
+  if (!err && newName.trim() && newName.trim() !== currentName) recordAction(`Renamed ${currentName} to ${newName.trim()}`);
+  return err;
+}
+
+/**
+ * #699: set a mechanism's size, its `input_shapes=`: a number (one input of
+ * that size) or one per input port ("3, 2"). Kept only when PsyNeuLink builds
+ * the result; otherwise the code is left as it was and the reason comes back.
+ */
+export async function setNodeSize(varName: string, label: string, value: string): Promise<string | null> {
+  const err = await structuralChange({ action: "set_input_shapes", var_name: varName, value });
+  if (!err) recordAction(`Set the size of ${label} to ${value}`);
+  return err;
 }
 
 /**
@@ -177,7 +197,8 @@ async function structuralChange(changes: Record<string, unknown>): Promise<strin
     const resp = await fetch("/api/model/structural-change", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, changes }),
+      // The model sent back is in the view shown (#252).
+      body: JSON.stringify({ file_path: filePath, changes, ...modelViewOptions() }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) return data.detail || "The file couldn't be changed";
@@ -206,6 +227,7 @@ async function renameDeclaration(
   currentName: string,
   newName: string,
   existing: string[],
+  renameVariable = false,
 ): Promise<string | null> {
   const trimmed = newName.trim();
   const { filePath, setSource, loadModelFromServer } = useModelStore.getState();
@@ -223,6 +245,7 @@ async function renameDeclaration(
         new_name: trimmed,
         existing_names: existing,
         current_name: currentName,
+        rename_variable: renameVariable,
         ...modelViewOptions(), // #431: the model sent back is in the view shown
       }),
     });
@@ -287,11 +310,49 @@ export async function addNodeToModel(
     if (!answers) return false;
     defaults = { ...defaults, ...answers };
   }
-  // #181: auto-generate `New_<Type>_<n>` against names already declared
-  // in the active file (lineMap is the authoritative source). User renames
-  // afterwards via the inspector — see issue body for the rationale.
-  const existingNames = Object.keys(useModelStore.getState().lineMap);
-  const varName = generateDefaultVarName(mechType, existingNames);
+  // #698: one placement at a time. Each picks its name from the names the
+  // file has, and the page learns a new node's name only when its write comes
+  // back: two placements made together (Option-clicks, a drop and a click)
+  // both picked New_<Type>_1, and the second write was declared twice.
+  const placementId = newPlacementId();
+  return oneAtATime(() => placeNode(filePath, mechType, defaults, setSource, loadModel, addNotification, placementId, dropPosition, composition));
+}
+
+let placing: Promise<unknown> = Promise.resolve();
+
+/** Run placements one after another, in the order they were asked for (#698). */
+function oneAtATime<T>(run: () => Promise<T>): Promise<T> {
+  const next = placing.then(run, run);
+  placing = next.catch(() => undefined);
+  return next;
+}
+
+/** An id for one placement, so a retried write can't add it twice (#698). */
+function newPlacementId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  }
+}
+
+async function placeNode(
+  filePath: string,
+  mechType: string,
+  defaults: Record<string, string>,
+  setSource: (s: string) => void,
+  loadModel: (m: any, l?: any) => void,
+  addNotification: (type: any, msg: string) => void,
+  placementId: string,
+  dropPosition?: { x: number; y: number },
+  composition?: string,
+): Promise<boolean> {
+  // #181: auto-generate `New_<Type>_<n>` against names already in the active
+  // file. User renames afterwards via the inspector. #698: the code's own
+  // assignments count too, so a name is never reused while the graph (built
+  // from lineMap) is behind the code, or holding the last good graph.
+  const { lineMap, source } = useModelStore.getState();
+  const varName = generateDefaultVarName(mechType, [...Object.keys(lineMap), ...assignedNames(source)]);
   // #252: nothing the user creates appears off-screen. With no point chosen
   // (a menu, a shortcut, the assistant), it goes in the middle of the graph
   // as it is showing, not wherever the layout would put it.
@@ -332,6 +393,7 @@ export async function addNodeToModel(
           type: mechType,
           params: defaults,
           composition: compVarName,
+          placement_id: placementId,
         },
       }),
     });
@@ -367,7 +429,8 @@ export async function addNodeToModel(
     recordAction(`Added ${mechType} "${varName}"`);
     // A model it broke says so instead (#353).
     if (editBroke(data.model)) return false;
-    addNotification("success", `Added ${mechType} "${varName}"`);
+    // #699: say where it is named and sized.
+    addNotification("success", `Added ${mechType} "${varName}". ${/Mechanism$/.test(mechType) ? "Name it and set its size" : "Name it"} in the Inspector.`);
     return true;
   } catch (e) {
     addNotification("error", `Failed to add node: ${e}`);

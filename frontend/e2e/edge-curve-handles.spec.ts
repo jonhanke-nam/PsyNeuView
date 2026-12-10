@@ -94,7 +94,7 @@ test("a selected Smooth arrow shows handles; dragging one shapes the curve, save
   expect(cubics(shaped)).toBe(1);
 
   // One History step, named for the arrow.
-  await expect(page.getByTestId("undo-button")).toHaveAttribute("title", new RegExp(`^Undo: Reshaped arrow .+ \\(${literal(modLabel("z"))}\\)$`));
+  await expect(page.getByTestId("undo-button")).toHaveAttribute("data-tip", new RegExp(`^Undo: Reshaped arrow .+ \\(${literal(modLabel("z"))}\\)$`));
 
   // Saved with the layout: the source's handle, and the tension it is drawn with.
   await expect

@@ -52,7 +52,7 @@ test.describe("which model is open (#422)", { tag: "@ci" }, () => {
       await page.getByTestId("open-menu-list").locator(`[data-catalog-label="${ref.title}"]`).click();
       await expectTitle(page, ref.title, { file: `${ref.name}.py` }, "Reference");
       await expect(page).toHaveTitle(`${ref.title} — PsyNeuView`);
-      await expect(page.getByTestId("model-title")).toHaveAttribute("title", new RegExp(`${ref.name}\\.py`));
+      await expect(page.getByTestId("model-title")).toHaveAttribute("data-tip", new RegExp(`${ref.name}\\.py`));
     }
   });
 

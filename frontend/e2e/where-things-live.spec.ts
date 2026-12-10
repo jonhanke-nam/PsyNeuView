@@ -88,7 +88,7 @@ test("Folders lists every location with a path, and whose it is", { tag: "@ci" }
     for (const id of ["project-folder", `catalog-${catalog.id}`, "library", "references", "demos"]) {
       const row = where.getByTestId(`location-${id}`);
       await expect(row).toBeVisible();
-      await expect(row.getByTestId(pathOf(id))).toHaveAttribute("title", /^\//);
+      await expect(row.getByTestId(pathOf(id))).toHaveAttribute("data-tip", /^\//);
       await expect(row.getByTestId("location-ownership")).toHaveText(/yours to edit|managed for you/);
     }
     await expect(where.getByTestId("location-project-folder").getByTestId("location-ownership")).toHaveText("yours to edit");
@@ -101,7 +101,7 @@ test("Folders lists every location with a path, and whose it is", { tag: "@ci" }
     // the harness's folder here, ~/.psyneuview/working-copies for a user.
     const working = where.getByTestId("location-working-copies");
     await expect(working).toContainText("Working copies of included models");
-    await expect(working.getByTestId("location-working-copies-path")).toHaveAttribute("title", sessionWorkingDir());
+    await expect(working.getByTestId("location-working-copies-path")).toHaveAttribute("data-tip", sessionWorkingDir());
     // In a browser there is no Finder to show; the path can be copied.
     await expect(where.getByRole("button", { name: "Copy path" }).first()).toBeVisible();
     await expect(where.getByRole("button", { name: "Show in Finder" })).toHaveCount(0);
@@ -111,7 +111,7 @@ test("Folders lists every location with a path, and whose it is", { tag: "@ci" }
     await expect(page.getByTestId("settings-content-developer")).toBeVisible();
     for (const id of ["psyneuview", "psyneulink"]) {
       const row = page.getByTestId("install-locations").getByTestId(`location-${id}`);
-      await expect(row.getByTestId(`location-${id}-path`)).toHaveAttribute("title", /^\//);
+      await expect(row.getByTestId(`location-${id}-path`)).toHaveAttribute("data-tip", /^\//);
       await expect(row.getByTestId("location-ownership")).toHaveText(/yours to edit|managed for you/);
     }
   } finally {
@@ -134,7 +134,7 @@ test("Show in Finder asks the Mac app, and says why when it refuses", { tag: "@c
   await stubFileBridge(page, "supported");
   await openFolders(page);
   const row = page.getByTestId("location-project-folder");
-  const folder = await row.getByTestId(pathOf("project-folder")).getAttribute("title");
+  const folder = await row.getByTestId(pathOf("project-folder")).getAttribute("data-tip");
   await row.getByRole("button", { name: "Show in Finder" }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__pnvFileMessages.at(-1))).toEqual({
     op: "reveal", path: folder,
@@ -147,7 +147,7 @@ test("with an older Mac app, Show in Finder copies the path and asks for an upda
   await stubFileBridge(page, "old-app");
   await openFolders(page);
   const row = page.getByTestId("location-project-folder");
-  const folder = await row.getByTestId(pathOf("project-folder")).getAttribute("title");
+  const folder = await row.getByTestId(pathOf("project-folder")).getAttribute("data-tip");
   await row.getByRole("button", { name: "Show in Finder" }).click();
   await expect(row.getByTestId("reveal-note")).toHaveText(
     "Copied the path. Update the PsyNeuView app to open folders in Finder.",

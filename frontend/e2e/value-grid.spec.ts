@@ -82,7 +82,7 @@ test.describe("a layer's values as a grid (#1387)", { tag: "@ci" }, () => {
     );
     expect(new Set(shades).size, "two shades for ±1").toBe(2);
     // A cell names its unit and value on hover.
-    await expect(trial2.locator(".value-grid-cell").nth(6)).toHaveAttribute("title", /hopfield\[6\].*-1$/);
+    await expect(trial2.locator(".value-grid-cell").nth(6)).toHaveAttribute("data-tip", /hopfield\[6\].*-1$/);
     await shot(page, "02-after-grid-in-run-results.png");
 
     // The pill draws the grid at its own height, so the node keeps its size.

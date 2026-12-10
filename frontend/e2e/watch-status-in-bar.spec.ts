@@ -65,7 +65,7 @@ test.describe("Watching-for-changes status (#103)", { tag: "@ci" }, () => {
     expect(paneBox.y - (barBox.y + barBox.height)).toBeLessThan(4);
 
     // The tooltip says what it means.
-    const title = await indicator.getAttribute("title");
+    const title = await indicator.getAttribute("data-tip");
     expect(title).toMatch(/PsyNeuView is watching this file/);
     expect(title).toMatch(/Edits made outside PsyNeuView appear here automatically/);
 

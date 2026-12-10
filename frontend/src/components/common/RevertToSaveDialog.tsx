@@ -106,7 +106,7 @@ function RevertToSave({ filePath, target }: { filePath: string; target: RevertTa
         }}
       >
         <DialogHeader title={`Revert the file to the save of ${when}`} titleId="revert-to-save-title" onClose={hide}>
-          <span style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", fontFamily: MONO }} title={filePath}>
+          <span style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", fontFamily: MONO }} data-tip={filePath}>
             {fileName}
           </span>
         </DialogHeader>

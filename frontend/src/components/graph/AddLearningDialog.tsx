@@ -157,7 +157,7 @@ function AddLearning({ request }: { request: AddLearningRequest }) {
                   <label
                     key={t.id}
                     data-testid={`add-learning-type-${t.id}`}
-                    title={opt.valid ? t.about : opt.reason ?? undefined}
+                    data-tip={opt.valid ? t.about : opt.reason ?? undefined}
                     style={{
                       display: "flex", gap: 8, alignItems: "baseline", padding: "3px 0",
                       color: opt.valid ? "var(--pnv-text-body)" : "var(--pnv-text-faint)",
@@ -204,7 +204,7 @@ function AddLearning({ request }: { request: AddLearningRequest }) {
           )}
 
           {!autodiff && !request.problem && full.length > 0 && (
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }} title="Leave empty for PsyNeuLink's default learning rate">
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }} data-tip="Leave empty for PsyNeuLink's default learning rate">
               <span style={{ fontWeight: 600 }}>Learning rate</span>
               <input
                 data-testid="add-learning-rate"

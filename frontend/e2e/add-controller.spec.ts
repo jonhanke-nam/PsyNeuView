@@ -131,8 +131,8 @@ test.describe("add a controller to a composition (#658)", { tag: "@ci" }, () => 
     // (A re-fit of the canvas, when the run's results resized it, is a view
     // step of its own and comes first: #533.)
     const undo = page.getByTestId("undo-button");
-    if (/re-fit/.test((await undo.getAttribute("title")) ?? "")) await undo.click();
-    await expect(undo).toHaveAttribute("title", /Added the controller of comp/);
+    if (/re-fit/.test((await undo.getAttribute("data-tip")) ?? "")) await undo.click();
+    await expect(undo).toHaveAttribute("data-tip", /Added the controller of comp/);
     await undo.click();
     await expect.poll(() => source(page)).not.toContain("add_controller");
     await expect(ctrlNode).toHaveCount(0, { timeout: 30_000 });

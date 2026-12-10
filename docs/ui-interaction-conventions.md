@@ -254,6 +254,37 @@ checks the handles and every listed fold with the mouse and the keyboard.
 - Repeated element? Use a CSS class, not `onMouseEnter`.
 - Does it fold something? Use `PanelEdgeHandle` (a panel edge) or `DisclosureArrow`
   in a button with `aria-expanded` (a row), as above.
+- Does it have a tooltip? Write `data-tip="…"`, never `title="…"` (see below).
+
+## Tooltips: the app's own, never the browser's (#662)
+
+Every tooltip is drawn by `components/common/AppTooltip.tsx`, mounted once at
+the app's root: give the element a `data-tip` and it gets one. It is kept
+inside the window (flipping above the control when there is no room below),
+shows after the same pause on hover everywhere (`TOOLTIP_DELAY_MS`) and at
+once on keyboard focus, describes the control while it shows
+(`aria-describedby`), uses the palette's tooltip tokens, and fades in except
+under Reduce motion.
+
+The browser's tooltip (`title`) is not used: the operating system draws it,
+so the Mac app's window could cut it off, and it never shows on keyboard
+focus. Where a `title` was a control's only name — a symbol or icon button —
+the same words are its `aria-label` too.
+
+`src/tooltipGuard.test.ts` fails on a `title` on an element. Its allowlist:
+
+- `<option title>`: a dropdown's list is drawn by the operating system,
+  outside the page, where the app's tooltip can't go.
+- React Flow's zoom and lock buttons set their own `title`; the tooltip moves
+  it to `data-tip` (`ADOPTED_TITLES`).
+- The SVG `<title>`s in PsyNeuLink's own show_graph pictures (the Show
+  Graph panel) are its drawing, not the app's code. An SVG `<title>` written
+  in the app's code is flagged: put a `data-tip` on the shape instead (on a
+  line, the tooltip goes by the pointer).
+
+`e2e/tooltips-everywhere.spec.ts` checks a page for any `title` left, and a
+sample of controls in each area for the tooltip on keyboard focus and inside
+the window at its edge.
 
 ## History
 

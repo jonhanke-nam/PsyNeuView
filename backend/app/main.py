@@ -150,6 +150,9 @@ async def lifespan(app: FastAPI):
     if experimental.started_on():
         mcp_link.release()
     pnl_updates.stop()
+    # #681: no model worker outlives the server.
+    from app.services.sandbox import shutdown_workers
+    shutdown_workers()
 
 
 def _announce_what_is_running() -> None:
@@ -332,6 +335,16 @@ async def _run_stopped(request, exc: _run_limits.RunStopped):
     """A model run stopped by its memory, processor-time or process limit
     (#179, B3): 422 with the plain-English reason, not a crash."""
     return JSONResponse(status_code=422, content={"detail": str(exc), "reason": "run_limit", "limit": exc.reason})
+
+
+from app.services import worker_crashes as _worker_crashes  # noqa: E402
+
+
+@app.exception_handler(_worker_crashes.EngineCrashed)
+async def _engine_crashed(request, exc: _worker_crashes.EngineCrashed):
+    """A model worker that crashed (#684): the plain message, with the
+    record; the worker has already been restarted."""
+    return JSONResponse(status_code=500, content={"detail": str(exc), "reason": "engine_crash", "crash": exc.crash})
 
 
 @app.exception_handler(edit_lock.ModelIsViewOnly)

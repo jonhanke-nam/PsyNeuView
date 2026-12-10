@@ -314,7 +314,7 @@ export function DeveloperTestsModal({ onCancel, onExtracted }: DeveloperTestsMod
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
               }}
-              title={sourceTree}
+              data-tip={sourceTree}
             >
               {sourceTree}
             </div>
@@ -402,7 +402,7 @@ export function DeveloperTestsModal({ onCancel, onExtracted }: DeveloperTestsMod
                       aria-expanded={!collapsed}
                       style={fileHeaderStyle}
                       onClick={() => toggleFile(g.file)}
-                      title={g.file}
+                      data-tip={g.file}
                     >
                       <DisclosureArrow open={!collapsed} small />
                       {g.shortFile}
@@ -435,7 +435,7 @@ export function DeveloperTestsModal({ onCancel, onExtracted }: DeveloperTestsMod
                                   void handleExtract();
                                 }}
                                 style={rowItemStyle(isSelected, !!disabledReason)}
-                                title={
+                                data-tip={
                                   disabledReason
                                     ? `Can't extract: ${disabledReason}`
                                     : `${g.shortFile}::${m.qualified_name}`

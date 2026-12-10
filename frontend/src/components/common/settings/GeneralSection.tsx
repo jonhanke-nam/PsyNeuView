@@ -6,11 +6,14 @@
  * PsyNeuLink version to use (the simple view of Developer's full form,
  * #1295), autosave (#1347), and where new models' layout files go. The
  * narration voice is in Tutorials and Voice. My Project
- * Folder itself is in Folders, with every other folder.
+ * Folder itself is in Folders, with every other folder. And how long a run
+ * may take before it is stopped (#681).
  */
 
 import { DEFAULT_LIVE_PREVIEW_MS, LIVE_PREVIEW_DELAYS, useLivePreviewStore } from "@/stores/livePreviewStore";
 import { useEffect, useState } from "react";
+import { DEFAULT_PLACE_MODE, PLACE_MODES, isPlaceMode, usePlaceModeStore } from "@/stores/placeModeStore";
+import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { useGitHubStore } from "@/stores/githubStore";
 import {
@@ -78,10 +81,14 @@ export function GeneralSection({
         <div style={{ ...mutedStyle, marginTop: 10 }}>Where models are saved, and every other folder: Folders.</div>
       </Group>
       <Group id="editing-graph" title="Editing the graph">
+        <PlaceModeRow />
         <ProjectionOrderRow />
       </Group>
       <Group id="run-inputs" title="Run inputs">
         <InputCellGridRow />
+      </Group>
+      <Group id="running-models" title="Running models">
+        <RunTimeLimitRow />
       </Group>
       <Group id="busy-indicator" title="Busy indicator">
         <BusyThresholdRow />
@@ -383,6 +390,39 @@ function LivePreviewRow() {
 }
 
 /**
+ * #696: after placing a component, keep it picked up for the next one (the
+ * default), or put it back after one.
+ */
+function PlaceModeRow() {
+  const mode = usePlaceModeStore((s) => s.mode);
+  const setMode = usePlaceModeStore((s) => s.setMode);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 10 }}>
+      <SettingLabel title="After placing a component" htmlFor="setting-place-mode">
+        A component picked up in the Components panel goes where you click on the graph. Keep placing
+        puts down another at each click until you press Esc, click the picked item again or pick something
+        else; a projection stays ready for the next pair of nodes. Place once puts it back after one
+        ({optionKeyName()}-click still places several).
+      </SettingLabel>
+      <select
+        id="setting-place-mode"
+        data-testid="setting-place-mode"
+        value={mode}
+        onChange={(e) => { if (isPlaceMode(e.target.value)) setMode(e.target.value); }}
+        style={{ marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" }}
+      >
+        {PLACE_MODES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_PLACE_MODE ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/**
  * #618: which end of a projection is clicked first, when one is picked up
  * in the Components panel (or dropped from it onto a node).
  */
@@ -470,6 +510,95 @@ function BusyThresholdRow() {
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/**
+ * How long a run may take before it is stopped (#681). Stored by the backend,
+ * which enforces it; 120 seconds by default, 5 to 3600. A run stopped at the
+ * limit says which trial was running and why it may never have finished.
+ */
+function RunTimeLimitRow() {
+  const addNotification = useNotificationStore((s) => s.addNotification);
+  const [limits, setLimits] = useState<{ seconds: number; min: number; max: number } | null>(null);
+  const [draft, setDraft] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/settings/run-time-limit")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (live && data) {
+          setLimits({ seconds: data.seconds, min: data.min, max: data.max });
+          setDraft(String(data.seconds));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const save = async (n: number) => {
+    if (!limits || n === limits.seconds) return;
+    try {
+      const resp = await fetch("/api/settings/run-time-limit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seconds: n }),
+      });
+      if (!resp.ok) throw new Error((await resp.json()).detail ?? resp.statusText);
+      const data = await resp.json();
+      setLimits({ seconds: data.seconds, min: data.min, max: data.max });
+    } catch (e: any) {
+      addNotification("error", `Couldn't change the run time limit: ${e?.message || e}`);
+    }
+  };
+
+  const clamp = (n: number) =>
+    limits ? Math.max(limits.min, Math.min(limits.max, Math.round(Number.isFinite(n) ? n : limits.seconds))) : n;
+  const commit = () => {
+    const n = clamp(Number(draft));
+    setDraft(String(n));
+    void save(n);
+  };
+
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ fontWeight: 500 }}>Stop a run after</span>
+        <input
+          type="number"
+          data-testid="setting-run-time-limit"
+          min={limits?.min}
+          max={limits?.max}
+          step={1}
+          value={draft}
+          disabled={!limits}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            // Kept as typed, like autosave's delay (#37); out of range waits for blur/Enter.
+            const n = Number(e.target.value);
+            if (e.target.value !== "" && Number.isInteger(n) && n === clamp(n)) void save(n);
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+          }}
+          style={{ width: 70, fontSize: "var(--pnv-fs-12)", padding: "2px 4px" }}
+        />
+        seconds
+        {limits && (
+          <span style={{ color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-12)" }}>
+            ({limits.min}–{limits.max})
+          </span>
+        )}
+      </label>
+      <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
+        A run that takes longer is stopped, and the Run tab says which trial was running and why it may never have
+        finished, such as a decision that never reaches its threshold. You can also stop a run yourself with Stop (⌘.).
+      </span>
     </div>
   );
 }

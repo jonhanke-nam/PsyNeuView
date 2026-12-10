@@ -324,7 +324,7 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     await page.getByTestId("settings-section-assistant").click();
     const off = "Turn the assistant on first; nothing is sent until you do.";
     await expect(page.getByTestId("assistant-test-connection")).toBeDisabled();
-    await expect(page.getByTestId("assistant-test-connection")).toHaveAttribute("title", off);
+    await expect(page.getByTestId("assistant-test-connection")).toHaveAttribute("data-tip", off);
     await expect(page.getByTestId("assistant-test-connection-off")).toContainText(off);
     await expect(page.getByTestId("assistant-models-refresh")).toBeDisabled();
     await expect(page.getByTestId("assistant-models-off")).toContainText(off);
@@ -427,11 +427,11 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     expect(stub.accepted).toEqual(["p1"]);
     await expect(page.locator(".cm-content")).toContainText("slope=2");
     await expect(page.locator(".cm-content")).not.toContainText("import os");
-    await expect(page.getByTestId("undo-button")).toHaveAttribute("title", /^Undo: Assistant: Set the slope of sender_mech to 2 \((⌘Z|Ctrl\+Z)\)$/);
+    await expect(page.getByTestId("undo-button")).toHaveAttribute("data-tip", /^Undo: Assistant: Set the slope of sender_mech to 2 \((⌘Z|Ctrl\+Z)\)$/);
 
     await page.getByTestId("undo-button").click();
     await expect(page.locator(".cm-content")).not.toContainText("slope=2");
-    await expect(page.getByTestId("undo-button")).not.toHaveAttribute("title", /Assistant/);
+    await expect(page.getByTestId("undo-button")).not.toHaveAttribute("data-tip", /Assistant/);
   });
 
   test("free-form Python is called out, and a stale proposal says so", async ({ page }) => {
@@ -533,6 +533,6 @@ test.describe("AI assistant (#179)", { tag: ["@ci", "@assistant"] }, () => {
     // And it is listed with the other shortcuts.
     await openSettings(page);
     await page.getByTestId("settings-section-shortcuts").click();
-    await expect(page.getByTestId("setting-keyboard-shortcuts")).toContainText("Stop the assistant");
+    await expect(page.getByTestId("setting-keyboard-shortcuts")).toContainText("Stop the run or the assistant");
   });
 });

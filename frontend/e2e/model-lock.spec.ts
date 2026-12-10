@@ -102,7 +102,7 @@ mutatingTest("no tag when unlocked; lock from the Layout menu, unlock from the t
 
   // Locked: the tag appears, and the lock is in the model's layout file.
   await expect(lockTag(page)).toHaveText("view only");
-  await expect(lockTag(page)).toHaveAttribute("title", /Click to unlock/);
+  await expect(lockTag(page)).toHaveAttribute("data-tip", /Click to unlock/);
   await shot(page, "03-locked-view-only-tag");
   await docsShot(page, "locked-view-only-tag");
   const layoutFile = layoutFileFor(workingCopy);

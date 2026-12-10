@@ -92,7 +92,9 @@ test.describe("the system's own pointers over the graph (#640)", { tag: "@ci" },
     await tm.click();
     await expect(tm).toHaveAttribute("data-armed", "true");
     expect(await cursorOf(page, ".react-flow__pane")).toBe("copy");
-    expect(await cursorOf(page, ".react-flow__node")).toBe("copy");
+    // Keep placing (#696, the default): a click on a mechanism selects it
+    // rather than placing, so over one the pointer is the plain arrow.
+    expect(await cursorOf(page, ".react-flow__node-mechanismNode")).toBe("default");
     await page.keyboard.press("Escape");
     await expect(tm).not.toHaveAttribute("data-armed", "true");
 

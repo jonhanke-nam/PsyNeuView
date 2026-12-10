@@ -629,7 +629,7 @@ function BlankLoadPanelsRow() {
           return (
             <label
               key={o.id}
-              title={keeps ? "One of the graph, the code editor and the Inspector panel has to stay ticked" : undefined}
+              data-tip={keeps ? "One of the graph, the code editor and the Inspector panel has to stay ticked" : undefined}
               style={{ display: "flex", gap: 8, alignItems: "center", cursor: keeps || !allowBlank ? "default" : "pointer" }}
             >
               <input
@@ -931,7 +931,7 @@ function PointerSizeRow() {
         {/* The pointer as it will show (and, for #40's, its pressed look), and the real pointer over this box. */}
         <div
           data-testid="graph-pointer-preview"
-          title="Move the pointer here to see it"
+          data-tip="Move the pointer here to see it"
           style={{
             marginTop: 6,
             minWidth: 128,
@@ -958,7 +958,7 @@ function PointerSizeRow() {
               width={pressed.px}
               height={pressed.px}
               alt={`The ${name} while the button is held`}
-              title={pointer === "hand" ? "While you drag" : "While the button is held"}
+              data-tip={pointer === "hand" ? "While you drag" : "While the button is held"}
               draggable={false}
             />
           )}

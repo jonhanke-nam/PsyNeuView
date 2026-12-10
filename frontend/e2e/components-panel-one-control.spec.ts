@@ -18,6 +18,7 @@
  */
 import { readOnlyTest as test, expect } from "./test-base";
 import type { Locator, Page } from "@playwright/test";
+import { tip } from "./tip";
 
 async function openStroop(page: Page) {
   await page.goto("/");
@@ -113,8 +114,8 @@ test.describe("the Components panel has one control, like the other panels (#553
     await expect(page.getByTestId("palette-toggle")).toHaveCount(0);
 
     // No toggle inside the panel any more: the ✕ that hid it outright is gone.
-    await expect(palette.getByTitle("Close palette")).toHaveCount(0);
-    await expect(page.getByTitle("Hide object palette")).toHaveCount(0);
+    await expect(palette.locator(tip("Close palette"))).toHaveCount(0);
+    await expect(page.locator(tip("Hide object palette"))).toHaveCount(0);
 
     // Open: the word list, the tab says fold.
     await expect(palette.getByTestId("palette-fold")).toBeVisible();

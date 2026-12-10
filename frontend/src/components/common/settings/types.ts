@@ -41,6 +41,21 @@ export interface SettingsInfo {
   /** Experimental features (#200): whether the AI assistant is on, and which kind of agent. */
   experimental?: { assistant?: Record<string, unknown> } & Record<string, unknown>;
   os_sandbox?: { state: string; mechanism?: string | null; reason?: string | null; why?: string } & Record<string, unknown>;
+  /** Model workers that crashed this launch (#684), oldest first: never silent. */
+  engine_crashes?: EngineCrash[];
+}
+
+/** One model worker that died from a crash signal (#684). */
+export interface EngineCrash {
+  time: string;
+  signal: number;
+  signal_name: string;
+  task: string | null;
+  worker: string;
+  /** The model file's name only. */
+  model: string | null;
+  pid: number | null;
+  message: string;
 }
 
 export interface InstallCapabilities {

@@ -71,7 +71,7 @@ async function nodeBox(page: Page, name: string) {
 async function dotsFor(page: Page, prefix: string) {
   return page.locator('[data-testid="edge-port-dot"]').evaluateAll((dots, prefix) =>
     dots.flatMap((d) => {
-      const title = d.querySelector("[title]")?.getAttribute("title") ?? "";
+      const title = d.querySelector("[data-tip]")?.getAttribute("data-tip") ?? "";
       if (!title.startsWith(prefix)) return [];
       const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec((d as HTMLElement).style.transform);
       return m ? [{ x: parseFloat(m[1]), y: parseFloat(m[2]), title }] : [];
@@ -115,7 +115,7 @@ test.describe("node shapes follow show_graph (#192, #193)", { tag: "@ci" }, () =
     await expect(em).toBeVisible({ timeout: 30_000 });
     const emBody = em.locator("[data-node-shape]");
     await expect(emBody).toHaveAttribute("data-node-shape", "rectangle");
-    await expect(emBody).toHaveAttribute("title", /^Collapsed composition: .*rectangle/);
+    await expect(emBody).toHaveAttribute("data-tip", /^EM · .+\nCollapsed composition: .*rectangle/);
     await expect(emBody).toHaveCSS("border-top-left-radius", "0px");
     await expect(emBody.getByTestId("node-name")).toHaveText("EM");
     await expect(page.locator('.react-flow__edge[data-id*="EM Input_CIM["]')).toHaveCount(3);
@@ -150,7 +150,7 @@ test.describe("node shapes follow show_graph (#192, #193)", { tag: "@ci" }, () =
     await expect(page.locator('[data-node-shape="rectangle"]')).toHaveCount(0);
     const scoresBody = scores.locator("[data-node-shape]");
     await expect(scoresBody).toHaveAttribute("data-node-shape", "octagon");
-    await expect(scoresBody).toHaveAttribute("title", /^Feedback sender: .*octagon/);
+    await expect(scoresBody).toHaveAttribute("data-tip", /\nFeedback sender: .*octagon/);
     await expect(scoresBody.locator('[data-testid="node-shape-outline"] polygon[data-outline="outer"]')).toHaveCount(1);
     await expect(page.locator('[data-node-shape="octagon"]')).toHaveCount(1);
     // The box has no CSS border of its own: the drawn octagon is the outline.
@@ -189,7 +189,7 @@ test.describe("node shapes follow show_graph (#192, #193)", { tag: "@ci" }, () =
     await expect(ctrl).toBeVisible({ timeout: 30_000 });
     const body = ctrl.locator("[data-node-shape]");
     await expect(body).toHaveAttribute("data-node-shape", "doubleoctagon");
-    await expect(body).toHaveAttribute("title", /^Controller: .*double octagon/);
+    await expect(body).toHaveAttribute("data-tip", /\nController: .*double octagon/);
     await expect(body.locator('polygon[data-outline="outer"]')).toHaveCount(1);
     await expect(body.locator('polygon[data-outline="inner"]')).toHaveCount(1);
     // The plain mechanism beside it is still an oval, drawn by its CSS border.

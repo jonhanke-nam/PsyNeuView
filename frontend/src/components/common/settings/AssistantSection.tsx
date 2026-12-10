@@ -529,7 +529,7 @@ function ModelChoice({
           kind="small"
           data-testid="assistant-models-refresh"
           disabled={agent.type === "none" || !on || models.loading}
-          title={on ? "Ask the service for its list of models again" : OFF_NOTHING_SENT}
+          data-tip={on ? "Ask the service for its list of models again" : OFF_NOTHING_SENT}
           onClick={() => void loadModels()}
         >
           Refresh
@@ -767,7 +767,7 @@ function ApiKeySetting() {
           kind="small"
           data-testid="assistant-test-connection"
           disabled={agentType === "none" || !on || testing}
-          title={
+          data-tip={
             agentType === "none" ? "Choose an agent first" : !on ? OFF_NOTHING_SENT : "Send one small request to check the key, the model and the network"
           }
           onClick={() => void test()}

@@ -344,6 +344,7 @@ def train(
         stimuli["targets"] = pnl_targets
 
     epoch_values: list = []
+    diverged = None
     abs_changes: list = []
     warnings: list[str] = []
     before = _snapshot(projs, comp)
@@ -360,8 +361,13 @@ def train(
             extra["absolute"] = absolute
         else:
             value = float(np.mean(trial_errors)) if trial_errors else None
+        # #683: a loss that became NaN or infinite means the training diverged;
+        # say at which epoch, and stop, since every later epoch stays so.
+        if value is not None and not np.isfinite(value):
+            diverged = {"epoch": e + 1, "value": "nan" if np.isnan(value) else "inf"}
+            extra["nonFinite"] = diverged["value"]
         value = _finite(value)
-        if value is None and not warnings:
+        if value is None and not warnings and diverged is None:
             warnings.append(
                 f"Epoch {e + 1}: the {profile['metric']['label'].lower()} was not a finite "
                 "number — the weights may have diverged. Try a smaller learning rate or "
@@ -370,9 +376,12 @@ def train(
         epoch_values.append(value)
         if on_epoch is not None:
             on_epoch(e + 1, value, extra)
+        if diverged is not None:
+            break
 
     return {
         "epoch_values": epoch_values,
+        "diverged": diverged,
         "abs_changes": abs_changes,
         "warnings": warnings,
         "trial_seconds": trial_seconds,
@@ -496,6 +505,8 @@ def learn_pathway_composition(
         # per epoch (a compiled mode).
         "trial_seconds": mean_trial_seconds(trained["trial_seconds"], num_trials, epochs),
     }
+    if trained.get("diverged"):
+        response["diverged"] = trained["diverged"]
     if profile["metric"]["id"] == "weight_change":
         response["epochWeightChangeAbsolute"] = trained["abs_changes"]
     return response

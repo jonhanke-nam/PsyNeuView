@@ -261,7 +261,9 @@ const loaded = (page: Page) =>
 /** Wait for show_graph's arrangement to land: it draws the edges on its courses. */
 async function showGraphLanded(page: Page) {
   await expect(layoutSelect(page)).toHaveValue("showgraph");
-  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30000 });
+  // Attached, not visible: a straight up-and-down line has an empty box,
+  // which Playwright counts as hidden (#694).
+  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 30000 });
 }
 
 /** Wait for Layered's arrangement to land. */
@@ -619,14 +621,14 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
     // Automatic: the setting looks after it.
     await openLayoutMenu();
     await expect(tidy).toHaveAttribute("aria-disabled", "true");
-    await expect(tidy).toHaveAttribute("title", /automatic/);
+    await expect(tidy).toHaveAttribute("data-tip", /automatic/);
     await page.keyboard.press("Escape");
 
     await toCustomLayout(page);
     // Nothing to tidy yet.
     await openLayoutMenu();
     await expect(tidy).toHaveAttribute("aria-disabled", "true");
-    await expect(tidy).toHaveAttribute("title", /already/);
+    await expect(tidy).toHaveAttribute("data-tip", /already/);
     await page.keyboard.press("Escape");
 
     // Dragging is free by default: an input dragged to the top breaks the rule.

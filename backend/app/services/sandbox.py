@@ -21,12 +21,12 @@ import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from app.services import os_sandbox, recent_errors, run_limits
+from app.services import os_sandbox, recent_errors, run_limits, worker_crashes
 from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from typing import Callable, Optional
 
-from app.services import open_limits
+from app.services import open_limits, run_time_limit
 
 from app.services.stderr_summary import (
     count_warnings as count_stderr_warnings,
@@ -44,6 +44,11 @@ WORKER_READY_TIMEOUT = 120
 # Opening (building) a model has its own limit, 120 s unless
 # PSYNEUVIEW_OPEN_SECONDS says otherwise: see open_limits (#509).
 RUN_TIMEOUT = 300  # 5 minutes for execution runs
+# A run ("run") has its own limit, a setting (120 s by default): see
+# run_time_limit (#681). RUN_TIMEOUT stays for developer-mode introspection.
+
+#: How long a worker asked to end (SIGTERM) has before it is killed (#681).
+STOP_GRACE_SECONDS = 2
 
 # Tasks that run the model rather than only build it: they keep RUN_TIMEOUT
 # and are never stopped by Cancel on an open (#509).
@@ -213,9 +218,19 @@ class WarmWorker:
 
     @staticmethod
     def _kill(proc: subprocess.Popen | None) -> None:
+        """End a worker cleanly (#681): asked to end first (SIGTERM), and only
+        if it hasn't within a moment, killed. Either way it is waited for, so
+        no worker outlives the server or is left behind as a zombie."""
         if proc is None:
             return
         try:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=STOP_GRACE_SECONDS)
+                    return
+                except subprocess.TimeoutExpired:
+                    pass
             proc.kill()
             proc.wait(timeout=2)
         except Exception:
@@ -322,6 +337,9 @@ class WarmWorker:
         cancellable = _cancellable_now()
         if cancellable:
             _open_started(self)
+        stoppable = task == "run"
+        if stoppable:
+            _run_started(self)
         watch = run_limits.Watch(self._task_pid, self._end_task)
         try:
             result = self._send_unwatched(task, params, timeout, on_progress)
@@ -329,6 +347,9 @@ class WarmWorker:
             reason = watch.stop()
             if cancellable:
                 _open_finished(self)
+            stopped = _run_finished(self) if stoppable else False
+        if stopped and isinstance(result, dict) and result.get("error") and not result.get("run_stopped"):
+            return {"error": run_time_limit.STOPPED_MESSAGE, "run_stopped": run_time_limit.STOPPED}
         if cancellable and _cancel_requested.is_set() and isinstance(result, dict) and result.get("error") \
                 and not result.get("open_stopped"):
             return {"error": open_limits.CANCELLED_MESSAGE, "open_stopped": open_limits.CANCELLED}
@@ -365,12 +386,10 @@ class WarmWorker:
                 try:
                     line = lines.next(min(deadline, time.time() + 0.5))
                 except EOFError:
-                    self._restart()
-                    return {"error": "Worker closed connection"}
+                    return self._died(task, params, "Worker closed connection")
                 if line is None:
                     if self._proc.poll() is not None:
-                        self._restart()
-                        return {"error": "Worker process died during execution"}
+                        return self._died(task, params, "Worker process died during execution")
                     continue
                 if _relay_progress(on_progress, line):
                     continue
@@ -381,8 +400,7 @@ class WarmWorker:
                     except EOFError:
                         result_line = None
                     if result_line is None:
-                        self._restart()
-                        return {"error": "Worker closed connection"}
+                        return self._died(task, params, "Worker closed connection")
                     elapsed = time.time() - t0
                     logger.info(f"[perf] {self.NAME.lower()} {task}: {elapsed:.2f}s")
                     return _parse_answer(lines, result_line)
@@ -396,13 +414,25 @@ class WarmWorker:
 
         except (BrokenPipeError, OSError) as e:
             logger.warning(f"Warm worker pipe error: {e}, restarting...")
-            self._restart()
-            return {"error": f"Worker communication error: {e}"}
+            return self._died(task, params, f"Worker communication error: {e}")
+
+    def _died(self, task: str, params: dict, fallback: str) -> dict:
+        """The worker ended without an answer: restart it, and say so in
+        plain words when it crashed (#684). Caller holds `self._lock`."""
+        proc = self._proc
+        code = worker_crashes.exit_code(proc)
+        self._restart()
+        return worker_crashes.died(code, task=task, worker=self.NAME, model=params.get("file_path"),
+                                   pid=proc.pid if proc is not None else None, fallback=fallback)
 
 
 def _timed_out(task: str, timeout: int) -> dict:
     """The answer for a task stopped at its time limit. A build says which
     limit and how to raise it (#509); a run keeps its own words."""
+    if task == "run":
+        # The run endpoint says which trial was running and why (#681).
+        return {"error": run_time_limit.time_limit_message(timeout, None, None, None),
+                "run_stopped": run_time_limit.TIME, "time_limit": timeout}
     if task in _RUN_TASKS:
         return {
             "error": f"Script execution timed out after {timeout} seconds. "
@@ -456,6 +486,80 @@ def cancel_open() -> bool:
         worker._end_task(pid)
     logger.info("Open cancelled: stopped the model runner's build")
     return True
+
+
+# ── Stop a run (#681) ───────────────────────────────────────────────────
+# The run a person is waiting for may be stopped, wherever it runs. Stop asks
+# the task's process to end (SIGTERM), kills it if it hasn't within
+# STOP_GRACE_SECONDS, and the worker that ran it starts a fresh process for
+# the next request.
+
+_run_lock = threading.Lock()
+_run_workers: dict[int, "WarmWorker"] = {}
+_stop_requested: set[int] = set()
+
+
+def _run_started(worker: "WarmWorker") -> None:
+    with _run_lock:
+        _run_workers[id(worker)] = worker
+        _stop_requested.discard(id(worker))
+
+
+def _run_finished(worker: "WarmWorker") -> bool:
+    """Unregister the run; returns whether Stop was asked for it."""
+    with _run_lock:
+        _run_workers.pop(id(worker), None)
+        stopped = id(worker) in _stop_requested
+        _stop_requested.discard(id(worker))
+        return stopped
+
+
+def _ask_to_end(pid: int, end_task: Callable[[int], None]) -> None:
+    """SIGTERM ``pid``, and ``end_task`` (a kill) if it is still there after
+    STOP_GRACE_SECONDS: a clean end, so nothing is left half-written and no
+    crash report is made (#681)."""
+    import signal
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        return
+    deadline = time.time() + STOP_GRACE_SECONDS
+    while time.time() < deadline:
+        try:
+            done, _ = os.waitpid(pid, os.WNOHANG)
+            if done:
+                return
+        except ChildProcessError:
+            # Not our child (a fork server's): ask whether it still exists.
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                return
+        except OSError:
+            return
+        threading.Event().wait(0.05)
+    end_task(pid)
+
+
+def stop_run() -> bool:
+    """Stop the model runs in flight, if any (#681). Returns whether there
+    was one. Never stops an open or a Learn job (they have their own Cancel)."""
+    with _run_lock:
+        workers = list(_run_workers.values())
+        for w in workers:
+            _stop_requested.add(id(w))
+    for worker in workers:
+        pid = worker._task_pid()
+        if pid:
+            _ask_to_end(pid, worker._end_task)
+    if workers:
+        logger.info("Run stopped on request: ended the model runner's process")
+    return bool(workers)
+
+
+def run_in_progress() -> bool:
+    with _run_lock:
+        return bool(_run_workers)
 
 
 #: The longest line read from a worker; an answer is one line of JSON.
@@ -688,6 +792,12 @@ class ForkServer(WarmWorker):
                         # The child has ended: its answer, if any, is already
                         # in our output pipe.
                         result = self._answer_in_hand(expected)
+                        if result is None:
+                            # No answer: a crash is said in plain words (#684).
+                            result = worker_crashes.died(
+                                worker_crashes.returncode_from_wait_status(_done_status(done)),
+                                task=task, worker=self.NAME, model=params.get("file_path"),
+                                pid=self._child_pid)
                         break
                 line = self._out.next(min(deadline, time.time() + 0.2))
                 if line is None:
@@ -763,6 +873,14 @@ class ForkServer(WarmWorker):
                     pass
 
 
+def _done_status(line: str) -> int | None:
+    """The child's raw wait status from the fork server's end line."""
+    try:
+        return int(line.split()[1])
+    except (IndexError, ValueError):
+        return None
+
+
 def _end_group(pid: int) -> None:
     """End a task's process and its process group (the limits' watch, #179 B3)."""
     import signal
@@ -793,11 +911,17 @@ class _PoolMember(WarmWorker):
         if proc is None:
             return
         import signal
+        # Asked to end first, like every worker (#681); then whatever of its
+        # group is left is killed.
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except OSError:
+            pass
+        WarmWorker._kill(proc)
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except OSError:
             pass
-        WarmWorker._kill(proc)
 
     def __init__(self, proc: subprocess.Popen):
         self._proc = proc
@@ -1121,6 +1245,27 @@ def _get_pool() -> WorkerPool:
         return _pool
 
 
+def shutdown_workers() -> None:
+    """End every model worker cleanly (#681): when the server stops, and in
+    tests, so no worker outlives the process that started it. A run in
+    flight is stopped first."""
+    stop_run()
+    with _fork_server_lock:
+        forks, pool = _fork_server, _pool
+    with _warm_worker_lock:
+        worker = _warm_worker
+    for w in (forks, worker):
+        if w is not None:
+            with w._lock:
+                w._kill(w._proc)
+                w._proc = None
+    if pool is not None:
+        with pool._cond:
+            ready, pool._ready = pool._ready, []
+        for proc in ready:
+            _PoolMember._kill(proc)
+
+
 def restart_warm_worker() -> bool:
     """Restart the warm worker if one has been started. Returns whether it was.
 
@@ -1236,7 +1381,9 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
     if timeout is None:
         # introspect with developer_mode=True actually runs the script's
         # .run/.learn calls (#273 / #249), so it needs the longer run-timeout.
-        if task in _RUN_TASKS or (task == "introspect" and params.get("developer_mode")):
+        if task == "run":
+            timeout = run_time_limit.run_seconds()  # a setting (#681)
+        elif task in _RUN_TASKS or (task == "introspect" and params.get("developer_mode")):
             timeout = RUN_TIMEOUT
         else:
             timeout = open_limits.open_seconds()
@@ -1362,6 +1509,11 @@ def _run_cold_unwatched(task, params, timeout, payload, policy, started, t0) -> 
 
         if run_limits.exit_reason(result.returncode):
             return {"error": run_limits.message(run_limits.CPU), "run_limit": run_limits.CPU}
+        crash = worker_crashes.record(result.returncode, task=task, worker="One-shot worker",
+                                      model=params.get("file_path"),
+                                      pid=started[0].pid if started else None)
+        if crash is not None:
+            return worker_crashes.answer(crash)
         if result.returncode != 0:
             # #1101: this used to drop only FutureWarning and then take the last
             # ten lines. PsyNeuLink emits warnings in volume, so for some models

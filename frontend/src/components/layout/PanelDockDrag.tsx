@@ -138,7 +138,7 @@ export function PanelDockGrip({
       <div
         data-testid="bottom-panel-grip"
         className="pnv-panel-grip"
-        title={GRIP_TITLE}
+        data-tip={GRIP_TITLE}
         aria-hidden="true"
         onPointerDown={onPointerDown}
       />

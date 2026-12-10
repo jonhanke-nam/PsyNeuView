@@ -109,7 +109,7 @@ test("a drag on an arrow in Auto makes the layout Custom and bends it; saved, an
   const layout = page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
   await expect(layout).toHaveText("Layout: Auto");
   // The arrow says what a drag will do.
-  await expect(hitPath(page).locator("title")).toContainText("the layout becomes Custom");
+  await expect(hitPath(page)).toHaveAttribute("data-tip", /the layout becomes Custom/);
   const start = await settled(page);
   const straight = await drawnPath(page).getAttribute("d");
   expect(readLayout(model)).toBeNull();
@@ -123,7 +123,7 @@ test("a drag on an arrow in Auto makes the layout Custom and bends it; saved, an
   expect(await settled(page)).toEqual(start);
 
   // One History step, named for the arrow.
-  await expect(page.getByTestId("undo-button")).toHaveAttribute("title", new RegExp(`^Undo: Reshaped arrow .+ \\(${literal(modLabel("z"))}\\)$`));
+  await expect(page.getByTestId("undo-button")).toHaveAttribute("data-tip", new RegExp(`^Undo: Reshaped arrow .+ \\(${literal(modLabel("z"))}\\)$`));
 
   // Saved on its own, under the nested view's key, with the nodes where they
   // are, so the model opens in this custom layout next time.

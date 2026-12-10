@@ -9,6 +9,9 @@ import os
 import re
 import secrets
 import stat
+import threading
+from collections import OrderedDict
+from contextlib import contextmanager
 from pathlib import Path
 
 from app.services import edit_lock, pnl_source_guard, trial_sets
@@ -605,6 +608,58 @@ def _find_value_end(text: str, start: int) -> int:
     return len(text)
 
 
+_FILE_LOCKS: dict[str, threading.Lock] = {}
+_FILE_LOCKS_GUARD = threading.Lock()
+
+
+@contextmanager
+def file_edit_lock(file_path: str):
+    """Hold one file's edits to one at a time (#698).
+
+    A structural change reads the file, changes it and writes it back. Two at
+    once (two components put down together) each read the file before the
+    other wrote, and the second write lost the first's change.
+    """
+    key = str(Path(file_path).resolve())
+    with _FILE_LOCKS_GUARD:
+        lock = _FILE_LOCKS.setdefault(key, threading.Lock())
+    with lock:
+        yield
+
+
+# Placements already written, by (file, placement id), so a retried request
+# can't write its node again (#698). Bounded: only recent ones matter.
+_PLACED: "OrderedDict[tuple[str, str], str]" = OrderedDict()
+_PLACED_KEEP = 256
+
+
+def assigned_names(source: str) -> set[str]:
+    """The names the code assigns at the top level (#698)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        # Code that doesn't parse: read the assignments line by line.
+        return set(re.findall(r"^([A-Za-z_]\w*)\s*(?::[^=\n]*)?=(?!=)", source, re.M))
+    names: set[str] = set()
+    for node in tree.body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        for target in targets:
+            for leaf in ast.walk(target):
+                if isinstance(leaf, ast.Name):
+                    names.add(leaf.id)
+    return names
+
+
+def _refuse_taken_name(source: str, var_name: str) -> None:
+    """A new node never takes a name the code already assigns (#698): its
+    declaration would be written twice, and PsyNeuLink would build both."""
+    if var_name in assigned_names(source):
+        raise ValueError(
+            f"'{var_name}' is already a name in this model's code, so a second "
+            f"'{var_name}' wasn't added. Choose another name."
+        )
+
+
 def apply_structural_change(file_path: str, changes: dict) -> str:
     """Apply structural changes (add/remove nodes, projections) to the .py file.
 
@@ -630,7 +685,15 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
     action = changes.get("action")
 
     if action == "add_node":
+        # #698: a placement written once is not written again (a retry).
+        placed = (str(path.resolve()), str(changes.get("placement_id") or ""))
+        if placed[1] and _PLACED.get(placed) == changes.get("var_name") and changes.get("var_name") in assigned_names(source):
+            return source
         source = _add_node(source, changes)
+        if placed[1]:
+            _PLACED[placed] = changes.get("var_name")
+            while len(_PLACED) > _PLACED_KEEP:
+                _PLACED.popitem(last=False)
     elif action == "remove_node":
         source = _remove_node(source, changes)
     elif action == "remove_nodes":
@@ -659,6 +722,9 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         from app.services.learning_pathway_writer import add_learning_pathway, remove_learning_pathway
 
         source = (add_learning_pathway if action.startswith("add") else remove_learning_pathway)(source, changes)
+    elif action == "set_input_shapes":
+        # #699: a mechanism's size, from the Inspector.
+        source = set_input_shapes(source, changes)
     elif action in ("add_port", "remove_port"):
         # #656: a port written into (or taken out of) a mechanism's constructor.
         from app.services.port_writer import add_port, remove_port
@@ -838,6 +904,7 @@ def _add_node(source: str, changes: dict) -> str:
         )
     params = changes.get("params", {})
     comp_var = changes.get("composition", None)
+    _refuse_taken_name(source, var_name)
 
     if mech_type in WRAPPING_COMPOSITIONS:
         return _add_wrapping_composition(source, var_name, mech_type, params, comp_var)
@@ -1668,12 +1735,79 @@ def apply_port_rename(
     return _set_port_list(file_path, var_name, port_kind, new_names)
 
 
+def _name_tokens(source: str):
+    """Each NAME token in ``source`` that reads or assigns a variable, as
+    ``(token, start)``: not an attribute (``x.name``) and not a keyword
+    argument's name (``f(name=...)``)."""
+    import io
+    import tokenize
+
+    toks = [t for t in tokenize.generate_tokens(io.StringIO(source).readline)
+            if t.type not in (tokenize.NL, tokenize.COMMENT)]
+    depth = 0
+    for i, tok in enumerate(toks):
+        if tok.type == tokenize.OP and tok.string in "([{":
+            depth += 1
+        elif tok.type == tokenize.OP and tok.string in ")]}":
+            depth -= 1
+        if tok.type != tokenize.NAME:
+            continue
+        before = toks[i - 1] if i else None
+        after = toks[i + 1] if i + 1 < len(toks) else None
+        if before is not None and before.type == tokenize.OP and before.string == ".":
+            continue
+        if depth > 0 and after is not None and after.type == tokenize.OP and after.string == "=":
+            continue
+        yield tok
+
+
+def check_variable_name(source: str, old: str, new: str) -> str | None:
+    """Why ``new`` can't replace the variable ``old`` in ``source``, or None (#699).
+
+    It must be a Python name, not a Python keyword, and not a name the code
+    already uses for anything (another node, a module, a function): renaming
+    onto one would quietly make the two the same thing.
+    """
+    import keyword
+
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", new):
+        return f"'{new}' isn't a Python name: use letters, digits and _, not starting with a digit."
+    if keyword.iskeyword(new) or keyword.issoftkeyword(new):
+        return f"'{new}' is a Python keyword, so it can't name a node."
+    if new != old:
+        try:
+            if any(t.string == new for t in _name_tokens(source)):
+                return f"'{new}' is already used in this model's code."
+        except (SyntaxError, ValueError):
+            pass
+    return None
+
+
+def rename_variable(source: str, old: str, new: str) -> str:
+    """Rename the variable ``old`` to ``new`` everywhere the code uses it (#699):
+    its declaration, the compositions and pathways it is in, the projections
+    and conditions that name it. Attributes and keyword names that happen to
+    be spelled the same are left alone."""
+    import tokenize
+
+    try:
+        hits = [t.start for t in _name_tokens(source) if t.string == old]
+    except (SyntaxError, tokenize.TokenError) as e:
+        raise ValueError(f"The code doesn't parse, so '{old}' can't be renamed: {e}") from e
+    lines = source.split("\n")
+    for row, col in reversed(hits):
+        line = lines[row - 1]
+        lines[row - 1] = line[:col] + new + line[col + len(old):]
+    return "\n".join(lines)
+
+
 def apply_node_rename(
     file_path: str,
     var_name: str,
     new_name: str,
     existing_names: list[str],
     current_name: str | None = None,
+    rename_variable_too: bool = False,
 ) -> str:
     """Rename a node's PsyNeuLink display name — the ``name=`` argument (#612).
 
@@ -1700,6 +1834,12 @@ def apply_node_rename(
 
     path = Path(file_path)
     source = path.read_text()
+    if rename_variable_too:
+        # #699: a node whose variable and name are the same (one put down from
+        # the Components panel) keeps them the same: both change, in one write.
+        why = check_variable_name(source, var_name, new_name)
+        if why:
+            raise ValueError(why)
     lines = source.splitlines()
 
     decl_start = None
@@ -1722,8 +1862,79 @@ def apply_node_rename(
 
     new_lines = lines[:decl_start] + updated_block.splitlines() + lines[decl_end + 1 :]
     updated_source = "\n".join(new_lines)
+    if source.endswith("\n") and not updated_source.endswith("\n"):
+        updated_source += "\n"
+    if rename_variable_too and new_name != var_name:
+        updated_source = rename_variable(updated_source, var_name, new_name)
     write_generated_source(path, updated_source, operation="rename a node")
     return updated_source
+
+
+def _shapes_literal(value: str) -> str:
+    """``input_shapes`` as written (#699): a number is one port of that size
+    (``3`` -> ``[3]``); a list (or ``3, 2``) gives one size per port."""
+    import ast as _ast
+
+    text = str(value).strip()
+    try:
+        parsed = _ast.literal_eval(text)
+    except (ValueError, SyntaxError):
+        raise ValueError(f"'{text}' isn't a size: give a number, like 3, or one per port, like [3, 2].") from None
+
+    def positive(v) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+    if positive(parsed):
+        return f"[{parsed}]"
+    if isinstance(parsed, (list, tuple)) and parsed and all(positive(v) for v in parsed):
+        return "[" + ", ".join(str(v) for v in parsed) + "]"
+    raise ValueError(f"'{text}' isn't a size: give a whole number above 0, like 3, or one per port, like [3, 2].")
+
+
+def _insert_before_name(block: str, param: str, value: str) -> str | None:
+    """``param=value`` written just before the call's own ``name=``, as
+    PsyNeuLink's examples order them; None when the call has no ``name=``."""
+    code = code_only_text(block)
+    depth = 0
+    for i, ch in enumerate(code):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 1 and re.match(r"name\s*=(?!=)", code[i:]) and not re.match(r"[\w.]", code[i - 1] if i else " "):
+            line_start = block.rfind("\n", 0, i) + 1
+            indent = block[line_start:i]
+            if indent.strip() == "":
+                # On a line of its own: a line of its own, indented the same.
+                return block[:line_start] + f"{indent}{param}={value},\n" + block[line_start:]
+            return block[:i] + f"{param}={value}, " + block[i:]
+    return None
+
+
+def set_input_shapes(source: str, changes: dict) -> str:
+    """Write a mechanism's size, its ``input_shapes=`` (#699). An older
+    ``size=`` already written is replaced, so the code says it once."""
+    var_name = changes["var_name"]
+    value = _shapes_literal(changes.get("value", ""))
+    lines = source.splitlines()
+    start = next((i for i, l in enumerate(lines) if re.match(rf"^\s*{re.escape(var_name)}\s*=\s*{_CTOR}", l)), None)
+    if start is None:
+        raise ValueError(f"Could not find the declaration of '{var_name}', so its size can't be set here.")
+    end = _find_closing_paren(lines, start)
+    block = "\n".join(lines[start : end + 1])
+    code = code_only_text(block)
+    old_size = re.search(r"\bsize\s*=", code)
+    if not re.search(r"\binput_shapes\s*=", code) and old_size:
+        # Spelled the older way: the same argument, renamed as it is set.
+        block = block[: old_size.start()] + "input_shapes=" + block[old_size.end():]
+    if re.search(r"\binput_shapes\s*=", code_only_text(block)):
+        updated = _replace_direct_param(block, "input_shapes", value)
+    else:
+        updated = _insert_before_name(block, "input_shapes", value) or _insert_param(block, "input_shapes", value)
+    if f"input_shapes={value}" not in updated.replace(" =", "=").replace("= ", "="):
+        raise ValueError(f"Could not set the size of '{var_name}'.")
+    out = "\n".join(lines[:start] + updated.splitlines() + lines[end + 1 :])
+    return out + ("\n" if source.endswith("\n") else "")
 
 
 def apply_port_add(

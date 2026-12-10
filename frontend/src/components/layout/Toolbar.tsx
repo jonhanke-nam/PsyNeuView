@@ -558,7 +558,7 @@ export function Toolbar() {
             ? "2px solid transparent"
             : undefined,
       }}
-      title={opts?.title ?? "Drag to reorder this section"}
+      data-tip={opts?.title ?? "Drag to reorder this section"}
     >
       <button
         onClick={() => toggleSection(id)}
@@ -1831,7 +1831,7 @@ export function Toolbar() {
           // keeping its size: the toolbar's controls stand level.
           alignSelf: "stretch",
         }}
-        title="Settings"
+        data-tip="Settings"
         aria-label="Settings"
       >
         ⚙
@@ -1933,7 +1933,7 @@ export function Toolbar() {
                 ...itemStyle,
                 color: "var(--pnv-primary)",
               }}
-              title="Import a .py model or .pnlproject bundle from your computer (you can also drag one onto the window)"
+              data-tip="Import a .py model or .pnlproject bundle from your computer (you can also drag one onto the window)"
             >
               Import model or project…
             </button>
@@ -1943,7 +1943,7 @@ export function Toolbar() {
                 ...itemStyle,
                 color: "var(--pnv-primary)",
               }}
-              title="Import a ModECI MDF file (.mdf.json, .mdf.yaml, or sniffed bare .json/.yaml)"
+              data-tip="Import a ModECI MDF file (.mdf.json, .mdf.yaml, or sniffed bare .json/.yaml)"
             >
               Import MDF…
             </button>
@@ -1953,7 +1953,7 @@ export function Toolbar() {
                 ...itemStyle,
                 color: "var(--pnv-primary)",
               }}
-              title="Browse and load a .py file from a public GitHub repo (#258)"
+              data-tip="Browse and load a .py file from a public GitHub repo (#258)"
             >
               From GitHub repo…
             </button>
@@ -1965,7 +1965,7 @@ export function Toolbar() {
                   ...itemStyle,
                   color: "var(--pnv-developer)",
                 }}
-                title="Browse PsyNeuLink pytest tests and open one as a standalone model (#274)"
+                data-tip="Browse PsyNeuLink pytest tests and open one as a standalone model (#274)"
               >
                 Developer / Tests…
                 <DeveloperBadge />
@@ -2032,7 +2032,7 @@ export function Toolbar() {
                     referenceModels.length > 1 ? (
                       <button
                         onClick={() => setReorderReference((v) => !v)}
-                        title={reorderReference ? "Done reordering" : "Reorder reference models"}
+                        data-tip={reorderReference ? "Done reordering" : "Reorder reference models"}
                         aria-label={reorderReference ? "Done reordering" : "Reorder reference models"}
                         style={{
                           border: "none",
@@ -2089,7 +2089,7 @@ export function Toolbar() {
                       background:
                         reorderReference && refDragIndex === idx ? "var(--pnv-primary-tint)" : "none",
                     }}
-                    title={
+                    data-tip={
                       reorderReference
                         ? "Drag to reorder"
                         : isLoaded
@@ -2108,7 +2108,7 @@ export function Toolbar() {
                     {isLoaded && (
                       <span
                         aria-hidden="true"
-                        title="Currently loaded"
+                        data-tip="Currently loaded"
                         style={{ color: "var(--pnv-primary)", fontWeight: 700, userSelect: "none" }}
                       >
                         ✓
@@ -2148,7 +2148,7 @@ export function Toolbar() {
                       {firstExample && (
                         <div
                           data-testid="open-menu-examples-heading"
-                          title="Example models that ship with PsyNeuView (its models/custom folder). They open as your own copy."
+                          data-tip="Example models that ship with PsyNeuView (its models/custom folder). They open as your own copy."
                           style={{ padding: "6px 12px 2px", fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)" }}
                         >
                           Examples
@@ -2159,7 +2159,7 @@ export function Toolbar() {
                         data-testid={example ? `open-menu-example-${demo.name}` : undefined}
                         onClick={() => loadDemo(demo)}
                         style={itemStyle}
-                        title={example ? `${demo.title}: an example that ships with PsyNeuView (models/custom). Opens as your own copy.` : undefined}
+                        data-tip={example ? `${demo.title}: an example that ships with PsyNeuView (models/custom). Opens as your own copy.` : undefined}
                       >
                         {demo.title}
                       </button>
@@ -2192,7 +2192,7 @@ export function Toolbar() {
                         loadFromPath(m.path);
                       }}
                       style={itemStyle}
-                      title={m.path}
+                      data-tip={m.path}
                     >
                       {m.title}
                     </button>
@@ -2227,13 +2227,13 @@ export function Toolbar() {
                         display: "flex",
                         alignItems: "center",
                       }}
-                      title={isLoaded ? `Currently loaded — ${m.path}` : m.path}
+                      data-tip={isLoaded ? `Currently loaded — ${m.path}` : m.path}
                       aria-current={isLoaded ? "true" : undefined}
                     >
                       {isLoaded && (
                         <span
                           aria-hidden="true"
-                          title="Currently loaded"
+                          data-tip="Currently loaded"
                           style={{ color: "var(--pnv-primary)", fontWeight: 700, marginRight: 6, userSelect: "none" }}
                         >
                           ✓
@@ -2242,7 +2242,7 @@ export function Toolbar() {
                       <span style={{ fontWeight: isLoaded ? 600 : undefined }}>{m.title}</span>
                       {status && (
                         <span
-                          title={
+                          data-tip={
                             status.load !== "ok"
                               ? `Fails to load: ${status.error ?? "error"}`
                               : `Loads (${status.nodes} nodes)`
@@ -2303,7 +2303,7 @@ export function Toolbar() {
                         color: "var(--pnv-text-muted)",
                         fontWeight: 600,
                       }}
-                      title={isExpanded ? "Collapse folder" : "Expand folder"}
+                      data-tip={isExpanded ? "Collapse folder" : "Expand folder"}
                     >
                       <DisclosureArrow open={isExpanded} small />
                       <span>{folder}/</span>
@@ -2321,7 +2321,7 @@ export function Toolbar() {
                         loadFromPath(m.path);
                       }}
                       style={{ ...itemStyle, paddingLeft: isRoot ? 12 : 28 }}
-                      title={m.path}
+                      data-tip={m.path}
                     >
                       {m.title}
                       <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>{m.name}.py</span>
@@ -2360,7 +2360,7 @@ export function Toolbar() {
                                 loadFromPath(m.path);
                               }}
                               style={itemStyle}
-                              title={m.path}
+                              data-tip={m.path}
                             >
                               {m.title}
                               <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>{m.relative}</span>
@@ -2398,7 +2398,7 @@ export function Toolbar() {
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
                     }}
-                    title={path}
+                    data-tip={path}
                   >
                     {path.split("/").pop()}
                     <span style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginLeft: 8 }}>
@@ -2442,7 +2442,7 @@ export function Toolbar() {
             borderRadius: 4,
             color: !filePath || source === savedSource ? "var(--pnv-text-faint)" : "inherit",
           }}
-          title={
+          data-tip={
             !filePath
               ? "No file loaded"
               : source === savedSource
@@ -2465,7 +2465,7 @@ export function Toolbar() {
             borderRadius: 4,
             color: !filePath ? "var(--pnv-text-faint)" : "inherit",
           }}
-          title="Save a copy as .py, a .pnlproject bundle, or MDF"
+          data-tip="Save a copy as .py, a .pnlproject bundle, or MDF"
         >
           Save a copy as…
         </button>
@@ -2517,7 +2517,8 @@ export function Toolbar() {
               if (filePath) loadFromPath(filePath, { fresh: false });
             }
           }}
-          title="View a composition — nested ones open in focus mode"
+          data-tip="View a composition — nested ones open in focus mode"
+          aria-label="View a composition — nested ones open in focus mode"
           style={{
             fontSize: "var(--pnv-fs-12)",
             padding: "3px 6px",
@@ -2561,7 +2562,7 @@ export function Toolbar() {
             fontWeight: 500,
             whiteSpace: "nowrap",
           }}
-          title="Reset this demo model to its original state"
+          data-tip="Reset this demo model to its original state"
         >
           Reset to Original
         </button>
@@ -2594,7 +2595,7 @@ export function Toolbar() {
             fontWeight: 500,
             whiteSpace: "nowrap",
           }}
-          title="Put this reference model back to the bundled version, discarding your edits to it"
+          data-tip="Put this reference model back to the bundled version, discarding your edits to it"
         >
           Reset to Original
         </button>
@@ -3065,7 +3066,7 @@ function FilePathChip({
             color: "var(--pnv-unsaved)", fontSize: "var(--pnv-fs-14)", lineHeight: 1, flexShrink: 0,
             background: "none", border: "none", padding: "0 2px", cursor: "pointer",
           }}
-          title="Unsaved changes: click to see them"
+          data-tip="Unsaved changes: click to see them"
           aria-label="Unsaved changes: click to see them"
         >
           ●
@@ -3084,7 +3085,7 @@ function FilePathChip({
             padding: "1px 5px",
             letterSpacing: "0.03em",
           }}
-          title="Opened from a .pnlproject bundle — Save updates the bundle"
+          data-tip="Opened from a .pnlproject bundle — Save updates the bundle"
         >
           BUNDLE
         </span>
@@ -3266,7 +3267,7 @@ function TidyIoRowsMenuItem({ onDone }: { onDone: () => void }) {
           onDone();
           canvas?.tidy();
         }}
-        title={why ?? "Move each composition's inputs onto its bottom row and its outputs onto its top row. Undo puts them back."}
+        data-tip={why ?? "Move each composition's inputs onto its bottom row and its outputs onto its top row. Undo puts them back."}
         style={{ ...menuRowStyle(false), cursor: why ? "not-allowed" : "pointer", opacity: why ? 0.5 : 1 }}
         onMouseEnter={(e) => {
           if (!why) e.currentTarget.style.background = MENU_ROW_HOVER;
@@ -3342,7 +3343,7 @@ function LockModelMenuItem({ onDone }: { onDone: () => void }) {
       <button
         onClick={choose}
         data-testid="layout-menu-lock-model"
-        title={
+        data-tip={
           (locked
             ? rule === "protected"
               ? "Let the graph, the inspector and the code editor change this model again. Its file says \"# PsyNeuView: protected\"; the unlock is remembered for this file on this computer and the line stays."
@@ -3760,7 +3761,7 @@ function WalkthroughMenu() {
           ...toggleColours(!!(open || activeTourId)),
           borderRadius: 4,
         }}
-        title={remind ? "Guided walkthroughs — the orientation is waiting for you" : "Guided walkthroughs"}
+        data-tip={remind ? "Guided walkthroughs — the orientation is waiting for you" : "Guided walkthroughs"}
       >
         Tutorials {"\u25be"}
         {remind && (
@@ -3862,7 +3863,7 @@ function WalkthroughMenu() {
                   key={w.id}
                   data-testid={`walkthrough-${w.id}`}
                   onClick={() => start(w.id)}
-                  title={
+                  data-tip={
                     w.model
                       ? `Runs against ${w.model}`
                       : "Builds its own model — start from anywhere"
@@ -3978,7 +3979,7 @@ function LayoutMenu() {
           ...toggleColours(open),
           borderRadius: 4,
         }}
-        title="Layout presets, panel visibility, and locking this model"
+        data-tip="Layout presets, panel visibility, and locking this model"
         aria-haspopup="menu"
         aria-expanded={open}
         data-testid="layout-menu-button"
@@ -4015,7 +4016,7 @@ function LayoutMenu() {
                 applyPreset(p.id);
                 setOpen(false);
               }}
-              title={p.title}
+              data-tip={p.title}
               style={menuRowStyle(false)}
               onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -4033,7 +4034,7 @@ function LayoutMenu() {
               data-testid={`layout-menu-panel-${panel.id}`}
               onClick={panel.onToggle}
               aria-disabled={panel.locked || undefined}
-              title={
+              data-tip={
                 panel.locked
                   ? "One panel has to stay open: show another panel before hiding this one"
                   : `Show/hide ${panel.label}${panel.shortcut ? ` (${panel.shortcut})` : ""}`
@@ -4072,7 +4073,7 @@ function LayoutMenu() {
               resetPanelLayout();
               setOpen(false);
             }}
-            title="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
+            data-tip="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
             style={menuRowStyle(false)}
             onMouseEnter={(e) => (e.currentTarget.style.background = MENU_ROW_HOVER)}
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
@@ -4095,7 +4096,7 @@ function LayoutMenu() {
                 runCommand(row.command);
                 setOpen(false);
               }}
-              title={graphVisible ? row.label : "Show the graph canvas first"}
+              data-tip={graphVisible ? row.label : "Show the graph canvas first"}
               style={{
                 ...menuRowStyle(false),
                 cursor: graphVisible ? "pointer" : "not-allowed",

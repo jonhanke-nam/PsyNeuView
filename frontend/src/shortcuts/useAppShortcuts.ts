@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { applyHistoryStep } from "@/hooks/useUndoRedo";
+import { usePaletteStore } from "@/stores/paletteStore";
 import type { AnyPanel } from "@/stores/layoutStore";
 import { useModelStore } from "@/stores/modelStore";
 import { displayBinding } from "./binding";
@@ -66,9 +67,9 @@ function buildActions(): Record<string, () => boolean | void> {
     // The bottom panel is App's own state, so App registers this one.
     "inspector.focus": () => void runCommand("inspector.focus"),
 
-    // Stop the assistant's turn (#179). Declines when no turn is running, so
-    // the chord still reaches whatever else wants it.
-    "assistant.stop": () => runCommand("assistant.stop"),
+    // Stop a model run (#681), or else the assistant's turn (#179). Declines
+    // when neither is running, so the chord still reaches whatever else wants it.
+    "app.stop": () => runCommand("run.stop") || runCommand("assistant.stop"),
 
     "gesture.cancel": () => {
       const store = useModelStore.getState();
@@ -80,6 +81,8 @@ function buildActions(): Record<string, () => boolean | void> {
       if (!pending) return false;
       store.setPendingConditionGesture(null);
       store.setPendingProjectionGesture(null);
+      // #696: a projection kept picked up (Keep placing) ends with it.
+      usePaletteStore.getState().setArmed(null);
       return true;
     },
   };

@@ -48,7 +48,7 @@ async function open(page: Page, opts: { start?: "strip" | "open"; extra?: Record
 const sidebar = (page: Page) => page.getByTestId("palette-sidebar");
 const search = (page: Page, q: string) => page.getByPlaceholder("Search components…").fill(q);
 const row = (page: Page, type: string) => page.locator(`[data-testid="palette-item"][data-type="${type}"]`).first();
-const tooltip = (page: Page) => page.getByTestId("panel-tooltip");
+const tooltip = (page: Page) => page.getByTestId("app-tooltip");
 
 /** The search's results, in order, as their classes. */
 async function results(page: Page, q: string): Promise<string[]> {
@@ -61,8 +61,9 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
   test("decision 3: class names by default; short names are cosmetic only", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page, { extra: { psyneuview_palette_expanded: JSON.stringify(["mechanisms", "mechanisms.processing", "mechanisms.processing.transfer"]) } });
+    // (#696: the first TransferMechanism row is under Common; the base tag is in its group.)
     await expect(row(page, "TransferMechanism").getByTestId("palette-item-name")).toHaveText("TransferMechanism");
-    await expect(row(page, "TransferMechanism").getByTestId("palette-base-tag")).toHaveText("base");
+    await expect(sidebar(page).locator('[data-section="mechanisms.processing.transfer"] [data-type="TransferMechanism"]').getByTestId("palette-base-tag")).toHaveText("base");
     const queries = ["TransferMechanism", "Transfer", "integrator"];
     const full: string[][] = [];
     for (const q of queries) full.push(await results(page, q));
@@ -86,7 +87,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await expect(tooltip(page)).toHaveText(/^TransferMechanism — drag onto the graph/);
     // Picked up: the shown name, then the class.
     await row(page, "TransferMechanism").click();
-    await expect(page.getByTestId("place-component-hint")).toContainText("Click where the new Transfer (TransferMechanism) should go");
+    await expect(page.getByTestId("place-component-hint")).toContainText("Placing Transfer (TransferMechanism): click to add");
     await page.keyboard.press("Escape");
   });
 
@@ -100,15 +101,18 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
       },
     });
     const group = (name: RegExp) => sidebar(page).getByRole("button", { name });
+    // #695: small groups are headed sections in place; large ones fold.
+    const heading = (name: string) => sidebar(page).getByTestId("palette-section-heading").getByText(name, { exact: true });
     await expect(group(/^Processing \(\d+\)$/)).toBeVisible();
-    await expect(group(/^Objective \(3\)$/)).toBeVisible();
-    await expect(group(/^Modulatory \(4\)$/)).toBeVisible();
-    await expect(group(/^Control \(4\)$/)).toBeVisible();
+    // (Functions has an Objective group of its own, further down.)
+    await expect(heading("Objective").first()).toBeVisible();
+    await expect(heading("Modulatory › Control")).toBeVisible();
     await expect(row(page, "GatingMechanism")).toBeVisible();
+    await expect(sidebar(page).getByTestId("palette-section-heading").getByText(/^(Evaluation|Gating)$/)).toHaveCount(0);
     await expect(group(/^Evaluation \(/)).toHaveCount(0);
     await expect(group(/^Gating \(/)).toHaveCount(0);
-    // Selection is a group, with OneHot inside.
-    await expect(group(/^Selection \(1\)$/)).toBeVisible();
+    // Selection is a group, with OneHot inside, under its own heading.
+    await expect(heading("Selection")).toBeVisible();
     await expect(row(page, "OneHot")).toBeVisible();
   });
 
@@ -140,7 +144,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1440);
     expect(box.y + box.height).toBeLessThanOrEqual(900);
-    await expect(mech).toHaveAttribute("aria-describedby", "pnv-panel-tooltip");
+    await expect(mech).toHaveAttribute("aria-describedby", "pnv-tooltip");
     // Keyboard focus shows it too.
     await page.mouse.move(700, 450);
     await expect(tooltip(page)).toHaveCount(0);
@@ -184,7 +188,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await page.locator('[data-testid="palette-category"][data-category="compositions"]').click();
     const menu = page.getByTestId("palette-compact-flyout");
     await expect(menu).toBeVisible();
-    await menu.locator('[data-testid="palette-item"][data-type="Composition"]').click();
+    await menu.locator('[data-testid="palette-item"][data-type="Composition"]').first().click();
     await expect(menu).toHaveCount(0);
     await expect(page.getByTestId("place-component-hint")).toBeVisible();
     await page.keyboard.press("Escape");

@@ -53,7 +53,7 @@ export function OffscreenNodesIndicator() {
         clearViewUndo();
         fitGraph();
       }}
-      title="Fit the whole graph into view"
+      data-tip="Fit the whole graph into view"
       aria-label={`${label}. Fit the whole graph into view.`}
       style={{
         position: "absolute",

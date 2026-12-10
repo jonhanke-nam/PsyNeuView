@@ -146,3 +146,49 @@ def test_job_error_status_on_bad_composition():
     snap = _poll_until_terminal(resp.json()["id"])
     assert snap["status"] == "error"
     assert "no_such_comp" in snap["error"]
+
+
+DIVERGING_MODEL = str(Path(__file__).parent / "fixtures" / "xor_diverging.py")
+
+
+def test_a_diverging_learn_job_reports_200_with_the_epoch_it_diverged():
+    # #683: XOR with a Linear output and a huge learning rate: the loss grows
+    # to infinity by epoch 4. NaN and infinity have no JSON form, so the job
+    # status used to be a 500 and the Learn tab waited forever.
+    resp = client.post("/api/jobs", json={
+        "kind": "learn",
+        "file_path": DIVERGING_MODEL,
+        "composition_name": "xor_comp",
+        "inputs": {"Input": [[0, 0], [0, 1], [1, 0], [1, 1]]},
+        "targets": {"Output": [[0], [1], [1], [0]]},
+        "epochs": 20,
+        "learning_rate": 1e30,
+    })
+    assert resp.status_code == 200, resp.text
+    snap = _poll_until_terminal(resp.json()["id"])  # each poll is a 200
+    assert snap["status"] == "done", snap.get("error")
+    diverged = snap["diverged"]
+    assert diverged["value"] in ("inf", "nan") and 1 < diverged["epoch"] < 20
+    result = snap["result"]
+    assert result["diverged"] == diverged and result["nonFinite"] is True
+    assert "trainedWeights" not in result
+    # The chart keeps the epochs up to the divergence, and training stopped there.
+    progress = snap["progress"]
+    assert [p["epoch"] for p in progress] == list(range(1, diverged["epoch"] + 1))
+    assert all(isinstance(p["loss"], float) for p in progress[:-1])
+    assert progress[-1]["loss"] is None and progress[-1]["nonFinite"] == diverged["value"]
+    # The live stream carries the same, as JSON the page can read.
+    events = client.get(f"/api/jobs/{snap['id']}/events").text
+    assert "NaN" not in events and "Infinity" not in events
+
+
+def test_json_safe_replaces_non_finite_numbers_and_says_so():
+    from app.services.json_safe import json_safe, safe_learn_result
+
+    assert json_safe({"a": [1.0, float("nan")], "b": (float("-inf"), 2)}) == ({"a": [1.0, None], "b": [None, 2]}, True)
+    assert json_safe({"a": [1.0]}) == ({"a": [1.0]}, False)
+    # Without the worker's report, the first non-finite epoch loss says where.
+    out = safe_learn_result({"epochLosses": [1.0, float("inf"), float("nan")], "trainedWeights": {"w": [[1.0]]}})
+    assert out["diverged"] == {"epoch": 2, "value": "inf"} and out["nonFinite"] is True
+    assert out["epochLosses"] == [1.0, None, None] and "trainedWeights" not in out
+    assert "diverged" not in safe_learn_result({"epochLosses": [1.0, 0.5]})

@@ -112,7 +112,7 @@ export function DiagnosticPanel() {
       className="diagnostics-collapsed-bar"
       data-tone={hasIssues ? "attention" : "neutral"}
       // #109: the bar says it expands on hover, not in a line of text.
-      title={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
+      data-tip={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
       style={{
         padding: "3px 12px",
         // The ground is the panel's (below), so the hover tint still shows.
@@ -133,7 +133,7 @@ export function DiagnosticPanel() {
         aria-expanded={!collapsed}
         aria-controls="pnv-model-diagnostics"
         onClick={() => setCollapsed((c) => !c)}
-        title={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
+        data-tip={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
       >
       <DisclosureArrow open={!collapsed} small />
       <span>
@@ -145,7 +145,7 @@ export function DiagnosticPanel() {
         </span>
       )}
       {hasIssues && (
-        <span data-testid="diagnostics-warning-count" title={warningBadgeTitle(diagnostics.warnings)} style={{
+        <span data-testid="diagnostics-warning-count" data-tip={warningBadgeTitle(diagnostics.warnings)} style={{
           color: "var(--pnv-on-primary)",
           background: "var(--pnv-warning-badge)",
           fontSize: "var(--pnv-fs-10)",
@@ -297,7 +297,7 @@ export function DiagnosticPanel() {
                     ? () => useModelStore.getState().setCursorTargetLine(lineMap[jumpVar])
                     : undefined
                 }
-                title={jumpVar ? "Click to jump to relevant code" : undefined}
+                data-tip={jumpVar ? "Click to jump to relevant code" : undefined}
               >
                 {w}
               </div>
@@ -374,7 +374,7 @@ function RevertButton({ filePath }: { filePath: string }) {
         }
       }}
       style={{ marginTop: 6 }}
-      title="Restore the original file from before conversion (.original.py backup)"
+      data-tip="Restore the original file from before conversion (.original.py backup)"
     >
       Revert to Original
     </Button>

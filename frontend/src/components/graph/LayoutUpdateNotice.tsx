@@ -109,7 +109,7 @@ export function LayoutUpdateNotice() {
         kind="small"
         disabled={busy}
         data-testid="layout-update-use"
-        title="Show the updated reference layout. Yours is kept as a named layout you can switch back to."
+        data-tip="Show the updated reference layout. Yours is kept as a named layout you can switch back to."
         onClick={() => void answer("use")}
       >
         Use the updated layout
@@ -118,7 +118,7 @@ export function LayoutUpdateNotice() {
         kind="small"
         disabled={busy}
         data-testid="layout-update-keep"
-        title="Keep your layout, and don't ask again until the reference layout changes"
+        data-tip="Keep your layout, and don't ask again until the reference layout changes"
         onClick={() => void answer("keep")}
       >
         Keep mine

@@ -99,8 +99,8 @@ export function SchedulerPanel() {
         <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
           {/* #109: the same A- A+ as the Inspector's, a small Button each (they
               were a darker grey box of their own). */}
-          <Button kind="small" onClick={zoomOut} title="Decrease font size">A-</Button>
-          <Button kind="small" onClick={zoomIn} title="Increase font size">A+</Button>
+          <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
+          <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
         </span>
       </div>
       <div style={{ fontSize: s(11), color: "var(--pnv-text-faint)", marginBottom: 14 }}>
@@ -166,7 +166,7 @@ export function SchedulerPanel() {
               }}
               onMouseEnter={(e) => { e.currentTarget.style.background = "var(--pnv-primary-tint-border)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = "var(--pnv-primary-tint)"; }}
-              title={`Click to select ${bc.owner}`}
+              data-tip={`Click to select ${bc.owner}`}
             >
               <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                 <span style={{ fontSize: s(11), fontWeight: 600, color: "var(--pnv-text-secondary)", minWidth: 60 }}>
@@ -209,7 +209,7 @@ export function SchedulerPanel() {
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = "var(--pnv-surface-sunken)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                title={`Click to inspect ${gsc.type}`}
+                data-tip={`Click to inspect ${gsc.type}`}
               >
                 <span style={{
                   fontSize: s(10), fontWeight: 600, fontFamily: "var(--pnv-font-mono)",

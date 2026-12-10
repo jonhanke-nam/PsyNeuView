@@ -193,15 +193,17 @@ export const SHORTCUTS: Shortcut[] = [
     scope: "codeEditorToo",
   },
   {
-    id: "assistant.stop",
-    label: "Stop the assistant",
-    needsAssistant: true,
+    // One Stop for whatever is running (#681): a model run, or, with the
+    // experimental assistant on, its answer (#179). Two shortcuts on one key
+    // would conflict, so it is one; the run is stopped first.
+    id: "app.stop",
+    label: "Stop the run or the assistant",
     // There is no Run menu among the areas (#292); Edit is where Stop sits in
     // most editors' menus beside Undo and Redo.
     group: "Edit",
     defaultBinding: "Mod+.",
-    // Stop has to be reachable while typing in the assistant's text box, so
-    // it fires everywhere; it declines when no turn is running.
+    // Stop has to be reachable while typing (a run's inputs, the assistant's
+    // text box), so it fires everywhere; it declines when nothing is running.
     scope: "always",
   },
   {

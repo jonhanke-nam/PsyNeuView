@@ -95,7 +95,7 @@ test.describe("Install updates automatically (PsyNeuView-MacApp#79)", { tag: "@c
     await expect(page.getByTestId("settings-group-updates")).toContainText("Install updates automatically (when you quit)");
     await toggle.check();
     await expect(toggle).toBeChecked();
-    expect((await ops(page)).filter((m) => m.op === "set").at(-1)).toEqual({ op: "set", key: "autoInstallUpdates", value: true });
+    expect((await ops(page)).filter((m) => m.op === "set" && m.key === "autoInstallUpdates").at(-1)).toEqual({ op: "set", key: "autoInstallUpdates", value: true });
 
     await page.getByTestId("settings-section-about").click();
     await expect(page.getByTestId("about-mac-last-check")).toContainText("(2 hours ago)");

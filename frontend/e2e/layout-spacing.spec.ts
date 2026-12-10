@@ -107,7 +107,9 @@ test.describe("Spacing between nodes (#278)", { tag: "@ci" }, () => {
   test("Like show_graph keeps show_graph's own spacing by default", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutDefault", "showgraph"));
     await openPath(page, freshCopy());
-    await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeVisible({ timeout: 30_000 });
+    // Attached, not visible: a straight up-and-down line has an empty box,
+    // which Playwright counts as hidden (#694).
+    await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 30_000 });
     await page.waitForTimeout(400);
     const byDefault = await positions(page);
     await setSpacing(page, "standard");

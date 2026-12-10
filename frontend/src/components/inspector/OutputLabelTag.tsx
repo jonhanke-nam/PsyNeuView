@@ -13,7 +13,7 @@ export function OutputLabelTag({ labels, testId }: { labels?: string[] | null; t
   return (
     <span
       data-testid={testId ?? "run-output-label"}
-      title={outputLabelTitle(labels)}
+      data-tip={outputLabelTitle(labels)}
       style={{
         marginLeft: 8,
         color: "var(--pnv-text-body)",
@@ -35,7 +35,7 @@ export function InputLabelTag({ label, testId }: { label?: string | null; testId
   return (
     <span
       data-testid={testId ?? "run-input-label"}
-      title={`PsyNeuLink input label: this trial was given "${label}"`}
+      data-tip={`PsyNeuLink input label: this trial was given "${label}"`}
       style={{
         marginLeft: 8,
         color: "var(--pnv-primary-text)",
