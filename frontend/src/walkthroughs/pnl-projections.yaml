@@ -43,7 +43,7 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, call it adding_projections,
+      Start a new model: File ▸ New Model…, call it adding_projections,
       and start from Simple pathway (already chosen for you).
       The notebook joins two mechanisms with a projection, which takes the
       first mechanism's output, multiplies it by the projection's matrix,

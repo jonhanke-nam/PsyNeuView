@@ -97,7 +97,8 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
     }, [OUTER_SIZES_KEY, DOCK_KEY]);
     await openApp(page);
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("layout-menu-list").getByRole("button", { name: "Everything", exact: true }).click();
+    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("layout-menu-preset-everything").click();
     await expectPanels(page, EVERYTHING);
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "right");
 
@@ -124,7 +125,8 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
     await expectPanels(page, GRAPH_ONLY);
     // Shown again, the Inspector panel is at the bottom.
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("layout-menu-list").getByRole("button", { name: "Everything", exact: true }).click();
+    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("layout-menu-preset-everything").click();
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "bottom");
   });
 

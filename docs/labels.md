@@ -6,7 +6,7 @@ PsyNeuLink's own **labels**. PsyNeuView shows them, lets you edit them, and
 lets you run a model by typing them.
 
 To see them at work, open the example **Stroop With Labels** from
-**Open ▾ → Demos → Examples** (the file is
+**File ▸ Open ▸ Demo Models → Examples** (the file is
 `models/custom/stroop_with_labels.py`, which ships with the app). It opens
 as your own copy, like a demo. It is a small Stroop model whose inputs and response all have
 labels. It also names its ports and has element names, the two other kinds of

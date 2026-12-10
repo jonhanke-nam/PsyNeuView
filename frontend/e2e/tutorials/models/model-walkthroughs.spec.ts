@@ -91,7 +91,8 @@ test.describe("Reference model walkthroughs", () => {
       page.on("pageerror", (e) => pageErrors.push(e.stack || String(e)));
 
       await page.goto("/");
-      await page.getByRole("button", { name: /Open/ }).first().click();
+      await page.getByTestId("open-menu").click();
+      await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
       await page.waitForTimeout(300);
       await page.screenshot({ path: shot("open.png") });
       await page.getByText(label, { exact: true }).first().click();

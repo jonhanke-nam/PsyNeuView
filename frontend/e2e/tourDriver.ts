@@ -195,8 +195,14 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     return;
   }
   if (step.act?.newModel) {
-    const item = page.getByRole("button", { name: /New Model/ });
-    await showInOpenMenu(page, item);
+    // File ▸ New Model…, a row of the File menu itself, not of File ▸ Open (#712).
+    const item = page.getByTestId("open-menu-new-model");
+    await expect(async () => {
+      if (!(await page.getByTestId("open-menu-list").isVisible())) {
+        await page.getByTestId("open-menu").click({ timeout: 5_000 });
+      }
+      await expect(item).toBeVisible({ timeout: 3_000 });
+    }, "the File menu should show New Model…").toPass({ intervals: [500, 1_000], timeout: 30_000 });
     await item.click();
     const name = page.locator('input[placeholder="my_model"]');
     await expect(name).toBeVisible();
@@ -466,18 +472,22 @@ export function shownInstructionPattern(instruct: string): string {
 }
 
 /**
- * Open the Open menu until `item` in it shows, as one retrying condition. The
- * button toggles, and an earlier step can leave the menu open (or the
+ * Open File ▸ Open until `item` in it shows, as one retrying condition. The
+ * File button toggles, and an earlier step can leave the menu open (or the
  * walkthrough reopen it, #170), so "open unless open" taken as a look and
- * then a click could shut it instead.
+ * then a click could shut it instead. The catalogs are one level in, in the
+ * Open submenu (#712), whose row opens it on a click and never closes it.
  */
 async function showInOpenMenu(page: Page, item: ReturnType<Page["getByRole"]>): Promise<void> {
   await expect(async () => {
     if (!(await page.getByTestId("open-menu-list").isVisible())) {
       await page.getByTestId("open-menu").click({ timeout: 5_000 });
     }
+    if (!(await page.getByTestId("file-menu-open-list").isVisible())) {
+      await page.getByTestId("file-menu-open").click({ timeout: 5_000 });
+    }
     await expect(item).toBeVisible({ timeout: 3_000 });
-  }, "the Open menu should show the entry to pick").toPass({ intervals: [500, 1_000], timeout: 30_000 });
+  }, "File ▸ Open should show the entry to pick").toPass({ intervals: [500, 1_000], timeout: 30_000 });
 }
 
 /**

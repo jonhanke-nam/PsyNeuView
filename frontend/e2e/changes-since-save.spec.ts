@@ -88,6 +88,7 @@ test.describe("Changes since save (#1348)", { tag: "@ci" }, () => {
     await expect(save).toBeDisabled({ timeout: 30_000 });
     await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
 
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     await page.getByTestId("history-changes-since-save").click();
     await expect(page.getByTestId("history-panel")).toHaveCount(0);

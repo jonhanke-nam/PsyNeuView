@@ -18,7 +18,7 @@ make install       # create venv, install backend deps + PsyNeuLink from PyPI
 make start         # start both servers in the background
 ```
 
-Open **http://localhost:5173**. Click **Load Model** and select a `.py` model file — or use one of the built-in demo models.
+Open **http://localhost:5173**. Choose **File ▸ Open from path…** and select a `.py` model file — or open one from **File ▸ Open**.
 
 To see what's running: `make status`. To stop everything: `make stop`.
 
@@ -129,7 +129,7 @@ Full undo/redo history for all actions in the session:
 - **Smart batching** — rapid edits (e.g., typing a parameter value) are grouped into a single undo step
 - **Action descriptions** — each entry shows what happened ("Modified gain in hidden_layer", "Moved node output", "Added TransferMechanism input_node")
 - **Undo/Redo buttons** (↩/↪) in the toolbar with tooltips showing the action to undo/redo
-- **History panel** — click "History" to see the full action list with current position
+- **History panel** — choose **Edit ▸ History…** to see the full action list with current position
 - **Works everywhere** — Cmd+Z undoes the last action regardless of what has focus (code editor, graph, inspector)
 - **Positions restored** — node layout positions are captured in each snapshot and restored on undo
 

@@ -66,6 +66,8 @@ test("Move… carries the models and sidecars, and lists them from the new place
 
     // The Open menu lists the model from the new place, and says where that is.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await expect(page.getByRole("button", { name: /My Project Folder/ }).getByTestId("open-menu-section-source")).toHaveText(dst);
     await expect(page.locator(tip(path.join(dst, "moved_model.py")))).toBeVisible();
   } finally {

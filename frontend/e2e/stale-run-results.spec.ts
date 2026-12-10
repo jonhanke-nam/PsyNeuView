@@ -98,6 +98,8 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
     await page.goto("/");
     await closePalette(page);
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: STROOP, exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
@@ -138,6 +140,8 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
     await page.goto("/");
     await closePalette(page);
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: STROOP, exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
@@ -182,6 +186,8 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
     await page.goto("/");
     await closePalette(page);
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: STROOP, exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 

@@ -8,7 +8,7 @@
  */
 import { mutatingTest as test, expect } from "./test-base";
 
-test("the Tutorials, Open and Layout menus open above the walkthrough ring", { tag: "@ci" }, async ({ page }) => {
+test("the Tutorials, File, Edit and View menus open above the walkthrough ring", { tag: "@ci" }, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?tour=orientation-window");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
@@ -18,7 +18,10 @@ test("the Tutorials, Open and Layout menus open above the walkthrough ring", { t
 
   for (const [button, list] of [
     ["walkthrough-menu", "walkthrough-menu-list"],
-    ["layout-menu", "layout-menu-list"],
+    // The menu bar (#712): File, Edit and View.
+    ["open-menu", "open-menu-list"],
+    ["edit-menu-button", "edit-menu-list"],
+    ["layout-menu-button", "layout-menu-list"],
   ] as const) {
     const btn = page.getByTestId(button);
     if (!(await btn.count())) continue;

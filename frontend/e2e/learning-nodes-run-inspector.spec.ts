@@ -17,6 +17,8 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 async function openDemo(page: any, label: string) {
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByRole("button", { name: label, exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });

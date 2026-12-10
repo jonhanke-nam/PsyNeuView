@@ -56,8 +56,8 @@ test("a real PyCharm save updates the PsyNeuView canvas", async ({ page }) => {
     .toBe(true);
 
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(MODEL);
   await prompt.press("Enter");

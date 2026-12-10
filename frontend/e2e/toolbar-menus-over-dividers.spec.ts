@@ -42,8 +42,8 @@ test.describe("Toolbar menus and panel dividers", { tag: "@ci" }, () => {
     expect(onTop).toBe(true);
   });
 
-  test("the Layout menu is drawn above the divider it crosses", async ({ page }) => {
-    const onTop = await menuOnTopWhereDividerCrosses(page, () => page.getByRole("button", { name: /^Layout/ }).click(), "layout-menu-list");
+  test("the View menu (the Layout menu until #712) is drawn above the divider it crosses", async ({ page }) => {
+    const onTop = await menuOnTopWhereDividerCrosses(page, () => page.getByTestId("layout-menu-button").click(), "layout-menu-list");
     expect(onTop).toBe(true);
   });
 

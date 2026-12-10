@@ -43,6 +43,8 @@ test.describe("a layer's values as a grid (#1387)", { tag: "@ci" }, () => {
 
     // Open the demo, and note where its working copy is, to reopen it later.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     const reset = page.waitForResponse((r) => r.url().includes("/api/demos/reset") && r.ok());
     await page.getByRole("button", { name: "Hopfield Network", exact: true }).click();
     const workingPath: string = (await (await reset).json()).file_path;
@@ -126,7 +128,7 @@ test.describe("a layer's values as a grid (#1387)", { tag: "@ci" }, () => {
 
     // Reopen the working copy: the grid is remembered from its layout file.
     await page.getByTestId("open-menu").click();
-    await page.getByRole("button", { name: "Open from path…" }).click();
+    await page.getByTestId("open-menu-open-from-path").click();
     const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
     await prompt.fill(workingPath);
     const load = page.waitForResponse((r) => r.url().includes("/api/model/load") && r.ok());

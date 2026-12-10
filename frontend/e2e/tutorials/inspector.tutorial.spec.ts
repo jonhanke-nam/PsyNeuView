@@ -34,7 +34,8 @@ async function findInputByValue(page: import("@playwright/test").Page, value: st
 test.describe("Tutorial: Editing via the inspector", () => {
   test("editing a node's parameter updates the model source", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop — Basic").click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 

@@ -52,14 +52,16 @@ Open accepts any supported input and resolves it to a working `.py` model:
   ([#258](https://github.com/jonhanke-nam/PsyNeuView/issues/258))
 - a recent / bookmarked source
 
-The Open menu groups these into three labelled zones
-([#350](https://github.com/jonhanke-nam/PsyNeuView/issues/350)):
+The File menu groups these
+([#350](https://github.com/jonhanke-nam/PsyNeuView/issues/350),
+[#712](https://github.com/jonhanke-nam/PsyNeuView/issues/712)):
 
-- **Actions** — New, Open from path…, Import MDF…, From GitHub repo…
+- **New Model…** and **Open from path…** at the top, and **Import ▸** for
+  Model or project…, MDF… and From GitHub repo…
   (in the Mac app, the file choosers are the native macOS panels; in a browser
   they are PsyNeuView's own, since a web page cannot see real filesystem paths)
-- **Catalogs** — Reference Models, Demo Models, PsyNeuLink Library, My Project Folder, and any catalogs you add
-- **History** — Recent (Bookmarks land here once
+- **Open ▸** — the catalogs: My Project Folder, PsyNeuLink Library, any catalogs you add, and in developer mode Reference Models, Demo Models and PsyNeuLink Examples
+- **Open Recent ▸** — recent files (Bookmarks land here once
   [#253](https://github.com/jonhanke-nam/PsyNeuView/issues/253) ships its
   persistent-sources model)
 

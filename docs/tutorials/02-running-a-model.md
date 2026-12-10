@@ -44,7 +44,7 @@ until it is fixed. Run passes the label itself to PsyNeuLink, as
 it. With the per-element grid on, a labelled port has a label picker before
 its boxes; choosing a label fills them, and **numbers** makes them editable.
 [Labels](../labels.md) explains labels in one place, with an example model
-to try them on: **Stroop With Labels**, under **Open ▾ → Demos → Examples**.
+to try them on: **Stroop With Labels**, under **File ▸ Open ▸ Demo Models → Examples**.
 
 ### Trial sets
 

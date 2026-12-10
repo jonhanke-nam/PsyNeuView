@@ -52,6 +52,7 @@ steps:
       testid: tab-learn         #   a data-testid anywhere in the app
       # node: out_layer         #   or a canvas node, by model name
     # within: open-menu         # optional: the anchor is in the menu this button opens
+                                #   (a list, outside in, for a submenu)
     pointer: true               # optional: glide the pointer there before the words
     instruct: >-                # what the learner reads
       Teach it AND. …
@@ -64,7 +65,7 @@ steps:
 
   - id: open-it                 # a step that teaches opening a model
     anchor: { testid: open-menu }
-    instruct: Open ▸ Logic Gate Network.
+    instruct: File ▸ Open ▸ Logic Gate Network.
     say: Open the logic gate network.
     done: { nodeExists: out_layer }
     opens: Logic Gate Network   # the app reads this: `new model` for New Model…
@@ -99,11 +100,15 @@ steps:
   show the instruction. The ring is drawn at once either way. Replay sends it
   again.
 - `within: <testid>` is for a step whose anchor is an item in a menu: it
-  names the button that opens the menu (`within: open-menu`). If the menu
+  names the button that opens the menu (`within: open-menu` for an item in
+  the File menu, whose button keeps that test id). If the menu
   closes while the step shows (a click elsewhere, Escape), the walkthrough
   opens it again after 400 ms, so the ring and pointer have something to go
   round (#170). The button must carry `aria-expanded`, and is pressed only
-  while it says the menu is closed. Leave it off a step whose action is to
+  while it says the menu is closed. For an item in a submenu, `within` is a
+  list of test ids from the outside in: `within: [open-menu, file-menu-open]`
+  for a catalog in File ▸ Open. The walkthrough opens whichever of them is
+  closed, the outermost first (#712). Leave it off a step whose action is to
   pick something from the menu, since picking closes it.
 - Quote node names that contain brackets: `node: "1 [QUERY]"`.
 - `view:` is the graph view the steps were written against, as the view menu
@@ -129,15 +134,15 @@ steps:
 Everything that replaces the model asks first while a walkthrough that uses one
 is running (`utils/tutorialGuard.ts`): stay, leave, or open it in a new window
 with the walkthrough left on its step. The exception is what the current step
-asks for, which it names with **`opens:`**: a catalog label as the Open menu
-shows it, or `new model` for Open ▸ New Model…. That step is also done only
+asks for, which it names with **`opens:`**: a catalog label as File ▸ Open
+shows it, or `new model` for File ▸ New Model…. That step is also done only
 once that model is open. The app reads `opens:`, never `act`; a unit test in
 `tourStep.test.ts` fails unless `opens:` matches the step's `act.openModel` or
 `act.newModel`, so give a step both. A walkthrough with no model of its own is
 never interrupted. Replacing unsaved work offers to save it first, rather than
 warning that it will be lost.
 
-**What a new model starts from** (#704). Open ▸ New Model… makes a blank model:
+**What a new model starts from** (#704). File ▸ New Model… makes a blank model:
 one empty `Composition`, with a hint on the canvas. A walkthrough written
 around the two-node starter (`input_node` → `output_node`) says so on its
 `opens: new model` step with **`starter: pathway`**: while that step shows, the
@@ -244,8 +249,8 @@ feeds it inputs that stay different).
 
 | Verb | The driver… |
 | --- | --- |
-| `openModel: <label>` | opens **Open ▾** and clicks the button with exactly that label |
-| `newModel: <name>` | **Open ▾ → + New Model…**, names it |
+| `openModel: <label>` | opens **File ▸ Open** and clicks the button with exactly that label |
+| `newModel: <name>` | **File ▸ New Model…**, names it |
 | `addFromPalette: <Type>` | searches the Components palette and clicks that type |
 | `selectNode: <name>` | clicks the node on the canvas, or the projection's arrow when no node has that name |
 | `setParameter: { node, param, value }` | selects the node (or projection) and types into its Inspector row (`param-<name>`); for a projection, the row under **Projection Parameters**, the one that edits the code |
@@ -327,7 +332,7 @@ dot, returns to an earlier step with its model put back as it was when that
 step began (#568; only steps reached in this run, not before a resume), and
 the step waits for Next even with Move on by itself on. The bar and the
 ring are drawn above Settings and the other dialogs, so a walkthrough about
-Settings keeps its controls while Settings is open, and the Open menu stays
+Settings keeps its controls while Settings is open, and the File menu stays
 open while the bar's buttons are used.
 
 A walkthrough with `developerMode: true` turns developer mode on when it

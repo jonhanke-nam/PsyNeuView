@@ -31,7 +31,8 @@ import { openModelFromPath } from "./pnl-install";
 const tag = (page: Page) => page.getByTestId("edit-mode-badge");
 const banner = (page: Page) => page.getByTestId("view-only-banner");
 const editor = (page: Page) => page.locator(".cm-content");
-const layoutButton = (page: Page) => page.getByTestId("layout-menu-button");
+// Lock this model is in the File menu (#712; the Layout menu before).
+const fileButton = (page: Page) => page.getByTestId("open-menu");
 const lockMenuItem = (page: Page) => page.getByTestId("layout-menu-lock-model");
 const permanentMenuRow = (page: Page) => page.getByTestId("layout-menu-protected-permanently");
 
@@ -94,7 +95,7 @@ test("a protected file opens read only, unlocks from the tag, and stays unlocked
   expect(readFileSync(model, "utf8")).toBe(original); // the line stays
 
   // The Layout menu offers to put the protection back.
-  await layoutButton(page).click();
+  await fileButton(page).click();
   await expect(lockMenuItem(page)).toHaveText("Lock this model (view only)");
   await expect(lockMenuItem(page)).toHaveAttribute("data-tip", /unlocked it on this computer/);
   await page.keyboard.press("Escape");
@@ -126,7 +127,7 @@ test("a permanently protected file offers no unlock, refuses a save, and becomes
   await shot(page, "03-permanent-tag-and-banner");
 
   // The Layout menu says why instead of offering an unlock.
-  await layoutButton(page).click();
+  await fileButton(page).click();
   await expect(permanentMenuRow(page)).toBeVisible();
   await expect(lockMenuItem(page)).toHaveCount(0);
   await shot(page, "04-permanent-layout-menu");

@@ -282,8 +282,9 @@ listed here. The standard is in
 | Mark | Drawn by | Means | Where |
 |---|---|---|---|
 | chevron `‹ › ˄ ˅` on a tab on a line | `PanelEdgeHandle` (`Chevron`, an SVG polyline) | collapse or restore the pane; it points the way the content will move | the code pane, the bottom panel, the Components panel's right edge |
-| chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspector, Run, Run State, Settings, Components tree, Open and Tutorials menus, Validation, Diagnostics, Developer tests, History |
-| trailing text `▾` after a label | the label itself | opens a menu (not a fold) | Layout ▾, Help ▾, Open ▾, pickers |
+| chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspector, Run, Run State, Settings, Components tree, File ▸ Open and the Tutorials menu, Validation, Diagnostics, Developer tests, History |
+| trailing text `▾` after a label | the label itself | opens a menu (not a fold) | File ▾, Edit ▾, View ▾, Tutorials ▾, Help ▾, pickers |
+| trailing text `▸` at the right end of a menu row | `Submenu` in `layout/menuBar.tsx` | opens a submenu beside the row (not a fold) | File ▸ Open, Open Recent, Import; View ▸ Layouts |
 | `−` / `+` in a square on a composition | `CompositionNode`, `MechanismNode` | collapse the composition to a node / expand it again (graph operations) | the graph |
 
 Retired by #418 as fold marks: `▶`/`▼` swapped, a rotated `▶`, the browser's

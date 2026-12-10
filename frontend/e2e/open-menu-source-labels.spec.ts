@@ -57,6 +57,8 @@ test("section headings say where they come from; a switch is explained before an
 
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   const heading = (name: RegExp) => page.getByRole("button", { name });
   const sourceOf = (name: RegExp) => heading(name).getByTestId("open-menu-section-source");
   await expect(sourceOf(/PsyNeuLink Library/)).toHaveText("from PrincetonUniversity/PsyNeuLink @ devel");
@@ -73,6 +75,8 @@ test("section headings say where they come from; a switch is explained before an
   expect(nameBox!.height).toBeLessThan(pathBox!.height * 2);
   await expect(page.getByTestId("open-menu-source-switch-note")).toHaveCount(0);
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
 
   // Before the switch, Settings says what it will change.
   await page.getByRole("button", { name: "Settings" }).click();
@@ -91,6 +95,8 @@ test("section headings say where they come from; a switch is explained before an
 
   // After it, the menu says so once, and the headings follow.
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   const note = page.getByTestId("open-menu-source-switch-note");
   await expect(note).toContainText("Library, Examples and Tests now list your checkout at ~/code/PsyNeuLink.");
   await expect(sourceOf(/PsyNeuLink Library/)).toHaveText("from your checkout at ~/code/PsyNeuLink");
@@ -98,7 +104,11 @@ test("section headings say where they come from; a switch is explained before an
   await note.getByRole("button", { name: "Dismiss" }).click();
   await expect(note).toHaveCount(0);
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await expect(page.getByTestId("open-menu-source-switch-note")).toHaveCount(0);
   // Opening the menu refetches where its sections come from (#1395); let a
   // fetch still in flight go when the test ends.

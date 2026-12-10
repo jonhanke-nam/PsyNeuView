@@ -20,6 +20,7 @@ test.beforeEach(async ({ page }) => showCourse(page));
 
 async function openFromMenu(page: Page, label: string) {
   if (!(await page.getByTestId("open-menu-list").isVisible())) await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByRole("button", { name: label, exact: true }).click();
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 60_000 });
 }
@@ -54,6 +55,8 @@ test.describe("Course walkthroughs open their model", () => {
     // With the Open menu open, the ring is on the Coffee Shop demo's entry
     // (or its folded section's header), not on the Open button.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     const ring = page.getByTestId("tour-highlight");
     const openButton = (await page.getByTestId("open-menu").boundingBox())!;
     await expect

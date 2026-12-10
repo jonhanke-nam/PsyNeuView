@@ -272,6 +272,8 @@ export async function stopKeyLatency(page: Page): Promise<number[]> {
 export async function openTimed(page: Page, label: string, opts: { quietMs?: number } = {}) {
   const prevIds = await graphIds(page);
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   const item = page.getByText(label, { exact: true }).first();
   await item.waitFor({ state: "visible", timeout: 15_000 });
   await clickTimed(item);

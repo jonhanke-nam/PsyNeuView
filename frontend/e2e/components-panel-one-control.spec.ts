@@ -22,7 +22,8 @@ import { tip } from "./tip";
 
 async function openStroop(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop").first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
@@ -84,7 +85,9 @@ async function layoutRow(page: Page, testid: string) {
 
 async function preset(page: Page, label: string) {
   await page.getByTestId("layout-menu-button").click();
-  await page.getByTestId("layout-menu-list").getByRole("button", { name: label, exact: true }).click();
+  // The presets are in View ▸ Layouts (#712).
+  await page.getByTestId("view-menu-layouts").click();
+  await page.getByTestId("view-menu-layouts-list").getByRole("menuitem", { name: label, exact: true }).click();
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
 }
 

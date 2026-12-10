@@ -23,7 +23,7 @@ off; the time reported is the last change before that quiet spell.
 
 | Column | From | To |
 |---|---|---|
-| Open: first paint | the model's row clicked in the Open menu, on an empty canvas | the first frame with its nodes on screen |
+| Open: first paint | the model's row clicked in File ▸ Open, on an empty canvas | the first frame with its nodes on screen |
 | Open: settled | the same click | the graph settled (layout finished, Like show_graph's own request answered) |
 | Switch: settled | the same click, with another model showing | its graph settled |
 | Run: to results | Run Model, with the model's default inputs | the first trial's card on screen |

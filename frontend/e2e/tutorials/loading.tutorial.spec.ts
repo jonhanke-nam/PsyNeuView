@@ -38,12 +38,14 @@ const MODELS = [
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
+/** File ▸ Open, where every catalog is (#712; the Open menu before). */
 async function openModelMenu(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click();
 }
 
 test.describe("Tutorial: Loading a model", () => {
-  test("the Open menu offers every model source", async ({ page }) => {
+  test("File ▸ Open offers every model source", async ({ page }) => {
     // The first-launch picture shows the window as it really opens: the
     // graph alone (#189). The shared setup turns the other panels on for the
     // rest of the suite, so this test turns them off again.

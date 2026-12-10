@@ -23,10 +23,10 @@ names.
 | Group | Tokens | For |
 |---|---|---|
 | Text | `--pnv-text` `#222`, `--pnv-text-body` `#333`, `--pnv-text-secondary` `#555`, `--pnv-text-muted` `#666`, `--pnv-text-hint` `#6b6b6b`, `--pnv-text-faint` `#707070`, `--pnv-on-primary` `#fff` | headings and values; running text; labels and a secondary button; help text and the ×; hints and a disabled button's text; placeholders; text on the primary blue. Hint and faint are the lightest greys that read at WCAG AA (4.5:1) on the surfaces they are drawn on (#412; `textContrast.test.ts`) |
-| Surfaces | `--pnv-surface` `#fff`, `--pnv-surface-muted` `#fafafa`, `--pnv-surface-sunken` `#f5f5f5`, `--pnv-surface-band` `#ececec`; `--pnv-text-selection` `#d4e4ff` | a dialog, an input, the page; a sidebar, a small button, a toolbar; a path box, a chip, a menu row under the pointer; the heading band across a menu (the Open menu's Actions / Catalogs / History); selected text |
+| Surfaces | `--pnv-surface` `#fff`, `--pnv-surface-muted` `#fafafa`, `--pnv-surface-sunken` `#f5f5f5`, `--pnv-surface-band` `#ececec`; `--pnv-text-selection` `#d4e4ff` | a dialog, an input, the page; a sidebar, a small button, a toolbar; a path box, a chip, a menu row under the pointer; the heading band across a menu (the Open menu's Actions / Catalogs / History until #712; no menu uses it now); selected text |
 | Borders | `--pnv-border` `#ccc`, `--pnv-border-light` `#ddd`, `--pnv-border-faint` `#e5e5e5`, `--pnv-disabled-bg` `#e0e0e0` | inputs and secondary buttons; small buttons and chips; dividers; a disabled filled button |
 | Primary | `--pnv-primary` `#1a73e8`, `--pnv-primary-deep` `#1565c0`, `--pnv-primary-tint` `#e8f0fe`, `--pnv-primary-tint-border`, `--pnv-primary-text-on-tint`, `--pnv-primary-ring` | links, the one filled button, the selected row; text on a tint; the tint behind a selected item, a note or a condition; the glow round a focused field. There is one blue: the Inspector's `#2563eb` became this one |
-| Status | `--pnv-success` `#2e7d32`, `--pnv-danger` `#c62828`, `--pnv-warning` `#b26a00`, each with a `-tint` (and `--pnv-success-border`, `--pnv-warning-border`, `--pnv-danger-border`); `--pnv-warning-text-on-tint` `#5a3e00`; `--pnv-warning-tag-text` `#8a6d00`, `--pnv-warning-tag-border` `#e0c060` | a status line, an error, a caution, and the box behind one; "placed by you" is success, the EXACT_TIME badge and the YAML-cursor row are warning; a note in an amber box (Save a copy's MDF warnings, the Tutorials reminder); an amber tag (view only, protected, read only beside the model name, and Reset to Original) |
+| Status | `--pnv-success` `#2e7d32`, `--pnv-danger` `#c62828`, `--pnv-warning` `#b26a00`, each with a `-tint` (and `--pnv-success-border`, `--pnv-warning-border`, `--pnv-danger-border`); `--pnv-warning-text-on-tint` `#5a3e00`; `--pnv-warning-tag-text` `#8a6d00`, `--pnv-warning-tag-border` `#e0c060` | a status line, an error, a caution, and the box behind one; "placed by you" is success, the EXACT_TIME badge and the YAML-cursor row are warning; a note in an amber box (Save a copy's MDF warnings, the Tutorials reminder); an amber tag (view only, protected, read only beside the model name) |
 | Marks | `--pnv-developer` `#7b1fa2`; `--pnv-unsaved` `#e65100`; `--pnv-favorite` `#f9a825`; `--pnv-code-bg`, `--pnv-code-text` | the Developer badge (#1291); the unsaved-changes dot beside the model name (#1348); a favourite's star in the Components palette; a terminal's output |
 | Values | `--pnv-customized` `#9333ea` (+ `-tint`, `-border`); `--pnv-trace-value` `#1b5e20` (+ `-tint`, `-border`); `--pnv-step-active-fill`, `-ring`, `-text`, `-glow`, `-row` (defined from the selection tokens) and `--pnv-step-pending-text` | a parameter changed from its default (the Inspector's purple bar and legend); a value at the current trace step (the value pill, Run State, "Value at this step"), the trial the trace is on in the Run panel (its card, its debugger-snapshot row, "● stepping"), and a node's output in a trial card; the nodes active at the current step (#365), in the selection blue and never a role colour: on the canvas their fill, ring outside the role outline, glow, count badge and value pill; in the current trial card their rows (rows not reached yet are all in the pending grey, a colour that still reads at AA on the card, never an opacity: #412); in Run State the "firing now" chips; and the Inspector's "Value at this step" |
 | Value grid | `--pnv-grid-low` `#f4f6f9`, `--pnv-grid-high` `#1d3557`, `--pnv-grid-mid` `#a9b4c2`, `--pnv-grid-neg` `#fbe3c9` | a layer's values drawn as shaded cells (#1387: Run results, Run State, the value pill): low to high from light to dark; values that go negative are centred on 0 (`mid`), the negative side running to a pale warm tint. A cell's colour is a `color-mix` of two of these, from `utils/valueGrid.ts` |
@@ -176,20 +176,20 @@ in both toolbars and their menus, while each control keeps the size it had:
   (`--pnv-primary-tint`, `--pnv-primary`), off is white with a grey edge
   (`--pnv-surface`, `--pnv-border`). The graph toolbar's Layout: Auto and
   Advanced Graph View Options ▾ while its panel is open, and
-  the main toolbar's Layout ▾ and Tutorials ▾ while their menu is open (or a
-  walkthrough runs). The graph's view options themselves are checkboxes in
+  the main toolbar's File ▾, Edit ▾, View ▾ and Tutorials ▾ while their menu
+  is open (Tutorials ▾ also while a walkthrough runs). The graph's view options themselves are checkboxes in
   that panel (#123), not toggles.
 - `menuRowColours(current)`: the current row of a menu (a visible panel,
   the running walkthrough) is tinted, blue and
   bold; `MENU_ROW_HOVER` (`--pnv-surface-sunken`) is the grey under the
   pointer on any other row.
 
-The toolbar's plain buttons (⚙, Open ▾, Save, Save a copy as…, Reset
-Custom Layout) are toolbar-sized, smaller than `secondary`, and are not a
+The toolbar's plain buttons (⚙, Save) are toolbar-sized, smaller than `secondary`, and are not a
 kind for the same reason: a kind would change the toolbar's height.
 Every button on the main toolbar stands level, at one height (#109): the
 icon buttons (⚙, the ↩ ↪ pair) stretch to it with their glyphs unchanged,
-and History is a menu trigger drawn like Layout ▾ (`toggleColours`).
+and File ▾, Edit ▾, View ▾ and Tutorials ▾ are menu triggers drawn alike
+(`toggleColours`).
 `style-sizes.spec.ts` checks it.
 
 **The ×.** The icon-only close is `DialogCloseButton` in
@@ -198,7 +198,7 @@ from `DialogHeader`. Its colours are tokens (`--pnv-text-muted`), and it
 keeps its own three sizes, which are not a Button kind's: **full** (28px,
 a dialog's header), **compact** (22px, a pop-up panel such as History) and
 **inline** (a 14px glyph inside a line of text: a toast, the legend, the
-Open menu's note), the size those one-line boxes always had, so the × stays
+note in File ▸ Open), the size those one-line boxes always had, so the × stays
 centred on the line. A × that already looked right keeps its size; the
 full-size × is for places that had none ([dialog inventory](dialog-inventory.md)).
 

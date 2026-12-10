@@ -24,7 +24,7 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model, Open ▸ New Model…, called orientation_save (any name
+      Start a new model, File ▸ New Model…, called orientation_save (any name
       will do if that one is taken). It is saved into My Project Folder as a
       .py file as it is created.
     say: >-
@@ -54,9 +54,10 @@ steps:
   - id: save-a-copy
     anchor:
       testid: toolbar-save-copy
+    within: open-menu
     pointer: true
     instruct: >-
-      Save a copy as… writes a copy somewhere else, as a .py file, a
+      In the File menu, Save a copy as… writes a copy somewhere else, as a .py file, a
       .pnlproject bundle, or MDF. A .py copy becomes the open file. It is also
       the way to keep your own version of a model you cannot edit in place.
     say: >-
@@ -135,17 +136,17 @@ steps:
     act:
       pressKey: Escape
 
-  - id: layout-menu
+  - id: file-menu
     anchor:
-      testid: layout-menu-button
+      testid: open-menu
     instruct: >-
-      One more way a model can be protected: open the Layout menu.
+      One more way a model can be protected: open the File menu.
     say: >-
-      Any model can also be locked, from the Layout menu.
+      Any model can also be locked, from the File menu.
     done:
       visible: layout-menu-lock-model
     act:
-      click: layout-menu-button
+      click: open-menu
 
   - id: lock
     anchor:

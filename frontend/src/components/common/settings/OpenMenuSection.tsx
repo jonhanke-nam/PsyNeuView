@@ -169,9 +169,9 @@ function OpenMenuOrderRows() {
       )}
 
       <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", marginTop: 8, lineHeight: 1.5 }}>
-        You can also drag a section by its heading in the Open menu. The catalogs still under
+        You can also drag a section by its heading in File ▸ Open. The catalogs still under
         development stay below the everyday sections; "show" puts one on the menu without
-        developer mode, which shows them all. Recent is not listed: it sits under History,
+        developer mode, which shows them all. Recent is not listed: it is File ▸ Open Recent,
         separately from the catalogs. What each section lists, and your catalogs: Folders.
       </div>
     </div>

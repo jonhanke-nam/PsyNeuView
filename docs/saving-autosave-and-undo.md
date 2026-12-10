@@ -59,14 +59,14 @@ on disk*. More on [What you can edit](what-you-can-edit.md#autosave).
 ## Changes since save
 
 To see what you haven't saved yet, click the orange dot beside the model
-name, or **History ▸ Changes since save…**. It compares the editor with the
+name, or **Changes since save…** at the top of **Edit ▸ History…**. It compares the editor with the
 file **as it is on disk now**, side by side, and says so at the top if the
 file changed outside PsyNeuView. It only looks; it never writes.
 More on [What you can edit](what-you-can-edit.md#seeing-what-changed-since-the-last-save).
 
 ## Undo, and how deep it goes
 
-**Undo** (↩ in the toolbar, or ⌘Z) and **Redo** (↪, or ⌘⇧Z) step through
+**Undo** (↩ in the toolbar, Edit ▸ Undo, or ⌘Z) and **Redo** (↪, Edit ▸ Redo, or ⌘⇧Z) step through
 everything you have done in this session: code edits, canvas and inspector
 edits, parameter changes and node moves. Quick repeated changes to the same
 thing (dragging a node, nudging one parameter) count as one step.
@@ -78,7 +78,7 @@ thing (dragging a node, nudging one parameter) count as one step.
   Redo works the same way (*Redid 3 edits: forward to Edit 40*, with
   **Undo**). The notice clears itself about 5 s after the last step; its ×
   clears it sooner.
-- **Going back several steps at once:** open **History**, click a step, and
+- **Going back several steps at once:** open **Edit ▸ History…**, click a step, and
   press **Go back to this step** (or **Go forward**). That undoes or redoes
   everything up to it as one action, with one notice: *Went back 20 steps,
   to Edit 37* ([#1377](https://github.com/jonhanke-nam/PsyNeuView/issues/1377)).
@@ -139,7 +139,7 @@ steps), and Save writes whatever the editor holds.
 
 ## Saves in History
 
-Click **History** in the toolbar to see the steps. Each save appears as a
+Choose **Edit ▸ History…** to see the steps. Each save appears as a
 line under the step it wrote:
 
 - **Saved 14:32** — you pressed Save;
@@ -158,7 +158,7 @@ their steps.
 
 To put an earlier save back on disk:
 
-1. Open **History** and click the save's line. If the file already holds
+1. Open **Edit ▸ History…** and click the save's line. If the file already holds
    that version, it says so. Otherwise it offers **Revert the file to this
    save…**.
 2. Or undo back to it: when undo leaves you at a save the file no longer

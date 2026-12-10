@@ -9,7 +9,8 @@
  *    menu or listbox, an absolutely positioned box with a shadow and a
  *    z-index, an inset-0 layer — is in one of the two tables;
  *  - a listed dialog uses DialogHeader and useDismiss, a listed menu uses
- *    useDismiss, a listed notice uses DialogCloseButton;
+ *    useDismiss (directly, or through the menu bar's useMenuBarMenu, #712),
+ *    a listed notice uses DialogCloseButton;
  *  - a listed dialog or menu does not handle Escape on its own, nor listen for
  *    keydown on the window or document (Escape by another name);
  *  - a listed test id is written literally in its file;
@@ -194,7 +195,10 @@ describe("dialog inventory (#1289)", () => {
         expect(imports("DialogHeader"), `${r.name}: ${rel(r.file)} should draw its header with DialogHeader`).toBe(true);
         expect(imports("useDismiss"), `${r.name}: ${rel(r.file)} should close with useDismiss`).toBe(true);
       } else if (r.kind === "menu") {
-        expect(imports("useDismiss"), `${r.name}: ${rel(r.file)} should close with useDismiss`).toBe(true);
+        // A menu of the toolbar's menu bar (#712) closes through useMenuBarMenu,
+        // which calls useDismiss for it.
+        const viaMenuBar = /import \{[^}]*\buseMenuBarMenu\b[^}]*\} from "[^"]*menuBar"/.test(source);
+        expect(imports("useDismiss") || viaMenuBar, `${r.name}: ${rel(r.file)} should close with useDismiss`).toBe(true);
       } else {
         expect(imports("DialogCloseButton"), `${r.name}: ${rel(r.file)} should draw its × with DialogCloseButton`).toBe(true);
       }

@@ -25,7 +25,7 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, call it orientation_edit (any name
+      Start a new model: File ▸ New Model…, call it orientation_edit (any name
       will do if that one is taken), and start from Simple pathway (already
       chosen for you). It has an input node, an output
       node, and one projection between them.

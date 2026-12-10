@@ -74,7 +74,8 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     await closePalette(page);
@@ -161,7 +162,8 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("EGO").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 90_000 });
     // EGO opens in the view the view menu names, flattened, with EM open

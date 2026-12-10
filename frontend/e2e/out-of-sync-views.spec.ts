@@ -24,6 +24,8 @@ async function open(page: Page, title: string) {
   await page.goto("/");
   await closePalette(page);
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByRole("button", { name: title, exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }

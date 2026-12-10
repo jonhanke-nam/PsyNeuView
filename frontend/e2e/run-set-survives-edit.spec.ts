@@ -18,6 +18,8 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 test("a parameter edit keeps the run set the learner chose", { tag: "@ci" }, async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByRole("button", { name: "Bistable Attractor", exact: true }).click();
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 

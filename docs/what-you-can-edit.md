@@ -130,7 +130,7 @@ the tag again to allow edits. PsyNeuView remembers this per checkout.
 
 Protecting is all or nothing for the checkout. To keep **one model** from
 changing while the rest of the checkout stays editable, lock that model
-instead: **Layout ▸ Lock this model (view only)**, as for any file of yours
+instead: **File ▸ Lock this model (view only)**, as for any file of yours
 ([the per-model lock](#the-per-model-lock), below). The two combine in this
 order:
 
@@ -193,7 +193,7 @@ For your own checkout they go beside the file, like any file of yours.
 ## Models included with PsyNeuView
 
 **Reference Models** and **Demo Models** ship with PsyNeuView and don't change
-with the PsyNeuLink in use. They show in the Open menu in developer mode, when
+with the PsyNeuLink in use. They show in File ▸ Open in developer mode, when
 switched on in Settings ▸ Open menu, or during a walkthrough that needs them.
 
 Neither kind is ever edited in its bundled form. Opening one makes a **working
@@ -224,7 +224,7 @@ toolbar's model-name tooltip shows the copy's path.
   resets its layout. Edits you saved to the copy are gone the next time you
   open the demo from the menu.
 - **Save** writes to the working copy. While the code differs from the demo, a
-  **Reset to Original** button in the toolbar puts the bundled version back.
+  **File ▸ Reset this demo model** puts the bundled version back.
 - **To keep your work**, use **Save a copy as…** and save a `.py` into My
   Project Folder; from then on you are editing your own file.
 
@@ -239,7 +239,7 @@ colleague's file you opened to read. For that, a model can be **locked**.
   nodes, no parameter or function edits, no renames, no port or condition
   changes — and neither can the **code editor**: it goes read only and says
   why at the top of the file (*"This model is view only. Click the 'view
-  only' tag or use Layout ▸ Unlock this model to edit it."*), with an
+  only' tag or use File ▸ Unlock this model to edit it."*), with an
   **Unlock this model** button beside it. PsyNeuView refuses a write from any
   of them and says so; it is not just a hidden button.
 - **What it leaves alone:** moving nodes around, zooming and choosing a
@@ -249,9 +249,9 @@ colleague's file you opened to read. For that, a model can be **locked**.
 - **What it is not:** a way to keep someone out. Anyone can unlock the model
   in two clicks, or edit the file in another program. It protects against a
   stray keystroke, not against intent.
-- **To lock:** with the model open, choose **Layout ▸ Lock this model (view
+- **To lock:** with the model open, choose **File ▸ Lock this model (view
   only)** in the toolbar. A **view only** tag appears beside the model name.
-- **To unlock:** click the **view only** tag, or choose **Layout ▸ Unlock
+- **To unlock:** click the **view only** tag, or choose **File ▸ Unlock
   this model**.
 - **Where it is kept:** in the model's layout file (`"editLock": "viewOnly"`
   in `<model>.pnlview.json`), not in your settings. The lock travels with the
@@ -273,9 +273,9 @@ Unlocked is the normal state, so an unlocked model shows no tag at all:
 
 ![A reference model, unlocked: the toolbar shows the model name and its format tag, and no lock tag](assets/what-you-can-edit/unlocked-no-tag.png)
 
-The lock lives in the Layout menu, under *This model*:
+The lock lives in the File menu:
 
-![The Layout menu open, with "Lock this model (view only)" under a "This model" heading](assets/what-you-can-edit/lock-menu-item.png)
+![The File menu open, with "Lock this model (view only)"](assets/what-you-can-edit/lock-menu-item.png)
 
 And a locked model says so:
 
@@ -302,16 +302,16 @@ There are two levels:
   one does: the graph, the inspector and the code editor can't change it, and
   PsyNeuView refuses a write from any of them. The toolbar shows **view only
   · protected**, and the editor says why at the top of the file. The usual
-  unlock works — click the tag, choose **Layout ▸ Unlock this model**, or the
+  unlock works — click the tag, choose **File ▸ Unlock this model**, or the
   editor's **Unlock this model** — and PsyNeuView **remembers the unlock for
   that file on this computer**, so it opens editable from then on. The line
   stays in the file, so the model is still protected for everyone else, and
-  on your other computers. **Layout ▸ Lock this model (view only)** forgets
+  on your other computers. **File ▸ Lock this model (view only)** forgets
   the unlock, and the file's own rule is back.
 - **`# PsyNeuView: protected permanently`** — read only, and PsyNeuView
   **offers no unlock** anywhere. The toolbar shows **protected permanently**
   (a label, not a button), the editor's banner says why and offers **Save a
-  copy as…**, and the Layout menu says *Protected permanently by a line in its
+  copy as…**, and the File menu says *Protected permanently by a line in its
   file* where the lock would be. The only way to change it is to **remove the
   line outside PsyNeuView** — in another editor, or with git. When the
   change on disk arrives, the model becomes editable straight away.
@@ -403,23 +403,23 @@ against.
 | Your checkout, a locked model | **view only** and **your PsyNeuLink checkout · editing** | read only, with the reason at the top and an Unlock button; the checkout's other files stay editable | stays greyed out; a write is refused |
 | Your checkout, protected | **your PsyNeuLink checkout · protected** (no **view only** tag, even for a locked model: its tooltip mentions the lock) | read only, with the reason at the top (and a note when the model is locked too) | stays greyed out (nothing can change); a write is refused |
 | Managed PsyNeuLink (GitHub, PyPI, kept release) | **PsyNeuLink from GitHub · read only** (or *from PyPI*) | read only, with the reason and a button to Settings ▸ Developer | stays greyed out; a write is refused |
-| Reference or Demo working copy | like your file; a demo also shows **Reset to Original** while changed | editable | writes the working copy |
+| Reference or Demo working copy | like your file (while it is changed, the File menu offers Reset this reference model or Reset this demo model) | editable | writes the working copy |
 | A file with `# PsyNeuView: protected` | **view only · protected**; clicking it unlocks (remembered on this computer) | read only, with the reason at the top and an Unlock button | stays greyed out; a write is refused |
-| The same file, unlocked here | like your file (Layout ▸ Lock this model puts the protection back) | editable | enabled once there are changes |
+| The same file, unlocked here | like your file (File ▸ Lock this model puts the protection back) | editable | enabled once there are changes |
 | A file with `# PsyNeuView: protected permanently` | **protected permanently** (a label: no unlock) | read only, with the reason at the top and a Save a copy as… button | stays greyed out; a write is refused |
 
 ## Summary
 
 | What you opened | Can you edit it? | What Save does | How to change the rule |
 |---|---|---|---|
-| A file of yours: My Project Folder, a catalog, Open from path… | Yes | Writes the file | Lock it (Layout ▸ Lock this model) to keep the graph and inspector from changing it |
-| PsyNeuLink Library or Examples, from **your own checkout** | Yes, by default | Writes the file in your checkout | Click the toolbar tag to protect the whole checkout, or again to allow edits; lock one model with Layout ▸ Lock this model. Protected comes first, then the lock |
+| A file of yours: My Project Folder, a catalog, Open from path… | Yes | Writes the file | Lock it (File ▸ Lock this model) to keep the graph and inspector from changing it |
+| PsyNeuLink Library or Examples, from **your own checkout** | Yes, by default | Writes the file in your checkout | Click the toolbar tag to protect the whole checkout, or again to allow edits; lock one model with File ▸ Lock this model. Protected comes first, then the lock |
 | PsyNeuLink Library, from a **managed** PsyNeuLink (Latest development, Official release, kept release) | No: read only | Nothing to save; a write is refused | Select your own checkout in Settings ▸ Developer, or Save a copy as… `.py` |
 | PsyNeuLink Examples, from a managed PsyNeuLink | Yes, in a fresh working copy | Writes the working copy, which the next open replaces | Save a copy as… `.py` to keep it |
 | A Reference Model | Yes, in a working copy that keeps your edits | Writes the working copy; the bundled original is never written | Delete the working copy to start over from the bundle |
-| A Demo Model | Yes, in a working copy that starts fresh each open | Writes the working copy; Reset to Original restores the demo | Save a copy as… `.py` to keep it |
+| A Demo Model | Yes, in a working copy that starts fresh each open | Writes the working copy; File ▸ Reset this demo model restores it | Save a copy as… `.py` to keep it |
 | A `.pnlproject` bundle | Yes | Writes back into the bundle | Save a copy as… to make another bundle |
-| Any of the above, locked (except a managed PsyNeuLink, which is read only already) | No: not the graph, the inspector or the code editor. Moving nodes is still fine | Nothing to save; a write is refused. Save a copy as… still works | Click the **view only** tag, Layout ▸ Unlock this model, or the Unlock button in the editor (in a protected checkout, allow edits to the checkout first) |
+| Any of the above, locked (except a managed PsyNeuLink, which is read only already) | No: not the graph, the inspector or the code editor. Moving nodes is still fine | Nothing to save; a write is refused. Save a copy as… still works | Click the **view only** tag, File ▸ Unlock this model, or the Unlock button in the editor (in a protected checkout, allow edits to the checkout first) |
 | A file whose header says `# PsyNeuView: protected` | No, until you unlock it; then yes, on this computer | Nothing to save while protected; a write is refused | Unlock it like a locked model; PsyNeuView remembers that per file on this computer. The line stays in the file |
 | A file whose header says `# PsyNeuView: protected permanently` | No, and PsyNeuView offers no unlock | Nothing to save; a write is refused. Save a copy as… writes an unprotected copy | Remove the line outside PsyNeuView (another editor, git) |
 

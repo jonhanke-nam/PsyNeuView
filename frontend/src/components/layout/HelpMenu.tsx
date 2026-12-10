@@ -17,11 +17,11 @@
  * none of the controls before it.
  */
 
-import { useEffect, useRef, useState } from "react";
 
 import { Z_MENU } from "@/constants/zLayers";
 import { MENU_ROW_HOVER, menuRowColours, toggleColours } from "@/components/common/toolbarStyles";
-import { useDismiss } from "@/components/common/dialog/useDismiss";
+// Closes on Escape through useMenuBarMenu, which uses useDismiss (docs/dialog-inventory.md).
+import { useMenuBarMenu } from "./menuBar";
 import { openSettings } from "@/components/common/settings/sections";
 import { displayBinding } from "@/shortcuts/binding";
 import { openShortcutsReference } from "@/shortcuts/reference";
@@ -34,18 +34,11 @@ import { restartModelEngine } from "@/utils/modelEngine";
 export const OPEN_TUTORIALS_MENU = "psyneuview:open-tutorials-menu";
 
 export function HelpMenu() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, [open]);
-  useDismiss(open, () => setOpen(false));
+  // The last of the menu bar's menus (#712): hovering from Tutorials opens it,
+  // and the arrow keys reach it.
+  const { open, setOpen, ref, triggerProps, onMenuKeyDown } = useMenuBarMenu("help", () =>
+    recordActivity("menu", "Help menu opened"),
+  );
 
   const shortcuts = useResolvedShortcuts();
   const referenceKey = (() => {
@@ -98,10 +91,7 @@ export function HelpMenu() {
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block", marginLeft: "auto" }}>
       <button
-        onClick={() => {
-          if (!open) recordActivity("menu", "Help menu opened");
-          setOpen((o) => !o);
-        }}
+        {...triggerProps}
         style={{
           fontSize: "var(--pnv-fs-13)",
           padding: "4px 10px",
@@ -110,8 +100,6 @@ export function HelpMenu() {
           borderRadius: 4,
         }}
         data-tip="Keyboard shortcuts, tutorials, reporting a problem, and About"
-        aria-haspopup="menu"
-        aria-expanded={open}
         data-testid="help-menu-button"
       >
         Help {"▾"}
@@ -119,8 +107,10 @@ export function HelpMenu() {
       {open && (
         <div
           role="menu"
+          aria-label="Help"
           data-testid="help-menu-list"
           data-pnv-menu="Help"
+          onKeyDown={onMenuKeyDown}
           style={{
             position: "absolute",
             top: "calc(100% + 4px)",

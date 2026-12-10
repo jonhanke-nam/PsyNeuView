@@ -93,8 +93,9 @@ test.describe("switching models (#386)", () => {
     await openFromPath(page, model("Cohen_Huston1994.py"));
     await expectShowing(page, COHEN_HUSTON);
 
-    // The PsyNeuLink Library section of the Open menu.
+    // The PsyNeuLink Library section of File ▸ Open (#712).
     await openMenu(page);
+    await page.getByTestId("file-menu-open").click();
     await page
       .getByTestId("open-menu-list")
       .locator('button[data-tip$="library/models/Botvinick_conflict_monitoring_model.py"]')
@@ -105,11 +106,10 @@ test.describe("switching models (#386)", () => {
     await openFromPath(page, model("GilzenratModel.py"));
     await expectShowing(page, GILZENRAT);
 
-    // Recent files: the History zone closes the menu, so it is the last entry
-    // titled with this path (the bundled catalog lists the same file higher up).
+    // Recent files: File ▸ Open Recent (#712).
     await openMenu(page);
-    await expect(page.getByTestId("open-menu-section-recent")).toBeVisible();
-    await page.getByTestId("open-menu-list").locator(`button[data-tip="${model("Cohen_Huston1994.py")}"]`).last().click();
+    await page.getByTestId("file-menu-recent").click();
+    await page.getByTestId("file-menu-recent-list").locator(`button[data-tip="${model("Cohen_Huston1994.py")}"]`).click();
     await expectShowing(page, { ...COHEN_HUSTON, gone: ["LC"] });
 
     // A quick second switch, with the first one's answer held back until the

@@ -27,7 +27,7 @@ The cheapest possible signal: does text get through at all?
 **Pass:** the comment appears within a second or two. You didn't reload anything.
 
 **If nothing happens,** PsyNeuView isn't watching the file. Close and reopen the
-model in PsyNeuView (*Open ▸ from path…*), then try again. A backend restart
+model in PsyNeuView (*File ▸ Open from path…*), then try again. A backend restart
 after you opened the model is the usual cause.
 
 ## Check 2 — the graph, not just the text

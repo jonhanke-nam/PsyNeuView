@@ -41,7 +41,7 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, call it first_mechanism, and
+      Start a new model: File ▸ New Model…, call it first_mechanism, and
       start from Simple pathway (already chosen for you). The
       notebook makes one mechanism and executes it on its own. PsyNeuView runs
       a composition, so the starter's two nodes stand in: input_node passes

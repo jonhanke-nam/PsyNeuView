@@ -16,7 +16,8 @@ import type { Locator, Page } from "@playwright/test";
 
 async function openStroop(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop").first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
@@ -322,6 +323,8 @@ test.describe("rows and sections share the arrow (#418)", { tag: "@ci" }, () => 
 
     // The Open menu: section headings.
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     const section = page.locator('[data-testid^="open-menu-section-"] button[aria-expanded]').first();
     await expectKeyToggles(section);
     await expectArrowsAnnounced(page);
@@ -351,6 +354,7 @@ test.describe("rows and sections share the arrow (#418)", { tag: "@ci" }, () => 
       const hook = (window as any).__pnvUndoTest;
       hook.recordCodeEdit(hook.source() + "# an edit\n", "An edit");
     });
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     const step = page.getByTestId("history-step").filter({ hasText: "An edit" }).first();
     await expect(step).toHaveAttribute("aria-expanded", "false");

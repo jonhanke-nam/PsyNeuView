@@ -37,8 +37,8 @@ export async function openModelFromPath(page: Page, model: string) {
   // Wide enough that the toolbar's badges stay in view beside the file name.
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(model);
   await prompt.press("Enter");

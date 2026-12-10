@@ -37,8 +37,8 @@ const REFERENCES = [
 ];
 
 async function openByPath(page: Page, file: string) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(file);
   await prompt.press("Enter");
@@ -46,7 +46,8 @@ async function openByPath(page: Page, file: string) {
 }
 
 async function openReference(page: Page, label: string) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.locator(`[data-catalog-label="${label}"]`).first().click();
 }
 

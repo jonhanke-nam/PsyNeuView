@@ -10,7 +10,7 @@ How to step through a run and inspect each node's state as execution unfolds.
 > by PsyNeuLink's `_debugger` hook. That hook shipped in **PsyNeuLink 0.19.1.0**,
 > so the default PyPI install and current Princeton `devel`/`master` all include
 > it (the `jonhanke-dev` fork may carry newer additions). Only builds predating
-> 0.19.1.0 lack it. Check **Open ▾ → ⚙ settings** (or `/api/settings/info`) to see
+> 0.19.1.0 lack it. Check **⚙ Settings ▸ About** (or `/api/settings/info`) to see
 > your active source and version. On a build *without* the hook, the trace bar
 > still steps **trial-to-trial**, but within-trial values and value pills are
 > unavailable and the Run State panel says so.

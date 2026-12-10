@@ -162,17 +162,19 @@ test("the Inspector and the toolbars keep their row heights", { tag: "@ci" }, as
   await openFromPath(page, file);
 
   const toolbar = page.getByTestId("app-toolbar");
-  await expectHeight(page.getByTestId("open-menu"), BASELINE.appToolbarButton, "Open ▾");
+  await expectHeight(page.getByTestId("open-menu"), BASELINE.appToolbarButton, "File ▾");
   await expectHeight(page.getByTestId("toolbar-save"), BASELINE.appToolbarButton, "Save");
-  await expectHeight(page.getByTestId("layout-menu-button"), BASELINE.appToolbarButton, "Layout ▾");
+  await expectHeight(page.getByTestId("layout-menu-button"), BASELINE.appToolbarButton, "View ▾");
   await expect(toolbar).toBeVisible();
-  // #109: ⚙, ↩ ↪ and History stand as tall as Layout ▾ and Open ▾ beside
-  // them (they were 21 and 17px), and every button on the bar is level.
+  // #109: ⚙ and ↩ ↪ stand as tall as the menus beside them (they were 21 and
+  // 17px), and every button on the bar is level. #712: Edit ▾ and Tutorials ▾
+  // too; History is a row of Edit now.
   for (const [id, what] of [
     ["settings-button", "⚙"],
+    ["edit-menu-button", "Edit ▾"],
+    ["walkthrough-menu", "Tutorials ▾"],
     ["undo-button", "↩"],
     ["redo-button", "↪"],
-    ["history-button", "History"],
   ] as const) {
     await expectHeight(page.getByTestId(id), BASELINE.appToolbarButton, what);
   }
@@ -254,6 +256,8 @@ test("the Run and Learn panels keep their row heights", { tag: "@ci" }, async ({
 
   // Learn: Start Learning, on the autodiff demo.
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByText("Autodiff Feedforward", { exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
   await page.getByTestId("tab-learn").click();

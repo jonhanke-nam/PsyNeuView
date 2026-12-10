@@ -565,7 +565,7 @@ export function TourBar() {
                   <span data-testid="tour-open-failed" style={{ display: "block", fontWeight: 600 }}>
                     {walkthrough.model} didn't open.
                     {catalogReady
-                      ? " If you kept unsaved changes, save them first, or open it from the Open menu."
+                      ? " If you kept unsaved changes, save them first, or open it from File ▸ Open."
                       : " The model list hasn't loaded — check that the PsyNeuView server is running."}
                   </span>
                 )}

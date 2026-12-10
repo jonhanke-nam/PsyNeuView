@@ -26,7 +26,8 @@ test.describe("Tutorial: Viewing options & the Nested (all compositions) view", 
     test.setTimeout(90_000);
 
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     // The Library's EGO has the same name (#422); the Reference Models entry comes first.
     await page.getByText("EGO — Giallanza et al. 2024 (Study 2)").first().click();
     // It opens in the view the menu shows, flattened by default (#428), so

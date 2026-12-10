@@ -42,7 +42,7 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, call it first_composition,
+      Start a new model: File ▸ New Model…, call it first_composition,
       and start from Simple pathway (already chosen for you).
       The notebook puts its mechanism in a Composition, the graph a model
       runs in: mechanisms are its nodes and projections its edges. Here a

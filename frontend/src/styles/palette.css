@@ -40,7 +40,7 @@
   --pnv-border: #ccc;          /* inputs and secondary buttons */
   --pnv-border-light: #ddd;    /* small buttons, chips, fields in a row */
   --pnv-border-faint: #e5e5e5; /* dividers: a dialog's header and footer, a group's underline */
-  --pnv-surface-band: #ececec; /* a heading band across a menu: the Open menu's Actions / Catalogs / History */
+  --pnv-surface-band: #ececec; /* a heading band across a menu (the Open menu's zones until #712; unused now) */
   --pnv-disabled-bg: #e0e0e0;  /* a disabled filled button */
   --pnv-text-selection: #d4e4ff; /* selected text, anywhere */
 

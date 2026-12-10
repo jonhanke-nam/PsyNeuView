@@ -49,8 +49,8 @@ test.describe("Run panel sticky node headers (#363)", { tag: "@ci" }, () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.goto("/");
 
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: "Open from path…" }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-open-from-path").click();
     const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
     await prompt.fill(fixturePath("two_input_nodes"));
     await prompt.press("Enter");
@@ -96,8 +96,8 @@ test.describe("Run panel sticky node headers (#363)", { tag: "@ci" }, () => {
   async function openByNode(page: Page, trials: number) {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: "Open from path…" }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-open-from-path").click();
     const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
     await prompt.fill(fixturePath("two_input_nodes"));
     await prompt.press("Enter");

@@ -195,7 +195,7 @@ layout was saved after the shipped one (`backend/app/services/reference_layout.p
 
 Every model has two names:
 
-- the **title**, the name the Open menu shows: "Stroop — Bidirectional
+- the **title**, the name File ▸ Open shows: "Stroop — Bidirectional
   (Cohen & Huston 1994)". For a Reference Model it is `title` in
   `REFERENCE_MODELS` (`backend/app/api/routes.py`). A Library model that a
   Reference Model is declared as (`library` in `REFERENCE_MODELS`) has the
@@ -311,7 +311,7 @@ with the same file name never share a working copy:
 | A walkthrough | `tutorials/<id>/<file>` (fresh each time) |
 
 Reopening a Reference Model or an example keeps your edits; putting it back
-is asked for (Reset to Original). Copies an older version left directly in
+is asked for (File ▸ Reset this reference model). Copies an older version left directly in
 the working-copies folder move into their source's folder at start: copied,
 checked byte for byte, then removed. One is never overwritten: a copy that
 differs from one already there stays where it is, and the conflict is

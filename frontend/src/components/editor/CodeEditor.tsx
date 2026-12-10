@@ -1613,8 +1613,8 @@ function PnlProtectedBanner() {
     rule === "protectedPermanently"
       ? " This model's file also says \"# PsyNeuView: protected permanently\", so it stays read only after allowing edits; only removing that line outside PsyNeuView changes it."
       : rule === "protected"
-        ? " This model's file also says \"# PsyNeuView: protected\": after allowing edits, unlock it too with Layout ▸ Unlock this model."
-        : " This model is also locked (view only): after allowing edits, unlock it too with Layout ▸ Unlock this model.";
+        ? " This model's file also says \"# PsyNeuView: protected\": after allowing edits, unlock it too with File ▸ Unlock this model."
+        : " This model is also locked (view only): after allowing edits, unlock it too with File ▸ Unlock this model.";
 
   const managed = status.kind !== "local";
   return (
@@ -1651,7 +1651,7 @@ function PnlProtectedBanner() {
  *
  * Same shape as the protected-file banner, since it answers the same
  * question ("why can't I type?"), and names both ways out: the "view only"
- * tag in the toolbar and Layout ▸ Unlock this model. The button here is a
+ * tag in the toolbar and File ▸ Unlock this model. The button here is a
  * third, for whoever is already looking at the code. Not shown for a
  * protected PsyNeuLink file: that banner already covers it, and the lock
  * items are hidden there too.
@@ -1701,11 +1701,11 @@ function ViewOnlyBanner() {
         ) : rule === "protected" ? (
           <>
             This model&rsquo;s file says &ldquo;# PsyNeuView: protected&rdquo;, so it opens view only. Click the
-            &lsquo;view only&rsquo; tag or use Layout ▸ Unlock this model to edit it; the unlock is remembered on this
+            &lsquo;view only&rsquo; tag or use File ▸ Unlock this model to edit it; the unlock is remembered on this
             computer and the line stays in the file.
           </>
         ) : (
-          <>This model is view only. Click the &lsquo;view only&rsquo; tag or use Layout ▸ Unlock this model to edit it.</>
+          <>This model is view only. Click the &lsquo;view only&rsquo; tag or use File ▸ Unlock this model to edit it.</>
         )}
         {inCheckout && !permanent && " The other files in your PsyNeuLink checkout stay editable."}
       </span>
