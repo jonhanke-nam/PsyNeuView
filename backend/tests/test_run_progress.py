@@ -61,6 +61,31 @@ def test_the_sandboxed_run_streams_one_event_per_trial():
     assert [e["seconds"] for e in events] == result["trial_seconds"]
 
 
+def test_a_run_after_a_learn_streams_in_the_same_warm_worker():
+    """#693: a Learn of a plain Composition imported helpers from the worker
+    script by its package name, which ran the script a second time inside the
+    worker and installed a second import guard. The worker took that for a
+    model changing its guard and exited after answering, so the next Run
+    raced its exit and fell back to a cold start with no live progress. The
+    order is the one that caught it: test_learn's non-learnable Learn, then
+    this file's streamed Run."""
+    from app.services import sandbox
+    resp = client.post("/api/model/learn", json={
+        "file_path": TEST_MODEL, "composition_name": "stroop_model",
+        "inputs": {"colors_input": [[1.0, 0.0, 0.0]], "words_input": [[0.0, 0.0, 1.0]]},
+        "targets": {"response": [[1.0, 0.0]]},
+    })
+    assert resp.status_code == 422, resp.text
+    worker = sandbox._get_warm_worker()
+    pid = worker._proc.pid
+    events = []
+    result = run_model(TEST_MODEL, "stroop_model", THREE_TRIALS, on_progress=events.append)
+    assert "error" not in result, result
+    assert [e["trial"] for e in events[1:]] == [1, 2, 3]
+    # The same worker answered: the Learn didn't make it exit.
+    assert worker.is_alive() and worker._proc.pid == pid
+
+
 @pytest.mark.parametrize("mode", ["fork", "pool"])
 def test_a_run_in_a_fresh_process_streams_too(mode, monkeypatch):
     """While the assistant has written something (or under the OS sandbox),
