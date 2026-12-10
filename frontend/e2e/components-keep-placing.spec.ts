@@ -346,17 +346,19 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
     });
     const sidebar = page.getByTestId("palette-sidebar");
     const transfer = sidebar.locator('[data-testid="palette-item"][data-type="TransferMechanism"]').first();
-    const recurrent = sidebar.locator('[data-testid="palette-item"][data-type="RecurrentTransferMechanism"]').first();
     await transfer.click();
     await transfer.click();
     await expect(hint(page)).toHaveAttribute("data-still-placing", "true");
     expect(await hint(page).evaluate((e) => getComputedStyle(e).animationName)).toBe("none");
-    // Another component: switched, and the "still" note clears at once.
-    await recurrent.click();
-    await expect(recurrent).toHaveAttribute("data-armed", "true");
-    await expect(transfer).not.toHaveAttribute("data-armed", /.*/);
+    // Another component, found by search: switched, and the "still" note
+    // clears at once.
+    await page.getByPlaceholder("Search components…").fill("LCAMechanism");
+    const lca = sidebar.locator('[data-testid="palette-item"][data-type="LCAMechanism"]').first();
+    await lca.click();
+    await expect(lca).toHaveAttribute("data-armed", "true");
+    await expect(sidebar.locator('[data-testid="palette-item"][data-armed="true"]')).toHaveCount(1);
     await expect(hint(page)).not.toHaveAttribute("data-still-placing", /.*/);
-    await expect(hint(page)).toContainText("Placing RecurrentTransferMechanism");
+    await expect(hint(page)).toContainText("Placing LCAMechanism");
     await page.getByTestId("place-component-done").click();
     await expect(hint(page)).toHaveCount(0);
   });
