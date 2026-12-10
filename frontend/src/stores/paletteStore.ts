@@ -298,6 +298,13 @@ interface PaletteState {
   } | null;
   setArmed: (armed: PaletteState["armed"]) => void;
   /**
+   * #717: counts clicks on the picked component while it is picked. Such a
+   * click keeps it picked (Esc, Done or the strip tile end placing), and
+   * each one pulses the hint bar's "Still placing" note.
+   */
+  stillPlacingPulse: number;
+  pulseStillPlacing: () => void;
+  /**
    * #354: the function being dragged from the panel, while it is dragged, so
    * the mechanisms that can take it glow as they do when it is picked up.
    */
@@ -429,6 +436,8 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   },
   armed: null,
   setArmed: (armed) => set({ armed }),
+  stillPlacingPulse: 0,
+  pulseStillPlacing: () => set((s) => ({ stillPlacingPulse: s.stillPlacingPulse + 1 })),
   draggingFunction: null,
   setDraggingFunction: (draggingFunction) => set({ draggingFunction }),
 

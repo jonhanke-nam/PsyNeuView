@@ -58,7 +58,7 @@ click the empty star that appears; a favorite keeps its filled star.
 
 There are two ways to add a component, and they do exactly the same thing:
 
-- **Click** it, then **click the graph** where it should go. It is added there. Option-click puts down several; Esc puts it back (#252).
+- **Click** it, then **click the graph** where it should go. It is added there. With **Keep placing** (the default, #696) it stays picked up, so each further click on the graph adds another; clicking it again in the panel keeps it picked, and the hint bar pulses "Still placing" to say so (#717). **Esc**, **Done** in the hint bar, or a click on its strip tile puts it down. With **Place once**, one click on the graph adds one and puts it back; Option-click puts down several (#252).
 - **Drag** it onto the canvas — useful when you care where it lands.
 
 A **function** goes onto a mechanism, not onto the canvas: click it and then

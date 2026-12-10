@@ -105,6 +105,16 @@ export function loadWalkthrough(id: string): Walkthrough {
 }
 
 /**
+ * #717: a component placed from the palette stays picked up (#696), and a
+ * click on it again keeps it picked, so the driver presses Esc after placing
+ * only where the step tells the learner to ("press Esc"), as they would.
+ */
+async function putDownIfTold(page: Page, step: TourStep): Promise<void> {
+  if (!/\bpress Esc\b/i.test(step.instruct)) return;
+  if (await page.locator('[data-testid="palette-item"][data-armed="true"]').count()) await page.keyboard.press("Escape");
+}
+
+/**
  * Perform the learner's part of a step.
  *
  * An unknown or missing action throws rather than passing: a step the driver
@@ -221,10 +231,10 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     await item.click();
     // #252: then a click on the graph says where it goes.
     await clickEmptyCanvas(page);
-    // #696 keeps the component picked up for more; the learner is told to
-    // press Esc to finish, so the next step's click on the palette picks it
-    // up rather than putting it back (#704).
-    if ((await item.getAttribute("data-armed")) === "true") await page.keyboard.press("Escape");
+    // #696 keeps the component picked up for more, and a click on it again
+    // keeps it picked (#717), so the next step can pick it again without Esc.
+    // Esc only where the learner is told to press it.
+    await putDownIfTold(page, step);
     return;
   }
   if (step.act?.selectNode) {
@@ -328,9 +338,9 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     await clickCanvasNode(page, receiver);
     await created;
     await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
-    // #696 keeps the projection ready for the next pair; finish, as the
-    // learner is told to (#704).
-    if (await page.locator('[data-testid="palette-item"][data-armed="true"]').count()) await page.keyboard.press("Escape");
+    // #696 keeps the projection ready for the next pair; put it down only
+    // where the learner is told to (#704, #717).
+    await putDownIfTold(page, step);
     return;
   }
   if (step.act?.pickSet) {

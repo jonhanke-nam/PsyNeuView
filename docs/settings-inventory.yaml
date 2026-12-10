@@ -348,8 +348,9 @@ settings:
       What happens after a component picked up in the Components panel is put
       on the graph (#696). Keep placing until Esc (default): it stays picked
       up and highlighted, each click on the graph places another (each its
-      own Undo), and Esc, a click on the picked item again or picking another
-      ends it; a click on an existing mechanism selects it rather than
+      own Undo), and Esc, Done or a click on the strip tile ends it; a click
+      on the picked item again keeps it picked (#717), and picking another
+      switches to it; a click on an existing mechanism selects it rather than
       placing; a projection stays ready for the next pair of nodes, a
       function for the next mechanism. Place once: one placement, then it is
       put back; Option-click still places several.

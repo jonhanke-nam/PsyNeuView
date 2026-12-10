@@ -155,10 +155,14 @@ export function PaletteSidebar() {
       return;
     }
     // #252: pick it up; the next click on the graph says where it goes.
-    // Clicking it again puts it back; another component swaps.
+    // Another component swaps. #717: clicking the picked one again keeps it
+    // picked (in Place once too), and the hint bar pulses to say so; Esc,
+    // Done and the strip tile are what end placing. From the keyboard, or
+    // after a keyboard pick, it is picked up afresh, as before.
     const { armed, setArmed } = usePaletteStore.getState();
-    if (armed?.type === item.type) {
-      setArmed(null);
+    if (armed?.type === item.type && !viaKeyboard && !armed.viaKeyboard) {
+      usePaletteStore.getState().closeCompactFlyout();
+      usePaletteStore.getState().pulseStillPlacing();
       return;
     }
     const pick = { type: item.type, defaults: item.defaults, label: displayName(item.type, nameMode) };
