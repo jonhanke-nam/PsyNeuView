@@ -9,6 +9,18 @@ import json
 import sys
 import importlib.util
 
+if __name__ == "__main__":
+    # The app's own modules import helpers from this file by its package
+    # name (``from app.services.sandbox_worker import trial_array``; every
+    # Learn of a plain Composition does, #997). In the worker, where this
+    # file runs as ``__main__``, that import would run the whole file a
+    # second time: a second import guard, installed over the worker's own,
+    # which the worker then took for a model having changed its guard and
+    # exited after answering. The next Run raced that exit and lost its
+    # live progress to the cold fallback (#693). Under its package name
+    # this file is the running one, never a second copy.
+    sys.modules.setdefault("app.services.sandbox_worker", sys.modules[__name__])
+
 
 def _load_os_sandbox():
     """The operating-system sandbox (#311), loaded by path like the import
