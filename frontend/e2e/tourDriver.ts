@@ -53,6 +53,7 @@ export interface TourStep {
     fileNamed?: string;
     inputShape?: { node: string; shape: number[] };
     projectionExists?: { sender: string; receiver: string };
+    above?: { node: string; over: string[] };
   };
   act?: {
     selectNode?: string;
@@ -210,9 +211,14 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     // By type, not visible text: the palette shows a short display label
     // ("Transfer"), and the exact type keeps "TransferMechanism" off
     // "RecurrentTransferMechanism", which the same search also returns.
-    await palette.locator(`[data-testid="palette-item"][data-type="${type}"]`).first().click();
+    const item = palette.locator(`[data-testid="palette-item"][data-type="${type}"]`).first();
+    await item.click();
     // #252: then a click on the graph says where it goes.
     await clickEmptyCanvas(page);
+    // #696 keeps the component picked up for more; the learner is told to
+    // press Esc to finish, so the next step's click on the palette picks it
+    // up rather than putting it back (#704).
+    if ((await item.getAttribute("data-armed")) === "true") await page.keyboard.press("Escape");
     return;
   }
   if (step.act?.selectNode) {
@@ -316,6 +322,9 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     await clickCanvasNode(page, receiver);
     await created;
     await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
+    // #696 keeps the projection ready for the next pair; finish, as the
+    // learner is told to (#704).
+    if (await page.locator('[data-testid="palette-item"][data-armed="true"]').count()) await page.keyboard.press("Escape");
     return;
   }
   if (step.act?.pickSet) {

@@ -36,7 +36,7 @@ rows with a `?tour=` are built.
 | 1 | Creating a mechanism — Linear and Logistic | Tutorial: *Creating a mechanism*, *Logistic Function* | `pnl-mechanism` | **Build** from New Model, **run** the notebook's inputs, **edit** slope and intercept, switch the function to Logistic |
 | 2 | From nodes to graphs — a composition | Tutorial: *From Nodes to Graphs: Compositions* | `pnl-composition` | **Build** from New Model, select the projection, **run** 4 and a five-trial sweep, give both nodes **two units**, make it Logistic, run x and 3x, and the step mechanism |
 | 3 | Adding projections — the mapping matrix | Tutorial: *Adding Projections* | `pnl-projections` | **Build** from New Model: a Linear unit (slope 2, intercept 2) into a Logistic one; click the arrow for the **identity matrix**; **run** the sweep; write **0.5** into the matrix (the explicit `MappingProjection`) and run again |
-| 4 | The mini Stroop model | Tutorial: *Compositions*, *Mini-Stroop Model* | `pnl-mini-stroop` | **Build** from New Model: add a third node from the palette and **name** it words; give all three **two units**; make the response Logistic and words' slope 1.5; **join** words to the response with a MappingProjection from the palette; **run** a congruent and an incongruent trial |
+| 4 | The mini Stroop model | Tutorial: *Compositions*, *Mini-Stroop Model* | `pnl-mini-stroop` | **Build** from a blank New Model: place three nodes from the palette and **name** them colors, response and words; give all three **two units**; make the response Logistic and words' slope 1.5; **join** colors and then words to the response with MappingProjections from the palette; **run** a congruent and an incongruent trial |
 | 5 | The pre-trained Stroop model — Cohen, Dunbar and McClelland (1990) | Tutorial: *Pre-trained Complete Stroop Model* | `pnl-pretrained-stroop` | **Open** the Pretrained Stroop demo; see the **hidden** layer's two pairs and the stronger **word** weights; **run** the notebook's input (red, weakly: 0.55) and **all eight** combinations (naming the ink 1.53 vs 0.55; reading 2.34 vs 1.97) |
 | 6 | Constructing compositions — lines, a loop, and parallel layers | Tutorial: *Constructing Compositions* | `pnl-constructing-compositions` | **Open** the Constructing Compositions demo and **reshape** its one composition in the code: a line of two, of three, a **loop**, three **parallel** layers; **run** [1, 2, 3, 4] through each (unchanged; the loop's [1, 1, 1, 1] then [2, 3, 4, 5]; [3, 6, 9, 12]) |
 | 7 | Simple configurations — a network from a pathway | Primer: *Simple Configurations* | `pnl-simple-configurations` | **Open** the Simple Configurations demo, the Primer's 5-2-5 network from a pathway; click the arrow **PsyNeuLink made** (full connectivity, all 1s); **run** the Primer's input and five zeros; write a **matrix into the pathway** and run again |
@@ -61,7 +61,7 @@ Notebook cells 6–17. Validated against PsyNeuLink 0.20.2.0.
 
 The notebook makes one `TransferMechanism` with `Linear(slope=1, intercept=0)`
 and executes it on its own. The app always runs a composition, so the
-walkthrough starts a **new model**, `first_mechanism`, whose starter has
+walkthrough starts a **new model**, `first_mechanism`, from the **Simple pathway** starter, which has
 `input_node` feeding `output_node`: `input_node` passes the number through
 unchanged, and `output_node` plays the notebook's mechanism. Select
 `output_node`: a TransferMechanism takes an input, applies its function, and
@@ -98,7 +98,7 @@ Notebook cells 18–27. Validated against PsyNeuLink 0.20.2.0.
 The notebook puts its mechanism in a `Composition` with
 `add_linear_processing_pathway`, draws it with `show_graph`, and runs the
 composition. Here a model is always a composition, so the walkthrough starts a
-**new model**, `first_composition`, and points at what the starter already
+**new model**, `first_composition`, from the **Simple pathway** starter, and points at what the starter already
 is: `input_node`, `output_node`, and the projection `input_to_output` between
 them. Click the arrow: the Inspector shows the projection, and in the code
 the pathway is `add_node` twice and `add_projection` once; the canvas is the
@@ -143,7 +143,7 @@ one, first with the `IDENTITY_MATRIX` keyword in the pathway list and then
 with an explicit `MappingProjection(sender=…, receiver=…, matrix=[[1]])`, and
 sweeps each from −3 to 3: a projection takes one mechanism's output,
 multiplies it by its matrix, and delivers the result to the next. The
-walkthrough starts a **new model**, `adding_projections`, and makes the
+walkthrough starts a **new model**, `adding_projections`, from the **Simple pathway** starter, and makes the
 starter's two nodes the notebook's units: set `input_node`'s **slope** to
 **2** and **intercept** to **2**, and change `output_node`'s function to
 **Logistic**. Click the arrow: under **Projection Parameters** the matrix is
@@ -184,35 +184,35 @@ mechanism (Logistic), each with two units (`default_variable=[0, 0]`), one
 for red and one for blue, joined by two `add_linear_processing_pathway`
 calls. It models the Stroop task, where naming a word's ink colour is slowed
 when the word names a different colour. The walkthrough starts a **new
-model**, `mini_stroop`, whose starter is already one of the two pathways:
-`input_node` plays Colors and `output_node` plays Response. It adds a
-**TransferMechanism** from the Components palette and **renames** it `words`
-(click the name in the Inspector's header); gives `words`,
-`input_node` and `output_node` a **Size** of **2**; makes
-`output_node` **Logistic** and sets `words`' **slope** to **1.5**; then
-joins `words` to `output_node`: drag **MappingProjection** from the palette
-onto `output_node` and click `words`, its sender. A second arrow appears,
-and the code gains a `MappingProjection` with the 2 × 2 identity as its
-matrix, so the word "red" feeds the red response.
+model**, `mini_stroop`, from **Blank**, and builds all three mechanisms
+(#704). It places a **TransferMechanism** from the Components palette and
+**renames** it `colors` (click the name in the Inspector's header; its
+variable in the code becomes `colors` too), with a **Size** of **2**; places
+a second, **renames** it `response`, gives it a Size of 2 and makes it
+**Logistic**; and joins them: click **MappingProjection** in the palette,
+then `colors`, the sender, and `response`, the receiver. The code gains a
+`MappingProjection` with the 2 × 2 identity as its matrix: red ink feeds the
+red response. Then a third mechanism, `words`, with a Size of 2 and **slope
+1.5**, joined to `response` the same way: the word "red" feeds the red
+response too. **Reset Custom Layout** then draws the model the standard way,
+`colors` and `words` at the bottom and `response` on top.
 
 Then the notebook's two trials, in the **Run** tab. Congruent, blue ink and
-the word "blue" (`input_node` **[0, 1]**, `words` **[0, 1]**): **0.5** and
+the word "blue" (`colors` **[0, 1]**, `words` **[0, 1]**): **0.5** and
 **0.924**. The red unit gets nothing and sits at the Logistic's midpoint; the
 blue unit gets 1 from the ink and 1.5 from the word. Incongruent, red ink and
-the word "blue" (`input_node` **[1, 0]**): **0.731** and **0.818**. The ink
+the word "blue" (`colors` **[1, 0]**): **0.731** and **0.818**. The ink
 pushes toward red, the word pushes harder toward blue, and the two responses
 are close: the conflict that slows naming the ink. The tutorial spec asserts
-both trials and that the drag wrote a second `MappingProjection` into
-`output_node`.
+both trials and both `MappingProjection`s into `response`.
 
-![Both inputs joined to output_node, before the congruent trial](assets/tour/pnl-mini-stroop-step-10.png)
+![Both inputs below the response, before the congruent trial](assets/tour/pnl-mini-stroop-step-16.png)
 
 **What stays in the notebook.** `add_linear_processing_pathway`, which makes
 each projection for you; here every projection is written out as a
-`MappingProjection`. `show_graph()` is the canvas. The names `Colors` and
-`Response` stay there, since `input_node` and `output_node` play them.
-Renaming the word unit in the Inspector renames its Python variable as well as
-its `name=`, since the two were the same, so the code calls it `words`
+`MappingProjection`. `show_graph()` is the canvas. The names are the
+notebook's: renaming a node in the Inspector renames its Python variable as
+well as its `name=`, so the code says `colors`, `response` and `words`
 throughout. The pre-trained Stroop model that follows in the
 notebook is lesson 5.
 
@@ -573,8 +573,9 @@ here) and the User's Guide.
       both sweeps (0.018 … 1.000 through the identity; 0.119 … 0.982 through
       0.5) and the `matrix=[[0.5]]` written into the code.
 - [x] Lesson 4 is built the same way (`pnl-mini-stroop.tutorial.spec.ts`):
-      it adds and renames a node, joins it with a MappingProjection from the
-      palette, and asserts both trials (congruent 0.5/0.924, incongruent
+      from a blank model it places and names three nodes, joins two of them
+      to the third with MappingProjections from the palette, and asserts
+      both trials (congruent 0.5/0.924, incongruent
       0.731/0.818).
 - [x] Lesson 5 opens a bundled demo, the notebook's pre-trained Stroop
       model (`pnl-pretrained-stroop.tutorial.spec.ts`): it asserts the

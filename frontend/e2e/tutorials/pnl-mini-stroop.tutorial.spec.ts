@@ -2,14 +2,16 @@
  * PsyNeuLink Tutorials, lesson 4: The mini Stroop model (#9).
  *
  * Driven from `src/walkthroughs/pnl-mini-stroop.yaml`, the file the app
- * reads, so the walkthrough can't drift from the app. It builds from New
- * Model: input_node plays the notebook's Colors and output_node its
- * Response, both given two units, output_node made Logistic; a third
- * TransferMechanism is added from the palette, named words, given two units
- * and slope 1.5, and dragged into output_node as the second pathway. Then
- * the notebook's congruent and incongruent trials. This asserts every
- * output the instructions quote, on the model's own run results, and that
- * the drag wrote a second MappingProjection into the code.
+ * reads, so the walkthrough can't drift from the app. It builds from a blank
+ * New Model (#704): three TransferMechanisms placed from the palette and
+ * named colors, response and words; all given two units, response made
+ * Logistic, words given slope 1.5; and two MappingProjections drawn from the
+ * palette, colors to response and words to response. Reset Custom Layout
+ * then draws the inputs below the response (#212). Then the notebook's
+ * congruent and incongruent trials. Renamed in the Inspector, each node's
+ * variable takes the new name too (#699). This asserts every output the
+ * instructions quote, on the model's own run results, and that both
+ * projections reached the code.
  *
  * Also checks the Tutorials menu lists the lesson fourth under PsyNeuLink
  * Tutorials.
@@ -63,6 +65,16 @@ test.describe(`PsyNeuLink Tutorials: ${lesson.title}`, () => {
     });
     await expect(page.getByTestId("tour-bar")).toHaveCount(0, { timeout: 10000 });
 
+    // Inputs below, the response on top (#212), as the layout step left it.
+    const centreY = async (name: string) => {
+      const box = await page.locator(`.react-flow__node[data-id^="${name}"]`).first().boundingBox();
+      expect(box, `${name} on the canvas`).not.toBeNull();
+      return box!.y + box!.height / 2;
+    };
+    const response = await centreY("response");
+    expect(response, "response above colors").toBeLessThan(await centreY("colors"));
+    expect(response, "response above words").toBeLessThan(await centreY("words"));
+
     // The notebook's numbers, measured on the model's own output rather than
     // trusted from the instructions: Response = Logistic(colors + 1.5 words).
     expect(runs.length, "two runs").toBe(2);
@@ -75,14 +87,20 @@ test.describe(`PsyNeuLink Tutorials: ${lesson.title}`, () => {
     expect(incongruent[0][0], "red: Logistic of 1").toBeCloseTo(0.7311, 4);
     expect(incongruent[0][1], "blue: Logistic of 1.5").toBeCloseTo(0.8176, 4);
 
-    // The drag wrote the notebook's second pathway: a MappingProjection into
-    // output_node from the renamed mechanism, which has slope 1.5. Renamed in
-    // the Inspector, its variable is words too (#699).
-    expect(source, "the third mechanism is named words").toContain("name='words'");
-    expect(source, "its variable is words").toMatch(/^words = pnl\.TransferMechanism\(/m);
-    expect(source, "with slope 1.5").toMatch(/slope=1\.5/);
-    expect(source, "a second projection into output_node").toMatch(
-      /pnl\.MappingProjection\(\s*sender=words,\s*receiver=output_node/,
+    // The three mechanisms, named as the notebook does, variable and name=
+    // alike, and its two pathways as MappingProjections into response.
+    for (const name of ["colors", "response", "words"]) {
+      expect(source, `a mechanism named ${name}`).toContain(`name='${name}'`);
+      expect(source, `its variable is ${name}`).toMatch(new RegExp(`^${name} = pnl\\.TransferMechanism\\(`, "m"));
+    }
+    expect(source, "no default names left").not.toContain("New_TransferMechanism");
+    expect(source, "words has slope 1.5").toMatch(/slope=1\.5/);
+    expect(source, "the response is Logistic").toMatch(/function=pnl\.Logistic/);
+    expect(source, "colors to response").toMatch(
+      /pnl\.MappingProjection\(\s*sender=colors,\s*receiver=response/,
+    );
+    expect(source, "words to response").toMatch(
+      /pnl\.MappingProjection\(\s*sender=words,\s*receiver=response/,
     );
   });
 });

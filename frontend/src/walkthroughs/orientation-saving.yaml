@@ -30,7 +30,8 @@ steps:
     say: >-
       A new model is a file in My Project Folder from the start.
     done:
-      nodeExists: input_node
+      # A blank model's hint (#704): proof the new model landed.
+      visible: canvas-empty-hint
     opens: new model
     act:
       newModel: orientation_save

@@ -25,8 +25,9 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, and call it orientation_edit (any
-      name will do if that one is taken). It has an input node, an output
+      Start a new model: Open ▸ New Model…, call it orientation_edit (any name
+      will do if that one is taken), and start from Simple pathway (already
+      chosen for you). It has an input node, an output
       node, and one projection between them.
     say: >-
       Start a small model of your own to edit.
@@ -34,6 +35,7 @@ steps:
       # The starter's input node: proof the new model landed, whatever its name.
       nodeExists: input_node
     opens: new model
+    starter: pathway                # the lesson is built on input_node → output_node (#704)
     act:
       newModel: orientation_edit
 

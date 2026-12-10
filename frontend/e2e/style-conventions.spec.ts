@@ -209,8 +209,11 @@ readOnlyTest("the Open menu's dialogs: the action primary, Cancel secondary", { 
   const prompt = page.getByTestId("prompt-modal");
   await expect(prompt).toBeVisible();
   const ok = prompt.getByRole("button", { name: "OK" });
+  // #704: the name comes filled in, so OK starts enabled; emptied, it waits.
+  await expectPrimary(ok);
+  await prompt.getByTestId("prompt-modal-input").fill("");
   await expectPrimaryDisabled(ok);
-  await prompt.locator("input").fill("my_model");
+  await prompt.getByTestId("prompt-modal-input").fill("my_model");
   await expectPrimary(ok);
   await expectSecondary(prompt.getByRole("button", { name: "Cancel" }));
   await expectDialogClose(prompt.getByTestId("dialog-close"));

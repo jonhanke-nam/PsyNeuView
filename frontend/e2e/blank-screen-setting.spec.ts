@@ -315,7 +315,7 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
 
     await page.getByTestId("open-menu").click();
     await page.getByTestId("open-menu-new-model").click();
-    const prompt = page.getByTestId("prompt-modal").locator("input");
+    const prompt = page.getByTestId("prompt-modal-input");
     await prompt.fill("blank_screen_215");
     await prompt.press("Enter");
     await expectPanels(page, GRAPH_ONLY);
