@@ -157,7 +157,12 @@ test.describe("fold arrows turn with the fold (#463)", { tag: "@ci" }, () => {
     const section = page.locator('[data-testid^="open-menu-section-"] button[aria-expanded]').first();
     await expectFoldTurns(section);
     await expectEveryArrowMatches(page);
+    // Escape closes the innermost first (#712): File ▸ Open, then File. With
+    // File still open, the pointer reaching Tutorials would open it on hover
+    // and the click below would close it again.
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("open-menu-list")).toHaveCount(0);
 
     // The Tutorials menu: its groups.
     await page.getByTestId("walkthrough-menu").click();
