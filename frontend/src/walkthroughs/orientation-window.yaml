@@ -24,8 +24,9 @@ steps:
       testid: app-toolbar
     pointer: true
     instruct: >-
-      This is the toolbar: Settings (the gear), Layout, Tutorials, undo and redo,
-      the Open menu, Save, and the name of the open model. Press Next to go on.
+      This is the toolbar: Settings (the gear), the File, Edit, View and
+      Tutorials menus, undo and redo, Save, and the name of the open model.
+      Press Next to go on.
     say: >-
       Welcome to PsyNeuView. Along the top is the toolbar. Everything you open,
       save or change starts here.

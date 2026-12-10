@@ -320,12 +320,16 @@ export interface TourStep {
   pointer?: boolean;
   /**
    * The `data-testid` of the button that opens the menu this step's anchor is
-   * in (#170): `within: open-menu` for an item in the Open menu. Whenever the
+   * in (#170): `within: open-menu` for an item in the File menu. Whenever the
    * menu is closed (a click elsewhere, Escape), the walkthrough opens it
    * again, so the ring has something to go round. The button must say
    * whether its menu is open with `aria-expanded`.
+   *
+   * For an item in a submenu, the buttons from the outside in (#712):
+   * `within: [open-menu, file-menu-open]` for a catalog in File ▸ Open. The
+   * walkthrough opens the outermost closed one first, then the next.
    */
-  within?: string;
+  within?: string | string[];
   done: TourCondition;
   /**
    * The model this step teaches opening (#172): a catalog label as the Open
@@ -623,8 +627,11 @@ export function parseWalkthrough(text: string): Walkthrough {
     if (step.starter !== undefined && (!["blank", "pathway"].includes(step.starter) || step.opens !== OPENS_NEW_MODEL)) {
       throw new Error(`walkthrough: step "${step.id}" starter must be blank or pathway, on a step that opens "${OPENS_NEW_MODEL}"`);
     }
-    if (step.within !== undefined && (typeof step.within !== "string" || !step.anchor.testid)) {
-      throw new Error(`walkthrough: step "${step.id}" within must be a testid, and needs a testid anchor`);
+    const withinOk =
+      typeof step.within === "string" ||
+      (Array.isArray(step.within) && step.within.length > 0 && step.within.every((w) => typeof w === "string"));
+    if (step.within !== undefined && (!withinOk || !step.anchor.testid)) {
+      throw new Error(`walkthrough: step "${step.id}" within must be a testid or a list of them, and needs a testid anchor`);
     }
   });
   if (course !== undefined && !/^\d+\.\d+$/.test(String(course))) {

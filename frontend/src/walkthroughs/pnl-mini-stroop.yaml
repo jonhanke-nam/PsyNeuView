@@ -48,7 +48,7 @@ steps:
     anchor:
       testid: open-menu
     instruct: >-
-      Start a new model: Open ▸ New Model…, call it mini_stroop, and start
+      Start a new model: File ▸ New Model…, call it mini_stroop, and start
       from Blank. The notebook's first composition that is not a line: two
       input mechanisms, Colors and Words, both feeding one Response
       mechanism, to model the Stroop task, where naming the ink color of a

@@ -739,9 +739,12 @@ describe("parseWalkthrough — the orientation's fields (#1310)", () => {
     expect(() => parseWalkthrough(keyed("    say: Press {key:history.undo}\n"))).toThrow(/say can't name/);
   });
 
-  it("takes within only as a testid, on a step with a testid anchor (#170)", () => {
+  it("takes within only as a testid or a list of them, on a step with a testid anchor (#170, #712)", () => {
     expect(parseWalkthrough(doc("", "    within: open-menu\n")).steps[0].within).toBe("open-menu");
-    expect(() => parseWalkthrough(doc("", "    within: [open-menu]\n"))).toThrow(/within must be/);
+    expect(parseWalkthrough(doc("", "    within: [open-menu, file-menu-open]\n")).steps[0].within).toEqual(["open-menu", "file-menu-open"]);
+    expect(() => parseWalkthrough(doc("", "    within: []\n"))).toThrow(/within must be/);
+    expect(() => parseWalkthrough(doc("", "    within: {menu: open-menu}\n"))).toThrow(/within must be/);
+    expect(() => parseWalkthrough(doc("", "    within: [open-menu, 3]\n"))).toThrow(/within must be/);
     expect(() =>
       parseWalkthrough("id: x\ntitle: X\nsteps:\n  - id: s\n    anchor: {node: n}\n    within: open-menu\n    instruct: i\n    done: {next: true}\n"),
     ).toThrow(/needs a testid anchor/);

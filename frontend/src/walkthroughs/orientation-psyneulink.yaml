@@ -107,7 +107,7 @@ steps:
       testid: settings-panel
     instruct: >-
       Press Escape to close Settings. Switching PsyNeuLink changes what the
-      Open menu's Library, Examples and Tests sections list, and nothing else:
+      File ▸ Open's Library and Examples, and Developer / Tests, list, and nothing else:
       My Project Folder and your catalogs stay as they are. Next: running a
       model.
     say: >-
