@@ -1,12 +1,13 @@
 /**
  * A line between two stacked nodes is straight, centre to centre (#694).
  *
- * A new model has two nodes, input_node and output_node, one above the other,
- * joined by one projection. The simplest correct drawing is a straight
- * vertical line from one centre to the other. Before #694, Like show_graph
- * drew it a few units left of both centres and slightly bent: it kept
- * Graphviz's own course, whose ends sit where show_graph's smaller ovals put
- * them and whose control points wobble a little off the straight line.
+ * A new model started from Simple pathway has two nodes, input_node and
+ * output_node, one above the other, joined by one projection. The simplest
+ * correct drawing is a straight vertical line from one centre to the other.
+ * Before #694, Like show_graph drew it a few units left of both centres and
+ * slightly bent: it kept Graphviz's own course, whose ends sit where
+ * show_graph's smaller ovals put them and whose control points wobble a
+ * little off the straight line.
  *
  * Checked in each layout a new model can be shown in: Like show_graph (the
  * default), Auto Layered, and Custom (a node moved by hand, then put back
@@ -101,8 +102,12 @@ test("a new model's line is straight and centre to centre in every layout", { ta
   await closePalette(page);
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-new-model").click();
-  const prompt = page.getByTestId("prompt-modal").locator("input");
+  // A blank new model has no line to check, so start from Simple pathway
+  // (input_node -> output_node), as the building tutorial does (#704).
+  const dialog = page.getByTestId("prompt-modal");
+  const prompt = dialog.getByTestId("prompt-modal-input");
   await prompt.fill("straight_line_694");
+  await dialog.getByRole("radio", { name: /Simple pathway/ }).check();
   await prompt.press("Enter");
   await expect(page.getByTestId("model-name")).toContainText("straight_line_694", { timeout: 60_000 });
   await expect(page.locator('.react-flow__node[data-id="output_node"]')).toBeVisible({ timeout: 60_000 });
