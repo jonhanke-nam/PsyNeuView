@@ -252,6 +252,8 @@ export interface PanelLayoutSnapshot extends PanelLayout {
    * or null when it sits in the corner Settings chooses.
    */
   legendAnchor: LegendAnchor | null;
+  /** The open Components panel's width in px (#718). */
+  componentsWidth: number;
 }
 
 /** The storage keys a reset forgets, so the next launch starts as a new install would. */
@@ -414,6 +416,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       rightSizes: [...s.rightSizes],
       bottomDock: s.bottomDock,
       legendAnchor: useLegendAnchorStore.getState().placed,
+      componentsWidth: usePaletteStore.getState().panelWidth,
     };
   };
 
@@ -522,6 +525,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
         bottomDock: DEFAULT_BOTTOM_DOCK,
       });
       usePaletteStore.getState().resetOpen();
+      usePaletteStore.getState().resetPanelWidth();
       useLegendAnchorStore.getState().reset();
       recordSettingChanged("panel-layout", "reset");
       return before;
@@ -533,6 +537,7 @@ export const useLayoutStore = create<LayoutState>((set, get) => {
       get().setRightSizes(before.rightSizes);
       get().setBottomDock(before.bottomDock);
       useLegendAnchorStore.getState().restorePlaced(before.legendAnchor);
+      usePaletteStore.getState().setPanelWidth(before.componentsWidth);
     },
 
     setOuterSizes: (sizes) => {
