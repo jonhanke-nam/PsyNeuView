@@ -49,7 +49,11 @@ and each result shows its group in grey.
 The small arrow tab on the panel's right edge (**‹**) folds it to the **icon
 strip**, a narrow column with one menu per category (each with a small corner
 chevron); the same tab, now **›**, opens the full panel again, as do ⌘4 and
-Layout ▸ Components panel (open). Hover or Tab to an icon to see what it is,
+Layout ▸ Components panel (open). The open panel is as wide as you make it:
+drag the line on its edge (220 to 480 px, and no more than 40% of the
+window), or Tab to the line and use ← and → (Shift for bigger steps);
+double-click the line or press Home for the default width. The width is
+remembered, and Reset panel layout puts it back (#718). Hover or Tab to an icon to see what it is,
 or turn on **Icon strip labels** in Settings for its name under it. To keep
 your Favorites and Recent components in the strip too, turn on **Show
 Favorites and Recent components in the icon strip**: they sit at the bottom,
