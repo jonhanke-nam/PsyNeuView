@@ -151,11 +151,11 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     await expectPanels(page, NOTHING);
     await expect(lastPanelNotice(page)).toHaveCount(0);
 
-    // The toolbar stays; the hint names the Layout menu and the real keys.
+    // The toolbar stays; the hint names the View menu and the real keys.
     await expect(page.getByTestId("app-toolbar")).toBeVisible();
     await expect(page.getByTestId("blank-screen")).toBeVisible();
     await expect(hint(page)).toHaveText(
-      `Every panel is hidden. Bring one back from the Layout menu, or press ${modLabel("1")} for the graph, ` +
+      `Every panel is hidden. Bring one back from the View menu, or press ${modLabel("1")} for the graph, ` +
         `${modLabel("2")} for the code editor or ${modLabel("3")} for the Inspector panel.`,
     );
     // The Layout menu's rows are all available: nothing is locked.

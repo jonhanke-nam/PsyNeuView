@@ -200,13 +200,13 @@ _MESSAGES: dict[str, str] = {
     "protected": (
         "This model's file says \"# PsyNeuView: protected\" near the top, so it opens read "
         "only: not from the graph, the inspector or the code editor. To edit it, click the "
-        "\"view only\" tag in the toolbar, or choose Layout ▸ Unlock this model; the unlock "
+        "\"view only\" tag in the toolbar, or choose File ▸ Unlock this model; the unlock "
         "is remembered for this file on this computer, and the line stays in the file."
     ),
     "lock": (
         "This model is locked (view only), so it can't be changed here: "
         "not from the graph, the inspector or the code editor. To edit it, "
-        "click the \"view only\" tag in the toolbar, or choose Layout ▸ "
+        "click the \"view only\" tag in the toolbar, or choose File ▸ "
         "Unlock this model. Save a copy as… still works."
     ),
 }
