@@ -56,9 +56,10 @@ export function separatorKeyAction(
   key: string,
   shift: boolean,
   orientation: "vertical" | "horizontal",
+  steps: { small: number; large: number } = { small: KEY_STEP_PX, large: KEY_STEP_LARGE_PX },
 ): "toggle" | number | null {
   if (key === "Enter") return "toggle";
-  const step = shift ? KEY_STEP_LARGE_PX : KEY_STEP_PX;
+  const step = shift ? steps.large : steps.small;
   const vertical = orientation === "vertical";
   if (key === (vertical ? "ArrowLeft" : "ArrowUp")) return -step;
   if (key === (vertical ? "ArrowRight" : "ArrowDown")) return step;
@@ -131,10 +132,23 @@ export function Chevron({ direction, size = 10 }: { direction: Direction; size?:
 }
 
 export interface PanelEdgeHandleResize {
-  /** The controlled pane's share of the split now, 0–100 (0 when collapsed). */
+  /**
+   * The controlled pane's size now (0 when collapsed): its share of the
+   * split, 0–100, unless `valueText` names another unit (pixels, #718).
+   */
   valueNow: number;
   valueMin: number;
   valueMax: number;
+  /** What a screen reader says for the value, e.g. "300 pixels" (aria-valuetext). */
+  valueText?: string;
+  /** One arrow-key step and a Shift step, in px (default KEY_STEP_PX, KEY_STEP_LARGE_PX). */
+  keyStep?: number;
+  keyStepLarge?: number;
+  /**
+   * Back to the default size (#718): a double-click on the line, and Home on
+   * the focused line (which otherwise goes to the smallest size).
+   */
+  onReset?: () => void;
   /** A drag begins (after the threshold). */
   onDragStart: () => void;
   /** The line has moved this many pixels from where the drag began (+ = right / down). */
@@ -266,7 +280,10 @@ export function PanelEdgeHandle({
   };
 
   const onSeparatorKeyDown = (e: KeyboardEvent) => {
-    const action = separatorKeyAction(e.key, e.shiftKey, orientation);
+    const action = separatorKeyAction(e.key, e.shiftKey, orientation, {
+      small: resize?.keyStep ?? KEY_STEP_PX,
+      large: resize?.keyStepLarge ?? KEY_STEP_LARGE_PX,
+    });
     if (action === null) return;
     if (action === "toggle") {
       e.preventDefault();
@@ -275,6 +292,10 @@ export function PanelEdgeHandle({
     }
     if (!canResize || !resize) return;
     e.preventDefault();
+    if (e.key === "Home" && resize.onReset) {
+      resize.onReset();
+      return;
+    }
     resize.onStep(action);
   };
 
@@ -307,8 +328,10 @@ export function PanelEdgeHandle({
           aria-valuenow={Math.round(expanded ? resize.valueNow : 0)}
           aria-valuemin={Math.round(resize.valueMin)}
           aria-valuemax={Math.round(resize.valueMax)}
+          aria-valuetext={resize.valueText}
           className="pnv-handle__line"
           onKeyDown={onSeparatorKeyDown}
+          onDoubleClick={canResize && resize.onReset ? () => resize.onReset?.() : undefined}
         />
       ) : (
         <div aria-hidden="true" className="pnv-handle__line" />

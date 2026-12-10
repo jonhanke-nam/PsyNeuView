@@ -130,6 +130,10 @@ describe("separatorKeyAction", () => {
   it("Home and End go to the limits", () => {
     expect(separatorKeyAction("Home", false, "vertical")).toBeLessThan(-10000);
     expect(separatorKeyAction("End", false, "vertical")).toBeGreaterThan(10000);
+  });  it("a handle can set its own steps (#718: the Components panel's 16 and 64 px)", () => {
+    const steps = { small: 16, large: 64 };
+    expect(separatorKeyAction("ArrowRight", false, "vertical", steps)).toBe(16);
+    expect(separatorKeyAction("ArrowLeft", true, "vertical", steps)).toBe(-64);
   });
 });
 

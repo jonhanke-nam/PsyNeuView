@@ -271,11 +271,13 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     expect(f.x).toBeGreaterThanOrEqual(p.x + p.width - 1.5);
     expect(f.x).toBeLessThanOrEqual(p.x + p.width + 1);
     expect(Math.abs(f.y + f.height / 2 - (p.y + p.height / 2))).toBeLessThanOrEqual(2);
-    // The panel doesn't resize, so the line itself is no separator.
-    await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveCount(0);
+    // #718: open, the line resizes the panel, so it is the width separator;
+    // folded to the strip, it doesn't resize and is no separator.
+    await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveAccessibleName("Components panel width");
 
     await fold.click();
     await expect.poll(() => width(palette)).toBe(48);
+    await expect(page.getByTestId("palette-handle").getByRole("separator")).toHaveCount(0);
     const expand = palette.getByTestId("palette-strip-expand");
     await expect(expand).toHaveAttribute("aria-expanded", "false");
     // From the keyboard: the same button, so focus stays on it as it turns.

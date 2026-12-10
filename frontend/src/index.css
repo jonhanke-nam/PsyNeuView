@@ -307,6 +307,29 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-handle--v.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 0 0 6px; }
 .pnv-handle--h.pnv-handle--side-after .pnv-handle__tab { border-radius: 0 0 6px 6px; }
 .pnv-handle--h.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 6px 0 0; }
+/* #718: the open Components panel's edge. A 24px band for the pointer
+   (WCAG 2.5.8), centred on the border, and on hover, focus or drag a grip:
+   a small primary pill with three dots, just above the fold tab, beside the
+   line that thickens as on every handle. */
+.pnv-handle--v.pnv-handle--wide { width: 24px; margin-left: -12px; }
+.pnv-handle--wide .pnv-handle__line::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--tab-along, 40px) / 2 - 34px);
+  width: 6px;
+  height: 26px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, var(--pnv-on-primary) 1px, transparent 1.6px) center / 6px 7px repeat-y,
+    var(--pnv-primary);
+  opacity: 0;
+  pointer-events: none;
+}
+.pnv-handle--wide.pnv-handle--resizable[data-expanded="true"]:hover .pnv-handle__line::after,
+.pnv-handle--wide.pnv-handle--dragging .pnv-handle__line::after,
+.pnv-handle--wide .pnv-handle__line:focus-visible::after { opacity: 1; }
 /* A collapsed bottom panel leaves a slim gutter at the window's foot for its tab (SplitPane). */
 .pnv-split-gutter {
   background: var(--pnv-surface-muted);

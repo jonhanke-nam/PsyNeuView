@@ -1139,10 +1139,13 @@ settings:
       (utils/resetPanelLayout.ts). Puts every panel back as on a new
       install: the graph shown, the code editor and the bottom panel hidden,
       the bottom panel docked at the bottom (#578), the default split sizes
-      for both docks, and the Components panel as components-start says. It
+      for both docks, and the Components panel as components-start says, at
+      its default width of 260 px (#718). It
       forgets psyneuview_layout_{code,graph,bottom}_visible,
       psyneuview_layout_{outer,inner,right}_sizes,
-      psyneuview.layout.bottomDock and psyneuview_palette_open. A notice says
+      psyneuview.layout.bottomDock, psyneuview_palette_open and
+      psyneuview.components.panelWidth (the open panel's width, dragged on
+      its edge, #718). A notice says
       what was reset and carries an Undo that puts the layout from just
       before back, dock included (panel layout isn't in the model's Undo
       history).

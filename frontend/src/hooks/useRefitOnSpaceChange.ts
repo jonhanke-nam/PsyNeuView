@@ -18,6 +18,10 @@
  * It acts once the size has stopped changing for a moment, so a drag of a
  * divider re-fits when the drag pauses or ends, not on every pixel.
  *
+ * #718: the open Components panel's width changed (its edge dragged, a key,
+ * a double-click) never re-fits: the zoom stays as it was, and the view is
+ * only nudged, as for the user's own view, if something seen is now covered.
+ *
  * Each re-fit or nudge can be undone with ⌘Z, and redone (utils/viewUndo.ts):
  * it is recorded from the view before to the view after, and re-fits in
  * quick succession (a drag that pauses) merge into one.
@@ -67,6 +71,8 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
     let timer: ReturnType<typeof setTimeout> | null = null;
     // The new size the timer is waiting on.
     let pending: Size | null = null;
+    // #718: the change of space came from the Components panel's width.
+    let panelWidthChanged = false;
 
     const follow = () => {
       timer = null;
@@ -74,9 +80,11 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
       const s = store.getState();
       const before = settled;
       settled = { w: s.width, h: s.height, transform: s.transform };
+      const keepZoom = panelWidthChanged;
+      panelWidthChanged = false;
       if (s.width === 0 || s.height === 0) return;
       const viewOf = (t: [number, number, number]): Viewport => ({ x: t[0], y: t[1], zoom: t[2] });
-      if (!isViewUsers()) {
+      if (!isViewUsers() && !keepZoom) {
         const from = viewOf(s.transform);
         fitGraph();
         recordRefit(from, viewOf(store.getState().transform));
@@ -117,6 +125,11 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
     const offLayout = useLayoutStore.subscribe(() => noteLayoutAction());
     const offPalette = usePaletteStore.subscribe((p, q) => {
       if (p.isOpen !== q.isOpen) noteLayoutAction();
+      // Only the open panel's width moves the canvas; the strip's is its own.
+      if (p.panelWidth !== q.panelWidth && p.isOpen) {
+        panelWidthChanged = true;
+        noteLayoutAction();
+      }
     });
     const offTrace = useModelStore.subscribe((m, n) => {
       if (m.source !== n.source) noteModelEdited();
