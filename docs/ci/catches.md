@@ -21,6 +21,24 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## The Components panel's resize band took clicks meant for the graph (2026-12-10)
+
+**Caught by:** e2e on the Components panel resize PR (#720) and the
+0.6.20-rc3 batch (#721) → `undo-notices.spec.ts`, `trial-sets.spec.ts` and
+`inspector-name-size.spec.ts`. Each clicked the graph a few pixels from its
+left edge and timed out: "the Components panel width separator intercepts
+pointer events". The 24 px resize band was centred on the panel's border,
+so it reached 11 px into the graph, and a learner's click there (selecting,
+placing, panning, clearing a selection) grabbed the resize instead.
+
+A product fix, in `index.css`: the band keeps its 24 px (WCAG 2.5.8) but
+lies over the panel, reaching 5 px into the graph; the line, the grip and
+the fold tab stay on the border. Folded, there is still no band. A new
+`@ci` test in `components-panel-resize.spec.ts` checks that a click 6 px
+into the graph reaches the graph and that the band is gone when folded. The
+same PR's hover test measured the band while the panel was still opening;
+it now waits for the opening to finish.
+
 ## At 760 px the menu bar squeezed the model's title and cut its badge (2026-12-10)
 
 **Caught by:** e2e on the menu bar PR (#716) and the 0.6.20-rc3 batch (#721) →

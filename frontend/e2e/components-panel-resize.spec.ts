@@ -2,7 +2,8 @@
  * Components panel: the open panel is resizable by dragging its edge (#718).
  *
  * - The line on the open panel's border with the graph is a 24px band with
- *   the column-resize pointer and a grip that shows on hover and focus.
+ *   the column-resize pointer and a grip that shows on hover and focus. The
+ *   band lies over the panel, reaching at most 6 px into the graph.
  * - Dragged, the width follows the pointer, within 220 px and the smaller of
  *   480 px and 40% of the window; it is remembered across a reload.
  * - Double-click the line, or Home on it, for the default 260 px. ←/→ change
@@ -68,6 +69,30 @@ async function dragEdge(page: Page, dx: number) {
 }
 
 test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, () => {
+  test("the resize band lies over the panel: a click 6 px into the graph reaches the graph; folded, no band", async ({ page }) => {
+    await open(page);
+    const panel = (await sidebar(page).boundingBox())!;
+    const band = (await edge(page).boundingBox())!;
+    expect(band.width, "a hit area of 24 px or more").toBeGreaterThanOrEqual(24);
+    // Centred on the border it reached 11 px into the graph, and clicks near
+    // the graph's left edge (selecting, placing, panning) grabbed the resize.
+    expect(band.x + band.width - (panel.x + panel.width), "how far the band reaches into the graph").toBeLessThanOrEqual(6);
+    const y = band.y + 120;
+    const hit = (x: number) =>
+      page.evaluate(([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest(".react-flow__pane") ? "graph" : el?.closest('[role="separator"]') ? "band" : el?.tagName ?? "nothing";
+      }, [x, y] as const);
+    expect(await hit(panel.x + panel.width + 6)).toBe("graph");
+    expect(await hit(panel.x + panel.width - 10)).toBe("band");
+    // Folded to the strip there is nothing to resize: no band, only the tab.
+    await page.getByTestId("palette-fold").click();
+    await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
+    await expect(edge(page)).toHaveCount(0);
+    const strip = (await sidebar(page).boundingBox())!;
+    expect(await hit(strip.x + strip.width + 3)).toBe("graph");
+  });
+
   test("drag to 360, reload: still 360; double-click: back to 260; the graph keeps its zoom", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page);
@@ -135,6 +160,9 @@ test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, (
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
     await page.getByTestId("palette-strip-expand").click();
+    // Wait out the 0.15 s opening: measured mid-way, the band is still moving
+    // and the pointer ends up beside it, not on it.
+    await expect.poll(() => panelWidth(page)).toBe(260);
     const b = (await edge(page).boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + 120);
     await expect.poll(grip, { message: "the grip shows on hover" }).toBe("1");

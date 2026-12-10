@@ -308,14 +308,19 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-handle--h.pnv-handle--side-after .pnv-handle__tab { border-radius: 0 0 6px 6px; }
 .pnv-handle--h.pnv-handle--side-before .pnv-handle__tab { border-radius: 6px 6px 0 0; }
 /* #718: the open Components panel's edge. A 24px band for the pointer
-   (WCAG 2.5.8), centred on the border, and on hover, focus or drag a grip:
-   a small primary pill with three dots, just above the fold tab, beside the
-   line that thickens as on every handle. */
-.pnv-handle--v.pnv-handle--wide { width: 24px; margin-left: -12px; }
+   (WCAG 2.5.8), and on hover, focus or drag a grip: a small primary pill
+   with three dots, just above the fold tab, beside the line that thickens
+   as on every handle. The band lies mostly over the panel, reaching only
+   5px into the graph, so a click near the graph's left edge (selecting,
+   placing, panning) still reaches the graph. Centred, it took 11px. The line, the grip and the tab stay on the
+   border (--edge from the band's left). */
+.pnv-handle--v.pnv-handle--wide { --edge: 18px; width: 24px; margin-left: calc(-1 * var(--edge)); }
+.pnv-handle--v.pnv-handle--wide .pnv-handle__line::before { left: var(--edge); }
+.pnv-handle.pnv-handle--v.pnv-handle--wide.pnv-handle--side-after .pnv-handle__tab { left: var(--edge); }
 .pnv-handle--wide .pnv-handle__line::after {
   content: "";
   position: absolute;
-  left: 50%;
+  left: var(--edge, 50%);
   top: calc(50% - var(--tab-along, 40px) / 2 - 34px);
   width: 6px;
   height: 26px;
