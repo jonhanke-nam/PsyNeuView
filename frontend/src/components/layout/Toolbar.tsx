@@ -1853,7 +1853,7 @@ export function Toolbar() {
               listTestId="file-menu-open-list"
               tip="Your project folder, the PsyNeuLink Library, and the other catalogs"
               panelClassName="open-menu-dropdown"
-              panelStyle={{ padding: 0, minWidth: 380, maxWidth: 600, maxHeight: 500, overflowY: "auto" }}
+              panelStyle={{ padding: 0, minWidth: 380, maxWidth: 600, maxHeight: "min(500px, calc(100vh - 120px))", overflowY: "auto" }}
               onOpen={() => {
                 recordActivity("menu", CATALOGS_OPENED);
                 pnlStatusCause.current = CATALOGS_OPENED;
