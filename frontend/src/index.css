@@ -472,6 +472,17 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 html.pnv-reduce-motion .pnv-tour-ring-pulse-gentle,
 html.pnv-reduce-motion .pnv-tour-ring-pulse-strong { animation: none; }
 
+/* #717: a click on the component already picked keeps it picked, and the
+   place-mode hint bar pulses twice with a halo in its own blue to say
+   "still placing". Off while motion is reduced (#637): the note still shows. */
+@keyframes pnv-place-hint-pulse {
+  0% { box-shadow: var(--pnv-shadow-banner), 0 0 0 0 var(--pnv-primary-ring); }
+  70% { box-shadow: var(--pnv-shadow-banner), 0 0 0 10px transparent; }
+  100% { box-shadow: var(--pnv-shadow-banner), 0 0 0 0 transparent; }
+}
+.pnv-place-hint-pulse { animation: pnv-place-hint-pulse 0.7s ease-out 2; }
+html.pnv-reduce-motion .pnv-place-hint-pulse { animation: none; }
+
 
 /* The spinning wheel of patience (#38, BusyIndicator): twelve spokes that
    step round like the Mac's. Settings can choose another style (#169): a

@@ -130,6 +130,8 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** #420: the overlap nudges already reported this session, by model and nodes moved. */
 const overlapNoticesShown = new Set<string>();
+/** #717: how long the hint bar says "Still placing" after a repeat click. */
+const STILL_PLACING_MS = 2400;
 
 function saveLayoutDebounced(filePath: string, nodes: any[], moved?: Iterable<string>) {
   // Every move the user makes is saved through here: count it, so a layout
@@ -767,6 +769,18 @@ export function GraphCanvas() {
   // #252: a component picked up in the panel goes where the graph is clicked.
   const armed = usePaletteStore((s) => s.armed);
   const placeMode = usePlaceModeStore((s) => s.mode);
+  // #717: a click on the picked component again keeps it picked; the hint
+  // bar says "Still placing" for a moment and pulses (still, under Reduce
+  // motion). Picking something else, or ending, clears it at once.
+  const stillPlacingPulse = usePaletteStore((s) => s.stillPlacingPulse);
+  const [stillPlacing, setStillPlacing] = useState(false);
+  useEffect(() => {
+    if (!stillPlacingPulse) return;
+    setStillPlacing(true);
+    const t = window.setTimeout(() => setStillPlacing(false), STILL_PLACING_MS);
+    return () => window.clearTimeout(t);
+  }, [stillPlacingPulse]);
+  useEffect(() => setStillPlacing(false), [armed?.type]);
   const projectionOrder = useProjectionOrderStore((s) => s.order);
   // #348/#349: a function isn't a node. It goes onto a mechanism, as its
   // function=, and is never written into the code by itself. Picked up and
@@ -1516,6 +1530,10 @@ export function GraphCanvas() {
               data-testid="place-component-hint"
               id="place-component-hint"
               role="status"
+              // #717: a fresh key restarts the pulse on every repeat click.
+              key={stillPlacing ? `still-${stillPlacingPulse}` : "placing"}
+              data-still-placing={stillPlacing ? "true" : undefined}
+              className={stillPlacing ? "pnv-place-hint-pulse" : undefined}
               style={{
                 position: "absolute",
                 top: 12,
@@ -1534,6 +1552,17 @@ export function GraphCanvas() {
               {armed.viaKeyboard && keyboardNote ? (
                 // #411: placing from the keyboard: each step, said as it happens.
                 keyboardNote
+              ) : stillPlacing ? (
+                // #717: the picked component clicked again: still picked.
+                <span>
+                  Still placing <b>{armed.label}</b>{classAfter(armed)}.{" "}
+                  {isProjectionType(armed.type)
+                    ? "Click two nodes to connect"
+                    : isFunctionType(armed.type)
+                      ? "Click a mechanism to give it this function"
+                      : "Click the graph to add"}
+                  {placeMode === "keep" ? " · Done (Esc)" : " · Esc to cancel"}
+                </span>
               ) : isProjectionType(armed.type) ? (
                 <>
                   {projectionOrder === "senderFirst" ? (
@@ -1576,7 +1605,7 @@ export function GraphCanvas() {
           )}
           {/* #696: said once when placing starts, for a screen reader. */}
           <div aria-live="polite" className="pnv-sr-only" data-testid="place-component-announce">
-            {armed && !armed.viaKeyboard ? `Placing ${armed.label}. Press Escape to finish` : ""}
+            {armed && !armed.viaKeyboard ? `${stillPlacing ? "Still placing" : "Placing"} ${armed.label}. Press Escape to finish` : ""}
           </div>
           {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && (
             <PlaceGhost label={armed.label} type={armed.type} container={containerRef} />

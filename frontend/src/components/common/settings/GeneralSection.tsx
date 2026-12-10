@@ -400,8 +400,9 @@ function PlaceModeRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 10 }}>
       <SettingLabel title="After placing a component" htmlFor="setting-place-mode">
         A component picked up in the Components panel goes where you click on the graph. Keep placing
-        puts down another at each click until you press Esc, click the picked item again or pick something
-        else; a projection stays ready for the next pair of nodes. Place once puts it back after one
+        puts down another at each click until you press Esc or click Done; clicking the picked item again
+        keeps it picked, and picking something else switches to it. A projection stays ready for the next
+        pair of nodes. Place once puts it back after one
         ({optionKeyName()}-click still places several).
       </SettingLabel>
       <select
