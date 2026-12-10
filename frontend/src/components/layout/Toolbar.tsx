@@ -2896,6 +2896,16 @@ export function Toolbar() {
 // model card.
 /** The least width the model title keeps; below it the badges beside it give way (#422). */
 const MIN_TITLE_WIDTH = 120;
+/**
+ * The title chip's starting width in the toolbar's row: the title in full,
+ * between these bounds (#712). When the row is too narrow for that, the chip
+ * moves to the second row whole, beside Help, instead of shortening the
+ * title and cutting its badge mid-word while Help sits alone below. A long
+ * title still shortens rather than wraps: the upper bound keeps #422's rule.
+ * The badges take what the row has left, as before.
+ */
+const CHIP_BASIS_MIN = 160;
+const CHIP_BASIS_MAX = 300;
 
 function FilePathChip({
   filePath,
@@ -2966,11 +2976,12 @@ function FilePathChip({
         // than the toolbar's row, whatever the fonts (#522).
         boxSizing: "border-box",
         height: TITLE_BLOCK_HEIGHT,
-        // A fixed starting width, not the title's own (#422): the toolbar wraps
-        // whole controls onto a second row when they don't fit, so a long
-        // label must shorten rather than push the chip onto a new row. The
-        // chip grows into the free space and the title fits what it gets.
-        flex: "1 1 160px",
+        // A bounded starting width (#422, #712): the title in full, at most
+        // CHIP_BASIS_MAX, so a long label shortens rather than pushing the
+        // chip onto a new row, while a row too narrow for a short title moves
+        // the chip down whole. The chip grows into the free space and the
+        // title fits what it gets.
+        flex: `1 1 ${Math.min(CHIP_BASIS_MAX, Math.max(CHIP_BASIS_MIN, needs))}px`,
         minWidth: 0,
       }}
     >

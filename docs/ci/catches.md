@@ -21,6 +21,25 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## At 760 px the menu bar squeezed the model's title and cut its badge (2026-12-10)
+
+**Caught by:** e2e on the menu bar PR (#716) and the 0.6.20-rc3 batch (#721) →
+`toolbar-no-split-buttons.spec.ts` at 760 and 900 px: "Standard format"
+counted as two lines. At 900 px that was the spec's own count: a compact
+badge keeps its full words in a visually hidden box for screen readers, and
+the spec read that box's text as a second line. At 760 px it pointed at a
+real regression. The title chip's starting width was a fixed 160 px, so it
+stayed on the first row beside the menus, its title shortened
+("two_mec…tion.py") and its "Standard" badge cut to "Standa", while Help
+wrapped alone onto a second row. On `devel` before the menu bar, the title
+and badge sat whole on the second row.
+
+A product fix, in `Toolbar.tsx`: the chip starts at the title's own width
+(160 to 300 px), so a row too narrow for it moves the title down whole
+beside Help, and a long title still shortens rather than wraps (#422). The
+spec skips visually hidden text and now also checks that a short title is
+shown in full and its badges aren't cut.
+
 ## In a short Run panel the pinned Run row left no room for the inputs (2026-12-09)
 
 **Caught by:** e2e shard 3 on the 0.6.19-rc3 batch (#686) →
