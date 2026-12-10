@@ -109,7 +109,7 @@ two Linear nodes pass it straight through. The notebook's 51-point sweep
 from −3 to 3 becomes one run of five trials, **−3, −1.5, 0, 1.5, 3**, whose
 outputs equal their inputs, five points of the straight line it plots. Next
 the notebook's two-unit mechanism, `default_variable=[0, 0]`: in the
-Inspector's **Inputs** row, set `input_node`'s shape to **[2]**, then
+Inspector's **Ports**, set `input_node`'s **Size** to **2**, then
 `output_node`'s. The code changes to `input_shapes=[2]`, today's name for
 that size, and the projection between them resizes to a 2 × 2 identity
 matrix. Change `output_node`'s function to **Logistic** and run two trials,
