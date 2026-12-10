@@ -34,9 +34,12 @@ docs:
 #
 # Keep placing (#696) leaves a component picked up after it is placed, and
 # clicking it again keeps it picked (#717), so no step needs Esc to pick the
-# same component up again. Only the last projection is put down with Esc,
-# before the layout step, so a drag there moves a node rather than starting
-# a projection. The test driver presses Esc exactly where a step says to.
+# same component up again. Each placed TransferMechanism is put down with
+# Esc or Done before it is renamed, so a stray click on the graph while
+# renaming or sizing it doesn't add another node; the last projection is put
+# down before the layout step, so a drag there moves a node rather than
+# starting a projection. The test driver presses Esc exactly where a step
+# says to.
 #
 # Renaming a placed node in the Inspector renames its Python variable as
 # well as its name= (#699), so the code reads colors, response and words,
@@ -75,7 +78,8 @@ steps:
       The ink color comes first. Search the Components palette for
       TransferMechanism, click it, then click the graph where it should go.
       It arrives as New_TransferMechanism_1, Linear with slope 1. It stays
-      picked up for more; Esc or Done puts it down.
+      picked up for more, so a click on the graph would add another one:
+      press Esc or Done to put it down before you rename it.
     say: >-
       Add a mechanism from the palette, for the ink colour.
     done:
@@ -125,7 +129,8 @@ steps:
       Now the response. Add another TransferMechanism from the palette the
       same way: click it (if it is still picked up, it stays picked up),
       then click the graph. It arrives as New_TransferMechanism_1 again:
-      that name became free when the first one was renamed.
+      that name became free when the first one was renamed. Press Esc or
+      Done again before you rename it.
     say: >-
       Add a second mechanism, for the response.
     done:
@@ -210,7 +215,7 @@ steps:
       The word needs a mechanism of its own. Add a third TransferMechanism
       from the palette; picking it puts the projection down. It arrives as
       New_TransferMechanism_1, Linear with slope 1, and not yet joined to
-      anything.
+      anything. Press Esc or Done before you rename it.
     say: >-
       Add a third mechanism from the palette, for the word.
     done:
