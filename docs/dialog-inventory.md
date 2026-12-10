@@ -153,5 +153,5 @@ needs a ×.
 | The app's own tooltip (#608 decision 10; everywhere since #662) | `common/AppTooltip.tsx` | a tooltip for any element with a `data-tip`, on hover or keyboard focus; pointer-events none; goes on the next press, scroll or key |
 | Edge bend handles | `graph/ProjectionEdge.tsx` | parts of the edge |
 | Composition frame buttons | `graph/CompositionNode.tsx` | parts of the frame, drawn above the canvas so an edge can't lie over them |
-| The palette sidebar itself | `graph/PaletteSidebar.tsx` | a layout panel (Layout ▸ Components panel opens it or folds it to the icon strip, #553); its compact flyout is the menu above |
+| The palette sidebar itself | `graph/PaletteSidebar.tsx` | a layout panel (View ▸ Components panel opens it or folds it to the icon strip, #553); its compact flyout is the menu above |
 | The hint on a blank screen | `layout/BlankScreen.tsx` | status (#215): covers the pane area while every panel is hidden, and goes when a panel comes back from the View menu or its key |

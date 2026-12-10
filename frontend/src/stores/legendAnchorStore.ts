@@ -5,7 +5,7 @@
  * Two things decide it:
  *  - **Legend starts in**, Settings ▸ Appearance ▸ Canvas controls: the
  *    default corner (top left unless chosen), used on first open and after
- *    Layout ▸ Reset panel layout. Changing it moves a Legend nobody has
+ *    View ▸ Reset panel layout. Changing it moves a Legend nobody has
  *    moved there at once.
  *  - **Where the person put it**: dragged, or sent to a corner with the
  *    arrow keys. That place wins over the setting until a reset forgets it.

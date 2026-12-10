@@ -16,7 +16,7 @@
  * - Drag it by its title anywhere in the graph area; on drop it snaps to the
  *   nearest corner, keeping its offset from that corner. From the keyboard,
  *   the title is a button the arrow keys send to another corner. The place
- *   is remembered; Layout ▸ Reset panel layout puts it back.
+ *   is remembered; View ▸ Reset panel layout puts it back.
  * - It is an overlay Fit keeps the graph clear of (#533, #567), and a move
  *   re-fits a view the app placed so nothing ends up under it.
  */

@@ -7,7 +7,7 @@
  * bottom panel have two: open (the word list) and folded (the icon strip).
  * It is never hidden outright, so its edge tab is always there to bring it
  * back. Every control does the same thing through `setOpen` / `toggleOpen`:
- * the edge tab, Layout ▸ Components panel and
+ * the edge tab, View ▸ Components panel and
  * its key (⌘4), the layout presets and the walkthroughs. `isCompact` is
  * always `!isOpen`; both names are kept for their callers.
  *
@@ -15,7 +15,7 @@
  * and the bottom panel (psyneuview_palette_open, the key that used to
  * remember it hidden). Settings ▸ Appearance ▸ Components panel ▸ "How the
  * panel starts" (#113) only decides how it starts when nothing is
- * remembered: on a new install, or after Layout ▸ Reset panel layout, which
+ * remembered: on a new install, or after View ▸ Reset panel layout, which
  * forgets the remembered state (`resetOpen`). The old remembered strip
  * (psyneuview_palette_compact) is no longer read.
  */
@@ -357,7 +357,7 @@ interface PaletteState {
   toggleOpen: () => void;
   /**
    * Forget how the panel was left and open it as the starting setting says,
-   * as on a new install (Layout ▸ Reset panel layout).
+   * as on a new install (View ▸ Reset panel layout).
    */
   resetOpen: () => void;
   setCompact: (compact: boolean) => void;

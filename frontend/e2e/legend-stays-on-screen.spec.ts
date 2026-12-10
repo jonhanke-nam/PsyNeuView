@@ -256,7 +256,7 @@ for (const model of MODELS) {
       expect(Math.abs(c3.x1 - resized.x1 - offset.x), "the offset kept after a resize").toBeLessThanOrEqual(2);
       expect(Math.abs(c3.y1 - resized.y1 - offset.y), "the offset kept after a resize").toBeLessThanOrEqual(2);
 
-      // Layout ▸ Reset panel layout: back to the top-left.
+      // View ▸ Reset panel layout: back to the top-left.
       await page.getByTestId("layout-menu-button").click();
       await page.getByTestId("layout-menu-reset-panels").click();
       await expectInCorner(page, await shownLegend(page), "tl", "after Reset panel layout");

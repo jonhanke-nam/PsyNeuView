@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Reset panel layout, the one action behind the Layout menu row and the
+ * Reset panel layout, the one action behind the View menu row and the
  * Settings button: it resets, says what it reset, and the notice's Undo puts
  * the layout back (panel layout isn't in the model's Undo history).
  */

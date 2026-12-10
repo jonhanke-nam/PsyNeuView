@@ -150,7 +150,7 @@ export function GraphToolbar() {
       }}
     >
       {/* #608 decision 2: no Components panel button here. The panel's edge
-          tab, ⌘4 and Layout ▸ Components panel open and fold it. */}
+          tab, ⌘4 and View ▸ Components panel open and fold it. */}
 
       <button
         onClick={() => {

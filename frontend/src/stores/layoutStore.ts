@@ -39,7 +39,7 @@
  * Pane *sizes* (the split proportions, SplitPane.tsx) are persisted too, so a
  * restored layout keeps its shape, not just which panes are on.
  *
- * Layout ▸ Reset panel layout (and the button beside it in Settings ▸
+ * View ▸ Reset panel layout (and the button beside it in Settings ▸
  * Appearance ▸ Panels) puts every panel back as on a new install: which
  * panels show, their sizes, the graph Legend in the corner Settings chooses (#593),
  * and the Components panel as its starting setting says (`resetPanelLayout`). It returns how things were, so the
@@ -331,7 +331,7 @@ interface LayoutState {
    */
   restoreLayoutAfterWalkthrough: () => void;
   /**
-   * Layout ▸ Reset panel layout: every panel as on a new install. The code
+   * View ▸ Reset panel layout: every panel as on a new install. The code
    * editor and the bottom panel hidden, the graph shown, the default sizes,
    * and the Components panel as its starting setting says. Returns the
    * layout from just before, for `restorePanelLayout`.

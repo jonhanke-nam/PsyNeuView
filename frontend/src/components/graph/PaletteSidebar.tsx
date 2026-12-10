@@ -309,7 +309,7 @@ export function PaletteSidebar() {
           the panel-edge handle on the right edge, its tab centred top to
           bottom and hanging off the edge: › on the strip shows the full
           panel, ‹ folds it back. #553: the strip is the folded panel, never
-          hidden, so the tab is always there; ⌘4 and the Layout menu do the
+          hidden, so the tab is always there; ⌘4 and the View menu do the
           same as it. #718: open, the line resizes the panel: drag it, use
           ←/→ (Shift for more) on it, or double-click it or press Home to
           go back to the default width. The strip is not resizable. */}

@@ -2,14 +2,14 @@
  * The Components panel opens and folds like the other panels (#553).
  *
  * The code editor and the bottom panel each have one control, the tab on
- * their edge, and everything else that shows or hides them (the Layout menu,
+ * their edge, and everything else that shows or hides them (the View menu,
  * a key) does exactly what the tab does; collapsed, the tab is still there.
  * The Components panel used to have a ✕ inside it, and ◧ / ⌘4 / the Layout
  * menu, that hid it outright with no tab left to bring it back.
  *
  * Now it has two states, open (the word list) and folded (the icon strip),
  * and it is never hidden. Every way in or out is driven here: its edge tab,
- * ⌘4, Layout ▸ Components panel (open), the layout presets (the graph
+ * ⌘4, View ▸ Components panel (open), the layout presets (the graph
  * toolbar's ◧ went, #608 decision 2),
  * the canvas menu's Show Components…, the "How the panel starts" setting, and
  * an old remembered hide. After each, the tab is on screen and brings the
@@ -47,7 +47,7 @@ interface PanelUnderTest {
   name: string;
   /** The edge tab, whatever state the panel is in. */
   tab: (page: Page) => Locator;
-  /** The Layout menu row and the key that show it. */
+  /** The View menu row and the key that show it. */
   row: string;
   key: string;
 }
@@ -100,7 +100,7 @@ test.describe("the Components panel has one control, like the other panels (#553
       // The tab: collapse, then back.
       await expectFlips(page, panel, () => tab.click());
       await expectFlips(page, panel, () => tab.click());
-      // The Layout menu row: the same flip, and back.
+      // The View menu row: the same flip, and back.
       await expectFlips(page, panel, () => layoutRow(page, panel.row));
       await expectFlips(page, panel, () => layoutRow(page, panel.row));
       // The key: the same flip, and back.
