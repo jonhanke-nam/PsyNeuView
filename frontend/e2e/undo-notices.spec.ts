@@ -108,6 +108,7 @@ test.describe("Undo and redo notices (#1377)", { tag: "@ci" }, () => {
     test.setTimeout(120_000);
     await openWithEdits(page);
 
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     const panel = page.getByTestId("history-panel");
     const row = panel.getByTestId("history-step").filter({ hasText: /^Edit 40\b/ });

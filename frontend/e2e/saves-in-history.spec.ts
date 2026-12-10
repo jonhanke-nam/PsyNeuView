@@ -68,6 +68,7 @@ async function saveNow(page: Page, model: string, expected: string) {
 }
 
 async function openHistory(page: Page) {
+  await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
   await page.getByTestId("history-button").click();
   await expect(page.getByTestId("history-panel")).toBeVisible();
   return page.getByTestId("history-panel");

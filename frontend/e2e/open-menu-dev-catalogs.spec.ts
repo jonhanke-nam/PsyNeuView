@@ -13,7 +13,9 @@ import { readOnlyTest as test, expect, SHOWN_DEV_SECTIONS_KEY } from "./test-bas
 const DEV_HEADERS = [/PsyNeuLink Examples/, /Reference Models/, /Demo Models/];
 
 async function openMenu(page: import("@playwright/test").Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
 }
 
 test.describe("Open menu: catalogs under development", { tag: "@ci" }, () => {

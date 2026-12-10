@@ -100,8 +100,9 @@ test.describe("dialog focus (#415)", { tag: "@ci" }, () => {
     await holdsFocus(page, reference);
     await expect(help).toBeFocused();
 
-    // New model and Open a model, from items of the Open menu. The item goes
-    // with the menu, so the focus comes back to the Open button.
+    // New model and Open a model, from items of the File menu (the Open menu
+    // until #712). The item goes with the menu, so the focus comes back to
+    // the File button.
     const openMenu = page.getByTestId("open-menu");
     for (const [item, dialog] of [
       ["open-menu-new-model", "prompt-modal"],
@@ -154,10 +155,14 @@ test.describe("dialog focus (#415)", { tag: "@ci" }, () => {
     await prompt.press("Enter");
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
-    const saveCopy = page.getByTestId("toolbar-save-copy");
-    await openWithEnter(page, saveCopy);
+    // File ▸ Save a copy as… (#712; a toolbar button before). The item goes
+    // with the menu, so the focus comes back to the File button.
+    const fileMenu = page.getByTestId("open-menu");
+    await openWithEnter(page, fileMenu);
+    await expect(page.getByTestId("open-menu-list")).toBeVisible();
+    await openWithEnter(page, page.getByTestId("toolbar-save-copy"));
     await holdsFocus(page, page.getByTestId("save-copy-dialog"));
-    await expect(saveCopy).toBeFocused();
+    await expect(fileMenu).toBeFocused();
   });
 
   test("the questions asked at launch take the focus and hold it", async ({ page }) => {

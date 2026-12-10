@@ -236,6 +236,8 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     // Library: opened, then the same one re-opened (the path doesn't change).
     const openStroop = async () => {
       await page.getByTestId("open-menu").click();
+      // The catalogs are in File ▸ Open (#712).
+      await page.getByTestId("file-menu-open").click();
       await page.getByText("Stroop — Basic", { exact: true }).first().click();
     };
     await openStroop();
@@ -250,8 +252,10 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     await openFromPath(page, nested);
     await expect(page.getByTestId("model-name")).toContainText("nested_minimal", { timeout: 60_000 });
     await blankAgain();
+    // File ▸ Open Recent (#712).
     await page.getByTestId("open-menu").click();
-    await page.getByTestId("open-menu-list").getByRole("button", { name: /nested_minimal/ }).first().click();
+    await page.getByTestId("file-menu-recent").click();
+    await page.getByTestId("file-menu-recent-list").getByRole("menuitem", { name: /nested_minimal/ }).first().click();
     await expectPanels(page, GRAPH_ONLY);
 
     // The toolbar's picker: choosing what to look at on a blank screen.

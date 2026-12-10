@@ -19,7 +19,8 @@ const LINUX_UA =
 
 async function openStroop(page: Page) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop").first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await closePalette(page);

@@ -13,6 +13,8 @@ test.describe("per-trial run times (#334)", { tag: "@ci" }, () => {
     await page.goto("/");
 
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: "Simple Stroop", exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
 

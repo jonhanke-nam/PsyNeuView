@@ -12,6 +12,8 @@ import { mutatingTest as test, expect } from "./test-base";
 test("the labels example is in the Open menu, and opens as a working copy", { tag: "@ci" }, async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await expect(page.getByTestId("open-menu-examples-heading")).toHaveText("Examples");
   const example = page.getByTestId("open-menu-example-stroop_with_labels");
   await expect(example).toBeVisible();

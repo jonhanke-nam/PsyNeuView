@@ -19,6 +19,8 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 async function openOther(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
   await page.getByRole("button", { name: OTHER, exact: true }).click();
   // On a loaded machine the first open after the harness's reset can outlast
   // 30 s; and when the sandbox gives up, say so rather than wait for a node

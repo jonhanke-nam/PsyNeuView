@@ -15,7 +15,9 @@ type Page = import("@playwright/test").Page;
 const DEV_MODE_KEY = "psyneuview_ui_prefs_developerMode";
 
 async function openMenu(page: Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
 }
 
 test.describe("developer mode is marked", { tag: "@ci" }, () => {
@@ -30,7 +32,7 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
     await expect(page.getByTestId("app-toolbar")).toBeVisible();
     await expect(page.getByTestId("developer-mode-indicator")).toHaveCount(0);
     await openMenu(page);
-    await expect(page.getByRole("button", { name: /Developer \/ Tests/ })).toHaveCount(0);
+    await expect(page.getByTestId("open-menu-dev-tests")).toHaveCount(0);
     await expect(page.getByTestId("developer-badge")).toHaveCount(0);
   });
 
@@ -42,7 +44,7 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
     await expect(indicator).toHaveText("Developer");
 
     await openMenu(page);
-    const tests = page.getByRole("button", { name: /Developer \/ Tests/ });
+    const tests = page.getByTestId("open-menu-dev-tests");
     await expect(tests.getByTestId("developer-badge")).toBeVisible();
     for (const name of [/Demo Models/, /Reference Models/]) {
       const header = page.getByRole("button", { name });
@@ -94,10 +96,10 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
     await page.getByTestId("developer-mode-turn-off").click();
     await expect(indicator).toHaveCount(0);
     await openMenu(page);
-    await expect(page.getByRole("button", { name: /Developer \/ Tests/ })).toHaveCount(0);
+    await expect(page.getByTestId("open-menu-dev-tests")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Demo Models/ })).toBeHidden();
     // And the one control agrees.
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-developer").click();
     await expect(page.getByTestId("setting-developer-mode")).not.toBeChecked();

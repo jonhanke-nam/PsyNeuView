@@ -57,7 +57,9 @@ function safeWrite(file: string, content: string) {
 }
 
 async function openMenu(page: Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
 }
 
 /** Open the reference from the Open menu; return its working copy's path. */
@@ -219,7 +221,8 @@ test.describe("Reference model editing (#1242)", { tag: "@ci" }, () => {
     const { workingCopy } = await openReference(page);
     const workingBefore = readFileSync(workingCopy, "utf8");
 
-    await page.getByRole("button", { name: /Save a copy as/ }).click();
+    await page.getByTestId("open-menu").click(); // Save a copy as… is in File (#712)
+    await page.getByTestId("toolbar-save-copy").click();
     const name = `stroop_copy_1242_${Date.now()}.py`;
     const nameInput = page.locator('input[placeholder="my_model.py"]');
     await expect(nameInput).toBeVisible({ timeout: 10_000 });

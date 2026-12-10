@@ -45,7 +45,8 @@ for (const m of MODELS) {
   test(`spline straightness: ${m.slug}`, { tag: "@ci" }, async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     // A model in both Reference Models and the Library has one name in both
     // (#422); the Reference Models entry comes first.
     await page.getByText(m.label, { exact: true }).first().click();

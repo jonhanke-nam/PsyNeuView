@@ -81,8 +81,8 @@ test.describe("@smoke developer tests loader", { tag: "@ci" }, () => {
     await page.reload();
     await expect(page.getByTestId("app-toolbar")).toBeVisible();
 
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /Developer \/ Tests/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-dev-tests").click();
 
     const modal = page.getByTestId("developer-tests-modal");
     await expect(modal).toBeVisible();
@@ -126,8 +126,8 @@ test.describe("@smoke developer tests loader", { tag: "@ci" }, () => {
     await enableDeveloperMode(page);
     await page.reload();
 
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /Developer \/ Tests/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-dev-tests").click();
 
     const modal = page.getByTestId("developer-tests-modal");
     await expect(modal).toBeVisible();
@@ -156,9 +156,9 @@ test.describe("@smoke developer tests loader", { tag: "@ci" }, () => {
     });
     await page.reload();
 
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
     await expect(
-      page.getByRole("button", { name: /Developer \/ Tests/ }),
+      page.getByTestId("open-menu-dev-tests"),
     ).toHaveCount(0);
   });
 });

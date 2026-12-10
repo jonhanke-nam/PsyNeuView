@@ -31,6 +31,7 @@ c2.add_linear_processing_pathway([shared, y])
 async function openSaveCopy(page: Page, model: string) {
   await openModelFromPath(page, model);
   await expect(page.getByText(/^Loaded /)).toBeHidden({ timeout: 15_000 });
+  await page.getByTestId("open-menu").click(); // Save a copy as… is in File (#712)
   await page.getByTestId("toolbar-save-copy").click();
   return page.getByTestId("save-copy-dialog");
 }

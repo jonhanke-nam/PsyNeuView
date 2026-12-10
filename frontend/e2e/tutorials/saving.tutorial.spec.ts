@@ -20,7 +20,8 @@ test.use({ viewport: { width: 1500, height: 1000 } });
 test.describe("Tutorial: Saving & exporting a model", () => {
   test("Save persists changes; Save-a-copy offers export formats", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop — Basic").click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 
@@ -48,7 +49,8 @@ test.describe("Tutorial: Saving & exporting a model", () => {
     // "Save a copy as…" — one dialog for a .py copy and export formats. The
     // formats live in a <select>, so assert on its contents (options are in the
     // DOM even while the dropdown is collapsed).
-    await page.getByRole("button", { name: /Save a copy/i }).click();
+    await page.getByTestId("open-menu").click(); // Save a copy as… is in File (#712)
+    await page.getByTestId("toolbar-save-copy").click();
     const formatSelect = page.locator("select").filter({ hasText: "MDF (YAML)" });
     await expect(formatSelect).toBeVisible({ timeout: 10000 });
     await expect(formatSelect).toContainText("PsyNeuLink source");

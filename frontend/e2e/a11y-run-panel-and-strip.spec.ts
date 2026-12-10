@@ -136,7 +136,8 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     });
     await page.goto("/");
     // A model open, so a picked-up component has a graph to go on.
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     const palette = page.getByTestId("palette-sidebar");
@@ -200,7 +201,8 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto("/");
     await expect(page.getByTestId("notification-stack")).toHaveAttribute("aria-live", "polite");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     await closePalette(page);

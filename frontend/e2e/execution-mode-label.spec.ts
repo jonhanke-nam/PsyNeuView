@@ -17,6 +17,8 @@ test.describe("Execution mode label", { tag: "@ci" }, () => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await page.goto("/");
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await page.getByText("Autodiff Feedforward", { exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 

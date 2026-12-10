@@ -12,7 +12,8 @@ const BOTVINICK = "Conflict Monitoring — Stroop (Botvinick et al. 2001)";
 test.describe("reference model lineage", { tag: "@ci" }, () => {
   test("Inspector links the exact vendored upstream source @ commit", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /Open/ }).first().click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText(BOTVINICK, { exact: true }).first().click();
     await expect(
       page.locator(".react-flow__node").first(),

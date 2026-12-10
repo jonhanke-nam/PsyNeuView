@@ -15,7 +15,8 @@ test("show_graph tab fetches only while it is showing @ci", async ({ page }) => 
 
   await page.goto("/");
   await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page
     .getByText("Conflict Monitoring — Stroop (Botvinick et al. 2001)", { exact: true })
     .first()

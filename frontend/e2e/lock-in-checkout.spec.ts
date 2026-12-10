@@ -31,7 +31,8 @@ import { checkoutTree, declareInstall, openModelFromPath } from "./pnl-install";
 const checkoutTag = (page: Page) => page.getByTestId("pnl-source-badge");
 const lockTag = (page: Page) => page.getByTestId("edit-mode-badge");
 const lockMenuItem = (page: Page) => page.getByTestId("layout-menu-lock-model");
-const layoutButton = (page: Page) => page.getByTestId("layout-menu-button");
+// Lock this model is in the File menu (#712; the Layout menu before).
+const fileButton = (page: Page) => page.getByTestId("open-menu");
 const editor = (page: Page) => page.locator(".cm-content");
 const viewOnlyBanner = (page: Page) => page.getByTestId("view-only-banner");
 const protectedBanner = (page: Page) => page.getByTestId("pnl-protected-banner");
@@ -78,7 +79,7 @@ test("lock one model in your own checkout; the rest stays editable; protecting s
     // Editable checkout, unlocked: the lock is offered in the Layout menu.
     await expect(checkoutTag(page)).toHaveText("your PsyNeuLink checkout · editing");
     await expect(lockTag(page)).toHaveCount(0);
-    await layoutButton(page).click();
+    await fileButton(page).click();
     await expect(lockMenuItem(page)).toHaveText("Lock this model (view only)");
     await shot(page, "01-after-layout-menu-checkout-editable");
     await lockMenuItem(page).click();
@@ -138,7 +139,7 @@ test("lock one model in your own checkout; the rest stays editable; protecting s
     expect((await protectedSave.json()).reason).toBe("psyneulink_source_protected");
 
     // The lock is still offered in a protected checkout.
-    await layoutButton(page).click();
+    await fileButton(page).click();
     await expect(lockMenuItem(page)).toHaveText("Unlock this model");
     await shot(page, "05-after-layout-menu-checkout-protected");
     await page.keyboard.press("Escape");

@@ -81,6 +81,7 @@ test.describe("Undo depth (#558)", { tag: "@ci" }, () => {
     await expect.poll(() => editorText(page)).toContain(`# edit ${EDITS}\n`);
 
     // History lists them, says it keeps every step, and offers the earlier ones.
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     const panel = page.getByTestId("history-panel");
     await expect(panel.getByTestId("history-counts")).toContainText(`${EDITS} undo steps, 0 redo steps`);
@@ -109,6 +110,7 @@ test.describe("Undo depth (#558)", { tag: "@ci" }, () => {
     expect(readFileSync(model, "utf8")).toBe(BASE);
 
     // History agrees: three undo steps, the rest to redo.
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     await expect(page.getByTestId("history-counts")).toContainText(`3 undo steps, ${EDITS - 3} redo steps`);
     await shot(page, "undo558-02-history-after-undo-and-redo");

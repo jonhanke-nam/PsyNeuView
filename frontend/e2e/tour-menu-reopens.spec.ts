@@ -1,5 +1,6 @@
 /**
- * A walkthrough step inside the Open menu opens the menu again (#170).
+ * A walkthrough step inside the File menu (the Open menu until #712) opens
+ * the menu again (#170), and File ▸ Open too for a catalog.
  *
  * "Opening a model" opens the Open menu in step 1 and walks down its items.
  * Once the menu closed (Escape, a click elsewhere), step 2 narrated New Model
@@ -49,5 +50,29 @@ test.describe("Walkthrough steps inside a menu", { tag: "@ci" }, () => {
     await expect(list).toBeVisible({ timeout: 5_000 });
     await ringOnItem();
     await expect(bar).toContainText("step 2 of");
+  });
+
+  test("a catalog step reopens File and then File ▸ Open (#712)", async ({ page }) => {
+    await page.goto("/?tour=orientation-open");
+    const bar = page.getByTestId("tour-bar");
+    await expect(bar).toContainText("step 1 of", { timeout: 30_000 });
+    await page.getByTestId("open-menu").click();
+    // Steps 2 and 3 are New Model and Open from path, in File itself; step 4
+    // is My Project Folder, a catalog in File ▸ Open.
+    await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
+    await expect(bar).toContainText("step 2 of", { timeout: 10_000 });
+    for (const n of [3, 4]) {
+      await page.getByTestId("tour-next").click();
+      await expect(bar).toContainText(`step ${n} of`, { timeout: 10_000 });
+    }
+    const header = page.getByTestId("open-menu-section-myModels");
+    await expect(header).toBeVisible({ timeout: 5_000 });
+
+    // Escape closes the submenu, then the menu; the walkthrough opens both again.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(header).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByTestId("file-menu-open-list")).toBeVisible();
+    await expect(bar).toContainText("step 4 of");
   });
 });

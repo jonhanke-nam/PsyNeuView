@@ -43,8 +43,8 @@ const SIZES = [
 ];
 
 async function openLikeShowGraph(page: Page, file: string) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(path.join(MODELS_DIR, file));
   await prompt.press("Enter");

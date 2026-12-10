@@ -100,8 +100,8 @@ test("self-loops travel downward by default, where show_graph puts them, and the
   for (const model of MODELS) {
     await page.goto("/");
     await closePalette(page);
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: "Open from path…" }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-open-from-path").click();
     const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
     await prompt.fill(path.join(BACKEND_DIR, "reference_models", model));
     await Promise.all([

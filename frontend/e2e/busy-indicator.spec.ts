@@ -469,13 +469,16 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
       page.evaluate(() => (window as unknown as { __pnvDiagnostics: () => Promise<unknown> }).__pnvDiagnostics()) as Promise<Snap>;
     const status = "GET /api/psyneulink-examples/status";
 
-    // Clicking Open is logged, and the request it starts is reported while it
-    // runs: as background work, so it is on record without showing the wheel.
+    // Opening File ▸ Open, where the catalogs are (#712), is logged, and the
+    // request it starts is reported while it runs: as background work, so it
+    // is on record without showing the wheel.
     await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-open").click();
     await expect.poll(async () => (await snapshot()).waitsInProgress.map((w) => w.label), { timeout: 15_000 }).toContain(status);
     const during = await snapshot();
-    expect(during.activity.find((e) => e.kind === "menu" && e.text === "Open menu opened")).toBeTruthy();
-    expect(during.waitsInProgress.find((w) => w.label === status)?.action).toBe("Open menu opened");
+    expect(during.activity.find((e) => e.kind === "menu" && e.text === "File menu opened")).toBeTruthy();
+    expect(during.activity.find((e) => e.kind === "menu" && e.text === "File ▸ Open opened")).toBeTruthy();
+    expect(during.waitsInProgress.find((w) => w.label === status)?.action).toBe("File ▸ Open opened");
     await expect(page.getByTestId("busy-indicator")).toHaveAttribute("data-visible", "false");
 
     // Once it stops, it has both times and its cause; everything has a time, in order.
@@ -486,7 +489,7 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
       .toEqual(expect.any(String));
     const after = await snapshot();
     const wait = after.activity.find((e) => e.kind === "wait" && e.data?.label === status)!;
-    expect(wait.text).toContain("· from: Open menu opened");
+    expect(wait.text).toContain("· from: File ▸ Open opened");
     expect(wait.data?.durationMs as number).toBeGreaterThanOrEqual(3_900);
     expect(after.activity.every((e) => e.time === e.t && e.time.length > 0)).toBe(true);
     const times = after.activity.map((e) => Date.parse(e.t));

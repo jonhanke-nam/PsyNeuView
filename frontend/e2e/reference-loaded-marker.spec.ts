@@ -22,7 +22,9 @@ const DEMO = "Simple Stroop";
 type Page = import("@playwright/test").Page;
 
 async function openMenu(page: Page) {
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  // The catalogs are in File ▸ Open (#712).
+  await page.getByTestId("file-menu-open").click();
 }
 
 /** The set of node ids currently on the canvas, order-independent. */

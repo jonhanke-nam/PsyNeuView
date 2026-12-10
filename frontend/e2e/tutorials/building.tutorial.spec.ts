@@ -34,8 +34,8 @@ test.describe("Tutorial: Building a model", () => {
     await page.goto("/");
 
     // Open ▾ → + New Model… → name it.
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /New Model/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-new-model").click();
     const name = page.locator('input[placeholder="my_model"]');
     await expect(name).toBeVisible();
     await name.fill("tutorial_demo");
@@ -54,8 +54,8 @@ test.describe("Tutorial: Building a model", () => {
 
     // Simple pathway: input_node -> output_node + an edge. Node data-ids
     // carry a session-counter suffix (e.g. "input_node-10"), so match by prefix.
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /New Model/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-new-model").click();
     await name.fill("tutorial_pathway");
     await page.getByRole("radio", { name: /Simple pathway/ }).check();
     await name.press("Enter");
@@ -70,8 +70,8 @@ test.describe("Tutorial: Building a model", () => {
     // Its own new model, so a palette regression reports separately from a
     // New Model regression rather than the two failing as one. Blank (#704):
     // the first component placed is the model's first node.
-    await page.getByRole("button", { name: /Open/ }).first().click();
-    await page.getByRole("button", { name: /New Model/ }).click();
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("open-menu-new-model").click();
     const name = page.locator('input[placeholder="my_model"]');
     await expect(name).toBeVisible();
     await name.fill("tutorial_palette_add");

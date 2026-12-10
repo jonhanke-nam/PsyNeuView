@@ -11,7 +11,8 @@ import { readOnlyTest as test, expect } from "./test-base";
 
 async function openDemoLearn(page: any, label: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText(label, { exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
   await page.getByText("Learn", { exact: true }).first().click();

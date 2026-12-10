@@ -50,6 +50,7 @@ async function crowdTheToolbar(page: Page) {
 
 async function openReference(page: Page, title: string) {
   if (!(await page.getByTestId("open-menu-list").isVisible())) await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByTestId("open-menu-list").locator(`[data-catalog-label="${title}"]`).click();
   await expect(page.getByTestId("model-title-label")).toHaveText(new RegExp(`^${title.slice(0, 6).replace(/[/]/g, "\\/")}`), { timeout: 90_000 });
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 90_000 });

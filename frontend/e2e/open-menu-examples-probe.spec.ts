@@ -57,6 +57,8 @@ test.describe("Open menu: the examples probe (#175)", { tag: "@ci" }, () => {
     const wheel = page.getByTestId("busy-indicator");
 
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await expect(page.getByTestId("open-menu-section-examples")).toBeVisible();
     // Long enough for the wheel (0.2 s) and for a request to have gone out.
     await page.waitForTimeout(1_000);
@@ -100,6 +102,8 @@ test.describe("Open menu: the examples probe (#175)", { tag: "@ci" }, () => {
     await page.goto("/");
     await expect(page.getByTestId("open-menu")).toBeEnabled();
     await page.getByTestId("open-menu").click();
+    // The catalogs are in File ▸ Open (#712).
+    await page.getByTestId("file-menu-open").click();
     await expect.poll(statusRequests).toBe(1);
     await expect(page.getByRole("button", { name: "Stub" })).toContainText("loads");
   });

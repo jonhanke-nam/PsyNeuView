@@ -85,6 +85,7 @@ test.describe("Docs pictures: saving", () => {
     await replaceBuffer(page, V2);
     await saveNow(page, model, V2);
 
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     const panel = page.getByTestId("history-panel");
     await expect(panel.getByTestId("history-save-marker")).toHaveCount(2);
@@ -95,6 +96,7 @@ test.describe("Docs pictures: saving", () => {
 
     await page.getByTestId("undo-button").click();
     await expect(page.locator(".cm-content")).toContainText("# first saved version");
+    await page.getByTestId("edit-menu-button").click(); // History is in Edit (#712)
     await page.getByTestId("history-button").click();
     await panel.getByTestId("history-at-save-revert").click();
     const dialog = page.getByTestId("revert-to-save");

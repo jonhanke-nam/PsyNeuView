@@ -47,8 +47,8 @@ async function setAutosave(page: Page, setting: { enabled?: boolean; seconds?: n
 
 async function openModel(page: Page, model: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: /Open/ }).first().click();
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(model);
   await prompt.press("Enter");
@@ -174,7 +174,7 @@ test.describe("autosave (#1347)", { tag: "@ci" }, () => {
 
     // An unsaved edit, then the model is locked (view only)…
     await typeIntoEditor(page, EDITED);
-    await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("open-menu").click(); // Lock this model is in File (#712)
     await page.getByTestId("layout-menu-lock-model").click();
     await expect(page.getByTestId("edit-mode-badge")).toBeVisible();
 

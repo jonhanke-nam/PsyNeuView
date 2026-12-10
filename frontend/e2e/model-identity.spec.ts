@@ -22,7 +22,7 @@ async function openMenu(page: Page) {
 
 async function openByPath(page: Page, file: string) {
   await openMenu(page);
-  await page.getByRole("button", { name: "Open from path…" }).click();
+  await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
   await prompt.fill(file);
   await prompt.press("Enter");
@@ -49,6 +49,8 @@ test.describe("which model is open (#422)", { tag: "@ci" }, () => {
     await page.goto("/");
     for (const ref of refs) {
       await openMenu(page);
+      // The catalogs are in File ▸ Open (#712).
+      if (!(await page.getByTestId("file-menu-open-list").isVisible())) await page.getByTestId("file-menu-open").click();
       await page.getByTestId("open-menu-list").locator(`[data-catalog-label="${ref.title}"]`).click();
       await expectTitle(page, ref.title, { file: `${ref.name}.py` }, "Reference");
       await expect(page).toHaveTitle(`${ref.title} — PsyNeuView`);
