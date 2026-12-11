@@ -7,7 +7,7 @@
  * #1295), autosave (#1347), and where new models' layout files go. The
  * narration voice is in Tutorials and Voice. My Project
  * Folder itself is in Folders, with every other folder. And how long a run
- * may take before it is stopped (#681).
+ * may take before it is stopped (#681). Voice input, off by default (#617).
  */
 
 import { DEFAULT_LIVE_PREVIEW_MS, LIVE_PREVIEW_DELAYS, useLivePreviewStore } from "@/stores/livePreviewStore";
@@ -53,6 +53,7 @@ import { getPlacementDefault, setPlacementDefault } from "@/utils/sidecarApi";
 import { MacAppLaunchToggles, MacAppUpdates } from "../MacAppSettingsSection";
 import { PnlUpdateStatus } from "./PnlUpdateStatus";
 import { PnlVersionChoice } from "./PnlVersionChoice";
+import { VoiceInputRow } from "./VoiceInputSetting";
 import { Group, SettingLabel, errorStyle, mutedStyle } from "./shared";
 import type { InstallCapabilities, SettingsInfo } from "./types";
 
@@ -111,6 +112,9 @@ export function GeneralSection({
       </Group>
       <Group id="activity-log" title="Problem reports">
         <ActionLoggingRow />
+      </Group>
+      <Group id="voice-input" title="Voice input">
+        <VoiceInputRow />
       </Group>
       <Group id="language" title="Language and region">
         <InterfaceLanguageRow />
