@@ -48,6 +48,7 @@ import gzip
 import hashlib
 import json
 import os
+import queue
 import re
 import secrets
 import shutil
@@ -274,6 +275,7 @@ def create(
     detail: Optional[str] = None,
     include_extras: bool = True,
     schedule_prune: bool = True,
+    at: Optional[float] = None,
 ) -> Optional[Created]:
     """Keep ``source`` as a checkpoint of the model at ``path``.
 
@@ -305,7 +307,7 @@ def create(
             h, s = _store_blob(d, content)
             extra_hashes[fname] = h
             stored += s
-        at = _now()
+        at = _now() if at is None else at
         entry = {
             "id": f"{int(at * 1000):x}-{secrets.token_hex(3)}",
             "at": at,
@@ -332,20 +334,27 @@ def before_replace(path: str | Path, new_text: str, *, reason: str = "write", de
 
     Called by ``file_writer.write_model_source`` for every write to a model.
     Nothing happens when checkpoints are off, the file is new, or the text is
-    unchanged. Never raises: a checkpoint that can't be taken must not stop
-    the save, so the error is remembered for the page to report once.
+    unchanged. The file is read here, before the write, so the old content is
+    in hand; compressing and storing it is left to the background worker, so
+    the save waits only for the read (``flush`` waits for the store).
+
+    Never raises: a checkpoint that can't be taken must not stop the save,
+    so the error is remembered for the page to report once.
     """
     try:
         if not enabled():
             return
         p = Path(path)
+        if p.suffix != ".py":
+            return  # a model is a .py; the assistant can write other files
         try:
             old = p.read_text(encoding="utf-8")
         except FileNotFoundError:
             return
         if old == new_text:
             return
-        create(p, old, reason=reason if reason in REASONS else "write", detail=detail)
+        why = reason if reason in REASONS else "write"
+        _submit(lambda: create(p, old, reason=why, detail=detail, at=_now()))
     except Exception as e:  # noqa: BLE001 — never stop a save
         _note_error(e)
 
@@ -380,6 +389,7 @@ def _change(d: Path, older: Optional[dict], entry: dict) -> dict:
 def list_checkpoints(path: str | Path) -> dict:
     """The model's checkpoints, newest first, each with the size of its change
     from the one before (worked out once and kept in the index)."""
+    flush()  # a checkpoint the worker is still storing counts
     real = _real(path)
     with _lock:
         d, index = _index_for(real, create=False)
@@ -417,6 +427,7 @@ def _find(index: dict, checkpoint_id: str) -> dict:
 
 def get(path: str | Path, checkpoint_id: str) -> dict:
     """One checkpoint with its code. Raises KeyError when there is none."""
+    flush()  # a checkpoint the worker is still storing counts
     with _lock:
         d, index = _index_for(path, create=False)
         if index is None:
@@ -459,6 +470,7 @@ def delete(path: str | Path, checkpoint_id: str) -> None:
 
 def delete_all(path: str | Path) -> int:
     """Remove every checkpoint of the model, named ones too. Returns how many."""
+    flush()  # a checkpoint the worker is still storing counts
     with _lock:
         d, index = _index_for(path, create=False)
         if index is None:
@@ -475,6 +487,7 @@ def recovery(path: str | Path) -> Optional[dict]:
     """What to offer when the model opens: the newest checkpoint, if it holds
     edits that were never saved — taken while editing (or as the page closed),
     newer than the file, different from it, and not already declined."""
+    flush()  # a checkpoint the worker is still storing counts
     real = _real(path)
     try:
         mtime = os.stat(real).st_mtime
@@ -713,63 +726,92 @@ def prune(path: str | Path, *, now: Optional[float] = None) -> int:
         return removed
 
 
-# ── The background pruner ──────────────────────────────────────────────
+# ── The background worker ──────────────────────────────────────────
 
-_pending: set[str] = set()
+# One thread, started when first needed: it stores the checkpoints taken
+# before a write (``before_replace``) and prunes the models that gained one,
+# one model at a time, so neither a save nor typing waits for either.
+
+_tasks: "queue.Queue[Callable[[], object]]" = queue.Queue()
+_pending_prunes: set[str] = set()
 _pending_lock = threading.Lock()
 _worker: Optional[threading.Thread] = None
-#: Tests turn the thread off and prune by hand.
-run_pruner_in_background = True
+#: Tests may run everything at once, in the caller's thread.
+run_in_background = True
+
+
+def _ensure_worker() -> None:
+    global _worker
+    with _pending_lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_work, name="checkpoints", daemon=True)
+            _worker.start()
+
+
+#: The worker waits this long after a task arrives before doing it, so the
+#: request that handed it over (a save, and the model build after it) has
+#: the interpreter to itself and finishes first.
+START_DELAY_S = 0.25
+
+
+def _work() -> None:
+    while True:
+        task = _tasks.get()
+        time.sleep(START_DELAY_S)
+        try:
+            task()
+        except Exception as e:  # noqa: BLE001 — remembered, reported once by the page
+            _note_error(e)
+        finally:
+            _tasks.task_done()
+
+
+def _submit(task: Callable[[], object]) -> None:
+    if not run_in_background:
+        task()
+        return
+    _ensure_worker()
+    _tasks.put(task)
 
 
 def _schedule_prune(real: str) -> None:
-    global _worker
-    if not run_pruner_in_background:
-        return
     with _pending_lock:
-        _pending.add(real)
-        if _worker is not None and _worker.is_alive():
-            return
-        _worker = threading.Thread(target=_drain, name="checkpoint-pruner", daemon=True)
-        _worker.start()
+        if real in _pending_prunes:
+            return  # already waiting: one prune covers both
+        _pending_prunes.add(real)
 
-
-def _drain() -> None:
-    while True:
+    def task() -> None:
         with _pending_lock:
-            if not _pending:
-                return
-            real = _pending.pop()
-        try:
-            prune(real)
-        except Exception as e:  # noqa: BLE001
-            _note_error(e)
+            _pending_prunes.discard(real)
+        prune(real)
+
+    _submit(task)
 
 
-def wait_for_pruner(timeout: float = 5.0) -> None:
-    """For tests: wait until the background pruner has nothing left to do."""
-    w = _worker
-    if w is not None:
-        w.join(timeout)
+def flush(timeout: float = 10.0) -> None:
+    """Wait until every checkpoint handed to the worker is stored and pruned
+    (tests, and before a recovery check)."""
+    if not run_in_background or _worker is None:
+        return
+    deadline = time.monotonic() + timeout
+    while _tasks.unfinished_tasks and time.monotonic() < deadline:
+        with _tasks.all_tasks_done:
+            _tasks.all_tasks_done.wait(0.05)
 
 
 # ── Open as a copy ─────────────────────────────────────────────────────
 
 
 def copy_name(model_path: str | Path, entry: dict) -> Path:
-    """``<stem> (version Dec 10 3.42 PM).py`` beside the model, or with a
-    number after it when that name is taken."""
+    """``<stem>_version_2026_12_10_1542.py`` beside the model (a name Python
+    can import, as a model's must be), with ``_2``, ``_3`` … when taken."""
     p = Path(_real(model_path))
-    lt = time.localtime(entry["at"])
-    hour = lt.tm_hour % 12 or 12
-    ampm = "AM" if lt.tm_hour < 12 else "PM"
-    month = time.strftime("%b", lt)
-    label = f"{month} {lt.tm_mday} {hour}.{lt.tm_min:02d} {ampm}"
-    base = f"{p.stem} (version {label})"
+    stamp = time.strftime("%Y_%m_%d_%H%M", time.localtime(entry["at"]))
+    base = f"{p.stem}_version_{stamp}"
     candidate = p.with_name(base + p.suffix)
     n = 2
     while candidate.exists():
-        candidate = p.with_name(f"{base} {n}{p.suffix}")
+        candidate = p.with_name(f"{base}_{n}{p.suffix}")
         n += 1
     return candidate
 

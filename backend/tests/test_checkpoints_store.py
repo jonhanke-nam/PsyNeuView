@@ -19,7 +19,9 @@ from app.services import app_settings, checkpoints
 def store(tmp_path, monkeypatch):
     root = tmp_path / "store"
     monkeypatch.setenv(checkpoints.CHECKPOINTS_DIR_ENV, str(root))
-    monkeypatch.setattr(checkpoints, "run_pruner_in_background", False)
+    monkeypatch.setattr(checkpoints, "run_in_background", False)
+    # Pruning is tested by calling it, with the clock where the test puts it.
+    monkeypatch.setattr(checkpoints, "_schedule_prune", lambda _real: None)
     checkpoints.clear_error()
     app_settings.set_checkpoints({"enabled": True})
     return root
@@ -341,7 +343,8 @@ def test_open_as_copy_writes_beside_the_model_without_overwriting(model, clock):
     assert first.parent == model.parent and second.parent == model.parent
     assert first != second
     assert first.read_text() == "old version\n"
-    assert first.name.startswith("my_model (version ")
+    assert first.name.startswith("my_model_version_2026_12_10_")
+    assert second.name.endswith("_2.py")
 
 
 def test_settings_default_off_and_ranges_checked():
