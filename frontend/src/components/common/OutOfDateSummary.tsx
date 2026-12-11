@@ -123,6 +123,7 @@ export function OutOfDateSummary() {
   return (
     <span
       ref={ref}
+      className="out-of-date-zone"
       data-testid="out-of-date-summary"
       data-count={items.length}
       // The diagnostics bar opens on a click anywhere in it; a click here is for this.
@@ -153,6 +154,7 @@ export function OutOfDateSummary() {
       </Button>
       <span
         data-testid="out-of-date-names"
+        className="out-of-date-names"
         style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: "0 1 auto" }}
       >
         {items.map((item, i) => (
