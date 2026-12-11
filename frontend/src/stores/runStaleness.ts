@@ -60,6 +60,7 @@ export function currentRunInputs(source: string, composition?: string | null): C
     composition: composition ?? null,
     inputs: versions.inputs ?? null,
     runSettings: versions.runSettings ?? null,
+    weights: versions.weights ?? null,
   };
 }
 
