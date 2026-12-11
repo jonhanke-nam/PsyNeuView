@@ -12,6 +12,11 @@ Three settings live here. Two are in Settings ▸ General ▸ Model files:
   without an edit after which the page saves. The page does the saving, with
   the same request a manual Save sends; the backend only remembers the choice.
 
+And in Settings ▸ General ▸ Model files ▸ Versions, **checkpoints** (#722):
+whether PsyNeuView keeps automatic versions of each model, how often while
+editing, and how many it keeps. Off until the user answers the one-time
+question on their first edit (``asked``).
+
 And one in Settings ▸ General ▸ Running models: the **run time limit**
 (#681), how many seconds a run may take before it is stopped (120 by
 default), so a run that never ends can't hold the model engine for ever.
@@ -122,6 +127,77 @@ def set_autosave(
         config[_AUTOSAVE_KEY] = current
         _write_config_atomic(path, config)
     return get_autosave(config_file=path)
+
+
+_CHECKPOINTS_KEY = "checkpoints"
+
+#: Checkpoints (#722): automatic versions of each model, kept by PsyNeuView
+#: under ~/.psyneuview/checkpoints and never in the project folder. Off until
+#: the user says yes to the one-time question on their first edit.
+#: ``(default, min, max)`` for each number; the pruning rules follow Time
+#: Machine: everything from the last ``keep_all_hours``, one per hour for
+#: ``keep_hourly_days``, one per day for ``keep_daily_days``, and at most
+#: ``max_mb`` per model.
+CHECKPOINT_LIMITS: dict[str, tuple[int, int, int]] = {
+    "minutes": (5, 1, 60),
+    "keep_all_hours": (1, 1, 48),
+    "keep_hourly_days": (1, 1, 30),
+    "keep_daily_days": (30, 1, 365),
+    "max_mb": (100, 10, 10_000),
+}
+
+
+def _valid_int(value: object, lo: int, hi: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and lo <= value <= hi
+
+
+def get_checkpoints(*, config_file: Optional[Path] = None) -> dict:
+    """``{"enabled", "asked", "minutes", "keep_all_hours", "keep_hourly_days",
+    "keep_daily_days", "max_mb"}``; the defaults for anything unset or invalid,
+    so a hand-edited file can't switch checkpoints on by accident."""
+    path = config_file or app_config_path()
+    with _lock:
+        stored = _read_config(path).get(_CHECKPOINTS_KEY)
+    stored = stored if isinstance(stored, dict) else {}
+    out: dict = {
+        "enabled": stored.get("enabled") if isinstance(stored.get("enabled"), bool) else False,
+        "asked": stored.get("asked") if isinstance(stored.get("asked"), bool) else False,
+    }
+    for key, (default, lo, hi) in CHECKPOINT_LIMITS.items():
+        value = stored.get(key)
+        out[key] = value if _valid_int(value, lo, hi) else default
+    return out
+
+
+def set_checkpoints(patch: dict, *, config_file: Optional[Path] = None) -> dict:
+    """Change any of the checkpoint settings; returns the result.
+
+    Raises ``ValueError`` for an unknown key or a number outside its range,
+    so a route can answer 400."""
+    clean: dict = {}
+    for key, value in patch.items():
+        if value is None:
+            continue
+        if key in ("enabled", "asked"):
+            if not isinstance(value, bool):
+                raise ValueError(f"{key} must be true or false")
+            clean[key] = value
+        elif key in CHECKPOINT_LIMITS:
+            _, lo, hi = CHECKPOINT_LIMITS[key]
+            if not _valid_int(value, lo, hi):
+                raise ValueError(f"{key} must be a whole number from {lo} to {hi}")
+            clean[key] = int(value)
+        else:
+            raise ValueError(f"unknown checkpoint setting: {key}")
+    path = config_file or app_config_path()
+    with _lock:
+        config = _read_config(path)
+        current = config.get(_CHECKPOINTS_KEY)
+        current = dict(current) if isinstance(current, dict) else {}
+        current.update(clean)
+        config[_CHECKPOINTS_KEY] = current
+        _write_config_atomic(path, config)
+    return get_checkpoints(config_file=path)
 
 
 def _valid_run_limit(value: object) -> bool:

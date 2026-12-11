@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { execFileSync } from "child_process";
-import { mkdtempSync, realpathSync } from "fs";
+import { mkdtempSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -70,6 +70,10 @@ const sessionTmp = (() => {
   if (process.env.PW_SESSION_TMP) return process.env.PW_SESSION_TMP;
   const dir = mkdtempSync(path.join(tmpdir(), "psyneuview-e2e-"));
   process.env.PW_SESSION_TMP = dir;
+  // #722: the one-time "Keep automatic versions?" question is answered (Not
+  // now) for the run, so it doesn't appear on every spec's first edit. The
+  // specs of that question reset it themselves.
+  writeFileSync(path.join(dir, "psyneuview.json"), JSON.stringify({ checkpoints: { asked: true } }));
   return dir;
 })();
 const sessionModelsDir = path.join(sessionTmp, "models");
@@ -101,6 +105,9 @@ const harnessEnv: Record<string, string> = {
   // Unsaved edits run from a private preview copy (#1029), by default under
   // ~/.psyneuview/previews. Keep this run's copies in its own temp dir (#160).
   PSYNEUVIEW_PREVIEW_ROOT: path.join(sessionTmp, "previews"),
+  // #722: checkpoints (automatic versions) of the run's models, never in
+  // ~/.psyneuview/checkpoints.
+  PSYNEUVIEW_CHECKPOINTS_DIR: path.join(sessionTmp, "checkpoints"),
   // The AI assistant (#179): its review state, previous versions, log and
   // key live in the session's temp folder, never in ~/.psyneuview or the
   // Keychain.

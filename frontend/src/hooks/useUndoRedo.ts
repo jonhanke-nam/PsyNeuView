@@ -15,6 +15,7 @@ import { useHistoryStore, type Snapshot } from "@/stores/historyStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { record } from "@/utils/activityLog";
 import { recordAction } from "@/utils/history";
+import { putBackSidecars, reloadSidecars } from "@/utils/checkpointSidecars";
 import { applyView, captureView, rebuildGraph, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
 import { redoRefit, refitIsNewerThanTyping, undoRefit } from "@/utils/viewUndo";
@@ -259,6 +260,15 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     }
 
     const filePath = snapshot.filePath || store.filePath;
+    // A Restore of a version (#722) put the layout and element names back
+    // too: undoing it puts back the files as they were, redoing it the
+    // restored ones. Before the positions below, which then agree with them.
+    const stashes = crossed.filter((s) => s.sidecarStash && s.sidecarStash.filePath === filePath);
+    if (stashes.length) {
+      const ordered = redo ? stashes : [...stashes].reverse();
+      for (const s of ordered) await putBackSidecars(s.sidecarStash!.filePath, redo ? s.sidecarStash!.redo : s.sidecarStash!.undo);
+      await reloadSidecars(filePath!, { positions: false });
+    }
     if (filePath) {
       // The layout sidecar is written, as a node move is when it is made.
       if (snapshot.positions) {

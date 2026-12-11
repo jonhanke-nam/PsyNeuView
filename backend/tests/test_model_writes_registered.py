@@ -99,6 +99,12 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/managed_layouts.py", "_copy_file", "shutil.copy2"): "folder move",
     ("services/project_folder.py", "_copy_file", "shutil.copy2"): "folder move",
     ("services/working_copies.py", "_copy_file", "shutil.copy2"): "folder move",
+    # Checkpoints (#722): the store's own files, under ~/.psyneuview/checkpoints,
+    # never in the project folder and never a model.
+    ("services/checkpoints.py", "_write_atomic", "open"): "a checkpoint blob or index, in the checkpoint store",
+    ("services/checkpoints.py", "_write_atomic", "os.replace"): "a checkpoint blob or index, in the checkpoint store",
+    ("services/checkpoints.py", "_adopt_moved", "Path.rename"): "a model's checkpoint folder following the model",
+    ("services/checkpoints.py", "follow_move", "Path.rename"): "a model's checkpoint folder following the model",
     # App state, settings, logs and caches.
     ("services/activity_log.py", "start_launch", "shutil.move"): "activity log",
     ("services/activity_log.py", "_trim", "write_bytes"): "activity log",

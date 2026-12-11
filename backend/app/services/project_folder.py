@@ -273,6 +273,14 @@ def move_project_folder(destination: str) -> dict:
         config[CATALOGS_KEY] = [c for c in catalogs if Path(c["path"]).resolve() != dst]
         _write(config)
 
+    # The models' checkpoints (#722) follow them to the new folder.
+    try:
+        from app.services import checkpoints
+
+        checkpoints.follow_folder_move(src, dst)
+    except Exception:  # noqa: BLE001 — a checkpoint never stops the move
+        pass
+
     warning = None
     try:
         shutil.rmtree(src)

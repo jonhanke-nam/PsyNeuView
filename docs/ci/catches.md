@@ -21,6 +21,32 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A Save's late reply marked a Restore as saved (2026-12-11)
+
+**Caught by:** e2e shard 1 on the 0.6.21-rc1 batch (#725) →
+`checkpoints.spec.ts`: "Versions shows a diff; Restore…" (the unsaved dot
+never showed), "Open as a copy…" (the copy never opened) and, flaky,
+"Restore brings back the layout…" (⌘Z left the layout at x = 19, not 999).
+All three passed on a Mac. The traces showed one cause: on the CI runner a
+Save's reply came back about 1.2 s after it was sent (the file is written
+first, then the model is rebuilt), and the specs, waiting only for the file
+and its version, used Versions in between.
+
+A product bug, not only the specs' timing. When the reply came back, the page
+marked **whatever the editor held then** as saved. A Restore (or an Undo)
+made while a Save was out lost its unsaved dot and counted as on disk though
+it wasn't. The reply's older graph was also applied, which wrote its layout
+over the restored one and added a History step ahead of the Restore. Open as
+a copy hit the other side of the race: the Save hadn't landed, so the page
+asked "Load anyway?" about unsaved changes.
+
+The fix, in `CodeEditor.tsx` (Save) and `modelStore.flushBuffer`: a reply
+marks as saved only the text that was sent. If the editor has changed since,
+the reply's graph isn't applied. A new `@ci` test holds the Save's reply,
+restores a version, then lets the reply through: the dot stays and ⌘Z takes
+the Restore back. It fails on the old build on a Mac too. The three specs now
+wait for a Save's reply before going on, as a user sees the dot clear.
+
 ## The Components panel's resize band took clicks meant for the graph (2026-12-10)
 
 **Caught by:** e2e on the Components panel resize PR (#720) and the

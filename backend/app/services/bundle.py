@@ -187,7 +187,7 @@ def extract_bundle(bundle_path: str | Path) -> dict:
     working_py = work / f"{model_name}.py"
     # Through write_model_source: reopening a bundle rewrites a working copy
     # a window may already be watching (#450).
-    write_model_source(working_py, source)
+    write_model_source(working_py, source, reason="write", detail="reopen the bundle")
 
     if layout_data is not None:
         save_layout(

@@ -1377,7 +1377,7 @@ def load_model(request: LoadModelRequest):
             shutil.copy2(path, backup_path)
         # Through write_model_source, so a window already watching this file
         # doesn't hear the app's own rewrite as an outside change (#450).
-        write_model_source(path, converted_source)
+        write_model_source(path, converted_source, reason="convert", detail="convert the star import")
         source = converted_source
         logger.info(f"[star-import] Converted 'from psyneulink import *' in {path.name} (backup: {backup_path.name})")
 
@@ -1873,7 +1873,8 @@ def update_labels(request: UpdateLabelsRequest):
             problem = "a label's value doesn't fit its port: " + "; ".join(shapes)
     if problem:
         if updated_source != original:
-            write_model_source(path, original)
+            # Putting back a change that failed: not a version to keep.
+            write_model_source(path, original, checkpoint=False)
         raise HTTPException(
             status_code=400,
             detail=f"The labels were not written, so the model is unchanged: {problem}",
@@ -2642,7 +2643,7 @@ def undo_star_convert(request: LoadModelRequest):
     backup = artifact_path(path.with_suffix(".star_import_original.py"))
     if not backup.exists():
         raise HTTPException(status_code=404, detail="No star import backup found")
-    write_model_source(path, backup.read_text())
+    write_model_source(path, backup.read_text(), reason="convert", detail="undo the star-import conversion")
     backup.unlink()
     source = path.read_text()
     model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
@@ -2916,7 +2917,7 @@ def save_copy(request: SaveCopyRequest):
         # A copy starts unprotected (#1346): a "# PsyNeuView: protected" line
         # is about the original, not a copy made to work on.
         copied = protection_line.strip_from_source(request.source)
-        write_model_source(target, copied)
+        write_model_source(target, copied, reason="write", detail="save a copy over this file")
         # Written, not run, if it is unreviewed assistant text (#179).
         assistant_review.refuse_unreviewed_text(str(target), copied)
         sidecar_copy.apply(copies, path, target)
@@ -3409,7 +3410,7 @@ def _structural_change(request: StructuralChangeRequest, path: Path):
             # #657, #656: learning and ports are added (or taken out) only
             # when PsyNeuLink can build the result. Otherwise the file goes
             # back as it was and the reason comes back instead: nothing to undo.
-            write_generated_source(path, original_source, operation="change the graph")
+            write_generated_source(path, original_source, operation="change the graph", checkpoint=False)
             if action.endswith("learning_pathway"):
                 detail = _learning_refusal(str(model["error"]))
             else:
@@ -3422,7 +3423,7 @@ def _structural_change(request: StructuralChangeRequest, path: Path):
         raise
     except Exception as e:
         if is_set:
-            write_model_source(path, before)
+            write_model_source(path, before, checkpoint=False)
             raise HTTPException(
                 status_code=400,
                 detail=f"The model didn't build with this change, so the code was left as it was: {e}",
@@ -3629,7 +3630,7 @@ def reset_demo(request: ResetDemoRequest):
     # or a tutorial's own folder (#172).
     folder = _tutorial_working_dir(request.tutorial) if request.tutorial else working_copies.demo_copies_dir()
     working = folder / f"{request.demo_name}.py"
-    write_model_source(working, pristine.read_text())
+    write_model_source(working, pristine.read_text(), reason="reset", detail="reset the demo model")
     # Back to the original, weights too (#672).
     trained_weights.session_weights.forget(working)
     # #543: an example's element names come with it (stroop_with_labels.elements.yaml).
@@ -3782,7 +3783,7 @@ def load_reference_model(request: LoadReferenceRequest):
     had_edits = working.exists() and working.read_text() != pristine_text
     restored = bool(had_edits and request.restore_pristine)
     if not had_edits or restored:
-        write_model_source(working, pristine_text)
+        write_model_source(working, pristine_text, reason="reset", detail="reset the reference model")
     if restored:
         trained_weights.session_weights.forget(working)  # #672
 
@@ -3995,7 +3996,7 @@ def load_psyneulink_example(request: LoadPnlExampleRequest):
         had_edits = working.exists() and working.read_text() != pristine_text
         restored = bool(had_edits and request.restore_pristine)
         if not had_edits or restored:
-            write_model_source(working, pristine_text)
+            write_model_source(working, pristine_text, reason="reset", detail="reset the PsyNeuLink example")
         working_copy = {"diverged": bool(had_edits and not restored), "restored": restored}
     source = working.read_text()
     t0 = time.time()
