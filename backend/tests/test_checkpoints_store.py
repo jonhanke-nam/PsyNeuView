@@ -358,3 +358,110 @@ def test_settings_default_off_and_ranges_checked():
     for bad in ({"minutes": 0}, {"minutes": 61}, {"max_mb": 5}, {"enabled": "yes"}, {"colour": 1}):
         with pytest.raises(ValueError):
             app_settings.set_checkpoints(bad)
+
+
+# ── Restoring the layout with the code (owner decision 1) ──────────────
+
+
+def _sidecars(model: Path) -> dict[str, Path]:
+    return {
+        "layout": model.parent / "my_model.pnlview.json",
+        "names": model.parent / "my_model.elements.yaml",
+        "weights": model.parent / "my_model.weights.yaml",
+    }
+
+
+def test_restore_brings_back_layout_and_names_not_weights_unless_asked(model, clock):
+    f = _sidecars(model)
+    f["layout"].write_text('{"positions": "old"}\n')
+    f["names"].write_text("old names\n")
+    f["weights"].write_text("old weights\n")
+    cp = checkpoints.create(model, "x\n", reason="editing").entry
+    assert sorted(cp["extras"]) == ["my_model.elements.yaml", "my_model.pnlview.json", "my_model.weights.yaml"]
+    f["layout"].write_text('{"positions": "new"}\n')
+    f["names"].write_text("new names\n")
+    f["weights"].write_text("new weights\n")
+
+    out = checkpoints.restore_sidecars(model, checkpoint_id=cp["id"])
+    assert sorted(out["written"]) == ["my_model.elements.yaml", "my_model.pnlview.json"]
+    assert f["layout"].read_text() == '{"positions": "old"}\n'
+    assert f["names"].read_text() == "old names\n"
+    assert f["weights"].read_text() == "new weights\n"
+
+    # Undo puts back what was there; Redo the restored files again.
+    checkpoints.restore_sidecars(model, stash_id=out["undo"])
+    assert f["layout"].read_text() == '{"positions": "new"}\n'
+    assert f["names"].read_text() == "new names\n"
+    checkpoints.restore_sidecars(model, stash_id=out["redo"])
+    assert f["layout"].read_text() == '{"positions": "old"}\n'
+
+    checkpoints.restore_sidecars(model, checkpoint_id=cp["id"], weights=True)
+    assert f["weights"].read_text() == "old weights\n"
+
+
+def test_undo_of_a_restore_removes_a_layout_that_was_not_there(model, clock):
+    f = _sidecars(model)
+    f["layout"].write_text("v1\n")
+    cp = checkpoints.create(model, "x\n", reason="editing").entry
+    f["layout"].unlink()
+    out = checkpoints.restore_sidecars(model, checkpoint_id=cp["id"])
+    assert f["layout"].read_text() == "v1\n"
+    checkpoints.restore_sidecars(model, stash_id=out["undo"])
+    assert not f["layout"].exists()
+
+
+def test_open_as_copy_brings_the_layout_renamed_for_the_copy(model, clock):
+    f = _sidecars(model)
+    f["layout"].write_text("layout\n")
+    f["weights"].write_text("w\n")
+    cp = checkpoints.create(model, "x\n", reason="editing").entry
+
+    def writer(target: Path, text: str) -> None:
+        target.write_text(text)
+
+    copy = checkpoints.open_as_copy(model, cp["id"], writer)
+    assert (copy.parent / f"{copy.stem}.pnlview.json").read_text() == "layout\n"
+    assert not (copy.parent / f"{copy.stem}.weights.yaml").exists()
+    copy2 = checkpoints.open_as_copy(model, cp["id"], writer, weights=True)
+    assert (copy2.parent / f"{copy2.stem}.weights.yaml").read_text() == "w\n"
+
+
+def test_restore_refuses_a_path_outside_the_model_folder(model, clock):
+    assert checkpoints._inside(model.parent, "../escape.pnlview.json") is None
+    assert checkpoints._inside(model.parent, "/etc/x.pnlview.json") is None
+    assert checkpoints._inside(model.parent, ".psyneuview/my_model.pnlview.json") is not None
+
+
+def test_stashes_keep_their_blobs_through_pruning(model, clock):
+    f = _sidecars(model)
+    f["layout"].write_text("a\n")
+    cp = checkpoints.create(model, "x\n", reason="editing").entry
+    f["layout"].write_text("b\n")
+    out = checkpoints.restore_sidecars(model, checkpoint_id=cp["id"])
+    checkpoints.prune(model)
+    checkpoints.restore_sidecars(model, stash_id=out["undo"])
+    assert f["layout"].read_text() == "b\n"
+
+
+# ── The newest version is always kept (owner decision 3) ───────────────
+
+
+def test_prune_keeps_a_models_only_version_however_old(model, clock):
+    start = clock.t
+    clock.t = start - 400 * DAY
+    checkpoints.create(model, "ancient\n", reason="editing")
+    clock.t = start
+    assert checkpoints.prune(model) == 0
+    listed = checkpoints.list_checkpoints(model)["checkpoints"]
+    assert [checkpoints.get(model, c["id"])["source"] for c in listed] == ["ancient\n"]
+
+
+# ── Hosted mode (owner decision 6) ─────────────────────────────────────
+
+
+def test_hosted_mode_keeps_nothing(model, monkeypatch):
+    monkeypatch.setenv("PSYNEUVIEW_DEPLOYMENT_MODE", "hosted")
+    assert checkpoints.available() is False
+    assert checkpoints.enabled() is False  # though the setting says on
+    checkpoints.before_replace(model, "new\n", reason="save")
+    assert checkpoints.list_checkpoints(model)["checkpoints"] == []

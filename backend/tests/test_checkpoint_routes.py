@@ -84,3 +84,27 @@ def test_open_as_copy_writes_a_new_file_beside_the_model(model):
     assert os.path.dirname(copy) == os.path.dirname(os.path.realpath(model))
     assert open(copy).read() == "old = 1\n"
     assert open(model).read() == "x = 1\n"
+
+
+def test_hosted_mode_is_off_never_asks_and_refuses(model, monkeypatch):
+    monkeypatch.setenv("PSYNEUVIEW_DEPLOYMENT_MODE", "hosted")
+    s = client.get("/api/settings/checkpoints").json()
+    assert s["available"] is False and s["enabled"] is False and s["asked"] is True
+    assert client.post("/api/settings/checkpoints", json={"enabled": True}).status_code == 409
+    r = client.post("/api/checkpoints", json={"file_path": model, "source": "x\n", "reason": "named", "name": "n"})
+    assert r.status_code == 409
+    assert "hosted" in r.json()["detail"]
+
+
+def test_restore_sidecars_route(model, tmp_path):
+    client.post("/api/settings/checkpoints", json={"enabled": True})
+    layout = tmp_path / "routes_722.pnlview.json"
+    layout.write_text("old\n")
+    cp = client.post("/api/checkpoints", json={"file_path": model, "source": "v\n"}).json()["checkpoint"]
+    layout.write_text("new\n")
+    r = client.post("/api/checkpoints/restore-sidecars", json={"file_path": model, "id": cp["id"]})
+    assert r.status_code == 200, r.text
+    assert layout.read_text() == "old\n"
+    client.post("/api/checkpoints/restore-sidecars", json={"file_path": model, "stash": r.json()["undo"]})
+    assert layout.read_text() == "new\n"
+    assert client.post("/api/checkpoints/restore-sidecars", json={"file_path": model}).status_code == 400

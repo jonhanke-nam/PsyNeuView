@@ -18,14 +18,32 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.services import app_settings, checkpoints
-from app.services.file_writer import write_model_source
+from app.services.file_writer import guard_edit, write_model_source
+from app.services.edit_lock import ModelIsViewOnly
 from app.services.pnl_source_guard import PsyNeuLinkFileIsProtected
 
 router = APIRouter()
 
 
+HOSTED_NOTE = "Versions aren't kept on the shared hosted PsyNeuView."
+
+
 def _status() -> dict:
-    return {**app_settings.get_checkpoints(), "folder": str(checkpoints.root_dir()), "error": checkpoints.last_error()}
+    out = {
+        **app_settings.get_checkpoints(),
+        "available": checkpoints.available(),
+        "folder": str(checkpoints.root_dir()),
+        "error": checkpoints.last_error(),
+    }
+    if not out["available"]:
+        # Off, and the one-time question counts as answered: never asked here.
+        out.update(enabled=False, asked=True)
+    return out
+
+
+def _refuse_on_hosted() -> None:
+    if not checkpoints.available():
+        raise HTTPException(status_code=409, detail=HOSTED_NOTE)
 
 
 class CheckpointSettingsRequest(BaseModel):
@@ -47,6 +65,7 @@ async def get_checkpoint_settings():
 
 @router.post("/settings/checkpoints")
 async def set_checkpoint_settings(request: CheckpointSettingsRequest):
+    _refuse_on_hosted()
     try:
         app_settings.set_checkpoints(request.model_dump(exclude_none=True))
     except ValueError as e:
@@ -73,6 +92,7 @@ class CreateRequest(BaseModel):
 def create_checkpoint(request: CreateRequest):
     """Keep the editor's code as a checkpoint. Only while checkpoints are on,
     except a named version (Save a version…), which the user asked for."""
+    _refuse_on_hosted()
     if request.reason not in checkpoints.REASONS:
         raise HTTPException(status_code=400, detail=f"Unknown reason: {request.reason}")
     if request.reason != "named" and not checkpoints.enabled():
@@ -158,14 +178,20 @@ def delete_all_checkpoints(request: FileRequest):
     return {"deleted": checkpoints.delete_all(request.file_path)}
 
 
+class CopyRequest(IdRequest):
+    #: Also bring the version's trained weights (off by default).
+    weights: bool = False
+
+
 @router.post("/checkpoints/open-copy")
-def open_checkpoint_as_copy(request: IdRequest):
-    """Write a version as a new file beside the model; the page opens it."""
+def open_checkpoint_as_copy(request: CopyRequest):
+    """Write a version as a new file beside the model, with its layout and
+    element names (and trained weights, when asked); the page opens it."""
     def writer(target: Path, text: str) -> None:
         write_model_source(target, text, checkpoint=False)
 
     try:
-        target = checkpoints.open_as_copy(request.file_path, request.id, writer)
+        target = checkpoints.open_as_copy(request.file_path, request.id, writer, weights=request.weights)
     except KeyError:
         raise HTTPException(status_code=404, detail="That version isn't there any more.")
     except PsyNeuLinkFileIsProtected as e:
@@ -173,3 +199,34 @@ def open_checkpoint_as_copy(request: IdRequest):
     except OSError as e:
         raise HTTPException(status_code=500, detail=f"Couldn't write the copy: {e}")
     return {"file_path": str(target)}
+
+
+class RestoreSidecarsRequest(BaseModel):
+    file_path: str
+    #: The version whose sidecars to put back (Restore) …
+    id: Optional[str] = None
+    #: … or a stash a Restore returned (its Undo or Redo).
+    stash: Optional[str] = None
+    #: Also restore trained weights ("Also restore trained weights", off by default).
+    weights: bool = False
+
+
+@router.post("/checkpoints/restore-sidecars")
+def restore_checkpoint_sidecars(request: RestoreSidecarsRequest):
+    """Restore's other half (#722): the version's layout and element names
+    (and trained weights, when asked) back beside the model. The code goes
+    in the editor on the page. Returns stashes for Undo and Redo."""
+    if (request.id is None) == (request.stash is None):
+        raise HTTPException(status_code=400, detail="Give a version (id) or a stash, not both.")
+    try:
+        guard_edit(request.file_path)
+    except (PsyNeuLinkFileIsProtected, ModelIsViewOnly) as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    try:
+        return checkpoints.restore_sidecars(
+            request.file_path, checkpoint_id=request.id, stash_id=request.stash, weights=request.weights
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="That version isn't there any more.")
+    except OSError as e:
+        raise HTTPException(status_code=500, detail=f"Couldn't restore the layout: {e}")

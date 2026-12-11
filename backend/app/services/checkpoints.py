@@ -55,7 +55,7 @@ import shutil
 import threading
 import time
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Optional
 
 from app.services import app_settings
@@ -134,8 +134,20 @@ def settings() -> dict:
     return app_settings.get_checkpoints()
 
 
+def available() -> bool:
+    """False on the shared hosted PsyNeuView (#722, owner decision 6): one
+    server for several people, so versions are off there and the one-time
+    question is never asked."""
+    try:
+        from app.services import deployment_mode
+
+        return deployment_mode.current_mode() != deployment_mode.HOSTED
+    except Exception:  # noqa: BLE001 — unknown means: a local install
+        return True
+
+
 def enabled() -> bool:
-    return bool(settings()["enabled"])
+    return available() and bool(settings()["enabled"])
 
 
 def last_error() -> Optional[str]:
@@ -246,9 +258,29 @@ class Created:
     added: bool
 
 
+#: The kinds of sidecar a version keeps, by suffix. Restore brings back the
+#: layout and the element names; trained weights only when asked (#722,
+#: owner decision 1). The variant index is kept but not restored.
+SIDECAR_KINDS: dict[str, tuple[str, ...]] = {
+    "layout": (".pnlview.json",),
+    "names": (".elements.yaml", ".labels.yaml"),
+    "weights": (".weights.yaml", ".weights.npz"),
+}
+
+
+def sidecar_kind(rel: str) -> Optional[str]:
+    for kind, suffixes in SIDECAR_KINDS.items():
+        if rel.endswith(suffixes):
+            return kind
+    return None
+
+
 def _extras(model_path: str) -> dict[str, bytes]:
     """The model's sidecars as they are now: layout, element names, trained
-    weights, the variant index. Read best-effort; a missing one is skipped."""
+    weights, the variant index, keyed by their path relative to the model's
+    folder (``my_model.pnlview.json``, ``.psyneuview/my_model.elements.yaml``).
+    Read best-effort; a missing one, or one outside the model's folder (a
+    redirected layout), is skipped."""
     out: dict[str, bytes] = {}
     try:
         from app.services import sidecar_placement
@@ -256,10 +288,15 @@ def _extras(model_path: str) -> dict[str, bytes]:
         files = sidecar_placement.model_sidecar_files(model_path)
     except Exception:  # noqa: BLE001
         return out
+    base = Path(model_path).parent
     for f in files:
         try:
+            rel = Path(os.path.realpath(f)).relative_to(base).as_posix()
+        except ValueError:
+            continue
+        try:
             if f.stat().st_size <= MAX_EXTRA_BYTES:
-                out[f.name] = f.read_bytes()
+                out[rel] = f.read_bytes()
         except OSError:
             continue
     return out
@@ -652,6 +689,8 @@ def _referenced(index: dict) -> set[str]:
     for e in index["checkpoints"]:
         refs.add(e["hash"])
         refs.update((e.get("extras") or {}).values())
+    for stash in (index.get("stashes") or {}).values():
+        refs.update(h for h in stash["files"].values() if h)
     return refs
 
 
@@ -817,9 +856,123 @@ def copy_name(model_path: str | Path, entry: dict) -> Path:
     return candidate
 
 
-def open_as_copy(path: str | Path, checkpoint_id: str, writer: Callable[[Path, str], None]) -> Path:
-    """Write a checkpoint's code as a new file beside the model; returns its path."""
+def open_as_copy(
+    path: str | Path,
+    checkpoint_id: str,
+    writer: Callable[[Path, str], None],
+    *,
+    weights: bool = False,
+) -> Path:
+    """Write a checkpoint's code as a new file beside the model, with its
+    layout and element names (and trained weights, when asked) renamed to
+    go with the copy; returns the copy's path."""
     cp = get(path, checkpoint_id)
     target = copy_name(path, cp)
     writer(target, cp["source"])
+    real = _real(path)
+    old_stem, new_stem = Path(real).stem, target.stem
+    kinds = {"layout", "names"} | ({"weights"} if weights else set())
+    with _lock:
+        d, index = _index_for(real, create=False)
+        entry = _find(index, checkpoint_id) if index else {}
+        for rel, digest in (entry.get("extras") or {}).items():
+            if sidecar_kind(rel) not in kinds:
+                continue
+            p = PurePosixPath(rel)
+            if not p.name.startswith(old_stem + "."):
+                continue
+            new_rel = str(p.with_name(new_stem + p.name[len(old_stem):]))
+            dest = _inside(target.parent, new_rel)
+            if dest is None or dest.exists():
+                continue
+            _write_atomic(dest, read_blob(d, digest))
     return target
+
+
+# ── Restoring the sidecars ─────────────────────────────────────────────
+
+MAX_STASHES = 20
+
+
+def _inside(base: Path, rel: str) -> Optional[Path]:
+    """``base / rel``, or None when ``rel`` would leave ``base``."""
+    if not rel or rel.startswith("/") or ".." in PurePosixPath(rel).parts:
+        return None
+    dest = base / rel
+    try:
+        Path(os.path.realpath(dest.parent)).relative_to(os.path.realpath(base))
+    except ValueError:
+        return None
+    return dest
+
+
+def _stash(d: Path, index: dict, base: Path, rels: Iterable[str]) -> str:
+    """Keep the files at ``rels`` as they are now (None for one that isn't
+    there), so the change about to be made can be undone."""
+    files: dict[str, Optional[str]] = {}
+    for rel in rels:
+        dest = _inside(base, rel)
+        if dest is None:
+            continue
+        try:
+            files[rel] = _store_blob(d, dest.read_bytes())[0]
+        except FileNotFoundError:
+            files[rel] = None
+    sid = f"s{int(_now() * 1000):x}-{secrets.token_hex(3)}"
+    stashes = index.setdefault("stashes", {})
+    stashes[sid] = {"at": _now(), "files": files}
+    for old in sorted(stashes, key=lambda k: stashes[k]["at"])[:-MAX_STASHES]:
+        stashes.pop(old, None)
+    return sid
+
+
+def restore_sidecars(
+    path: str | Path,
+    *,
+    checkpoint_id: Optional[str] = None,
+    stash_id: Optional[str] = None,
+    weights: bool = False,
+) -> dict:
+    """Put a version's layout and element names (and trained weights, when
+    asked) back beside the model, or put back a stash (Undo and Redo of a
+    Restore). Returns ``{"undo", "redo", "written", "removed"}``: stashes of
+    the files before and after, so one ⌘Z covers them.
+
+    A file the version didn't have is left as it is; putting back a stash
+    removes a file that wasn't there before.
+    """
+    real = _real(path)
+    base = Path(real).parent
+    flush()
+    with _lock:
+        d, index = _index_for(real, create=False)
+        if index is None:
+            raise KeyError(checkpoint_id or stash_id)
+        if stash_id is not None:
+            stash = (index.get("stashes") or {}).get(stash_id)
+            if stash is None:
+                raise KeyError(stash_id)
+            plan: dict[str, Optional[str]] = dict(stash["files"])
+        else:
+            entry = _find(index, checkpoint_id or "")
+            kinds = {"layout", "names"} | ({"weights"} if weights else set())
+            plan = {rel: h for rel, h in (entry.get("extras") or {}).items() if sidecar_kind(rel) in kinds}
+        undo = _stash(d, index, base, plan)
+        written: list[str] = []
+        removed: list[str] = []
+        for rel, digest in plan.items():
+            dest = _inside(base, rel)
+            if dest is None:
+                continue
+            if digest is None:
+                try:
+                    dest.unlink()
+                    removed.append(rel)
+                except FileNotFoundError:
+                    pass
+                continue
+            _write_atomic(dest, read_blob(d, digest))
+            written.append(rel)
+        redo = _stash(d, index, base, plan)
+        _write_index(d, index)
+    return {"undo": undo, "redo": redo, "written": written, "removed": removed}
