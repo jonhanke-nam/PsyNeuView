@@ -8,12 +8,13 @@
  * against the code in the editor, in the rows the other compare dialogs use
  * (LineDiffView). For the selected version:
  *
- *  - **Restore** puts its code in the editor. The editor's code is kept
- *    first (a checkpoint, and a step in History), so one ⌘Z takes the
- *    restore back. The file is written only by Save, or by autosave when it
- *    is on.
- *  - **Open as a copy…** writes it as a new file beside the model and opens
- *    that.
+ *  - **Restore** puts its code in the editor, and its layout and element
+ *    names beside the model (its trained weights too, with "Also restore
+ *    trained weights", off by default). What you had is kept first (a
+ *    checkpoint, and a step in History), so one ⌘Z takes the whole restore
+ *    back. The code is written only by Save, or by autosave when it is on.
+ *  - **Open as a copy…** writes it as a new file beside the model, with its
+ *    layout and element names, and opens that.
  *  - **Rename…** names it (a named version is never pruned), **Delete…**
  *    removes it, each confirmed in place.
  *
@@ -34,6 +35,7 @@ import {
   checkpointWhen,
   deleteCheckpoint,
   getCheckpoint,
+  keptSidecars,
   listCheckpoints,
   openCheckpointAsCopy,
   renameCheckpoint,
@@ -75,6 +77,9 @@ function Versions({ filePath }: { filePath: string }) {
   const [text, setText] = useState<{ id: string; source: string } | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
+  // "Also restore trained weights" (#722, owner decision 1): off by default,
+  // and off again for each version picked.
+  const [withWeights, setWithWeights] = useState(false);
   const renameRef = useRef<HTMLInputElement | null>(null);
 
   useDismiss(true, () => {
@@ -141,11 +146,15 @@ function Versions({ filePath }: { filePath: string }) {
   const onRestore = () =>
     act(async () => {
       if (!current) return;
-      if (await restoreCheckpoint(filePath, current)) {
+      const kept = keptSidecars(current);
+      if (await restoreCheckpoint(filePath, current, { weights: withWeights && kept.weights })) {
         close();
+        const also = [kept.layout && "its layout", kept.names && "element names", withWeights && kept.weights && "trained weights"]
+          .filter(Boolean)
+          .join(", ");
         addNotification(
           "success",
-          `Restored the version from ${checkpointTime(current.at)} in the editor. Undo puts back what the editor had; Save writes it to the file.`,
+          `Restored the version from ${checkpointTime(current.at)}${also ? `, with ${also}` : ""}. Undo puts back what you had; Save writes the code to the file.`,
           6000,
         );
       }
@@ -154,7 +163,7 @@ function Versions({ filePath }: { filePath: string }) {
   const onCopy = () =>
     act(async () => {
       if (!current) return;
-      const path = await openCheckpointAsCopy(filePath, current.id);
+      const path = await openCheckpointAsCopy(filePath, current.id, withWeights && keptSidecars(current).weights);
       close();
       addNotification("success", `Wrote ${path.split("/").pop()} beside the model, and opened it.`, 6000);
       requestOpenPath(path);
@@ -242,7 +251,7 @@ function Versions({ filePath }: { filePath: string }) {
               </div>
             )}
             {list?.map((c) => (
-              <VersionRow key={c.id} c={c} selected={c.id === selected} onSelect={() => { setSelected(c.id); setPending(null); }} />
+              <VersionRow key={c.id} c={c} selected={c.id === selected} onSelect={() => { setSelected(c.id); setPending(null); setWithWeights(false); }} />
             ))}
           </div>
 
@@ -344,7 +353,7 @@ function Versions({ filePath }: { filePath: string }) {
                 data-testid="versions-restore"
                 data-tip={
                   restoreBlock ??
-                  "Put this version's code in the editor. The editor's code is kept first, and Undo brings it back; Save writes it to the file."
+                  "Put this version's code in the editor and its layout beside the model. What you have is kept first, and Undo brings it back; Save writes the code to the file."
                 }
                 onClick={() => void onRestore()}
               >
@@ -354,7 +363,7 @@ function Versions({ filePath }: { filePath: string }) {
                 kind="secondary"
                 disabled={!current || busy}
                 data-testid="versions-open-copy"
-                data-tip="Write this version as a new file beside the model, and open it"
+                data-tip="Write this version as a new file beside the model, with its layout, and open it"
                 onClick={() => void onCopy()}
               >
                 Open as a copy…
@@ -380,6 +389,21 @@ function Versions({ filePath }: { filePath: string }) {
             </>
           )}
           <span style={{ flex: 1 }} />
+          {current && !pending && keptSidecars(current).weights && (
+            <label
+              data-testid="versions-weights"
+              data-tip="Also put back the trained weights this version kept (Restore and Open as a copy). Off, the weights you have now stay."
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--pnv-fs-12)", minHeight: 24, cursor: "pointer" }}
+            >
+              <input
+                type="checkbox"
+                data-testid="versions-weights-checkbox"
+                checked={withWeights}
+                onChange={(e) => setWithWeights(e.target.checked)}
+              />
+              Also restore trained weights
+            </label>
+          )}
           <Button kind="secondary" isDefault data-testid="versions-close" data-tip="Close Versions" onClick={close}>
             Close
           </Button>

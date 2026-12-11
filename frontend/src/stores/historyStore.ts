@@ -113,6 +113,13 @@ export interface Snapshot {
    * the layout back to Auto, and redoing it makes it Custom again.
    */
   fromAuto?: boolean;
+  /**
+   * A Restore of a version (#722) also put back the model's layout and
+   * element names beside it. Undoing the step puts back the files as they
+   * were (`undo`), redoing it puts back the restored ones (`redo`): stashes
+   * the backend keeps (POST /api/checkpoints/restore-sidecars).
+   */
+  sidecarStash?: { filePath: string; undo: string; redo: string };
 }
 
 /** How a save came about. */

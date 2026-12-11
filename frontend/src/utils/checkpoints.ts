@@ -15,6 +15,7 @@ import { record } from "@/utils/activityLog";
 import { recordAction } from "@/utils/history";
 import { formatAgo } from "@/utils/autosave";
 import { recordPendingCodeEdit } from "@/hooks/useUndoRedo";
+import { reloadSidecars, restoreSidecars } from "@/utils/checkpointSidecars";
 
 /** Whether the code in the editor last built: true, false, or not known. */
 export function editorBuilt(): boolean | null {
@@ -102,8 +103,9 @@ export async function deleteAllCheckpoints(filePath: string): Promise<number> {
   return out.deleted ?? 0;
 }
 
-export async function openCheckpointAsCopy(filePath: string, id: string): Promise<string> {
-  return (await post("/api/checkpoints/open-copy", { file_path: filePath, id })).file_path;
+/** Write a version beside the model with its layout and element names (and weights, if asked). */
+export async function openCheckpointAsCopy(filePath: string, id: string, weights = false): Promise<string> {
+  return (await post("/api/checkpoints/open-copy", { file_path: filePath, id, weights })).file_path;
 }
 
 export async function recoveryOffer(filePath: string): Promise<Checkpoint | null> {
@@ -141,11 +143,18 @@ export function changeLabel(c: Checkpoint): string | null {
 }
 
 /**
- * Restore: put a version's code in the editor (#722). The editor's code is
- * kept first, as a checkpoint and as a step in History, so one ⌘Z brings it
- * back. The file is written only by Save (or autosave, when it is on).
+ * Restore: put a version's code in the editor, and its layout and element
+ * names beside the model (#722; its trained weights too when `weights`).
+ * What the editor and the files had is kept first, as a checkpoint and as a
+ * step in History, so one ⌘Z brings back the code and the layout together.
+ * The code is written only by Save (or autosave, when it is on); the
+ * sidecars are written now, as a moved node's layout is.
  */
-export async function restoreCheckpoint(filePath: string, checkpoint: Checkpoint): Promise<boolean> {
+export async function restoreCheckpoint(
+  filePath: string,
+  checkpoint: Checkpoint,
+  opts: { weights?: boolean } = {},
+): Promise<boolean> {
   const store = useModelStore.getState();
   if (store.filePath !== filePath) return false;
   const { source } = await getCheckpoint(filePath, checkpoint.id);
@@ -153,8 +162,26 @@ export async function restoreCheckpoint(filePath: string, checkpoint: Checkpoint
   if (useModelStore.getState().filePath !== filePath) return false;
   // What the editor holds becomes a step, if History doesn't have it yet.
   recordPendingCodeEdit();
+  const files = checkpoint.extras.length ? await restoreSidecars(filePath, checkpoint.id, !!opts.weights) : null;
   useModelStore.getState().setSource(source);
-  recordAction(`Restored the version from ${checkpointTime(checkpoint.at)}`);
-  record("model", `Restored a version of ${filePath}`, { path: filePath, reason: checkpoint.reason });
+  if (files && (files.written.length || files.removed.length)) await reloadSidecars(filePath, { positions: true });
+  recordAction(`Restored the version from ${checkpointTime(checkpoint.at)}`, {
+    ...(files ? { sidecarStash: { filePath, undo: files.undo, redo: files.redo } } : {}),
+  });
+  record("model", `Restored a version of ${filePath}`, {
+    path: filePath,
+    reason: checkpoint.reason,
+    sidecars: files?.written.length ?? 0,
+  });
   return true;
+}
+
+/** Which kinds of sidecar a version kept, by file name. */
+export function keptSidecars(c: Pick<Checkpoint, "extras">): { layout: boolean; names: boolean; weights: boolean } {
+  const has = (...suffixes: string[]) => c.extras.some((f) => suffixes.some((x) => f.endsWith(x)));
+  return {
+    layout: has(".pnlview.json"),
+    names: has(".elements.yaml", ".labels.yaml"),
+    weights: has(".weights.yaml", ".weights.npz"),
+  };
 }
