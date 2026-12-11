@@ -338,7 +338,9 @@ settings:
       ~/.psyneuview/checkpoints, never in the project folder. File ▸ Versions…
       lists them. The rows below it show only while it is on, with "Open the
       versions folder" and "Delete all versions of this model…" (actions, not
-      settings). Store: backend/app/services/checkpoints.py.
+      settings). On the shared hosted PsyNeuView versions are off, the
+      question is never asked, and a note takes the rows' place. Store:
+      backend/app/services/checkpoints.py.
 
   - id: checkpoints-minutes
     label: General ▸ Model files ▸ Versions ▸ While editing, every N minutes
@@ -926,10 +928,10 @@ settings:
     control: setting-save-button
     notes: >-
       Automatic (default), Always or Never (#722). Automatic hides the
-      toolbar's Save button while autosave is on and shows it otherwise; its
-      place stays reserved, so nothing in the toolbar moves when autosave goes
-      on or off. Never gives its place to the controls after it. File ▸ Save,
-      ⌘S and the unsaved ● always remain.
+      toolbar's Save button while autosave is on and shows it otherwise;
+      hidden, it takes no room (owner decision 2), and the row changes only
+      when this or autosave is changed in Settings, never while working.
+      File ▸ Save, ⌘S and the unsaved ● always remain.
 
   - id: reduce-motion
     label: Appearance ▸ Motion ▸ Reduce motion

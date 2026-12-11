@@ -56,8 +56,8 @@ The line beside the model name says what autosave is doing: *Autosaved 12 s
 ago*, *Autosave waiting: code has an error*, *Autosave paused: file changed
 on disk*. More on [What you can edit](what-you-can-edit.md#autosave).
 
-With autosave on, the toolbar's **Save** button hides (it keeps its place,
-so nothing moves); **File ▸ Save**, ⌘S and the orange dot stay. **Settings ▸
+With autosave on, the toolbar's **Save** button hides; **File ▸ Save**, ⌘S
+and the orange dot stay. **Settings ▸
 Appearance ▸ Toolbar ▸ Show Save button** can show it always, or never.
 
 ## Versions

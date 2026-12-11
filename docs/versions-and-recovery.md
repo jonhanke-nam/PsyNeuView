@@ -54,12 +54,15 @@ and how many lines changed since the version before.
 
 Select one to see how the code in the editor differs from it. Then:
 
-- **Restore** puts that version's code in the editor. What the editor had is
-  kept first, as a version and as a step in History, so **one ⌘Z** brings it
-  back. The file is written only when you save (or by autosave, when it is
-  on).
+- **Restore** puts that version's code in the editor, and its **layout** and
+  **element names** back beside your model. Its trained weights come back
+  only if you tick **Also restore trained weights** (off by default). What
+  you had is kept first, as a version and as a step in History, so **one
+  ⌘Z** brings back the code and the layout together. The code is written to
+  your file only when you save (or by autosave, when it is on).
 - **Open as a copy…** writes the version as a new file beside your model,
-  named like `my_model_version_2026_12_10_1542.py`, and opens it.
+  named like `my_model_version_2026_12_10_1542.py`, with its layout and
+  element names (and trained weights, if ticked), and opens it.
 - **Rename…** gives it a name (a named version is never removed
   automatically). **Delete…** removes it.
 
@@ -107,13 +110,20 @@ here) are never stored.
 If a version can't be kept (a full disk, say), PsyNeuView says so once.
 Editing and saving carry on as before.
 
+## On the shared hosted PsyNeuView
+
+The hosted PsyNeuView is one server shared by several people, so versions
+are off there and the question is never asked. **File ▸ Versions…** and
+**Save a version…** are greyed out and say why, and Settings says
+"Versions aren't kept on the shared hosted PsyNeuView."
+
 ## The Save button with autosave on
 
 With autosave on, the model is saved for you, so the toolbar's **Save**
 button hides. **Settings ▸ Appearance ▸ Toolbar ▸ Show Save button**:
-**Automatic** (the default) hides it while autosave is on and keeps its
-place, so nothing in the toolbar moves; **Always** shows it; **Never**
-removes it. **File ▸ Save**, **⌘S** and the orange unsaved dot beside the
+**Automatic** (the default) hides it while autosave is on, and the controls
+after it close up; this changes only when you change autosave or this
+setting, never while you work. **Always** shows it; **Never** removes it. **File ▸ Save**, **⌘S** and the orange unsaved dot beside the
 model name are always there.
 
 Tracking: [#722](https://github.com/jonhanke-nam/PsyNeuView/issues/722).
