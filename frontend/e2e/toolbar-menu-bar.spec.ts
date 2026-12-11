@@ -69,6 +69,9 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
       "Import",
       "Save",
       "Save a copy as…",
+      // Checkpoints (#722).
+      "Save a version…",
+      "Versions…",
       "Lock this model (view only)",
       "Pause watching for changes",
     ]);
