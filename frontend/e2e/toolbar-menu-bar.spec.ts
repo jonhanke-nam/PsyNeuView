@@ -304,6 +304,9 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
       [["layout-menu-button"], "layout-menu-tidy-io-rows"],
       [["walkthrough-menu"], "walkthrough-menu-list"],
       [["help-menu-button"], "help-menu-list"],
+      // #729: a browser's View Logs, and About with the versions in its row.
+      [["help-menu-button"], "help-menu-logs"],
+      [["help-menu-button"], "help-menu-about-detail"],
     ];
     for (const [route, row] of reachable) {
       for (const step of route) await page.getByTestId(step).click();

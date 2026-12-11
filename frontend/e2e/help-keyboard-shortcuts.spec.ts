@@ -18,16 +18,19 @@ async function openApp(page: Page) {
 }
 
 test.describe("Help ▸ Keyboard Shortcuts", { tag: "@ci" }, () => {
-  test("the Help menu has its five items, and the reference lists every shortcut", async ({ page }) => {
+  test("the Help menu has its six items in a browser, and the reference lists every shortcut", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("help-menu-button").click();
     const menu = page.getByTestId("help-menu-list");
+    // In a browser: no Restart PsyNeuView or Check for Updates…, which are
+    // the Mac app's (#729; mac-react-parity.spec.ts has those).
     await expect(menu.getByRole("menuitem")).toHaveText([
       /^Keyboard Shortcuts/,
       "Tutorials and walkthroughs",
       "Report a Problem…",
+      "View Logs", // #729: the server's own log, in a browser
       "Restart model engine", // #634
-      "About PsyNeuView",
+      /^About PsyNeuView/, // with the versions under it (#729)
     ]);
     await menu.getByTestId("help-menu-shortcuts").click();
     await expect(menu).toHaveCount(0);
