@@ -340,6 +340,9 @@ def add_entry(kind: str, payload: dict) -> dict:
     file_path = payload.get("file_path")
     if file_path is not None and not isinstance(file_path, str):
         raise DiaryError("file_path must be text.", 400)
+    if file_path:
+        # The page's activity log writes the home folder as "~".
+        file_path = os.path.expanduser(file_path)
     if kind == "open":
         if not file_path:
             raise DiaryError("An open needs the file's path.", 400)
@@ -371,11 +374,14 @@ def add_entry(kind: str, payload: dict) -> dict:
             raise DiaryError(f"A note can be at most {MAX_NOTE:,} characters.", 400)
         entry["text"] = text
         entry["file_path"] = file_path
-        # #617: a note spoken rather than typed says so, and by which engine.
-        if payload.get("spoken"):
-            entry["spoken"] = True
-            if payload.get("engine"):
-                entry["engine"] = _clip(payload.get("engine"), 60)
+        # #617: typed (the default) or spoken, and for a spoken note which
+        # speech engine (owner decision 3a: the text, marked "spoken").
+        source = payload.get("source") or ("spoken" if payload.get("spoken") else "typed")
+        if source not in ("typed", "spoken"):
+            raise DiaryError("A note's source is typed or spoken.", 400)
+        entry["source"] = source
+        if source == "spoken" and payload.get("engine"):
+            entry["engine"] = _clip(payload.get("engine"), 60)
     entry = {k: v for k, v in entry.items() if v is not None}
     with _lock:
         active = _read_active()
@@ -556,7 +562,8 @@ def export_markdown(session_id: str) -> dict:
             lines += [f"## {at} · Error{where}", ""]
             lines += ["```text", rec.get("message", ""), "```", ""]
         elif kind == "note":
-            spoken = " (spoken" + (f", {rec['engine']}" if rec.get("engine") else "") + ")" if rec.get("spoken") else ""
+            said = rec.get("source") == "spoken" or rec.get("spoken")
+            spoken = " (spoken" + (f", {rec['engine']}" if rec.get("engine") else "") + ")" if said else ""
             lines += [f"## {at} · Note{spoken}", ""]
             lines += ["> " + line if line else ">" for line in rec.get("text", "").splitlines()]
             lines.append("")

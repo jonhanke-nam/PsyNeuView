@@ -149,7 +149,7 @@ def test_markdown_export(model):
         "composition": "comp", "num_trials": 2, "outputs": ["A | out"], "trials": [[[0.5]], [[0.25]]],
     }})
     notebook.add_entry("error", {"message": "ValueError: bad gain", "line": 4})
-    notebook.add_entry("note", {"text": "First line\nsecond line", "spoken": True, "engine": "Apple speech"})
+    notebook.add_entry("note", {"text": "First line\nsecond line", "source": "spoken", "engine": "Apple speech"})
     out = client.get("/api/diary/export", params={"id": sid}).json()
     md = out["markdown"]
     assert out["filename"].startswith("diary-") and out["filename"].endswith("-stroop-tuning-gain.md")
@@ -198,3 +198,14 @@ def test_off_on_the_hosted_service(monkeypatch, model):
     r = client.post("/api/diary/start", json={"title": "s"})
     assert r.status_code == 409 and "hosted" in r.json()["detail"]
     assert client.post("/api/diary/entries", json={"kind": "note", "text": "x"}).status_code == 409
+
+
+def test_a_note_is_typed_unless_marked_spoken(model):
+    sid = notebook.start("s")["active"]["id"]
+    notebook.add_entry("note", {"text": "typed one"})
+    notebook.add_entry("note", {"text": "said one", "source": "spoken", "engine": "Apple speech"})
+    notebook.add_entry("note", {"text": "typed, engine ignored", "engine": "x"})
+    notes = _entries(sid)
+    assert [n["source"] for n in notes] == ["typed", "spoken", "typed"]
+    assert notes[1]["engine"] == "Apple speech" and "engine" not in notes[2]
+    assert client.post("/api/diary/entries", json={"kind": "note", "text": "x", "source": "sung"}).status_code == 400

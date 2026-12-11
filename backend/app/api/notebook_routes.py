@@ -70,6 +70,9 @@ class EntryRequest(BaseModel):
     summary: Optional[dict[str, Any]] = None
     #: A note's text, and whether it was spoken (#617) and by which engine.
     text: Optional[str] = None
+    #: "typed" (the default) or "spoken".
+    source: Optional[str] = None
+    #: The older way to say spoken; ``source`` wins.
     spoken: Optional[bool] = None
     engine: Optional[str] = None
 
