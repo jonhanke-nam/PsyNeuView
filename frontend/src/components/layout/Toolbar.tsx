@@ -3049,7 +3049,11 @@ function FilePathChip({
         // chip onto a new row, while a row too narrow for a short title moves
         // the chip down whole. The chip grows into the free space and the
         // title fits what it gets.
-        flex: `1 1 ${Math.min(CHIP_BASIS_MAX, Math.max(CHIP_BASIS_MIN, needs))}px`,
+        // The badges count too (#729): with the PsyNeuView ▾ menu the row is
+        // a little fuller, and a basis of the title alone let a short title
+        // stay up and be shortened to make room for its badges, where it
+        // should move down whole.
+        flex: `1 1 ${Math.min(CHIP_BASIS_MAX, Math.max(CHIP_BASIS_MIN, needs + (needs > 0 ? fullWidth.current : 0)))}px`,
         minWidth: 0,
       }}
     >
