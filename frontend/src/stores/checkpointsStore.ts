@@ -95,8 +95,13 @@ export function reasonLabel(c: Pick<Checkpoint, "reason" | "detail">): string {
   }
 }
 
+/** Why versions can't be used here: the shared hosted PsyNeuView (#722, owner decision 6). */
+export const HOSTED_NOTE = "Versions aren't kept on the shared hosted PsyNeuView.";
+
 interface CheckpointState extends CheckpointSettings {
   loaded: boolean;
+  /** False on the shared hosted PsyNeuView: versions are off there, and never offered. */
+  available: boolean;
   /** Where the store lives (Settings ▸ Open the versions folder). */
   folder: string;
   /** File ▸ Versions… */
@@ -143,6 +148,7 @@ export const useCheckpointsStore = create<CheckpointState>((set, get) => ({
   keep_daily_days: CHECKPOINT_LIMITS.keep_daily_days[0],
   max_mb: CHECKPOINT_LIMITS.max_mb[0],
   loaded: false,
+  available: true,
   folder: "",
   versionsOpen: false,
   versionsSelect: null,
@@ -154,7 +160,7 @@ export const useCheckpointsStore = create<CheckpointState>((set, get) => ({
   load: async () => {
     try {
       const data = await readJson(await fetch("/api/settings/checkpoints"));
-      set({ ...pick(data), folder: data.folder ?? "", loaded: true });
+      set({ ...pick(data), available: data.available !== false, folder: data.folder ?? "", loaded: true });
     } catch {
       // Unknown means off: the default, and the safe side.
     }

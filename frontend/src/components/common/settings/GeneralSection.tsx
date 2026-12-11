@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { DEFAULT_PLACE_MODE, PLACE_MODES, isPlaceMode, usePlaceModeStore } from "@/stores/placeModeStore";
 import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useAutosaveStore } from "@/stores/autosaveStore";
-import { CHECKPOINT_LIMITS, useCheckpointsStore, type CheckpointSettings } from "@/stores/checkpointsStore";
+import { CHECKPOINT_LIMITS, HOSTED_NOTE, useCheckpointsStore, type CheckpointSettings } from "@/stores/checkpointsStore";
 import { useModelStore } from "@/stores/modelStore";
 import { deleteAllCheckpoints } from "@/utils/checkpoints";
 import { Button } from "../Button";
@@ -348,6 +348,18 @@ function VersionsRows() {
   };
 
   const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 6, marginLeft: 22, fontSize: "var(--pnv-fs-12)", minHeight: 24 } as const;
+  // The shared hosted PsyNeuView keeps no versions (owner decision 6): a note
+  // in their place, as Folders says catalogs can't be changed there.
+  if (s.loaded && !s.available) {
+    return (
+      <div data-testid="settings-versions" style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 12 }}>
+        <span style={{ fontWeight: 500 }}>Keep automatic versions</span>
+        <div data-testid="versions-hosted-note" style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-faint)", marginTop: 2 }}>
+          {HOSTED_NOTE}
+        </div>
+      </div>
+    );
+  }
   return (
     <div data-testid="settings-versions" style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 12 }}>
       <label style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer" }}>

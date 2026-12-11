@@ -32,7 +32,7 @@
  * (#712); it used to have a button of its own in the toolbar.
  */
 
-import { useCheckpointsStore } from "@/stores/checkpointsStore";
+import { HOSTED_NOTE, useCheckpointsStore } from "@/stores/checkpointsStore";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { useEffect, useRef, useState } from "react";
@@ -198,6 +198,7 @@ export function HistoryPanel() {
   // button used to do; the panel hangs under the Edit menu.
   const open = useMenuBarStore((s) => s.historyOpen);
   const setOpen = useMenuBarStore((s) => s.setHistoryOpen);
+  const versionsAvailable = useCheckpointsStore((s) => s.available);
   const [expanded, setExpanded] = useState<number | null>(null);
   const past = useHistoryStore((s) => s.past);
   const future = useHistoryStore((s) => s.future);
@@ -295,11 +296,12 @@ export function HistoryPanel() {
               <Button
                 kind="link"
                 data-testid="history-versions"
+                disabled={!versionsAvailable}
                 onClick={() => {
                   setOpen(false);
                   useCheckpointsStore.getState().openVersions();
                 }}
-                data-tip="Versions of this model kept across sessions (File ▸ Versions…)"
+                data-tip={versionsAvailable ? "Versions of this model kept across sessions (File ▸ Versions…)" : HOSTED_NOTE}
               >
                 Versions…
               </Button>

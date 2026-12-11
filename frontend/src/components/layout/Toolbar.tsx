@@ -110,7 +110,7 @@ import {
 import { applyTutorialViewModes } from "@/utils/tutorialView";
 import { SAVE_COPY_EVENT, requestSaveCopy } from "@/utils/saveRequest";
 import { OPEN_PATH_EVENT } from "@/utils/openRequest";
-import { useCheckpointsStore } from "@/stores/checkpointsStore";
+import { HOSTED_NOTE, useCheckpointsStore } from "@/stores/checkpointsStore";
 import { saveButtonState, useSaveButtonStore } from "@/stores/saveButtonStore";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { stripProtectionLine } from "@/utils/protectionLine";
@@ -1759,6 +1759,9 @@ export function Toolbar() {
     return () => window.removeEventListener(OPEN_PATH_EVENT, onOpen);
   }, []);
 
+  // Versions (#722) are off on the shared hosted PsyNeuView.
+  const versionsAvailable = useCheckpointsStore((s) => s.available);
+
   // Show Save button (#722): Automatic hides it while autosave is on.
   const saveButton = saveButtonState(
     useSaveButtonStore((s) => s.mode),
@@ -2386,7 +2389,7 @@ export function Toolbar() {
             <MenuItem
               label="Save a version…"
               testId="file-menu-save-version"
-              disabledReason={!filePath ? "No file loaded" : null}
+              disabledReason={!filePath ? "No file loaded" : !versionsAvailable ? HOSTED_NOTE : null}
               tip="Keep the code in the editor as a named version (kept by PsyNeuView, not in your project folder)"
               onSelect={() => {
                 setDropdownOpen(false);
@@ -2396,7 +2399,7 @@ export function Toolbar() {
             <MenuItem
               label="Versions…"
               testId="file-menu-versions"
-              disabledReason={!filePath ? "No file loaded" : null}
+              disabledReason={!filePath ? "No file loaded" : !versionsAvailable ? HOSTED_NOTE : null}
               tip="Earlier versions of this model: compare one with the editor, restore it, or open it as a copy"
               onSelect={() => {
                 setDropdownOpen(false);
@@ -2468,14 +2471,8 @@ export function Toolbar() {
       <button
         onClick={handleSave}
         data-testid="toolbar-save"
-        disabled={!filePath || source === savedSource || saveButton === "hidden"}
-        // Automatic, with autosave on (#722): invisible, but its place kept,
-        // so nothing beside it moves when autosave is turned on or off.
-        aria-hidden={saveButton === "hidden" || undefined}
-        tabIndex={saveButton === "hidden" ? -1 : undefined}
-        data-save-button={saveButton}
+        disabled={!filePath || source === savedSource}
         style={{
-          visibility: saveButton === "hidden" ? "hidden" : undefined,
           fontSize: "var(--pnv-fs-13)",
           padding: "4px 12px",
           cursor: !filePath || source === savedSource ? "default" : "pointer",
