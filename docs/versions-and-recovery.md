@@ -114,7 +114,7 @@ Editing and saving carry on as before.
 
 The hosted PsyNeuView is one server shared by several people, so versions
 are off there and the question is never asked. **File ▸ Versions…** and
-**Save a version…** are greyed out and say why, and Settings says
+**Save a version…** are grayed out and say why, and Settings says
 "Versions aren't kept on the shared hosted PsyNeuView."
 
 ## The Save button with autosave on
