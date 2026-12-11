@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isSaveButtonMode, saveButtonState } from "./saveButtonStore";
 
 describe("Show Save button (#722)", () => {
-  it("Automatic hides it while autosave is on, keeping its place", () => {
-    expect(saveButtonState("auto", true)).toBe("hidden");
+  it("Automatic hides it while autosave is on, taking no room", () => {
+    expect(saveButtonState("auto", true)).toBe("gone");
     expect(saveButtonState("auto", false)).toBe("shown");
   });
   it("Always and Never ignore autosave", () => {

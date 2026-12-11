@@ -878,9 +878,8 @@ function SaveButtonRow() {
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Show Save button" htmlFor="setting-save-button">
-        The Save button in the toolbar. Automatic hides it while autosave is on, since your model is saved for you,
-        and keeps its place so nothing beside it moves. File ▸ Save, ⌘S and the unsaved ● beside the model name are
-        there whatever this says.
+        The Save button in the toolbar. Automatic hides it while autosave is on, since your model is saved for you.
+        File ▸ Save, ⌘S and the unsaved ● beside the model name are there whatever this says.
       </SettingLabel>
       <select
         id="setting-save-button"

@@ -2,10 +2,11 @@
  * Settings ▸ Appearance ▸ Toolbar ▸ Show Save button (#722).
  *
  * - "auto" (default): hidden while autosave is on, since the model is saved
- *   for you; shown otherwise. Its place in the toolbar stays reserved, so
- *   nothing beside it moves when autosave is turned on or off.
+ *   for you; shown otherwise. Hidden, it takes no room (owner decision 2):
+ *   the toolbar changes only when this setting or autosave is changed in
+ *   Settings, never while working.
  * - "always": always shown, as before.
- * - "never": never shown, and its place is given to the controls after it.
+ * - "never": never shown.
  *
  * File ▸ Save, ⌘S and the unsaved ● beside the model name are there in every
  * case, so hiding the button never hides unsaved changes.
@@ -40,14 +41,11 @@ export function loadSaveButtonMode(): SaveButtonMode {
   }
 }
 
-/**
- * How the toolbar draws the button: "shown"; "hidden" (invisible, its place
- * kept, so autosave going on or off moves nothing); or "gone" (Never).
- */
-export function saveButtonState(mode: SaveButtonMode, autosaveOn: boolean): "shown" | "hidden" | "gone" {
+/** Whether the toolbar shows the button: "shown", or "gone" (taking no room). */
+export function saveButtonState(mode: SaveButtonMode, autosaveOn: boolean): "shown" | "gone" {
   if (mode === "always") return "shown";
   if (mode === "never") return "gone";
-  return autosaveOn ? "hidden" : "shown";
+  return autosaveOn ? "gone" : "shown";
 }
 
 interface State {
