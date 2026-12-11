@@ -99,6 +99,7 @@ Escape, which every row has.
 | This model (the model card) | dialog | `layout/ModelTitle.tsx` | `model-card` | the model title in the toolbar (#422) | ×, click outside, the title again | no trap |
 | View menu (the Layout menu until #712) | menu | `layout/Toolbar.tsx` | `layout-menu-list` | View ▾, or hovering it while another menu of the bar is open | the View button, click outside, a pick, Escape (View ▸ Layouts first) | takes focus |
 | Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs; hovering it while another menu of the bar is open | the Tutorials button, click outside, a pick | takes focus |
+| PsyNeuView menu (the app menu, #729) | menu | `layout/HelpMenu.tsx` | `app-menu-list` | PsyNeuView ▾ at the toolbar's left end, or hovering it while another menu of the bar is open | the PsyNeuView button, click outside, a pick | takes focus |
 | Help menu | menu | `layout/HelpMenu.tsx` | `help-menu-list` | Help ▾, or hovering it while another menu of the bar is open | the Help button, click outside, a pick | takes focus |
 | Trial set menu | menu | `inspector/TrialSetBar.tsx` | `trial-set-menu` | Set ▾ beside the Trial set selector in the Run and Learn tabs (#673) | the Set button, click outside, a pick | leaves focus |
 | Name a trial set | dialog | `inspector/TrialSetDialogs.tsx` | `trial-set-name-dialog` | Set ▾ New set…, Save these trials as a set…, Duplicate…, Rename… (#673) | ×, click outside, Cancel, the action | trap |

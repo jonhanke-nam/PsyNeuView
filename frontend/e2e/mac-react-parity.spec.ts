@@ -3,8 +3,12 @@
  * offers natively is reachable from the page, each control shown only where
  * it can work.
  *
- *  - Help ▸ About PsyNeuView shows the versions in its row; View Logs,
- *    Restart PsyNeuView and Check for Updates… run the app's own items.
+ *  - The PsyNeuView ▾ app menu: About PsyNeuView with the versions in its
+ *    row, Check for Updates…, Settings…, a divider, Restart PsyNeuView and
+ *    Restart model engine; Help ▾: Tutorials and walkthroughs, a divider,
+ *    Keyboard Shortcuts, View Logs, Report a Problem… (owner, 2026-12-11).
+ *  - The Mac app's own menus reach the page's commands (Restart PsyNeuView,
+ *    Restart model engine, Tutorials) through window events.
  *  - The app's About PsyNeuView (`pnv:open-about`) opens Settings ▸ About,
  *    one home for About, which has everything the native About has: Copy
  *    versions (the app's own text), the test-build marker, other PsyNeuLink
@@ -123,60 +127,98 @@ async function openSection(page: Page, section: string) {
   await page.getByTestId(`settings-section-${section}`).click();
 }
 
-test.describe("Mac ↔ React parity: the Help menu (#729)", { tag: "@ci" }, () => {
-  test("inside the Mac app: versions in About's row, and the app's own items", async ({ page }) => {
+test.describe("Mac ↔ React parity: the PsyNeuView and Help menus (#729)", { tag: "@ci" }, () => {
+  test("inside the Mac app: the PsyNeuView menu with versions, and the app's own items", async ({ page }) => {
     await stubMacApp(page);
     await openApp(page);
-    await page.getByTestId("help-menu-button").click();
-    const menu = page.getByTestId("help-menu-list");
-    await expect(menu.getByRole("menuitem")).toHaveText([
-      /^Keyboard Shortcuts/,
-      "Tutorials and walkthroughs",
-      "Report a Problem…",
-      "View Logs",
-      "Restart model engine",
-      "Restart PsyNeuView",
-      "Check for Updates…",
+    await page.getByTestId("app-menu-button").click();
+    const app = page.getByTestId("app-menu-list");
+    await expect(app.getByRole("menuitem")).toHaveText([
       /^About PsyNeuView/,
+      "Check for Updates…",
+      /^Settings…\s*⌘,$/,
+      "Restart PsyNeuView",
+      "Restart model engine",
     ]);
-    const detail = menu.getByTestId("help-menu-about-detail");
+    await expect(app.locator('[role="separator"]')).toHaveCount(1);
+    const detail = app.getByTestId("app-menu-about-detail");
     await expect(detail).toHaveText(/^app 0\.6\.21, PsyNeuView \S+, PsyNeuLink \S+/);
-    await expect(menu.getByTestId("help-menu-about")).toHaveAttribute("data-tip", /^About PsyNeuView: app 0\.6\.21, /);
-    await shot(page, "01-help-menu-versions");
+    await expect(app.getByTestId("app-menu-about")).toHaveAttribute("data-tip", /^About PsyNeuView: app 0\.6\.21, /);
+    await shot(page, "01a-app-menu-versions");
+    await app.getByTestId("app-menu-check-updates").click();
 
-    await menu.getByTestId("help-menu-check-updates").click();
     await page.getByTestId("help-menu-button").click();
-    await page.getByTestId("help-menu-logs").click();
+    const help = page.getByTestId("help-menu-list");
+    await expect(help.getByRole("menuitem")).toHaveText([
+      "Tutorials and walkthroughs",
+      /^Keyboard Shortcuts/,
+      "View Logs",
+      "Report a Problem…",
+    ]);
+    await shot(page, "01b-help-menu");
+    await help.getByTestId("help-menu-logs").click();
     expect(await ops(page)).toEqual(expect.arrayContaining(["checkNow", "openLogs"]));
+  });
+
+  test("the app's menu items reach the page's commands", async ({ page }) => {
+    await stubMacApp(page);
+    await openApp(page);
+    const handles = await page.evaluate(() => (window as any).__pnvMenuHandles);
+    expect(handles).toMatchObject({ "pnv:restart-psyneuview": true, "pnv:restart-engine": true, "pnv:open-tutorials": true });
+    const send = (event: string) =>
+      page.evaluate((e) => {
+        const w = window as any;
+        (w.__pnvMenuRequests ??= {})[e] = true;
+        window.dispatchEvent(new CustomEvent(e));
+      }, event);
+    // Tutorials: the Tutorials menu opens.
+    await send("pnv:open-tutorials");
+    await expect(page.getByTestId("walkthrough-menu-list")).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Restart model engine: the page's own restart.
+    const restarted = page.waitForRequest((r) => r.url().endsWith("/api/engine/restart"));
+    await send("pnv:restart-engine");
+    await restarted;
+    // Restart PsyNeuView: through the page, which asks the app (nothing unsaved here).
+    await send("pnv:restart-psyneuview");
+    await expect.poll(() => ops(page)).toContain("restartPsyNeuView");
   });
 
   test("an app from before the parity ops shows none of them", async ({ page }) => {
     await stubMacApp(page, { __noActions: true });
     await openApp(page);
-    await page.getByTestId("help-menu-button").click();
-    const menu = page.getByTestId("help-menu-list");
-    await expect(menu.getByTestId("help-menu-about")).toBeVisible();
-    for (const id of ["logs", "restart-psyneuview", "check-updates"]) {
-      await expect(menu.getByTestId(`help-menu-${id}`), id).toHaveCount(0);
+    await page.getByTestId("app-menu-button").click();
+    const app = page.getByTestId("app-menu-list");
+    await expect(app.getByTestId("app-menu-about")).toBeVisible();
+    for (const id of ["restart-psyneuview", "check-updates"]) {
+      await expect(app.getByTestId(`app-menu-${id}`), id).toHaveCount(0);
     }
+    await page.keyboard.press("Escape");
+    await page.getByTestId("help-menu-button").click();
+    await expect(page.getByTestId("help-menu-report")).toBeVisible();
+    await expect(page.getByTestId("help-menu-logs")).toHaveCount(0);
   });
 
   test("a refused action says why", async ({ page }) => {
     await stubMacApp(page, { __refuse: { checkNow: "App updates come from GitHub, so PsyNeuView didn't check." } });
     await openApp(page);
-    await page.getByTestId("help-menu-button").click();
-    await page.getByTestId("help-menu-check-updates").click();
+    await page.getByTestId("app-menu-button").click();
+    await page.getByTestId("app-menu-check-updates").click();
     await expect(page.getByText("App updates come from GitHub, so PsyNeuView didn't check.")).toBeVisible();
   });
 
   test("in a browser: View Logs shows the server's own lines, and no app items", async ({ page }) => {
     await openApp(page);
+    await page.getByTestId("app-menu-button").click();
+    const app = page.getByTestId("app-menu-list");
+    await expect(app.getByTestId("app-menu-restart-psyneuview")).toHaveCount(0);
+    await expect(app.getByTestId("app-menu-check-updates")).toHaveCount(0);
+    // The versions, without an app; Settings… without ⌘, (a browser keeps that key).
+    await expect(app.getByTestId("app-menu-about-detail")).toHaveText(/^PsyNeuView \S+/);
+    await expect(app.getByTestId("app-menu-settings")).toHaveText("Settings…");
+    await page.keyboard.press("Escape");
     await page.getByTestId("help-menu-button").click();
     const menu = page.getByTestId("help-menu-list");
-    await expect(menu.getByTestId("help-menu-restart-psyneuview")).toHaveCount(0);
-    await expect(menu.getByTestId("help-menu-check-updates")).toHaveCount(0);
-    // The versions, without an app.
-    await expect(menu.getByTestId("help-menu-about-detail")).toHaveText(/^PsyNeuView \S+/);
     await menu.getByTestId("help-menu-logs").click();
     const log = page.getByTestId("server-log");
     await expect(log).toBeVisible();
@@ -191,8 +233,11 @@ test.describe("Mac ↔ React parity: the Help menu (#729)", { tag: "@ci" }, () =
       return route.fulfill({ json: { ...real, deployment: { mode: "hosted" } } });
     });
     await openApp(page);
+    await page.getByTestId("app-menu-button").click();
+    await expect(page.getByTestId("app-menu-about-detail")).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.getByTestId("help-menu-button").click();
-    await expect(page.getByTestId("help-menu-about-detail")).toBeVisible();
+    await expect(page.getByTestId("help-menu-report")).toBeVisible();
     await expect(page.getByTestId("help-menu-logs")).toHaveCount(0);
   });
 });
@@ -394,8 +439,8 @@ async function versions(page: Page, enabled: boolean) {
 }
 
 async function restart(page: Page) {
-  await page.getByTestId("help-menu-button").click();
-  await page.getByTestId("help-menu-restart-psyneuview").click();
+  await page.getByTestId("app-menu-button").click();
+  await page.getByTestId("app-menu-restart-psyneuview").click();
 }
 
 mutatingTest.describe("Mac ↔ React parity: Restart PsyNeuView (#729)", { tag: "@ci" }, () => {

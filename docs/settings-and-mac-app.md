@@ -26,7 +26,17 @@ come to show different things. These rules keep that from happening again
    control isn't shown), in a browser only what a browser can do (View Logs
    shows the server's own log; Open API docs; Copy backend URL), and on a
    hosted PsyNeuView none of the server's log.
-6. **One home for About** (#729): the app's About PsyNeuView opens Settings ▸
+6. **The menu bars match** (owner, 2026-12-11): the page's toolbar reads
+   `PsyNeuView ▾ ⚙ File ▾ Edit ▾ View ▾ Tutorials ▾ … Help ▾`. PsyNeuView ▾ is
+   About PsyNeuView (with the versions), Check for Updates… (Mac app),
+   Settings… ⌘,, a divider, Restart PsyNeuView (Mac app; asks first about
+   unsaved changes) and Restart model engine; Help ▾ is Tutorials and
+   walkthroughs, a divider, Keyboard Shortcuts, View Logs, Report a
+   Problem…. The Mac app's native PsyNeuView and Help menus mirror them item
+   for item, and its native Tutorials menu opens the page's; the items that
+   are the page's commands reach it as window events (`pnv:restart-psyneuview`,
+   `pnv:restart-engine`, `pnv:open-tutorials`; `utils/macMenuCommands.ts`).
+7. **One home for About** (#729): the app's About PsyNeuView opens Settings ▸
    About whenever the server is up; the native About window is the fallback
    when it isn't, or when an older page doesn't take the event.
 3. **React detects the bridge** and shows Mac-only parts only when it is
