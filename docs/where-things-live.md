@@ -391,6 +391,9 @@ source again clones it afresh. The copy in use can't be removed.
     working-copies/           working copies of included models (Reference Models, Demos,
                               PsyNeuLink Examples from a managed PsyNeuLink), with their
                               layout, element-names and index files (#1319)
+    checkpoints/              earlier versions of each model, kept by PsyNeuView (#722,
+        <file>-<path hash>/   Versions and recovery): index.json and compressed blobs/;
+                              never written into the project folder
     cache/                    answers kept only to save time, safe to delete
         examples-status.json  whether each PsyNeuLink example loads, for the marks on
                               File ▸ Open, keyed by the source's commit and the
@@ -411,7 +414,9 @@ install), `checkout_updates` and `checkout_update_state` (per checkout), and fro
 `working_copies_last_migration` (the last move of working copies out of an
 install's `backend/`: when, from where, how many, any conflicts or failures),
 and from #1321 `layouts_last_migration` (the same, for the last move of
-layouts out of `site-packages` and the old artifacts tree).
+layouts out of `site-packages` and the old artifacts tree), and from #722
+`checkpoints` (automatic versions: on or off, whether the one-time question
+was answered, the interval and the keeping rules).
 Writes are atomic.
 
 ### Environment variables
@@ -427,6 +432,7 @@ Writes are atomic.
 | `PSYNEUVIEW_WORKING_DIR` | Another folder for the working copies of included models instead of `~/.psyneuview/working-copies` (the e2e harness uses a temp one). While it is set, no working copies are moved out of old installs. |
 | `PSYNEUVIEW_LAYOUTS_DIR` | Another folder for the layouts and labels of read-only PsyNeuLink files instead of `~/.psyneuview/layouts` (the e2e harness and the backend tests use a temp one). While it is set, nothing is moved there from the old places (#1321). |
 | `PSYNEUVIEW_CACHE_DIR` | Another folder for answers kept only to save time (the PsyNeuLink examples' load status) instead of `~/.psyneuview/cache` (the e2e harness and the backend tests use a temp one) (#175). |
+| `PSYNEUVIEW_CHECKPOINTS_DIR` | Another folder for the models' versions instead of `~/.psyneuview/checkpoints`; with `PSYNEUVIEW_CONFIG_FILE` set and this not, they go in a `checkpoints` folder beside that file (the e2e harness and the backend tests) (#722). |
 | `PSYNEUVIEW_TEST_MODE` | The test-only endpoints ([testing](testing.md)). |
 
 Note the two spellings: `PSYNEUVIEW_` is historical and kept; newer
