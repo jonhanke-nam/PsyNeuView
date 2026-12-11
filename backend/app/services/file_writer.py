@@ -14,7 +14,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
 
-from app.services import edit_lock, pnl_source_guard, trial_sets
+from app.services import checkpoints, edit_lock, pnl_source_guard, trial_sets
 from app.services.code_view import code_only_lines, code_only_text
 from app.services.watcher import file_watcher
 
@@ -228,7 +228,15 @@ def apply_function_change(
     return updated_source
 
 
-def write_model_source(path: Path | str, source: str, *, write=None) -> None:
+def write_model_source(
+    path: Path | str,
+    source: str,
+    *,
+    write=None,
+    reason: str = "write",
+    detail: str | None = None,
+    checkpoint: bool = True,
+) -> None:
     """Write model source to disk, telling the file watcher it was us.
 
     Every write to a model `.py` goes through here. The watcher records the
@@ -239,12 +247,23 @@ def write_model_source(path: Path | str, source: str, *, write=None) -> None:
     ``write_text``: the AI assistant's file proposals land by an atomic
     rename inside a folder held open, which a path write can't match
     (#179). The checks and the watcher's notice are the same either way.
+
+    Before the file is replaced, its current content is kept as a checkpoint
+    (#722) when checkpoints are on: ``reason`` says why ("save", "graph",
+    "assistant", "reset", …; ``checkpoints.REASONS``) and ``detail`` what (the
+    operation). Every path that replaces a model's file comes through here, so
+    none of them can lose the previous version. ``checkpoint=False`` is only
+    for putting a file back after a change that failed: the failed text is not
+    a version anyone had.
     """
     path = Path(path)
     # A file of the active PsyNeuLink is written only when its source allows
     # it: never for GitHub or PyPI, and for the user's own local checkout
     # unless they protected it (#1225, #1305).
     pnl_source_guard.guard_write(path)
+    if checkpoint:
+        # Never raises: a checkpoint that can't be taken doesn't stop the save.
+        checkpoints.before_replace(path, source, reason=reason, detail=detail)
     # Tell the watcher *before* writing, not after. The filesystem event can be
     # delivered to the watcher thread before a subsequent call here would land
     # — inotify is fast enough that it reliably is — and an event that arrives
@@ -303,7 +322,9 @@ def write_text_atomically(path: Path | str, text: str) -> None:
         raise
 
 
-def write_generated_source(path: Path | str, source: str, operation: str = "edit") -> None:
+def write_generated_source(
+    path: Path | str, source: str, operation: str = "edit", *, checkpoint: bool = True
+) -> None:
     """Write source PsyNeuView composed, refusing to write what it cannot read.
 
     Every write on this path was assembled by the app — a structural change, a
@@ -340,10 +361,10 @@ def write_generated_source(path: Path | str, source: str, operation: str = "edit
             f"unchanged. This is a bug in PsyNeuView, not in your model — "
             f"please report it."
         ) from e
-    write_model_source(path, source)
+    write_model_source(path, source, reason="graph", detail=operation, checkpoint=checkpoint)
 
 
-def save_source(file_path: str, source: str) -> None:
+def save_source(file_path: str, source: str, *, reason: str = "save") -> None:
     """Write source code directly to the file (from code editor saves).
 
     Not validated on purpose — see write_generated_source. This is the user's
@@ -355,7 +376,7 @@ def save_source(file_path: str, source: str) -> None:
     exactly as it was; the route answers 409 ``model_view_only``.
     """
     guard_edit(file_path)
-    write_model_source(file_path, source)
+    write_model_source(file_path, source, reason=reason)
 
 
 def guard_edit(path: Path | str) -> None:

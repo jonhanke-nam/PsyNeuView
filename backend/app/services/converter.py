@@ -229,7 +229,7 @@ def convert_to_standard_format(
             new_source = _standard_source_in_sandbox(file_path)
         else:
             new_source = standard_source(file_path)
-    write_model_source(path, new_source)
+    write_model_source(path, new_source, reason="convert", detail="convert to standard format")
     return new_source
 
 
