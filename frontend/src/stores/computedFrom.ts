@@ -28,6 +28,7 @@ export const INPUT_KEYS = [
   "composition",
   "inputs",
   "runSettings",
+  "weights",
   "learnSettings",
   "viewOptions",
 ] as const;
@@ -43,6 +44,7 @@ export const INPUT_WORDS: Record<InputKey, string> = {
   composition: "another composition is chosen",
   inputs: "the inputs changed",
   runSettings: "the run settings changed",
+  weights: "the trained weights changed",
   learnSettings: "the learning settings changed",
   viewOptions: "the view options changed",
 };
@@ -89,7 +91,8 @@ export function outOfDateText(changed: InputKey[], since = "this run"): string {
 interface InputVersionsState {
   /**
    * The versions of the inputs that panels publish (the Run panel publishes
-   * `inputs` and `runSettings`). The model's code and the chosen composition
+   * `inputs` and `runSettings`, the Learn panel `learnSettings`, and the
+   * trained-weights store `weights`, #672/#724). The model's code and the chosen composition
    * are read from the model store where they are checked, not kept here.
    */
   versions: ComputedFrom;

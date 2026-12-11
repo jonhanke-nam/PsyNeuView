@@ -49,6 +49,8 @@ import { registerCommand } from "./shortcuts/commands";
 import { setPanelVisibleOrExplain } from "./shortcuts/lastPanel";
 import { useAppShortcuts } from "./shortcuts/useAppShortcuts";
 import { useModelStore } from "./stores/modelStore";
+import { useOutOfDate } from "./stores/outOfDateStore";
+import { installAutoRerun, useOutOfDateTabs } from "./utils/autoRerun";
 import { useNotificationStore } from "./stores/notificationStore";
 import { DEFAULT_INNER_SIZES, DEFAULT_OUTER_SIZES, useLayoutStore, type BottomDock } from "./stores/layoutStore";
 import { importModelFiles } from "./utils/importModelFiles";
@@ -111,6 +113,19 @@ export default function App() {
   // in the Mac app and Settings ▸ About ▸ Download diagnostics in a browser.
   useEffect(() => installDiagnostics(), []);
   useEffect(() => noteUiFact({ activeBottomTab: bottomTab }), [bottomTab]);
+
+  // #724: the out-of-date summary needs to know which tab is showing (a view
+  // on another tab, or in a folded panel, is hidden) and to open one.
+  useEffect(() => useOutOfDate.getState().setShown(bottomTab, bottomVisible), [bottomTab, bottomVisible]);
+  useEffect(() => {
+    useOutOfDate.getState().setOpenTab((tab) => {
+      useLayoutStore.getState().setPanelVisible("bottom", true);
+      setBottomTab(tab);
+    });
+    return () => useOutOfDate.getState().setOpenTab(null);
+  }, []);
+  useEffect(() => installAutoRerun(), []);
+  const outOfDateTabs = useOutOfDateTabs();
 
   // #673: the Inspector's "Open in the Run tab" shows that tab; the tab
   // itself takes the request and chooses the set.
@@ -311,6 +326,7 @@ export default function App() {
                             <TabButton
                               label="Run"
                               active={bottomTab === "run"}
+                              outOfDate={outOfDateTabs.has("run")}
                               onClick={() => setBottomTab("run")}
                             />
                             {/* Async training jobs (#534/#536): kept as its own tab
@@ -320,6 +336,7 @@ export default function App() {
                             <TabButton
                               label="Learn"
                               active={bottomTab === "learn"}
+                              outOfDate={outOfDateTabs.has("learn")}
                               onClick={() => setBottomTab("learn")}
                             />
                             {/* Run State tab — the unified "what's happening at
@@ -329,6 +346,7 @@ export default function App() {
                             <TabButton
                               label="Run State"
                               active={bottomTab === "runstate"}
+                              outOfDate={outOfDateTabs.has("runstate")}
                               onClick={() => setBottomTab("runstate")}
                             />
                             {/* TODO: show_graph tab is slated for future deprecation.
@@ -336,6 +354,7 @@ export default function App() {
                             <TabButton
                               label="show_graph"
                               active={bottomTab === "showgraph"}
+                              outOfDate={outOfDateTabs.has("showgraph")}
                               onClick={() => setBottomTab("showgraph")}
                             />
                             <TabButton
@@ -471,14 +490,21 @@ function TabButton({
   label,
   active,
   onClick,
+  outOfDate = false,
 }: {
   label: string;
   active: boolean;
   onClick: () => void;
+  /** #724: something on this tab is out of date: a small dot, no movement. */
+  outOfDate?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
+      // A description, not the name: the tab is still called "Run".
+      aria-description={outOfDate ? "Out of date" : undefined}
+      data-out-of-date={outOfDate ? "true" : undefined}
+      data-tip={outOfDate ? `${label}: out of date. The status bar lists what changed.` : undefined}
       // Stable handle for the tabs: "Run State" -> tab-run-state. Tests and
       // guided walkthroughs both need to point at a tab without matching on
       // its visible label, which is free to be reworded.
@@ -492,9 +518,24 @@ function TabButton({
         border: "none",
         borderBottom: active ? "2px solid var(--pnv-primary)" : "2px solid transparent",
         cursor: "pointer",
+        // Room for the dot is kept always, so a dot coming or going moves nothing.
+        position: "relative",
       }}
     >
       {label}
+      <span
+        aria-hidden
+        data-testid={outOfDate ? `tab-${label.toLowerCase().replace(/\s+/g, "-")}-out-of-date` : undefined}
+        style={{
+          position: "absolute",
+          top: 5,
+          right: 6,
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          background: outOfDate ? "var(--pnv-warning)" : "transparent",
+        }}
+      />
     </button>
   );
 }

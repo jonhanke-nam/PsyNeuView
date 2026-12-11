@@ -17,6 +17,7 @@ import { changedInputs, versionOf, type ComputedFrom } from "@/stores/computedFr
 import { STALE_STYLE } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { useOutOfDate } from "@/stores/outOfDateStore";
 import { rebuildGraph } from "@/utils/graphView";
 import {
   centredPan,
@@ -118,6 +119,9 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     [pictureFrom, codeVersion, compositionName, optionsVersion],
   );
 
+  // #724: how long the last picture took, for Bring up to date's estimate.
+  const [lastDrawMs, setLastDrawMs] = useState<number | null>(null);
+
   const fetchShowGraph = useCallback(async () => {
     if (!filePath || !compositionName) return;
 
@@ -128,6 +132,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     if (!activeIsAutodiff) delete effectiveOptions.show_pytorch;
 
     const fetchId = ++fetchIdRef.current;
+    const t0 = performance.now();
     const from: ComputedFrom = { code: codeVersion, composition: compositionName, viewOptions: optionsVersion };
     setLoading(true);
     setError(null);
@@ -157,6 +162,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       // see the layout effect below.
       setSvg(data.svg);
       setPictureFrom(from);
+      setLastDrawMs(performance.now() - t0);
     } catch (e: any) {
       if (fetchId === fetchIdRef.current) {
         setError(e.message || "show_graph request failed");
@@ -184,6 +190,28 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     fetchedFor.current = { fetch: fetchShowGraph, nodeCount };
     fetchShowGraph();
   }, [active, fetchShowGraph, nodeCount]);
+
+  // #724: what the out-of-date summary needs from this view. A picture
+  // that is out of date is one drawn while the tab was hidden (showing, it is
+  // redrawn at once); Bring up to date redraws it without opening the tab.
+  const drawRef = useRef(fetchShowGraph);
+  drawRef.current = fetchShowGraph;
+  const nodeCountRef = useRef(nodeCount);
+  nodeCountRef.current = nodeCount;
+  const redraw = useCallback(() => {
+    // Opening the tab later needn't draw the same picture again.
+    fetchedFor.current = { fetch: drawRef.current, nodeCount: nodeCountRef.current };
+    return drawRef.current();
+  }, []);
+  useEffect(() => {
+    useOutOfDate.getState().publish("showgraph", {
+      because: svg ? pictureStale : [],
+      refresh: redraw,
+      ready: !!filePath && !!compositionName && !loading,
+      busy: loading,
+      lastMs: lastDrawMs,
+    });
+  }, [svg, pictureStale, redraw, filePath, compositionName, loading, lastDrawMs]);
 
   // Live zoom/pan for the imperative wheel/drag handlers (avoids stale
   // closures). Pan is a translate offset applied with the scale transform —

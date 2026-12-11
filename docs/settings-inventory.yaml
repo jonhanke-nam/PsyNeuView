@@ -476,6 +476,37 @@ settings:
       Composition.run. On: the per-element boxes the Run tab had before,
       for 1-D inputs. Both edit the same text; what runs is the same.
 
+  - id: results-on-change
+    label: General ▸ Running models ▸ When something a result depends on changes
+    keywords: ["out of date", "stale", "autorun", "auto-run", "automatic", "re-run", "rerun", "lazy", "marimo", "bring up to date", "sync"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.results.onChange)
+    control: setting-results-on-change
+    notes: >-
+      Mark it out of date (default) or Re-run automatically when it's quick
+      (#724, like marimo's lazy and autorun). Automatic redoes Run results
+      only when the last run took less than the limit below, the code in the
+      editor builds, and typing has paused for the live preview's delay; it
+      tries once per state of the inputs, so a slow or failing run stays
+      marked out of date. Learn is never automatic (training is slow and
+      changes the weights); show_graph already redraws itself while its tab
+      shows and on opening. Off by default: automatic behaviour only by
+      consent. Whatever the choice, the status bar lists everything out of
+      date, with Bring up to date.
+
+  - id: results-auto-limit
+    label: General ▸ Running models ▸ Only when the last run took less than N seconds
+    keywords: ["out of date", "automatic", "re-run", "quick", "threshold", "limit"]
+    home: settings
+    section: general
+    storage: browser localStorage (psyneuview.results.autoLimitSeconds)
+    control: setting-results-auto-limit
+    shown_when: When something a result depends on changes is Re-run automatically
+    notes: >-
+      0.5 to 60 seconds, default 2 (#724). A run that took this long or
+      longer is marked out of date instead of re-run.
+
   - id: run-time-limit
     label: General ▸ Running models ▸ Stop a run after N seconds
     keywords: ["timeout", "time limit", "stop", "run", "stuck", "never finishes"]

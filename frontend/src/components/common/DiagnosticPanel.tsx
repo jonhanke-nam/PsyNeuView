@@ -14,6 +14,7 @@ import { DialogHeader } from "./dialog/DialogHeader";
 import { useDismiss } from "./dialog/useDismiss";
 import { Button } from "./Button";
 import { SyncIndicator } from "./SyncIndicator";
+import { OutOfDateSummary } from "./OutOfDateSummary";
 import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
@@ -165,7 +166,10 @@ export function DiagnosticPanel() {
       </button>
       {/* #103: the file-watch status lives here, not in a row of its own,
           at the right end of the bar. */}
-      <span style={{ marginLeft: "auto", display: "flex", alignItems: "center" }}>
+      {/* #724: everything out of date, shown only while something is; it
+          gives way (its names first) rather than move anything. */}
+      <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", minWidth: 0 }}>
+        <OutOfDateSummary />
         <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
         <SyncIndicator />
       </span>
