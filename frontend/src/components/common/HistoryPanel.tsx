@@ -32,6 +32,7 @@
  * (#712); it used to have a button of its own in the toolbar.
  */
 
+import { useCheckpointsStore } from "@/stores/checkpointsStore";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { useEffect, useRef, useState } from "react";
@@ -290,6 +291,19 @@ export function HistoryPanel() {
               >
                 Changes since save…
               </Button>
+              {/* #722: the versions PsyNeuView keeps, across sessions. */}
+              <Button
+                kind="link"
+                data-testid="history-versions"
+                onClick={() => {
+                  setOpen(false);
+                  useCheckpointsStore.getState().openVersions();
+                }}
+                data-tip="Versions of this model kept across sessions (File ▸ Versions…)"
+              >
+                Versions…
+              </Button>
+              <span style={{ flex: 1 }} />
               <span style={{ fontSize: "var(--pnv-fs-10)", color: unsaved ? "var(--pnv-unsaved)" : "var(--pnv-text-faint)" }}>
                 {unsaved ? "unsaved changes" : "all saved"}
               </span>
