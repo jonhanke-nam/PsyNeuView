@@ -224,6 +224,26 @@ test.describe("Everything out of date, in one place (#724)", { tag: "@ci" }, () 
   });
 });
 
+test.describe("Performance (#724)", { tag: "@ci" }, () => {
+  test("typing in the editor doesn't change the summary per keystroke", async ({ page }) => {
+    test.setTimeout(180_000);
+    await openPath(page, scratch(readFileSync(fixturePath("two_mech_projection"), "utf8"), "two_mech_projection.py"));
+    await run(page);
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("ControlOrMeta+End");
+    const changes = () => page.evaluate(() => (window as any).__pnvOutOfDateTest.changes() as number);
+    const before = await changes();
+    const typed = "\n# sixty characters typed one at a time, as a person would type";
+    await page.keyboard.type(typed, { delay: 25 });
+    await expect(summary(page)).toBeVisible({ timeout: 15_000 });
+    const during = (await changes()) - before;
+    // The run's answer changes once edits pause (and the bar learns of it);
+    // nothing per key. A handful at most, against ${typed.length} keys.
+    expect(during).toBeLessThanOrEqual(4);
+    console.log(`[#724 perf] ${typed.length} keys typed, summary store changed ${during} times`);
+  });
+});
+
 test.describe("Lazy or automatic (#724)", { tag: "@ci" }, () => {
   test.afterEach(async ({ page }) => {
     await page.evaluate(() => {

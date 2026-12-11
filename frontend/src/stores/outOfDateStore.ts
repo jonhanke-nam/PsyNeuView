@@ -255,3 +255,16 @@ export async function bringUpToDate(ids?: ViewId[]): Promise<void> {
     useOutOfDate.getState().setBringing(false);
   }
 }
+
+/**
+ * For the e2e suite only (a browser under automation, as `__pnvStalenessTest`):
+ * how many times the summary's store has changed, so a test can check that
+ * typing in the editor doesn't change it per keystroke (#724).
+ */
+if (typeof window !== "undefined" && typeof navigator !== "undefined" && navigator.webdriver) {
+  let changes = 0;
+  useOutOfDate.subscribe(() => {
+    changes += 1;
+  });
+  (window as unknown as { __pnvOutOfDateTest?: unknown }).__pnvOutOfDateTest = { changes: () => changes };
+}
