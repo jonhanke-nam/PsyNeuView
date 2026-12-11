@@ -76,6 +76,14 @@ async function typeIntoEditor(page: Page, text: string) {
 
 const editorText = (page: Page) => page.locator(".cm-content");
 
+/** Save, and wait for the save to land: the file is written about a second
+ * before the reply comes back (the model is rebuilt in between), and the
+ * page counts the code as saved only on the reply. */
+async function saveAndWait(page: Page) {
+  await page.getByTestId("toolbar-save").click();
+  await expect(page.getByTestId("unsaved-dot")).toHaveCount(0, { timeout: 30_000 });
+}
+
 async function openFileMenu(page: Page) {
   await page.getByTestId("open-menu").click();
   await expect(page.getByTestId("open-menu-list")).toBeVisible();
@@ -192,7 +200,7 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     const model = scratchModel();
     await openModel(page, model);
     await typeIntoEditor(page, EDITED);
-    await page.getByTestId("toolbar-save").click();
+    await saveAndWait(page);
     await expect.poll(() => readFileSync(model, "utf8")).toBe(EDITED);
     await expect.poll(async () => (await list(page, model)).length).toBe(1);
 
@@ -224,13 +232,58 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     await expect(editorText(page)).toContainText("# edited in PsyNeuView");
   });
 
+  // Caught by CI (#722): on a slower machine a Restore made while a Save was
+  // still out was marked saved when the Save's reply came back, so the
+  // unsaved dot went and the restored code counted as on disk; the reply's
+  // older graph also wrote its layout over the restored one and took ⌘Z.
+  test("a Restore made while a Save is still out stays unsaved, and ⌘Z still takes it back", async ({ page }) => {
+    test.setTimeout(180_000);
+    await setCheckpoints(page, { enabled: true, asked: true });
+    const model = scratchModel();
+    await openModel(page, model);
+    await typeIntoEditor(page, EDITED);
+    // Hold the Save's reply until the Restore is done; the file is written
+    // (and its version kept) before the reply, as on a slow machine.
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let replied = false;
+    await page.route("**/api/model/save-source", async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+      replied = true;
+    });
+    await page.getByTestId("toolbar-save").click();
+    await expect.poll(() => readFileSync(model, "utf8")).toBe(EDITED);
+    await expect.poll(async () => (await list(page, model)).length).toBe(1);
+
+    await openVersions(page);
+    await page.getByTestId("versions-restore").click();
+    await expect(page.getByTestId("versions-panel")).toHaveCount(0);
+    await expect(editorText(page)).not.toContainText("# edited in PsyNeuView");
+    release();
+    await expect.poll(() => replied).toBe(true);
+    await page.waitForTimeout(500); // the reply is handled
+    await page.unroute("**/api/model/save-source");
+
+    // The restored code isn't on disk, and the page says so.
+    expect(readFileSync(model, "utf8")).toBe(EDITED);
+    await expect(editorText(page)).not.toContainText("# edited in PsyNeuView");
+    await expect(page.getByTestId("unsaved-dot")).toBeVisible();
+    // One ⌘Z takes the Restore back, to the saved code: nothing unsaved.
+    await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editorText(page)).toContainText("# edited in PsyNeuView");
+    await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
+  });
+
   test("Open as a copy writes a new file beside the model and opens it", async ({ page }) => {
     test.setTimeout(180_000);
     await setCheckpoints(page, { enabled: true, asked: true });
     const model = scratchModel();
     await openModel(page, model);
     await typeIntoEditor(page, EDITED);
-    await page.getByTestId("toolbar-save").click();
+    await saveAndWait(page);
     await expect.poll(async () => (await list(page, model)).length).toBe(1);
     await openVersions(page);
     await page.getByTestId("versions-open-copy").click();
@@ -418,7 +471,7 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     expect((await layoutAt(111)).ok()).toBe(true);
     // Save: the version kept before it has the code and the layout at x = 111.
     await typeIntoEditor(page, EDITED);
-    await page.getByTestId("toolbar-save").click();
+    await saveAndWait(page);
     await expect.poll(() => readFileSync(model, "utf8")).toBe(EDITED);
     await expect.poll(async () => (await list(page, model)).length).toBe(1);
     expect((await layoutAt(999)).ok()).toBe(true);
