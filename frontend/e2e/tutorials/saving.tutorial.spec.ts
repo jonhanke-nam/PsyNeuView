@@ -2,8 +2,9 @@
  * Tutorial capture + verification — "Saving & exporting a model" (#687, #662).
  *
  * Verifies the Save flow (the toolbar Save button enables when there are unsaved
- * changes and disables once saved) and the unified "Save a copy as…" dialog,
- * which offers the .py copy plus export formats (.pnlproject, MDF YAML/JSON).
+ * changes and disables once saved), the unified "Save a copy as…" dialog,
+ * which offers the .py copy plus export formats (.pnlproject, MDF YAML/JSON),
+ * and File ▸ Save a version… and Versions… (#722).
  *
  * Does NOT confirm "Save a copy as…" (that would write a new file / trigger a
  * download); it only verifies the formats are offered, then cancels.
@@ -58,5 +59,32 @@ test.describe("Tutorial: Saving & exporting a model", () => {
     await expect(formatSelect).toContainText("MDF (JSON)");
     await page.screenshot({ path: shot("02-save-copy-dialog.png") });
     await page.getByRole("button", { name: "Cancel" }).click();
+
+    // Versions (#722): Save a version… keeps the editor's code by name, and
+    // Versions… compares it with the editor. Neither writes the file.
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("# trying something\n");
+    await page.getByTestId("open-menu").click();
+    await expect(page.getByTestId("file-menu-versions")).toBeVisible();
+    await page.getByTestId("file-menu-save-version").hover();
+    await page.screenshot({ path: shot("03-file-menu-versions.png") });
+    await page.getByTestId("file-menu-save-version").click();
+    await page.getByTestId("save-version-name").fill("before trying something");
+    await page.getByTestId("save-version-save").click();
+    await expect(page.getByTestId("save-version-dialog")).toHaveCount(0);
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("# and something else\n");
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-versions").click();
+    await expect(page.getByTestId("versions-panel")).toBeVisible();
+    await expect(page.getByTestId("versions-row-name").first()).toHaveText("before trying something");
+    await expect(page.getByTestId("versions-diff")).toContainText("# and something else");
+    // The notices from loading and saving the version would cover the panel's ×.
+    for (const b of await page.getByTestId("notification-dismiss").all()) await b.click().catch(() => {});
+    await page.screenshot({ path: shot("04-versions-panel.png") });
+    await page.getByTestId("versions-close").click();
+    await expect(page.getByTestId("versions-panel")).toHaveCount(0);
   });
 });
