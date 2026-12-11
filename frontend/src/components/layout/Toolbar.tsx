@@ -55,7 +55,7 @@ import { DeveloperBadge } from "@/components/common/DeveloperBadge";
 import { DeveloperModeIndicator } from "./DeveloperModeIndicator";
 import { HelpMenu, OPEN_TUTORIALS_MENU } from "./HelpMenu";
 import { onOpenSettings, type SettingsSectionId } from "@/components/common/settings/sections";
-import { onOpenSettingsRequest } from "@/utils/macAppSettings";
+import { onOpenAboutRequest, onOpenSettingsRequest } from "@/utils/macAppSettings";
 import {
   DEFAULT_SECTION_ORDER,
   SECTION_ORDER_CHANGED,
@@ -317,6 +317,8 @@ export function Toolbar() {
     setSettingsOpen(true);
   }, []);
   useEffect(() => onOpenSettingsRequest(() => openSettingsAt(null)), [openSettingsAt]);
+  // The Mac app's About PsyNeuView opens Settings ▸ About: one home for About (#729).
+  useEffect(() => onOpenAboutRequest(() => openSettingsAt("about")), [openSettingsAt]);
   useEffect(() => onOpenSettings(openSettingsAt), [openSettingsAt]);
   const [githubLoaderOpen, setGithubLoaderOpen] = useState(false);
   const [devTestsOpen, setDevTestsOpen] = useState(false);
