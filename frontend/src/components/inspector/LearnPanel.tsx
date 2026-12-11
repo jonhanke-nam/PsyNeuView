@@ -42,6 +42,7 @@ import { changedInputs, useInputVersions, versionOf, type ComputedFrom } from "@
 import { CHECK_DELAY_MS } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { useOutOfDate } from "@/stores/outOfDateStore";
 
 interface PortInfo {
   name: string;
@@ -234,6 +235,8 @@ export function LearnPanel() {
   // When training was submitted, for the activity log's duration (#1287).
   const learnStartedAt = useRef(0);
   const learnElapsed = () => Math.round(performance.now() - learnStartedAt.current);
+  // #724: how long the last training took, for Bring up to date's estimate.
+  const [lastLearnMs, setLastLearnMs] = useState<number | null>(null);
   const [progress, setProgress] = useState<ProgressEvent[]>([]);
   const [result, setResult] = useState<JobResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -244,6 +247,7 @@ export function LearnPanel() {
   // (the event stream and its polling fallback) meet.
   useEffect(() => {
     if (phase !== "done" || !result) return;
+    setLastLearnMs(learnElapsed());
     // #672: the model now uses the weights this Learn ended with, computed
     // from the code, composition and settings it was submitted with (#674).
     if (filePath) {
@@ -759,6 +763,23 @@ export function LearnPanel() {
       // The SSE error path will surface any real failure.
     }
   }, [jobId]);
+
+  // #724: what the out-of-date summary needs from this view: whether the
+  // training shown is out of date (the one check's answer above), Learn
+  // again, and how long the last training took. Never redone automatically.
+  const startRef = useRef(handleStart);
+  startRef.current = handleStart;
+  const refreshLearn = useCallback(() => startRef.current(), []);
+  const learnBusy = phase === "submitting" || phase === "running";
+  useEffect(() => {
+    useOutOfDate.getState().publish("learn", {
+      because: phase === "done" ? learnStale : [],
+      refresh: refreshLearn,
+      ready: !learnBusy && allCellsValid && lrValid && !!compositionName,
+      busy: learnBusy,
+      lastMs: lastLearnMs,
+    });
+  }, [phase, learnStale, refreshLearn, learnBusy, allCellsValid, lrValid, compositionName, lastLearnMs]);
 
   // ---- Render -------------------------------------------------------------
 
