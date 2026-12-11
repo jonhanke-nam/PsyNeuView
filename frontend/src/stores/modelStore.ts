@@ -961,8 +961,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
       // Another model opened while this save was out (#386): the save landed,
       // but its graph is the old model's and must not replace the new one.
       if (get().filePath !== filePath) return true;
-      // Authoritative: reconciles savedSource and drops the preview.
-      get().loadModelFromServer(data.model, data.layout);
+      // Authoritative: reconciles savedSource and drops the preview. Only the
+      // text sent is on disk: a change made while the save was out (a
+      // Restore, an Undo) stays unsaved, and the save's older graph isn't
+      // applied over it (#722).
+      if (get().source !== source) {
+        set({ savedSource: source });
+      } else {
+        get().loadModelFromServer(data.model, data.layout);
+      }
       return true;
     } catch (e) {
       record("model", `Save failed: ${filePath}`, { path: filePath, reason: String(e) });

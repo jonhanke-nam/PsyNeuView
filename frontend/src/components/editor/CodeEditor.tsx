@@ -616,8 +616,17 @@ export function CodeEditor() {
         return;
       }
       const data = await resp.json();
-      // Always load model (even with errors, so error state is in the store)
-      loadModelFromServer(data.model, data.layout);
+      // Always load model (even with errors, so error state is in the store),
+      // unless the editor changed while the save was out (a Restore, an
+      // Undo, #722): then only the text sent is on disk, so that is what is
+      // marked saved, and the newer change stays unsaved. Its older graph
+      // isn't applied either: it would write its layout over a restored one
+      // and add a History step ahead of the Restore.
+      if (useModelStore.getState().source !== currentSource) {
+        useModelStore.setState({ savedSource: currentSource });
+      } else {
+        loadModelFromServer(data.model, data.layout);
+      }
       // Written: mark it in History, on the step that holds this text (#1349).
       recordSave(currentSource, {
         at: Date.now(),
