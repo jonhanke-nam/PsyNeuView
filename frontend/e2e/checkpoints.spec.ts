@@ -348,19 +348,18 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("setting-checkpoints-minutes")).toHaveCount(0);
   });
 
-  test("Show Save button: Automatic hides it while autosave is on, and nothing in the toolbar moves", async ({ page }) => {
+  test("Show Save button: Automatic hides it while autosave is on, and closes the gap", async ({ page }) => {
     test.setTimeout(120_000);
     const model = scratchModel();
     await openModel(page, model);
     const save = page.getByTestId("toolbar-save");
     await expect(save).toBeVisible();
-    const after = () =>
-      save.evaluate((el) => {
-        const next = el.nextElementSibling as HTMLElement | null;
-        const r = el.getBoundingClientRect();
-        return { x: r.x, width: r.width, nextX: next ? next.getBoundingClientRect().x : null };
-      });
-    const before = await after();
+    const titleX = async () => (await page.getByTestId("model-title").boundingBox())!.x;
+    const redoRight = async () => {
+      const b = (await page.getByTestId("redo-button").boundingBox())!;
+      return b.x + b.width;
+    };
+    const before = await titleX();
 
     // Autosave on, in Settings (a long delay, so this test's edit isn't saved).
     await setAutosave(page, { seconds: 600 });
@@ -368,9 +367,11 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     await page.getByTestId("setting-autosave").check();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("settings-panel")).toHaveCount(0);
-    await expect(save).toBeHidden();
-    await expect(save).toHaveAttribute("data-save-button", "hidden");
-    expect(await after()).toEqual(before);
+    await expect(save).toHaveCount(0);
+    // No gap where it was: the title moved up to the undo buttons.
+    const after = await titleX();
+    expect(after).toBeLessThan(before - 30);
+    expect(after - (await redoRight())).toBeLessThan(40);
     // File ▸ Save and the unsaved dot are still there.
     await typeIntoEditor(page, EDITED);
     await expect(page.getByTestId("unsaved-dot")).toBeVisible();
@@ -378,6 +379,12 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("file-menu-save")).toBeVisible();
     await page.keyboard.press("Escape");
     await shot(page, "07-save-button-hidden-autosave-on", { x: 0, y: 0, width: 1280, height: 110 });
+
+    // While working it stays hidden: an edit, its build, the unsaved dot.
+    // (The undo count beside ↪ appearing is the toolbar's own, as before.)
+    await typeIntoEditor(page, MORE);
+    await page.waitForTimeout(2000);
+    await expect(save).toHaveCount(0);
 
     // Always shows it; Never takes it out.
     await page.getByTestId("settings-button").click();
@@ -392,5 +399,105 @@ test.describe("checkpoints: automatic versions (#722)", { tag: "@ci" }, () => {
     await page.getByTestId("setting-save-button").selectOption("never");
     await page.keyboard.press("Escape");
     await expect(save).toHaveCount(0);
+  });
+
+  test("Restore brings back the layout with the code, and one ⌘Z takes both back", async ({ page }) => {
+    test.setTimeout(180_000);
+    await setCheckpoints(page, { enabled: true, asked: true });
+    const model = scratchModel();
+    await openModel(page, model);
+    const layoutAt = async (x: number) =>
+      page.request.post("/api/model/save-layout", {
+        data: { file_path: model, positions: { sender_mech: { x, y: 400 }, receiver_mech: { x, y: 100 } } },
+      });
+    const savedX = async () => {
+      const r = await page.request.post("/api/model/sidecar", { data: { file_path: model, kind: "layout" } });
+      const content = (await r.json()).content as string;
+      return JSON.parse(content).positions.sender_mech.x as number;
+    };
+    expect((await layoutAt(111)).ok()).toBe(true);
+    // Save: the version kept before it has the code and the layout at x = 111.
+    await typeIntoEditor(page, EDITED);
+    await page.getByTestId("toolbar-save").click();
+    await expect.poll(() => readFileSync(model, "utf8")).toBe(EDITED);
+    await expect.poll(async () => (await list(page, model)).length).toBe(1);
+    expect((await layoutAt(999)).ok()).toBe(true);
+    expect(await savedX()).toBe(999);
+
+    await openVersions(page);
+    // This version kept no trained weights, so there's nothing to tick.
+    await expect(page.getByTestId("versions-weights")).toHaveCount(0);
+    await page.getByTestId("versions-restore").click();
+    await expect(editorText(page)).not.toContainText("# edited in PsyNeuView");
+    await expect.poll(savedX).toBe(111);
+
+    await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editorText(page)).toContainText("# edited in PsyNeuView");
+    await expect.poll(savedX).toBe(999);
+  });
+
+  test("Also restore trained weights: off by default, and only then are they put back", async ({ page }) => {
+    test.setTimeout(180_000);
+    await setCheckpoints(page, { enabled: true, asked: true });
+    const model = scratchModel();
+    await openModel(page, model);
+    const weights = path.join(path.dirname(model), "two_mech_projection.weights.yaml");
+    writeFileSync(weights, "# weights kept with the version\n");
+    const r = await page.request.post("/api/checkpoints", { data: { file_path: model, source: EDITED, reason: "editing" } });
+    expect(r.ok()).toBe(true);
+    writeFileSync(weights, "# weights trained since\n");
+
+    await openVersions(page);
+    const box = page.getByTestId("versions-weights-checkbox");
+    await expect(box).toBeVisible();
+    await expect(box).not.toBeChecked();
+    await shot(page, "03b-versions-weights-checkbox");
+    await page.getByTestId("versions-restore").click();
+    await expect(editorText(page)).toContainText("# edited in PsyNeuView");
+    expect(readFileSync(weights, "utf8")).toBe("# weights trained since\n");
+
+    // Again, ticked this time: back to the original code first, so there is something to restore.
+    await typeIntoEditor(page, BASE);
+    await openVersions(page);
+    await page.getByTestId("versions-row").last().click();
+    await page.getByTestId("versions-weights-checkbox").check();
+    await page.getByTestId("versions-restore").click();
+    await expect.poll(() => readFileSync(weights, "utf8")).toBe("# weights kept with the version\n");
+  });
+
+  test("hosted: versions are off, never asked, and the menu items say why", async ({ page }) => {
+    test.setTimeout(120_000);
+    // The server says it is the shared hosted PsyNeuView. The backend side is
+    // tested in test_checkpoint_routes.py with PSYNEUVIEW_DEPLOYMENT_MODE=hosted.
+    await page.route("**/api/settings/checkpoints", async (route) => {
+      if (route.request().method() !== "GET") {
+        return route.fulfill({ status: 409, json: { detail: "Versions aren't kept on the shared hosted PsyNeuView." } });
+      }
+      const real = await (await route.fetch()).json();
+      return route.fulfill({ json: { ...real, available: false, enabled: false, asked: true } });
+    });
+    const model = scratchModel();
+    await openModel(page, model);
+    await typeIntoEditor(page, EDITED);
+    await page.waitForTimeout(1000);
+    await expect(page.getByTestId("versions-consent")).toHaveCount(0);
+
+    await openFileMenu(page);
+    for (const id of ["file-menu-versions", "file-menu-save-version"]) {
+      await expect(page.getByTestId(id)).toHaveAttribute("aria-disabled", "true");
+      await expect(page.getByTestId(id)).toHaveAttribute("data-tip", "Versions aren't kept on the shared hosted PsyNeuView.");
+    }
+    await page.getByTestId("file-menu-versions").hover();
+    await shot(page, "08-hosted-versions-disabled");
+    await page.getByTestId("file-menu-versions").dispatchEvent("click");
+    await expect(page.getByTestId("versions-panel")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await openModelFilesSettings(page);
+    await expect(page.getByTestId("versions-hosted-note")).toHaveText("Versions aren't kept on the shared hosted PsyNeuView.");
+    await expect(page.getByTestId("setting-checkpoints")).toHaveCount(0);
+    await page.getByTestId("settings-versions").scrollIntoViewIfNeeded();
+    await shot(page, "09-hosted-settings-note");
   });
 });
