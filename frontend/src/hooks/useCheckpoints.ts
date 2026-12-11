@@ -32,6 +32,9 @@ declare global {
   }
 }
 
+/** How long after a change to the code it is looked at again, to tell an edit from an open. */
+const SETTLE_MS = 400;
+
 function intervalMs(): number {
   const override = typeof window !== "undefined" ? window.__pnvCheckpointIntervalMs : undefined;
   if (typeof override === "number" && override > 0) return override;
@@ -110,6 +113,8 @@ export function useCheckpoints() {
       timer = null;
       const m = useModelStore.getState();
       if (!useCheckpointsStore.getState().enabled || !m.filePath || !editable()) return;
+      // Saved since: the file has this code, and the save kept the one before.
+      if (m.source === m.savedSource) return;
       keep(m.filePath, m.source, "editing");
     };
 
@@ -131,9 +136,18 @@ export function useCheckpoints() {
         return;
       }
       if (s.savedSource !== prev.savedSource) void checkForError();
-      // An edit: the code changed and differs from the file.
+      // Maybe an edit: the code changed and differs from the file. Opening a
+      // model also passes through this (its code arrives a moment before the
+      // file's), so it is looked at again once things settle.
       if (s.source === prev.source || !s.filePath || s.source === s.savedSource) return;
-      if (!editable()) return;
+      if (!settle) settle = setTimeout(onEdit, SETTLE_MS);
+    });
+
+    let settle: ReturnType<typeof setTimeout> | null = null;
+    const onEdit = () => {
+      settle = null;
+      const m = useModelStore.getState();
+      if (!m.filePath || m.source === m.savedSource || !editable()) return;
       const cp = useCheckpointsStore.getState();
       if (!cp.loaded) return;
       if (!cp.enabled) {
@@ -141,7 +155,7 @@ export function useCheckpoints() {
         return;
       }
       if (!timer) timer = setTimeout(fire, intervalMs());
-    });
+    };
 
     const unsubSetting = useCheckpointsStore.subscribe((s, prev) => {
       // The settings arrived after the model opened (the first load).
@@ -168,6 +182,7 @@ export function useCheckpoints() {
 
     return () => {
       clear();
+      if (settle) clearTimeout(settle);
       unsubModel();
       unsubSetting();
       window.removeEventListener("pagehide", onUnload);

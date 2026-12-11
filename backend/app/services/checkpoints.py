@@ -372,7 +372,8 @@ def _public(entry: dict) -> dict:
 
 def _change(d: Path, older: Optional[dict], entry: dict) -> dict:
     if older is None:
-        return {"added": len(read_blob(d, entry["hash"]).splitlines()), "removed": 0}
+        # The oldest kept: there is nothing before it to measure against.
+        return {"added": len(read_blob(d, entry["hash"]).splitlines()), "removed": 0, "first": True}
     if older["hash"] == entry["hash"]:
         return {"added": 0, "removed": 0}
     a = read_blob(d, older["hash"]).decode("utf-8", "replace").splitlines()

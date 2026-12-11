@@ -62,7 +62,7 @@ export interface Checkpoint {
   detail?: string | null;
   extras: string[];
   /** Lines added and removed since the checkpoint before it. */
-  change?: { added: number; removed: number };
+  change?: { added: number; removed: number; first?: boolean };
 }
 
 /** What a reason means, as the Versions list says it. */

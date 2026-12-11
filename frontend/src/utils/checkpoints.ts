@@ -133,7 +133,8 @@ export function checkpointWhen(atSeconds: number, now = Date.now()): string {
 
 /** "+12 −3", or "no change". */
 export function changeLabel(c: Checkpoint): string | null {
-  if (!c.change) return null;
+  // The oldest kept has nothing before it to compare with.
+  if (!c.change || c.change.first) return null;
   const { added, removed } = c.change;
   if (!added && !removed) return "no change";
   return [added ? `+${added}` : null, removed ? `−${removed}` : null].filter(Boolean).join(" ");

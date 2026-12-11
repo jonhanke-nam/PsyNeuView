@@ -146,7 +146,7 @@ def test_list_is_newest_first_with_the_size_of_each_change(model, clock):
     assert [c["reason"] for c in listed] == ["save", "editing"]
     assert listed[0]["change"] == {"added": 2, "removed": 1}
     assert listed[0]["built"] is False
-    assert listed[1]["change"] == {"added": 2, "removed": 0}
+    assert listed[1]["change"] == {"added": 2, "removed": 0, "first": True}
 
 
 def test_rename_and_delete(model, clock):
