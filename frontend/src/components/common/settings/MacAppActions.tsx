@@ -64,6 +64,7 @@ export function CheckNowButton() {
       <Button
         data-testid="setting-check-now"
         kind="small"
+        size="slim"
         disabled={busy !== null}
         data-tip="Look for a new version of the app now (the app menu's Check for App Updates…)"
         onClick={() =>
@@ -123,6 +124,7 @@ function Tool({
     <Button
       {...rest}
       kind="small"
+      size="slim"
       disabled={!!disabledWhy || busy}
       data-tip={disabledWhy ?? tip}
       onClick={onClick}

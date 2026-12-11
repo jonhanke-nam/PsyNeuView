@@ -232,7 +232,9 @@ test.describe("Mac ↔ React parity: one home for About (#729)", { tag: "@ci" },
     expect(await copied(page)).toEqual([ABOUT_TEXT]);
     // Inside the app, Report a Problem gathers the diagnostics.
     await expect(page.getByTestId("setting-copy-diagnostics")).toHaveCount(0);
-    await shot(page, "02-settings-about-copy-versions-startup");
+    await shot(page, "02a-settings-about-startup-and-test-build");
+    await page.getByTestId("setting-copy-versions").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await shot(page, "02b-settings-about-copy-versions");
   });
 
   test("in a browser: Copy versions and Copy diagnostics, and none of the app's rows", async ({ page }) => {
@@ -306,6 +308,11 @@ test.describe("Mac ↔ React parity: Settings actions (#729)", { tag: "@ci" }, (
     expect(await ops(page)).toContain("runSetupWizard");
 
     await page.getByTestId("setting-developer-mode").check();
+    // Every new control meets the 24 px target floor.
+    for (const id of [...Object.keys(dev), "setting-rerun-setup"]) {
+      const box = await tools.getByTestId(id).boundingBox();
+      expect(box!.height, id).toBeGreaterThanOrEqual(24);
+    }
     for (const [id, op] of Object.entries(dev)) {
       await tools.getByTestId(id).click();
       expect(await ops(page), id).toContain(op);

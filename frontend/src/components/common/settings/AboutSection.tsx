@@ -204,6 +204,7 @@ function CopyVersions({
       <Button
         data-testid="setting-copy-versions"
         kind="small"
+        size="slim"
         data-tip={report?.text ? "Copy the versions, as the app's About window gives them" : "Copy the versions, for a problem report"}
         onClick={() => {
           navigator.clipboard.writeText(text()).then(
@@ -438,6 +439,7 @@ function DownloadDiagnostics() {
       <Button
         data-testid="setting-copy-diagnostics"
         kind="small"
+        size="slim"
         data-tip="Copy the same diagnostics as text, to paste into a problem report"
         onClick={() => {
           setError(null);
