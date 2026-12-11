@@ -1,7 +1,8 @@
 /**
  * Keeps `useRunResults().stale` true while anything the results were computed
  * from has changed (#337, #674): the model's code, the chosen composition, the
- * inputs or trial set, or the run settings.
+ * inputs or trial set, the run settings, or the weights in use (a Learn or a
+ * Reset since, #724).
  *
  * The check itself is `changedInputs` in `computedFrom.ts`, the one currency
  * check every derived view uses: the run records the versions of its inputs
@@ -60,6 +61,7 @@ export function currentRunInputs(source: string, composition?: string | null): C
     composition: composition ?? null,
     inputs: versions.inputs ?? null,
     runSettings: versions.runSettings ?? null,
+    weights: versions.weights ?? null,
   };
 }
 

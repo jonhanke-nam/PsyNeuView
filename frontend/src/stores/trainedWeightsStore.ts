@@ -8,7 +8,7 @@
  * GET /api/model/weights, and with every Learn and Run reply.
  */
 import { create } from "zustand";
-import { versionOf, type ComputedFrom } from "./computedFrom";
+import { useInputVersions, versionOf, type ComputedFrom } from "./computedFrom";
 
 export interface SavedWeightsInfo {
   savedAt?: string;
@@ -48,6 +48,24 @@ export function learnSettingsVersion(epochs: number, learningRate: number | null
   return versionOf({ epochs, learningRate });
 }
 
+/**
+ * The version of the weights in use (#724): a Run records it, and a Learn or a
+ * Reset changes it, so a run made with other weights is out of date. The
+ * code's own weights are one version; learned or saved weights are told apart
+ * by when they were trained and for how long. Unknown (no status yet) is null,
+ * which the one check never counts as a change.
+ */
+export function weightsVersion(status: WeightsStatus | null | undefined): string | null {
+  if (!status) return null;
+  if (status.inUse === "code") return "code";
+  return versionOf({ inUse: status.inUse, trainedAt: status.trainedAt ?? null, epochs: status.epochs ?? null });
+}
+
+/** Publish the weights' version for the one check (a no-op when it is unchanged). */
+function publish(status: WeightsStatus | null): void {
+  useInputVersions.getState().setVersion("weights", weightsVersion(status));
+}
+
 interface TrainedWeightsState {
   path: string | null;
   status: WeightsStatus | null;
@@ -69,19 +87,28 @@ export const useTrainedWeights = create<TrainedWeightsState>((set, get) => ({
   computedFrom: null,
   setComputedFrom: (path, from) => set({ path, computedFrom: from }),
   set: (path, status) => {
-    if (status) set({ path, status });
+    if (!status) return;
+    set({ path, status });
+    publish(status);
   },
   refresh: async (path, execPath) => {
     if (!path) {
       set({ path: null, status: null });
+      publish(null);
       return;
     }
-    if (get().path !== path) set({ path, status: null, computedFrom: null });
+    if (get().path !== path) {
+      set({ path, status: null, computedFrom: null });
+      publish(null);
+    }
     try {
       const resp = await fetch(`/api/model/weights?file_path=${encodeURIComponent(execPath || path)}`);
       if (!resp.ok) return;
       const status = (await resp.json()) as WeightsStatus;
-      if (get().path === path) set({ status });
+      if (get().path === path) {
+        set({ status });
+        publish(status);
+      }
     } catch {
       // The line just isn't shown; nothing else depends on it.
     }

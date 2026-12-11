@@ -17,6 +17,15 @@ import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { CHECKPOINT_LIMITS, HOSTED_NOTE, useCheckpointsStore, type CheckpointSettings } from "@/stores/checkpointsStore";
 import { useModelStore } from "@/stores/modelStore";
+import {
+  AUTO_LIMIT_MAX,
+  AUTO_LIMIT_MIN,
+  DEFAULT_AUTO_LIMIT_SECONDS,
+  ON_CHANGE_MODES,
+  clampAutoLimit,
+  useAutoRerun,
+  type OnChangeMode,
+} from "@/stores/autoRerunStore";
 import { deleteAllCheckpoints } from "@/utils/checkpoints";
 import { Button } from "../Button";
 import { RevealButton } from "./WhereThingsLive";
@@ -94,6 +103,7 @@ export function GeneralSection({
         <InputCellGridRow />
       </Group>
       <Group id="running-models" title="Running models">
+        <OnChangeRow />
         <RunTimeLimitRow />
       </Group>
       <Group id="busy-indicator" title="Busy indicator">
@@ -687,6 +697,74 @@ function BusyThresholdRow() {
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/**
+ * What happens when something a result depends on changes (#724): mark it
+ * out of date (the default), or re-run it automatically when it is quick.
+ * Off by default, as automatic behaviour is only by consent; Learn is never
+ * automatic. The time limit shows only with the automatic choice.
+ */
+function OnChangeRow() {
+  const mode = useAutoRerun((s) => s.mode);
+  const setMode = useAutoRerun((s) => s.setMode);
+  const limit = useAutoRerun((s) => s.limitSeconds);
+  const setLimit = useAutoRerun((s) => s.setLimitSeconds);
+  const [draft, setDraft] = useState(String(limit));
+  useEffect(() => setDraft(String(limit)), [limit]);
+  const commit = () => {
+    const n = clampAutoLimit(Number(draft));
+    setDraft(String(n));
+    setLimit(n);
+  };
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 10 }}>
+      <SettingLabel title="When something a result depends on changes" htmlFor="setting-results-on-change">
+        A result (a run, a training, a show_graph picture) records what it was computed from. When one of those
+        changes, Mark it out of date keeps the old values, dimmed, with a note and one action to bring them up to
+        date. Re-run automatically does that for you when the last run took less than the time below, the code
+        builds and you have paused typing; a slower one, or one that fails, is still marked out of date. Learn
+        is never re-run automatically: training takes time and changes the weights.
+      </SettingLabel>
+      <select
+        id="setting-results-on-change"
+        data-testid="setting-results-on-change"
+        value={mode}
+        onChange={(e) => setMode(e.target.value as OnChangeMode)}
+        style={{ marginTop: 6, fontSize: "var(--pnv-fs-12)", padding: "3px 6px" }}
+      >
+        {ON_CHANGE_MODES.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.label}
+            {m.id === "mark" ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+      {mode === "auto" && (
+        <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6 }}>
+          <span>Only when the last run took less than</span>
+          <input
+            type="number"
+            data-testid="setting-results-auto-limit"
+            min={AUTO_LIMIT_MIN}
+            max={AUTO_LIMIT_MAX}
+            step={0.5}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commit();
+            }}
+            style={{ width: 60, fontSize: "var(--pnv-fs-12)", padding: "2px 4px" }}
+          />
+          seconds
+          <span style={{ color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-12)" }}>
+            (default {DEFAULT_AUTO_LIMIT_SECONDS})
+          </span>
+        </label>
+      )}
     </div>
   );
 }

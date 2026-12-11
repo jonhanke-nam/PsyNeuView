@@ -56,6 +56,7 @@ import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } f
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { useInputVersions, versionOf } from "@/stores/computedFrom";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { useOutOfDate } from "@/stores/outOfDateStore";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
 import yaml from "js-yaml";
@@ -75,7 +76,7 @@ import { record as recordActivity } from "@/utils/activityLog";
 import type { ExecutionModeInfo, LabelsDicts } from "@/types/model";
 import { PnlCallLine } from "./PnlCallLine";
 import { TrainedWeightsLine } from "./TrainedWeightsLine";
-import { useTrainedWeights } from "@/stores/trainedWeightsStore";
+import { useTrainedWeights, weightsVersion } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
@@ -720,6 +721,8 @@ export function RunPanel() {
           composition: data.chosenComposition ?? null,
           inputs: inputsVersion(inputs),
           runSettings: runSettingsVersion(executionMode, inputs),
+          // #724: the weights it ran with (a later Learn or Reset changes them).
+          weights: weightsVersion(data.weights),
         };
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
@@ -1055,6 +1058,20 @@ export function RunPanel() {
     setRunAgain(() => runAgainRef.current());
     return () => setRunAgain(null);
   }, []);
+  // #724: what the out-of-date summary in the status bar needs from this
+  // view: whether it is out of date (the one check's answer, kept by
+  // runStaleness), its one action, and how long the last run took.
+  const lastRunMs = useRunTimingStore((s) => s.last?.total ?? null);
+  const refreshRun = useCallback(() => runAgainRef.current(), []);
+  useEffect(() => {
+    useOutOfDate.getState().publish("run", {
+      because: results && resultsStale ? staleBecause : [],
+      refresh: refreshRun,
+      ready: !running && !hasInvalid,
+      busy: running,
+      lastMs: lastRunMs,
+    });
+  }, [results, resultsStale, staleBecause, running, hasInvalid, lastRunMs, refreshRun]);
 
   // #542: an invalid input that is flagged, as opposed to a label still being
   // typed. When the only invalid input is one being typed, Run says why it is

@@ -430,10 +430,11 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .placement-row:hover {
   background: var(--pnv-primary-tint);
 }
-/* Not while the pointer is on the file-watch status, which is its own control,
-   nor while its popover is open (#103): a filter makes the bar a stacking
-   context, which would draw the popover underneath the panes below. */
-.diagnostics-collapsed-bar:hover:not(:has(.sync-indicator-zone:hover)):not(:has([data-testid="sync-popover"])) {
+/* Not while the pointer is on the file-watch status or the out-of-date
+   summary (#724), which are controls of their own, nor while either's popover
+   is open (#103): a filter makes the bar a stacking context, which would draw
+   the popover underneath the panes below. */
+.diagnostics-collapsed-bar:hover:not(:has(.sync-indicator-zone:hover)):not(:has(.out-of-date-zone:hover)):not(:has([data-testid="sync-popover"])):not(:has([data-testid="out-of-date-popover"])) {
   filter: brightness(0.97);
 }
 
@@ -448,6 +449,25 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
   flex: 1;
   min-width: 0;
   cursor: pointer;
+}
+/* #724: the bar stays one line, whatever shares it: its words give way with
+   an ellipsis rather than wrap (a wrap made the bar taller and moved the panes
+   below). The badge keeps its size. */
+.diagnostics-toggle > span:not([data-testid]) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* #724: in a narrow window the out-of-date summary keeps its count and Bring
+   up to date; the names (also in the count's list, and as tab dots) go. */
+.out-of-date-names {
+  max-width: 34vw;
+}
+@media (max-width: 999px) {
+  .out-of-date-names {
+    display: none;
+  }
 }
 .diagnostics-toggle:focus-visible {
   outline: 2px solid var(--pnv-primary);
