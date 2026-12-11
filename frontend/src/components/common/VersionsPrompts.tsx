@@ -29,7 +29,7 @@ import { recordAction } from "@/utils/history";
 import { recordPendingCodeEdit } from "@/hooks/useUndoRedo";
 
 const card: CSSProperties = {
-  width: 380,
+  width: 460,
   maxWidth: "calc(100vw - 32px)",
   padding: "10px 12px",
   borderRadius: 8,
