@@ -86,7 +86,7 @@ export function DictateButton({ value, onChange, targetRef, extraNames, testId, 
       : `Dictate your ${what}: hold to talk, or click to start and again to stop (${keys}). Speech is turned into text on this computer; no audio is kept.`;
 
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+    <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
       <Button
         kind="secondary"
         size="compact"
@@ -100,6 +100,8 @@ export function DictateButton({ value, onChange, targetRef, extraNames, testId, 
           if (e.button !== 0 || !d.available) return;
           // Keep focus in the box, so the words can be edited straight away.
           e.preventDefault();
+          // Letting go anywhere counts, even if the button moved under the pointer.
+          e.currentTarget.setPointerCapture?.(e.pointerId);
           if (d.phase === "idle") {
             pressedAt.current = Date.now();
             d.start();
@@ -131,8 +133,14 @@ export function DictateButton({ value, onChange, targetRef, extraNames, testId, 
       >
         <MicrophoneIcon />
       </Button>
-      {/* Always in the page, so the change is announced (#617: VoiceOver says "Listening"). */}
-      <span role="status" aria-live="polite" data-testid={`${testId}-status`} style={{ fontSize: "var(--pnv-fs-11)" }}>
+      {/* Always in the page, so the change is announced (#617: VoiceOver says "Listening").
+          Above the button, so nothing beside it moves while the microphone is open. */}
+      <span
+        role="status"
+        aria-live="polite"
+        data-testid={`${testId}-status`}
+        style={{ position: "absolute", bottom: "calc(100% + 4px)", right: 0, fontSize: "var(--pnv-fs-11)", width: "max-content", maxWidth: 320, textAlign: "right", pointerEvents: d.errorSettingsURL ? "auto" : "none" }}
+      >
         {listening ? (
           <span
             data-testid={`${testId}-listening`}
@@ -152,7 +160,7 @@ export function DictateButton({ value, onChange, targetRef, extraNames, testId, 
             Listening
           </span>
         ) : d.error ? (
-          <span data-testid={`${testId}-error`} style={{ color: "var(--pnv-text-muted)" }}>
+          <span data-testid={`${testId}-error`} style={{ display: "inline-block", padding: "2px 6px", borderRadius: 4, background: "var(--pnv-surface)", border: "1px solid var(--pnv-border-faint)", color: "var(--pnv-text-muted)" }}>
             {d.error}
             {d.errorSettingsURL && (
               <>

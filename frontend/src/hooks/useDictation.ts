@@ -76,7 +76,8 @@ export function useDictation({ value, onChange, extraNames }: DictationOptions):
   const runRef = useRef(0);
 
   const extraKey = (extraNames ?? []).join("\u0000");
-  const dictionary = useMemo(() => buildNameDictionary(extraNames ?? []), [extraKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Rebuilt only when the names change, not on every new array.
+  const dictionary = useMemo(() => buildNameDictionary(extraNames ?? []), [extraKey]);
 
   const shown = voiceInputShown({ enabled, hosted });
   const available = shown && !!engine;
