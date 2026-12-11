@@ -109,6 +109,10 @@ import {
 } from "@/utils/tutorialGuard";
 import { applyTutorialViewModes } from "@/utils/tutorialView";
 import { SAVE_COPY_EVENT, requestSaveCopy } from "@/utils/saveRequest";
+import { OPEN_PATH_EVENT } from "@/utils/openRequest";
+import { HOSTED_NOTE, useCheckpointsStore } from "@/stores/checkpointsStore";
+import { saveButtonState, useSaveButtonStore } from "@/stores/saveButtonStore";
+import { useAutosaveStore } from "@/stores/autosaveStore";
 import { stripProtectionLine } from "@/utils/protectionLine";
 import { AutosaveStatus } from "./AutosaveStatus";
 import { appendModelView, modelViewOptions, showGraphLoadRequest } from "@/utils/showGraphLoadRequest";
@@ -1738,6 +1742,32 @@ export function Toolbar() {
     }
   };
 
+  // Versions ▸ Open as a copy… (#722) opens the copy here, the same open as
+  // Open Recent. A ref, so the listener always calls this render's loader.
+  const loadFromPathRef = useRef(loadFromPath);
+  loadFromPathRef.current = loadFromPath;
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const path = (e as CustomEvent<{ path: string }>).detail?.path;
+      if (path) {
+        setCurrentDemo(null);
+        setPristineSource(null);
+        void loadFromPathRef.current(path);
+      }
+    };
+    window.addEventListener(OPEN_PATH_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_PATH_EVENT, onOpen);
+  }, []);
+
+  // Versions (#722) are off on the shared hosted PsyNeuView.
+  const versionsAvailable = useCheckpointsStore((s) => s.available);
+
+  // Show Save button (#722): Automatic hides it while autosave is on.
+  const saveButton = saveButtonState(
+    useSaveButtonStore((s) => s.mode),
+    useAutosaveStore((s) => s.enabled),
+  );
+
   // Group user models by folder
   const modelsByFolder = userModels.reduce<Record<string, UserModel[]>>((acc, m) => {
     const key = m.folder || "";
@@ -2355,6 +2385,27 @@ export function Toolbar() {
                 openSaveAs();
               }}
             />
+            {/* Checkpoints (#722): versions PsyNeuView keeps, never in the project folder. */}
+            <MenuItem
+              label="Save a version…"
+              testId="file-menu-save-version"
+              disabledReason={!filePath ? "No file loaded" : !versionsAvailable ? HOSTED_NOTE : null}
+              tip="Keep the code in the editor as a named version (kept by PsyNeuView, not in your project folder)"
+              onSelect={() => {
+                setDropdownOpen(false);
+                useCheckpointsStore.getState().setSaveVersionOpen(true);
+              }}
+            />
+            <MenuItem
+              label="Versions…"
+              testId="file-menu-versions"
+              disabledReason={!filePath ? "No file loaded" : !versionsAvailable ? HOSTED_NOTE : null}
+              tip="Earlier versions of this model: compare one with the editor, restore it, or open it as a copy"
+              onSelect={() => {
+                setDropdownOpen(false);
+                useCheckpointsStore.getState().openVersions();
+              }}
+            />
             {currentDemo && pristineSource && source !== pristineSource && (
               <MenuItem
                 label="Reset this demo model"
@@ -2416,6 +2467,7 @@ export function Toolbar() {
 
       {/* One click each, as before the menus (#712): also in Edit and File. */}
       <UndoRedoButtons />
+      {saveButton !== "gone" && (
       <button
         onClick={handleSave}
         data-testid="toolbar-save"
@@ -2439,6 +2491,7 @@ export function Toolbar() {
       >
         Save
       </button>
+      )}
 
 
       {/* Composition selector — lists top-level AND nested compositions (#426).

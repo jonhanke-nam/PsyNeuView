@@ -44,6 +44,8 @@ export interface RecordActionOptions {
    * still waiting for its preview when Redo is pressed.
    */
   keepRedo?: boolean;
+  /** A Restore of a version put the layout back too (#722). See `Snapshot.sidecarStash`. */
+  sidecarStash?: Snapshot["sidecarStash"];
 }
 
 /**
@@ -88,6 +90,7 @@ export function recordAction(description: string, opts?: RecordActionOptions) {
     ...(opts?.moves ? { moves: true } : {}),
     ...(opts?.reshapes ? { reshapes: true } : {}),
     ...(opts?.fromAuto ? { fromAuto: true } : {}),
+    ...(opts?.sidecarStash ? { sidecarStash: opts.sidecarStash } : {}),
   };
 
   useHistoryStore.getState().pushSnapshot(snapshot, opts?.keepRedo ? { keepRedo: true } : undefined);

@@ -10,7 +10,9 @@ How to persist your work and share it in other formats.
 
 The toolbar **Save** button is enabled whenever there are unsaved changes.
 Click it (or press **⌘S / Ctrl+S**) to write the model back to its file. Once
-saved, the button greys out until you make another change.
+saved, the button greys out until you make another change. (With autosave
+on, the button hides, since the model is saved for you; **File ▸ Save** and
+⌘S are still there.)
 
 ![Unsaved changes — the Save button is active](assets/saving/01-unsaved-changes.png)
 
@@ -28,6 +30,22 @@ exporting. Pick a **Format**:
 
 ![The Save a copy as… dialog with format options](assets/saving/02-save-copy-dialog.png)
 
+## 3. Keep versions
+
+PsyNeuView can keep earlier versions of your model for you, outside your
+project folder. **File ▸ Save a version…** keeps the code in the editor under
+a name ("before adding learning"); **File ▸ Versions…** lists the versions,
+compares one with the editor, and can **Restore** it (one ⌘Z takes that
+back) or open it as a copy.
+
+![File ▸ Save a version… and Versions…](assets/saving/03-file-menu-versions.png)
+
+Automatic versions (every few minutes while you edit, and just before
+anything replaces the file) are off until you say yes; the first edit asks
+once. More in [Versions and recovery](../versions-and-recovery.md).
+
+![File ▸ Versions…, with the editor compared with a saved version](assets/saving/04-versions-panel.png)
+
 ---
 
 ## What you can expect
@@ -37,6 +55,8 @@ exporting. Pick a **Format**:
 - [x] **Save a copy as…** writes a `.py` copy or a `.pnlproject` bundle, or
       exports **MDF (YAML/JSON)**.
 - [x] A project bundle keeps your **layout and labels** with the model.
+- [x] **Save a version…** keeps the editor's code by name, and **Versions…**
+      lists it with a comparison against the editor. Neither writes your file.
 
 > Prefer **YAML** over JSON when you want a human-readable export.
 
@@ -54,4 +74,4 @@ npm run tutorials:capture
 ```
 
 **Validated by:** [`frontend/e2e/tutorials/saving.tutorial.spec.ts`](https://github.com/jonhanke-nam/PsyNeuView/blob/devel/frontend/e2e/tutorials/saving.tutorial.spec.ts)
-**Tracking:** #687 (under the tutorials umbrella #662); MDF interop #88
+**Tracking:** #687 (under the tutorials umbrella #662); MDF interop #88; versions #722

@@ -12,6 +12,7 @@
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { RevertTarget } from "@/stores/revertToSaveStore";
+import { checkpointEditor } from "./checkpoints";
 import { recordAction } from "./history";
 import { requestSave } from "./saveRequest";
 import { formatSaveTime } from "./saveHistory";
@@ -22,6 +23,9 @@ export async function revertToSave({ snapshot, mark }: RevertTarget): Promise<bo
   const store = useModelStore.getState();
   if (!store.filePath) return false;
 
+  // The editor's code is kept as a version first (#722), beside the step
+  // History keeps; the save below keeps the file's.
+  void checkpointEditor("revert");
   store.setSource(snapshot.source);
   // A compact step (#558) has no graph of its own; the save below reloads
   // the model from the file, which rebuilds it.

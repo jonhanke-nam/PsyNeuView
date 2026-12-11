@@ -56,6 +56,18 @@ The line beside the model name says what autosave is doing: *Autosaved 12 s
 ago*, *Autosave waiting: code has an error*, *Autosave paused: file changed
 on disk*. More on [What you can edit](what-you-can-edit.md#autosave).
 
+With autosave on, the toolbar's **Save** button hides; **File ▸ Save**, ⌘S
+and the orange dot stay. **Settings ▸
+Appearance ▸ Toolbar ▸ Show Save button** can show it always, or never.
+
+## Versions
+
+Undo lasts for the session. For earlier versions across sessions, and for
+getting back unsaved changes after a crash, PsyNeuView can keep versions of
+each model for you, outside your project folder: every few minutes while you
+edit, and just before anything (Save included) replaces the file. **File ▸
+Versions…** lists them. See [Versions and recovery](versions-and-recovery.md).
+
 ## Changes since save
 
 To see what you haven't saved yet, click the orange dot beside the model

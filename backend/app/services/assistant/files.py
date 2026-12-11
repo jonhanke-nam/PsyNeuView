@@ -600,7 +600,7 @@ def _write_model_file(path: str, text: str, *, base_hash: str | None) -> Path:
                 from app.services.file_writer import write_model_source
                 from app.services.pnl_source_guard import PsyNeuLinkFileIsProtected
                 try:
-                    write_model_source(real, text, write=lambda: os.rename(
+                    write_model_source(real, text, reason="assistant", write=lambda: os.rename(
                         tmp, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd))
                 except PsyNeuLinkFileIsProtected as e:
                     raise PathRefused(path, "protected", str(e))

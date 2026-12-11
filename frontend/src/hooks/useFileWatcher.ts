@@ -4,6 +4,7 @@
  * Silently retries on connection failure (e.g., during server restarts).
  */
 
+import { checkpointEditor } from "@/utils/checkpoints";
 import { useCallback, useEffect, useRef } from "react";
 import { modelLoadOptions } from "@/utils/showGraphLoadRequest";
 import { useAssistantStore } from "@/stores/assistantStore";
@@ -65,6 +66,9 @@ export function useFileWatcher() {
       // Order matters: loadModelFromServer snapshots the current source as
       // savedSource, so the buffer must already hold the new text or the
       // editor comes back marked dirty against the wrong baseline.
+      // The editor's code is kept first (#722): the file on disk has
+      // already been replaced, so this is the only copy of what it held.
+      if (useModelStore.getState().source !== source) void checkpointEditor("reload");
       setSource(source);
       loadModelFromServer(model);
     },

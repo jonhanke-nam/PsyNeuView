@@ -250,6 +250,29 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     expect(readFileSync(model, "utf8")).toBe(onDisk);
   });
 
+  test("Versions and Save a version (#722): Escape closes each; in Versions it cancels a rename first", async ({ page }) => {
+    test.setTimeout(180_000);
+    const model = scratchModel();
+    await openFromPath(page, model);
+
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-save-version").click();
+    await escapeClosesDialog(page, page.getByTestId("save-version-dialog"));
+
+    // One named version, so Versions has a row to rename.
+    await page.request.post("/api/checkpoints", { data: { file_path: model, source: BASE, reason: "named", name: "sweep" } });
+    await page.getByTestId("open-menu").click();
+    await page.getByTestId("file-menu-versions").click();
+    const panel = page.getByTestId("versions-panel");
+    await expect(page.getByTestId("versions-row")).toHaveCount(1);
+    await page.getByTestId("versions-rename").click();
+    await expect(page.getByTestId("versions-rename-input")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("versions-rename-input")).toHaveCount(0);
+    await expect(panel).toBeVisible();
+    await escapeClosesDialog(page, panel);
+  });
+
   test("the palette's compact flyout", async ({ page }) => {
     test.setTimeout(180_000);
     await page.addInitScript(() => {

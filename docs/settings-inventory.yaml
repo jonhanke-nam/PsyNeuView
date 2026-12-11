@@ -322,6 +322,84 @@ settings:
       Shown only while autosave is on. Whole seconds, 2 to 600, default 10;
       the backend refuses anything outside that range.
 
+  - id: checkpoints
+    label: General ▸ Model files ▸ Versions ▸ Keep automatic versions
+    keywords: ["versions", "checkpoints", "history", "backup", "recover", "recovery", "snapshots", "time machine"]
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "checkpoints")
+    control: setting-checkpoints
+    notes: >-
+      Off until the user says yes (#722): the first edit in a model asks once,
+      "Keep automatic versions of your models so nothing is lost?", and the
+      answer is remembered ("asked"). On, PsyNeuView keeps a version every N
+      minutes while editing (if the code changed) and before anything replaces
+      the file (every write through file_writer.write_model_source), in
+      ~/.psyneuview/checkpoints, never in the project folder. File ▸ Versions…
+      lists them. The rows below it show only while it is on, with "Open the
+      versions folder" and "Delete all versions of this model…" (actions, not
+      settings). On the shared hosted PsyNeuView versions are off, the
+      question is never asked, and a note takes the rows' place. Store:
+      backend/app/services/checkpoints.py.
+
+  - id: checkpoints-minutes
+    label: General ▸ Model files ▸ Versions ▸ While editing, every N minutes
+    keywords: ["versions", "checkpoints", "interval", "minutes", "how often"]
+    shown_when: Keep automatic versions is on
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "checkpoints")
+    control: setting-checkpoints-minutes
+    notes: >-
+      1 to 60, default 5. The first edit after a checkpoint starts the wait;
+      at its end the editor's code is kept if it changed since the last one.
+
+  - id: checkpoints-keep-hours
+    label: General ▸ Model files ▸ Versions ▸ Keep all from the last N hours
+    keywords: ["versions", "checkpoints", "keep", "prune", "hours"]
+    shown_when: Keep automatic versions is on
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "checkpoints")
+    control: setting-checkpoints-keep-hours
+    notes: >-
+      1 to 48, default 1. Every checkpoint from this long ago or newer is kept.
+
+  - id: checkpoints-hourly-days
+    label: General ▸ Model files ▸ Versions ▸ Keep hourly for N days
+    keywords: ["versions", "checkpoints", "keep", "prune", "hourly"]
+    shown_when: Keep automatic versions is on
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "checkpoints")
+    control: setting-checkpoints-hourly-days
+    notes: >-
+      1 to 30, default 1. After the hours above, the newest of each hour.
+
+  - id: checkpoints-daily-days
+    label: General ▸ Model files ▸ Versions ▸ Keep daily for N days
+    keywords: ["versions", "checkpoints", "keep", "prune", "daily"]
+    shown_when: Keep automatic versions is on
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "checkpoints")
+    control: setting-checkpoints-daily-days
+    notes: >-
+      1 to 365, default 30. After that, the newest of each day; older ones go.
+      Named versions and a model's newest are never removed automatically.
+
+  - id: checkpoints-max-mb
+    label: General ▸ Model files ▸ Versions ▸ At most N MB per model
+    keywords: ["versions", "checkpoints", "size", "disk", "megabytes", "space"]
+    shown_when: Keep automatic versions is on
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "checkpoints")
+    control: setting-checkpoints-max-mb
+    notes: >-
+      10 to 10,000, default 100. Over it, the oldest unnamed checkpoints go
+      first. Pruning runs in the background after a checkpoint is added.
+
   - id: live-preview
     label: General ▸ Model files ▸ Update the graph while typing
     keywords: ["preview", "live", "auto-eval", "automatic evaluation", "evaluate", "delay", "while typing", "redraw"]
@@ -840,6 +918,20 @@ settings:
       this setting. Where it sits is Canvas controls ▸ Legend starts in
       (#593); a place it was dragged to is remembered by the legend
       (psyneuview.graph.legendAnchor) until View ▸ Reset panel layout.
+
+  - id: save-button
+    label: Appearance ▸ Toolbar ▸ Show Save button
+    keywords: ["save", "save button", "toolbar", "autosave", "hide"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.toolbar.saveButton)
+    control: setting-save-button
+    notes: >-
+      Automatic (default), Always or Never (#722). Automatic hides the
+      toolbar's Save button while autosave is on and shows it otherwise;
+      hidden, it takes no room (owner decision 2), and the row changes only
+      when this or autosave is changed in Settings, never while working.
+      File ▸ Save, ⌘S and the unsaved ● always remain.
 
   - id: reduce-motion
     label: Appearance ▸ Motion ▸ Reduce motion
