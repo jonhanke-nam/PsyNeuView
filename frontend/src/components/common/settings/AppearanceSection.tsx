@@ -38,6 +38,7 @@
  * only style is the other choice for someone who wants nothing moving.
  */
 
+import { DEFAULT_SAVE_BUTTON, SAVE_BUTTON_MODES, isSaveButtonMode, useSaveButtonStore } from "@/stores/saveButtonStore";
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
 import { DEFAULT_LEGEND_START_CORNER, LEGEND_START_CORNERS, useLegendAnchorStore } from "@/stores/legendAnchorStore";
 import { isCorner } from "@/utils/legendAnchor";
@@ -130,6 +131,9 @@ export function AppearanceSection() {
     <>
       <Group id="text-size" title="Text size">
         <TextSizeRow />
+      </Group>
+      <Group id="toolbar" title="Toolbar">
+        <SaveButtonRow />
       </Group>
       <Group id="pointer" title="Pointer">
         <GraphPointerRow />
@@ -863,6 +867,35 @@ function ReduceMotionRow() {
           {systemAsks ? "Your computer asks for less motion, so it is on." : "Your computer doesn't ask for less motion, so it is off."}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Show Save button: Automatic (hidden while autosave is on), Always, Never (#722). */
+function SaveButtonRow() {
+  const mode = useSaveButtonStore((s) => s.mode);
+  const setMode = useSaveButtonStore((s) => s.setMode);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Show Save button" htmlFor="setting-save-button">
+        The Save button in the toolbar. Automatic hides it while autosave is on, since your model is saved for you,
+        and keeps its place so nothing beside it moves. File ▸ Save, ⌘S and the unsaved ● beside the model name are
+        there whatever this says.
+      </SettingLabel>
+      <select
+        id="setting-save-button"
+        data-testid="setting-save-button"
+        value={mode}
+        onChange={(e) => isSaveButtonMode(e.target.value) && setMode(e.target.value)}
+        style={selectStyle}
+      >
+        {SAVE_BUTTON_MODES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_SAVE_BUTTON ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

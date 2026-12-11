@@ -15,6 +15,11 @@ import { useEffect, useState } from "react";
 import { DEFAULT_PLACE_MODE, PLACE_MODES, isPlaceMode, usePlaceModeStore } from "@/stores/placeModeStore";
 import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useAutosaveStore } from "@/stores/autosaveStore";
+import { CHECKPOINT_LIMITS, useCheckpointsStore, type CheckpointSettings } from "@/stores/checkpointsStore";
+import { useModelStore } from "@/stores/modelStore";
+import { deleteAllCheckpoints } from "@/utils/checkpoints";
+import { Button } from "../Button";
+import { RevealButton } from "./WhereThingsLive";
 import { useGitHubStore } from "@/stores/githubStore";
 import {
   DEFAULT_PROJECTION_ORDER,
@@ -76,6 +81,7 @@ export function GeneralSection({
       </Group>
       <Group id="model-files" title="Model files">
         <AutosaveRows />
+        <VersionsRows />
         <LivePreviewRow />
         <SidecarPlacementDefaultRow />
         <div style={{ ...mutedStyle, marginTop: 10 }}>Where models are saved, and every other folder: Folders.</div>
@@ -301,6 +307,164 @@ function AutosaveRows() {
         </label>
       )}
     </div>
+  );
+}
+
+/**
+ * Versions (#722): automatic checkpoints of each model, kept by PsyNeuView
+ * and never in the project folder. Off until the user says yes (on the first
+ * edit, or here). While on: how often while editing, how many are kept (Time
+ * Machine's rules plus a size cap), the folder they are in, and deleting
+ * every version of the open model. One control per setting.
+ */
+function VersionsRows() {
+  const s = useCheckpointsStore();
+  const filePath = useModelStore((m) => m.filePath);
+  const addNotification = useNotificationStore((n) => n.addNotification);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    void useCheckpointsStore.getState().load();
+  }, []);
+
+  const change = async (patch: Partial<CheckpointSettings>) => {
+    try {
+      await s.update(patch);
+    } catch (e: any) {
+      addNotification("error", `Couldn't change Versions: ${e?.message || e}`);
+    }
+  };
+
+  const deleteAll = async () => {
+    if (!filePath) return;
+    try {
+      const n = await deleteAllCheckpoints(filePath);
+      addNotification("success", `Deleted ${n} version${n === 1 ? "" : "s"} of ${filePath.split("/").pop()}.`, 4000);
+    } catch (e: any) {
+      addNotification("error", `Couldn't delete the versions: ${e?.message || e}`);
+    } finally {
+      setConfirmDelete(false);
+    }
+  };
+
+  const row = { display: "flex", alignItems: "center", gap: 6, marginTop: 6, marginLeft: 22, fontSize: "var(--pnv-fs-12)", minHeight: 24 } as const;
+  return (
+    <div data-testid="settings-versions" style={{ fontSize: "var(--pnv-fs-13)", marginBottom: 12 }}>
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 6, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          data-testid="setting-checkpoints"
+          checked={s.enabled}
+          disabled={!s.loaded}
+          onChange={(e) => void change({ enabled: e.target.checked, asked: true })}
+          style={{ marginTop: 2 }}
+        />
+        <span>
+          <span style={{ fontWeight: 500 }}>Keep automatic versions</span>
+          <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
+            PsyNeuView keeps earlier versions of each model for you: every few minutes while you edit, and just
+            before anything replaces the file (Save, autosave, a change from the graph, the assistant, Revert).
+            They're stored by PsyNeuView, never in your project folder, and never sent anywhere. File ▸ Versions…
+            lists them. Versions you save by name (File ▸ Save a version…) are kept either way.
+          </span>
+        </span>
+      </label>
+      {s.enabled && (
+        <>
+          <div style={row}>
+            While editing, every
+            <NumberField data-testid="setting-checkpoints-minutes" k="minutes" value={s.minutes} onCommit={change} />
+            minutes, if the code changed
+          </div>
+          <div style={{ ...row, flexWrap: "wrap" }}>
+            Keep: all from the last
+            <NumberField data-testid="setting-checkpoints-keep-hours" k="keep_all_hours" value={s.keep_all_hours} onCommit={change} />
+            {s.keep_all_hours === 1 ? "hour" : "hours"} · hourly for
+            <NumberField data-testid="setting-checkpoints-hourly-days" k="keep_hourly_days" value={s.keep_hourly_days} onCommit={change} />
+            {s.keep_hourly_days === 1 ? "day" : "days"} · daily for
+            <NumberField data-testid="setting-checkpoints-daily-days" k="keep_daily_days" value={s.keep_daily_days} onCommit={change} />
+            days · at most
+            <NumberField data-testid="setting-checkpoints-max-mb" k="max_mb" value={s.max_mb} onCommit={change} width={70} />
+            MB per model
+          </div>
+          <div style={{ ...row, color: "var(--pnv-text-muted)" }}>
+            Named versions are never removed automatically, and neither is a model's newest version.
+          </div>
+          <div style={{ ...row, flexWrap: "wrap" }}>
+            <span>The versions folder:</span>
+            {s.folder && <RevealButton path={s.folder} testId="versions-open-folder" />}
+            {filePath && !confirmDelete && (
+              <Button
+                kind="small"
+                data-testid="versions-delete-all"
+                data-tip={`Delete every version PsyNeuView kept of ${filePath.split("/").pop()}, named ones too. The model's file isn't touched.`}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete all versions of this model…
+              </Button>
+            )}
+            {filePath && confirmDelete && (
+              <span data-testid="versions-delete-all-confirm" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                Delete every version of {filePath.split("/").pop()}? This can't be undone.
+                <Button kind="danger" data-testid="versions-delete-all-yes" data-tip="Delete them; the model's file isn't touched" onClick={() => void deleteAll()}>
+                  Delete all
+                </Button>
+                <Button kind="small" data-testid="versions-delete-all-no" data-tip="Keep the versions" onClick={() => setConfirmDelete(false)}>
+                  Cancel
+                </Button>
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** A whole number kept as typed and committed when in range (#37), clamped on blur or Enter. */
+function NumberField({
+  "data-testid": testId,
+  k,
+  value,
+  onCommit,
+  width = 52,
+}: {
+  "data-testid": string;
+  k: keyof typeof CHECKPOINT_LIMITS;
+  value: number;
+  onCommit: (patch: Partial<CheckpointSettings>) => Promise<void>;
+  width?: number;
+}) {
+  const [, lo, hi] = CHECKPOINT_LIMITS[k];
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const clamp = (n: number) => Math.min(hi, Math.max(lo, Math.round(n)));
+  const commit = () => {
+    const n = Number(draft);
+    const c = Number.isFinite(n) ? clamp(n) : value;
+    setDraft(String(c));
+    if (c !== value) void onCommit({ [k]: c });
+  };
+  return (
+    <input
+      type="number"
+      {...{ "data-testid": testId }}
+      min={lo}
+      max={hi}
+      step={1}
+      value={draft}
+      data-tip={`${lo} to ${hi}`}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value !== "" && Number.isInteger(n) && n === clamp(n) && n !== value) void onCommit({ [k]: n });
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+      }}
+      style={{ width, fontSize: "var(--pnv-fs-12)", padding: "2px 4px", minHeight: 24, boxSizing: "border-box" }}
+    />
   );
 }
 
