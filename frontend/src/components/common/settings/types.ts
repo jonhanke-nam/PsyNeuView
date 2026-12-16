@@ -19,8 +19,9 @@ export interface GithubAuthInfo {
 }
 
 export interface PnlFeaturesInfo {
-  debugger_hook: boolean;
-  level: "full" | "basic";
+  /** null and "unknown" until the model runner has started and said (#816). */
+  debugger_hook: boolean | null;
+  level: "full" | "basic" | "unknown";
 }
 
 export type DeploymentMode = "local" | "mac_app" | "container" | "hosted";
@@ -34,7 +35,7 @@ export interface SettingsInfo {
   // The backend has always sent this (#1062); it was simply not declared here.
   deployment?: { mode: DeploymentMode };
   /** Whether PsyNeuLink actually imports and runs (#1143). Passed through to diagnostics (#1287). */
-  health?: unknown;
+  health?: { status: string; detail: string; path?: string | null };
   /** The update state in short (#1304): status, last check, a ready update, the last automatic install. */
   updates?: Record<string, unknown>;
   /** Whether model runs are sandboxed by the operating system (#311): state, mechanism, reason. */

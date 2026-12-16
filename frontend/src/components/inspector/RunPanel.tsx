@@ -8,6 +8,7 @@ import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { ERROR_ID_HEADER } from "@/utils/errorDetails";
 import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
 import { readOutputNames } from "@/utils/outputNames";
+import { askInstallModes } from "@/utils/installModes";
 import { nodeTrialLabels, resultVectorLabels, resultsCsv } from "@/utils/resultLabels";
 import { OutputLabelTag } from "./OutputLabelTag";
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
@@ -365,6 +366,7 @@ export function RunPanel() {
   // execute a forward pass; `learnable` is a training-only constraint.
   const [installModes, setInstallModes] = useState<ExecutionModeInfo[]>([]);
   const [executionMode, setExecutionMode] = useState("Python");
+  const modeChosen = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // #633: the id of the failed run's full traceback, for Show details.
   const [errorId, setErrorId] = useState<string | null>(null);
@@ -404,22 +406,15 @@ export function RunPanel() {
   // counter the StatusBar shows for loads.
   const runStartedAt = useStatusStore((s) => s.startedAt);
   const [runTick, setRunTick] = useState(0);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/execution-modes")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
+  useEffect(
+    () =>
+      askInstallModes((data) => {
         setInstallModes(data.modes ?? []);
-        if (data.defaultRun) setExecutionMode(data.defaultRun);
-      })
-      .catch(() => {
-        // Selector stays hidden; runs still work on the backend default.
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+        // Not over a choice made while the answer was awaited (#816).
+        if (data.defaultRun && !modeChosen.current) setExecutionMode(data.defaultRun);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!running) return;
@@ -1257,7 +1252,10 @@ export function RunPanel() {
                     Execution mode
                     <select
                       value={executionMode}
-                      onChange={(e) => setExecutionMode(e.target.value)}
+                      onChange={(e) => {
+                        modeChosen.current = true;
+                        setExecutionMode(e.target.value);
+                      }}
                       disabled={running}
                       style={RUN_ROW_SELECT}
                     >
