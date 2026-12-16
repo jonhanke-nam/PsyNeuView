@@ -3394,6 +3394,22 @@ def task_connection_options(params):
     return _connection_options(pnl, module, sender, receiver)
 
 
+def task_mdf_script(params):
+    """PsyNeuLink's script for the MDF file at ``file_path`` (``mdf_script.py``).
+
+    Here, not in the server, with every protection a model gets: making the
+    script counts as running the file (#817). Returns ``{"script": ...}``, or
+    ``{"error": ..., "needs": name}`` with the missing module's name when that
+    was the reason.
+    """
+    file_path = params["file_path"]
+    _guard.check_model_path(file_path)
+    try:
+        return {"script": mdf_script.script_from_mdf(file_path)}
+    except Exception as e:
+        return {"error": str(e), "needs": e.name if isinstance(e, ModuleNotFoundError) else None}
+
+
 def task_palette_check(params):
     """Which Components-panel items this PsyNeuLink can't make (#620).
 
@@ -6049,6 +6065,7 @@ def _handle_one_task(payload_str: str) -> str:
         "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
+        "mdf_script": task_mdf_script,
         "model_facts": task_model_facts,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
