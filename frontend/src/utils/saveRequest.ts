@@ -27,10 +27,12 @@ export interface SaveRequestDetail {
   source?: string;
   /** For a revert: when the save being gone back to was made. */
   revertedTo?: number;
+  /** Asked for in a turn of its own, so the save doesn't wait for one (#784, editQueue.ts). */
+  inTurn?: boolean;
 }
 
 /** What kind of save to ask for. */
-export type SaveRequestOptions = Pick<SaveRequestDetail, "automatic" | "source" | "revertedTo">;
+export type SaveRequestOptions = Pick<SaveRequestDetail, "automatic" | "source" | "revertedTo" | "inTurn">;
 
 /** Press Save. Resolves false if nothing was listening, else when it finished. */
 export function requestSave(opts: SaveRequestOptions = {}): Promise<boolean> {
