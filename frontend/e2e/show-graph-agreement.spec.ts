@@ -16,6 +16,8 @@
  *     show_graph's,
  *   - self-loops (#771): each loop on show_graph's side of its node, and
  *     about its size (how far it reaches out, as a share of the radius),
+ *   - lines (#771): how far each strays from show_graph's course, its
+ *     sharpest corner, and how many curve pieces it is drawn in,
  *   - overlapping boxes, and anything cut off after Fit.
  *
  * The full batch writes `agreement.json`, `agreement.md` and numbered
@@ -39,15 +41,19 @@ import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { mkdirSync, writeFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { placementFromGraphviz, sampleCourse } from "../src/utils/showGraphLayout";
+import { coursePieces, placementFromGraphviz, sampleCourse } from "../src/utils/showGraphLayout";
 import { asGraphvizDrawsIt } from "../src/utils/graphvizColours";
 import {
   measureAgreement,
+  measureCourses,
   measureSelfLoops,
   measureShapes,
   share,
   type Agreement,
+  type Box,
+  type DrawnCourse,
   type DrawnLoop,
+  type LinePiece,
 } from "../src/utils/layoutAgreement";
 import { shapeFromShowGraph } from "../src/utils/nodeShape";
 
@@ -101,6 +107,12 @@ interface ViewResult extends Omit<Agreement, "overlaps"> {
   shapes: { agree: number; nodes: number; off: string[] };
   /** Self-loops drawn on both, how many are on show_graph's side and about its size, and the rest by name (#771). */
   loops: ReturnType<typeof measureSelfLoops>;
+  /**
+   * The lines drawn on show_graph's courses (#771): the farthest any strays
+   * (canvas units), the sharpest corner (degrees), the most pieces, and each
+   * line past the limits by name.
+   */
+  lines: ReturnType<typeof measureCourses>;
   cutOff: string[];
   /** A composition frame's buttons that something else sits on top of (#71). */
   covered: string[];
@@ -230,6 +242,38 @@ async function drawnLoops(page: Page): Promise<Map<string, DrawnLoop>> {
   return new Map(read);
 }
 
+/** The lines drawn on show_graph's courses, and the nodes' boxes, in canvas units (#771). */
+async function drawnCourses(page: Page): Promise<{ lines: DrawnCourse[]; boxes: Map<string, Box> }> {
+  const read = await page.getByTestId("graph-canvas").evaluate((canvas) => {
+    const view = canvas.querySelector(".react-flow__viewport")!;
+    const { a: zoom, e: left, f: top } = new DOMMatrix(getComputedStyle(view).transform);
+    const pane = canvas.querySelector(".react-flow")!.getBoundingClientRect();
+    return {
+      lines: Array.from(canvas.querySelectorAll<SVGPathElement>("path.pnv-edge-showgraph")).map((p) => ({
+        ends: p.getAttribute("data-showgraph-ends") ?? "",
+        straightened: p.getAttribute("data-straightened") === "true",
+        numbers: (p.getAttribute("d")?.match(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi) ?? []).map(Number),
+      })),
+      boxes: Array.from(canvas.querySelectorAll(".react-flow__node:not(.react-flow__node-compositionNode)")).map((n) => {
+        const r = n.getBoundingClientRect();
+        return [
+          n.getAttribute("data-id") ?? "",
+          { x: (r.left - pane.left - left) / zoom, y: (r.top - pane.top - top) / zoom, w: r.width / zoom, h: r.height / zoom },
+        ] as const;
+      }),
+    };
+  });
+  // "M x y" then "C" with three points for each piece (piecesPath).
+  const pieces = (v: number[]): LinePiece[] => {
+    const at = (k: number) => ({ x: v[2 * k], y: v[2 * k + 1] });
+    return Array.from({ length: (v.length / 2 - 1) / 3 }, (_, i): LinePiece => [at(3 * i), at(3 * i + 1), at(3 * i + 2), at(3 * i + 3)]);
+  };
+  return {
+    lines: read.lines.map(({ ends, straightened, numbers }) => ({ ends, straightened, pieces: pieces(numbers) })),
+    boxes: new Map(read.boxes),
+  };
+}
+
 /** Lay the canvas out like show_graph as it stands, and score it. */
 async function measureCurrent(
   page: Page,
@@ -297,6 +341,15 @@ async function measureCurrent(
   }
   const loops = measureSelfLoops(await drawnLoops(page), referenceLoops);
 
+  // #771: each line against show_graph's course for it.
+  const courses = await drawnCourses(page);
+  const lines = measureCourses(
+    courses.lines,
+    courses.boxes,
+    between.filter((e) => e.tail !== e.head).map((e) => ({ ends: `${e.tail}\u0000${e.head}`, pieces: coursePieces(e.spline, e.tip) })),
+    reference,
+  );
+
   const shapes = measureShapes(await drawnShapes(page), reference, shapeFromShowGraph);
 
   const result: ViewResult = {
@@ -307,6 +360,7 @@ async function measureCurrent(
     courses: { drawn: between.length - selfLoops - missing.length, showGraph: between.length - selfLoops, missing, selfLoops },
     shapes,
     loops,
+    lines,
     cutOff: await cutOffAfterFit(page),
     covered: await coveredControls(page),
     savedLayout,
@@ -332,6 +386,8 @@ function summaryLine(r: ViewResult): string {
     (r.shapes.off.length ? ` — not show_graph's: ${r.shapes.off.join(", ")}` : "") +
     (r.loops.loops ? ` · self-loops: side ${r.loops.side}/${r.loops.loops}, size ${r.loops.size}/${r.loops.loops}` : "") +
     (r.loops.offSide.length || r.loops.offSize.length ? ` — ${[...r.loops.offSide, ...r.loops.offSize].join(", ")}` : "") +
+    ` · lines: at most ${r.lines.stray.toFixed(1)} units off, ${r.lines.corner.toFixed(1)}° corner, ${r.lines.pieces} pieces` +
+    (r.lines.off.length ? ` — ${r.lines.off.join("; ")}` : "") +
     ` · overlaps ${r.overlaps.length} · cut off ${r.cutOff.length}` +
     (r.covered.length ? ` · ${r.covered.join("; ")}` : "") +
     (r.savedLayout ? " · had a saved layout" : "") +
@@ -366,6 +422,7 @@ const failed = (model: string, view: string, e: unknown): ViewResult => ({
   courses: { drawn: 0, showGraph: 0, missing: [], selfLoops: 0 },
   shapes: { agree: 0, nodes: 0, off: [] },
   loops: { loops: 0, side: 0, size: 0, offSide: [], offSize: [] },
+  lines: { lines: 0, stray: 0, corner: 0, pieces: 0, off: [] },
   cutOff: [],
   covered: [],
   savedLayout: false,
@@ -505,14 +562,14 @@ function writeReport(results: ViewResult[]) {
     (r, i) =>
       `| ${i + 1} | ${r.model.replace(/\.py$/, "")} | ${r.view} | ${r.matched}/${r.nodes} | ${pct(share(r.rows))} | ` +
       `${pct(share(r.order))} | ${r.courses.drawn}/${r.courses.showGraph} | ${r.courses.selfLoops ? `side ${r.loops.side}/${r.courses.selfLoops}, size ${r.loops.size}/${r.courses.selfLoops}` : "0"} | ` +
-      `${r.shapes.agree}/${r.shapes.nodes} | ${r.overlaps.length} | ${r.cutOff.length} | ` +
-      `${[...r.courses.missing.map((m) => `not drawn: ${m}`), ...r.shapes.off.map((s) => `shape: ${s}`), ...[...r.loops.offSide, ...r.loops.offSize].map((s) => `self-loop: ${s}`), ...r.covered, ...(r.savedLayout ? ["had a saved layout"] : []), ...(r.notes ?? []), ...(r.error ? [r.error] : [])].join("; ")} |`,
+      `${r.lines.stray.toFixed(1)} | ${r.lines.corner.toFixed(1)} | ${r.lines.pieces} | ${r.shapes.agree}/${r.shapes.nodes} | ${r.overlaps.length} | ${r.cutOff.length} | ` +
+      `${[...r.courses.missing.map((m) => `not drawn: ${m}`), ...r.shapes.off.map((s) => `shape: ${s}`), ...[...r.loops.offSide, ...r.loops.offSize].map((s) => `self-loop: ${s}`), ...r.lines.off.map((s) => `line: ${s}`), ...r.covered, ...(r.savedLayout ? ["had a saved layout"] : []), ...(r.notes ?? []), ...(r.error ? [r.error] : [])].join("; ")} |`,
   );
   writeFileSync(
     path.join(OUT_DIR, "agreement.md"),
     [
-      "| # | Model | View | Nodes | Rows | Order | Courses | Self-loops | Shapes | Overlaps | Cut off | Notes |",
-      "|---|---|---|---|---|---|---|---|---|---|---|---|",
+      "| # | Model | View | Nodes | Rows | Order | Courses | Self-loops | Farthest off course (units) | Sharpest corner (degrees) | Most pieces | Shapes | Overlaps | Cut off | Notes |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
       ...rows,
       "",
     ].join("\n"),
@@ -587,6 +644,8 @@ test("representative models agree with show_graph in every view", { tag: "@ci" }
     expect(r.cutOff, `${where}: cut off after Fit`).toEqual([]);
     expect(r.covered, `${where}: frame buttons something sits on`).toEqual([]);
     expect(r.courses.missing, `${where}: show_graph edges not drawn on its course`).toEqual(KNOWN_MISSING[where] ?? []);
+    expect(r.lines.lines, `${where}: every line on show_graph's course measured`).toBe(r.courses.drawn);
+    expect(r.lines.off, `${where}: lines off show_graph's course, with a corner, or in many pieces`).toEqual([]);
     expect(r.loops.loops, `${where}: every self-loop show_graph draws is drawn`).toBe(r.courses.selfLoops);
     expect(r.loops.offSide, `${where}: self-loops not on show_graph's side`).toEqual(LOOPS_ELSEWHERE[r.model] ?? []);
     expect(r.loops.offSize, `${where}: self-loops not about show_graph's size`).toEqual([]);
