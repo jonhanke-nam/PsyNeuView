@@ -5,13 +5,13 @@
  */
 import { useMemo } from "react";
 import { Button } from "@/components/common/Button";
-import { ScheduleSign } from "@/components/common/ScheduleSign";
+import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useScheduleFocus } from "@/stores/scheduleFocusStore";
 import { graphNodeFor, partsText, stopSentence, type Schedule } from "@/utils/schedule";
-import { neverFinishes, trialsInARow, type NeverFinishes } from "@/utils/scheduleChecks";
+import { deadNodes, neverFinishes, scheduleTrouble, trialsInARow, type NeverFinishes } from "@/utils/scheduleChecks";
 import { orNotify, removeCondition, setStop } from "@/utils/scheduleEdits";
 import { Says, ShowInCode, type Px } from "./parts";
 
@@ -53,14 +53,52 @@ export function notStarted(why: NeverFinishes, what: "run" | "learn") {
   );
 }
 
-/** The sign beside Run and Start Learning. */
-export function RunSign({ why, testId }: { why: NeverFinishes | null; testId: string }) {
-  return why && (
-    <span role="img" aria-label={cantFinish(why)} data-tip={cantFinish(why)} data-testid={testId}>
-      <ScheduleSign kind="error" size={20} />
-    </span>
+/** What the sign beside Run says of the whole model, what is inside it too: the worst there is. */
+function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | null): { kind: SignKind; short: string; words: string } | null {
+  if (why) return { kind: "error", short: why.trial === 0 ? "Can never finish" : `Can't get past trial ${why.trial}`, words: cantFinish(why) };
+  const inside = [...schedule.path, schedule.name];
+  const all = [schedule, ...schedules.filter((s) => inside.every((n, i) => s.path[i] === n))];
+  const troubles = all.map((s) => ({ nodes: deadNodes(s), trouble: scheduleTrouble(schedules, s) })).filter((t) => t.trouble);
+  if (troubles.length > 0) {
+    const nodes = troubles.flatMap((t) => t.nodes);
+    return {
+      kind: "warning", short: nodes.length === 1 ? `${nodes[0]} never runs` : `${nodes.length} nodes never run`,
+      words: troubles.map((t) => t.trouble!.words).join(" "),
+    };
+  }
+  const n = all.reduce((sum, s) => sum + new Set([...s.conditions, ...s.ordering].map((c) => c.owner)).size, 0);
+  return n === 0 ? null : {
+    kind: "condition", short: n === 1 ? "1 condition" : `${n} conditions`,
+    words: `${n === 1 ? "1 node has a condition" : `${n} nodes have conditions`} on when ${n === 1 ? "it runs" : "they run"}`,
+  };
+}
+
+/** The sign beside Run and Start Learning, with its words; a click opens the model's schedule. */
+export function RunSign({ composition, why, testId }: { composition: string | null | undefined; why: NeverFinishes | null; testId: string }) {
+  const schedules = useModelStore((s) => s.schedules);
+  const schedule = scheduleNamed(schedules, composition);
+  const sign = useMemo(() => schedule && signOf(schedules, schedule, why), [schedules, schedule, why]);
+  if (!sign || !schedule) return null;
+  return (
+    <Button
+      kind="link" data-testid={testId} data-kind={sign.kind}
+      aria-label={`${sign.words}. Show the schedule`} data-tip={`${sign.words}. Click for the schedule`}
+      style={{ display: "inline-flex", gap: 5, alignItems: "center", whiteSpace: "nowrap", fontSize: "var(--pnv-fs-12)", color: SIGN_TEXT[sign.kind] }}
+      onClick={() => {
+        const { nodes, setSelectedNodeId } = useModelStore.getState();
+        setSelectedNodeId(schedule.path.length ? graphNodeFor(nodes, schedule.name, schedule.varName)?.id ?? null : null);
+        useScheduleFocus.getState().show(null);
+      }}
+    >
+      <ScheduleSign kind={sign.kind} size={16} />
+      {sign.short}
+    </Button>
   );
 }
+
+const SIGN_TEXT: Record<SignKind, string> = {
+  error: "var(--pnv-danger)", warning: "var(--pnv-warning-text)", condition: "var(--pnv-text-secondary)",
+};
 
 /** Its heading, also what the button and the sign beside it say. */
 export const cantFinish = (why: NeverFinishes) => (why.trial === 0 ? CANT_FINISH : `This model can't get past trial ${why.trial}`);

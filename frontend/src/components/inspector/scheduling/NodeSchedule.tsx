@@ -21,7 +21,7 @@ import { orNotify, removeLine } from "@/utils/scheduleEdits";
 import { addCondition, changeCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TroubleNote, Warning, type Px } from "./parts";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 interface Props {
@@ -72,7 +72,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
       <DisclosureDetails
         defaultOpen
         remember="schedule"
-        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}</span>}
+        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}<TitleSign kind={never?.level ?? (own || ordering.length > 0 ? "condition" : null)} /></span>}
         summaryTestId="node-schedule-fold"
         summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}
       >

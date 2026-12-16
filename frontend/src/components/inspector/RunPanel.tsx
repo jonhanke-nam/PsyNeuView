@@ -1294,7 +1294,7 @@ export function RunPanel() {
                 >
                   Reset
                 </Button>
-                <RunSign why={neverFinishes} testId="run-sign" />
+                <RunSign composition={compositionName} why={neverFinishes} testId="run-sign" />
                 <Button
                   kind="primary" size="compact"
                   onClick={handleRun}

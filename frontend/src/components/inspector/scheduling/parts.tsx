@@ -4,7 +4,7 @@ import { Button } from "@/components/common/Button";
 import { useModelStore } from "@/stores/modelStore";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { catalogEntry, lines, partsText, sentence, sentenceNote, type Condition, type Schedule } from "@/utils/schedule";
-import { ScheduleSign } from "@/components/common/ScheduleSign";
+import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
 import { notHeld, type Trouble } from "@/utils/scheduleChecks";
 import { showInCode } from "@/utils/scheduleEdits";
 import { ScheduleWords, type OnNumber } from "./ScheduleWords";
@@ -81,6 +81,17 @@ export function Warning({ children, testId, fontPx }: { children: ReactNode; tes
     <div data-testid={testId} style={{ fontSize: fontPx(11), color: "var(--pnv-warning-text-on-tint)", background: "var(--pnv-warning-tint)", border: "1px solid var(--pnv-warning-border)", borderRadius: 4, padding: "3px 6px", margin: "3px 0" }}>
       {children}
     </div>
+  );
+}
+
+const TITLE_WORDS: Record<SignKind, string> = { error: "can never finish", warning: "something never runs", condition: "has a condition" };
+
+/** The sign after a section's title, so it shows while the section is folded; the section has the words. */
+export function TitleSign({ kind }: { kind: SignKind | null }) {
+  return kind && (
+    <span role="img" aria-label={TITLE_WORDS[kind]} data-testid="schedule-title-sign" data-kind={kind} style={{ display: "inline-block", verticalAlign: "-2px", marginLeft: 6, color: "var(--pnv-text-secondary)" }}>
+      <ScheduleSign kind={kind} size={14} />
+    </span>
   );
 }
 

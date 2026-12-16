@@ -948,7 +948,7 @@ export function LearnPanel() {
             </select>
           </label>
         )}
-        <RunSign why={neverFinishes} testId="learn-sign" />
+        <RunSign composition={compositionName} why={neverFinishes} testId="learn-sign" />
         {!busy ? (
           <Button
             kind="primary" size="slim"

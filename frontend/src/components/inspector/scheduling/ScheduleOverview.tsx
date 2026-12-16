@@ -15,7 +15,7 @@ import { orNotify, setMode, setStop } from "@/utils/scheduleEdits";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
 import { NeverFinishesBox } from "./NeverFinishes";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TroubleNote, Warning, type Px } from "./parts";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: { schedule: Schedule; fontPx: Px; title?: string }) {
@@ -34,7 +34,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
       <DisclosureDetails
         defaultOpen
         remember="schedule.overview"
-        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}</span>}
+        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}<TitleSign kind={never?.level ?? (schedule.conditions.length + schedule.ordering.length > 0 ? "condition" : null)} /></span>}
         summaryTestId="schedule-overview-fold"
         summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}
       >
