@@ -1,5 +1,5 @@
 /**
- * "See what was sent" (#796). Nothing has been, and can't be yet, so it says
+ * "See what would be sent" (#796). Nothing has been, and can't be yet, so it says
  * that first and shows what a report would hold now: every fact in words, and
  * the exact data underneath. Both come from the same reply, which the backend
  * has already held to its fixed list.
@@ -71,7 +71,7 @@ function Look() {
           background: "var(--pnv-surface)", borderRadius: 8, boxShadow: "var(--pnv-shadow-dialog)", overflow: "hidden",
         }}
       >
-        <DialogHeader title="See what was sent" titleId="automatic-reports-look-title" onClose={hide} />
+        <DialogHeader title="See what would be sent" titleId="automatic-reports-look-title" onClose={hide} />
         <div data-testid="automatic-reports-nothing-sent" style={{ padding: "10px 16px", fontSize: "var(--pnv-fs-13)", lineHeight: 1.45, background: "var(--pnv-surface-muted)", borderBottom: "1px solid var(--pnv-border-faint)" }}>
           <strong>Nothing has been sent.</strong> PsyNeuView can't send reports yet. This is what a report would hold
           now; it stays on this computer.{status && !status.on && " Automatic reports are off, so none would be made."}

@@ -436,7 +436,7 @@ export default function App() {
         {/* Help ▸ Restart PsyNeuView's question, and a browser's View Logs (#729). */}
         <RestartPsyNeuViewDialog />
         <ServerLogDialog />
-        {/* Automatic problem reports (#796): the question and See what was sent, in developer mode. */}
+        {/* Automatic problem reports (#796): the question and See what would be sent, in developer mode. */}
         <AutomaticReportsQuestion />
         <AutomaticReportsDialog />
         {/* Checkpoints (#722): File ▸ Versions…, Save a version…, and the two questions. */}

@@ -55,7 +55,7 @@ interface AutomaticReportsState {
   saving: boolean;
   /** The question was closed without an answer: asked again at the next start. */
   later: boolean;
-  /** "See what was sent" is open. */
+  /** "See what would be sent" is open. */
   lookOpen: boolean;
   load: () => Promise<void>;
   setOn: (on: boolean) => Promise<boolean>;

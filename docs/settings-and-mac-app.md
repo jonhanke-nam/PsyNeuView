@@ -196,7 +196,7 @@ Everything you can open and where it lives, in File ▸ Open's order, one row ea
 - the **managed PsyNeuLink copies** and **kept official releases** with size, last used and Remove, and the known checkouts (folded)
 - **Keep your checkouts current** (folded): per checkout, Check for upstream changes and Pull on launch, both off by default, with the remote branch, behind or up to date, last checked and the last launch's pull (#1304)
 - *Mac app only:* which PsyNeuView runs: included with the app, or a checkout (folded)
-- *Developer mode only:* **Automatic problem reports** (#796), off by default and being built: **Help fix problems automatically**, the list of what a report would hold and never holds, **See what was sent…** and, while on, the random ID with **New ID** ([below](#automatic-problem-reports-being-built-796)). Nothing can be sent yet
+- *Developer mode only:* **Automatic problem reports** (#796), off by default and being built: **Help fix problems automatically**, the list of what a report would hold and never holds, **See what would be sent…** and, while on, the random ID with **New ID** ([below](#automatic-problem-reports-being-built-796)). Nothing can be sent yet
 - **Developer tools** (#729): inside the Mac app its Development menu — Switch branch… and Pull now (a checkout only), Run self-check…, Open API docs, Copy backend URL, Reveal in Finder, Open in editor, Copy app diagnostics — which need developer mode as their menu items do (disabled with a tooltip saying so), and **Re-run setup…** (the Setup Wizard) for everyone; in a browser, Open API docs and Copy backend URL; not on a hosted PsyNeuView
 
 Developer follows Problem reports in the list rather than being pinned to

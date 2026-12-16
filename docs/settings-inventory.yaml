@@ -218,7 +218,7 @@ settings:
     shown_when: developer mode is on (never on a container or hosted server)
     notes: >-
       Off by default (#796). Step A: PsyNeuView puts a report together from a
-      fixed list of facts and shows it ("See what was sent…"). It can't send
+      fixed list of facts and shows it ("See what would be sent…"). It can't send
       one, and turning this on isn't agreeing to send: that is asked when
       sending exists, and the switch then moves to Problem reports for
       everyone. On makes a random ID (New ID replaces it); off forgets it.

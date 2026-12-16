@@ -1,5 +1,5 @@
 """Automatic problem reports (#796), step A: Settings ▸ Developer ▸ Automatic
-problem reports, the question, and "See what was sent".
+problem reports, the question, and "See what would be sent".
 
 Nothing is sent: these routes answer PsyNeuView's own page, with the fixed
 list, the person's choice, and what a report would hold now.

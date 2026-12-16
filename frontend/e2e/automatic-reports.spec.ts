@@ -1,6 +1,6 @@
 /**
  * Automatic problem reports, step A (#796): the question, the switch and "See
- * what was sent". Nothing can be sent yet, so all of it is in developer mode
+ * what would be sent". Nothing can be sent yet, so all of it is in developer mode
  * only and says so, and no request leaves for anywhere but PsyNeuView.
  *
  * PNV_SHOTS=<folder> also saves the pictures for review.
@@ -101,7 +101,7 @@ test.describe("automatic problem reports (#796)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("automatic-reports-group-memory")).toContainText("Models opened");
     const error = page.getByTestId("automatic-reports-error").first();
     await expect(error).toContainText("PsyNeuLink");
-    await shot(page, "03-see-what-was-sent");
+    await shot(page, "03-see-what-would-be-sent");
     await page.getByTestId("automatic-reports-group-times").scrollIntoViewIfNeeded();
     await shot(page, "04-memory-over-a-session");
     await error.scrollIntoViewIfNeeded();

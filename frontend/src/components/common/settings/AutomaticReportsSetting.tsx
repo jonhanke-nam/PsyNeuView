@@ -41,7 +41,7 @@ export function AutomaticReportsSetting() {
       </div>
       <div style={{ marginLeft: 23 }}>
         <Button kind="small" data-testid="automatic-reports-see" onClick={() => setLookOpen(true)}>
-          See what was sent…
+          See what would be sent…
         </Button>
         {status.on && status.id && (
           <div style={{ ...mutedStyle, marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
