@@ -96,6 +96,7 @@ decides whether it runs on its turn.
 | Putting a condition on a node, with the questions | `frontend/src/utils/placeCondition.ts` |
 | Conditions in the Components panel: the items, where one can go and why not | `frontend/src/utils/conditionItems.ts`, `dropCondition.ts` |
 | The form over the graph | `frontend/src/components/graph/ConditionPlacer.tsx` |
+| The banner that says what to click, and where it and the form can lie | `frontend/src/components/graph/GraphBanner.tsx`, `frontend/src/utils/clearPlace.ts` |
 | The clocks on the graph, and where they go | `frontend/src/components/graph/ScheduleMarks.tsx`, `frontend/src/utils/scheduleMarkPlacement.ts` |
 | The Inspector's sections | `frontend/src/components/inspector/scheduling/` |
 

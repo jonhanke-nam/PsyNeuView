@@ -158,7 +158,12 @@ test("with the keyboard alone @ci", async ({ page }) => {
   await page.keyboard.press("Enter");
   const ring = page.getByTestId("keyboard-placement");
   await expect(ring).toBeFocused();
-  for (let i = 0; i < 4 && !(await hint(page).textContent())!.includes(", on C."); i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 4; i++) {
+    const said = (await hint(page).textContent())!;
+    if (said.includes(", on C.")) break;
+    await page.keyboard.press("Tab");
+    await expect(hint(page)).not.toHaveText(said); // else the next look is at the last node's words
+  }
   await expect(hint(page)).toContainText(", on C.");
   await page.keyboard.press("Enter");
   await expect(placer(page)).toContainText("Before which node should C run?");

@@ -4,6 +4,7 @@
  * node or from the list, with any number beside it. The fields, the sentence
  * and the questions about several conditions are the Inspector's own.
  */
+import { clearPlace, readDrawn } from "@/utils/clearPlace";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { DialogHeader } from "@/components/common/dialog/DialogHeader";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
@@ -67,7 +68,7 @@ function Open({ pending, schedule }: { pending: PendingCondition; schedule: Sche
   const field = nodeField(entry);
   const title = owner ? conditionQuestion(entry, owner.name) : `When should a trial of ${schedule.name} end?`;
 
-  // Where it hides the least of the graph, chosen once, as it opens: nodes
+  // Where it hides nothing on the graph, or the least, chosen once, as it opens: nodes
   // are what it asks to have clicked.
   const box = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState(PLACES[0]);
@@ -76,6 +77,9 @@ function Open({ pending, schedule }: { pending: PendingCondition; schedule: Sche
     const pane = el?.parentElement?.getBoundingClientRect();
     if (!el || !pane) return;
     const { width, height } = el.getBoundingClientRect();
+    const drawn = readDrawn(el.parentElement!, el);
+    const clear = clearPlace(pane.width, pane.height, width, height, drawn) ?? clearPlace(pane.width, pane.height, width, height, drawn, true);
+    if (clear) return setPlace({ left: clear.x, top: clear.y, maxHeight: pane.height - clear.y - EDGE });
     const hidden = PLACES.map((p) => {
       const x = p.left === "50%" ? pane.left + (pane.width - width) / 2 : "left" in p ? pane.left + EDGE : pane.right - EDGE - width;
       const y = "top" in p ? pane.top + EDGE : pane.bottom - EDGE - height;
@@ -104,8 +108,8 @@ function Open({ pending, schedule }: { pending: PendingCondition; schedule: Sche
       ref={box}
       role="dialog" aria-labelledby="condition-placer-title" data-testid="condition-placer"
       style={{
-        position: "absolute", ...place, zIndex: 21,
-        width: "min(320px, calc(100% - 24px))", maxHeight: "calc(100% - 24px)", display: "flex", flexDirection: "column", overflow: "hidden",
+        position: "absolute", maxHeight: "calc(100% - 24px)", ...place, zIndex: 21,
+        width: "min(320px, calc(100% - 24px))", display: "flex", flexDirection: "column", overflow: "hidden",
         background: "var(--pnv-surface)", border: "1px solid var(--pnv-border-light)", borderRadius: 8, boxShadow: "var(--pnv-shadow-popover)",
       }}
     >

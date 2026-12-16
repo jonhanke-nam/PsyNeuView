@@ -156,7 +156,8 @@ needs a ×.
 |---|---|---|
 | The drop target while a file is dragged over the window | `App.tsx` | goes away with the drag |
 | The walkthrough's spotlight and pointer | `graph/TourOverlay.tsx` | pointer-events none; the walkthrough bar (a real row, not an overlay) has Stop |
-| The canvas gesture hints and the stale-graph banner | `graph/GraphCanvas.tsx` | status; Escape there cancels the gesture, which runs before the stack |
+| The banner that says what to click, for each gesture on the canvas | `graph/GraphBanner.tsx` | status; lies where it covers nothing, else in a row above the graph (#770); Escape cancels the gesture, which runs before the stack |
+| The stale-graph banner | `graph/GraphCanvas.tsx` | status |
 | The drop strips while the bottom panel is dragged to dock it (#533) | `layout/PanelDockDrag.tsx` | shown only during the drag, pointer-events none; Escape cancels the drag |
 | A submenu of the toolbar's menus: File ▸ Open, Open Recent, Import; View ▸ Layouts (#712) | `layout/menuBar.tsx` | part of the menu it opens from, listed above with it: it closes with that menu, and before it on Escape (useDismiss), on Left, or when another row of the menu is hovered |
 | The GSC legend | `graph/GSCLegend.tsx` | canvas furniture with its own hide button and a remembered position |
