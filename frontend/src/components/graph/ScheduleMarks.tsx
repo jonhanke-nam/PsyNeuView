@@ -8,6 +8,8 @@
  * Placed, like the line names (LineNamePlacer), once the picture has settled,
  * and after them, so a mark covers nothing and nothing covers it
  * (utils/scheduleMarkPlacement.ts). A dragged node carries its mark with it.
+ * Zoomed out, the red and yellow ones keep a readable size, so they are placed
+ * again when a zoom has ended; during it, and in a pan, nothing is worked out.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useStore, useStoreApi, ViewportPortal } from "@xyflow/react";
@@ -16,11 +18,11 @@ import { useLineNames } from "@/stores/lineNamesStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useScheduleFocus } from "@/stores/scheduleFocusStore";
 import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
-import type { Box, P } from "@/utils/lineNamePlacement";
+import type { Box } from "@/utils/lineNamePlacement";
 import { graphNodeFor, partsText, sentence } from "@/utils/schedule";
 import { neverFinishes, neverRuns, scheduleTrouble } from "@/utils/scheduleChecks";
 import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
-import { MARK_SIZE, placeScheduleMarks, type Drawn, type NodeToMark } from "@/utils/scheduleMarkPlacement";
+import { LEAST_PX, MARK_SIZE, placeScheduleMarks, type Drawn, type NodeToMark, type Place } from "@/utils/scheduleMarkPlacement";
 import { linePoints } from "./LineNamePlacer";
 import { NODE_LAYER_Z } from "./canvasLayers";
 
@@ -91,8 +93,8 @@ export function ScheduleMarks() {
 function Placed({ marks }: { marks: Mark[] }) {
   const rf = useStoreApi();
   const nodes = useStore((s) => s.nodes); // moves with a dragged node
-  const ids = marks.map((m) => m.nodeId).join("\n");
-  const [places, setPlaces] = useState<Record<string, P>>({});
+  const ids = marks.map((m) => `${m.kind === "condition" ? "" : "!"}${m.nodeId}`).join("\n");
+  const [places, setPlaces] = useState<Record<string, Place>>({});
   const [changes, setChanges] = useState(0);
   const names = useLineNames((s) => s.places);
 
@@ -107,9 +109,28 @@ function Placed({ marks }: { marks: Mark[] }) {
     return () => seen.disconnect();
   }, [rf]);
 
+  // Zoomed out so far that a red or yellow sign would be too small to read.
+  useEffect(() => {
+    if (!ids.includes("!")) return;
+    const size = (zoom: number) => Math.max(MARK_SIZE, LEAST_PX / zoom);
+    let was = size(rf.getState().transform[2]);
+    let timer: ReturnType<typeof setTimeout>;
+    const stop = rf.subscribe((s) => {
+      const now = size(s.transform[2]);
+      if (now === was) return;
+      was = now;
+      clearTimeout(timer);
+      timer = setTimeout(() => setChanges((n) => n + 1), SETTLE_MS);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, [rf, ids]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      const next = read(rf.getState(), new Set(ids.split("\n")));
+      const next = read(rf.getState(), new Map(ids.split("\n").map((id) => [id.replace(/^!/, ""), id.startsWith("!")])));
       if (next) setPlaces((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     }, SETTLE_MS);
     return () => clearTimeout(timer);
@@ -123,13 +144,13 @@ function Placed({ marks }: { marks: Mark[] }) {
         const at = places[m.nodeId];
         if (!node || node.hidden || !at) return null;
         const pos = node.internals.positionAbsolute;
-        return <Clock key={m.nodeId} mark={m} x={pos.x + at.x} y={pos.y + at.y} />;
+        return <Clock key={m.nodeId} mark={m} x={pos.x + at.x} y={pos.y + at.y} size={at.size} />;
       })}
     </ViewportPortal>
   );
 }
 
-function Clock({ mark, x, y }: { mark: Mark; x: number; y: number }) {
+function Clock({ mark, x, y, size }: { mark: Mark; x: number; y: number; size: number }) {
   return (
     <button
       type="button"
@@ -153,18 +174,18 @@ function Clock({ mark, x, y }: { mark: Mark; x: number; y: number }) {
           ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: e.clientX, clientY: e.clientY }));
       }}
       style={{
-        position: "absolute", left: x - MARK_SIZE / 2, top: y - MARK_SIZE / 2, width: MARK_SIZE, height: MARK_SIZE,
+        position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size,
         padding: 0, border: "none", borderRadius: "50%", background: "var(--pnv-surface)", color: "var(--pnv-text-secondary)",
         cursor: "pointer", pointerEvents: "all", zIndex: NODE_LAYER_Z + 2, display: "block",
       }}
     >
-      <ScheduleSign kind={mark.kind} size={MARK_SIZE} />
+      <ScheduleSign kind={mark.kind} size={size} />
     </button>
   );
 }
 
-/** The picture as it is drawn now, and each mark's place in it. Null while the pointer drags a node. */
-function read(state: ReturnType<ReturnType<typeof useStoreApi>["getState"]>, marked: Set<string>): Record<string, P> | null {
+/** The picture as it is drawn now, and each mark's place in it. Null while the pointer drags a node. `marked`: which nodes, and whether red or yellow. */
+function read(state: ReturnType<ReturnType<typeof useStoreApi>["getState"]>, marked: Map<string, boolean>): Record<string, Place> | null {
   const pane = state.domNode;
   if (!pane || state.nodes.some((n) => n.dragging)) return null;
   const start = performance.now();
@@ -181,7 +202,7 @@ function read(state: ReturnType<ReturnType<typeof useStoreApi>["getState"]>, mar
     const box: Box = { x0: x, y0: y, x1: x + w, y1: y + h };
     const frame = n.type === "compositionNode";
     const oval = /circle|oval/.test(shapes.get(n.id) ?? "");
-    if (marked.has(n.id)) toMark.push({ id: n.id, box, square: !oval });
+    if (marked.has(n.id)) toMark.push({ id: n.id, box, square: !oval, urgent: marked.get(n.id) });
     if (frame) {
       // Its inside belongs to what is in it: only its border and header are drawn.
       const corners = [{ x, y }, { x: box.x1, y }, { x: box.x1, y: box.y1 }, { x, y: box.y1 }, { x, y }];
@@ -202,9 +223,9 @@ function read(state: ReturnType<ReturnType<typeof useStoreApi>["getState"]>, mar
     const x0 = (r.left - origin.left - tx) / zoom, y0 = (r.top - origin.top - ty) / zoom;
     drawn.solids.push({ box: { x0, y0, x1: x0 + r.width / zoom, y1: y0 + r.height / zoom }, oval: false });
   });
-  const places = placeScheduleMarks(toMark, drawn);
+  const places = placeScheduleMarks(toMark, drawn, zoom);
   // Whole tenths, so a place read again at another zoom is the same place.
-  for (const p of Object.values(places)) { p.x = Math.round(p.x * 10) / 10; p.y = Math.round(p.y * 10) / 10; }
+  for (const p of Object.values(places)) { p.x = Math.round(p.x * 10) / 10; p.y = Math.round(p.y * 10) / 10; p.size = Math.round(p.size * 10) / 10; }
   try {
     performance.measure(MARKS_MEASURE, { start, duration: performance.now() - start });
   } catch {

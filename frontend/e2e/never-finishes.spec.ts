@@ -128,7 +128,7 @@ test("the scheduling demo runs to its end @ci", async ({ page }) => {
   await page.getByRole("button", { name: /^Skip$/ }).click({ timeout: 2000 }).catch(() => {});
   await expect(canvasNode(page, "sensor").first()).toBeVisible();
   await tab(page, "Run");
-  await expect(page.getByTestId("run-sign")).toHaveAttribute("data-kind", "condition");
+  await expect(page.getByTestId("run-sign")).toHaveCount(0); // nothing to attend to
   await runButton(page).click();
   await expect(page.getByText(/^Results \(/)).toBeVisible({ timeout: 60_000 });
 });

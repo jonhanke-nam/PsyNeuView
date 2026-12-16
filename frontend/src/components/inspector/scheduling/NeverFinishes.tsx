@@ -5,7 +5,7 @@
  */
 import { useMemo } from "react";
 import { Button } from "@/components/common/Button";
-import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
+import { ScheduleSign } from "@/components/common/ScheduleSign";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useModelStore } from "@/stores/modelStore";
@@ -53,8 +53,8 @@ export function notStarted(why: NeverFinishes, what: "run" | "learn") {
   );
 }
 
-/** What the sign beside Run says of the whole model, what is inside it too: the worst there is. */
-function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | null): { kind: SignKind; short: string; words: string } | null {
+/** What the sign beside Run says of the whole model, what is inside it too: red or yellow, or no sign. */
+function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | null): { kind: keyof typeof SIGN_TEXT; short: string; words: string } | null {
   if (why) return { kind: "error", short: why.trial === 0 ? "Can never finish" : `Can't get past trial ${why.trial}`, words: cantFinish(why) };
   const inside = [...schedule.path, schedule.name];
   const all = [schedule, ...schedules.filter((s) => inside.every((n, i) => s.path[i] === n))];
@@ -66,11 +66,7 @@ function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | 
       words: troubles.map((t) => t.trouble!.words).join(" "),
     };
   }
-  const n = all.reduce((sum, s) => sum + new Set([...s.conditions, ...s.ordering].map((c) => c.owner)).size, 0);
-  return n === 0 ? null : {
-    kind: "condition", short: n === 1 ? "1 condition" : `${n} conditions`,
-    words: `${n === 1 ? "1 node has a condition" : `${n} nodes have conditions`} on when ${n === 1 ? "it runs" : "they run"}`,
-  };
+  return null; // a condition is nothing to attend to
 }
 
 /** The sign beside Run and Start Learning, with its words; a click opens the model's schedule. */
@@ -96,9 +92,7 @@ export function RunSign({ composition, why, testId }: { composition: string | nu
   );
 }
 
-const SIGN_TEXT: Record<SignKind, string> = {
-  error: "var(--pnv-danger)", warning: "var(--pnv-warning-text)", condition: "var(--pnv-text-secondary)",
-};
+const SIGN_TEXT = { error: "var(--pnv-danger)", warning: "var(--pnv-warning-text)" };
 
 /** Its heading, also what the button and the sign beside it say. */
 export const cantFinish = (why: NeverFinishes) => (why.trial === 0 ? CANT_FINISH : `This model can't get past trial ${why.trial}`);
