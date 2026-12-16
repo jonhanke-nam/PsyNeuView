@@ -158,7 +158,12 @@ test("with the keyboard alone @ci", async ({ page }) => {
   await page.keyboard.press("Enter");
   const ring = page.getByTestId("keyboard-placement");
   await expect(ring).toBeFocused();
-  for (let i = 0; i < 4 && !(await hint(page).textContent())!.includes(", on C."); i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 4; i++) {
+    const said = (await hint(page).textContent())!;
+    if (said.includes(", on C.")) break;
+    await page.keyboard.press("Tab");
+    await expect(hint(page)).not.toHaveText(said); // else the next look is at the last node's words
+  }
   await expect(hint(page)).toContainText(", on C.");
   await page.keyboard.press("Enter");
   await expect(placer(page)).toContainText("Before which node should C run?");
@@ -210,7 +215,7 @@ test("the empty canvas asks for a node, or lets it end the trials @ci", async ({
   await pick(page, "AfterNCalls");
   const at = await empty(page);
   await page.mouse.click(at.x, at.y);
-  await expect(page.getByText("A condition goes on a node: the one that waits.")).toBeVisible();
+  await expect(page.getByText("A condition goes on a node: the one that waits. Or it can end a trial of comp.")).toBeVisible();
   await instead(page).click();
   await expect(placer(page)).toContainText("When should a trial of comp end?");
   await canvasNode(page, "B").click();
@@ -223,6 +228,8 @@ test("inside a nested composition, and on it @ci", async ({ page }) => {
   const file = await open(page, NESTED);
   await viewSelect(page).selectOption("task");
   await expect(canvasNode(page, "RESPONSE")).toBeVisible();
+  await canvasNode(page, "Attention").getByRole("button").first().click(); // open it
+  await expect(canvasNode(page, "ATTEND")).toBeVisible();
   await fitGraph(page);
   await pick(page, "EveryNCalls");
   await canvasNode(page, "ATTEND").click();
@@ -231,14 +238,16 @@ test("inside a nested composition, and on it @ci", async ({ page }) => {
   await expect(placer(page).getByTestId("condition-dependency")).toHaveValue("settle");
   await addIt(page);
   await onDisk(file).toContain("attention.scheduler.add_condition(attend, pnl.EveryNCalls(settle, ");
+  await expect(placer(page)).toHaveCount(0);
 
   const frame = page.locator(".react-flow__node-compositionNode").first();
   const box = (await frame.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3);
-  await expect(placer(page)).toContainText("Attention run?");
+  await expect(placer(page)).toContainText("Which node should Attention watch?");
   await placer(page).getByTestId("condition-dependency").selectOption("cue");
   await addIt(page);
   await onDisk(file).toContain("task.scheduler.add_condition(attention, pnl.EveryNCalls(cue, ");
+  await expect(placer(page)).toHaveCount(0);
 
   // Model time has no meaning with a composition inside another.
   await page.keyboard.press("Escape");

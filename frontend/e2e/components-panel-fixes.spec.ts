@@ -120,7 +120,7 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     await open(page, { start: "strip" });
     const tab = page.getByTestId("palette-strip-expand");
     await expect(tab).toBeVisible();
-    await page.getByTestId("palette-category").first().click();
+    await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     const menu = page.getByTestId("palette-compact-flyout");
     await expect(menu).toBeVisible();
     const tb = (await tab.boundingBox())!;
@@ -216,7 +216,7 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     await page.getByPlaceholder("Search components…").fill("");
     await page.getByTestId("palette-fold").click();
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
-    await page.getByTestId("palette-category").first().click();
+    await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     const close = page.getByRole("button", { name: "Close menu" });
     await expect(close).toBeVisible();
     await expect(close).toHaveAttribute("data-tip", "Close menu");

@@ -72,6 +72,7 @@ import { TourOverlay } from "./TourOverlay";
 import { KeyboardPlacer } from "./KeyboardPlacer";
 import { addNodeToModel, deleteProjection, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
 import { ConditionPlacer } from "./ConditionPlacer";
+import { GraphBanner } from "./GraphBanner";
 import { lineRefusal, nameNode, putConditionOn, refuseOnCanvas, refuseOnLine } from "@/utils/dropCondition";
 import { conditionTarget, isConditionType } from "@/utils/conditionItems";
 import { useConditionPlacing } from "@/stores/conditionPlacingStore";
@@ -1343,6 +1344,7 @@ export function GraphCanvas() {
   // The panes settle their dimensions after mount, so on first render the
   // container is 0×0, which triggers React Flow's "parent needs width/height" warning.
   const containerRef = useRef<HTMLDivElement>(null);
+  const aboveRef = useRef<HTMLDivElement>(null);
   const emptyModel = useEmptyModel(); // #704
   const [ready, setReady] = useState(false);
 
@@ -1383,6 +1385,9 @@ export function GraphCanvas() {
       <HiddenPartsNotice />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <PaletteSidebar />
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+        {/* #770: for a banner that has no clear place over the graph. */}
+        <div ref={aboveRef} data-testid="graph-banner-row" style={{ flexShrink: 0 }} />
         <div
           ref={containerRef}
           data-testid="graph-canvas-viewport"
@@ -1413,46 +1418,21 @@ export function GraphCanvas() {
           {ready && <OffscreenNodesIndicator />}
           {ready && <TourOverlay />}
           {pendingConditionGesture && (
-            <div
-              style={{
-                position: "absolute",
-                top: 12,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 20,
-                background: "var(--pnv-gesture-condition)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 14px",
-                borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)",
-                boxShadow: "var(--pnv-shadow-banner)",
-                // #696: the bar's Done button takes clicks; the rest lets them through.
-                pointerEvents: "none",
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-              }}
-            >
+            <GraphBanner color="var(--pnv-gesture-condition)" above={aboveRef} data-testid="condition-gesture-hint">
               Click the node that <b>{pendingConditionGesture.ownerLabel}</b> should
-              wait for, then it runs when that node finishes. <span style={{ opacity: 0.8 }}>Esc to cancel.</span>
-            </div>
+              wait for, then it runs when that node finishes. <span>Esc to cancel.</span>
+            </GraphBanner>
           )}
           <ConditionPlacer />
           {draggingCondition && !armed && (
-            <div
-              data-testid="drop-condition-hint"
-              role="status"
-              style={{
-                position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", zIndex: 20, maxWidth: "calc(100% - 24px)",
-                background: "var(--pnv-primary)", color: "var(--pnv-on-primary)", padding: "6px 14px", borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)", boxShadow: "var(--pnv-shadow-banner)", pointerEvents: "none",
-              }}
-            >
+            <GraphBanner color="var(--pnv-primary)" above={aboveRef} data-testid="drop-condition-hint" role="status">
               {dragNote ?? "Drop it on the node that waits."}
-            </div>
+            </GraphBanner>
           )}
           {armed && !pendingProjectionGesture && !conditionPending && (
-            <div
+            <GraphBanner
+              color="var(--pnv-primary)"
+              above={aboveRef}
               data-testid="place-component-hint"
               id="place-component-hint"
               role="status"
@@ -1460,20 +1440,6 @@ export function GraphCanvas() {
               key={stillPlacing ? `still-${stillPlacingPulse}` : "placing"}
               data-still-placing={stillPlacing ? "true" : undefined}
               className={stillPlacing ? "pnv-place-hint-pulse" : undefined}
-              style={{
-                position: "absolute",
-                top: 12,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 20,
-                background: "var(--pnv-primary)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 14px",
-                borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)",
-                boxShadow: "var(--pnv-shadow-banner)",
-                pointerEvents: "none",
-              }}
             >
               {armed.viaKeyboard && keyboardNote ? (
                 // #411: placing from the keyboard: each step, said as it happens.
@@ -1534,7 +1500,7 @@ export function GraphCanvas() {
                   Done
                 </Button>
               )}
-            </div>
+            </GraphBanner>
           )}
           {/* #696: said once when placing starts, for a screen reader. */}
           <div aria-live="polite" className="pnv-sr-only" data-testid="place-component-announce">
@@ -1567,24 +1533,7 @@ export function GraphCanvas() {
             />
           )}
           {pendingProjectionGesture && (
-            <div
-              data-testid="projection-sender-hint"
-              role="status"
-              style={{
-                position: "absolute",
-                top: 12,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 20,
-                background: "var(--pnv-gesture-projection)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 14px",
-                borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)",
-                boxShadow: "var(--pnv-shadow-banner)",
-                pointerEvents: "none",
-              }}
-            >
+            <GraphBanner color="var(--pnv-gesture-projection)" above={aboveRef} data-testid="projection-sender-hint" role="status">
               {pendingProjectionGesture.firstRole === "receiver" ? (
                 <>Now click the node that sends this projection into <b>{pendingProjectionGesture.firstLabel}</b>.</>
               ) : pendingProjectionGesture.firstRole === "sender" ? (
@@ -1593,7 +1542,7 @@ export function GraphCanvas() {
                 <>Now click the other node this projection connects to <b>{pendingProjectionGesture.firstLabel}</b>.</>
               )}{" "}
               <span>Esc to cancel.</span>
-            </div>
+            </GraphBanner>
           )}
           {/* Empty state when no nodes exist */}
           {/* #704: a model with no nodes yet (a new model) gets a hint instead. */}
@@ -1730,6 +1679,7 @@ export function GraphCanvas() {
               onClose={() => setContextMenu(null)}
             />
           )}
+        </div>
         </div>
       </div>
     </div>
