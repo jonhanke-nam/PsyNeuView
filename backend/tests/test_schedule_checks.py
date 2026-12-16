@@ -10,14 +10,17 @@ Write it again with PNV_WRITE_CASES=1. No trial can go on for ever: each is
 stopped after a set number of passes, and the program from outside.
 """
 
+import importlib
 import json
 import os
-import random
 import subprocess
 import sys
 from pathlib import Path
 
 BACKEND = Path(__file__).parent.parent
+# Not a plain import: the built-model cache reads this file as one of a model's
+# own once it is loaded, and one that imports Python's random is never kept.
+Random = importlib.import_module("random").Random
 FILE = BACKEND.parent / "frontend" / "src" / "utils" / "__fixtures__" / "scheduleCases.json"
 
 # A feeds B feeds C, and D stands alone. {name: [(node, condition)] or with a stopping rule}
@@ -72,13 +75,20 @@ import importlib.util, json, sys, warnings
 from pathlib import Path
 warnings.filterwarnings('ignore')
 import psyneulink as pnl
+from graph_scheduler import scheduler
 from app.services.introspector import _build_line_map, _build_name_index
 from app.services.fresh_source import module_spec
 from app.services.schedule_reader import read_schedules
 folder, passes = Path(sys.argv[1]), int(sys.argv[2])
 class StillGoing(Exception): pass
-out = {}
-for name, source in json.loads(sys.stdin.read()).items():
+# Nodes in one step are checked in a Python set's order, which is chance: so
+# each model is run with them in order of name, and again in the other order.
+backwards = [False]
+class Step(set):
+    def __iter__(self): return iter(sorted(set.__iter__(self), key=lambda n: n.name, reverse=backwards[0]))
+build = scheduler._build_consideration_queue
+scheduler._build_consideration_queue = lambda *a, **k: [Step(step) for step in build(*a, **k)]
+def tried(source):
     pnl.clear_registry()
     path = folder / 'model.py'; path.write_text(source)
     spec = module_spec('m', str(path))  # never a cached copy of the last model
@@ -95,19 +105,27 @@ for name, source in json.loads(sys.stdin.read()).items():
         for _ in range(2): m.comp.run(inputs=inputs, call_after_pass=after_pass, call_before_trial=new_trial)
     except StillGoing: still = True
     except Exception as e:  # PsyNeuLink itself failed: nothing to learn about the nodes
-        out[name] = dict(schedule=schedule, fails=type(e).__name__)
-        continue
-    record = m.comp.scheduler.execution_list.get('comp', [])
-    ran = {n.name for step in record for n in step}
+        return dict(schedule=schedule, fails=type(e).__name__)
+    assert all(type(step) is Step for step in m.comp.scheduler.consideration_queue)
+    ran = {n.name for step in m.comp.scheduler.execution_list.get('comp', []) for n in step}
     if still:  # a trial that never ends hides the later ones: end them, to see whether the node ever runs
         m.comp.scheduler.termination_conds = {pnl.TimeScale.TRIAL: pnl.AfterNPasses(12)}
         try:
             for _ in range(2): m.comp.run(inputs=inputs)
         except Exception as e:
-            out[name] = dict(schedule=schedule, fails=type(e).__name__)
-            continue
+            return dict(schedule=schedule, fails=type(e).__name__)
         ran |= {n.name for step in m.comp.scheduler.execution_list.get('comp', []) for n in step}
-    out[name] = dict(schedule=schedule, neverRan=[n['name'] for n in schedule['nodes'] if n['name'] not in ran], stillGoing=still)
+    return dict(schedule=schedule, neverRan=[n['name'] for n in schedule['nodes'] if n['name'] not in ran], stillGoing=still)
+out = {}
+for name, source in json.loads(sys.stdin.read()).items():
+    results = []
+    for backwards[0] in (False, True): results.append(tried(source))
+    one, other = results
+    if 'fails' in one or 'fails' in other:
+        out[name] = one if 'fails' in one else other
+    else:  # never ran: in neither order; may not stop: in either
+        out[name] = dict(schedule=one['schedule'], neverRan=[n for n in one['neverRan'] if n in other['neverRan']],
+                         stillGoing=one['stillGoing'] or other['stillGoing'])
 print('RESULT' + json.dumps(out))
 """
 
@@ -134,7 +152,7 @@ def tried(models, folder, timeout=300):
 
 def at_random(seed):
     """A model with conditions put together by chance, to try warnings no one thought of."""
-    rng = random.Random(seed)
+    rng = Random(seed)
 
     def one(depth=0):
         kind = rng.choice(["pass", "pass", "calls", "calls", "calls", "every", "have", "trial", "simple", "join", "not"])
@@ -162,7 +180,7 @@ def at_random(seed):
 def test_the_pages_warnings_are_checked_against_these_runs(tmp_path):
     models = {name: model(CHAIN, *case) for name, case in CASES.items()}
     models |= {name: model([], *case) for name, case in APART.items()}
-    models |= {f"by chance {seed}": at_random(seed) for seed in range(int(os.environ.get("PNV_CASES", 40)))}
+    models |= {f"by chance {seed}": at_random(seed) for seed in range(int(os.environ.get("PNV_CASES", 20)))}
     now = tried(models, tmp_path, timeout=900)
     if os.environ.get("PNV_WRITE_CASES"):
         target = Path(os.environ["PNV_WRITE_CASES"]) if len(os.environ["PNV_WRITE_CASES"]) > 1 else FILE

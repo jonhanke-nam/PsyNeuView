@@ -479,7 +479,7 @@ WORKER_TASKS = [
 ]
 # Tasks that open no model file at all, so there is nothing to refuse: the
 # Components panel's check of what this PsyNeuLink can make (#620).
-NO_MODEL_TASKS = ["palette_check"]
+NO_MODEL_TASKS = ["palette_check", "scheduling_conditions"]
 
 
 def _direct_worker(payload: dict, *, env_state=None) -> dict:
