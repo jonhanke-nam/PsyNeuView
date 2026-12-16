@@ -376,7 +376,8 @@ export function ProjectionEdge({
           .filter(([eid]) => live.has(eid))
           .map(([, d]) => coursePoints(d));
         for (const d of otherLoops ? otherLoops.split("|") : []) lines.push(coursePoints(d));
-        if (!lines.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline, 1, loopDirection, loopReach);
+        // #771: in a graph with no other line there is nothing to wait for.
+        if (!lines.length && rfEdges.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline, 1, loopDirection, loopReach);
         const boxes: { x: number; y: number; w: number; h: number }[] = [];
         nodeLookup.forEach((n: any, nid: string) => {
           if (nid === source || n.type === "compositionNode") return;
