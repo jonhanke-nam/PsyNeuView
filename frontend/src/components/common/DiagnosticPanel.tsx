@@ -495,7 +495,8 @@ export function ConvertButton({
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--pnv-surface)", borderRadius: 12, display: "flex", flexDirection: "column", overflow: "hidden",
-              maxWidth: 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
+              // Wider with three buttons, so they stay on one line.
+              maxWidth: checkout !== null && !loses ? 540 : 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
             }}
           >
             <DialogHeader
