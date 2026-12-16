@@ -153,7 +153,7 @@ function EditRow({ identity, bundle, done }: { identity: ModelIdentity; bundle: 
 /** Opens the Save a copy as… dialog; the toolbar closes the card (ModelTitle.tsx). */
 function SaveCopyButton() {
   return (
-    <Button kind="secondary" size="slim" data-testid="model-card-save-copy" data-closes-model-card onClick={requestSaveCopy}>
+    <Button kind="secondary" size="slim" data-testid="model-card-save-copy" data-closes-model-card onClick={() => requestSaveCopy()}>
       Save a copy as…
     </Button>
   );
@@ -298,9 +298,9 @@ export function ModelCard({
               {FORMAT_EXPLANATION[format]}
               {format !== "standard" && ` ${convertNote(readOnly)}`}
             </Detail>
-            {format !== "standard" && openPath && !readOnly && (
+            {format !== "standard" && openPath && (
               <Actions>
-                <ConvertButton filePath={openPath} compact testId="model-card-convert" onConverted={onClose} />
+                <ConvertButton filePath={openPath} compact testId="model-card-convert" onDone={onClose} />
               </Actions>
             )}
           </Row>

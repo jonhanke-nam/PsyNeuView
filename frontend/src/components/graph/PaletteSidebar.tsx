@@ -539,7 +539,7 @@ function ReadOnlyNote() {
       }}
     >
       <span>{READ_ONLY_NOTE}</span>
-      <Button kind="link" data-testid="palette-save-copy" onClick={requestSaveCopy} style={{ whiteSpace: "nowrap" }}>
+      <Button kind="link" data-testid="palette-save-copy" onClick={() => requestSaveCopy()} style={{ whiteSpace: "nowrap" }}>
         Save a copy…
       </Button>
     </div>
