@@ -80,7 +80,9 @@ PsyNeuView matches it, and CI holds it to that:
   `backend/tests/test_show_graph_shapes.py`.
 - **Layout:** `frontend/e2e/show-graph-agreement.spec.ts` compares the Like
   show_graph layout with show_graph's picture (rows, order, edge courses, and a
-  shape score per view); its `@ci` test holds representative models.
+  shape score per view); its `@ci` test holds representative models. It also
+  compares each node's outline color, and whether its line is heavy (#812,
+  `frontend/src/utils/outlineAgreement.ts`).
 
 ### Executable tutorials
 

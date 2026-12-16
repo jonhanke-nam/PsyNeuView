@@ -8,6 +8,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { expect, VIEW_OPTION_IDS } from "./test-base";
 import type { Box, ShapedBox } from "../src/utils/layoutAgreement";
+import { hexOf, type Outline } from "../src/utils/outlineAgreement";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const BACKEND_DIR = path.resolve(__dirname, "..", "..", "backend");
@@ -151,4 +152,25 @@ export async function drawnShapes(page: Page): Promise<Map<string, ShapedBox>> {
       }),
     );
   return new Map(read);
+}
+
+/**
+ * Each mechanism node's outline as drawn (#812): its border, or for a shape a
+ * border can't make, the drawn outline's stroke. In CSS px, before the
+ * canvas's zoom.
+ */
+export async function drawnOutlines(page: Page): Promise<Map<string, Outline>> {
+  const read = await page
+    .getByTestId("graph-canvas")
+    .locator(".react-flow__node-mechanismNode")
+    .evaluateAll((els) =>
+      els.flatMap((el) => {
+        const body = el.querySelector<HTMLElement>('[data-testid="mechanism-node-body"]');
+        if (!body) return [];
+        const shape = body.querySelector('[data-testid="node-shape-outline"] [data-outline="outer"]');
+        const css = getComputedStyle(shape ?? body);
+        return [[el.getAttribute("data-id") ?? "", shape ? css.stroke : css.borderTopColor, parseFloat(shape ? css.strokeWidth : css.borderTopWidth)] as const];
+      }),
+    );
+  return new Map(read.map(([id, color, width]) => [id, { color: hexOf(color), width }]));
 }
