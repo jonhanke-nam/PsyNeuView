@@ -147,7 +147,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
 
     // Tab from the chevron through the four categories, then the shortcuts.
     await palette.getByTestId("palette-strip-expand").focus();
-    for (const name of ["Mechanisms", "Projections", "Compositions", "Functions"]) {
+    for (const name of ["Compositions", "Mechanisms", "Projections", "Functions"]) {
       await page.keyboard.press("Tab");
       await expect(focused(page)).toHaveAttribute("data-testid", "palette-category");
       await expect(focused(page)).toHaveAttribute("role", "button");
