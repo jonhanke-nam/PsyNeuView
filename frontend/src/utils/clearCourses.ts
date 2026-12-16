@@ -86,6 +86,8 @@ const OUTLINE_POINTS = 36;
 /** The touching distance, as the separation uses it, and a grid cell just big enough to find it. */
 const GRID_CELL = 10;
 const TOUCH = 5;
+/** Samples are points 3 units apart: two lines a hair over TOUCH apart by their samples can be under it as drawn. */
+const APART = 0.5;
 /** Samples (about 3 units apart) within TOUCH of another line that make a run along it: over 30 units. */
 const RUN = 10;
 /** A neighbour's samples this near the bowed line (in x + y) are lifted with it. */
@@ -330,7 +332,7 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
     count.fill(0);
     seen.fill(-1);
     for (let k = 0; k < pts.length; k += 2) {
-      g.near(pts[k], self, TOUCH, (e) => {
+      g.near(pts[k], self, TOUCH + APART, (e) => {
         if (seen[e] === k) return;
         seen[e] = k;
         count[e]++;
@@ -425,7 +427,9 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
         const hj = (uu: number) => (pj <= ljo || pj >= lji ? 0 : bump(uu, pj, ljo, lji));
         let heightJ = 0;
         for (const { k, d } of lift) heightJ = Math.max(heightJ, d / Math.max(1e-6, hj(uj[k])));
-        if (heightJ > budget + 1e-6) return null;
+        // A place beside this one near an end asks for a very high hump there.
+        // Lift it as far as a line may go; what it then touches decides.
+        heightJ = Math.min(heightJ, budget);
         const gj = bowOf(j, n, heightJ, hj, [pj]);
         if (closeLenOf(j, gj.pts) > closeLenOf(j, current[j]) || !smoothEnough(j, gj.pts)) return null;
         was.set(j, touchesNow(j));
