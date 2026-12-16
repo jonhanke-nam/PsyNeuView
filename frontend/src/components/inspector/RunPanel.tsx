@@ -56,7 +56,7 @@ import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } f
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { useInputVersions, versionOf } from "@/stores/computedFrom";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
-import { StoppedNote } from "@/components/common/StoppedNote";
+import { RunStopped } from "./scheduling/RunStopped";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
@@ -1581,7 +1581,7 @@ export function RunPanel() {
               )}
             </div>
 
-            <StoppedNote testId="run-stopped-at-limit" full />
+            <RunStopped current={!resultsStale} />
 
             {/* #337, #674: something this run was computed from changed (the
                 code, the composition, the inputs or the run settings). The

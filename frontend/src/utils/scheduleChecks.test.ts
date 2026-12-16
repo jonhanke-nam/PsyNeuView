@@ -8,7 +8,7 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { againstArrows, contradictions, neverFinishes, neverRuns, noLimit, overruled, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
 import { type Catalog, type Condition, type OrderingCondition, type Schedule } from "./schedule";
-import { explainNever, newTrouble, noLimitTrouble, scheduleTrouble } from "./scheduleWhy";
+import { explainNever, newTrouble, noLimitTrouble, scheduleTrouble, whyStopped } from "./scheduleWhy";
 
 interface Refused { composition: string; nodes: string[]; rule: boolean; trial: number }
 interface Case {
@@ -228,6 +228,17 @@ describe("a trial with no limit (#799)", () => {
     expect(all.causes[0].fixes.map((f) => f.words)).toEqual(["Add a limit…"]);
     expect(noLimitTrouble(schedules, schedules[0], CATALOG, "R")?.words).toBe(all.words);
     expect(noLimitTrouble(schedules, schedules[0], CATALOG, schedules[0].nodes.find((n) => n.name !== "R")!.name)).toBeNull();
+  });
+
+  it("a stopped run says why, with both ways to change it, and only of the model that ran", () => {
+    const { schedules } = cases["finished, a DDM that steps"];
+    const stopped = { message: "Stopped at 1,000 passes in trial 1, waiting for R to run.", composition: schedules[0].name };
+    const now = whyStopped(schedules, stopped, CATALOG, true)!;
+    expect(now.words).toMatch(/^Stopped at 1,000 passes in trial 1, waiting for R to run\. The trial ends only when \w+ reaches its threshold\.$/);
+    expect(now.causes[0].fixes.map((f) => f.words)).toEqual(["Add a limit…"]);
+    // Changed since: only what happened. Another composition's schedule is never blamed.
+    expect(whyStopped(schedules, stopped, CATALOG, false)).toMatchObject({ words: stopped.message, causes: [] });
+    expect(whyStopped(schedules, { ...stopped, composition: "gone" }, CATALOG, true)).toBeNull();
   });
 });
 

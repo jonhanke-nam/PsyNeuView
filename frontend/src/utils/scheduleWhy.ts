@@ -219,7 +219,7 @@ function fixesFor(r: Reasons, owner: string, why: Found, red: boolean, trial: nu
   return out;
 }
 
-const stopFixes = ({ schedule }: Reasons): Fix[] =>
+const stopFixes = ({ schedule }: Pick<Reasons, "schedule">): Fix[] =>
   schedule.stopsEditable ? [{ kind: "stop", words: "Change when a trial ends…" }] : [{ kind: "code", line: schedule.stopsLine, words: "when it stops" }];
 
 /** Why a run of `schedule` can't finish, as `neverFinishes` found it: about the model. */
@@ -327,6 +327,20 @@ export function noLimitTrouble(schedules: Schedule[], schedule: Schedule, catalo
   const why = `It ends only ${says.length ? and([...new Set(says)]) : "when a value is reached, and nothing says that it will be"}.`;
   const fix: Fix = schedule.stopsEditable ? { kind: "limit", words: "Add a limit…" } : { kind: "code", line: schedule.stopsLine, words: "when it stops" };
   return made({ level: "warning", head: "This trial has no limit.", schedule, causes: [{ owner: null, why, fixes: [fix] }] });
+}
+
+/**
+ * A run that was stopped in a trial (#799): what happened, and why the trial didn't end, as far as the
+ * schedule says. `current`: the model is the one that ran; a changed one can't tell why.
+ */
+export function whyStopped(
+  schedules: Schedule[], stopped: { message: string; composition?: string | null }, catalog: Catalog | null, current: boolean,
+): Trouble | null {
+  const schedule = schedules.find((s) => s.name === stopped.composition);
+  if (!schedule) return null;
+  const endless = current ? noLimitTrouble(schedules, schedule, catalog)?.causes : undefined;
+  const causes = !current ? [] : endless?.map((c) => ({ ...c, why: c.why.replace(/^It /, "The trial ") })) ?? [{ owner: null, why: "", fixes: stopFixes({ schedule }) }];
+  return made({ level: "warning", head: stopped.message, schedule, causes });
 }
 
 /** The trouble a change to `owner`'s condition (or the stopping rule) would make. Null when it was there before. */
