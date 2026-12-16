@@ -15,6 +15,9 @@ os.environ.setdefault("PSYNEUVIEW_ALLOWED_HOSTS", "testserver")
 # preferences file never decides it.
 os.environ.setdefault("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL", "0")
 
+# Many tests build a model here to look at it. The server never may (#817).
+os.environ.setdefault("PSYNEUVIEW_TESTS_RUN_MODELS_IN_PROCESS", "1")
+
 # The assistant's page secret (#381) is fixed for the run, so the tests' own
 # page client (tests/assistant_page.py) can send it.
 from app.services.assistant import page_secret as _page_secret  # noqa: E402
