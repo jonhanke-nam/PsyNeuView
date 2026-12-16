@@ -1893,6 +1893,29 @@ def _resolve_composition(module, comp_name):
     return None
 
 
+def _never_finishes(comp, module, file_path, inputs):
+    """#799: a model that can certainly never finish is refused, whatever
+    started the run and however old the page's copy of its schedule is. So is
+    a run with more trials than the model can get through."""
+    from app.services.never_finishes import refusal
+
+    autodiff = _is_autodiff(comp)
+    # PsyNeuLink starts counting trials again for each set it trains on, one
+    # trial each here, so an AutodiffComposition never gets to a second.
+    # Each epoch of other learning starts again too. Inputs of different
+    # lengths: PsyNeuLink decides, so only the first trial is certain.
+    lengths = {len(v) for v in (inputs or {}).values() if hasattr(v, "__len__")} - {1}
+    trials = lengths.pop() if len(lengths) == 1 and not autodiff else 1
+
+    try:
+        with open(file_path, encoding="utf-8") as f:
+            source = f.read()
+    except (OSError, UnicodeDecodeError):
+        source = ""
+    # PyTorch runs what is nested in an AutodiffComposition without its schedule.
+    return refusal(comp, module, source, nested=not autodiff, trials=trials)
+
+
 def task_run(params):
     """Execute a composition with inputs."""
     import psyneulink as pnl
@@ -1914,6 +1937,9 @@ def task_run(params):
         "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    stuck = _never_finishes(comp, module, file_path, inputs)
+    if stuck:
+        return stuck
     # #672: a Run after a Learn uses the learned weights, as in PsyNeuLink.
     weights_report = _apply_session_weights(comp, params)
 
@@ -2191,6 +2217,9 @@ def task_learn(params):
         "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    stuck = _never_finishes(comp, module, file_path, params["inputs"])
+    if stuck:
+        return stuck
     # #672: continue from the weights this model learned earlier in the
     # session (or the saved ones the user chose), as PsyNeuLink does.
     weights_report = _apply_session_weights(comp, params)
