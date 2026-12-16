@@ -23,6 +23,7 @@ GROUPS = [
     ("time", "By pass, step, trial or run"),
     ("value", "By value"),
     ("simple", "Always or never"),
+    ("function", "By a function in the code"),
     ("combine", "Combine"),
     ("clock", "By model time"),
     ("order", "Order of nodes"),
@@ -38,6 +39,8 @@ _FINISHED = (
     "Most nodes count as finished from the start. A DDM, or a node with a "
     "termination threshold, has finished only once it gets there."
 )
+
+_ASKED = "PsyNeuLink asks the function each time it could run. True is yes; so is any number but 0."
 
 # name -> group, label (a menu row), sentence, and optionally:
 #   note    what a sentence alone would leave unclear
@@ -127,6 +130,18 @@ _WORDS: dict[str, dict] = {
     "Threshold": dict(
         group="value", label="When a node's value passes a threshold", stop=True,
         sentence="when {dependency}'s {parameter}{indices} is {comparator} {threshold}{atol}"),
+    "While": dict(
+        group="function", label="When a function says yes", stop=True,
+        sentence="whenever {func}({args}), a function in the code, says yes", note=_ASKED),
+    "WhileNot": dict(
+        group="function", label="When a function says no", stop=True,
+        sentence="whenever {func}({args}), a function in the code, says no", note=_ASKED),
+    "Condition": dict(
+        group="function", label="When a function says yes", same_as="While",
+        sentence="whenever {func}({args}), a function in the code, says yes", note=_ASKED),
+    "When": dict(
+        group="function", label="When a function says yes", same_as="While",
+        sentence="whenever {func}({args}), a function in the code, says yes", note=_ASKED),
     "Always": dict(group="simple", label="On every pass", sentence="on every pass",
                    note="Even if the nodes before it haven't run."),
     "Never": dict(group="simple", label="Never", sentence="never"),
@@ -170,6 +185,7 @@ _KINDS = {
     "dependency": "node", "dependencies": "nodes", "node": "node", "nodes": "nodes",
     "n": "count", "time_scale": "scale", "condition": "condition", "threshold": "number",
     "comparator": "comparator", "parameter": "parameter", "indices": "indices",
+    "func": "function", "args": "passed",
     "atol": "number", "rtol": "number",
     "repeat": "duration", "start": "duration", "end": "duration", "t": "duration",
 }

@@ -7,6 +7,8 @@ condition is described by its type and arguments, as the reader gives them:
     {"type": "AfterNCalls", "args": {"dependency": "color_hidden", "n": 10}}
     {"type": "Any", "args": {"conditions": [{"keep": []}, {"type": "AtPass", "args": {"n": 0}}]}}
 
+    {"type": "While", "args": {"func": {"name": "ready"}, "args": ["color_hidden", 0.5]}}
+
 ``{"keep": [1]}`` is the node's present condition's second argument, exactly
 as the code has it; ``{"keep": []}`` is all of it. A number can be
 ``{"name": "settling_time"}``: the name the code already gives it.
@@ -23,14 +25,16 @@ import re
 import tokenize
 
 from app.services.controller_writer import _ident, _pnl_prefix
-from app.services.schedule_source import Found, find_scheduling
+from app.services.schedule_source import (
+    Found, asked_for, block_building, find_scheduling, names_given, usable_functions,
+)
 
 ORDERING = {
     "BeforeNode", "BeforeNodes", "AfterNode", "AfterNodes", "WithNode", "AddEdgeTo", "RemoveEdgeFrom",
     "CustomGraphStructureCondition",
 }
 # Written in this order, without their names. The rest are written name=value.
-_POSITIONAL = ("dependency", "dependencies", "node", "nodes", "condition", "n", "parameter", "threshold", "comparator")
+_POSITIONAL = ("func", "args", "dependency", "dependencies", "node", "nodes", "condition", "n", "parameter", "threshold", "comparator")
 _SCALES = {
     "ENVIRONMENT_STATE_UPDATE": "TRIAL", "ENVIRONMENT_SEQUENCE": "RUN", "CONSIDERATION_SET_EXECUTION": "TIME_STEP",
 }
@@ -58,10 +62,10 @@ def _set_condition(source: str, changes: dict) -> str:
         raise ValueError("An ordering condition is a separate one, not when the node runs.")
     mine = _conditions(source, comp, owner, ordering=False)
     if not mine:
-        return _insert(source, comp, f"{comp}.scheduler.add_condition({owner}, {_code(source, spec, None)})")
+        return _insert(source, comp, f"{comp}.scheduler.add_condition({owner}, {_code(source, spec, None, comp)})")
     last = mine[-1]  # PsyNeuLink keeps the last one
     _changeable(last)
-    return _replace(source, last.value, _code(source, spec, last))
+    return _replace(source, last.value, _code(source, spec, last, comp, last))
 
 
 def _remove_condition(source: str, changes: dict) -> str:
@@ -124,10 +128,10 @@ def _set_stop(source: str, changes: dict) -> str:
         if _key_scale(key) != scale:
             entries.append((_text(source, key), _text(source, value)))
         elif new is not None:
-            entries.append((_text(source, key), _code(source, new, None)))
+            entries.append((_text(source, key), _code(source, new, None, comp, given[0] if given else None)))
             done = True
     if new is not None and not done:
-        entries.append((f"{prefix}TimeScale.{scale}", _code(source, new, None)))
+        entries.append((f"{prefix}TimeScale.{scale}", _code(source, new, None, comp, given[0] if given else None)))
     if not entries:
         return _delete(source, given[0]) if given else source
     pad = " " * (given[0].stmt.col_offset if given else 0)  # _insert indents a new one
@@ -190,7 +194,8 @@ def _key_scale(key: ast.expr) -> str:
 
 # ── Writing a condition ─────────────────────────────────────────────────
 
-def _code(source: str, spec: dict, present: Found | None) -> str:
+def _code(source: str, spec: dict, present: Found | None, comp: str = "", at: Found | None = None) -> str:
+    """``present``: the condition whose parts can be kept. ``at``: the statement this goes into."""
     prefix = _pnl_prefix(source)
     kept = False
 
@@ -219,6 +224,10 @@ def _code(source: str, spec: dict, present: Found | None) -> str:
             value = args.pop(name)
             if name == "condition":
                 parts.append(condition(value))
+            elif name == "func":
+                parts.append(_function(source, value, args.get("args") or [], comp, at))
+            elif name == "args":
+                parts += [_ident(v, "The node") if isinstance(v, str) else _value(v) for v in value]
             elif name in ("dependencies", "nodes"):
                 parts += [_ident(v, "The node") for v in value]
             elif name in ("dependency", "node"):
@@ -242,6 +251,24 @@ def _code(source: str, spec: dict, present: Found | None) -> str:
             pad = " " * present.stmt.col_offset
             text = f"{prefix}{spec['type']}(\n" + "".join(f"{pad}    {condition(x)},\n" for x in children) + f"{pad})"
     return text
+
+
+def _function(source: str, value, args: list, comp: str, at: Found | None) -> str:
+    """The name of one of the code's functions, which must be there by then."""
+    name = _ident(value.get("name") if isinstance(value, dict) else value, "The function")
+    tree = find_scheduling(source).tree
+    block = block_building(tree, comp) if tree else None
+    fn = usable_functions(tree, block).get(name)
+    if fn is None:
+        raise ValueError(f"The code has no function {name} that a condition can ask.")
+    needs = asked_for(fn)
+    if len(args) != len(needs):
+        raise ValueError(f"{name} takes {len(needs)} argument{'' if len(needs) == 1 else 's'}, not {len(args)}.")
+    if at is not None and any(s.lineno == fn.lineno for s in at.block) and fn.lineno > at.line:
+        raise ValueError(
+            f"{name} is further down in the code than line {at.line}, which would ask it. "
+            "Move it above that line first.")
+    return name
 
 
 def _value(value) -> str:
@@ -308,7 +335,7 @@ def _insert(source: str, comp: str, statement: str) -> str:
         raise ValueError("The code has an error in it, so nothing was changed. Fix it first.")
     used = {n.id for n in ast.walk(ast.parse(statement)) if isinstance(n, ast.Name)}
     present = [f for f in code.of("condition", comp) + code.of("stops", comp) + code.of("mode", comp) if not f.loop and f.whole]
-    block = present[-1].block if present else _block_building(code.tree, comp)
+    block = present[-1].block if present else block_building(code.tree, comp)
     if block is None:
         raise ValueError(f"The code doesn't say where {comp} is built, so PsyNeuView can't add to its schedule there.")
     anchor = max(
@@ -332,24 +359,8 @@ def _insert(source: str, comp: str, statement: str) -> str:
     return "".join(lines[:at]) + new + "".join(lines[at:])
 
 
-def _blocks(body: list[ast.stmt]):
-    yield body
-    for stmt in body:
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.With)):
-            yield from _blocks(stmt.body)
-
-
-def _targets(stmt: ast.stmt) -> set[str]:
-    targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target] if isinstance(stmt, ast.AnnAssign) else []
-    return {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
-
-
-def _block_building(tree: ast.Module, comp: str) -> list[ast.stmt] | None:
-    return next((b for b in _blocks(tree.body) if any(comp in _targets(s) for s in b)), None)
-
-
 def _builds(stmt: ast.stmt, comp: str, used: set[str]) -> bool:
-    if _targets(stmt) & used:
+    if names_given(stmt) & used:
         return True
     return any(
         isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr.startswith("add_")
