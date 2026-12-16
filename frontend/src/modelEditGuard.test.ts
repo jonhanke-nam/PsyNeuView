@@ -70,8 +70,8 @@ describe("every edit of the model's code keeps what isn't saved (#784)", () => {
 
   it("the Assistant's proposals, several requests as one step, save that code first", () => {
     const text = files.find((f) => f.name === path.join("utils", "assistantApply.ts"))!.text;
-    expect(text.indexOf("await saveTypedCode()")).toBeGreaterThan(0);
-    expect(text.indexOf("await saveTypedCode()")).toBeLessThan(text.indexOf("await APP_EDIT_APPLIERS["));
+    expect(text.indexOf("await saveTypedCode(")).toBeGreaterThan(0);
+    expect(text.indexOf("await saveTypedCode(")).toBeLessThan(text.indexOf("await APP_EDIT_APPLIERS["));
   });
 
   it("sorts every route of the server's that takes a model", () => {

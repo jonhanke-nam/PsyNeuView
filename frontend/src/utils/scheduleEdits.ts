@@ -21,25 +21,23 @@ async function change(schedule: Schedule, about: string | null, changes: Record<
   const shown = (s: Schedule) => (about === null
     ? s.stops
     : [s.conditions.filter((c) => c.owner === about).map((c) => c.condition), s.ordering.filter((c) => c.owner === about).map((c) => c.condition)]);
-  const edit = await editModel("/api/model/structural-change", {}, {
-    step,
-    ready: () => {
-      const now = useModelStore.getState().schedules.find((s) => s.name === schedule.name && same(s.path, schedule.path));
-      const moved = `The conditions${about ? ` on ${about}` : ""} changed while this was being made. Look at them again, then try again.`;
-      if (!now?.codeVar || !same(shown(now), shown(schedule))) return moved;
-      // Typing above an ordering condition moves it down without changing it.
-      const orders = (s: Schedule, owner: string) => s.ordering.filter((c) => c.owner === owner);
-      const lineNow = new Map(schedule.ordering.map((c) => {
-        const i = orders(schedule, c.owner).indexOf(c);
-        const c2 = orders(now, c.owner)[i];
-        return [c.line, c2 && same(c2.condition, c.condition) ? c2.line : undefined];
-      }));
-      const drop = (changes.drop as { line: number | null }[] | undefined)?.map((d) => ({ ...d, line: lineNow.get(d.line) }));
-      const line = changes.line == null ? null : lineNow.get(changes.line as number);
-      if (line === undefined || drop?.some((d) => d.line === undefined)) return moved;
-      return { changes: { composition: now.codeVar, ...changes, ...("line" in changes ? { line } : {}), ...(drop ? { drop } : {}) } };
-    },
-  });
+  const body = () => {
+    const now = useModelStore.getState().schedules.find((s) => s.name === schedule.name && same(s.path, schedule.path));
+    const moved = `The conditions${about ? ` on ${about}` : ""} changed while this was being made. Look at them again, then try again.`;
+    if (!now?.codeVar || !same(shown(now), shown(schedule))) throw new Error(moved);
+    // Typing above an ordering condition moves it down without changing it.
+    const orders = (s: Schedule, owner: string) => s.ordering.filter((c) => c.owner === owner);
+    const lineNow = new Map(schedule.ordering.map((c) => {
+      const i = orders(schedule, c.owner).indexOf(c);
+      const c2 = orders(now, c.owner)[i];
+      return [c.line, c2 && same(c2.condition, c.condition) ? c2.line : undefined];
+    }));
+    const drop = (changes.drop as { line: number | null }[] | undefined)?.map((d) => ({ ...d, line: lineNow.get(d.line) }));
+    const line = changes.line == null ? null : lineNow.get(changes.line as number);
+    if (line === undefined || drop?.some((d) => d.line === undefined)) throw new Error(moved);
+    return { changes: { composition: now.codeVar, ...changes, ...("line" in changes ? { line } : {}), ...(drop ? { drop } : {}) } };
+  };
+  const edit = await editModel("/api/model/structural-change", body, { step });
   return edit.ok ? null : edit.reason;
 }
 
