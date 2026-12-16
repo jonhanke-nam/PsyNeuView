@@ -212,3 +212,19 @@ for (const model of SIGNED) {
     console.log(`SIGNS ${path.basename(model)} ${said.join("; ")}`);
   });
 }
+
+test("a condition PsyNeuLink set itself has a lighter clock, and its words say so @ci", async ({ page }) => {
+  await page.goto("/");
+  await open(page, "demos/episodic_memory.py");
+  const own = page.locator('[data-testid="schedule-mark"][data-set-by="psyneulink"]');
+  await expect(own.first()).toBeVisible({ timeout: 30_000 });
+  for (const label of await own.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!))) expect(label).toMatch(/set by PsyNeuLink\. Open its schedule\.$/);
+  const color = (el: ReturnType<Page["locator"]>) => el.evaluate((x) => getComputedStyle(x).color);
+  const light = await color(own.first());
+  // The code's own stay as they were.
+  await open(page, "demos/scheduling_demo.py");
+  const code = page.locator('[data-testid="schedule-mark"][data-set-by="code"]');
+  await expect(code.first()).toBeVisible({ timeout: 30_000 });
+  await expect(own).toHaveCount(0);
+  expect(await color(code.first())).not.toBe(light);
+});

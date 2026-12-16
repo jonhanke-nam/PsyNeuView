@@ -58,7 +58,9 @@ A node's right-click menu has **Remove condition ▸** with each of
 its conditions in words, and **Runs when… finishes**, where the next click is
 the node it waits for. The Delete key doesn't remove conditions. A small clock
 marks each node that has one: hover or focus reads the condition, a click opens
-the node's Scheduling section (Settings ▸ Appearance ▸ Scheduling hides it). It
+the node's Scheduling section (Settings ▸ Appearance ▸ Scheduling hides it).
+Where PsyNeuLink set the condition itself, as in an episodic memory, the clock is
+a lighter gray and its sentence ends with "set by PsyNeuLink". It
 is placed clear of the nodes, lines, names and badges; a node with no clear
 place near it has no clock, and only the Inspector says it. Where a node can
 never run, a yellow triangle takes the clock's place; where it is why the model

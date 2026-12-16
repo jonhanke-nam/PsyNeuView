@@ -1,5 +1,6 @@
 /**
  * A small clock by each node whose schedule has a condition on it (#770).
+ * Lighter where PsyNeuLink set the condition itself, which its words then say.
  * Hover or focus reads the condition in words; a click selects the node and
  * opens its Scheduling section. Settings ▸ Appearance ▸ Scheduling hides them.
  * In its place: a red "no entry" where the node is why the model can never
@@ -40,7 +41,8 @@ const SMALL_THINGS = [
   ".react-flow__handle:not([data-testid='node-drop-target'])",
 ].join(", ");
 
-interface Mark { nodeId: string; name: string; words: string; kind: SignKind }
+/** `own`: PsyNeuLink set every one of its conditions, not the model's code. */
+interface Mark { nodeId: string; name: string; words: string; own: boolean; kind: SignKind }
 
 /** Every node on the graph with a condition, and what its conditions say. */
 function useMarks(): Mark[] {
@@ -51,20 +53,21 @@ function useMarks(): Mark[] {
     const out: Mark[] = [];
     for (const schedule of schedules) {
       const wrong = new Set([...neverRuns(schedule), ...(neverFinishes(schedules, schedule)?.nodes ?? [])]);
-      const said = new Map<string, { varName: string | null; words: string[] }>();
+      const said = new Map<string, { varName: string | null; words: string[]; own: boolean }>();
       // Which kind it is, as the Inspector's two headings say it.
       for (const [start, placed] of [["", schedule.conditions], ["Order: ", schedule.ordering]] as const) {
         for (const c of placed) {
-          const own = said.get(c.owner) ?? { varName: c.ownerVar, words: [] };
-          own.words.push(`${start}${c.owner} runs ${partsText(sentence(c.condition, catalog, { owner: c.owner }))}`);
+          const own = said.get(c.owner) ?? { varName: c.ownerVar, words: [], own: true };
+          own.words.push(`${start}${c.owner} runs ${partsText(sentence(c.condition, catalog, { owner: c.owner }))}${c.source === "psyneulink" ? ", set by PsyNeuLink" : ""}`);
+          own.own &&= c.source === "psyneulink";
           said.set(c.owner, own);
         }
       }
-      for (const [name, { varName, words }] of said) {
+      for (const [name, { varName, words, own }] of said) {
         const node = graphNodeFor(nodes, name, varName);
         if (!node || out.some((m) => m.nodeId === node.id)) continue;
         const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, catalog, name) : null;
-        out.push({ nodeId: node.id, name, kind: trouble?.level ?? "condition", words: [...(trouble ? [trouble.words.replace(/\.$/, "")] : []), ...words].join(". ") });
+        out.push({ nodeId: node.id, name, own, kind: trouble?.level ?? "condition", words: [...(trouble ? [trouble.words.replace(/\.$/, "")] : []), ...words].join(". ") });
       }
     }
     // Inside a composition that is folded, the folded node has the sign.
@@ -77,7 +80,7 @@ function useMarks(): Mark[] {
         const words = explainNever(schedules, inner, why, catalog).words.replace(/\.$/, "");
         const there = out.find((m) => m.nodeId === node.id);
         if (there) Object.assign(there, { kind: "error", words: `${words}. ${there.words}` });
-        else out.push({ nodeId: node.id, name: n.name, kind: "error", words });
+        else out.push({ nodeId: node.id, name: n.name, own: false, kind: "error", words });
       }
     }
     return out;
@@ -159,6 +162,7 @@ function Clock({ mark, x, y, size }: { mark: Mark; x: number; y: number; size: n
       data-testid="schedule-mark"
       data-node-id={mark.nodeId}
       data-kind={mark.kind}
+      data-set-by={mark.own && mark.kind === "condition" ? "psyneulink" : "code"}
       aria-label={`${mark.words}. Open its schedule.`}
       data-tip={mark.words}
       onClick={(e) => {
@@ -176,7 +180,7 @@ function Clock({ mark, x, y, size }: { mark: Mark; x: number; y: number; size: n
       }}
       style={{
         position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size,
-        padding: 0, border: "none", borderRadius: "50%", background: "var(--pnv-surface)", color: "var(--pnv-text-secondary)",
+        padding: 0, border: "none", borderRadius: "50%", background: "var(--pnv-surface)", color: mark.own && mark.kind === "condition" ? "var(--pnv-mark-light)" : "var(--pnv-text-secondary)",
         cursor: "pointer", pointerEvents: "all", zIndex: NODE_LAYER_Z + 2, display: "block",
       }}
     >

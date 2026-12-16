@@ -24,6 +24,7 @@ import path from "path";
 import { copyFileSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
 import { fixturePath } from "./fixtures";
+import { settledBoxes } from "./showGraphViews";
 
 function scratchModel(name = "native_menu_model.py"): string {
   const to = path.join(mkdtempSync(path.join(tmpdir(), "pnv-mac110-")), name);
@@ -373,6 +374,8 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
     await shows(page, "tidy-io-rows", { enabled: false });
     await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
     await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+    // The canvas draws its nodes afresh; a press in that moment lands on the pane and pans.
+    await settledBoxes(page);
     // The input, dragged above the output.
     const middle = async (name: string) => {
       const b = (await canvasNode(page, name).boundingBox())!;
@@ -399,6 +402,8 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
     await start(page, model);
     await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
     await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+    // The canvas draws its nodes afresh; a press in that moment lands on the pane and pans.
+    await settledBoxes(page);
     const middle = async (name: string) => {
       const b = (await canvasNode(page, name).boundingBox())!;
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
