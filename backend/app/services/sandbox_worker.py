@@ -330,8 +330,11 @@ def _composition_snapshot():
     except Exception:
         return {}
 
+    # type(o), not isinstance: isinstance also asks an object for its
+    # ``__class__``, and one of PyTorch's answers with a deprecation warning,
+    # which then showed as a warning about the person's model.
     def alive():
-        return {id(o): o for o in gc.get_objects() if isinstance(o, pnl.Composition)}
+        return {id(o): o for o in gc.get_objects() if issubclass(type(o), pnl.Composition)}
 
     found = alive()
     if len(found) > 2 * _compositions_kept + 4:

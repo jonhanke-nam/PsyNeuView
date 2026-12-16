@@ -7,6 +7,9 @@ runner grew past 2 GB.
 """
 
 import gc
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import psyneulink as pnl
@@ -22,8 +25,22 @@ def alive() -> int:
     return sum(isinstance(o, pnl.Composition) for o in gc.get_objects())
 
 
+IN_FRESH_PROCESS = "PSYNEUVIEW_TEST_FRESH_PROCESS"
+
+
 @pytest.mark.parametrize("function_built", [False, True])
-def test_earlier_models_are_let_go(tmp_path, function_built):
+def test_earlier_models_are_let_go(tmp_path, function_built, request):
+    # In a process of its own, as the runner is. How many are let pile up
+    # depends on how many are in use, and the rest of the suite holds some.
+    if not os.environ.get(IN_FRESH_PROCESS):
+        test = f"{Path(__file__)}::{request.node.name}"
+        done = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test],
+            cwd=Path(__file__).resolve().parents[1], env={**os.environ, IN_FRESH_PROCESS: "1"},
+            capture_output=True, text=True, timeout=300,
+        )
+        assert done.returncode == 0 and "1 passed" in done.stdout, done.stdout[-3000:] + done.stderr[-1000:]
+        return
     code = Path(DEMO).read_text()
     if function_built:  # no Composition of the module's own: found by searching memory (#859)
         code = "def build():\n" + "".join(f"    {line}\n" for line in code.splitlines()) + "    raise ValueError\nbuild()\n"
