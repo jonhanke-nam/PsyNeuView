@@ -207,6 +207,22 @@ settings:
       assistant route answers 404 and the assistant's own "on" is cleared),
       and fully at the next start. Changing it needs the page secret (#381).
 
+  - id: automatic-reports
+    label: Developer ▸ Automatic problem reports ▸ Help fix problems automatically (being built)
+    keywords: ["crash", "error", "telemetry", "usage", "privacy", "memory", "report", "send"]
+    home: settings
+    section: developer
+    storage: backend (~/.psyneuview.json automatic_reports; GET/POST /api/settings/automatic-reports)
+    control: setting-automatic-reports
+    developer_only: true
+    shown_when: developer mode is on (never on a container or hosted server)
+    notes: >-
+      Off by default (#796). Step A: PsyNeuView puts a report together from a
+      fixed list of facts and shows it ("See what was sent…"). It can't send
+      one, and turning this on isn't agreeing to send: that is asked when
+      sending exists, and the switch then moves to Problem reports for
+      everyone. On makes a random ID (New ID replaces it); off forgets it.
+
   - id: mac-auto-restart
     label: General ▸ Mac app ▸ Restart PsyNeuView if it crashes
     keywords: ["crash", "restart", "relaunch"]

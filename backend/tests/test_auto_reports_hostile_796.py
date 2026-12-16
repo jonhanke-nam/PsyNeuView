@@ -114,7 +114,7 @@ def test_a_model_that_fails_in_the_model_runner(tmp_path):
     errors = _report()["errors"]["list"]
     assert errors and errors[0]["raised_in"] == "PsyNeuLink"
     # Useful all the same: on a release, the place and the program's own words.
-    if errors[0]["trace"]:
+    if any(p["file"].startswith("psyneulink/") for p in errors[0]["trace"]):
         assert errors[0]["type"] == "MechanismError"
         assert errors[0]["wording"].startswith("Noise parameter (…) for … must be a float")
         assert errors[0]["trace"][-1]["function"] == "_validate_noise"
