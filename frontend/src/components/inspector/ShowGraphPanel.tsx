@@ -83,7 +83,23 @@ interface OptionReport {
   cannotApply: Partial<Record<OptionKey, string>>;
   /** Of those, the ones the picture shows anyway (PyTorch View's learning). */
   alwaysShown: OptionKey[];
+  /** How long building the model took for this picture, of the seconds it took in all. */
+  buildSeconds?: number;
+  seconds?: number;
 }
+
+/** A picture to ask for: everything that decides what it shows. */
+interface Wanted {
+  filePath: string;
+  composition: string;
+  options: ShowGraphOptions;
+  from: ComputedFrom;
+  /** Equal for two that would be the same picture. */
+  key: string;
+}
+
+/** A picture slower than this says why, when it is known. */
+const SLOW_SECONDS = 4;
 
 interface ShowGraphPanelProps {
   /** Whether the tab is showing. The panel stays mounted while hidden. */
@@ -111,7 +127,10 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const fetchIdRef = useRef(0);
+  // The picture that should be showing, until it is; and the asking under way.
+  const wantedRef = useRef<Wanted | null>(null);
+  const askingRef = useRef(false);
+  const answeredRef = useRef<Promise<void>>(Promise.resolve());
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   // Fitted: the view follows the panel (a new picture, a resize). Cleared the
@@ -138,95 +157,107 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   // #724: how long the last picture took, for Bring up to date's estimate.
   const [lastDrawMs, setLastDrawMs] = useState<number | null>(null);
 
-  const fetchShowGraph = useCallback(async () => {
-    if (!filePath || !compositionName) return;
+  // A model change that adds or removes boxes needs a new picture too.
+  const nodeCount = nodes.length;
 
-    const fetchId = ++fetchIdRef.current;
-    const t0 = performance.now();
-    const from: ComputedFrom = { code: codeVersion, composition: compositionName, viewOptions: optionsVersion };
-    setLoading(true);
-    setError(null);
-
-    try {
-      const resp = await fetch("/api/model/show-graph", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          // #1029: what the user is looking at. While the buffer has unsaved
-          // edits this is the preview file, not the model on disk. Read now:
-          // a save since the last render's has no preview any more.
-          file_path: selectExecPath(useModelStore.getState()),
-          composition_name: compositionName,
-          options,
-        }),
-      });
-
-      if (fetchId !== fetchIdRef.current) return;
-
-      if (!resp.ok) {
-        const why = await errorDetail(resp);
-        if (fetchId !== fetchIdRef.current) return;
-        setError(why);
+  // One picture is asked for at a time. The model runner draws one after
+  // another, so five boxes clicked quickly used to make five pictures, each
+  // waited for, although only the last was wanted (#773). Now a choice made
+  // meanwhile only changes `wantedRef`; when the answer comes, it is shown if
+  // it is still the one wanted, and otherwise the newest choice is asked for.
+  const ask = useCallback(async () => {
+    askingRef.current = true;
+    while (wantedRef.current) {
+      const want = wantedRef.current;
+      const now = useModelStore.getState();
+      if (now.filePath !== want.filePath) {
+        wantedRef.current = null; // another model is open: its own picture is asked for when it is wanted
+        break;
+      }
+      const t0 = performance.now();
+      let data: any = null;
+      let failed: string | null = null;
+      try {
+        const resp = await fetch("/api/model/show-graph", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            // #1029: what the user is looking at. While the buffer has unsaved
+            // edits this is the preview file, not the model on disk. Read now:
+            // a save since the last render's has no preview any more.
+            file_path: selectExecPath(now),
+            composition_name: want.composition,
+            options: want.options,
+          }),
+        });
+        if (resp.ok) data = await resp.json();
+        else failed = await errorDetail(resp);
+      } catch {
+        failed = "The picture couldn't be fetched: the PsyNeuView server didn't answer. Press Refresh to try again.";
+      }
+      // TypeScript can't see that it may have changed while waiting.
+      const newest = wantedRef.current as Wanted | null;
+      if (newest?.key !== want.key) continue; // no longer wanted: never shown
+      wantedRef.current = null;
+      if (failed !== null) {
+        setError(failed);
         setSvg(null);
         setReport(null);
-        return;
+        break;
       }
-
-      const data = await resp.json();
-      // Another option pressed while the answer was being read: that one's
-      // picture is on its way.
-      if (fetchId !== fetchIdRef.current) return;
       // Placed (fitted, or kept as the user left it) once it is laid out:
       // see the layout effect below.
       setSvg(data.svg);
       setReport({
-        filePath,
-        composition: compositionName,
+        filePath: want.filePath,
+        composition: want.composition,
         leftOff: data.leftOff ?? [],
         cannotApply: data.cannotApply ?? {},
         alwaysShown: data.alwaysShown ?? [],
+        buildSeconds: data.buildSeconds,
+        seconds: data.seconds,
       });
-      setPictureFrom(from);
+      setPictureFrom(want.from);
       setLastDrawMs(performance.now() - t0);
-    } catch {
-      if (fetchId === fetchIdRef.current) {
-        setError("The picture couldn't be fetched: the PsyNeuView server didn't answer. Press Refresh to try again.");
-        setSvg(null);
-        setReport(null);
-      }
-    } finally {
-      if (fetchId === fetchIdRef.current) {
-        setLoading(false);
-      }
     }
-  }, [filePath, compositionName, options, codeVersion, optionsVersion]);
+    // With no pause since the check above, so a choice made now starts afresh.
+    askingRef.current = false;
+    setLoading(false);
+  }, []);
+
+  const fetchShowGraph = useCallback((): Promise<void> => {
+    if (!filePath || !compositionName) return Promise.resolve();
+    const from: ComputedFrom = { code: codeVersion, composition: compositionName, viewOptions: optionsVersion };
+    wantedRef.current = {
+      filePath, composition: compositionName, options, from,
+      key: JSON.stringify([filePath, from, nodeCount]),
+    };
+    setLoading(true);
+    setError(null);
+    if (!askingRef.current) answeredRef.current = ask();
+    return answeredRef.current;
+  }, [ask, filePath, compositionName, options, codeVersion, optionsVersion, nodeCount]);
 
   // Fetch only while the tab is showing (#22). The panel stays mounted when
   // hidden, and each fetch reloads the model in the model runner, which
   // handles one request at a time: a hidden fetch on every model open made
   // the "Like show_graph" layout wait about 2 s behind it. Opening the tab
   // fetches once, if anything changed since the picture it already has.
-  // A model change that adds or removes boxes needs a new picture too.
-  const nodeCount = nodes.length;
-  const fetchedFor = useRef<{ fetch: typeof fetchShowGraph; nodeCount: number } | null>(null);
+  const fetchedFor = useRef<typeof fetchShowGraph | null>(null);
   useEffect(() => {
-    if (!active) return;
-    const last = fetchedFor.current;
-    if (last && last.fetch === fetchShowGraph && last.nodeCount === nodeCount) return;
-    fetchedFor.current = { fetch: fetchShowGraph, nodeCount };
+    if (!active || fetchedFor.current === fetchShowGraph) return;
+    fetchedFor.current = fetchShowGraph;
     fetchShowGraph();
-  }, [active, fetchShowGraph, nodeCount]);
+  }, [active, fetchShowGraph]);
 
   // #724: what the out-of-date summary needs from this view. A picture
   // that is out of date is one drawn while the tab was hidden (showing, it is
   // redrawn at once); Bring up to date redraws it without opening the tab.
   const drawRef = useRef(fetchShowGraph);
   drawRef.current = fetchShowGraph;
-  const nodeCountRef = useRef(nodeCount);
-  nodeCountRef.current = nodeCount;
   const redraw = useCallback(() => {
     // Opening the tab later needn't draw the same picture again.
-    fetchedFor.current = { fetch: drawRef.current, nodeCount: nodeCountRef.current };
+    fetchedFor.current = drawRef.current;
     return drawRef.current();
   }, []);
   useEffect(() => {
@@ -400,6 +431,12 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     }
     setOwnOptions((prev) => ({ ...prev, [key as keyof OwnOptions]: !prev[key as keyof OwnOptions] }));
   };
+
+  // Building the model is most of the wait, and it was slow last time.
+  const slow =
+    about?.buildSeconds && about.seconds && about.buildSeconds >= SLOW_SECONDS && about.buildSeconds > about.seconds / 2
+      ? `Each new picture of this model takes about ${Math.round(about.seconds)} seconds, because PsyNeuView runs the model's code again to build it.`
+      : null;
 
   if (!filePath) {
     return (
@@ -595,6 +632,17 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
           </div>
         );
       })}
+
+      {/* #773: why this one is slow: only what was measured for the last picture. */}
+      {loading && slow && (
+        <div
+          role="status"
+          data-testid="show-graph-slow"
+          style={{ padding: "6px 12px", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-12)", flexShrink: 0 }}
+        >
+          {slow}
+        </div>
+      )}
 
       {/* SVG display with zoom/pan */}
       {loading && !svg && (
