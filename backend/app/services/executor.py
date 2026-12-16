@@ -233,9 +233,11 @@ def _run_model_inprocess(
 
             return _autodiff_observability(comp, pnl_inputs)
 
+        from app.services.sandbox_worker import log_value
+
         for node in comp.nodes:
             if hasattr(node, "log"):
-                node.log.set_log_conditions("value")
+                log_value(node)
         mode, effective_mode, mode_reason = _resolve_run_execution_mode(pnl, execution_mode)
         from app.services.sandbox_worker import (
             add_trial_timing,

@@ -14,6 +14,7 @@ import { useExternalChangeStore } from "@/stores/externalChangeStore";
 import { useSyncStore } from "@/stores/syncStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { record } from "@/utils/activityLog";
+import { afterEdits } from "@/utils/editQueue";
 
 const RETRY_DELAYS = [1000, 2000, 4000, 8000]; // backoff in ms
 
@@ -80,8 +81,10 @@ export function useFileWatcher() {
     // Read the file now (#1): the prompt holds the text from when the change
     // was seen, and the other editor may have saved again since. The snapshot
     // is used only if the file can't be read.
-    const fresh = await readDiskVersion(pendingChange.filePath);
-    applyChange(fresh?.source ?? pendingChange.source, fresh ? fresh.model : pendingChange.model);
+    await afterEdits("Loading the file", async () => {
+      const fresh = await readDiskVersion(pendingChange.filePath);
+      applyChange(fresh?.source ?? pendingChange.source, fresh ? fresh.model : pendingChange.model);
+    });
     clearPendingChange();
   }, [pendingChange, applyChange, clearPendingChange]);
 
@@ -94,7 +97,7 @@ export function useFileWatcher() {
   const catchUp = useCallback(
     (path: string, why: string): (() => void) => {
       let cancelled = false;
-      void readDiskVersion(path).then((disk) => {
+      void afterEdits("Reading the file", () => readDiskVersion(path).then((disk) => {
         if (cancelled || !disk) return;
         const { source, savedSource, filePath: open } = useModelStore.getState();
         if (open !== path || disk.source === savedSource) return;
@@ -109,7 +112,7 @@ export function useFileWatcher() {
         }
         applyChange(disk.source, disk.model);
         useSyncStore.getState().noteApplied();
-      });
+      }));
       return () => {
         cancelled = true;
       };
@@ -213,14 +216,14 @@ export function useFileWatcher() {
             // again in the view it shows, not the backend's default (nested).
             const changed: string = message.filePath;
             const seq = ++changeSeq.current;
-            void readDiskVersion(changed).then((disk) => {
+            void afterEdits("Reading the file", () => readDiskVersion(changed).then((disk) => {
               if (seq !== changeSeq.current) return;
               const now = useModelStore.getState();
               if (now.filePath !== changed || now.source !== now.savedSource) return;
               // Can't be read now: a backend from before #451 pushed a graph.
               const fresh = disk ?? (message.model ? { source: message.source, model: message.model } : null);
               if (fresh) applyChange(fresh.source, fresh.model);
-            });
+            }));
           }
           // One notice however many times it changes: saving PsyNeuLink files
           // one after another replaces the notice rather than stacking them
@@ -245,7 +248,7 @@ export function useFileWatcher() {
         // each window reads the graph itself, in the view it shows now.
         const changed: string = message.filePath;
         const seq = ++changeSeq.current;
-        void readDiskVersion(changed).then((disk) => {
+        void afterEdits("Reading the file", () => readDiskVersion(changed).then((disk) => {
           // A newer change is being read, or another model was opened.
           if (seq !== changeSeq.current) return;
           if (useModelStore.getState().filePath !== changed) return;
@@ -276,7 +279,7 @@ export function useFileWatcher() {
 
           applyChange(fresh.source, fresh.model);
           useSyncStore.getState().noteApplied();
-        });
+        }));
       };
 
       ws.onclose = () => {
