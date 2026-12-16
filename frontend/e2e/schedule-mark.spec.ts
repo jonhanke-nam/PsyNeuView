@@ -133,7 +133,7 @@ for (const model of [...MODELS, "hard"]) {
           const drawn = await page.locator(".react-flow__node-mechanismNode, .react-flow__node-compositionNode")
             .evaluateAll((els) => els.map((el) => el.getAttribute("data-id")!));
           expect((await marks(page).evaluateAll((els) => els.map((el) => el.getAttribute("data-node-id")!))).sort(), "every node with a condition has one")
-            .toEqual(drawn.filter((id) => owners.has(id)).sort());
+            .toEqual(drawn.filter((id) => owners.has(id.replace("cluster::", ""))).sort());
           seen.push(`${view} ${layout}: ${await marks(page).count()}`);
         });
       }
