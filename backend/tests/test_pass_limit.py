@@ -85,6 +85,15 @@ def test_a_rule_of_its_own_names_its_node(tmp_path):
     assert d["stopped"]["message"] == "Stopped at 50 passes in trial 1, waiting for DECISION."
 
 
+def test_a_limit_in_the_model_as_high_as_this_one_ends_the_trial_itself(tmp_path):
+    """"Add a limit" starts from the same number: the run finishes, and isn't called stopped."""
+    own = WAITS + "comp.scheduler.termination_conds = {pnl.TimeScale.TRIAL: pnl.Any(pnl.AllHaveRun(), pnl.AfterNPasses(50))}\n"
+    rep = _run(tmp_path, own, [[0.0], [0.0]])
+    assert rep.status_code == 200, rep.text
+    assert not rep.json().get("stopped")
+    assert len(rep.json()["executionTrace"]) == 200  # two trials of 50 passes, of STIM and DECISION
+
+
 def test_a_nested_one_that_never_ends_is_stopped(tmp_path):
     r = _run(tmp_path, NESTED, [[0.0]], node="cue")
     assert r.status_code == 200, r.text
