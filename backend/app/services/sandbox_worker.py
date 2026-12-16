@@ -60,6 +60,7 @@ if __name__ == "__main__":
             print(f"[guard] the install couldn't be write-protected: {_protect.get('reason')}", file=sys.stderr,
                   flush=True)
 import re
+import time
 import warnings
 
 # Suppress noisy warnings
@@ -316,13 +317,34 @@ def _composition_snapshot():
     MontagueDayanSejnowski96 loaded with "no composition found". Holding the
     references keeps the old objects alive until the load is done, so no new
     object can take their ids.
+
+    It also keeps the collection after the load from freeing that garbage, and
+    the next snapshot picks it up again, so without more it is never freed:
+    each load searched more than the last (#773). So once it has piled up it
+    is collected here, before the snapshot that will be held. Not every time:
+    a collection takes a tenth of a second or more.
     """
+    global _compositions_kept
     import gc
     try:
         import psyneulink as pnl
     except Exception:
         return {}
-    return {id(o): o for o in gc.get_objects() if isinstance(o, pnl.Composition)}
+
+    def alive():
+        return {id(o): o for o in gc.get_objects() if isinstance(o, pnl.Composition)}
+
+    found = alive()
+    if len(found) > 2 * _compositions_kept + 4:
+        found = None
+        gc.collect()
+        found = alive()
+        _compositions_kept = len(found)
+    return found
+
+
+# How many were still in use after the last collection above.
+_compositions_kept = 0
 
 
 def _materialize_gc_compositions(module, before_ids):
@@ -3577,6 +3599,7 @@ def task_show_graph(params):
     """
     import psyneulink as pnl
 
+    started = time.perf_counter()
     file_path = params["file_path"]
     comp_name = params["composition_name"]
     options = params.get("options", {})
@@ -3609,6 +3632,7 @@ def task_show_graph(params):
         comp = find(carried_on)
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    built = time.perf_counter()
 
     # show_pytorch is an AutodiffComposition-only kwarg; a plain Composition's
     # show_graph rejects it outright (at any value), so drop it for non-autodiff
@@ -3650,7 +3674,10 @@ def task_show_graph(params):
     for left in drawn["leftOff"]:
         if left.get("detail"):  # PsyNeuLink's own words are for the log, not the page
             sys.stderr.write(f"[show_graph] {comp.name}, {left['option']}: {left.pop('detail')}\n")
-    return {"svg": drawn.pop("picture"), **drawn}
+    # How long it took, and how much of that was the model's own code: the tab
+    # says so when a picture is slow (#773).
+    return {"svg": drawn.pop("picture"), **drawn,
+            "buildSeconds": round(built - started, 2), "seconds": round(time.perf_counter() - started, 2)}
 
 
 # Not one of show_graph's own failures, so it isn't remembered
