@@ -281,11 +281,17 @@ cd frontend && npx playwright test e2e/tutorials
 release in `backend/uv.lock`, now **0.21.1.0**: the newest release, and what a
 fresh `make install` gets. The lock is the only place that says so; the
 workflows, `scripts/ci-install-backend.sh` and the `Dockerfile` all read it.
-The nightly run covers the rest of what people have: the oldest version we
-support (0.20.2.0), the newest release on PyPI, and Princeton's `devel`, which
-a new Mac app install gets. Which versions we support is the suggestion in
-#790 (the newest release, the one before it, and `devel` as an early warning);
-the owner hasn't confirmed it.
+The nightly run covers the rest of what people have. Decided with the owner
+(#790):
+
+- **We test with** PsyNeuLink's newest release and the one before it, so nobody
+  is stuck the day a new one comes out. Its `devel`, which a new Mac app install
+  gets, is tested as an early warning. "The one before it" is **0.20.2.0** for
+  now, the last release before the 0.21 ones.
+- **We don't promise to support old versions.** With anything older, PsyNeuView
+  isn't blocked, but suggests updating. A problem that only happens there is
+  answered with "please update".
+- **Fixes go into the newest PsyNeuView only.**
 
 When PsyNeuLink brings out a release, run
 `cd backend && uv lock --upgrade-package psyneulink`, change the version above,

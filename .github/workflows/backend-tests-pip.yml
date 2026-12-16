@@ -100,8 +100,9 @@ jobs:
       matrix:
         # The PsyNeuLinks people have (#264, #790). Every other job tests one:
         # the release in backend/uv.lock.
-        #   "0.20.2.0"  the oldest version we support. Suggested in #790, the
-        #               owner hasn't confirmed it; move it when that changes.
+        #   "0.20.2.0"  the release before the newest (here, the last one
+        #               before 0.21), so nobody is stuck the day a new one
+        #               comes out. Not a promise of support (#790).
         #   "release"   PsyNeuLink's newest release, what pip installs. On a
         #               day a new one comes out, this is the first to try it.
         #   "devel"     Princeton's devel as of tonight, what the Mac app

@@ -42,7 +42,7 @@ def test_the_version_is_read_from_the_lock(tmp_path):
     assert printed(str(lock)) == "1.2.3.0"
 
 
-def test_the_nightly_covers_the_oldest_supported_the_newest_release_and_devel():
+def test_the_nightly_covers_the_release_before_the_newest_release_and_devel():
     flow = yaml.safe_load((WORKFLOWS / "backend-tests-pip.yml").read_text())
-    oldest, *rest = flow["jobs"]["pip-tests"]["strategy"]["matrix"]["psyneulink"]
-    assert re.fullmatch(r"\d+(\.\d+){3}", oldest) and rest == ["release", "devel"]
+    before, *rest = flow["jobs"]["pip-tests"]["strategy"]["matrix"]["psyneulink"]
+    assert re.fullmatch(r"\d+(\.\d+){3}", before) and rest == ["release", "devel"]
