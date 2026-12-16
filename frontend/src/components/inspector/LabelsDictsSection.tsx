@@ -345,6 +345,7 @@ function OneKind({
   return (
     <DisclosureDetails
       defaultOpen
+      remember={`labels.${kind}`}
       testId={`labels-${kind}-section`}
       summaryTestId={`labels-${kind}-summary`}
       style={{ minWidth: 180 }}

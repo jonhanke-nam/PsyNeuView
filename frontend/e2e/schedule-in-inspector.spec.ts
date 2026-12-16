@@ -283,3 +283,31 @@ test("a read-only model's schedule is read, and not changed @ci", async ({ page 
   await expect(section(page).getByTestId("node-condition")).toContainText("pnl.AfterNCalls(A, 4)");
   expect(readFileSync(file, "utf8")).toBe(locked);
 });
+
+test("what is folded above the schedule stays folded: for the next node, and after a reload @ci", async ({ page }) => {
+  const file = await open(page, MODEL + "comp.scheduler.add_condition(B, pnl.EveryNCalls(A, 2))\ncomp.scheduler.add_condition(C, pnl.BeforeNode(B))\n");
+  const headings = inspector(page).locator("h3");
+  await expect(headings.filter({ hasText: "When nodes run" })).toHaveText("When nodes run — conditions on 1 of 3 nodes");
+  await expect(headings.filter({ hasText: "Order of nodes" })).toHaveText("Order of nodes — conditions on 1 of 3 nodes");
+  await select(page, "B");
+  const ports = inspector(page).getByTestId("inspector-size");
+  await expect(ports).toBeVisible();
+  for (const part of ["function", "parameters", "ports"]) {
+    const fold = inspector(page).getByTestId(`fold-${part}`);
+    await fold.focus();
+    await page.keyboard.press("Enter");
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+  }
+  await expect(ports).toHaveCount(0);
+  await expect(section(page).getByTestId("node-condition")).toBeInViewport();
+  await select(page, "A");
+  await expect(inspector(page).getByTestId("fold-ports")).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await openModel(page, file);
+  await page.getByTestId("tab-inspector").click();
+  await select(page, "B");
+  await expect(ports).toHaveCount(0);
+  await expect(section(page).getByTestId("node-condition")).toBeInViewport();
+  await inspector(page).getByTestId("fold-ports").click();
+  await expect(ports).toBeVisible();
+});
