@@ -90,6 +90,8 @@ def test_the_helper_leaves_out_torch_and_every_cuda_package_in_the_lock():
         deps = {d["name"] for d in p.get("dependencies", [])}
         for extra in (p.get("optional-dependencies") or {}).values():
             deps |= {d["name"] for d in extra}
+        if p["name"] == "psyneuview":
+            deps.discard("torch")  # we import it, so we list it (#789); the script installs it CPU-only
         assert not deps & skipped, f"{p['name']} needs {deps & skipped}"
     (torch,) = [p for p in packages if p["name"] == "torch"]
     assert ci_cpu_torch.main(["", "torch-spec"]) == 0
