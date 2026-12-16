@@ -71,6 +71,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
     <div data-testid="node-schedule" data-schedule="node" style={{ minWidth: 180 }}>
       <DisclosureDetails
         defaultOpen
+        remember="schedule"
         summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}</span>}
         summaryTestId="node-schedule-fold"
         summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}

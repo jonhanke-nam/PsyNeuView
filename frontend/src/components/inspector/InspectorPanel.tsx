@@ -7,7 +7,7 @@
 import { ControllerSection } from "./ControllerSection";
 import { canvasComposition } from "@/utils/controllerActions";
 import { TrialSetsCard } from "./TrialSetsCard";
-import { DisclosureDetails } from "@/components/common/Disclosure";
+import { DisclosureDetails, FoldTitle, useSectionOpen } from "@/components/common/Disclosure";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import type { MechanismData, ParamMeta } from "@/stores/modelStore";
@@ -813,6 +813,7 @@ export function InspectorPanel() {
         <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
           {ed.function && (
             <ParamSection
+              section="function"
               title={`Function: ${ed.function.type}`}
               params={functionParamsWithoutProjections(ed.function.params, ed.params)}
               ownerType={ed.function.type}
@@ -830,6 +831,7 @@ export function InspectorPanel() {
             // leaves out what is shown here, so `matrix` has one box (#570).
             <div data-testid="projection-params">
               <ParamSection
+                section="parameters"
                 title="Projection Parameters"
                 params={ed.params}
                 ownerType={ed.type}
@@ -1251,6 +1253,7 @@ export function InspectorPanel() {
       <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
         {data.function && (
           <ParamSection
+            section="function"
             titleNode={
               <FunctionHeader
                 currentType={data.function.type}
@@ -1272,6 +1275,7 @@ export function InspectorPanel() {
         )}
 
         <ParamSection
+          section="parameters"
           title="Mechanism Parameters"
           params={data.params || {}}
           ownerType={data.type}
@@ -1703,6 +1707,7 @@ function PortsSection({
   const yamlCursorContext = useModelStore((s) => s.yamlCursorContext);
   const inputNames = inputPorts.map((p) => p.name);
   const outputNames = outputPorts.map((p) => p.name);
+  const open = useSectionOpen("ports");
 
   const renderList = (
     kind: PortKind,
@@ -1791,7 +1796,7 @@ function PortsSection({
   return (
     <div style={{ minWidth: 200 }}>
       <div style={{ display: "flex", alignItems: "center", fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}>
-        Ports
+        <FoldTitle section="ports">Ports</FoldTitle>
         {!readOnly && (
           // #656: every kind this mechanism takes, chosen in the dialog.
           <Button
@@ -1805,6 +1810,7 @@ function PortsSection({
           </Button>
         )}
       </div>
+      {open && <>
       {onSetSize && !readOnly && inputPorts.length > 0 && (
         <SizeField inputPorts={inputPorts} fontScale={fontScale} onSetSize={onSetSize} />
       )}
@@ -1835,6 +1841,7 @@ function PortsSection({
           </div>
         </>
       )}
+      </>}
     </div>
   );
 }
@@ -2129,6 +2136,7 @@ function FunctionHeader({
 // ─── ParamSection ────────────────────────────────────────────────
 
 function ParamSection({
+  section,
   title,
   titleNode,
   params,
@@ -2138,6 +2146,8 @@ function ParamSection({
   fontScale,
   readOnly = false,
 }: {
+  /** The name its fold is remembered under (#770). */
+  section: string;
   title?: string;
   titleNode?: React.ReactNode;
   params: Record<string, ParamMeta | unknown>;
@@ -2151,6 +2161,7 @@ function ParamSection({
   readOnly?: boolean;
 }) {
   const s = (base: number) => Math.round(base * fontScale);
+  const open = useSectionOpen(section);
 
   const editable: [string, ParamMeta][] = [];
   const inherited: [string, ParamMeta][] = [];
@@ -2168,9 +2179,10 @@ function ParamSection({
   return (
     <div style={{ minWidth: 180 }}>
       <div style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}>
-        {titleNode ?? title}
+        {titleNode ? <><FoldTitle section={section} label="Function" />{titleNode}</> : <FoldTitle section={section}>{title}</FoldTitle>}
       </div>
 
+      {open && <>
       {editable.map(([key, meta]) => {
         const enumSet = getEnumChoices(ownerType, key);
         if (enumSet) {
@@ -2239,6 +2251,7 @@ function ParamSection({
 
       {inherited.length > 0 && (
         <DisclosureDetails
+          remember={`${section}.inherited`}
           style={{ marginTop: 6 }}
           summaryStyle={{ fontSize: s(11), color: "var(--pnv-text-faint)", cursor: "pointer", userSelect: "none", padding: "2px 0" }}
           summary={<>Inherited ({inherited.length})</>}
@@ -2264,6 +2277,7 @@ function ParamSection({
           </div>
         </DisclosureDetails>
       )}
+      </>}
     </div>
   );
 }

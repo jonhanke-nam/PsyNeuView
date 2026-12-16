@@ -24,11 +24,13 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
   const learning = new Set(nodes.filter((n) => n.learning).map((n) => n.name));
   const others = everyOtherNode(schedule);
   const never = neverWarning(schedule);
+  const onNodes = (placed: { owner: string }[]) => `${new Set(placed.map((c) => c.owner)).size} of ${nodes.length - learning.size} nodes`;
   if (nodes.length === 0) return <div data-testid="schedule-empty" style={faint(s)}>With no nodes yet, there is nothing to schedule.</div>;
   return (
     <div data-testid="schedule-overview" data-schedule="overview" style={{ marginTop: 10 }}>
       <DisclosureDetails
         defaultOpen
+        remember="schedule.overview"
         summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}</span>}
         summaryTestId="schedule-overview-fold"
         summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}
@@ -72,7 +74,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
           )}
 
           <Heading fontPx={s}>
-            Conditions — {conditions.length} of {nodes.length - learning.size} nodes {conditions.length === 1 ? "has" : "have"} one
+            When nodes run — {conditions.length === 0 ? "no conditions" : `conditions on ${onNodes(conditions)}`}
           </Heading>
           {conditions.map((c) => (
             <Card key={c.owner} testId="schedule-condition" fontPx={s}>
@@ -85,7 +87,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
           {others && <div data-testid="schedule-others">{others}</div>}
           {never && <Warning testId="schedule-never" fontPx={s}>{never}</Warning>}
 
-          {ordering.length > 0 && <Heading fontPx={s}>Ordering conditions</Heading>}
+          {ordering.length > 0 && <Heading fontPx={s}>Order of nodes — conditions on {onNodes(ordering)}</Heading>}
           {ordering.map((c) => <OrderingCard key={c.id} schedule={schedule} c={c} fontPx={s} named />)}
 
           {ignored.map((c, i) => (
