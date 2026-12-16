@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services import run_time_limit, sandbox
+from app.services.executor import learn_model, run_model
 from app.services.never_finishes import message
 
 client = TestClient(app)
@@ -67,6 +68,18 @@ def test_learning_is_refused_and_works_once_fixed(tmp_path, kind):
     assert r.status_code >= 400 and "This model can never finish" in r.text
     r = _learn(_model(tmp_path, None, kind), 3)
     assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("kind", ["pathway", "autodiff"])
+def test_the_same_without_the_sandbox(tmp_path, kind):
+    """Running and learning in this process, the fallback when the sandbox can't be used."""
+    def ran(condition):
+        path, inputs = _model(tmp_path, condition, kind), {"a": [[1.0]]}
+        yield run_model(path, "comp", inputs, use_sandbox=False)
+        yield learn_model(path, "comp", inputs, {"b": [[1.0]]}, epochs=1, learning_rate=0.1, use_sandbox=False)
+
+    assert all("This model can never finish" in r["error"] for r in ran("Never()"))
+    assert not any(r.get("error") for r in ran(None))
 
 
 def test_only_a_run_with_more_trials_than_it_can_get_through_is_refused(tmp_path):
