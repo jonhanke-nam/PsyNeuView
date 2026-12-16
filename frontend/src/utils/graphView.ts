@@ -11,6 +11,7 @@
 import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { modelLoadOptions } from "@/utils/showGraphLoadRequest";
+import { afterEdits } from "@/utils/editQueue";
 import { errorDetail } from "@/utils/errorDetail";
 import { layoutMoveCount } from "@/utils/layoutMoves";
 import { resolveSidecars } from "@/utils/sidecarApi";
@@ -101,11 +102,17 @@ export function sameView(a: GraphView, b: GraphView): boolean {
  *
  * `step` names the History step the rebuild records, "Entered EM" for a
  * frame button (#204); without it the step is called "Model updated".
+ * While an edit is out it waits its turn (editQueue.ts).
  * `yieldToMoves` drops the answer if something was moved on the canvas while
  * it was out: the Layout: Auto / Custom switch rebuilds only to pick up the
  * saved layout, and a node dragged since is already saved as that (#444).
  */
-export async function rebuildGraph(step?: string, opts: { yieldToMoves?: boolean } = {}): Promise<string | null> {
+export function rebuildGraph(step?: string, opts: { yieldToMoves?: boolean } = {}): Promise<string | null> {
+  return afterEdits("The view", () => rebuildGraphNow(step, opts));
+}
+
+/** `rebuildGraph` for an edit or an Undo, whose turn it already is (#784). */
+export async function rebuildGraphNow(step?: string, opts: { yieldToMoves?: boolean } = {}): Promise<string | null> {
   const { filePath, source, savedSource } = useModelStore.getState();
   if (!filePath) return null;
   const movesBefore = layoutMoveCount();
