@@ -1621,11 +1621,14 @@ def test_a_noisy_leftover_process_doesnt_stall_or_steer_later_tasks(st):
         for i in range(2):
             model = _plain_model(st["tmp"] / f"H1ctl{i}", f"comp_name_{i} = 'c{i}'\n")
             t0 = time.time()
-            assert _runs_normally(load(model))
+            r = load(model)
+            assert _runs_normally(r), r.text[:600]
             controls.append(time.time() - t0)
         control = max(controls)
         first = _plain_model(st["tmp"] / "H1a", f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {gc!r}])\n")
-        assert _runs_normally(load(first))
+        # Said in full: it failed once in CI with a 500 and nothing else to go on (#806).
+        r = load(first)
+        assert _runs_normally(r), (r.status_code, r.text[:600])
         for i in range(3):
             model = _plain_model(st["tmp"] / f"H1b{i}", f"comp_name_{i} = 'c{i}'\n")
             t0 = time.time()
