@@ -16,12 +16,13 @@ import {
   canRewrite, defaultSentence, graphNodeFor, lines, mentions, ranWords, stepOf, toSpec, waitsFor, withLine,
   type Condition, type ConditionSpec, type NodeCondition, type OrderingCondition, type Schedule,
 } from "@/utils/schedule";
-import { scheduleTrouble } from "@/utils/scheduleChecks";
+import { scheduleTrouble } from "@/utils/scheduleWhy";
 import { orNotify, removeLine } from "@/utils/scheduleEdits";
 import { addCondition, changeCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, Warning, type Px } from "./parts";
+import { TroubleNote } from "./TroubleNote";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 interface Props {
@@ -51,7 +52,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
   const waiting = waitsFor(schedule, name, catalog);
 
   const { how, parts } = own ? lines(own.condition) : { how: null, parts: [] };
-  const never = scheduleTrouble(schedules, schedule, name);
+  const never = scheduleTrouble(schedules, schedule, catalog, name);
 
   const changeNumber = (c: NodeCondition, line: Condition, i: number) => {
     if (!c.editable || !canRewrite(line, catalog)) return undefined;

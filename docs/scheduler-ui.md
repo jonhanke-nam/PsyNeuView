@@ -90,12 +90,19 @@ and doesn't start the run (#799). Editing and saving always work.
 - **What is refused:** Run, Run again, Learn, and so stepping, which steps
   through a run. The page doesn't start it; the server, which checks the model
   as it has just been built, refuses it too.
-- **What it says:** "This model can never finish", with each node and condition
-  that causes it, **Show**, and **Remove condition**; or the stopping rule, with
-  **Use the default rule**.
+- **What it says:** what happens, why, and what would fix it: "This model can
+  never finish. A trial ends only when every node has run. B waits for the
+  first trial to end, and the first trial waits for B." The Inspector and the
+  Run tab have all three, a node's tooltip the first two, and the sign beside
+  Run the short form. Where the reason isn't a simple one, the conditions are
+  shown and nothing is guessed.
+- **The fixes** are buttons, each with one Undo, such as **Change "all" to
+  "any"**, **Remove the condition**, **Show B** and **Change when a trial
+  ends…**. One that changes a condition is offered only if the trouble would
+  then be gone.
 - **How many trials:** a node that runs only in the first trial makes a second
-  one endless. So a run of two is refused ("This model can't get past trial 1"),
-  and a run of one is not. Learning starts counting again at each epoch, and an
+  one endless. So a run of two is refused ("This run can't get past trial 1"),
+  and a run of one is not: **Keep only the first trial** does that. Learning starts counting again at each epoch, and an
   AutodiffComposition at each trial.
 - **Never a guess.** What can't be worked out (a value, a custom condition,
   exact time, a rule of its own for when a run ends) is run. So is a model that
@@ -126,7 +133,8 @@ decides whether it runs on its turn.
 | The form over the graph | `frontend/src/components/graph/ConditionPlacer.tsx` |
 | The banner that says what to click, and where it and the form can lie | `frontend/src/components/graph/GraphBanner.tsx`, `frontend/src/utils/clearPlace.ts` |
 | Whether a model can finish | `frontend/src/utils/scheduleChecks.ts`, `backend/app/services/never_finishes.py` (the same rules, held together by `scheduleCases.json`) |
-| The red box, and the sign beside Run | `frontend/src/components/inspector/scheduling/NeverFinishes.tsx` |
+| Why, in words, and what would fix it | `frontend/src/utils/scheduleWhy.ts`; each reason and fix is tried on real runs in `frontend/e2e/never-finishes-why.spec.ts` |
+| The box that says so, its buttons, and the sign beside Run | `TroubleNote.tsx`, `Fixes.tsx` and `NeverFinishes.tsx` in `frontend/src/components/inspector/scheduling/` |
 | The clocks on the graph, and where they go | `frontend/src/components/graph/ScheduleMarks.tsx`, `frontend/src/utils/scheduleMarkPlacement.ts` |
 | The Inspector's sections | `frontend/src/components/inspector/scheduling/` |
 

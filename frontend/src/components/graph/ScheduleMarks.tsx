@@ -20,7 +20,8 @@ import { useScheduleFocus } from "@/stores/scheduleFocusStore";
 import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
 import type { Box } from "@/utils/lineNamePlacement";
 import { graphNodeFor, partsText, sentence } from "@/utils/schedule";
-import { neverFinishes, neverRuns, scheduleTrouble } from "@/utils/scheduleChecks";
+import { neverFinishes, neverRuns } from "@/utils/scheduleChecks";
+import { explainNever, scheduleTrouble } from "@/utils/scheduleWhy";
 import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
 import { LEAST_PX, MARK_SIZE, placeScheduleMarks, type Drawn, type NodeToMark, type Place } from "@/utils/scheduleMarkPlacement";
 import { linePoints } from "./LineNamePlacer";
@@ -62,7 +63,7 @@ function useMarks(): Mark[] {
       for (const [name, { varName, words }] of said) {
         const node = graphNodeFor(nodes, name, varName);
         if (!node || out.some((m) => m.nodeId === node.id)) continue;
-        const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, name) : null;
+        const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, catalog, name) : null;
         out.push({ nodeId: node.id, name, kind: trouble?.level ?? "condition", words: [...(trouble ? [trouble.words.replace(/\.$/, "")] : []), ...words].join(". ") });
       }
     }
@@ -73,7 +74,7 @@ function useMarks(): Mark[] {
         const why = inner && neverFinishes(schedules, inner);
         const node = why && graphNodeFor(nodes, n.name, n.varName);
         if (!node || why.nodes.some((x) => out.some((m) => m.name === x && m.kind === "error"))) continue;
-        const words = `${n.name} can never finish: ${why.rule ? "the rule that ends its trials can never be met" : `look at the condition on ${why.nodes.join(" and ")}, inside it`}`;
+        const words = explainNever(schedules, inner, why, catalog).words.replace(/\.$/, "");
         const there = out.find((m) => m.nodeId === node.id);
         if (there) Object.assign(there, { kind: "error", words: `${words}. ${there.words}` });
         else out.push({ nodeId: node.id, name: n.name, kind: "error", words });

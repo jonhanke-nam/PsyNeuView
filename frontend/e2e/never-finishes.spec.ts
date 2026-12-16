@@ -56,20 +56,20 @@ function noRuns(page: Page): string[] {
 test("Run says why in red, shows the cause, and runs once it is removed @ci", async ({ page }) => {
   const asked = noRuns(page);
   const file = await open(page, model("comp.scheduler.add_condition(B, pnl.Never())\n"));
-  await expect(mark(page, "error")).toHaveAccessibleName(/B could never run, so this model can never finish/);
+  await expect(mark(page, "error")).toHaveAccessibleName(/B is set never to run\. A trial ends only when every node has run, so this model can never finish/);
   await tab(page, "Run");
   await expect(page.getByTestId("run-sign")).toHaveText("Can never finish");
   await expect(runButton(page)).toBeDisabled();
   await expect(box(page)).toContainText("This model can never finish");
-  await expect(box(page)).toContainText("B runs never");
+  await expect(box(page)).toContainText("B is set never to run.");
 
-  await box(page).getByTestId("never-finishes-show").click();
-  await expect(page.getByTestId("node-schedule").getByTestId("condition-never")).toHaveText("B could never run, so this model can never finish.");
+  await mark(page, "error").click();
+  await expect(page.getByTestId("node-schedule").getByTestId("condition-never")).toContainText("B is set never to run.");
   await expect(page.getByTestId("node-schedule").getByTestId("schedule-title-sign")).toHaveAttribute("data-kind", "error");
 
   await tab(page, "Run");
   expect(asked).toEqual([]);
-  await box(page).getByTestId("never-finishes-remove").click();
+  await box(page).getByTestId("schedule-fix-remove").click();
   await onDisk(file).not.toContain("Never");
   await expect(box(page)).toHaveCount(0);
   await expect(mark(page, "error")).toHaveCount(0);
@@ -83,8 +83,8 @@ test("more trials than it can get through is refused; as many as it can, run @ci
   await tab(page, "Run");
   const remove = page.getByRole("button", { name: /^(Remove|Delete) trial/ });
   if ((await remove.count()) < 2) await page.getByRole("button", { name: /Add trial/ }).click();
-  await expect(box(page)).toContainText("This model can't get past trial 1");
-  await expect(box(page)).toContainText("It can be run with one trial");
+  await expect(box(page)).toContainText("This run can't get past trial 1.");
+  await expect(box(page)).toContainText("can be run with one");
   await expect(runButton(page)).toBeDisabled();
   for (let i = 0; i < 10 && (await box(page).count()) > 0; i++) await remove.last().click();
   await runButton(page).click();
@@ -94,8 +94,8 @@ test("more trials than it can get through is refused; as many as it can, run @ci
 test("a rule for when a trial ends that can never be met is said before it is set, and can go back to the default @ci", async ({ page }) => {
   const file = await open(page, model("comp.scheduler.termination_conds = {pnl.TimeScale.TRIAL: pnl.Never()}\n"));
   await tab(page, "Run");
-  await expect(box(page)).toContainText("The rule that ends a trial can never be met");
-  await box(page).getByTestId("never-finishes-default").click();
+  await expect(box(page)).toContainText("The rule for when a trial ends is set to Never, so no trial ever ends.");
+  await box(page).getByTestId("schedule-fix-default").click();
   await onDisk(file).not.toContain("Never");
   await expect(runButton(page)).toBeEnabled();
 });
@@ -112,7 +112,7 @@ test("Learn is refused in the same words @ci", async ({ page }) => {
 
 test("a node that never runs in a model that finishes is yellow, and it runs @ci", async ({ page }) => {
   await open(page, model("comp.scheduler.add_condition(C, pnl.All(pnl.AtPass(1), pnl.AtPass(3)))\ncomp.scheduler.termination_conds = {pnl.TimeScale.TRIAL: pnl.AfterPass(4)}\n"));
-  await expect(mark(page, "warning")).toHaveAccessibleName(/C could never run\./);
+  await expect(mark(page, "warning")).toHaveAccessibleName(/C never runs\. It has to run on pass 1 and on pass 3/);
   await tab(page, "Run");
   await expect(page.getByTestId("run-sign")).toHaveText("C never runs");
   await expect(box(page)).toHaveCount(0);

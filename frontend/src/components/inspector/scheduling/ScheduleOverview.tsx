@@ -3,19 +3,21 @@
  * works out, every condition, and when it stops. Shown with nothing selected
  * and for a selected composition, nested ones too.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useModelStore } from "@/stores/modelStore";
 import { everyOtherNode, stopSentence, stopStart, partsText, type Schedule, type StopRule } from "@/utils/schedule";
 import { changeStop } from "@/utils/placeCondition";
-import { scheduleTrouble } from "@/utils/scheduleChecks";
+import { useScheduleFocus } from "@/stores/scheduleFocusStore";
+import { scheduleTrouble } from "@/utils/scheduleWhy";
 import { orNotify, setMode, setStop } from "@/utils/scheduleEdits";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
 import { NeverFinishesBox } from "./NeverFinishes";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, Warning, type Px } from "./parts";
+import { TroubleNote } from "./TroubleNote";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: { schedule: Schedule; fontPx: Px; title?: string }) {
@@ -26,7 +28,8 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
   const learning = new Set(nodes.filter((n) => n.learning).map((n) => n.name));
   const others = everyOtherNode(schedule);
   const schedules = useModelStore((st) => st.schedules);
-  const never = scheduleTrouble(schedules, schedule);
+  const catalog = useConditionCatalog();
+  const never = scheduleTrouble(schedules, schedule, catalog);
   const onNodes = (placed: { owner: string }[]) => `${new Set(placed.map((c) => c.owner)).size} of ${nodes.length - learning.size} nodes`;
   if (nodes.length === 0) return <div data-testid="schedule-empty" style={faint(s)}>With no nodes yet, there is nothing to schedule.</div>;
   return (
@@ -115,6 +118,13 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
 function Stop({ schedule, rule, nested, fontPx: s }: { schedule: Schedule; rule: StopRule; nested: boolean; fontPx: Px }) {
   const catalog = useConditionCatalog();
   const [editing, setEditing] = useState(false);
+  // "Change when a trial ends…", pressed beside what is wrong.
+  const asked = useScheduleFocus((st) => st.ending);
+  const askedAt = useScheduleFocus((st) => st.at);
+  const me = [...schedule.path, schedule.name].join("\n");
+  useEffect(() => {
+    if (rule.scale === "TRIAL" && asked === me) setEditing(true);
+  }, [asked, askedAt, me, rule.scale]);
   const start = partsText(stopStart(rule.scale)).trim();
   if (editing) {
     return (
