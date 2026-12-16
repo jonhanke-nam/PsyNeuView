@@ -19,6 +19,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { isProtected, usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { record } from "@/utils/activityLog";
 import { autosaveBlock, createAutosaveScheduler, type AutosaveInputs } from "@/utils/autosave";
+import { editsOut, onEditsDone } from "@/utils/editQueue";
 import { requestSave } from "@/utils/saveRequest";
 
 /** What the rules need, read from the stores now. */
@@ -35,7 +36,8 @@ export function currentAutosaveInputs(): AutosaveInputs {
     diskChangedSinceSave: !!m.filePath && a.diskChangedPath === m.filePath,
     modelError: !!m.modelError || m.graphIsStale,
     sourceBuilt: m.lastGoodSource === m.source,
-    saving: a.savesInFlight > 0,
+    // An edit that is out writes the file too (#784).
+    saving: a.savesInFlight > 0 || editsOut(),
   };
 }
 
@@ -101,6 +103,7 @@ export function useAutosave() {
       scheduler.recheck();
     });
 
+    const unsubEdits = onEditsDone(() => scheduler.recheck());
     const unsubLock = useEditLockStore.subscribe(() => scheduler.recheck());
     const unsubPnl = usePnlSourceStore.subscribe(() => scheduler.recheck());
 
@@ -118,6 +121,7 @@ export function useAutosave() {
       scheduler.dispose();
       unsubModel();
       unsubExternal();
+      unsubEdits();
       unsubLock();
       unsubPnl();
       unsubSetting();
