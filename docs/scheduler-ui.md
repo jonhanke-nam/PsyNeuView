@@ -131,7 +131,8 @@ wait for ever, and only a run can tell. So (#799):
   The most any bundled or Library model uses is 10. It is PsyNeuView's own, and
   never in the model's code; a run that ends by itself is the same with it.
 - **A run it stops** says so wherever its results are: "Stopped at 1,000 passes
-  in trial 1, waiting for DECISION." The trials that finished are its results,
+  in trial 1, waiting for RESPONSE to run." The Run tab also says why, as before
+  a run, with **Add a limit…** and the setting. The trials that finished are its results,
   and everything recorded, the stopped trial too, can be stepped through.
   Learning that is stopped has no results, as a model half trained isn't one.
 
