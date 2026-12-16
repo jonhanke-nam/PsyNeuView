@@ -2070,24 +2070,9 @@ def preview_source_endpoint(request: PreviewSourceRequest):
     )
 
 
-@router.post("/model/save-source", response_model=LoadModelResponse)
-def save_source_endpoint(request: SaveSourceRequest):
-    """Save edited source from the code editor, then re-introspect."""
-    path = Path(request.file_path)
-    if not path.exists():
-        raise HTTPException(status_code=404, detail=f"File not found: {path}")
-
-    # Refuse to overwrite work that arrived after we loaded (#926).
-    #
-    # Live sync (#1026) catches most of this by telling the editor as soon as
-    # the file changes, but it is a notification, not a guarantee: the watcher
-    # may not be running, the socket may have dropped, the backend may have
-    # restarted, or the machine may have slept through the change. This is the
-    # check that does not depend on having been told.
-    #
-    # Compared as text rather than by hash because writes here are verbatim —
-    # `write_model_source` does not normalise — so equality is exact and there
-    # is no digest to agree on across two languages.
+def _refuse_stale(path: Path, request) -> None:
+    """409 when the file isn't what the page last saw on disk, its
+    ``base_source`` (#926). None: write whatever the file holds."""
     if request.base_source is not None:
         on_disk = path.read_text()
         if on_disk != request.base_source:
@@ -2113,6 +2098,27 @@ def save_source_endpoint(request: SaveSourceRequest):
                     "disk_model": _attach_dangling(disk_model, on_disk),
                 },
             )
+
+
+@router.post("/model/save-source", response_model=LoadModelResponse)
+def save_source_endpoint(request: SaveSourceRequest):
+    """Save edited source from the code editor, then re-introspect."""
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+
+    # Refuse to overwrite work that arrived after we loaded (#926).
+    #
+    # Live sync (#1026) catches most of this by telling the editor as soon as
+    # the file changes, but it is a notification, not a guarantee: the watcher
+    # may not be running, the socket may have dropped, the backend may have
+    # restarted, or the machine may have slept through the change. This is the
+    # check that does not depend on having been told.
+    #
+    # Compared as text rather than by hash because writes here are verbatim —
+    # `write_model_source` does not normalise — so equality is exact and there
+    # is no digest to agree on across two languages.
+    _refuse_stale(path, request)
 
     old_source = path.read_text()
     save_source(request.file_path, request.source)
@@ -2649,13 +2655,19 @@ def show_graph(request: ShowGraphRequest):
     return result
 
 
+class UndoStarConvertRequest(LoadModelRequest):
+    #: As SaveSourceRequest's: refuse when the file changed elsewhere since (#795).
+    base_source: Optional[str] = None
+
+
 @router.post("/model/undo-star-convert")
-def undo_star_convert(request: LoadModelRequest):
+def undo_star_convert(request: UndoStarConvertRequest):
     """Restore the original file from before star import conversion."""
     path = Path(request.file_path)
     backup = artifact_path(path.with_suffix(".star_import_original.py"))
     if not backup.exists():
         raise HTTPException(status_code=404, detail="No star import backup found")
+    _refuse_stale(path, request)
     write_model_source(path, backup.read_text(), reason="convert", detail="undo the star-import conversion")
     backup.unlink()
     source = path.read_text()

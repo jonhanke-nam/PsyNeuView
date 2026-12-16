@@ -74,6 +74,15 @@ describe("every edit of the model's code keeps what isn't saved (#784)", () => {
     expect(text.indexOf("await saveTypedCode()")).toBeLessThan(text.indexOf("await APP_EDIT_APPLIERS["));
   });
 
+  it("whole-file replacements from the diagnostics panel keep what isn't saved, through replaceCode (#795)", () => {
+    const at = files.flatMap(({ name, text }) =>
+      [...text.matchAll(/\/model\/undo-star-convert["'`]/g)].map((m) => /replaceCode\([^]*$/.test(text.slice(Math.max(0, m.index - 160), m.index)) ? "replaceCode" : name),
+    );
+    expect(at).toEqual(["replaceCode"]);
+    const panel = files.find((f) => f.name === path.join("components", "common", "DiagnosticPanel.tsx"))!.text;
+    expect(panel).not.toMatch(/setSource|loadModelFromServer/);
+  });
+
   it("sorts every route of the server's that takes a model", () => {
     const routes = [...ROUTES.matchAll(/^@router\.(?:post|put|patch|delete)\("\/model\/([^"]+)"/gm)].map((m) => m[1]);
     expect(routes.length).toBeGreaterThan(40);

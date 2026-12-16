@@ -73,6 +73,11 @@ export function historyMoveCount(): number {
   return historyMoves;
 }
 
+/** The whole of the code was replaced (#795): a live preview still out describes what went. */
+export function noteCodeReplaced(): void {
+  historyMoves++;
+}
+
 /**
  * Apply one step of history. `redo` picks the direction.
  *

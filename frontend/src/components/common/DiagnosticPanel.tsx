@@ -14,12 +14,13 @@ import { DialogHeader } from "./dialog/DialogHeader";
 import { useModelAccess } from "@/hooks/useModelAccess";
 import { useDismiss } from "./dialog/useDismiss";
 import { Button } from "./Button";
+import { hasUnsavedCode, ReplaceCodeDialog } from "./ReplaceCodeDialog";
 import { SyncIndicator } from "./SyncIndicator";
 import { OutOfDateSummary } from "./OutOfDateSummary";
 import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
-import { editModel } from "@/utils/modelEdit";
+import { editModel, replaceCode } from "@/utils/modelEdit";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
 /** Format a load-time total (ms) as seconds: "2.3s" (1 decimal under 10s). */
@@ -238,32 +239,7 @@ export function DiagnosticPanel() {
       {starImportConverted && (
         <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-primary-deep)", marginBottom: 4, display: "flex", gap: 8, alignItems: "center" }}>
           <span>Auto-converted: <code>from psyneulink import *</code> → <code>import psyneulink as pnl</code></span>
-          <button
-            onClick={async () => {
-              if (!filePath) return;
-              try {
-                const resp = await fetch("/api/model/undo-star-convert", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ file_path: filePath, ...modelViewOptions() }), // #431
-                });
-                if (resp.ok) {
-                  const data = await resp.json();
-                  useModelStore.getState().setSource(data.source);
-                  useModelStore.getState().loadModelFromServer(data.model, data.layout);
-                  useModelStore.setState({ starImportConverted: false });
-                  useNotificationStore.getState().addNotification("info", "Reverted to original star import style");
-                }
-              } catch { /* ignore */ }
-            }}
-            style={{
-              fontSize: "var(--pnv-fs-10)", padding: "1px 6px", border: "1px solid var(--pnv-primary-tint-border)",
-              borderRadius: 3, background: "var(--pnv-primary-tint)", color: "var(--pnv-primary-deep)",
-              cursor: "pointer", flexShrink: 0,
-            }}
-          >
-            Undo
-          </button>
+          <UndoStarConversion />
         </div>
       )}
 
@@ -320,7 +296,7 @@ export function DiagnosticPanel() {
         <ConvertButton filePath={filePath} />
       )}
       {source.trimStart().startsWith("# PsyNeuLink Model File") && filePath && (
-        <RevertButton filePath={filePath} />
+        <RevertButton key={filePath} filePath={filePath} />
       )}
       </div>
       )}
@@ -331,6 +307,8 @@ export function DiagnosticPanel() {
 function RevertButton({ filePath }: { filePath: string }) {
   const addNotification = useNotificationStore((s) => s.addNotification);
   const [backupExists, setBackupExists] = useState<boolean | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [reverting, setReverting] = useState(false);
 
   const backupPath = filePath.replace(/\.py$/, ".original.py");
 
@@ -348,45 +326,102 @@ function RevertButton({ filePath }: { filePath: string }) {
 
   if (!backupExists) return null;
 
-  return (
-    <Button
-      kind="secondary"
-      size="tall"
-      onClick={async () => {
-        try {
-          // Try to load the backup file
-          const resp = await fetch("/api/model/load", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ file_path: backupPath }),
-          });
-          if (!resp.ok) {
-            addNotification("warning", "No backup found (.original.py). The original was not preserved.");
-            return;
-          }
-          const backupData = await resp.json();
+  const revert = async () => {
+    setAsking(false);
+    setReverting(true);
+    try {
+      const resp = await postJson("/api/model/load", { file_path: backupPath });
+      if (!resp.ok) {
+        addNotification("warning", "No backup found (.original.py). The original was not preserved.");
+        return;
+      }
+      const { source } = await resp.json();
+      const done = await replaceCode("Reverted to the original", (path, base) =>
+        postJson("/api/model/save-source", { file_path: path, source, base_source: base, ...modelViewOptions() }), // #431
+      );
+      if (done.ok) addNotification("success", "Reverted to original format. Undo brings back the code you had.");
+      else addNotification("error", `Couldn't revert to the original: ${done.reason}`);
+    } catch (e) {
+      addNotification("error", `Couldn't revert to the original: ${e instanceof Error ? e.message : e}`);
+    } finally {
+      setReverting(false);
+    }
+  };
 
-          // Copy backup over the current file
-          const copyResp = await fetch("/api/model/save-source", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ file_path: filePath, source: backupData.source, ...modelViewOptions() }), // #431
-          });
-          if (copyResp.ok) {
-            const data = await copyResp.json();
-            useModelStore.getState().setSource(backupData.source);
-            useModelStore.getState().loadModelFromServer(data.model, data.layout);
-            addNotification("success", "Reverted to original format");
-          }
-        } catch (e) {
-          addNotification("error", `Revert failed: ${e}`);
-        }
-      }}
-      style={{ marginTop: 6 }}
-      data-tip="Restore the original file from before conversion (.original.py backup)"
-    >
-      Revert to Original
-    </Button>
+  return (
+    <>
+      <Button
+        kind="secondary"
+        size="tall"
+        disabled={reverting}
+        onClick={() => (hasUnsavedCode() ? setAsking(true) : void revert())}
+        style={{ marginTop: 6 }}
+        data-tip="Restore the original file from before conversion (.original.py backup)"
+      >
+        Revert to Original
+      </Button>
+      {asking && (
+        <ReplaceCodeDialog
+          title="Revert to the original?"
+          becomes="the original, from before it was converted to the standard format"
+          confirm="Revert to Original"
+          onConfirm={() => void revert()}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function postJson(url: string, body: object): Promise<Response> {
+  return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+/** Take back the conversion of `from psyneulink import *`, which opening the file made. */
+function UndoStarConversion() {
+  const addNotification = useNotificationStore((s) => s.addNotification);
+  const [asking, setAsking] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+
+  const undo = async () => {
+    setAsking(false);
+    setUndoing(true);
+    const done = await replaceCode("Took back the import conversion", (path, base) =>
+      postJson("/api/model/undo-star-convert", { file_path: path, base_source: base, ...modelViewOptions() }), // #431
+    );
+    setUndoing(false);
+    if (done.ok) {
+      useModelStore.setState({ starImportConverted: false });
+      addNotification("info", "Reverted to original star import style. Undo brings back the code you had.");
+    } else {
+      addNotification("error", `Couldn't take back the import conversion: ${done.reason}`);
+    }
+  };
+
+  return (
+    <>
+      <button
+        data-testid="undo-star-conversion"
+        disabled={undoing}
+        onClick={() => (hasUnsavedCode() ? setAsking(true) : void undo())}
+        style={{
+          fontSize: "var(--pnv-fs-10)", padding: "1px 6px", border: "1px solid var(--pnv-primary-tint-border)",
+          borderRadius: 3, background: "var(--pnv-primary-tint)", color: "var(--pnv-primary-deep)",
+          cursor: "pointer", flexShrink: 0,
+        }}
+      >
+        Undo
+      </button>
+      {asking && (
+        <ReplaceCodeDialog
+          title="Take back the import conversion?"
+          becomes="the file as it was when it was opened, with from psyneulink import *"
+          confirm="Take it back"
+          onConfirm={() => void undo()}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
   );
 }
 
