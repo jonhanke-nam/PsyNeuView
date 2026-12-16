@@ -116,6 +116,28 @@ Each claim is held against real runs in `backend/tests/test_schedule_checks.py`:
 every refused model has to have hung, in either order PsyNeuLink could have
 taken. `PNV_CASES=1500` tries that many random ones.
 
+## A trial with no limit
+
+A trial that waits for a **value** (a threshold, or a decision that steps) may
+wait for ever, and only a run can tell. So (#799):
+
+- **Before a run**, in yellow: "This trial has no limit. It ends only when
+  DECISION reaches its threshold.", at the node that waits, beside Run and in
+  the Inspector. **Add a limit…** opens the trial's rule with a number of
+  passes beside it, whichever comes first. Nothing is changed until Save. It is
+  said only where nothing else in the schedule could end the trial.
+- **During a run**, a safety limit on the passes of one trial: 1,000, in
+  Settings ▸ General ▸ Running models, where it can be raised or turned off.
+  The most any bundled or Library model uses is 10. It is PsyNeuView's own, and
+  never in the model's code; a run that ends by itself is the same with it.
+- **A run it stops** says so wherever its results are: "Stopped at 1,000 passes
+  in trial 1, waiting for DECISION." The trials that finished are its results,
+  and everything recorded, the stopped trial too, can be stepped through.
+  Learning that is stopped has no results, as a model half trained isn't one.
+
+It doesn't count in compiled runs, which do their passes out of PsyNeuView's
+sight, or in exact time; the limit on seconds (#681) still covers those.
+
 What comes first overall: a stopping rule ends the trial even if a node never
 ran; ordering conditions come before the model's arrows; a node's own condition
 decides whether it runs on its turn.
@@ -134,6 +156,7 @@ decides whether it runs on its turn.
 | Conditions in the Components panel: the items, where one can go and why not | `frontend/src/utils/conditionItems.ts`, `dropCondition.ts` |
 | The form over the graph | `frontend/src/components/graph/ConditionPlacer.tsx` |
 | The banner that says what to click, and where it and the form can lie | `frontend/src/components/graph/GraphBanner.tsx`, `frontend/src/utils/clearPlace.ts` |
+| The limit on passes | `backend/app/services/pass_limit.py`; `frontend/src/components/common/StoppedNote.tsx` says a run was stopped |
 | Whether a model can finish | `frontend/src/utils/scheduleChecks.ts`, `backend/app/services/never_finishes.py` (the same rules, held together by `scheduleCases.json`) |
 | Why, in words, and what would fix it | `frontend/src/utils/scheduleWhy.ts`; each reason and fix is tried on real runs in `frontend/e2e/never-finishes-why.spec.ts` |
 | The box that says so, its buttons, and the sign beside Run | `TroubleNote.tsx`, `Fixes.tsx` and `NeverFinishes.tsx` in `frontend/src/components/inspector/scheduling/` |
