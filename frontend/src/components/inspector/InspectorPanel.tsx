@@ -233,8 +233,13 @@ type PortKind = "input" | "output";
 // ─── Main Component ──────────────────────────────────────────────
 
 /** One of the Inspector's changes to the model's structure; says why when it isn't made. */
-async function inspectorEdit(changes: Record<string, unknown>, step: string, failed: string): Promise<boolean> {
-  const edit = await editModel("/api/model/structural-change", { changes }, { step });
+async function inspectorEdit(
+  changes: Record<string, unknown> | (() => Record<string, unknown>),
+  step: string,
+  failed: string,
+): Promise<boolean> {
+  const body = typeof changes === "function" ? () => ({ changes: changes() }) : { changes };
+  const edit = await editModel("/api/model/structural-change", body, { step });
   if (!edit.ok) useNotificationStore.getState().addNotification("error", `${failed}: ${edit.reason}`);
   return edit.ok;
 }
@@ -3189,12 +3194,18 @@ export function TerminationSection({
 
   const meta = BASIC_CONDITION_TYPES.find((t) => t.type === condType);
 
-  const persist = async (next: Record<string, { type: string; args: Record<string, unknown> }>) => {
+  // The whole list is written, so it is read at the edit's turn: a rule typed
+  // in the code meanwhile is in it (#784).
+  const persist = async (change: (rules: ReturnType<typeof currentAsChanges>) => void) => {
     const { filePath, activeComposition, compositionNames } = useModelStore.getState();
     const comp = activeComposition || compositionNames[0];
     if (!filePath || !comp) return false;
     return inspectorEdit(
-      { action: "set_termination", composition: comp, conditions: next },
+      () => {
+        const conditions = currentAsChanges();
+        change(conditions);
+        return { action: "set_termination", composition: comp, conditions };
+      },
       "Edit termination conditions",
       "Failed to update termination conditions",
     );
@@ -3203,17 +3214,17 @@ export function TerminationSection({
   // Existing conditions, converted to the {type, args} change shape.
   const currentAsChanges = (): Record<string, { type: string; args: Record<string, unknown> }> => {
     const out: Record<string, { type: string; args: Record<string, unknown> }> = {};
-    for (const [ts, cond] of entries) {
+    for (const [ts, cond] of Object.entries(useModelStore.getState().terminationConditions)) {
       const change = conditionInfoToChange(cond);
-      if (change) out[ts] = change;
+      // Typed in the code meanwhile: this section can't write it, so it isn't written over.
+      if (!change) throw new Error(`The rule for ${ts} combines several conditions, so the rules can only be changed in the code.`);
+      out[ts] = change;
     }
     return out;
   };
 
   const handleRemove = async (ts: string) => {
-    const next = currentAsChanges();
-    delete next[ts];
-    await persist(next);
+    await persist((rules) => void delete rules[ts]);
   };
 
   const handleAdd = async () => {
@@ -3222,9 +3233,7 @@ export function TerminationSection({
       const args: Record<string, unknown> = {};
       if (meta?.needsNode) args.dependency = depNode;
       if (meta?.needsN) args.n = parseInt(nValue) || 1;
-      const next = currentAsChanges();
-      next[timeScale] = { type: condType, args };
-      if (await persist(next)) setShow(false);
+      if (await persist((rules) => void (rules[timeScale] = { type: condType, args }))) setShow(false);
     } finally {
       setSubmitting(false);
     }
