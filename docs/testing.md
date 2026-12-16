@@ -279,7 +279,7 @@ cd frontend && npx playwright test e2e/tutorials
 **Every bundled model** (#765, #806). The tests that export or convert every
 demo, reference and Library model take about 10 minutes, so they run once, in
 their own job of `backend-tests.yml`, "backend pytest (every model)"; the other
-jobs skip them. A test joins by using the mark in `backend/tests/every_model.py`.
+jobs skip them, and the nightly pip job runs them on the newest PsyNeuLink. A test joins by using the mark in `backend/tests/every_model.py`.
 To run them yourself: `PSYNEUVIEW_EVERY_MODEL=1 pytest <file>`.
 
 **The pinned ref** (`b0a750db14`, `PSYNEULINK_GIT_REF` in each workflow) is the
