@@ -12,8 +12,8 @@ be opened again, or runs differently:
    one number. Its clock then isn't put back at the start of a trial, so every
    response time has all the earlier ones added to it.
 
-Each has one right reading, so they are put right here. Used for an import
-(routes.py) and for the check before an export (sandbox_worker.py), so the
+Each has one right reading, so they are put right here. Used for an import and
+for the check before an export, so the
 check reads a file back the way an import will. The faults are PsyNeuLink's:
 drop this when a release has them fixed (tests/mdf/test_mdf_script.py says
 when).
