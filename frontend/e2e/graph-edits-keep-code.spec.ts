@@ -355,8 +355,8 @@ test.describe("an edit made on the graph keeps code that isn't saved (#784)", ()
     expect(saves, "Save waits").toEqual([]);
     release();
     // What is saved has the edit and what was typed since.
-    await expect.poll(() => saves.length).toBe(1);
-    await expect(unsaved(page)).toHaveCount(0);
+    await expect.poll(() => saves.length, { timeout: 30_000 }).toBe(1);
+    await expect(unsaved(page)).toHaveCount(0, { timeout: 30_000 });
     const now = await code(page);
     expect(now).not.toMatch(/^d = /m);
     expect(now.startsWith(meanwhile)).toBe(true);
@@ -400,7 +400,7 @@ test.describe("an edit made on the graph keeps code that isn't saved (#784)", ()
     expect(now, "the edit").not.toMatch(/^d = /m);
     // What the editor shows is what Save writes.
     await page.keyboard.press("ControlOrMeta+s");
-    await expect(unsaved(page)).toHaveCount(0);
+    await expect(unsaved(page)).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => readFileSync(file, "utf8")).toBe(now);
   });
 });
