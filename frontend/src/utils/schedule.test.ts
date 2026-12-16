@@ -19,6 +19,12 @@ const cond = (type: string, args: Record<string, ArgValue> = {}, more: Partial<C
 const says = (c: Condition, owner?: string) => partsText(sentence(c, catalog, { owner }));
 
 describe("sentences", () => {
+  it("a number in a condition inside another isn't one to change in place: it would change the outer one", () => {
+    const numbers = (c: Condition) => sentence(c, catalog, { withNumber: true }).filter((p) => p.kind === "number").length;
+    expect(numbers(cond("AtPass", { n: 1 }))).toBe(1);
+    expect(numbers(cond("Not", { condition: cond("AtPass", { n: 1 }) }))).toBe(0);
+  });
+
   it.each([
     [cond("AfterNCalls", { dependency: ref("X"), n: 10 }), "after X has run 10 times"],
     [cond("AfterNCalls", { dependency: ref("X"), n: 1 }), "after X has run 1 time"],

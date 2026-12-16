@@ -212,6 +212,9 @@ function says(entry: CatalogEntry, arg: string): boolean {
   return arg === "time_scale" || ["repeat", "start", "end"].includes(arg) || new RegExp(`\\{${arg === "node" ? "nodes" : arg}[|}]`).test(entry.sentence!);
 }
 
+/** A condition inside another: its numbers are read, and changed in the form, as a field here would be the outer one's. */
+const within = (parts: Part[]): Part[] => parts.map((p) => (p.kind === "number" && !p.name ? text(p.text) : p));
+
 function fill(slot: string, cond: Condition, entry: CatalogEntry, catalog: Catalog | null, options: SentenceOptions): Part[] {
   const [name, one, several] = slot.split("|");
   const { args } = cond;
@@ -228,11 +231,11 @@ function fill(slot: string, cond: Condition, entry: CatalogEntry, catalog: Catal
     case "nodes":
       return nodeList((Array.isArray(value) ? value : [value]).filter(isNodeRef), options.owner);
     case "condition":
-      return isCondition(value) ? sentence(value, catalog, { owner: options.owner }) : [text(String(value))];
+      return isCondition(value) ? within(sentence(value, catalog, { owner: options.owner })) : [text(String(value))];
     case "conditions":
       return ((value as ArgValue[]) ?? []).filter(isCondition).flatMap((c, i, all) => [
         ...(i === 0 ? [] : [text(i === all.length - 1 ? "; and " : "; ")]),
-        ...sentence(c, catalog, { owner: options.owner }),
+        ...within(sentence(c, catalog, { owner: options.owner })),
       ]);
     case "time_scale": {
       const scale = (value as string | undefined) ?? entry.args.find((a) => a.name === "time_scale")?.default ?? "TRIAL";
