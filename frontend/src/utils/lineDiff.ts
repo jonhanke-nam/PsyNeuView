@@ -23,7 +23,8 @@ export interface DiffRow {
   rightNo: number | null;
 }
 
-const MAX_LINES = 5000;
+/** Longer texts aren't compared line by line: `diffLines` then calls every line changed. */
+export const MAX_LINES = 5000;
 
 /** Rows describing how to get from `before` to `after`, oldest line first. */
 export function diffLines(before: string, after: string): DiffRow[] {
