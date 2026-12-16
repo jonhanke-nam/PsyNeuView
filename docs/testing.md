@@ -140,7 +140,7 @@ CI). It is not Graphviz: the canvas and show_graph's picture are both laid out
 by the WebAssembly Graphviz in `node_modules` (16.1.0, locked by
 `package-lock.json`), the same everywhere, and the system's `dot` is used only
 for the show_graph panel's picture. Nor PsyNeuLink: show_graph's description
-is the same text from the 0.19 pin CI installs and from 0.20.2. So:
+is the same text from 0.19, 0.20.2 and 0.21.1 in the views scored here. So:
 
 - **On CI** (or with `PNV_NH_REFERENCE=1`, on a machine that draws as CI
   does) the committed baseline is held, as before. Each such run attaches the
@@ -231,8 +231,8 @@ worker from outside instead (SIGTERM, wait, SIGKILL; #681), and
 ## CI workflows
 
 Under `.github/workflows/`. All run on `ubuntu-latest` and install PsyNeuLink
-from a pinned git ref (PsyNeuLink pulls `torch`, so a disk-cleanup step reclaims
-runner space first).
+at the version in `backend/uv.lock` (PsyNeuLink pulls `torch`, so a disk-cleanup
+step reclaims runner space first).
 
 All four run on **every PR to `devel`** (and `devel` pushes), gated by a cheap
 `changes` job so only the relevant expensive job actually runs (see
