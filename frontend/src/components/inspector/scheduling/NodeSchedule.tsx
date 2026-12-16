@@ -7,7 +7,6 @@ import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
-import { StoppedNote } from "@/components/common/StoppedNote";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useRunResults } from "@/stores/runResultsStore";
@@ -17,13 +16,13 @@ import {
   canRewrite, defaultSentence, graphNodeFor, lines, mentions, ranWords, stepOf, toSpec, waitsFor, withLine,
   type Condition, type ConditionSpec, type NodeCondition, type OrderingCondition, type Schedule,
 } from "@/utils/schedule";
-import { noLimit, scheduleTrouble } from "@/utils/scheduleChecks";
+import { noLimitTrouble, scheduleTrouble } from "@/utils/scheduleWhy";
 import { orNotify, removeLine } from "@/utils/scheduleEdits";
 import { addCondition, changeCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
-import { noLimitWords } from "./NeverFinishes";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, Warning, type Px } from "./parts";
+import { TroubleNote } from "./TroubleNote";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 interface Props {
@@ -53,9 +52,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
   const waiting = waitsFor(schedule, name, catalog);
 
   const { how, parts } = own ? lines(own.condition) : { how: null, parts: [] };
-  const endless = noLimit(schedules, schedule);
-  const never = scheduleTrouble(schedules, schedule, name)
-    ?? (endless?.needs.some((n) => n.owner === name) ? { level: "warning" as const, words: noLimitWords(endless, catalog) } : null);
+  const never = scheduleTrouble(schedules, schedule, catalog, name) ?? noLimitTrouble(schedules, schedule, catalog, name);
 
   const changeNumber = (c: NodeCondition, line: Condition, i: number) => {
     if (!c.editable || !canRewrite(line, catalog)) return undefined;
@@ -286,10 +283,9 @@ function LastRun({ schedule, name, condition, fontPx: s }: { schedule: Schedule;
     <div data-testid="node-schedule-last-run">
       <Heading fontPx={s}>Last run</Heading>
       <OutOfDateNote because={because} onRefresh={runAgain} testId="schedule-out-of-date" />
-      <StoppedNote testId="schedule-stopped" />
       {counts && mine ? (
         <div style={because.length ? STALE_STYLE : undefined}>
-          Ran {ranWords(mine, counts.trials)}{results.stopped ? ", of those that finished" : ""}.
+          Ran {ranWords(mine, counts.trials)}.
           {named.map((n) => <span key={n.name}> {n.name} ran {ranWords(counts.nodes[n.name], counts.trials)}.</span>)}
         </div>
       ) : (

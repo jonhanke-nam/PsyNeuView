@@ -919,7 +919,7 @@ function PassLimitRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)", marginTop: 10 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500 }}>
-          <input type="checkbox" data-testid="setting-pass-limit-on" checked={on} disabled={!limit} onChange={(e) => void save(e.target.checked ? inRange() : 0)} />
+          <input type="checkbox" data-testid="pass-limit-on" checked={on} disabled={!limit} onChange={(e) => void save(e.target.checked ? inRange() : 0)} />
           Stop a trial after
         </label>
         <input

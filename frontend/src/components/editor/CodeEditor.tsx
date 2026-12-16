@@ -45,6 +45,7 @@ import { useExternalChangeStore } from "@/stores/externalChangeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useTextScale } from "@/stores/textSizeStore";
 import type { MechanismData } from "@/stores/modelStore";
+import { afterEdits, editsOut, noteTyped } from "@/utils/editQueue";
 import { recordAction, recordSave } from "@/utils/history";
 import { record as recordActivity } from "@/utils/activityLog";
 import { historyMoveCount } from "@/hooks/useUndoRedo";
@@ -52,6 +53,7 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { parseYamlMapping, findEntryAtLine, findLineFor } from "@/utils/yamlMapping";
 import { ReadOnlyBox, readOnlyTries, type EditTry } from "./ReadOnlyBox";
+import { SourceMirror } from "./SourceMirror";
 import { SidecarVariantPicker } from "./SidecarVariantPicker";
 import { SidecarPlacementPicker } from "./SidecarPlacementPicker";
 import { usePnlSourceStore } from "@/stores/pnlSourceStore";
@@ -485,6 +487,12 @@ export function CodeEditor() {
       // out. Its answer describes the buffer we had then; adopting it would put
       // the old graph under the new file's source.
       const now = useModelStore.getState();
+      // An edit is out (#784): the graph comes from its reply, and a step
+      // recorded for this one would come before the edit in History.
+      if (editsOut()) {
+        setSyncStatusWithClear("idle");
+        return;
+      }
       // An Undo or Redo since (#366) put other code in the editor: the graph
       // built from this text would sit under it, and Run would run it.
       if (now.filePath !== filePath || now.savedSource !== savedAtSend || historyMoveCount() !== movesAtSend) {
@@ -499,15 +507,16 @@ export function CodeEditor() {
     }
   }, [applyPreviewModel, setSyncStatusWithClear]);
 
-  const saveAndRefresh = useCallback(async (silent = false, opts: SaveRequestOptions = {}) => {
+  const saveNow = useCallback(async (silent = false, opts: SaveRequestOptions = {}) => {
     // Read the path from the store, not the closure. This callback is embedded
     // in the Cmd-S keymap, and an extension's closures are only as fresh as the
     // last reconfiguration; reading current state removes that dependency.
     const filePath = useModelStore.getState().filePath;
     if (!filePath) return;
-    // A revert (#1349) names the text to write; it has just been put in the
-    // store, and the ref follows the store only after the next render.
-    if (opts.source !== undefined) sourceRef.current = opts.source;
+    // A revert (#1349) names the text to write. The ref follows the store only
+    // after the next render, so after an edit it would still hold the text from
+    // before it, and the save would take the edit out of the file (#784).
+    sourceRef.current = opts.source ?? useModelStore.getState().source;
     const currentSource = sourceRef.current;
     if (currentSource === useModelStore.getState().savedSource && silent) return;
 
@@ -666,13 +675,20 @@ export function CodeEditor() {
     }
   }, [loadModelFromServer]);
 
+  // While an edit is out, Save waits and writes what it leaves (#784, editQueue.ts).
+  const saveAndRefresh = useCallback(
+    (silent = false, opts: SaveRequestOptions = {}) =>
+      opts.inTurn ? saveNow(silent, opts) : afterEdits("Save", () => saveNow(silent, opts)),
+    [saveNow],
+  );
+
   // Toolbar Save button triggers the editor's save (single source of save logic).
   // Autosave (#1347) sends the same request, with a detail to hear when it ends.
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<SaveRequestDetail | undefined>).detail;
       if (detail) detail.accepted = true;
-      const opts = detail ? { automatic: detail.automatic, source: detail.source, revertedTo: detail.revertedTo } : {};
+      const opts = detail ? { automatic: detail.automatic, source: detail.source, revertedTo: detail.revertedTo, inTurn: detail.inTurn } : {};
       void saveAndRefresh(false, opts).finally(() => detail?.done?.());
     };
     window.addEventListener(SAVE_EVENT, handler);
@@ -1212,9 +1228,8 @@ export function CodeEditor() {
       <div className="pnv-editor-body" style={{ flex: 1, overflow: "auto", position: "relative" }}>
         <ModelErrorBanner />
         {isSourceView ? (
-          <CodeMirror
+          <SourceMirror
             ref={editorRef}
-            value={source}
             height="100%"
             basicSetup={BASIC_SETUP}
             extensions={extensions}
@@ -1228,6 +1243,7 @@ export function CodeEditor() {
               if (isUserEdit) {
                 // #636: messages round the editor hold still while keys come.
                 useEditorTypingStore.getState().typed();
+                noteTyped();
                 if (autoRefreshTimer.current) clearTimeout(autoRefreshTimer.current);
                 setSyncStatus("idle");
                 // #1029: preview, don't save. Typing must not write a file an

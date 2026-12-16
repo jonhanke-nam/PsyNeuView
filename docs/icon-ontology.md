@@ -160,7 +160,8 @@ checks), give it a file under `component-icons/`, and add its line to
 
 One component, `components/common/ScheduleSign.tsx`, draws them in all three
 places: after the Scheduling title in the Inspector, beside Run and Start
-Learning, and at the node on the graph.
+Learning, and at the node on the graph. Beside Run there is only ever a red or
+a yellow one: a sign there means that something needs attention.
 
 | Sign | What it says |
 |---|---|
@@ -171,6 +172,10 @@ Learning, and at the node on the graph.
 - The shape says it without the color, and words always go with the sign:
   beside it, or as its tooltip and accessible name.
 - Where more than one is true, the worst shows.
+- On the graph, zoomed out, the red and yellow ones stay at least 14 pixels
+  wide. They cover nothing: with no clear place at that size, the sign goes
+  further from its node, and gets smaller only as a last resort. The clock
+  shrinks with its node.
 - Never an octagon, which is how PsyNeuLink draws a controller, and never a
   red outline, which is an output node.
 

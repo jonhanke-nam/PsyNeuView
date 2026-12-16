@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from functools import wraps
+from types import SimpleNamespace
 from typing import Callable
 
 logger = logging.getLogger(__name__)
@@ -305,7 +307,7 @@ def message(why: dict) -> str:
     fix = f"Change or remove {fix} in the Inspector, under Scheduling"
     if trial:
         most = "1 trial" if trial == 1 else f"{trial} trials"
-        return f"This model can't get past trial {trial}, and this run has more, so it wasn't run. {cause} {fix}, or run {most}."
+        return f"This run can't get past trial {trial}, so it wasn't run. {cause} {fix}, or run {most}."
     return f"This model can never finish, so it wasn't run. {cause} {fix}."
 
 
@@ -324,3 +326,32 @@ def refusal(comp, module, source: str, nested: bool = True, trials: int = 1) -> 
         logger.exception("Couldn't check whether the model can finish")
         return None
     return {"error": message(why), "neverFinishes": why} if why else None
+
+
+def _cause(why: dict) -> str:
+    return message(why).split("run. ", 1)[-1]
+
+
+def guard_pytorch() -> None:
+    """PsyNeuLink steps through a trial to lay out an AutodiffComposition for
+    PyTorch, which show_graph asks for as well as learning. With a schedule
+    that never ends, opening the model would hang there; it fails with the
+    reason instead, and the model opens without that picture."""
+    try:
+        from psyneulink.library.compositions.pytorchwrappers import PytorchCompositionWrapper as Wrapper
+
+        steps = Wrapper._get_execution_sets
+    except (ImportError, AttributeError):
+        return
+    if getattr(steps, "pnv_guarded", False):
+        return
+
+    @wraps(steps)
+    def guarded(self, composition, *args, **kwargs):
+        stuck = refusal(composition, SimpleNamespace(), "", nested=False)
+        if stuck:
+            raise RuntimeError(f"{composition.name} can never finish a trial, which PsyNeuLink needs for its PyTorch form. {_cause(stuck['neverFinishes'])}")
+        return steps(self, composition, *args, **kwargs)
+
+    guarded.pnv_guarded = True
+    Wrapper._get_execution_sets = guarded

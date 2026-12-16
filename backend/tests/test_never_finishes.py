@@ -89,6 +89,26 @@ def test_learning_counts_the_trials_psyneulink_runs_in_a_row(tmp_path):
     assert r.status_code == 200, r.text
 
 
+def test_a_model_that_learns_still_opens(tmp_path):
+    """PsyNeuLink steps through a trial of an AutodiffComposition to draw its
+    PyTorch form. With a nested one, that is how it shows learning, which
+    opening the model asks for: it went on for ever."""
+    path = tmp_path / "model.py"
+    path.write_text(
+        "import psyneulink as pnl\n"
+        "a = pnl.TransferMechanism(name='A')\n"
+        "b = pnl.TransferMechanism(name='B')\n"
+        "inner = pnl.AutodiffComposition(name='inner', pathways=[[b]])\n"
+        "comp = pnl.AutodiffComposition(name='comp', pathways=[[a, inner]])\n"
+        "comp.scheduler.add_condition(inner, pnl.Never())\n")
+    r = client.post("/api/model/load", json={"file_path": str(path)})
+    assert r.status_code == 200, r.text
+    assert {c["name"] for c in r.json()["model"]["compositions"]} == {"comp", "inner"}
+    r = client.post("/api/model/show-graph", json={
+        "file_path": str(path), "composition_name": "comp", "options": {"show_learning": True, "show_pytorch": True}})
+    assert "comp can never finish a trial" in r.text and "The condition on inner" in r.text
+
+
 def test_a_rule_of_its_own_for_when_a_run_ends_is_respected(tmp_path):
     """The run ends with its first trial, so the second, which would never end, isn't reached."""
     more = "comp.scheduler.termination_conds = {pnl.TimeScale.RUN: pnl.AfterNTrials(1)}"
@@ -103,5 +123,5 @@ def test_what_it_says():
         "so that trial never ends. Change or remove them in the Inspector, under Scheduling.")
     why = {"composition": "comp", "path": [], "nodes": [], "rule": True, "trial": 2}
     assert message(why) == (
-        "This model can't get past trial 2, and this run has more, so it wasn't run. The rule that ends a trial can never be met in trial 3. "
+        "This run can't get past trial 2, so it wasn't run. The rule that ends a trial can never be met in trial 3. "
         "Change or remove it in the Inspector, under Scheduling, or run 2 trials.")

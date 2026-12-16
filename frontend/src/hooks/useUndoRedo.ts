@@ -14,10 +14,11 @@ import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useHistoryStore, type Snapshot } from "@/stores/historyStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { record } from "@/utils/activityLog";
-import { afterEdits } from "@/utils/editQueue";
+import { afterEdits, editsOut, historyTurn } from "@/utils/editQueue";
+import { asOneChange, textOfLastEdit, withTypedSince } from "@/utils/editorText";
 import { recordAction } from "@/utils/history";
 import { putBackSidecars, reloadSidecars } from "@/utils/checkpointSidecars";
-import { applyView, captureView, rebuildGraph, sameView } from "@/utils/graphView";
+import { applyView, captureView, rebuildGraphNow, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
 import { redoRefit, refitIsNewerThanTyping, undoRefit } from "@/utils/viewUndo";
 import { noteViewFitted, noteViewRestoredByUndo } from "@/utils/viewFit";
@@ -82,8 +83,46 @@ export function historyMoveCount(): number {
  * is History's, as before; a re-fit never stands between two model edits.
  */
 export function applyHistoryStep(redo: boolean): Promise<void> {
-  // An edit on its way is the latest thing done, so it is what Undo takes back (#784).
-  return afterEdits(() => applyHistoryStepNow(redo));
+  // While an edit is out, it is what Undo is for (#784; the rules are in editQueue.ts).
+  return historyTurn(redo, (keepTyped) => (keepTyped ? moveUnderTyping(redo) : applyHistoryStepNow(redo)), () =>
+    useNotificationStore.getState().addNotification(
+      "info",
+      redo ? "Nothing to redo: the edit wasn't made" : "Nothing to undo: the edit wasn't made, and your code is as it was",
+      { key: HISTORY_NOTICE_KEY, durationMs: NOTICE_MS },
+    ),
+  );
+}
+
+/** A step of Undo or Redo under code typed after it was pressed: that stays on top, not saved (#784). */
+async function moveUnderTyping(redo: boolean): Promise<void> {
+  const { past } = useHistoryStore.getState();
+  const { source: typed, setSource } = useModelStore.getState();
+  // The typing may be a step on top of the edit's already: that one goes too.
+  let steps = 1;
+  if (!redo && typed !== textOfLastEdit() && past[past.length - 1]?.source === typed) {
+    while (steps < past.length && past[past.length - steps].source === typed) steps++;
+  }
+  const before = past[past.length - steps]?.source;
+  if (before === undefined || typed === before) return startMove(redo, 1, "step");
+  const target = redo ? useHistoryStore.getState().future[0] : past[past.length - 1 - steps];
+  if (target && withTypedSince(before, typed, target.source).clash) {
+    useNotificationStore.getState().addNotification(
+      "info",
+      `Nothing ${redo ? "redone" : "undone"}: you have typed over the same lines since, and that is kept`,
+      { key: HISTORY_NOTICE_KEY, durationMs: NOTICE_MS },
+    );
+    return;
+  }
+  let move: Promise<void> = Promise.resolve();
+  // The step's code is put in at once, and its graph is built after.
+  asOneChange(() => {
+    // As the current step has it, or the move would take the typing as a step.
+    setSource(past[past.length - 1].source);
+    move = startMove(redo, steps, "step");
+    setSource(withTypedSince(before, typed, useModelStore.getState().source).text);
+  });
+  await move;
+  await rebuildGraphNow();
 }
 
 function applyHistoryStepNow(redo: boolean): Promise<void> {
@@ -131,10 +170,30 @@ function showRefitNotice(direction: "undo" | "redo") {
  * notice ("Went back 20 steps, to Edit 37"). #1377.
  */
 export function goToHistoryStep(index: number): Promise<void> {
-  return afterEdits(() => {
-    const delta = index - (useHistoryStore.getState().past.length - 1);
-    if (delta === 0) return Promise.resolve();
-    return startMove(delta > 0, Math.abs(delta), "jump");
+  return goToStepAt(index, "jump");
+}
+
+/** The step at `index` now, whatever is added to History before its turn comes (#784). */
+function goToStepAt(index: number, origin: HistoryMoveOrigin): Promise<void> {
+  const at = () => [...useHistoryStore.getState().past, ...useHistoryStore.getState().future];
+  const picked = at()[index];
+  const waited = editsOut();
+  return afterEdits("Going to that step", () => {
+    let to = index;
+    if (waited && picked) {
+      // A save marks a step by putting a marked copy in its place.
+      to = at().findIndex((s) => s === picked || (s.timestamp === picked.timestamp && s.description === picked.description));
+      if (to < 0) {
+        useNotificationStore.getState().addNotification(
+          "info",
+          "That step is no longer in History: an edit made since took its place",
+          { key: HISTORY_NOTICE_KEY, durationMs: NOTICE_MS },
+        );
+        return Promise.resolve();
+      }
+    }
+    const delta = to - (useHistoryStore.getState().past.length - 1);
+    return delta === 0 ? Promise.resolve() : startMove(delta > 0, Math.abs(delta), origin);
   });
 }
 
@@ -174,7 +233,11 @@ function showMoveNotice(b: Burst, single: string) {
  * a notice's button is one action of its own.
  */
 export function moveInHistory(redo: boolean, steps: number, origin: HistoryMoveOrigin): Promise<void> {
-  return afterEdits(() => startMove(redo, steps, origin));
+  if (!editsOut()) return afterEdits(redo ? "Redo" : "Undo", () => startMove(redo, steps, origin));
+  // The step the button named, not that many steps from wherever the edit leaves it.
+  const { past, future } = useHistoryStore.getState();
+  const index = past.length - 1 + (redo ? steps : -steps);
+  return goToStepAt(Math.min(past.length + future.length - 1, Math.max(0, index)), origin);
 }
 
 function startMove(redo: boolean, steps: number, origin: HistoryMoveOrigin): Promise<void> {
@@ -346,7 +409,7 @@ async function previewRestored(
     if (now.previewPath) useModelStore.setState({ previewPath: null });
     if (!rebuild) return;
     // The file itself, with its layout and labels, in the view now set.
-    if ((await rebuildGraph()) !== null) return;
+    if ((await rebuildGraphNow()) !== null) return;
     if (!useModelStore.getState().autoLayout) useModelStore.getState().applyLayoutPositions(rebuild);
     return;
   }

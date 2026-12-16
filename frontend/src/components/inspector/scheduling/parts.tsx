@@ -5,7 +5,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { catalogEntry, lines, partsText, sentence, sentenceNote, type Condition, type Schedule } from "@/utils/schedule";
 import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
-import { notHeld, type Trouble } from "@/utils/scheduleChecks";
+import { notHeld } from "@/utils/scheduleChecks";
 import { showInCode } from "@/utils/scheduleEdits";
 import { ScheduleWords, type OnNumber } from "./ScheduleWords";
 
@@ -92,25 +92,6 @@ export function TitleSign({ kind }: { kind: SignKind | null }) {
     <span role="img" aria-label={TITLE_WORDS[kind]} data-testid="schedule-title-sign" data-kind={kind} style={{ display: "inline-block", verticalAlign: "-2px", marginLeft: 6, color: "var(--pnv-text-secondary)" }}>
       <ScheduleSign kind={kind} size={14} />
     </span>
-  );
-}
-
-/** A certain trouble, with its sign: red, the model can't finish; yellow, a node never runs (#799). */
-export function TroubleNote({ trouble, testId, fontPx, children }: { trouble: Trouble; testId?: string; fontPx: Px; children?: ReactNode }) {
-  const red = trouble.level === "error";
-  return (
-    <div
-      data-testid={testId} data-level={trouble.level}
-      style={{
-        display: "flex", gap: 6, alignItems: "flex-start", fontSize: fontPx(11), borderRadius: 4, padding: "3px 6px", margin: "3px 0",
-        color: red ? "var(--pnv-danger)" : "var(--pnv-warning-text-on-tint)",
-        background: red ? "var(--pnv-danger-tint)" : "var(--pnv-warning-tint)",
-        border: `1px solid ${red ? "var(--pnv-danger-border)" : "var(--pnv-warning-border)"}`,
-      }}
-    >
-      <ScheduleSign kind={trouble.level} size={14} style={{ flexShrink: 0, marginTop: 1 }} />
-      <span>{trouble.words}{children && <span style={{ display: "block", marginTop: 3 }}>{children}</span>}</span>
-    </div>
   );
 }
 

@@ -7,7 +7,9 @@
  */
 import { useScheduleQuestion, type Choice } from "@/stores/scheduleQuestionStore";
 import { useModelStore } from "@/stores/modelStore";
-import { againstArrows, contradictions, newTrouble, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
+import { againstArrows, contradictions, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
+import { newTrouble } from "./scheduleWhy";
+import { currentCatalog } from "@/stores/conditionCatalogStore";
 import {
   lines, partsText, sentence, specCondition, stopStart, toSpec,
   type Catalog, type Condition, type ConditionSpec, type OrderingCondition, type Schedule,
@@ -33,7 +35,7 @@ export function joinedSpec(present: Condition, adding: ConditionSpec, how: Join)
 }
 
 const warningFor = (schedule: Schedule, owner: Owner, spec: ConditionSpec, present?: Condition) =>
-  newTrouble(useModelStore.getState().schedules, schedule, withCondition(schedule, owner.name, specCondition(spec, schedule, present)), owner.name);
+  newTrouble(useModelStore.getState().schedules, schedule, withCondition(schedule, owner.name, specCondition(spec, schedule, present)), currentCatalog(), owner.name);
 
 /** One more condition on when a node runs. */
 export async function addCondition(schedule: Schedule, owner: Owner, adding: ConditionSpec): Promise<Placed> {
@@ -67,7 +69,7 @@ export async function changeCondition(schedule: Schedule, owner: Owner, spec: Co
   const warning = warningFor(schedule, owner, spec, present);
   if (warning) {
     const answer = await useScheduleQuestion.getState().ask({
-      title: warning.level === "error" ? "The model could then never finish" : `${owner.name} could never run`,
+      title: warning.level === "error" ? "The model would never finish" : `${owner.name} would never run`,
       cards: [{ label: "New", owner: owner.name, condition: specCondition(spec, schedule, present) }],
       choices: [{ id: "go", words: "", warning }],
       action: adding ? "Add" : "Change",
@@ -81,10 +83,10 @@ export async function changeCondition(schedule: Schedule, owner: Owner, spec: Co
 export async function changeStop(schedule: Schedule, scale: string, spec: ConditionSpec | null): Promise<Placed> {
   const present = schedule.stops.find((r) => r.scale === scale)?.condition;
   const condition = spec && specCondition(spec, schedule, present);
-  const warning = condition && newTrouble(useModelStore.getState().schedules, schedule, withStop(schedule, scale, condition));
+  const warning = condition && newTrouble(useModelStore.getState().schedules, schedule, withStop(schedule, scale, condition), currentCatalog());
   if (condition && warning?.level === "error") {
     const answer = await useScheduleQuestion.getState().ask({
-      title: "The model could then never finish",
+      title: "The model would never finish",
       cards: [{ label: "New", owner: "", lead: partsText(stopStart(scale)).trim(), condition }],
       choices: [{ id: "go", words: "", warning }],
       action: "Change",

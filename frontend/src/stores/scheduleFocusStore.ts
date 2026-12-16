@@ -10,14 +10,20 @@ interface State {
   /** The node's name in its schedule; null for a composition's own. */
   node: string | null;
   at: number;
-  show: (node: string | null) => void;
+  /** The schedule (its path and name) whose form for when a trial ends opens with it; null: none. */
+  ending: string | null;
+  /** That form starts with a number of passes beside the rule there is. */
+  limit: boolean;
+  show: (node: string | null, ending?: string | null, limit?: boolean) => void;
 }
 
 export const useScheduleFocus = create<State>((set) => ({
   node: null,
   at: 0,
-  show: (node) => {
+  ending: null,
+  limit: false,
+  show: (node, ending = null, limit = false) => {
     runCommand("inspector.focus");
-    set((s) => ({ node, at: s.at + 1 }));
+    set((s) => ({ node, ending, limit, at: s.at + 1 }));
   },
 }));

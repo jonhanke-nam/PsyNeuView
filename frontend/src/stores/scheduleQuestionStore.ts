@@ -6,7 +6,7 @@
  */
 import { create } from "zustand";
 import type { Condition } from "@/utils/schedule";
-import type { Trouble } from "@/utils/scheduleChecks";
+import type { Trouble } from "@/utils/scheduleWhy";
 
 export interface Choice {
   id: string;
