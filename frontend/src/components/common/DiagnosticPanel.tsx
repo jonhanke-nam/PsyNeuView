@@ -19,6 +19,7 @@ import { OutOfDateSummary } from "./OutOfDateSummary";
 import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
+import { editModel } from "@/utils/modelEdit";
 import { isStandardFormat } from "@/utils/modelFormat";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
@@ -400,17 +401,19 @@ export function ConvertButton({
   filePath,
   compact = false,
   testId,
+  onConverted,
 }: {
   filePath: string;
   compact?: boolean;
   testId?: string;
+  /** The model card closes: it covers the message that says what was compared. */
+  onConverted?: () => void;
 }) {
   const access = useModelAccess();
   const [converting, setConverting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // What the converted model couldn't keep, when that is why it wasn't (#806).
   const [loses, setLoses] = useState<string[] | null>(null);
-  // The server converts the file as it was last saved, so typed code waits for a save.
   const unsaved = useModelStore((s) => s.source !== s.savedSource);
   // The confirmation closes the shared ways (#1289): ×, Escape, click outside, Cancel.
   const close = () => {
@@ -424,25 +427,16 @@ export function ConvertButton({
     setConfirmOpen(false);
     setConverting(true);
     try {
-      const resp = await fetch("/api/model/convert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file_path: filePath, backup: true, ...modelViewOptions() }), // #431
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        // Comparing takes a few seconds: another model may be open by now.
-        if (useModelStore.getState().filePath === filePath) {
-          useModelStore.getState().setSource(data.source);
-          useModelStore.getState().loadModelFromServer(data.model, data.layout);
-        }
-        addNotification("success", `Converted to the standard format. ${data.compared ?? ""} Your original is kept as .original.py: Revert to Original brings it back.`);
-      } else {
-        const { detail } = await resp.json();
-        if (Array.isArray(detail?.loses)) {
-          setLoses(detail.loses);
-          setConfirmOpen(true);
-        } else addNotification("error", `Conversion failed: ${detail?.message ?? detail}`);
+      // Code typed and not saved goes in the file first, as for any edit (#784).
+      const edit = await editModel("/api/model/convert", { backup: true }, { step: "Converted to standard format" });
+      if (edit.ok) {
+        addNotification("success", `Converted to the standard format. ${edit.reply.compared ?? ""} Your original is kept as .original.py: Revert to Original brings it back.`);
+        onConverted?.();
+      } else if (Array.isArray(edit.detail?.loses)) {
+        setLoses(edit.detail.loses);
+        setConfirmOpen(true);
+      } else if (!edit.replaced) {
+        addNotification("error", `Conversion failed: ${edit.reason}`);
       }
     } catch (e) {
       addNotification("error", `Conversion failed: ${e}`);
@@ -511,9 +505,7 @@ export function ConvertButton({
                   differ, it changes nothing and says why. Your original is kept as <code>.original.py</code>, and
                   Revert to Original brings it back.
                   {unsaved && (
-                    <div style={{ marginTop: 14, color: "var(--pnv-warning)" }}>
-                      You have changes that aren't saved. Save them first: the saved file is the one converted.
-                    </div>
+                    <div style={{ marginTop: 14 }}>Your changes that aren't saved yet are saved first.</div>
                   )}
                 </>
               )}
@@ -526,7 +518,7 @@ export function ConvertButton({
                   <Button kind="secondary" onClick={close}>
                     Cancel
                   </Button>
-                  <Button kind="primary" onClick={doConvert} disabled={unsaved}>
+                  <Button kind="primary" onClick={doConvert}>
                     Convert
                   </Button>
                 </>

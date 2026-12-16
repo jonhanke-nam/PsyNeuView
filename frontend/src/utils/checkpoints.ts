@@ -12,6 +12,7 @@
 import { useCheckpointsStore, type Checkpoint, type CheckpointReason } from "@/stores/checkpointsStore";
 import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
+import { afterEdits } from "@/utils/editQueue";
 import { recordAction } from "@/utils/history";
 import { formatAgo } from "@/utils/autosave";
 import { recordPendingCodeEdit } from "@/hooks/useUndoRedo";
@@ -150,11 +151,15 @@ export function changeLabel(c: Checkpoint): string | null {
  * The code is written only by Save (or autosave, when it is on); the
  * sidecars are written now, as a moved node's layout is.
  */
-export async function restoreCheckpoint(
+export function restoreCheckpoint(
   filePath: string,
   checkpoint: Checkpoint,
   opts: { weights?: boolean } = {},
 ): Promise<boolean> {
+  return afterEdits("Restoring the version", () => restoreNow(filePath, checkpoint, opts));
+}
+
+async function restoreNow(filePath: string, checkpoint: Checkpoint, opts: { weights?: boolean }): Promise<boolean> {
   const store = useModelStore.getState();
   if (store.filePath !== filePath) return false;
   const { source } = await getCheckpoint(filePath, checkpoint.id);

@@ -9,7 +9,6 @@ The last test converts every bundled and PsyNeuLink Library model: on the
 pinned PsyNeuLink in every PR, and nightly on the newest one
 (.github/workflows/backend-tests-pip.yml).
 """
-import os
 import re
 from pathlib import Path
 
@@ -20,7 +19,7 @@ from app.main import app
 from app.services import converter, model_compare
 from app.services.model_compare import NotTheSame, differences, require_same
 from app.services.sandbox import run_in_sandbox
-
+from tests.every_model import in_its_own_job
 from tests.test_model_sections import check_edited, edit, facts, only_added
 
 BACKEND = Path(__file__).parents[1]
@@ -161,10 +160,6 @@ def _all_models():
     return [p for d in folders for p in sorted(d.glob("*.py")) if p.name != "__init__.py"]
 
 
-without_assistant = pytest.mark.skipif(
-    os.environ.get("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL") == "1", reason="runs in the job without the assistant")
-
-
 def _bare(text: str) -> str:
     """The model as someone would have written it, without PsyNeuView's header and headings."""
     ours = re.compile(r"# (PsyNeuLink Model File|Format Version:.*|PsyNeuLink: .*|Model: .*|=+|-+"
@@ -172,7 +167,7 @@ def _bare(text: str) -> str:
     return "\n".join(line for line in text.split("\n") if not ours.match(line))
 
 
-@without_assistant
+@in_its_own_job
 @pytest.mark.parametrize("source", _all_models(), ids=lambda p: f"{p.parent.name}-{p.stem}")
 def test_every_model_converts_and_takes_edits(source, tmp_path):
     """Converted with every line kept, the same model as before; then a node,
@@ -209,7 +204,7 @@ def test_every_model_converts_and_takes_edits(source, tmp_path):
     assert any("role of added_806b" in v for v in found.values())
 
 
-@without_assistant
+@in_its_own_job
 @pytest.mark.parametrize("variant", sorted((BACKEND / "tests" / "fixtures" / "equivalence").glob("*_v[234]_*.py")),
                          ids=lambda p: p.stem)
 def test_one_model_written_two_ways_is_the_same_once_converted(variant):

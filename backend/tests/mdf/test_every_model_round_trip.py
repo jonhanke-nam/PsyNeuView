@@ -10,7 +10,6 @@ and the reason the export dialog gives, which must be what it really says. A
 model that starts to work, or stops, fails here.
 """
 import json
-import os
 import re
 from pathlib import Path
 
@@ -21,6 +20,7 @@ from fastapi.testclient import TestClient
 
 from app.api import routes
 from app.main import app
+from tests.every_model import in_its_own_job
 
 BACKEND = Path(__file__).parents[2]
 MODELS = [p for d in ("demos", "reference_models") for p in sorted((BACKEND / d).glob("*.py"))]
@@ -62,10 +62,7 @@ SEED = (
     "_np.random.seed(7); _pnl.core.globals.utilities.set_global_seed(7)\n"
 )
 
-# About 4 minutes on 4 cores: once per pull request is enough.
-pytestmark = pytest.mark.skipif(
-    os.environ.get("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL") == "1", reason="runs in the job without the assistant"
-)
+pytestmark = in_its_own_job
 
 client = TestClient(app)
 
