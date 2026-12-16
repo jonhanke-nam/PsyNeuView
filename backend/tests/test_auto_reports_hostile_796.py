@@ -5,6 +5,7 @@ everywhere a model can, makes the report, and looks for it in the result.
 """
 
 import json
+import signal
 import subprocess
 from pathlib import Path
 
@@ -145,8 +146,8 @@ def test_the_activity_log_gives_counts_only():
 
 
 def test_a_crash_gives_its_kind_and_what_was_being_done():
-    worker_crashes.record(-11, task="introspect", worker=SECRET, model=f"/Users/x/{SECRET}.py", pid=4242)
-    worker_crashes.record(-10, task=SECRET, worker=SECRET)
+    worker_crashes.record(-signal.SIGSEGV, task="introspect", worker=SECRET, model=f"/Users/x/{SECRET}.py", pid=4242)
+    worker_crashes.record(-signal.SIGBUS, task=SECRET, worker=SECRET)
     crashes = _report()["crashes"]["list"]
     assert [(c["kind"], c["doing"]) for c in crashes] == [("SIGSEGV", "opening a model"), ("SIGBUS", "other")]
 
