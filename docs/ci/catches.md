@@ -21,6 +21,20 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A fresh pip install couldn't check for a newer PsyNeuLink (2026-12-15)
+
+**Caught by:** the nightly `backend-tests-pip.yml` (run of 2026-12-15) → four
+tests in `test_pnl_freshness.py` and `test_guard_catches_freshness_when_on`,
+on both PsyNeuLinks: `No module named 'httpx'`. Every other job passed: they
+install from the lock, which holds `httpx` for another package's sake.
+
+A product bug (#789). The backend imports `httpx` but didn't list it, and the
+newest versions pip installs no longer bring it along. For someone installing
+with pip, the check for a newer PsyNeuLink answered "unknown" and the list of
+releases couldn't be fetched. **Fix:** `httpx` is listed in `pyproject.toml`,
+and so are 13 more packages we import that only came along with others.
+`test_dependencies_listed.py` fails when an import isn't listed.
+
 ## The Autosave switch unticked itself after a click (2026-12-15)
 
 **Caught by:** e2e on `devel` after the release batch #766 (run 49550529391)
