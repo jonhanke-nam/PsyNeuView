@@ -128,7 +128,8 @@ for (const kind of KINDS) test.describe(`${kind.name} (#795)`, () => {
     await expect.poll(() => readFileSync(file, "utf8"), { timeout: 30_000 }).toBe(kind.becomes);
     const typed = opened + TYPED;
     await typeCode(page, typed);
-    await page.getByTestId("undo-button").click();
+    // With the keys: the button is grey until the first step is in History, after the reply.
+    await page.keyboard.press("ControlOrMeta+z");
     // Long enough for an Undo that doesn't wait to have changed the code.
     await page.waitForTimeout(500);
     expect(await code(page), "Undo waits for the reply").toBe(typed);

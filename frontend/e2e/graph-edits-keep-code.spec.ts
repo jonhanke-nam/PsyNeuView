@@ -218,7 +218,7 @@ const GROUPS: [string, Edit[]][] = [
 test.describe("an edit made on the graph keeps code that isn't saved (#784)", () => {
   test.describe.configure({ timeout: 300_000 });
 
-  test("every edit is in a group", () => {
+  test("every edit is in a group @ci", () => {
     expect(GROUPS.flatMap(([, g]) => g).length).toBe(EDITS.length);
   });
 
@@ -327,5 +327,117 @@ test.describe("an edit made on the graph keeps code that isn't saved (#784)", ()
     await expect.poll(() => code(page)).toBe(now.slice(meanwhile.length));
     await undoOnce(page);
     await expect.poll(() => code(page)).toBe(just);
+  });
+
+  // The editor's own part in the rules of utils/editQueue.ts; the rest of them
+  // are in editOverlap.test.ts.
+  test("typing, its live preview, Save and Undo while an edit is being made @ci", async ({ page }) => {
+    const { file, typed } = await openAndType(page);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/structural-change", async (route) => {
+      const answer = await route.fetch();
+      await held;
+      await route.fulfill({ response: answer });
+    });
+    const sent = page.waitForRequest((r) => r.url().endsWith("/structural-change"));
+    await EDITS[0].press(page);
+    await sent;
+    const meanwhile = "# typed meanwhile\n";
+    // Its live preview comes back before the edit does.
+    const previewed = page.waitForResponse((r) => r.url().endsWith("/api/model/preview") && !!r.request().headers()["x-psyneuview-background"]);
+    await typeCode(page, meanwhile + typed);
+    await (await previewed).finished();
+    const saves: string[] = [];
+    page.on("request", (r) => { if (r.url().endsWith("/save-source")) saves.push(r.postDataJSON().source); });
+    await page.keyboard.press("ControlOrMeta+s");
+    await page.waitForTimeout(500);
+    expect(saves, "Save waits").toEqual([]);
+    release();
+    // What is saved has the edit and what was typed since.
+    await expect.poll(() => saves.length, { timeout: 30_000 }).toBe(1);
+    await expect(unsaved(page)).toHaveCount(0, { timeout: 30_000 });
+    const now = await code(page);
+    expect(now).not.toMatch(/^d = /m);
+    expect(now.startsWith(meanwhile)).toBe(true);
+    expect(saves[0]).toBe(now);
+    expect(readFileSync(file, "utf8")).toBe(now);
+    await settledBoxes(page);
+    await undoOnce(page);
+    await expect.poll(() => code(page), { message: "what was typed since" }).toBe(now.slice(meanwhile.length));
+    await undoOnce(page);
+    await expect.poll(() => code(page), { message: "then the edit" }).toBe(typed);
+  });
+
+  // The editor held back text the app set until typing stopped, so the next
+  // key went on the text from before the edit, and the held text then replaced
+  // what was typed.
+  test("typing that goes on while the edit's reply lands keeps every key, and the edit @ci", async ({ page }) => {
+    const { file } = await openAndType(page);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/structural-change", async (route) => {
+      const answer = await route.fetch();
+      await held;
+      await route.fulfill({ response: answer });
+    });
+    const sent = page.waitForRequest((r) => r.url().endsWith("/structural-change"));
+    await EDITS[0].press(page);
+    await sent;
+    await editor(page).click();
+    await page.keyboard.press("ControlOrMeta+End");
+    const keys = "# every key of this line is typed while the reply lands";
+    const landed = page.waitForResponse((r) => r.url().endsWith("/structural-change"));
+    for (const [n, key] of [...keys].entries()) {
+      if (n === 15) release();
+      await page.keyboard.type(key);
+      if (n === 25) await landed;
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(2_000);
+    const now = await code(page);
+    expect(now, "every key").toContain(keys);
+    expect(now, "the edit").not.toMatch(/^d = /m);
+    // What the editor shows is what Save writes.
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(unsaved(page)).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(() => readFileSync(file, "utf8")).toBe(now);
+  });
+
+  // Both versions of the line were written, and the edit's won.
+  test("typing over the lines an edit changes refuses the edit: the typed line stays alone @ci", async ({ page }) => {
+    const { file, typed } = await openAndType(page);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/structural-change", async (route) => {
+      const answer = await route.fetch();
+      await held;
+      await route.fulfill({ response: answer });
+    });
+    const sent = page.waitForRequest((r) => r.url().endsWith("/structural-change"));
+    await EDITS[0].press(page);
+    await sent;
+    const over = typed.replace("d = pnl.TransferMechanism(name='d')", "d = pnl.TransferMechanism(name='d', input_shapes=2)");
+    expect(over).not.toBe(typed);
+    await typeCode(page, over);
+    release();
+    await expect(page.getByText(/You typed over the same lines while it was being made/)).toBeVisible({ timeout: 30_000 });
+    expect(await code(page)).toBe(over);
+    // The file is as it was before the edit, and the node is still there.
+    expect(readFileSync(file, "utf8")).toBe(typed);
+    await expect(node(page, "d")).toBeVisible({ timeout: 30_000 });
+    await expect(unsaved(page)).toBeVisible();
+  });
+
+  // The Scheduler tab writes the whole list, and wrote it as last shown.
+  test("a stopping rule typed just before another is set in the Scheduler tab stays @ci", async ({ page }) => {
+    const { file, typed } = await openAndType(page);
+    await page.getByTestId("tab-scheduler").click();
+    await page.getByTestId("panel-scheduler").getByText("+ Add Termination Condition").click();
+    await typeCode(page, `${typed}comp.scheduler.termination_conds = {pnl.TimeScale.ENVIRONMENT_SEQUENCE: pnl.AfterNCalls(b, 7)}\n`);
+    await page.getByTestId("panel-scheduler").getByRole("button", { name: "Set", exact: true }).click();
+    await expect.poll(() => code(page), { timeout: 30_000 }).toMatch(/ENVIRONMENT_STATE_UPDATE/);
+    expect(await code(page)).toMatch(/ENVIRONMENT_SEQUENCE: pnl\.AfterNCalls\(b, (n=)?7\)/);
+    expect(readFileSync(file, "utf8")).toBe(await code(page));
   });
 });
