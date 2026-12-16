@@ -71,6 +71,10 @@ import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
 import { TourOverlay } from "./TourOverlay";
 import { KeyboardPlacer } from "./KeyboardPlacer";
 import { addNodeToModel, deleteProjection, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
+import { ConditionPlacer } from "./ConditionPlacer";
+import { lineRefusal, nameNode, putConditionOn, refuseOnCanvas, refuseOnLine } from "@/utils/dropCondition";
+import { conditionTarget, isConditionType } from "@/utils/conditionItems";
+import { useConditionPlacing } from "@/stores/conditionPlacingStore";
 import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
 import { ParameterEstimationDialog } from "./ParameterEstimationDialog";
@@ -337,7 +341,9 @@ export function GraphCanvas() {
     [zoomTo]
   );
   const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
   nodesRef.current = nodes;
+  edgesRef.current = edges;
 
   // Re-fit the graph when the canvas's space changes (#533; it was #226 for
   // panes shown or hidden, #401 and #524 for the strips above the canvas):
@@ -690,15 +696,52 @@ export function GraphCanvas() {
     return true;
   }, [filePath, addNotification]);
 
+  // #770: a condition goes on a node. Clicked or dropped anywhere else, it
+  // says why not and what can be done instead.
+  const conditionPending = useConditionPlacing((s) => s.pending !== null);
+  // The innermost open frame around a point of the graph. (Open frames are
+  // click-through, #250, so a click inside one reaches the canvas or an
+  // arrow, not the frame.)
+  const frameAt = useCallback((at: { x: number; y: number }) => {
+    let best: { node: (typeof nodesRef.current)[number]; area: number } | undefined;
+    for (const n of nodesRef.current) {
+      if (n.type !== "compositionNode") continue;
+      const inode = getInternalNode(n.id);
+      const w = inode?.measured?.width, h = inode?.measured?.height;
+      if (!inode || !w || !h) continue;
+      const { x, y } = inode.internals.positionAbsolute;
+      if (at.x < x || at.x > x + w || at.y < y || at.y > y + h) continue;
+      if (!best || w * h < best.area) best = { node: n, area: w * h };
+    }
+    return best?.node;
+  }, [getInternalNode]);
+  const putCondition = useCallback((type: string, e: { clientX: number; clientY: number }, onNode: { id: string; type?: string; data?: any } | undefined, edgeId?: string | null): boolean => {
+    if (onNode) return putConditionOn(type, onNode);
+    const edge = edgeId ? edgesRef.current.find((e) => e.id === edgeId) : undefined;
+    if (edge) refuseOnLine(type, edge, nodesRef.current);
+    else refuseOnCanvas(type, frameAt(screenToFlowPosition({ x: e.clientX, y: e.clientY })));
+    return false;
+  }, [frameAt, screenToFlowPosition]);
+
   // #696: placements one after another, so each new name is worked out from
   // the model the one before it made (quick clicks never reuse a name).
   const placeQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string; data?: any }): boolean => {
+  const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string; data?: any }, edgeId?: string): boolean => {
+    // #770: a condition is asking which node it goes by: a click names one,
+    // and nothing else is picked or put down meanwhile.
+    if (useConditionPlacing.getState().pending) {
+      if (onNode) nameNode(onNode);
+      return true;
+    }
     const pick = usePaletteStore.getState().armed;
     if (!pick || !filePath) return false;
     // #696: Keep placing (the default) keeps it picked up until Esc; Place
     // once puts it back after one, unless Option is held.
     const keep = keepsPicked(usePlaceModeStore.getState().mode, e.altKey);
+    if (isConditionType(pick.type)) {
+      if (putCondition(pick.type, e, onNode, edgeId) && !keep) usePaletteStore.getState().setArmed(null);
+      return true;
+    }
     if (isFunctionType(pick.type)) {
       // Refused, the pick stays; put on, it is put down unless kept.
       if (putFunctionOn(pick.type, onNode) && !keep) usePaletteStore.getState().setArmed(null);
@@ -731,25 +774,10 @@ export function GraphCanvas() {
     if (usePlaceModeStore.getState().mode === "keep" && onNode && onNode.type !== "compositionNode") return false;
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     // Inside a composition, it goes into that composition: the frame of the
-    // node clicked, or else the innermost open frame around the point. (Open
-    // frames are click-through, #250, so a click inside one reaches the canvas
-    // or an arrow, not the frame.) Its position is then kept relative to the
-    // frame, as every node inside one is.
-    const frameAt = (): string | undefined => {
-      let best: { id: string; area: number } | undefined;
-      for (const n of nodesRef.current) {
-        if (n.type !== "compositionNode") continue;
-        const inode = getInternalNode(n.id);
-        const w = inode?.measured?.width, h = inode?.measured?.height;
-        if (!inode || !w || !h) continue;
-        const { x, y } = inode.internals.positionAbsolute;
-        if (at.x < x || at.x > x + w || at.y < y || at.y > y + h) continue;
-        if (!best || w * h < best.area) best = { id: n.id, area: w * h };
-      }
-      return best?.id;
-    };
+    // node clicked, or else the innermost open frame around the point. Its
+    // position is then kept relative to the frame, as every node inside one is.
     const frameId =
-      onNode?.type === "compositionNode" ? onNode.id : onNode?.parentId ?? frameAt();
+      onNode?.type === "compositionNode" ? onNode.id : onNode?.parentId ?? frameAt(at)?.id;
     const frame = frameId ? getInternalNode(frameId) : undefined;
     // A frame's id can carry the view's prefix ("cluster::inner"); the file
     // knows the composition by its own name.
@@ -763,7 +791,7 @@ export function GraphCanvas() {
       .catch(() => {});
     if (!keep) usePaletteStore.getState().setArmed(null);
     return true;
-  }, [filePath, addNotification, screenToFlowPosition, getInternalNode, putFunctionOn, setPendingProjectionGesture]);
+  }, [filePath, addNotification, screenToFlowPosition, getInternalNode, frameAt, putFunctionOn, putCondition, setPendingProjectionGesture]);
   // #411: picked up from the keyboard, KeyboardPlacer puts it down: at a
   // point it chose (a component, top level), or on the mechanism it chose (a
   // function). The same changes a click makes.
@@ -778,6 +806,10 @@ export function GraphCanvas() {
   const giveFunctionFromKeyboard = useCallback((node: { id: string; type?: string; data?: any }, keep: boolean) => {
     const pick = usePaletteStore.getState().armed;
     if (!pick) return;
+    if (isConditionType(pick.type)) {
+      if (putConditionOn(pick.type, node, { returnFocus: keep ? null : pick.returnFocus }) && !keep) usePaletteStore.getState().setArmed(null);
+      return;
+    }
     if (putFunctionOn(pick.type, node) && !keep) usePaletteStore.getState().setArmed(null);
   }, [putFunctionOn]);
   // What the placing hint says while placing from the keyboard.
@@ -785,7 +817,8 @@ export function GraphCanvas() {
   useEffect(() => {
     if (!armed) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") usePaletteStore.getState().setArmed(null);
+      // #770: the first Escape closes a condition's question, the next ends placing.
+      if (e.key === "Escape" && !e.defaultPrevented && !useConditionPlacing.getState().pending) usePaletteStore.getState().setArmed(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1029,7 +1062,7 @@ export function GraphCanvas() {
     (e: React.MouseEvent, edge: any) => {
       // #252: while placing a component, a click on an arrow puts it down
       // there, as on a node or the canvas; it doesn't select the arrow.
-      if (placeArmed(e)) return;
+      if (placeArmed(e, undefined, edge.id)) return;
       // #469: either half of a learned projection's line selects the projection.
       setSelectedEdgeId(edge.data?.projectionId ?? edge.id);
     },
@@ -1209,9 +1242,26 @@ export function GraphCanvas() {
   );
 
   // Handle drop from palette
+  const draggingCondition = usePaletteStore((s) => s.draggingCondition);
+  // #770: while a condition is dragged, why it can't go where the pointer is.
+  const [dragNote, setDragNote] = useState<string | null>(null);
+  useEffect(() => setDragNote(null), [draggingCondition]);
+  /** The node or the line under the pointer. */
+  const under = (e: React.DragEvent) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    return {
+      node: nodesRef.current.find((n) => n.id === el?.closest(".react-flow__node")?.getAttribute("data-id")),
+      edge: edgesRef.current.find((n) => n.id === el?.closest(".react-flow__edge")?.getAttribute("data-id")),
+    };
+  };
   const onDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
+    const type = usePaletteStore.getState().draggingCondition;
+    if (!type) return;
+    const { node, edge } = under(e);
+    const at = node && conditionTarget(node, type, useModelStore.getState().schedules);
+    setDragNote(at ? ("refusal" in at ? at.refusal : null) : edge ? lineRefusal(edge, nodesRef.current, type).message : null);
   }, []);
 
   const onDrop = useCallback(
@@ -1221,6 +1271,12 @@ export function GraphCanvas() {
       if (!data || !filePath) return;
       const { type: mechType, defaults } = JSON.parse(data);
       usePaletteStore.getState().setDraggingFunction(null);
+      usePaletteStore.getState().setDraggingCondition(null);
+      if (isConditionType(mechType)) {
+        const { node, edge } = under(e);
+        putCondition(mechType, e, node, edge?.id);
+        return;
+      }
 
       // #354: a function dropped goes onto the mechanism it is dropped on,
       // as when it is picked up and the mechanism clicked (#348).
@@ -1280,7 +1336,7 @@ export function GraphCanvas() {
         screenToFlowPosition({ x: e.clientX, y: e.clientY }),
       ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(mechType); });
     },
-    [filePath, addNotification, setPendingProjectionGesture, screenToFlowPosition, putFunctionOn]
+    [filePath, addNotification, setPendingProjectionGesture, screenToFlowPosition, putFunctionOn, putCondition]
   );
 
   // Defer rendering ReactFlow until the container has non-zero dimensions.
@@ -1339,7 +1395,7 @@ export function GraphCanvas() {
           className={
             graphPointerClass(pointer) + (armed ? " graph-placing" : "")
             // #696: placing several, a click on a mechanism selects it, so the pointer there is the plain one.
-            + (armed && placeMode === "keep" && !isProjectionType(armed.type) && !isFunctionType(armed.type) ? " graph-placing-keep" : "")
+            + (armed && placeMode === "keep" && !isProjectionType(armed.type) && !isFunctionType(armed.type) && !isConditionType(armed.type) ? " graph-placing-keep" : "")
           }
           style={{
             flex: 1,
@@ -1381,7 +1437,21 @@ export function GraphCanvas() {
               wait for, then it runs when that node finishes. <span style={{ opacity: 0.8 }}>Esc to cancel.</span>
             </div>
           )}
-          {armed && !pendingProjectionGesture && (
+          <ConditionPlacer />
+          {draggingCondition && !armed && (
+            <div
+              data-testid="drop-condition-hint"
+              role="status"
+              style={{
+                position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", zIndex: 20, maxWidth: "calc(100% - 24px)",
+                background: "var(--pnv-primary)", color: "var(--pnv-on-primary)", padding: "6px 14px", borderRadius: 6,
+                fontSize: "var(--pnv-fs-13)", boxShadow: "var(--pnv-shadow-banner)", pointerEvents: "none",
+              }}
+            >
+              {dragNote ?? "Drop it on the node that waits."}
+            </div>
+          )}
+          {armed && !pendingProjectionGesture && !conditionPending && (
             <div
               data-testid="place-component-hint"
               id="place-component-hint"
@@ -1412,7 +1482,9 @@ export function GraphCanvas() {
                 // #717: the picked component clicked again: still picked.
                 <span>
                   Still placing <b>{armed.label}</b>{classAfter(armed)}.{" "}
-                  {isProjectionType(armed.type)
+                  {isConditionType(armed.type)
+                    ? "Click the node that waits"
+                    : isProjectionType(armed.type)
                     ? "Click two nodes to connect"
                     : isFunctionType(armed.type)
                       ? "Click a mechanism to give it this function"
@@ -1429,6 +1501,11 @@ export function GraphCanvas() {
                     <>Click either node this projection (<b>{armed.label}</b>{classAfter(armed)}) connects, then the other.</>
                   )}{" "}
                   <span>{placeMode === "keep" ? "Then the next pair · Esc to finish." : "Esc to cancel."}</span>
+                </>
+              ) : isConditionType(armed.type) ? (
+                <>
+                  Click the node that waits: <b>{armed.label}</b>{classAfter(armed)}.{" "}
+                  <span>{placeMode === "keep" ? "Then another · Esc to finish." : "Esc to cancel."}</span>
                 </>
               ) : isFunctionType(armed.type) ? (
                 <>
@@ -1463,7 +1540,7 @@ export function GraphCanvas() {
           <div aria-live="polite" className="pnv-sr-only" data-testid="place-component-announce">
             {armed && !armed.viaKeyboard ? `${stillPlacing ? "Still placing" : "Placing"} ${armed.label}. Press Escape to finish` : ""}
           </div>
-          {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && (
+          {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && !isConditionType(armed.type) && (
             <PlaceGhost label={armed.label} type={armed.type} container={containerRef} />
           )}
           {directionChooser && (
@@ -1566,7 +1643,7 @@ export function GraphCanvas() {
               <LineNamePlacer />
               {/* #770: a clock by each node with a scheduling condition. */}
               <ScheduleMarks />
-              {armed?.viaKeyboard && (
+              {armed?.viaKeyboard && !conditionPending && (
                 <KeyboardPlacer
                   // A new pick starts afresh.
                   key={armed.type}
