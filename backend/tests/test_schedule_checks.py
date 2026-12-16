@@ -75,6 +75,8 @@ CASES = {
     "in the second run": ([("B", "AtRun(1)")], None),
     "just ran, in the first step": ([("A", "JustRan(D)")], None),
     "just ran, in a later step": ([("B", "JustRan(A)")], None),
+    "just ran, in the first step, and never": ([("A", "JustRan(D)"), ("B", "Never()")], None),
+    "just ran, in a later step, and never": ([("B", "JustRan(A)"), ("D", "Never()")], None),
     "finished": ([("B", "All(pnl.WhenFinished(A), pnl.AfterNCalls(A, 3))")], None),
     # The order
     "before and after": ([("A", "BeforeNode(D)"), ("A", "AfterNode(D)")], None),

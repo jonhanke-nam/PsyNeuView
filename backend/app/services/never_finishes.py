@@ -234,6 +234,23 @@ def _turns(schedule: dict, trials: int) -> list[int]:
     return sorted(t for t in out if 0 < t < trials)
 
 
+def _fails_at_once(schedule: dict) -> bool:
+    """Whether PsyNeuLink might stop the run with an error of its own, before
+    it could go on for ever: JustRan, asked before any node has run."""
+
+    def asks(given: dict) -> bool:
+        c = given
+        return c["type"] == "JustRan" or (("conditions" in c["args"] or "condition" in c["args"]) and any(asks(p) for p in _parts(c)))
+
+    asking = {c["owner"] for c in schedule["conditions"] if asks(c["condition"])}
+    if not asking and not any(asks(s["condition"]) for s in schedule["stops"]):
+        return False
+    first = set(schedule["order"][0]) if schedule.get("order") else set()
+    # Safe only after a first step in which something certainly runs.
+    runs = first - {c["owner"] for c in schedule["conditions"]}
+    return not runs or bool(asking & first) or any(asks(s["condition"]) for s in schedule["stops"])
+
+
 def never_finishes(schedules: list[dict], schedule: dict, nested: bool = True, trials: int = 1) -> dict | None:
     """None, or why a run of ``schedule`` can't finish: ``{"composition",
     "path", "nodes", "rule", "trial"}``, of the composition at fault, which can
@@ -245,9 +262,11 @@ def never_finishes(schedules: list[dict], schedule: dict, nested: bool = True, t
     rule = _trial_rule(schedule)
     if schedule.get("mode", "STANDARD") != "STANDARD" or schedule.get("problem") or rule is None:
         return None
+    inside = [*schedule["path"], schedule["name"]]
+    if any(_fails_at_once(s) for s in [schedule, *(s for s in schedules if s["path"][: len(inside)] == inside)]):
+        return None
     stuck = {}
     if nested:
-        inside = [*schedule["path"], schedule["name"]]
         for s in schedules:
             if s["path"] == inside:
                 why = never_finishes(schedules, s)

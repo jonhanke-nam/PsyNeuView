@@ -300,6 +300,12 @@ export function neverRuns(schedule: Schedule): string[] {
   return schedule.nodes.filter((n) => !n.learning && !runs.has(n.name)).map((n) => n.name);
 }
 
+/** Those of them that aren't switched off on purpose: `Never` in a model that finishes. */
+export function deadNodes(schedule: Schedule): string[] {
+  const off = new Set(schedule.conditions.filter((c) => c.condition.type === "Never").map((c) => c.owner));
+  return neverRuns(schedule).filter((n) => !off.has(n));
+}
+
 /** Why a run can't finish: the composition at fault, and what to change in it. */
 export interface NeverFinishes {
   composition: string;
@@ -313,6 +319,21 @@ export interface NeverFinishes {
 }
 
 /**
+ * Whether PsyNeuLink might stop the run with an error of its own, before it
+ * could go on for ever: JustRan, asked before any node has run.
+ */
+function failsAtOnce(schedule: Schedule): boolean {
+  const asks = (c: Condition): boolean => c.type === "JustRan" || ((!!c.args.conditions || !!c.args.condition) && parts(c).some(asks));
+  const asking = schedule.conditions.filter((c) => asks(c.condition)).map((c) => c.owner);
+  const stops = schedule.stops.some((s) => asks(s.condition));
+  if (asking.length === 0 && !stops) return false;
+  const first = schedule.order[0] ?? [];
+  // Safe only after a first step in which something certainly runs.
+  const runs = first.some((n) => !schedule.conditions.some((c) => c.owner === n));
+  return !runs || stops || asking.some((n) => first.includes(n));
+}
+
+/**
  * Null, or why a run of `schedule` can't finish (#799). `trials`: how many it
  * has, where that is known; without it, why no run at all can. Only where it
  * is certain: what can't be worked out counts as possible. The server holds a
@@ -321,12 +342,13 @@ export interface NeverFinishes {
 export function neverFinishes(schedules: Schedule[], schedule: Schedule, trials = 1): NeverFinishes | null {
   const rule = trialRule(schedule);
   if (schedule.mode !== "STANDARD" || schedule.problem || !rule) return null;
+  const inside = [...schedule.path, schedule.name];
+  if ([schedule, ...schedules.filter((s) => inside.every((n, i) => s.path[i] === n))].some(failsAtOnce)) return null;
   const stuck = new Map<string, NeverFinishes>();
   // PyTorch runs what is inside an AutodiffComposition another way.
   if (schedule.type === "Composition") {
-    const inside = [...schedule.path, schedule.name].join("\n");
     for (const s of schedules) {
-      const why = s.path.join("\n") === inside ? neverFinishes(schedules, s) : null;
+      const why = s.path.join("\n") === inside.join("\n") ? neverFinishes(schedules, s) : null;
       if (why) stuck.set(s.name, why);
     }
   }
