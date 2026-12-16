@@ -6,12 +6,19 @@ and changes nothing in a run that ends by itself.
 """
 
 import json
+import os
+import re
+from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
+import psyneulink as pnl
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services import app_settings, pass_limit, sandbox
+from app.services.schedule_reader import read_schedules
 
 client = TestClient(app)
 
@@ -119,3 +126,81 @@ def test_the_setting(tmp_path, monkeypatch):
             app_settings.set_pass_limit(wrong, config_file=f)
     d = client.get("/api/settings/pass-limit").json()
     assert d["min"] == 10 and d["default"] == app_settings.PASS_LIMIT_DEFAULT
+
+
+# ── "This trial has no limit" (scheduleChecks.ts: noLimit) ──────────────
+
+_TRANSFER = ("pnl.TransferMechanism(name='D', integrator_mode=True, integration_rate=0.1, termination_measure=np.max, "
+             "termination_threshold=5.0, termination_comparison_op='>='{})")
+_STEPS = ", execute_until_finished=False"
+_DDM = "pnl.DDM(name='D', function=pnl.DriftDiffusionIntegrator(noise=0.0, threshold=5.0){})"
+_ADDS = "pnl.IntegratorMechanism(name='D', function=pnl.SimpleIntegrator)"
+_UP = "pnl.Threshold(d, 'value', 5, '>=')"
+
+#: name: what D is, R's condition, the trial's rule. D's input is 0, so it never gets to its threshold.
+NO_LIMIT = {
+    "a threshold": (_ADDS, _UP, None),
+    "a threshold or a number of passes": (_ADDS, f"pnl.Any({_UP}, pnl.AfterNPasses(9))", None),
+    "a threshold and a number of passes": (_ADDS, f"pnl.All({_UP}, pnl.AfterNPasses(9))", None),
+    "until a threshold": (_ADDS, f"pnl.Not({_UP})", None),
+    "either of two thresholds": (_ADDS, f"pnl.Any({_UP}, pnl.Threshold(d, 'value', -5, '<='))", None),
+    "a threshold on a count": (_ADDS, "pnl.Threshold(d, 'num_executions_before_finished', 5, '>=')", None),
+    "a rule on a threshold": (_ADDS, None, _UP),
+    "a rule on a threshold, with a limit": (_ADDS, None, f"pnl.Any({_UP}, pnl.AfterNPasses(9))"),
+    "the default rule, with a limit": (_ADDS, _UP, "pnl.Any(pnl.AllHaveRun(), pnl.AfterNPasses(9))"),
+    "a rule on another node": (_ADDS, _UP, "pnl.AfterNCalls(d, 3)"),
+    "finished, a node that steps": (_TRANSFER.format(_STEPS), "pnl.WhenFinished(d)", None),
+    "finished, a node that goes on by itself": (_TRANSFER.format(", max_executions_before_finished=20"), "pnl.WhenFinished(d)", None),
+    "finished, a node with no threshold": ("pnl.TransferMechanism(name='D')", "pnl.WhenFinished(d)", None),
+    "finished, a node that counts": (
+        "pnl.TransferMechanism(name='D', integrator_mode=True, termination_threshold=5, "
+        "termination_measure=pnl.TimeScale.TRIAL, execute_until_finished=False)", "pnl.WhenFinished(d)", None),
+    "finished, a DDM that steps": (_DDM.format(_STEPS), "pnl.WhenFinished(d)", None),
+    "finished, a DDM that solves it": ("pnl.DDM(name='D', function=pnl.DriftDiffusionAnalytical)", "pnl.WhenFinished(d)", None),
+    "any finished": (_DDM.format(_STEPS), "pnl.WhenFinishedAny(d, s)", None),
+    "all finished": (_DDM.format(_STEPS), "pnl.WhenFinishedAll(d, s)", None),
+}
+FIXTURE = Path(__file__).resolve().parents[2] / "frontend/src/utils/__fixtures__/noLimitCases.json"
+
+
+class _Enough(Exception):
+    pass
+
+
+def _try(decision, on_r, rule):
+    """The schedule as the page gets it, and whether a trial ended within 60 passes."""
+    space = {"pnl": pnl, "np": np}
+    source = f"d = {decision}\ns = pnl.TransferMechanism(name='S')\nr = pnl.TransferMechanism(name='R')\n"
+    source += "comp = pnl.Composition(name='comp', pathways=[[s, d, r]])\n"
+    if on_r:
+        source += f"comp.scheduler.add_condition(r, {on_r})\n"
+    if rule:
+        source += f"comp.scheduler.termination_conds = {{pnl.TimeScale.TRIAL: {rule}}}\n"
+    exec(source, space)  # noqa: S102 - the cases above
+    comp = space["comp"]
+    schedules = read_schedules(pnl, SimpleNamespace(**space), {"comp": comp}, source, {}, {"comp": "comp", "D": "d", "S": "s", "R": "r"})
+    passes = []
+
+    def count():
+        passes.append(1)
+        if len(passes) > 60:
+            raise _Enough
+
+    try:
+        comp.run(inputs={space["s"]: [[0.0]]}, call_after_pass=count)
+    except _Enough:
+        pass
+    # PsyNeuLink numbers names used before in this process: S-14.
+    schedules = json.loads(re.sub(r"\b([SDR])-\d+\b", r"\1", json.dumps(schedules)))
+    return {"schedules": schedules, "ended": len(passes) <= 60}
+
+
+def test_what_has_no_limit_matches_real_runs():
+    """The page holds its note to these (scheduleChecks.test.ts): it is said of
+    none that ended though the value was never reached."""
+    found = {name: _try(*case) for name, case in NO_LIMIT.items()}
+    if os.environ.get("PNV_WRITE_CASES"):
+        FIXTURE.write_text("{\n" + ",\n".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in found.items()) + "\n}\n")
+    kept = json.loads(FIXTURE.read_text())
+    assert {n: c["ended"] for n, c in found.items()} == {n: c["ended"] for n, c in kept.items()}
+    assert {n: c["schedules"][0]["nodes"] for n, c in found.items()} == {n: c["schedules"][0]["nodes"] for n, c in kept.items()}

@@ -72,7 +72,7 @@ export interface Schedule {
   path: string[];
   type: string;
   mode: string;
-  nodes: { name: string; varName: string | null; learning?: boolean }[];
+  nodes: { name: string; varName: string | null; learning?: boolean; /** It has finished only once it reaches a threshold (#799). */ finishes?: "value" }[];
   /** The steps of a pass, each the nodes that run together. */
   order: string[][];
   /** Each node's senders, as PsyNeuLink orders them. */

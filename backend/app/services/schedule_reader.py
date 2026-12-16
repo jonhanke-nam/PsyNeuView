@@ -137,7 +137,8 @@ class _Reader:
             "type": type(comp).__name__,
             "mode": getattr(getattr(sched, "mode", None), "name", "STANDARD"),
             "nodes": [
-                {"name": n.name, "varName": self.var(n), **({"learning": True} if id(n) in learning else {})}
+                {"name": n.name, "varName": self.var(n), **({"learning": True} if id(n) in learning else {}),
+                 **({"finishes": "value"} if _finishes_by_value(n) else {})}
                 for n in self._placed(nodes, position)
             ],
             "order": order,
@@ -384,6 +385,26 @@ class _Reader:
         editable = plain and code_var is not None and (not changed and not given or (
             len(given) == 1 and given[0].whole and not given[0].loop and isinstance(given[0].value, ast.Dict)))
         return out, editable, line
+
+
+def _finishes_by_value(node) -> bool:
+    """Whether ``WhenFinished`` on it waits for a threshold, a pass at a time (#799).
+
+    Only where that is certain. One with no threshold has finished as soon as it
+    has run, and one that counts its executions after so many. One that goes on
+    by itself until it has finished nearly always has after one pass, so nothing
+    is said of it. ``test_pass_limit.py`` tries each.
+    """
+    try:
+        if node.parameters.execute_until_finished.get():
+            return False
+        if hasattr(node.parameters, "termination_threshold"):
+            measure = node.parameters.termination_measure.get()
+            return bool(node.parameters.integrator_mode.get()) and callable(measure) and (
+                node.parameters.termination_threshold.get() is not None)
+        return type(node).__name__ == "DDM" and type(node.function).__name__ == "DriftDiffusionIntegrator"
+    except Exception:
+        return False
 
 
 def _is_default(scale, cond) -> bool:
