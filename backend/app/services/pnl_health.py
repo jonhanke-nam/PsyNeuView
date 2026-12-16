@@ -96,7 +96,7 @@ def check() -> Health:
         # missing dependency is what someone needs to act on.
         return {
             "status": "import_failed",
-            "detail": f"PsyNeuLink is installed but will not import: {report['error']}",
+            "detail": f"PsyNeuLink is installed but couldn't be loaded: {report['error']}",
             "path": str(source) if source else None,
         }
     if report["status"] == "unknown":
