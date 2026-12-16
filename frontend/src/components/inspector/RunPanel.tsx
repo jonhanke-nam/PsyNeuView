@@ -84,6 +84,7 @@ import { roleColorFor, roleNameFor } from "@/constants/pnlTypes";
 import { classifyStepRow, type StepStatus } from "@/utils/stepHighlight";
 import { exportAndTell } from "@/utils/exportAndTell";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { cantFinish, notStarted, RunRefusal, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
 
 interface InputPortInfo {
   name: string;
@@ -636,6 +637,13 @@ export function RunPanel() {
   const executeRun = useCallback(
     async (inputs: Record<string, TrialInput[]>) => {
       if (!filePath || !compositionName) return;
+      // #799: certain never to finish, so it isn't started, whatever asked for
+      // it. The tab says why; the server refuses it too.
+      const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, trialsOf(inputs));
+      if (why) {
+        notStarted(why, "run");
+        return;
+      }
       const { setStatus, clearStatus } = useStatusStore.getState();
       setRunning(true);
       setError(null);
@@ -872,6 +880,8 @@ export function RunPanel() {
     setVersion("runSettings", runSettingsVersion(executionMode, sentInputs));
   }, [sentInputs, executionMode, inputNodes.length]);
 
+  const sentTrials = trialsOf(sentInputs);
+  const neverFinishes = useNeverFinishes(compositionName, sentTrials);
   const handleRun = useCallback(() => {
     void executeRun(sentInputs);
   }, [sentInputs, executeRun]);
@@ -1284,12 +1294,15 @@ export function RunPanel() {
                 >
                   Reset
                 </Button>
+                <RunSign why={neverFinishes} testId="run-sign" />
                 <Button
                   kind="primary" size="compact"
                   onClick={handleRun}
-                  disabled={running || hasInvalid}
+                  disabled={running || hasInvalid || !!neverFinishes}
                   data-tip={
-                    hasFlagged
+                    neverFinishes
+                      ? `${cantFinish(neverFinishes)}. See why below`
+                      : hasFlagged
                       ? "Fix the highlighted inputs first"
                       : hasInvalid
                         ? "Finish typing the label first"
@@ -1341,6 +1354,7 @@ export function RunPanel() {
             </div>
             {/* #672: which weights this Run uses, for a model that can learn. */}
             <TrainedWeightsLine tab="run" />
+            <RunRefusal composition={compositionName} why={neverFinishes} trials={sentTrials} />
             {error && (
               <div
                 role="alert"

@@ -4,7 +4,8 @@ import { Button } from "@/components/common/Button";
 import { useModelStore } from "@/stores/modelStore";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { catalogEntry, lines, partsText, sentence, sentenceNote, type Condition, type Schedule } from "@/utils/schedule";
-import { notHeld } from "@/utils/scheduleChecks";
+import { ScheduleSign } from "@/components/common/ScheduleSign";
+import { notHeld, type Trouble } from "@/utils/scheduleChecks";
 import { showInCode } from "@/utils/scheduleEdits";
 import { ScheduleWords, type OnNumber } from "./ScheduleWords";
 
@@ -79,6 +80,25 @@ export function Warning({ children, testId, fontPx }: { children: ReactNode; tes
   return (
     <div data-testid={testId} style={{ fontSize: fontPx(11), color: "var(--pnv-warning-text-on-tint)", background: "var(--pnv-warning-tint)", border: "1px solid var(--pnv-warning-border)", borderRadius: 4, padding: "3px 6px", margin: "3px 0" }}>
       {children}
+    </div>
+  );
+}
+
+/** A certain trouble, with its sign: red, the model can't finish; yellow, a node never runs (#799). */
+export function TroubleNote({ trouble, testId, fontPx }: { trouble: Trouble; testId?: string; fontPx: Px }) {
+  const red = trouble.level === "error";
+  return (
+    <div
+      data-testid={testId} data-level={trouble.level}
+      style={{
+        display: "flex", gap: 6, alignItems: "flex-start", fontSize: fontPx(11), borderRadius: 4, padding: "3px 6px", margin: "3px 0",
+        color: red ? "var(--pnv-danger)" : "var(--pnv-warning-text-on-tint)",
+        background: red ? "var(--pnv-danger-tint)" : "var(--pnv-warning-tint)",
+        border: `1px solid ${red ? "var(--pnv-danger-border)" : "var(--pnv-warning-border)"}`,
+      }}
+    >
+      <ScheduleSign kind={trouble.level} size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{trouble.words}</span>
     </div>
   );
 }

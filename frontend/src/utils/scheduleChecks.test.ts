@@ -6,15 +6,27 @@
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { againstArrows, contradictions, mightNotStop, neverRuns, neverWarning, overruled, withCondition, withoutContradiction } from "./scheduleChecks";
+import { againstArrows, contradictions, neverFinishes, neverRuns, newTrouble, overruled, scheduleTrouble, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
 import { type Condition, type OrderingCondition, type Schedule } from "./schedule";
 
+interface Refused { composition: string; nodes: string[]; rule: boolean; trial: number }
 interface Case {
   schedule: Schedule;
   neverRan?: string[];
   stillGoing?: boolean;
   fails?: string;
+  /** Every schedule, where one composition is inside another. */
+  schedules?: Schedule[];
+  /** What the server says of it (never_finishes.py). */
+  refused: Refused | null;
+  /** The same, of a run of three trials. */
+  refusedOf3: Refused | null;
+  /** The trial still going after 60 passes, the later of the two orders; null if either got through three. */
+  endless: number | null;
+  /** Its first trial was still going after 60 passes, in both orders. */
+  firstNeverEnds: boolean;
 }
+const about = (c: Case, owner?: string) => scheduleTrouble(c.schedules ?? [c.schedule], c.schedule, owner);
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Record<string, Case>;
 const CASES = read(path.join(__dirname, "__fixtures__", "scheduleCases.json"));
 
@@ -29,10 +41,60 @@ function held(cases: Record<string, Case>) {
     warned += never.length;
     missed += c.neverRan!.filter((n) => !never.includes(n)).length;
     if (never.some((n) => !c.neverRan!.includes(n))) wrong.push(`${name}: said ${never} could never run; only ${c.neverRan} didn't`);
-    if (mightNotStop(c.schedule) && !c.stillGoing) wrong.push(`${name}: said it might not stop; it did`);
   }
   return { wrong, warned, missed };
 }
+
+/** #799: what isn't run, held against the run, and against the server's own check. */
+function refused(cases: Record<string, Case>) {
+  const wrong: string[] = [];
+  let refusals = 0;
+  let missed = 0;
+  for (const [name, c] of Object.entries(cases)) {
+    const why = neverFinishes(c.schedules ?? [c.schedule], c.schedule);
+    if (why && !c.firstNeverEnds) wrong.push(`${name}: refused, and its first trial ends`);
+    const three = neverFinishes(c.schedules ?? [c.schedule], c.schedule, 3);
+    if (three && (c.endless === null || c.endless > three.trial)) wrong.push(`${name}: refused for three trials, and they finish`);
+    for (const [mine, server] of [[why, c.refused], [three, c.refusedOf3]]) {
+      const said = mine && { composition: mine.composition, nodes: mine.nodes, rule: mine.rule, trial: mine.trial };
+      if (JSON.stringify(said) !== JSON.stringify(server)) wrong.push(`${name}: the page says ${JSON.stringify(said)}, the server ${JSON.stringify(server)}`);
+    }
+    if (why) refusals++;
+    else if (c.firstNeverEnds) missed++;
+  }
+  return { wrong, refusals, missed };
+}
+
+describe("a model that can never finish (#799)", () => {
+  it("is never said of one that finishes, and the server says the same", () => {
+    const { wrong, refusals } = refused(CASES);
+    expect(wrong).toEqual([]);
+    expect(refusals).toBeGreaterThan(20);
+  });
+
+  it.each(["never", "from the third trial", "stopping on a node from the third trial", "a stopping rule never met", "inside, never"])(
+    "sees it in %s", (name) => expect(about(CASES[name])?.level).toBe("error"));
+
+  it("leaves alone a node that never runs in a model that finishes", () => {
+    expect(about(CASES["never, with a stopping rule"], "B")).toBeNull(); // switched off on purpose
+    expect(about(CASES["two trials at once"], "B")).toEqual({ level: "warning", words: "B could never run." });
+    expect(about(CASES["in the first trial only"])).toBeNull();
+  });
+
+  it("knows how many trials a run can have", () => {
+    const { schedule } = CASES["in the first two trials only"];
+    expect(neverFinishes([schedule], schedule, 2)).toBeNull();
+    expect(neverFinishes([schedule], schedule, 3)).toMatchObject({ trial: 2, nodes: ["B"] });
+  });
+
+  it("tells of a stopping rule before it is written", () => {
+    const { schedule } = CASES["no conditions"];
+    const never: Condition = { type: "Never", args: {}, code: "" };
+    expect(newTrouble([schedule], schedule, withStop(schedule, "TRIAL", never))).toEqual({
+      level: "error", words: "The rule that ends a trial can never be met, so this model can never finish.",
+    });
+  });
+});
 
 describe("nodes that can never run", () => {
   it("is never said of a node that ran, or of a model that stopped", () => {
@@ -45,6 +107,9 @@ describe("nodes that can never run", () => {
   const more = process.env.PNV_CASES_FILE;
   it.skipIf(!more || !existsSync(more))("holds for many more put together by chance", () => {
     const { wrong, warned, missed } = held(read(more!));
+    const runs = refused(read(more!));
+    console.log(`refused ${runs.refusals} models; ${runs.missed} more never finished their first trial`);
+    expect(runs.wrong).toEqual([]);
     console.log(`warned of ${warned} nodes; ${missed} more never ran without a warning`);
     expect(wrong).toEqual([]);
   });
@@ -66,21 +131,22 @@ describe("nodes that can never run", () => {
 
   it.each(["no conditions", "two passes, either", "every second and every third", "passes of a trial and of a run",
     "counts of two nodes", "one may start without the other", "a node runs until it has run", "first of two trials", "finished"])(
-    "says nothing of %s", (name) => expect(neverWarning(CASES[name].schedule)).toBeNull());
+    "says nothing of %s", (name) => expect(about(CASES[name])).toBeNull());
 
   it("says it plainly", () => {
-    expect(neverWarning(CASES["two different passes"].schedule, "B")).toBe("B could never run, and the model might not stop.");
-    expect(neverWarning(CASES["each waits for the other"].schedule, "A")).toBe("A and D each wait for the other, so neither could run, and the model might not stop.");
+    expect(about(CASES["two different passes"], "B")).toEqual({ level: "error", words: "B could never run, so this model can never finish." });
+    expect(about(CASES["each waits for the other"], "A")?.words).toBe("A and D each wait for the other, so neither could run and this model can never finish.");
+    expect(about(CASES["from the third trial"], "B")?.words).toBe("B can't run in a run's first trial. That trial then never ends, so this model can never finish.");
     // With a stopping rule of its own, Never only switches the node off.
-    expect(neverWarning(CASES["never, with a stopping rule"].schedule, "B")).toBeNull();
-    expect(neverWarning(CASES["never, stopping on it"].schedule, "B")).toBe("B could never run, and the model might not stop.");
+    expect(about(CASES["never, with a stopping rule"], "B")).toBeNull();
+    expect(about(CASES["never, stopping on it"], "B")?.level).toBe("error");
   });
 
   it("tells before it is written", () => {
     const never: Condition = { type: "Never", args: {}, code: "" };
     const { schedule } = CASES["no conditions"];
-    expect(neverWarning(withCondition(schedule, "B", never), "B")).toMatch(/B could never run/);
-    expect(neverWarning(schedule, "B")).toBeNull();
+    expect(newTrouble([schedule], schedule, withCondition(schedule, "B", never), "B")?.words).toMatch(/B could never run/);
+    expect(scheduleTrouble([schedule], schedule, "B")).toBeNull();
   });
 });
 

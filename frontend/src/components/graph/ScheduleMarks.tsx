@@ -2,6 +2,8 @@
  * A small clock by each node whose schedule has a condition on it (#770).
  * Hover or focus reads the condition in words; a click selects the node and
  * opens its Scheduling section. Settings ▸ Appearance ▸ Scheduling hides them.
+ * In its place: a red "no entry" where the node is why the model can never
+ * finish, a yellow triangle where it can never run (#799). Those always show.
  *
  * Placed, like the line names (LineNamePlacer), once the picture has settled,
  * and after them, so a mark covers nothing and nothing covers it
@@ -16,6 +18,8 @@ import { useScheduleFocus } from "@/stores/scheduleFocusStore";
 import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
 import type { Box, P } from "@/utils/lineNamePlacement";
 import { graphNodeFor, partsText, sentence } from "@/utils/schedule";
+import { neverFinishes, neverRuns, scheduleTrouble } from "@/utils/scheduleChecks";
+import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
 import { MARK_SIZE, placeScheduleMarks, type Drawn, type NodeToMark } from "@/utils/scheduleMarkPlacement";
 import { linePoints } from "./LineNamePlacer";
 import { NODE_LAYER_Z } from "./canvasLayers";
@@ -33,7 +37,7 @@ const SMALL_THINGS = [
   ".react-flow__handle:not([data-testid='node-drop-target'])",
 ].join(", ");
 
-interface Mark { nodeId: string; name: string; words: string }
+interface Mark { nodeId: string; name: string; words: string; kind: SignKind }
 
 /** Every node on the graph with a condition, and what its conditions say. */
 function useMarks(): Mark[] {
@@ -43,6 +47,7 @@ function useMarks(): Mark[] {
   return useMemo(() => {
     const out: Mark[] = [];
     for (const schedule of schedules) {
+      const wrong = new Set([...neverRuns(schedule), ...(neverFinishes(schedules, schedule)?.nodes ?? [])]);
       const said = new Map<string, { varName: string | null; words: string[] }>();
       // Which kind it is, as the Inspector's two headings say it.
       for (const [start, placed] of [["", schedule.conditions], ["Order: ", schedule.ordering]] as const) {
@@ -54,7 +59,22 @@ function useMarks(): Mark[] {
       }
       for (const [name, { varName, words }] of said) {
         const node = graphNodeFor(nodes, name, varName);
-        if (node && !out.some((m) => m.nodeId === node.id)) out.push({ nodeId: node.id, name, words: words.join(". ") });
+        if (!node || out.some((m) => m.nodeId === node.id)) continue;
+        const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, name) : null;
+        out.push({ nodeId: node.id, name, kind: trouble?.level ?? "condition", words: [...(trouble ? [trouble.words.replace(/\.$/, "")] : []), ...words].join(". ") });
+      }
+    }
+    // Inside a composition that is folded, the folded node has the sign.
+    for (const schedule of schedules) {
+      for (const n of schedule.nodes) {
+        const inner = schedules.find((s) => s.name === n.name && s.path.join("\n") === [...schedule.path, schedule.name].join("\n"));
+        const why = inner && neverFinishes(schedules, inner);
+        const node = why && graphNodeFor(nodes, n.name, n.varName);
+        if (!node || why.nodes.some((x) => out.some((m) => m.name === x && m.kind === "error"))) continue;
+        const words = `${n.name} can never finish: ${why.rule ? "the rule that ends its trials can never be met" : `look at the condition on ${why.nodes.join(" and ")}, inside it`}`;
+        const there = out.find((m) => m.nodeId === node.id);
+        if (there) Object.assign(there, { kind: "error", words: `${words}. ${there.words}` });
+        else out.push({ nodeId: node.id, name: n.name, kind: "error", words });
       }
     }
     return out;
@@ -63,8 +83,9 @@ function useMarks(): Mark[] {
 
 export function ScheduleMarks() {
   const shown = useScheduleMarksStore((s) => s.marks === "shown");
-  const marks = useMarks();
-  return shown && marks.length > 0 ? <Placed marks={marks} /> : null;
+  const all = useMarks();
+  const marks = useMemo(() => (shown ? all : all.filter((m) => m.kind !== "condition")), [shown, all]);
+  return marks.length > 0 ? <Placed marks={marks} /> : null;
 }
 
 function Placed({ marks }: { marks: Mark[] }) {
@@ -115,6 +136,7 @@ function Clock({ mark, x, y }: { mark: Mark; x: number; y: number }) {
       className="nodrag nopan"
       data-testid="schedule-mark"
       data-node-id={mark.nodeId}
+      data-kind={mark.kind}
       aria-label={`${mark.words}. Open its schedule.`}
       data-tip={mark.words}
       onClick={(e) => {
@@ -136,10 +158,7 @@ function Clock({ mark, x, y }: { mark: Mark; x: number; y: number }) {
         cursor: "pointer", pointerEvents: "all", zIndex: NODE_LAYER_Z + 2, display: "block",
       }}
     >
-      <svg viewBox="0 0 16 16" width={MARK_SIZE} height={MARK_SIZE} aria-hidden style={{ display: "block" }}>
-        <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M8 4.2V8l2.6 1.7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <ScheduleSign kind={mark.kind} size={MARK_SIZE} />
     </button>
   );
 }

@@ -207,21 +207,30 @@ function joined(tests: Test[], how: (oks: boolean[]) => boolean): Test {
   };
 }
 
-/** No value of its counter satisfies it. Too many to try: not known, so false. */
-function unsatisfiable(t: Test): boolean {
+/**
+ * No value of its counter satisfies it. Too many to try: not known, so false.
+ * `trial`: in that trial of a run, the first being 0; null: in any.
+ */
+function unsatisfiable(t: Test, trial: number | null): boolean {
+  if (trial !== null && t.counter === "trial||RUN") return !t.ok(trial);
   const last = t.upTo + t.every;
   if (last > MOST) return false;
   for (let x = 0; x <= last; x++) if (t.ok(x)) return false;
   return true;
 }
 
-/** Whether `c` might ever hold when only the nodes in `runs` ever run. True when it can't be told. */
-function possible(given: Condition, runs: Set<string>, known: Set<string>): boolean {
+/**
+ * Whether `c` might ever hold, in that trial of a run (null: in any), when
+ * only the nodes in `runs` run in it. True when it can't be told.
+ */
+function possible(given: Condition, runs: Set<string>, known: Set<string>, trial: number | null = null): boolean {
   const c = opened(given);
-  const may = (v: ArgValue | undefined) => !isNodeRef(v) || !known.has(v.node) || runs.has(v.node);
+  // After the first trial, a count can have come from an earlier one.
+  const carried = !!trial && ((c.args.time_scale ?? "TRIAL") !== "TRIAL" || c.type === "EveryNCalls" || c.type === "JustRan");
+  const may = (v: ArgValue | undefined) => carried || !isNodeRef(v) || !known.has(v.node) || runs.has(v.node);
   const many = (c.args.dependencies ?? []) as ArgValue[];
   const own = testOf(c);
-  if (own && unsatisfiable(own)) return false;
+  if (own && unsatisfiable(own, trial)) return false;
   switch (c.type) {
     case "Never":
       return false;
@@ -235,19 +244,19 @@ function possible(given: Condition, runs: Set<string>, known: Set<string>): bool
     case "AfterNCallsCombined":
       return c.args.n === 0 || many.length === 0 || many.some(may);
     case "AllHaveRun":
-      return many.length ? many.every(may) : [...known].every((n) => runs.has(n));
+      return many.length ? many.every(may) : carried || [...known].every((n) => runs.has(n));
     case "NWhen":
-      return possible(c.args.condition as Condition, runs, known);
+      return possible(c.args.condition as Condition, runs, known, trial);
     case "Any":
     case "Or":
-      return parts(c).length === 0 || parts(c).some((x) => possible(x, runs, known));
+      return parts(c).length === 0 || parts(c).some((x) => possible(x, runs, known, trial));
     case "All":
     case "And": {
-      if (!parts(c).every((x) => possible(x, runs, known))) return false;
+      if (!parts(c).every((x) => possible(x, runs, known, trial))) return false;
       // Two tests of one counter that no value passes: pass 1 and pass 3.
       const by = new Map<string, Test[]>();
       for (const t of flat(c).map(testOf)) if (t) by.set(t.counter, [...(by.get(t.counter) ?? []), t]);
-      return ![...by.values()].some((ts) => ts.length > 1 && unsatisfiable(joined(ts, (oks) => oks.every(Boolean))));
+      return ![...by.values()].some((ts) => ts.length > 1 && unsatisfiable(joined(ts, (oks) => oks.every(Boolean)), trial));
     }
     default:
       return true;
@@ -257,19 +266,25 @@ function possible(given: Condition, runs: Set<string>, known: Set<string>): bool
 /** The conditions that all have to hold, through any All inside it. */
 const flat = (c: Condition): Condition[] => (isAll(opened(c)) ? parts(opened(c)).flatMap(flat) : [c]);
 
-/** The nodes that can run: start with none, and add each one those before it allow. */
-function able(schedule: Schedule): Set<string> {
-  const known = new Set(schedule.nodes.filter((n) => !n.learning).map((n) => n.name));
+const knownTo = (schedule: Schedule) => new Set(schedule.nodes.filter((n) => !n.learning).map((n) => n.name));
+
+/**
+ * The nodes that can run, in that trial of a run (null: in any): start with none, and add each one those before it
+ * allow. `never`: nested compositions that can't finish, so never have run.
+ * `freed`: as if they had no condition.
+ */
+function able(schedule: Schedule, trial: number | null = null, never: Set<string> = new Set(), freed: Set<string> = new Set()): Set<string> {
+  const known = knownTo(schedule);
   const own = new Map(schedule.conditions.map((c) => [c.owner, c.condition]));
   const runs = new Set<string>();
   for (let grew = true; grew; ) {
     grew = false;
     for (const name of known) {
-      if (runs.has(name)) continue;
-      const condition = own.get(name);
+      if (runs.has(name) || never.has(name)) continue;
+      const condition = freed.has(name) ? undefined : own.get(name);
       const can = condition
-        ? possible(condition, runs, known)
-        : (schedule.after[name] ?? []).every((n) => !known.has(n) || runs.has(n));
+        ? possible(condition, runs, known, trial)
+        : !!trial || (schedule.after[name] ?? []).every((n) => !known.has(n) || runs.has(n));
       if (can) {
         runs.add(name);
         grew = true;
@@ -285,11 +300,87 @@ export function neverRuns(schedule: Schedule): string[] {
   return schedule.nodes.filter((n) => !n.learning && !runs.has(n.name)).map((n) => n.name);
 }
 
-/** Whether a trial can't end: its stopping rule can never be met. */
-export function mightNotStop(schedule: Schedule): boolean {
-  const rule = schedule.stops.find((s) => s.scale === "TRIAL");
-  if (!rule) return false;
-  return !possible(rule.condition, able(schedule), new Set(schedule.nodes.filter((n) => !n.learning).map((n) => n.name)));
+/** Why a run can't finish: the composition at fault, and what to change in it. */
+export interface NeverFinishes {
+  composition: string;
+  path: string[];
+  /** The nodes whose conditions are the cause. */
+  nodes: string[];
+  /** The stopping rule itself can never be met. */
+  rule: boolean;
+  /** The trial that never ends, from 0. 0: no run can finish; else a run of this many can. */
+  trial: number;
+}
+
+/**
+ * Null, or why a run of `schedule` can't finish (#799). `trials`: how many it
+ * has, where that is known; without it, why no run at all can. Only where it
+ * is certain: what can't be worked out counts as possible. The server holds a
+ * run to the same (`never_finishes.py`), on the model as it is built.
+ */
+export function neverFinishes(schedules: Schedule[], schedule: Schedule, trials = 1): NeverFinishes | null {
+  const rule = trialRule(schedule);
+  if (schedule.mode !== "STANDARD" || schedule.problem || !rule) return null;
+  const stuck = new Map<string, NeverFinishes>();
+  // PyTorch runs what is inside an AutodiffComposition another way.
+  if (schedule.type === "Composition") {
+    const inside = [...schedule.path, schedule.name].join("\n");
+    for (const s of schedules) {
+      const why = s.path.join("\n") === inside ? neverFinishes(schedules, s) : null;
+      if (why) stuck.set(s.name, why);
+    }
+  }
+  const known = knownTo(schedule);
+  const at = { composition: schedule.name, path: schedule.path };
+  if (!possible(rule, able(schedule, 0, new Set(stuck.keys())), known, 0)) {
+    if (stuck.size > 0 && possible(rule, able(schedule, 0), known, 0)) return [...stuck.values()][0];
+    return { ...at, trial: 0, ...causes(schedule, rule, known, 0) };
+  }
+  // A rule of its own for when a run ends may end it before a later trial.
+  if (schedule.stops.some((s) => s.scale === "RUN" && !s.default)) return null;
+  for (const trial of turns(schedule, trials)) {
+    if (!possible(rule, able(schedule, trial), known, trial)) return { ...at, trial, ...causes(schedule, rule, known, trial) };
+  }
+  return null;
+}
+
+const trialRule = (schedule: Schedule) => schedule.stops.find((s) => s.scale === "TRIAL")?.condition;
+
+/**
+ * How many trials in a row the server runs: PsyNeuLink starts counting again
+ * for each set an AutodiffComposition trains on, one trial each, so it never
+ * gets to a second. Each epoch of other learning starts again too.
+ */
+export const trialsInARow = (schedule: Schedule, trials: number) => (schedule.type === "Composition" ? trials : 1);
+
+/**
+ * The later trials in which something may be the first not to hold: a
+ * condition on the trial changes only at its own number, or just after it.
+ */
+function turns(schedule: Schedule, trials: number): number[] {
+  const out = new Set<number>();
+  const look = (given: Condition) => {
+    const c = opened(given);
+    if (COUNTS[c.type]?.[0] === "trial" && Number.isInteger(c.args.n)) out.add(c.args.n as number).add((c.args.n as number) + 1);
+    if (c.args.conditions || c.args.condition) parts(c).forEach(look);
+  };
+  for (const c of [...schedule.conditions, ...schedule.stops]) look(c.condition);
+  return [...out].filter((t) => t > 0 && t < trials).sort((a, b) => a - b);
+}
+
+/** What to change: the conditions that stop nodes from running, or the rule. */
+function causes(schedule: Schedule, rule: Condition, known: Set<string>, trial: number): { nodes: string[]; rule: boolean } {
+  if (!possible(rule, known, known, trial)) return { nodes: [], rule: true };
+  const own = schedule.conditions.filter((c) => known.has(c.owner));
+  // Those that can't hold whatever the others do; then those still waiting for each other.
+  const freed = new Set(own.filter((c) => !possible(c.condition, known, known, trial)).map((c) => c.owner));
+  const run = able(schedule, trial, undefined, freed);
+  for (const c of own) if (!run.has(c.owner)) freed.add(c.owner);
+  // A rule that asks for some nodes only: the ones it can't do without.
+  const without = (n: string) => able(schedule, trial, undefined, new Set([...freed].filter((x) => x !== n)));
+  const needed = [...freed].filter((n) => !possible(rule, without(n), known, trial));
+  const named = new Set(needed.length ? needed : freed);
+  return { nodes: own.map((c) => c.owner).filter((n) => named.has(n)), rule: false };
 }
 
 /** The schedule with `condition` on `owner`, to check before writing it. */
@@ -298,28 +389,56 @@ export function withCondition(schedule: Schedule, owner: string, condition: Cond
   return { ...schedule, conditions: [...schedule.conditions.filter((c) => c.owner !== owner), placed] };
 }
 
-const and = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+/** The schedule with `condition` as its rule for when a trial or a run ends, to check before writing it. */
+export function withStop(schedule: Schedule, scale: string, condition: Condition): Schedule {
+  return { ...schedule, stops: [...schedule.stops.filter((r) => r.scale !== scale), { scale, condition, default: false }] };
+}
+
+export const and = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** What is certain to go wrong: red, the model can't finish, so it isn't run (#799); yellow, a node never runs. */
+export interface Trouble {
+  level: "error" | "warning";
+  words: string;
+}
 
 /**
- * "RESPONSE could never run, and the model might not stop." About `owner`, or
- * about the whole schedule without one. Null when there is nothing certain to say.
+ * About `owner`, or about the whole schedule without one. Null when there is
+ * nothing certain to say. `schedules`: all of the model's, for what is nested
+ * in this one.
  */
-export function neverWarning(schedule: Schedule, owner?: string): string | null {
+export function scheduleTrouble(schedules: Schedule[], schedule: Schedule, owner?: string): Trouble | null {
   const never = neverRuns(schedule);
-  const stuck = mightNotStop(schedule);
+  const why = neverFinishes(schedules, schedule);
   const own = new Map(schedule.conditions.map((c) => [c.owner, c.condition]));
-  if (owner && !never.includes(owner)) return null;
-  if (never.length === 0) return stuck ? "A trial might never end: its stopping rule can't be met." : null;
-  // `Never` with a stopping rule of its own is a way to switch a node off.
-  const off = (n: string) => own.get(n)?.type === "Never";
-  if (!stuck && (owner ? off(owner) : never.every(off))) return null;
-  const end = stuck ? ", and the model might not stop." : ".";
-  if (owner) {
-    const other = never.find((n) => n !== owner && needs(own.get(n), owner) && needs(own.get(owner), n));
-    if (other) return `${owner} and ${other} each wait for the other, so neither could run${end}`;
-    return `${owner} could never run${end}`;
+  const here = why && why.composition === schedule.name && why.path.join("\n") === schedule.path.join("\n") ? why : null;
+  const end = `${schedule.path.length > 0 ? schedule.name : "this model"} can never finish.`;
+  if (why && !owner) {
+    if (!here) return { level: "error", words: `${why.composition}, inside it, can never finish, so ${end}` };
+    if (here.rule) return { level: "error", words: `The rule that ends a trial can never be met, so ${end}` };
   }
-  return `${and(never)} could never run${end}`;
+  const about = owner ? [owner] : here?.nodes ?? never;
+  if (about.length === 0 || (owner && !never.includes(owner) && !here?.nodes.includes(owner))) return null;
+  // `Never` with a stopping rule of its own is a way to switch a node off.
+  if (!here && about.every((n) => own.get(n)?.type === "Never")) return null;
+  const level = here ? "error" : "warning";
+  const so = here ? `, so ${end}` : ".";
+  if (here && !about.every((n) => never.includes(n))) {
+    return { level, words: `${and(about)} can't run in a run's first trial. That trial then never ends${so}` };
+  }
+  const [one, two] = owner
+    ? [owner, never.find((n) => n !== owner && needs(own.get(n), owner) && needs(own.get(owner), n))]
+    : about.length === 2 && needs(own.get(about[0]), about[1]) && needs(own.get(about[1]), about[0]) ? about : [];
+  if (one && two) return { level, words: `${one} and ${two} each wait for the other, so neither could run${here ? ` and ${end}` : "."}` };
+  return { level, words: `${and(about)} could never run${so}` };
+}
+
+/** The trouble a change to `owner`'s condition (or the stopping rule) would make. Null when it was there before. */
+export function newTrouble(schedules: Schedule[], before: Schedule, after: Schedule, owner?: string): Trouble | null {
+  const all = schedules.map((s) => (s === before || (s.name === before.name && s.path.join("\n") === before.path.join("\n")) ? after : s));
+  const was = scheduleTrouble(schedules, before, owner);
+  const now = scheduleTrouble(all, after, owner) ?? (neverFinishes(all, after) && !neverFinishes(schedules, before) ? scheduleTrouble(all, after) : null);
+  return now && now.words !== was?.words ? now : null;
 }
 
 /** Whether a condition names `node`, in any part of it. */

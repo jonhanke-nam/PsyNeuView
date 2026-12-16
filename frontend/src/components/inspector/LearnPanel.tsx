@@ -16,6 +16,7 @@
  * merge into RunPanel is follow-up work on #534.
  */
 
+import { cantFinish, notStarted, RunRefusal, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
 import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { canAddLearningToComposition, openAddLearningForComposition } from "@/utils/learningPathway";
@@ -654,8 +655,16 @@ export function LearnPanel() {
   );
   useEffect(() => setLearnFrom(null), [filePath]);
 
+  const learnTrials = trialsOf(inputCells);
+  const neverFinishes = useNeverFinishes(compositionName, learnTrials);
   const handleStart = useCallback(async () => {
     if (!filePath || !compositionName) return;
+    // #799: as for a run, in every execution mode: training waits for its trials too.
+    const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, learnTrials);
+    if (why) {
+      notStarted(why, "learn");
+      return;
+    }
     learnStartedAt.current = performance.now();
     // #674: record what this training is computed from.
     const code = cachedSourceHash(useModelStore.getState().source);
@@ -939,12 +948,13 @@ export function LearnPanel() {
             </select>
           </label>
         )}
+        <RunSign why={neverFinishes} testId="learn-sign" />
         {!busy ? (
           <Button
             kind="primary" size="slim"
             onClick={handleStart}
-            disabled={!allCellsValid || !lrValid || !compositionName}
-            data-tip={!allCellsValid ? "Fix the highlighted cells first" : undefined}
+            disabled={!allCellsValid || !lrValid || !compositionName || !!neverFinishes}
+            data-tip={neverFinishes ? `${cantFinish(neverFinishes)}. See why below` : !allCellsValid ? "Fix the highlighted cells first" : undefined}
           >
             Start Learning
           </Button>
@@ -960,6 +970,7 @@ export function LearnPanel() {
 
       {/* #672: which weights the next Learn starts from. */}
       <TrainedWeightsLine tab="learn" />
+      <RunRefusal composition={compositionName} why={neverFinishes} trials={learnTrials} />
 
       {/* #674: the training's inputs changed since: its results and loss
           chart stay, dimmed, with one action to train again. */}

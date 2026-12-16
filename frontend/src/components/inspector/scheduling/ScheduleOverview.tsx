@@ -9,11 +9,13 @@ import { DisclosureDetails } from "@/components/common/Disclosure";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useModelStore } from "@/stores/modelStore";
 import { everyOtherNode, stopSentence, stopStart, partsText, type Schedule, type StopRule } from "@/utils/schedule";
-import { neverWarning } from "@/utils/scheduleChecks";
+import { changeStop } from "@/utils/placeCondition";
+import { scheduleTrouble } from "@/utils/scheduleChecks";
 import { orNotify, setMode, setStop } from "@/utils/scheduleEdits";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, Warning, type Px } from "./parts";
+import { NeverFinishesBox } from "./NeverFinishes";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TroubleNote, Warning, type Px } from "./parts";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: { schedule: Schedule; fontPx: Px; title?: string }) {
@@ -23,7 +25,8 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
   const varOf = (name: string) => nodes.find((n) => n.name === name)?.varName ?? null;
   const learning = new Set(nodes.filter((n) => n.learning).map((n) => n.name));
   const others = everyOtherNode(schedule);
-  const never = neverWarning(schedule);
+  const schedules = useModelStore((st) => st.schedules);
+  const never = scheduleTrouble(schedules, schedule);
   const onNodes = (placed: { owner: string }[]) => `${new Set(placed.map((c) => c.owner)).size} of ${nodes.length - learning.size} nodes`;
   if (nodes.length === 0) return <div data-testid="schedule-empty" style={faint(s)}>With no nodes yet, there is nothing to schedule.</div>;
   return (
@@ -36,6 +39,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
         summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}
       >
         <div style={{ fontSize: s(12), color: "var(--pnv-text-body)", lineHeight: 1.5 }}>
+          <NeverFinishesBox schedule={schedule} fontPx={s} />
           <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }} data-tip="Exact time lets a condition name a moment in model time, such as every 2 ms">
             Mode:
             <select
@@ -85,7 +89,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
             </Card>
           ))}
           {others && <div data-testid="schedule-others">{others}</div>}
-          {never && <Warning testId="schedule-never" fontPx={s}>{never}</Warning>}
+          {never?.level === "warning" && <TroubleNote testId="schedule-never" trouble={never} fontPx={s} />}
 
           {ordering.length > 0 && <Heading fontPx={s}>Order of nodes — conditions on {onNodes(ordering)}</Heading>}
           {ordering.map((c) => <OrderingCard key={c.id} schedule={schedule} c={c} fontPx={s} named />)}
@@ -117,9 +121,9 @@ function Stop({ schedule, rule, nested, fontPx: s }: { schedule: Schedule; rule:
       <ConditionForm
         schedule={schedule} nested={nested} use="stop" owner={null} lead={start} present={rule.default ? undefined : rule.condition} saveLabel="Save" fontPx={s}
         onSave={async (spec) => {
-          const why = await setStop(schedule, rule.scale, spec);
-          if (!why) setEditing(false);
-          return why;
+          const placed = await changeStop(schedule, rule.scale, spec);
+          if (placed.done) setEditing(false);
+          return placed.why ?? null;
         }}
         onCancel={() => setEditing(false)}
       />

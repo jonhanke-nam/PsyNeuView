@@ -821,7 +821,8 @@ function ScheduleMarksRow() {
       <SettingLabel title="Clock on nodes with a condition" htmlFor="setting-graph-schedule-marks">
         A small clock by each node whose schedule has a condition on it. Hover
         it to read the condition; click it to open the node's schedule in the
-        Inspector. PsyNeuLink's show_graph doesn't draw it.
+        Inspector. PsyNeuLink's show_graph doesn't draw it. A red or yellow
+        sign, where a node can never run, always shows.
       </SettingLabel>
       <select
         id="setting-graph-schedule-marks"

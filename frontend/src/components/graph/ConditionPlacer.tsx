@@ -11,10 +11,9 @@ import { ConditionForm } from "@/components/inspector/scheduling/ConditionForm";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useConditionPlacing, type PendingCondition } from "@/stores/conditionPlacingStore";
 import { useModelStore } from "@/stores/modelStore";
-import { addCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
+import { addCondition, changeStop, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { conditionItem, conditionQuestion, nodeField } from "@/utils/conditionItems";
 import { GONE, scheduleOf, settledSchedule } from "@/utils/dropCondition";
-import { setStop } from "@/utils/scheduleEdits";
 import { partsText, stopSentence, stopStart, type ConditionSpec, type Schedule } from "@/utils/schedule";
 import { usePaletteStore } from "@/stores/paletteStore";
 
@@ -89,8 +88,7 @@ function Open({ pending, schedule }: { pending: PendingCondition; schedule: Sche
     if (!now) return GONE;
     let placed: Placed;
     if (use === "stop") {
-      const why = await setStop(now, "TRIAL", spec);
-      placed = why ? { done: false, why } : { done: true };
+      placed = await changeStop(now, "TRIAL", spec);
     } else placed = use === "ordering" ? await placeOrdering(now, owner!, spec, catalog) : await addCondition(now, owner!, spec);
     if (placed.done) {
       usePaletteStore.getState().addRecentlyUsed(pending.type);

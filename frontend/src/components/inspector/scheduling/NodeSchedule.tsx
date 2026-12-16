@@ -16,12 +16,12 @@ import {
   canRewrite, defaultSentence, graphNodeFor, lines, mentions, ranWords, stepOf, toSpec, waitsFor, withLine,
   type Condition, type ConditionSpec, type NodeCondition, type OrderingCondition, type Schedule,
 } from "@/utils/schedule";
-import { neverWarning } from "@/utils/scheduleChecks";
+import { scheduleTrouble } from "@/utils/scheduleChecks";
 import { orNotify, removeLine } from "@/utils/scheduleEdits";
 import { addCondition, changeCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
-import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, Warning, type Px } from "./parts";
+import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TroubleNote, Warning, type Px } from "./parts";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
 interface Props {
@@ -51,7 +51,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
   const waiting = waitsFor(schedule, name, catalog);
 
   const { how, parts } = own ? lines(own.condition) : { how: null, parts: [] };
-  const never = neverWarning(schedule, name);
+  const never = scheduleTrouble(schedules, schedule, name);
 
   const changeNumber = (c: NodeCondition, line: Condition, i: number) => {
     if (!c.editable || !canRewrite(line, catalog)) return undefined;
@@ -138,7 +138,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
               <div style={faint(s)}>It has no condition, so PsyNeuLink decides by what it receives.</div>
             </div>
           )}
-          {never && <Warning testId="condition-never" fontPx={s}>{never}</Warning>}
+          {never && <TroubleNote testId="condition-never" trouble={never} fontPx={s} />}
 
           {ignored.map((c, i) => (
             <Card key={i} warning testId="node-condition-ignored" fontPx={s}>
