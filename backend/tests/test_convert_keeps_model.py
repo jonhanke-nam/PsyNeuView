@@ -1,14 +1,16 @@
 """Convert to Standard Format never changes a model (#806).
 
 It used to write the model out without its weights, conditions and settings,
-and say nothing. Now both are compared first (model_compare.py): the same, or
-nothing is written and the person is told what would be lost.
+and say nothing. Now it adds a header and headings to the person's own code
+(model_sections.py), and both versions are compared before anything is written
+(model_compare.py): the same, or the person is told what would be lost.
 
 The last test converts every bundled and PsyNeuLink Library model: on the
 pinned PsyNeuLink in every PR, and nightly on the newest one
 (.github/workflows/backend-tests-pip.yml).
 """
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -18,6 +20,8 @@ from app.main import app
 from app.services import converter, model_compare
 from app.services.model_compare import NotTheSame, differences, require_same
 from app.services.sandbox import run_in_sandbox
+
+from tests.test_model_sections import check_edited, edit, facts, only_added
 
 BACKEND = Path(__file__).parents[1]
 client = TestClient(app)
@@ -40,7 +44,7 @@ def model(tmp_path):
     return path
 
 
-# One thing lost each time, as the converter loses it, and how it is said.
+# One thing lost each time, and how it is said.
 LOST = {
     "weights": (", matrix=[[1, 2], [3, 4]]", "", "the weights of a → b"),
     "condition": ("comp.scheduler.add_condition(b, pnl.EveryNCalls(a, 3))", "", "the scheduling conditions of b"),
@@ -122,17 +126,8 @@ def test_the_model_is_built_where_its_file_is(tmp_path):
     assert "are the same" in require_same(str(path), text + "\n# the end\n")
 
 
-def test_the_scripts_own_runs_are_left_out(tmp_path):
-    """The converter used to run the whole script in the server, however long
-    its own runs take, with no limit."""
-    path = tmp_path / "model.py"
-    path.write_text(MODEL.replace("comp.termination_processing = {pnl.TimeScale.TRIAL: pnl.AfterNCalls(b, 2)}",
-                                  "comp.run(inputs={a: [[1, 1]]}, termination_processing={pnl.TimeScale.TRIAL: pnl.Never()})"))
-    assert "b = pnl.ProcessingMechanism(" in converter.standard_source(str(path))
-
-
 def test_a_refusal_writes_nothing_and_the_page_is_told_why(model, monkeypatch):
-    monkeypatch.setattr(converter, "standard_source", lambda path: MODEL.replace(", matrix=[[1, 2], [3, 4]]", ""))
+    monkeypatch.setattr(converter, "standard_source", lambda source: MODEL.replace(", matrix=[[1, 2], [3, 4]]", ""))
     reply = client.post("/api/model/convert", json={"file_path": str(model)})
     assert reply.status_code == 422, reply.text
     assert reply.json()["detail"]["loses"] == ["the weights of a → b"]
@@ -166,21 +161,59 @@ def _all_models():
     return [p for d in folders for p in sorted(d.glob("*.py")) if p.name != "__init__.py"]
 
 
-@pytest.mark.skipif(os.environ.get("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL") == "1", reason="runs in the job without the assistant")
+without_assistant = pytest.mark.skipif(
+    os.environ.get("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL") == "1", reason="runs in the job without the assistant")
+
+
+def _bare(text: str) -> str:
+    """The model as someone would have written it, without PsyNeuView's header and headings."""
+    ours = re.compile(r"# (PsyNeuLink Model File|Format Version:.*|PsyNeuLink: .*|Model: .*|=+|-+"
+                      r"|(Mechanisms|Projections|Compositions?|Scheduling)\b.*)$")
+    return "\n".join(line for line in text.split("\n") if not ours.match(line))
+
+
+@without_assistant
 @pytest.mark.parametrize("source", _all_models(), ids=lambda p: f"{p.parent.name}-{p.stem}")
-def test_every_model_converts_to_the_same_or_is_refused(source, tmp_path):
+def test_every_model_converts_and_takes_edits(source, tmp_path):
+    """Converted with every line kept, the same model as before; then a node,
+    a connection, a condition and a stopping rule are added, as the Components
+    panel and the Inspector do."""
     path = tmp_path / source.name
-    text = source.read_text()
+    text = _bare(source.read_text())
     path.write_text(text)
     reply = client.post("/api/model/convert", json={"file_path": str(path)})
-    if reply.status_code == 200:
-        # Checked again here, from the two files themselves.
-        original = path.with_suffix(".original.py")
-        assert original.read_text() == text
-        assert model_compare.require_same(str(original), path.read_text())
-    else:
-        detail = reply.json()["detail"]
-        assert reply.status_code in (400, 422), detail
-        assert detail.get("loses") if isinstance(detail, dict) else len(detail) > len("Conversion failed: ")
-        assert path.read_text() == text
-        assert list(tmp_path.glob("*.original.py")) == []
+    assert reply.status_code == 200, reply.text
+    converted = path.read_text()
+    problem = run_in_sandbox("model_facts", {"file_path": str(path)})["problem"]
+    assert converter.is_standardized_format(converted)
+    only_added(text, converted)
+    assert path.with_suffix(".original.py").read_text() == text
+    assert converter.standard_source(converted) == converted  # nothing more to add
+
+    made = re.search(r"^# Model: (.*)$", converted, re.M)
+    if made is None:
+        # Made and run inside `if __name__ == "__main__":`.
+        assert source.stem in ("MontagueDayanSejnowski96", "Giallanza2024_EGO_Study2")
+        return
+    comp = made[1]
+    if re.search(rf"^{comp} = pnl\.EMComposition\(", converted, re.M):
+        return  # PsyNeuLink lets nobody add a node to one
+    edit(path, "add_node", var_name="added_806", params={"input_shapes": "1"}, composition=comp)
+    edit(path, "add_node", var_name="added_806b", params={"input_shapes": "1"}, composition=comp)
+    edit(path, "add_projection", var_name="p_806", sender="added_806", receiver="added_806b", composition=comp)
+    edit(path, "add_basic_condition", composition=comp, owner_var="added_806b", condition_type="EveryNCalls",
+         args={"dependency": "added_806", "n": 2})
+    # Some Library scripts stop where they read the results of a run that
+    # PsyNeuView leaves out: they still do, at the same place.
+    found = check_edited(path, problem and problem["message"])
+    assert any("role of added_806b" in v for v in found.values())
+
+
+@without_assistant
+@pytest.mark.parametrize("variant", sorted((BACKEND / "tests" / "fixtures" / "equivalence").glob("*_v[234]_*.py")),
+                         ids=lambda p: p.stem)
+def test_one_model_written_two_ways_is_the_same_once_converted(variant):
+    """A star import, other comments and blank lines, another order: the
+    converted files differ, as what each person wrote does, the models don't."""
+    first = next(variant.parent.glob(re.sub(r"_v\d_.*", "_v1_canonical.py", variant.name)))
+    assert differences(facts(first), facts(first, converter.standard_source(variant.read_text()))) == []

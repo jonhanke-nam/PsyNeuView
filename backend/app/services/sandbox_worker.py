@@ -902,7 +902,9 @@ def _compute_diagnostics(module, compositions, line_map, pnl):
     elif re.search(r"from\s+psyneulink\s+import\s+\*", source):
         import_style = "star"
 
-    is_standardized = source.strip().startswith("# PsyNeuLink Model File")
+    from app.services import model_sections
+
+    is_standardized = model_sections.is_standard(source)
 
     # Provenance of the loaded file, if it carries a vendored-from header (#835):
     # which upstream repo/file/commit this model was vendored from, + a GitHub
@@ -4160,17 +4162,6 @@ def task_mdf_gaps(params):
     return {"gaps": gaps}
 
 
-def task_standard_source(params):
-    """The model written out in the standard format, for Convert (#806)."""
-    from app.services import converter
-
-    module = load_module(params["file_path"], reset_registry=True)
-    try:
-        return {"source": converter.source_of(module, params["file_path"])}
-    except ValueError as e:
-        return {"refused": str(e)}
-
-
 def task_model_facts(params):
     """What the model is made of, or (``run``) what a short run of it gives (#806)."""
     from app.services import model_facts
@@ -6059,7 +6050,6 @@ def _handle_one_task(payload_str: str) -> str:
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
         "model_facts": task_model_facts,
-        "standard_source": task_standard_source,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
         "palette_check": task_palette_check,

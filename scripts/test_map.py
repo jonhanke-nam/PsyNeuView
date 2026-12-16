@@ -104,7 +104,7 @@ AREAS: list[tuple[str, str, str]] = [
     (
         "equivalence",
         "Same results whichever way a model runs (equivalence, MDF)",
-        r"equivalence|canonicalization|mdf|format_version|snapshot_id",
+        r"equivalence|mdf|format_version|snapshot_id",
     ),
     (
         "running",

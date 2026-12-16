@@ -269,4 +269,7 @@ def facts(module: Any, run: bool) -> dict:
     """The worker's answer: what the model is made of, or what a short run gives."""
     if run:
         return {"runs": short_run(module)}
-    return {"parts": describe(module), "problem": getattr(module, "__psyneuview_load_error__", None)}
+    problem = getattr(module, "__psyneuview_load_error__", None)
+    # As a notice too, where the server looks for a run limit that stopped it.
+    notices = [f"{problem.get('type')}: {problem.get('message')}"] if problem else []
+    return {"parts": describe(module), "problem": problem, "notices": notices}
