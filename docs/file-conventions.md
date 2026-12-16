@@ -294,7 +294,9 @@ code, and changes or moves none of their lines
 (`backend/app/services/model_sections.py`). Before it writes anything, Convert
 builds both versions and compares them: settings, weights, connections,
 conditions, stopping rules, and the results of a short run from the same random
-seed, stopped if a trial doesn't end (#806). If anything differs the file stays
+seed, stopped if a trial doesn't end (#806). When results can't be compared (the
+run takes over a minute, a trial doesn't end, or no two runs agree), Convert
+still goes ahead on the rest, and its message says the results weren't. If anything differs the file stays
 as it is and the dialog says what would be lost. Convert isn't offered for a file
 that is read only: save a copy and convert that. It was once an orange
 FREE-FORM tag in the toolbar, which read like a warning and said nothing until

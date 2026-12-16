@@ -152,6 +152,53 @@ def test_a_renamed_component_is_said_once():
     assert differences(before, after) == ["the component a, by that name"]
 
 
+def test_a_condition_that_would_be_added_is_a_difference(model):
+    plain = MODEL.replace("comp.scheduler.add_condition(b, pnl.EveryNCalls(a, 3))\n", "")
+    model.write_text(plain)
+    with pytest.raises(NotTheSame) as e:
+        require_same(str(model), MODEL)
+    assert "the scheduling conditions of b" in e.value.lines
+
+
+def test_a_difference_past_the_numbers_sent_back_is_found(tmp_path):
+    path = tmp_path / "wide.py"
+    text = """import numpy as np
+import psyneulink as pnl
+def last(variable):
+    return np.where(np.arange(2000) < 1999, variable, STEP)
+STEP = 1
+m = pnl.ProcessingMechanism(name='m', input_shapes=2000, function=last)
+comp = pnl.Composition(name='comp', pathways=[m])
+"""
+    path.write_text(text)
+    assert "are the same" in require_same(str(path), text)
+    with pytest.raises(NotTheSame, match="results of a short run"):
+        require_same(str(path), text.replace("STEP = 1", "STEP = 2"))
+
+
+def test_only_the_outermost_composition_is_run(tmp_path):
+    path = tmp_path / "deep.py"
+    path.write_text("""import psyneulink as pnl
+leaf = pnl.Composition(name='leaf', pathways=[pnl.ProcessingMechanism(name='a')])
+def middle():
+    return pnl.Composition(name='middle', nodes=[leaf])
+root = pnl.Composition(name='root', nodes=[middle()])
+""")
+    assert list(run_in_sandbox("model_facts", {"file_path": str(path), "run": True})["runs"]) == ["root"]
+
+
+def test_a_run_that_gives_no_answer_is_not_called_a_difference(model, monkeypatch):
+    from app.services import sandbox
+
+    def one_side(name, params, timeout=None):
+        if params["run"] and "text" in params:
+            return {"status": "error", "error": "no answer"}
+        return run_in_sandbox(name, params, timeout=timeout)
+
+    monkeypatch.setattr(sandbox, "run_in_sandbox", one_side)
+    assert "the short run couldn't be made" in require_same(str(model), MODEL)
+
+
 def _all_models():
     import psyneulink
 
