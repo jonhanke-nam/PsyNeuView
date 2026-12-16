@@ -18,6 +18,7 @@
 
 import { create } from "zustand";
 import { record } from "@/utils/activityLog";
+import { latestChange, type LatestChange } from "@/utils/latestChange";
 
 export type EditMode = "editable" | "viewOnly";
 
@@ -67,6 +68,16 @@ function fromAnswer(data: EditModeAnswer) {
   };
 }
 
+// The lock is asked for after every save, while Lock and Unlock work: an old
+// reply must not undo a click (#795). One per file: a change still out for one
+// model says nothing about another's answer.
+const latest = new Map<string, LatestChange>();
+function latestFor(filePath: string): LatestChange {
+  let of = latest.get(filePath);
+  if (!of) latest.set(filePath, (of = latestChange()));
+  return of;
+}
+
 async function ask(filePath: string): Promise<EditModeAnswer | null> {
   try {
     const resp = await fetch(`/api/model/edit-mode?file_path=${encodeURIComponent(filePath)}`);
@@ -84,40 +95,45 @@ export const useEditLockStore = create<EditLockState>((set, get) => ({
 
   refresh: async (filePath) => {
     set({ filePath, ...UNKNOWN });
-    if (!filePath) return;
-    const data = await ask(filePath);
-    // A later file may have opened while this one was being asked about.
-    if (data && get().filePath === filePath) set(fromAnswer(data));
+    await get().recheck();
   },
 
   recheck: async () => {
     const { filePath } = get();
     if (!filePath) return;
+    const current = latestFor(filePath).read();
     const data = await ask(filePath);
-    if (data && get().filePath === filePath) set(fromAnswer(data));
+    // A later file may have opened while this one was being asked about.
+    if (data && get().filePath === filePath && current()) set(fromAnswer(data));
   },
 
   setMode: async (mode) => {
     const { filePath } = get();
     if (!filePath) return false;
+    const change = latestFor(filePath).change();
+    let shown = false;
     try {
       const resp = await fetch("/api/model/edit-mode", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ file_path: filePath, mode }),
       });
-      if (!resp.ok) {
-        // A file that says "protected permanently" refuses an unlock (409);
-        // re-read so the tag and the editor show why.
-        void get().recheck();
-        return false;
-      }
+      // A file that says "protected permanently" refuses an unlock (409).
+      if (!resp.ok) return false;
       const data = (await resp.json()) as EditModeAnswer;
       record("model", data.mode === "viewOnly" ? `Locked (view only): ${filePath}` : `Unlocked: ${filePath}`, { path: filePath, mode: data.mode });
-      if (get().filePath === filePath) set(fromAnswer(data));
+      if (get().filePath === filePath && change.isLatest()) {
+        set(fromAnswer(data));
+        shown = true;
+      }
       return true;
     } catch {
       return false;
+    } finally {
+      change.done();
+      // Refused, or a newer change was made: ask what holds now, so the tag
+      // and the editor show it, and why.
+      if (!shown && get().filePath === filePath) void get().recheck();
     }
   },
 }));

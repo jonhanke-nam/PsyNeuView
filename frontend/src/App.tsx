@@ -39,6 +39,8 @@ import { ChangesSinceSaveDialog } from "./components/common/ChangesSinceSaveDial
 import { RevertToSaveDialog } from "./components/common/RevertToSaveDialog";
 import { RestartPsyNeuViewDialog } from "./components/common/RestartPsyNeuViewDialog";
 import { ServerLogDialog } from "./components/common/ServerLogDialog";
+import { AutomaticReportsDialog } from "./components/common/AutomaticReportsDialog";
+import { AutomaticReportsQuestion } from "./components/common/AutomaticReportsQuestion";
 import { SaveVersionDialog } from "./components/common/SaveVersionDialog";
 import { VersionsPanel } from "./components/common/VersionsPanel";
 import { VersionsPrompts } from "./components/common/VersionsPrompts";
@@ -434,6 +436,9 @@ export default function App() {
         {/* Help ▸ Restart PsyNeuView's question, and a browser's View Logs (#729). */}
         <RestartPsyNeuViewDialog />
         <ServerLogDialog />
+        {/* Automatic problem reports (#796): the question and See what would be sent, in developer mode. */}
+        <AutomaticReportsQuestion />
+        <AutomaticReportsDialog />
         {/* Checkpoints (#722): File ▸ Versions…, Save a version…, and the two questions. */}
         <VersionsPanel />
         <SaveVersionDialog />
