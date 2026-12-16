@@ -407,8 +407,16 @@ export function ConvertButton({
   const access = useModelAccess();
   const [converting, setConverting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // What the converted model couldn't keep, when that is why it wasn't (#806).
+  const [loses, setLoses] = useState<string[] | null>(null);
+  // The server converts the file as it was last saved, so typed code waits for a save.
+  const unsaved = useModelStore((s) => s.source !== s.savedSource);
   // The confirmation closes the shared ways (#1289): ×, Escape, click outside, Cancel.
-  useDismiss(confirmOpen, () => setConfirmOpen(false));
+  const close = () => {
+    setConfirmOpen(false);
+    setLoses(null);
+  };
+  useDismiss(confirmOpen, close);
   const addNotification = useNotificationStore((s) => s.addNotification);
 
   const doConvert = async () => {
@@ -422,12 +430,18 @@ export function ConvertButton({
       });
       if (resp.ok) {
         const data = await resp.json();
-        useModelStore.getState().setSource(data.source);
-        useModelStore.getState().loadModelFromServer(data.model, data.layout);
-        addNotification("success", "Converted to standard format. Original backed up as .original.py — use 'Revert to Original' to undo.");
+        // Comparing takes a few seconds: another model may be open by now.
+        if (useModelStore.getState().filePath === filePath) {
+          useModelStore.getState().setSource(data.source);
+          useModelStore.getState().loadModelFromServer(data.model, data.layout);
+        }
+        addNotification("success", `Converted to the standard format. ${data.compared ?? ""} Your original is kept as .original.py: Revert to Original brings it back.`);
       } else {
-        const err = await resp.json();
-        addNotification("error", `Conversion failed: ${err.detail}`);
+        const { detail } = await resp.json();
+        if (Array.isArray(detail?.loses)) {
+          setLoses(detail.loses);
+          setConfirmOpen(true);
+        } else addNotification("error", `Conversion failed: ${detail?.message ?? detail}`);
       }
     } catch (e) {
       addNotification("error", `Conversion failed: ${e}`);
@@ -457,7 +471,7 @@ export function ConvertButton({
             position: "fixed", inset: 0, bottom: DIALOG_SCRIM_BOTTOM, background: "var(--pnv-scrim)",
             display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000,
           }}
-          onClick={() => setConfirmOpen(false)}
+          onClick={close}
         >
           <div
             role="dialog"
@@ -470,23 +484,54 @@ export function ConvertButton({
               maxWidth: 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
             }}
           >
-            <DialogHeader title="Convert to Standard Format?" titleId="convert-confirm-title" onClose={() => setConfirmOpen(false)} />
+            <DialogHeader
+              title={loses ? "Not converted" : "Convert to Standard Format?"}
+              titleId="convert-confirm-title"
+              onClose={close}
+            />
             <div style={{ padding: "14px 28px 24px" }}>
-            <div style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
-              This will restructure the file with section headers and clean formatting.
-              Your original file will be backed up as <code>.original.py</code> and
-              you can revert at any time using the "Revert to Original" button.
-              <br /><br />
-              <strong>Note:</strong> Comments and custom code structure may change.
-              The graph and all parameters will be preserved.
+            <div
+              data-testid="convert-confirm-text"
+              style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-secondary)", lineHeight: 1.6, marginBottom: 16 }}
+            >
+              {loses ? (
+                <>
+                  Your file is as it was. The converted model wouldn't be the same as this one. It can't keep:
+                  <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+                    {loses.map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                </>
+              ) : (
+                <>
+                  This writes the model out again, in sections, from what PsyNeuLink built.
+                  <br /><br />
+                  <strong>Not kept:</strong> your comments, your own functions, and code that runs the model or prints
+                  its results.
+                  <br /><br />
+                  PsyNeuView first compares the new model with this one, and runs both briefly. If they differ, it
+                  changes nothing and says why. Your original is kept as <code>.original.py</code>, and Revert to
+                  Original brings it back.
+                  {unsaved && (
+                    <div style={{ marginTop: 14, color: "var(--pnv-warning)" }}>
+                      You have changes that aren't saved. Save them first: the saved file is the one converted.
+                    </div>
+                  )}
+                </>
+              )}
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <Button kind="secondary" onClick={() => setConfirmOpen(false)}>
-                Cancel
-              </Button>
-              <Button kind="primary" onClick={doConvert}>
-                Convert
-              </Button>
+              {loses ? (
+                <Button kind="primary" onClick={close}>Close</Button>
+              ) : (
+                <>
+                  <Button kind="secondary" onClick={close}>
+                    Cancel
+                  </Button>
+                  <Button kind="primary" onClick={doConvert} disabled={unsaved}>
+                    Convert
+                  </Button>
+                </>
+              )}
             </div>
             </div>
           </div>
