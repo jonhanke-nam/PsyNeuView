@@ -10,7 +10,7 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { asksFor, conditionItem, conditionTarget, isConditionType, nodeField, pickable, type GraphNode } from "./conditionItems";
 import { addCondition } from "./placeCondition";
-import { inTurn } from "./editQueue";
+import { afterEdits } from "./editQueue";
 import { orNotify } from "./scheduleEdits";
 import { findInSchedule, type NodeNames, type Schedule } from "./schedule";
 
@@ -19,8 +19,7 @@ export const scheduleOf = (pending: Pick<PendingCondition, "composition">, sched
 
 /** The schedule once every change already made has landed, so one put on quickly after another is worked out from it. */
 export async function settledSchedule(pending: Pick<PendingCondition, "composition">): Promise<Schedule | undefined> {
-  await inTurn(async () => {});
-  return scheduleOf(pending, useModelStore.getState().schedules);
+  return afterEdits("Adding the condition", async () => scheduleOf(pending, useModelStore.getState().schedules));
 }
 export const GONE = "The model changed, and this node or composition is no longer in it.";
 
