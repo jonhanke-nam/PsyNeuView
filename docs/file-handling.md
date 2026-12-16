@@ -118,12 +118,10 @@ YAML is the preferred default for human-readable MDF export; JSON is offered for
 tools that require it. Bare `.json` / `.yaml` are accepted on Open only if their
 content sniffs as valid MDF (see [`file-conventions.md`](./file-conventions.md)).
 
-### An MDF file is handled like code, not data
+### Importing an MDF file is as protected as opening a model
 
-An MDF file can hold Python as well as numbers and names, and PsyNeuLink may
-run it while it turns the file into a model. So **import an MDF file only if
-you'd also open a Python model from the same person.** PsyNeuView gives an
-import every protection a `.py` model gets (#817):
+Import files only from people you trust, whatever their format. PsyNeuView
+gives an MDF import every protection a `.py` model gets (#817):
 
 | Protection | A `.py` model | An imported MDF file |
 | --- | --- | --- |

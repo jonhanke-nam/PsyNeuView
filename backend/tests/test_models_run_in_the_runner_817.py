@@ -172,7 +172,7 @@ def test_the_in_process_way_is_refused_outside_the_tests(tmp_path):
             run_it()
 
 
-#: Where a model's code, or an MDF file's, may be run: files of the model
+#: Where a model may be run, or an MDF file read into one: files of the model
 #: runner, and the in-process way that only the tests may use.
 MAY_RUN = {
     "services/sandbox_worker.py", "services/mdf_script.py",
@@ -181,7 +181,7 @@ MAY_RUN = {
 
 
 def test_no_server_code_runs_a_model_itself():
-    """A new call that runs a model's or an MDF file's code in the server
+    """A new call that runs a model, or reads an MDF file into one, in the server
     fails here: ask the model runner instead (``run_in_sandbox``)."""
     runs_code = {"exec", "exec_module", "load_module", "run_path", "run_module",
                  "generate_script_from_mdf", "generate_script_from_json", "script_from_mdf"}

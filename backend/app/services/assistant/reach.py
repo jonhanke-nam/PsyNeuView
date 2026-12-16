@@ -16,8 +16,7 @@ safe path:
 * the model, or a helper it imports from its folder, imports a module name
   an unreviewed file can be imported as (``helper``, ``pkg.helper``), from
   any folder;
-* it is an MDF file being imported, which can't be read this way, while any
-  unreviewed file exists (#817);
+* it is an MDF file being imported, while any unreviewed file exists (#817);
 * a string in the model or those helpers names an unreviewed file's path;
 * the model or those helpers import or run code by a name or path that
   isn't written out (``importlib.import_module(name)``, ``exec(...)``,
@@ -124,7 +123,7 @@ def reaches(model_path: str, unreviewed: list[str]) -> bool:
     if not unreviewed:
         return False
     if model_path.lower().endswith((".json", ".yaml", ".yml")):
-        return True  # an MDF file: making its script counts as running it (#817)
+        return True  # an MDF import: as protected as a model (#817)
     model = _real(model_path)
     root = os.path.dirname(model)
     targets = {_real(u) for u in unreviewed}
