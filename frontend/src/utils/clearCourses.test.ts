@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clearCourses, gapTo, outlineOf, splinePieces } from "./clearCourses";
 import { sample, MAX_NUDGE, type Cubic, type SolidBox } from "./separateCourses";
+import { sharpestCorner } from "./layoutAgreement";
 import { resample, smoothness } from "./curveSmoothness";
 
 const P = (x: number, y: number) => ({ x, y });
@@ -43,6 +44,34 @@ describe("clearCourses (#525)", () => {
     const sm = smoothness(resample(after, 2), { step: 2 });
     expect(sm.wiggles).toBe(0);
     expect(sm.hooks).toBe(0);
+  });
+
+  it("bows it in a few pieces, with no corner (#771)", () => {
+    const pieces = straight(P(100, 100), P(500, 100));
+    const got = clearCourses([{ id: "e", pieces, original: pieces, s: "A", t: "B" }], solid, 8).moved.get("e")!;
+    // It was cut into pieces of 30 units first: fourteen of them here.
+    expect(got.pieces.length).toBeLessThanOrEqual(4);
+    expect(sharpestCorner(got.pieces)).toBeLessThan(1);
+  });
+
+  it("lifts the lines beside it too, each no further than keeps them apart (#771)", () => {
+    // Three lines along one corridor over C, the lowest too near it: each is
+    // lifted off the next, and the last needs less than the first.
+    const at = (y: number, id: string) => {
+      const pieces = straight(P(100, y), P(500, y));
+      return { id, pieces, original: pieces, s: "A", t: "B" };
+    };
+    const courses = [at(100, "low"), at(93, "mid"), at(86, "top")];
+    const { moved, left } = clearCourses(courses, solid, 8);
+    expect(left).toEqual([]);
+    const lines = courses.map((c) => sample(moved.get(c.id)?.pieces ?? c.pieces).pts);
+    expect(least(moved.get("low")!.pieces, C)).toBeGreaterThanOrEqual(7.5);
+    for (const [a, b] of [[0, 1], [1, 2]]) {
+      const nearest = Math.min(...lines[a].slice(10, -10).map((p) => Math.min(...lines[b].map((q) => Math.hypot(p.x - q.x, p.y - q.y)))));
+      expect(nearest).toBeGreaterThan(5);
+    }
+    const rise = (pts: { y: number }[], from: number) => Math.max(...pts.map((p) => from - p.y));
+    expect(rise(lines[2], 86)).toBeLessThan(rise(lines[0], 100));
   });
 
   it("follows the setting: a bigger gap moves the line further", () => {

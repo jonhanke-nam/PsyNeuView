@@ -35,7 +35,7 @@
  * gap here, left more lines on lines after the clearance pass, not fewer.)
  *
  * The move is applied to the Bézier pieces' control points, so the course is
- * still drawn as show_graph's own pieces, displaced.
+ * still drawn as show_graph's own pieces, displaced, with no new corners.
  */
 import { resample, smoothness } from "./curveSmoothness";
 import { boundaryDir, type NodeShape } from "./nodeShape";
@@ -96,6 +96,10 @@ interface Sampled {
   u: number[];
   /** Each piece's share of the line: [from, to] in u. */
   pieceU: [number, number][];
+  /** The line's length. */
+  length: number;
+  /** How many samples each piece has, evenly spaced in its t. */
+  counts: number[];
 }
 
 function bez([p0, p1, p2, p3]: Cubic, t: number): Point {
@@ -109,10 +113,12 @@ export function sample(pieces: Cubic[]): Sampled {
   const pts: Point[] = [pieces[0][0]];
   const s: number[] = [0];
   const ends: number[] = [0];
+  const counts: number[] = [];
   for (const c of pieces) {
     const est = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y) + Math.hypot(c[2].x - c[1].x, c[2].y - c[1].y) +
       Math.hypot(c[3].x - c[2].x, c[3].y - c[2].y);
     const n = Math.max(2, Math.ceil(est / 3));
+    counts.push(n);
     for (let k = 1; k <= n; k++) {
       const p = bez(c, k / n);
       const q = pts[pts.length - 1];
@@ -125,6 +131,8 @@ export function sample(pieces: Cubic[]): Sampled {
   return {
     pts,
     u: s.map((v) => v / L),
+    length: L,
+    counts,
     pieceU: pieces.map((_, i) => [ends[i] / L, ends[i + 1] / L] as [number, number]),
   };
 }
@@ -160,18 +168,91 @@ const shiftAt = (m: Move, u: number): Point => {
 };
 
 /**
- * The pieces moved: each control point by the shift at its share of the
- * line. The shift is close to linear over a piece, so this moves the curve
- * as the shift says (Bézier pieces reproduce a linear move exactly).
+ * The pieces moved by `shiftOf`, a smooth shift given at each share of the
+ * line. Each piece's ends move as the shift says, and its two handles by the
+ * shift at their end plus its slope there, times the handle's own length. So
+ * a joint that was smooth stays smooth, however uneven the pieces: moving
+ * the handles by thirds of the piece instead turned a short handle on a long
+ * piece, a corner of up to 68 degrees (EGO's COMBINED SCORES, #771).
  */
-export function movePieces(pieces: Cubic[], pieceU: [number, number][], m: Move): Cubic[] {
-  return pieces.map((c, i) => {
+export function shiftPieces(pieces: Cubic[], pieceU: [number, number][], length: number, shiftOf: (u: number) => Point): Cubic[] {
+  const SMALL = 1e-4;
+  const slope = (u: number): Point => {
+    const [a, b] = [Math.max(0, u - SMALL), Math.min(1, u + SMALL)];
+    const [p, q] = [shiftOf(a), shiftOf(b)];
+    return { x: (q.x - p.x) / (b - a), y: (q.y - p.y) / (b - a) };
+  };
+  return pieces.map(([p0, p1, p2, p3], i): Cubic => {
     const [ua, ub] = pieceU[i];
-    return c.map((p, k) => {
-      const d = shiftAt(m, ua + ((ub - ua) * k) / 3);
-      return { x: p.x + d.x, y: p.y + d.y };
-    }) as Cubic;
+    const [d0, d1] = [shiftOf(ua), shiftOf(ub)];
+    const [s0, s1] = [slope(ua), slope(ub)];
+    const h0 = Math.hypot(p1.x - p0.x, p1.y - p0.y) / (length || 1);
+    const h1 = Math.hypot(p3.x - p2.x, p3.y - p2.y) / (length || 1);
+    return [
+      { x: p0.x + d0.x, y: p0.y + d0.y },
+      { x: p1.x + d0.x + s0.x * h0, y: p1.y + d0.y + s0.y * h0 },
+      { x: p2.x + d1.x - s1.x * h1, y: p2.y + d1.y - s1.y * h1 },
+      { x: p3.x + d1.x, y: p3.y + d1.y },
+    ];
   });
+}
+
+/** Split one Bézier piece at `t` (de Casteljau). */
+export function splitPiece([p0, p1, p2, p3]: Cubic, t: number): [Cubic, Cubic] {
+  const l = (a: Point, b: Point) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const a = l(p0, p1), b = l(p1, p2), c = l(p2, p3), d = l(a, b), e = l(b, c), f = l(d, e);
+  return [[p0, a, d, f], [f, e, c, p3]];
+}
+
+/** A joint this near (as a share of the line) to where one is wanted will do. */
+const KNOT_NEAR = 0.04;
+
+/**
+ * The same curve with a joint at each of `knots` (shares of the line), unless
+ * one is there already: where a hump starts, peaks or stops, so a few of
+ * show_graph's own pieces can follow it (#771).
+ */
+export function splitAt(pieces: Cubic[], knots: number[]): Cubic[] {
+  let out = pieces;
+  for (const knot of knots) {
+    const { u, pieceU } = sample(out);
+    const i = pieceU.findIndex(([a, b]) => knot > a + KNOT_NEAR && knot < b - KNOT_NEAR);
+    if (i < 0) continue;
+    // The samples are evenly spaced in t along a piece: find the knot's t.
+    const first = u.findIndex((v) => v >= pieceU[i][0] - 1e-9);
+    const last = u.findIndex((v) => v >= pieceU[i][1] - 1e-9);
+    const k = u.findIndex((v) => v >= knot);
+    const share = (knot - u[k - 1]) / (u[k] - u[k - 1] || 1);
+    const t = (k - 1 + share - first) / (last - first);
+    out = [...out.slice(0, i), ...splitPiece(out[i], t), ...out.slice(i + 1)];
+  }
+  return out;
+}
+
+/** How far (units) the moved pieces may be from the move asked for before one is split at the bow's peak. */
+const FOLLOWS = 1;
+
+/**
+ * The pieces moved by a course's move: show_graph's own, or, where they are
+ * too long to follow the bow within FOLLOWS, with one more joint at its peak.
+ */
+export function movePieces(pieces: Cubic[], m: Move): Cubic[] {
+  const from = sample(pieces);
+  const moved = shiftPieces(pieces, from.pieceU, from.length, (u) => shiftAt(m, u));
+  if (!m.bow) return moved;
+  let k = 0, off = 0;
+  for (let i = 0; i < pieces.length; i++) {
+    const n = from.counts[i];
+    for (let q = 1; q <= n; q++) {
+      k++;
+      const at = bez(moved[i], q / n), d = shiftAt(m, from.u[k]);
+      off = Math.max(off, Math.hypot(at.x - from.pts[k].x - d.x, at.y - from.pts[k].y - d.y));
+    }
+  }
+  if (off <= FOLLOWS) return moved;
+  const split = splitAt(pieces, [m.peak]);
+  const { pieceU, length } = sample(split);
+  return shiftPieces(split, pieceU, length, (u) => shiftAt(m, u));
 }
 
 const insideOval = (p: Point, b: SolidBox, inset = 3) => {
@@ -215,7 +296,9 @@ export class Grid {
           const e = list[q];
           if (e === self) continue;
           const o = this.lines[e][list[q + 1]];
-          const d = Math.hypot(p.x - o.x, p.y - o.y);
+          const x = p.x - o.x, y = p.y - o.y;
+          if (x > r || x < -r || y > r || y < -r) continue;
+          const d = Math.sqrt(x * x + y * y);
           if (d <= r) visit(e, list[q + 1], d);
         }
       }
@@ -231,7 +314,8 @@ export class Grid {
         for (let q = 0; q < list.length; q += 2) {
           if (list[q] === self) continue;
           const o = this.lines[list[q]][list[q + 1]];
-          if (Math.abs(p.x - o.x) <= r && Math.abs(p.y - o.y) <= r && Math.hypot(p.x - o.x, p.y - o.y) <= r) return true;
+          const x = p.x - o.x, y = p.y - o.y;
+          if (x * x + y * y <= r * r) return true;
         }
       }
     }
@@ -243,6 +327,24 @@ export class Grid {
 function touching(pts: Point[], self: number, grid: Grid, r = TOUCH): number {
   let n = 0;
   for (const p of pts) if (grid.any(p, self, r)) n++;
+  return n;
+}
+
+/** Running along one other line for more than this many samples (over 30 units) puts the one on the other. */
+const ON_RUN = 10;
+
+/** How many other lines `pts` runs on: within TOUCH for more than ON_RUN samples. */
+function linesUnder(pts: Point[], self: number, grid: Grid): number {
+  const count = new Map<number, { n: number; at: number }>();
+  for (let k = 0; k < pts.length; k++) {
+    grid.near(pts[k], self, TOUCH, (e) => {
+      const c = count.get(e);
+      if (!c) count.set(e, { n: 1, at: k });
+      else if (c.at !== k) { c.n++; c.at = k; }
+    });
+  }
+  let n = 0;
+  for (const c of count.values()) if (c.n > ON_RUN) n++;
   return n;
 }
 
@@ -399,6 +501,7 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const d0 = shifts.get(`${i}|s`), d1 = shifts.get(`${i}|t`);
       if (!d0 && !d1) return;
       const before = touching(current[i], i, grid);
+      const onBefore = linesUnder(current[i], i, grid);
       // #597: both ends spread, then either alone, scored by the routing
       // order. An end left crowded is overlap (its line stays on the others
       // at the node), so both ends win when that passes.
@@ -409,7 +512,7 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
         ].map((c) => ({ ...c, pts: null as Point[] | null })),
         (c) => {
           const pts = (c.pts = acceptable(i, c.m));
-          if (!pts || touching(pts, i, grid) > before) return null;
+          if (!pts || touching(pts, i, grid) > before || linesUnder(pts, i, grid) > onBefore) return null;
           return { hidden: 0, overlap: c.crowded, length: lengthOf(pts), controlPoints: courses[i].pieces.length - 1 };
         },
         (sc) => sc.overlap === 0,
@@ -500,6 +603,7 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const peak = Math.max(0.2, Math.min(0.8, u / ownN));
       const before = touching(pts, i, grid);
       if (!before) return;
+      const onBefore = linesUnder(pts, i, grid);
       // #597: the full lane, half and a quarter of it, as the router bows
       // a line into its lane: of those that leave the line touching less,
       // scored by the routing order, where the share of the lane given up
@@ -513,7 +617,7 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
         tries,
         (c) => {
           const moved = (c.pts = acceptable(i, c.m));
-          if (!moved || touching(moved, i, grid) >= before) return null;
+          if (!moved || touching(moved, i, grid) >= before || linesUnder(moved, i, grid) > onBefore) return null;
           const length = lengthOf(moved);
           return { hidden: 0, overlap: (1 - c.frac) * length, length, controlPoints: courses[i].pieces.length - 1 };
         },
@@ -530,10 +634,61 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
     if (!changed) break;
   }
 
+  // Two ends still on one point of a node (#771): slide one of them along the
+  // outline, the least that parts them. The spread above moves every end in a
+  // crowd at once, each by at most END_NUDGE, so two that swap places can
+  // land together.
+  const endOf = (pts: Point[], start: boolean) => (start ? pts[0] : pts[pts.length - 1]);
+  const endsAt = new Map<string, { i: number; start: boolean }[]>();
+  courses.forEach((c, i) => {
+    for (const start of [true, false]) {
+      const id = start ? c.s : c.t;
+      (endsAt.get(id) ?? endsAt.set(id, []).get(id)!).push({ i, start });
+    }
+  });
+  let last: Grid | null = null;
+  for (const [id, ends] of endsAt) {
+    const box = boxes.get(id);
+    if (!box || ends.length < 2) continue;
+    const sharing = (e: { i: number; start: boolean }, p: Point) =>
+      ends.filter((o) => {
+        if (o === e) return false;
+        const q = endOf(current[o.i], o.start);
+        return Math.hypot(q.x - p.x, q.y - p.y) < TOUCH + 0.5;
+      }).length;
+    for (const e of ends) {
+      const here = endOf(current[e.i], e.start);
+      const shared = sharing(e, here);
+      if (!shared) continue;
+      const own = endOf(sampled[e.i].pts, e.start);
+      const { side, u } = sideOf(box, here);
+      const half = (side === "top" || side === "bottom" ? box.w : box.h) / 2 || 1;
+      last ??= new Grid([...current, ...fixed], NEAR * 2);
+      const before = touching(current[e.i], e.i, last);
+      const onBefore = linesUnder(current[e.i], e.i, last);
+      let best: { m: Move; pts: Point[]; shared: number; by: number } | null = null;
+      for (const by of [3, -3, 6, -6, 9, -9, 12, -12]) {
+        const to = onSide(box, side, Math.max(-0.95, Math.min(0.95, u + by / half)));
+        const d = { x: to.x - own.x, y: to.y - own.y };
+        const left = sharing(e, to);
+        if (Math.hypot(d.x, d.y) > MAX_NUDGE || left >= (best?.shared ?? shared)) continue;
+        const m = e.start ? { ...moves[e.i], d0: d } : { ...moves[e.i], d1: d };
+        const pts = acceptable(e.i, m);
+        if (!pts || touching(pts, e.i, last) > before || linesUnder(pts, e.i, last) > onBefore) continue;
+        best = { m, pts, shared: left, by };
+        if (!left) break;
+      }
+      if (!best) continue;
+      moves[e.i] = best.m;
+      current[e.i] = best.pts;
+      last = null;
+    }
+  }
+
   const moved = new Map<string, Cubic[]>();
   courses.forEach((c, i) => {
     if (moves[i] === NO_MOVE) return;
-    moved.set(c.id, movePieces(c.pieces, sampled[i].pieceU, moves[i]));
+    moved.set(c.id, movePieces(c.pieces, moves[i]));
   });
   const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
   return { moved, ms: t1 - t0 };

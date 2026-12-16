@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { hump, MAX_NUDGE, separateCourses, type CourseIn, type SolidBox } from "./separateCourses";
+import { hump, MAX_NUDGE, movePieces, NO_MOVE, sample, separateCourses, splitAt, type CourseIn, type SolidBox } from "./separateCourses";
 import { samplePieces } from "./showGraphLayout";
+import { sharpestCorner } from "./layoutAgreement";
 import { resample, smoothness } from "./curveSmoothness";
 
 // #389: show_graph's own overlapping lines are nudged apart, by at most
@@ -102,5 +103,59 @@ describe("separating show_graph's own overlapping lines", () => {
       }
       expect(turns).toBe(1);
     }
+  });
+});
+
+describe("moving a course without turning its joints (#771)", () => {
+  // A long piece that ends in a short handle, then a long one: EGO's COMBINED
+  // SCORES lines, where moving the handles by thirds of the piece turned a
+  // smooth joint by up to 68 degrees.
+  const uneven: Cubic[] = [
+    [{ x: 0, y: 0 }, { x: 130, y: 20 }, { x: 345.7, y: 52 }, { x: 350, y: 53 }],
+    [{ x: 350, y: 53 }, { x: 354.3, y: 54 }, { x: 440, y: 100 }, { x: 490, y: 130 }],
+  ];
+
+  it("keeps a smooth joint smooth, however uneven the pieces", () => {
+    expect(sharpestCorner(uneven)).toBeLessThan(1);
+    const moves = [
+      { ...NO_MOVE, d0: { x: 0, y: 6 } },
+      { ...NO_MOVE, d1: { x: -6, y: 0 } },
+      { ...NO_MOVE, bow: 10, normal: { x: -0.2, y: 0.98 }, peak: 0.4 },
+    ];
+    for (const m of moves) expect(sharpestCorner(movePieces(uneven, m))).toBeLessThan(2);
+  });
+
+  it("moves a one-piece course by the bow asked for, adding a joint at its peak only where it must", () => {
+    const one = [line({ x: 0, y: 0 }, { x: 300, y: 0 })];
+    const bowed = movePieces(one, { ...NO_MOVE, bow: 12, normal: { x: 0, y: 1 }, peak: 0.2 });
+    expect(bowed.length).toBeLessThanOrEqual(2);
+    const ys = sample(bowed).pts.map((p) => p.y);
+    expect(Math.max(...ys)).toBeGreaterThan(11);
+    expect(Math.max(...ys)).toBeLessThan(13);
+    expect(movePieces(one, { ...NO_MOVE, d0: { x: 0, y: 5 } })).toHaveLength(1);
+  });
+
+  it("splits a course at a share of its length without changing it, and not where a joint already is", () => {
+    const split = splitAt(uneven, [0.3]);
+    expect(split).toHaveLength(3);
+    expect(furthest(pts(uneven), pts(split))).toBeLessThan(0.5);
+    const { pieceU } = sample(split);
+    expect(pieceU[0][1]).toBeCloseTo(0.3, 2);
+    expect(splitAt(split, [0.3])).toHaveLength(3);
+  });
+});
+
+describe("two ends on one point of a node (#771)", () => {
+  it("slides one along the outline, so they read as two", () => {
+    // Two lines into A's top, 8 apart and crossing just before it. The spread
+    // swaps them, each by at most 6 units, which leaves them 4 apart.
+    const nodes = [box("A", 0, 0), box("B", -200, -300), box("C", 200, -300)];
+    const courses: CourseIn[] = [
+      { id: "b", s: "B", t: "A", pieces: [line({ x: -200, y: -280 }, { x: 4, y: -20 })] },
+      { id: "c", s: "C", t: "A", pieces: [line({ x: 200, y: -280 }, { x: -4, y: -20 })] },
+    ];
+    const { moved } = separateCourses(courses, nodes);
+    const ends = courses.map((c) => (moved.get(c.id) ?? c.pieces).slice(-1)[0][3]);
+    expect(Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y)).toBeGreaterThanOrEqual(5);
   });
 });

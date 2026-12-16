@@ -655,25 +655,60 @@ function insideShape(p: Point, b: Box, shape: NodeShape): boolean {
 // crossing is found exactly by halving.
 const CUT_SCAN = 32;
 
+// How far back past its start a piece is carried on to meet an outline, as a
+// share of its own length in t, and how much longer that may make the gap it
+// fills than the straight way across.
+const CARRY_BACK = 1;
+const CARRY_LONGER = 1.5;
+
+/**
+ * A course that starts short of a node's outline, brought back to it (#771).
+ * PsyNeuView's nodes are sized by their names in its own font, so some are
+ * enlarged less than show_graph's picture is (a large circle, a long name in
+ * one line) and the course stops a few units off. The first piece is carried
+ * back along its own curve until it meets the outline: the same Bézier, only
+ * longer, so there is no corner where it starts and no extra piece. Where its
+ * curve would miss the node, or go a long way round to it, the piece is
+ * redrawn from the outline instead, starting towards where it was heading.
+ */
+function leadIn(pieces: Cubic[], inside: (p: Point) => boolean, center: Point): Cubic[] {
+  const [first, ...rest] = pieces;
+  const start = first[0];
+  // The nearest way across: on the line to the node's centre.
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (inside(lerp(center, start, mid))) lo = mid;
+    else hi = mid;
+  }
+  const edge = lerp(center, start, hi);
+  const gap = Math.hypot(start.x - edge.x, start.y - edge.y);
+  if (gap <= 0.01) return pieces;
+  for (let k = 1; k <= CUT_SCAN; k++) {
+    if (!inside(bezierPoint(...first, (-CARRY_BACK * k) / CUT_SCAN))) continue;
+    let out = (CARRY_BACK * (k - 1)) / CUT_SCAN, within = (CARRY_BACK * k) / CUT_SCAN;
+    for (let j = 0; j < 30; j++) {
+      const mid = (out + within) / 2;
+      if (inside(bezierPoint(...first, -mid))) within = mid;
+      else out = mid;
+    }
+    const carried = splitCubic(first, -out)[1];
+    if (Math.hypot(start.x - carried[0].x, start.y - carried[0].y) > CARRY_LONGER * gap + 1) break;
+    return [carried, ...rest];
+  }
+  const [, c1, c2, end] = first;
+  return [[edge, { x: c1.x + (edge.x - start.x) / 2, y: c1.y + (edge.y - start.y) / 2 }, c2, end], ...rest];
+}
+
 /**
  * The pieces from where they first leave a node's outline: the piece that
- * crosses it is cut there. A course that starts outside the outline gets a
- * straight lead-in from the outline, on the line from the node's centre.
+ * crosses it is cut there. A course that starts outside the outline is
+ * brought back to it (`leadIn`).
  * Null when the course never leaves it.
  */
 function leaveOutline(pieces: Cubic[], inside: (p: Point) => boolean, center: Point): Cubic[] | null {
   const start = pieces[0][0];
-  if (!inside(start)) {
-    if (!inside(center)) return pieces;
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 30; i++) {
-      const mid = (lo + hi) / 2;
-      if (inside(lerp(center, start, mid))) lo = mid;
-      else hi = mid;
-    }
-    const edge = lerp(center, start, hi);
-    return Math.hypot(start.x - edge.x, start.y - edge.y) > 0.01 ? [linePiece(edge, start), ...pieces] : pieces;
-  }
+  if (!inside(start)) return inside(center) ? leadIn(pieces, inside, center) : pieces;
   for (let i = 0; i < pieces.length; i++) {
     for (let k = 1; k <= CUT_SCAN; k++) {
       if (inside(bezierPoint(...pieces[i], k / CUT_SCAN))) continue;
@@ -695,8 +730,8 @@ const reversed = (pieces: Cubic[]): Cubic[] => pieces.map(([a, b, c, d]): Cubic 
  * Cut a course to run from the source's outline to the target's (#416).
  * The pieces are kept exactly, only cut where they cross an outline, so the
  * line drawn is show_graph's own. Enlarged, show_graph's ovals and
- * PsyNeuView's nodes differ: a course that starts short of an outline gets a
- * straight lead-in from it. Null when nothing is left outside both (the nodes
+ * PsyNeuView's nodes differ: a course that starts short of an outline is
+ * carried on to it along its own curve (#771). Null when nothing is left outside both (the nodes
  * overlap, or the course never leaves one).
  */
 export function cutToOutlines(
@@ -755,7 +790,9 @@ export function selfLoopLines(edges: Edge[], placed: Pick<Placed, "boxes">, cour
   const out: Point[][] = [];
   const { chosen, defaultWidth } = useEdgeLineStore.getState();
   const reach = loopReachFor(2 * useGraphSettings.getState().arrowheadSize * edgeArrowheadScale(chosen ?? defaultWidth));
-  for (const id of new Set(edges.filter((e) => e.source === e.target).map((e) => e.source))) {
+  // In the order the canvas gives way in (`earlierLoops`), each clear of the
+  // loops before it.
+  for (const id of [...new Set(edges.filter((e) => e.source === e.target).map((e) => e.source))].sort()) {
     const b = placed.boxes.get(id);
     if (!b) continue;
     const oval = { cx: b.x + b.w / 2, cy: b.y + b.h / 2, a: b.w / 2, b: b.h / 2 };
@@ -763,7 +800,7 @@ export function selfLoopLines(edges: Edge[], placed: Pick<Placed, "boxes">, cour
     const others = solid
       .filter((n) => n.id !== id)
       .map((n) => ({ x: n.x - gap, y: n.y - gap, w: n.w + 2 * gap, h: n.h + 2 * gap }));
-    const loop = placeSelfLoop(oval, courses, (p) => onShapeBoundary(oval, shape, p), others, undefined, reach);
+    const loop = placeSelfLoop(oval, [...courses, ...out], (p) => onShapeBoundary(oval, shape, p), others, undefined, reach);
     out.push(samplePath(loop.path, 24));
   }
   return out;

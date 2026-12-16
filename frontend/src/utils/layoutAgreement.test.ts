@@ -1,5 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { loopLook, measureAgreement, measureSelfLoops, measureShapes, share, type Box, type Center, type DrawnLoop } from "./layoutAgreement";
+import {
+  COURSE_CORNER,
+  COURSE_EXTRA_PIECES,
+  loopLook,
+  measureAgreement,
+  measureCourse,
+  measureCourses,
+  measureSelfLoops,
+  measureShapes,
+  share,
+  sharpestCorner,
+  type Box,
+  type Center,
+  type DrawnLoop,
+  type LinePiece,
+} from "./layoutAgreement";
 import { shapeFromShowGraph } from "./nodeShape";
 
 const box = (cx: number, cy: number, w = 100, h = 40): Box => ({ x: cx - w / 2, y: cy - h / 2, w, h });
@@ -131,5 +146,62 @@ describe("measureSelfLoops", () => {
 
   it("counts only loops both pictures draw", () => {
     expect(measureSelfLoops(new Map([["a", loop(80, 20, 0)]]), new Map()).loops).toBe(0);
+  });
+});
+
+describe("a line against show_graph's course (#771)", () => {
+  const at = (x: number, y: number): Center => ({ x, y });
+  const straight = (a: Center, b: Center): LinePiece => [
+    a, at(a.x + (b.x - a.x) / 3, a.y + (b.y - a.y) / 3), at(a.x + (2 * (b.x - a.x)) / 3, a.y + (2 * (b.y - a.y)) / 3), b,
+  ];
+  // show_graph's arc from a to b, over the top.
+  const arc: LinePiece = [at(50, 0), at(100, -40), at(200, -40), at(250, 0)];
+  const centers = new Map([["a", at(0, 0)], ["b", at(300, 0)]]);
+  const boxes = (scale: number) => new Map([...centers].map(([id, c]) => [id, box(c.x * scale + 40, c.y * scale + 70, 90, 90)]));
+  const scaled = (pieces: LinePiece[], scale: number) => pieces.map((c) => c.map((p) => at(p.x * scale + 40, p.y * scale + 70)) as LinePiece);
+  const measure = (pieces: LinePiece[], straightened = false) =>
+    measureCourses([{ ends: "a\u0000b", pieces, straightened }], boxes(1.2), [{ ends: "a\u0000b", pieces: [arc] }], centers);
+
+  it("finds the same course, enlarged and moved, with nothing off", () => {
+    const r = measure(scaled([arc], 1.2));
+    expect(r).toMatchObject({ lines: 1, pieces: 1, corner: 0, off: [] });
+    expect(r.stray).toBeLessThan(0.1);
+  });
+
+  it("doesn't count a course carried straight on to a smaller node as straying", () => {
+    const back = straight(at(42.2, 6.2), at(50, 0)); // along the arc's own start
+    expect(measureCourse([back, arc], [arc]).stray).toBeLessThan(0.2);
+  });
+
+  it("catches a corner where a straight lead-in meets the curve, as the horse race had", () => {
+    const leadIn = straight(at(42, 0), at(50, 0)); // towards the centre: 39 degrees off the arc
+    expect(sharpestCorner([leadIn, arc])).toBeCloseTo(38.7, 0);
+    const r = measure(scaled([leadIn, arc], 1.2));
+    expect(r.corner).toBeGreaterThan(COURSE_CORNER);
+    expect(r.off).toEqual(["a → b: a corner of 39 degrees"]);
+  });
+
+  it("catches a line pushed off its course, unless it was straightened on purpose", () => {
+    const pushed = scaled([arc], 1.2).map((c) => c.map((p) => at(p.x, p.y - 16)) as LinePiece);
+    expect(measure(pushed).off).toEqual([expect.stringMatching(/^a → b: 1[456]\.\d units off show_graph's course$/)]);
+    expect(measure(pushed, true).off).toEqual([]);
+  });
+
+  it("catches a line drawn in many pieces", () => {
+    const [a, b] = [arc[0], arc[3]];
+    const many = Array.from({ length: 22 }, (_, k) => straight(at(a.x + ((b.x - a.x) * k) / 22, 0), at(a.x + ((b.x - a.x) * (k + 1)) / 22, 0)));
+    expect(many.length).toBeGreaterThan(1 + COURSE_EXTRA_PIECES);
+    expect(measure(scaled(many, 1.2)).off[0]).toContain("22 pieces, show_graph 1");
+  });
+
+  it("matches two lines between the same nodes to the course each is nearest", () => {
+    const under: LinePiece = [at(50, 0), at(100, 40), at(200, 40), at(250, 0)];
+    const r = measureCourses(
+      scaled([under, arc], 1.2).map((c) => ({ ends: "a\u0000b", pieces: [c] })),
+      boxes(1.2),
+      [arc, under].map((c) => ({ ends: "a\u0000b", pieces: [c] })),
+      centers,
+    );
+    expect(r).toMatchObject({ lines: 2, off: [] });
   });
 });
