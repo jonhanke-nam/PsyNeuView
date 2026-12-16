@@ -163,7 +163,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     const labels = page.getByTestId("palette-category-label");
     // The full words (a soft hyphen marks where one may wrap).
     expect(await labels.evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\u00AD/g, "")))).toEqual(
-      ["Mechanisms", "Projections", "Compositions", "Functions", "Conditions"],
+      ["Compositions", "Mechanisms", "Projections", "Functions", "Conditions"],
     );
     // Never cut off: each fits inside its tile.
     for (const fits of await labels.evaluateAll((els) => els.map((e) => e.scrollWidth <= e.clientWidth + 0.5))) expect(fits).toBe(true);

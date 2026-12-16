@@ -36,9 +36,9 @@ PsyNeuLink source — the two stay in sync.
 ## 2. Add components from the palette
 
 The **Components** palette (left of the canvas) holds every PsyNeuLink building
-block, grouped as PsyNeuLink groups them: mechanisms (processing, then
-modulatory), projections, compositions and functions. Each is shown by its
-PsyNeuLink class name, such as TransferMechanism; **Names in the panel** in ⚙
+block, grouped as PsyNeuLink groups them: compositions, mechanisms (processing,
+then modulatory), projections, functions and conditions (when a node runs).
+Each component is shown by its PsyNeuLink class name, such as TransferMechanism; **Names in the panel** in ⚙
 Settings ▸ Appearance ▸ Components panel can show short names instead. The
 groups start closed so the palette opens short — **click** a heading to open
 one. Search finds a component by its class name, its short name or its group,
