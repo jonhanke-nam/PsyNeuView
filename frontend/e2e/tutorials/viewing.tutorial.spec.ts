@@ -5,8 +5,6 @@
  * picks the **Nested (all compositions)** view, which inlines every nested
  * composition into one graph (#216/#230). Verifies that graph
  * exposes the inner nodes that were hidden inside EM while nested.
- *
- * Read-only.
  */
 import { readOnlyTest as test, expect, canvasNode } from "../test-base";
 import { docsShot } from "../docsShots";

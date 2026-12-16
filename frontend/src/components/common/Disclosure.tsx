@@ -17,6 +17,7 @@
  */
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { useInspectorFolds } from "@/stores/inspectorFoldsStore";
 import { Chevron } from "./PanelEdgeHandle";
 
 export function DisclosureArrow({
@@ -57,6 +58,8 @@ export interface DisclosureDetailsProps {
   defaultOpen?: boolean;
   /** Controlled: the caller keeps whether it is open (pair with onToggle). */
   open?: boolean;
+  /** A section of the Inspector, whose fold is remembered under this name (#770). */
+  remember?: string;
   /** Called after the user opens or closes it. */
   onToggle?: (open: boolean) => void;
   style?: CSSProperties;
@@ -72,6 +75,7 @@ export function DisclosureDetails({
   children,
   defaultOpen = false,
   open: openProp,
+  remember,
   onToggle,
   style,
   summaryStyle,
@@ -81,7 +85,8 @@ export function DisclosureDetails({
   summaryTestId,
 }: DisclosureDetailsProps) {
   const [openState, setOpen] = useState(defaultOpen);
-  const open = openProp ?? openState;
+  const remembered = useInspectorFolds((s) => (remember ? s.open[remember] : undefined));
+  const open = openProp ?? remembered ?? openState;
   return (
     <details
       open={open}
@@ -92,6 +97,7 @@ export function DisclosureDetails({
         const now = (e.currentTarget as HTMLDetailsElement).open;
         if (now !== open) {
           setOpen(now);
+          if (remember) useInspectorFolds.getState().setOpen(remember, now);
           onToggle?.(now);
         }
       }}
@@ -109,3 +115,28 @@ export function DisclosureDetails({
     </details>
   );
 }
+
+/**
+ * A section's heading that folds it (#770), for a heading with a control of
+ * its own beside the title, which a <summary> can't hold. Pair with
+ * useSectionOpen, which the section reads to show or leave out what is under it.
+ */
+export function FoldTitle({ section, label, children }: { section: string; label?: string; children?: ReactNode }) {
+  const open = useSectionOpen(section);
+  return (
+    <button
+      type="button"
+      className="pnv-disclosure-toggle pnv-section-fold"
+      aria-expanded={open}
+      aria-label={label}
+      data-testid={`fold-${section}`}
+      onClick={() => useInspectorFolds.getState().setOpen(section, !open)}
+    >
+      <DisclosureArrow open={open} />
+      {children}
+    </button>
+  );
+}
+
+/** Whether a section is open: it is until it has been folded. */
+export const useSectionOpen = (section: string): boolean => useInspectorFolds((s) => s.open[section] ?? true);

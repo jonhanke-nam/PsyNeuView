@@ -1424,6 +1424,10 @@ def task_introspect(params):
     diagnostics = _compute_diagnostics(module, compositions, line_map, pnl)
 
     result = {"compositions": compositions, "lineMap": line_map, "header": header, "diagnostics": diagnostics}
+    # #770: each composition's schedule, nested ones included.
+    from app.services.schedule_reader import read_schedules
+
+    result["schedules"] = read_schedules(pnl, module, all_comps, source, line_map, name_to_var)
     if params.get("show_graph") and compositions and not developer_mode:
         try:
             result["showGraph"] = _show_graph_while_loaded(
@@ -2052,6 +2056,11 @@ def task_run(params):
 
         def on_trial(count, seconds):
             _emit_trial_progress(count, seconds, _trial_output(comp, count))
+    # #770: how often each node ran in each trial, nested compositions' too
+    # (before the timing hook, which then times only the trial).
+    from app.services.run_counts import watch_run_counts
+
+    run_counts = watch_run_counts(pnl, comp, run_kwargs)
     trial_seconds = add_trial_timing(run_kwargs, on_trial=on_trial)
 
     debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
@@ -2134,6 +2143,8 @@ def task_run(params):
         "executionTrace": execution_trace,
         "executionTrialBoundaries": execution_trial_boundaries,
         "executionCounts": execution_counts,
+        # #770: None when the run kept no record to count (compiled modes).
+        "runCounts": run_counts.result(len(trial_results)),
         "debuggerSnapshots": debugger_snapshots,
         "debuggerHookAvailable": _debugger_hook_available(),
         # #468: how long building the model took, and whether a kept build
@@ -3438,6 +3449,15 @@ def task_palette_check(params):
     except Exception:
         pass
     return {"unavailable": out, "pnl_version": version}
+
+
+def task_scheduling_conditions(params):
+    """The scheduling conditions the PsyNeuLink in use has (#770)."""
+    import psyneulink as pnl
+
+    from app.services.condition_catalog import catalog
+
+    return catalog(pnl)
 
 
 def task_connection_targets(params):
@@ -5191,12 +5211,6 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
     except Exception:
         pass
 
-    # --- Serialize scheduling conditions ---
-    scheduling = _serialize_gsc_conditions(comp)
-    basic_conditions = _serialize_basic_conditions(comp)
-    termination_conds = _serialize_termination_conditions(comp)
-    scheduler_config = _serialize_scheduler_config(comp)
-
     # #763: learning pathways make a plain Composition trainable under Python.
     # Autodiff comps are learnable by construction, so this decides only the
     # non-autodiff case. Same computation as introspector.py's in-process
@@ -5236,264 +5250,8 @@ def serialize_composition(var_name, comp, line_map, proj_name_lookup=None, name_
         "cim": cim_info,
         "controller": controller_info,
         "learning": learning_info,
-        "scheduling": scheduling,
-        "basicConditions": basic_conditions,
-        "terminationConditions": termination_conds,
-        "schedulerConfig": scheduler_config,
         "line": line_map.get(var_name),
     }
-
-
-def _operation_to_name(val):
-    """Convert a graph_scheduler Operation value to a readable name.
-
-    On Python 3.13+, Operation enum members degrade to functools.partial
-    objects, so we reverse-lookup by matching the partial's function.
-    """
-    import functools
-    if hasattr(val, 'name') and isinstance(val.name, str):
-        return val.name  # Normal enum member
-
-    if isinstance(val, functools.partial):
-        try:
-            from graph_scheduler.condition import Operation
-            for name in ['KEEP', 'REPLACE', 'DISCARD', 'MERGE', 'UNION',
-                         'INTERSECTION', 'DIFFERENCE', 'INVERSE_DIFFERENCE',
-                         'SYMMETRIC_DIFFERENCE']:
-                member = getattr(Operation, name, None)
-                if member is not None and isinstance(member, functools.partial):
-                    if member.func is val.func:
-                        return name
-        except ImportError:
-            pass
-
-    return str(val)
-
-
-def _serialize_gsc_conditions(comp):
-    """Extract GraphStructureConditions from a Composition's scheduler.
-
-    Returns a list of GSCInfo-shaped dicts.
-    """
-    try:
-        from graph_scheduler.condition import GraphStructureCondition  # noqa: F401
-    except ImportError:
-        return []
-
-    scheduler = getattr(comp, 'scheduler', None)
-    if scheduler is None:
-        return []
-
-    cond_set = getattr(scheduler, 'conditions', None)
-    if cond_set is None:
-        return []
-
-    structural = getattr(cond_set, 'conditions_structural', {})
-    if not structural:
-        return []
-
-    def _clean_name(name):
-        return re.sub(r'-\d+$', '', name) if name else name
-
-    gsc_list = []
-    for owner_node, conditions in structural.items():
-        owner_name = _clean_name(
-            owner_node.name if hasattr(owner_node, 'name') else str(owner_node)
-        )
-        for idx, gsc in enumerate(conditions):
-            gsc_type = type(gsc).__name__
-
-            # Extract target nodes
-            target_nodes = []
-            if hasattr(gsc, 'nodes') and gsc.nodes:
-                for n in gsc.nodes:
-                    target_nodes.append(
-                        _clean_name(n.name if hasattr(n, 'name') else str(n))
-                    )
-
-            # Extract operation params for _GSCWithOperations subclasses
-            params = {}
-            for attr in (
-                'owner_senders', 'owner_receivers',
-                'subject_senders', 'subject_receivers',
-            ):
-                val = getattr(gsc, attr, None)
-                if val is not None:
-                    if isinstance(val, dict):
-                        params[attr] = {
-                            (_clean_name(k.name) if hasattr(k, 'name') else str(k)):
-                            _operation_to_name(v)
-                            for k, v in val.items()
-                        }
-                    else:
-                        params[attr] = _operation_to_name(val)
-
-            for attr in (
-                'reconnect_non_subject_receivers',
-                'remove_new_self_referential_edges',
-                'prune_cycles', 'ignore_conflicts',
-            ):
-                val = getattr(gsc, attr, None)
-                if val is not None and isinstance(val, bool):
-                    params[attr] = val
-
-            gsc_list.append({
-                "id": f"gsc_{owner_name}_{idx}",
-                "type": gsc_type,
-                "owner": owner_name,
-                "nodes": target_nodes,
-                "params": params,
-            })
-
-    return gsc_list
-
-
-def _serialize_condition(cond):
-    """Recursively serialize a Condition to a JSON-friendly dict.
-
-    Handles composites (All/Any/Not) by recursing into child conditions.
-    Node references are resolved to cleaned name strings.
-    """
-    def _clean_name(name):
-        return re.sub(r'-\d+$', '', name) if name else name
-
-    def _arg_to_json(arg):
-        """Convert a condition argument to JSON-serializable form."""
-        if hasattr(arg, 'name') and hasattr(arg, 'parameters'):
-            # PsyNeuLink Component (Mechanism, Composition, etc.)
-            return {"_node": _clean_name(arg.name)}
-        if isinstance(arg, (int, float, bool, str)):
-            return arg
-        if isinstance(arg, (list, tuple)):
-            return [_arg_to_json(a) for a in arg]
-        # Check if it's a nested Condition
-        try:
-            from graph_scheduler.condition import ConditionBase
-            if isinstance(arg, ConditionBase):
-                return _serialize_condition(arg)
-        except ImportError:
-            pass
-        return str(arg)
-
-    cond_type = type(cond).__name__
-
-    # Composite conditions: All/And, Any/Or, Not, NWhen
-    if cond_type in ('All', 'Any', 'Not', 'NWhen', 'And', 'Or'):
-        children = []
-        for arg in (cond.args or []):
-            children.append(_arg_to_json(arg))
-        result = {"type": cond_type, "children": children}
-        # NWhen has an 'n' parameter
-        if cond_type == 'NWhen' and hasattr(cond, 'kwargs'):
-            n = cond.kwargs.get('n')
-            if n is not None:
-                result["n"] = n
-        return result
-
-    # Regular conditions: extract args as readable values
-    result = {"type": cond_type, "args": {}}
-
-    # Map common condition arg patterns to readable keys
-    args = cond.args or ()
-    kwargs = cond.kwargs or {}
-
-    # Most conditions have (dependency_node, n) or just (n,) patterns
-    parsed_args = []
-    for arg in args:
-        parsed_args.append(_arg_to_json(arg))
-
-    if parsed_args:
-        result["args"]["positional"] = parsed_args
-
-    for k, v in kwargs.items():
-        if k in ('_owner',):
-            continue
-        result["args"][k] = _arg_to_json(v)
-
-    # Clean up empty args
-    if not result["args"]:
-        del result["args"]
-
-    return result
-
-
-def _serialize_basic_conditions(comp):
-    """Extract basic (non-graph-structure) conditions from the scheduler.
-
-    Returns a list of {owner, condition} dicts.
-    """
-    scheduler = getattr(comp, 'scheduler', None)
-    if scheduler is None:
-        return []
-
-    cond_set = getattr(scheduler, 'conditions', None)
-    if cond_set is None:
-        return []
-
-    basic = getattr(cond_set, 'conditions_basic', {})
-    if not basic:
-        return []
-
-    def _clean_name(name):
-        return re.sub(r'-\d+$', '', name) if name else name
-
-    result = []
-    for node, cond in basic.items():
-        node_name = _clean_name(
-            node.name if hasattr(node, 'name') else str(node)
-        )
-        result.append({
-            "owner": node_name,
-            "condition": _serialize_condition(cond),
-        })
-    return result
-
-
-def _serialize_termination_conditions(comp):
-    """Extract termination conditions from the scheduler.
-
-    Returns a dict of {timeScale: condition}.
-    """
-    scheduler = getattr(comp, 'scheduler', None)
-    if scheduler is None:
-        return {}
-
-    term_conds = getattr(scheduler, 'termination_conds', None)
-    if not term_conds:
-        return {}
-
-    result = {}
-    for time_scale, cond in term_conds.items():
-        key = time_scale.name if hasattr(time_scale, 'name') else str(time_scale)
-        result[key] = _serialize_condition(cond)
-    return result
-
-
-def _serialize_scheduler_config(comp):
-    """Extract scheduler configuration metadata."""
-    scheduler = getattr(comp, 'scheduler', None)
-    if scheduler is None:
-        return {}
-
-    result = {}
-
-    mode = getattr(scheduler, 'mode', None)
-    if mode is not None:
-        result["mode"] = mode.name if hasattr(mode, 'name') else str(mode)
-
-    # Consideration queue: the actual execution order
-    cq = getattr(scheduler, 'consideration_queue', None)
-    if cq:
-        def _clean_name(name):
-            return re.sub(r'-\d+$', '', name) if name else name
-        # Each step is a set: sorted, so two builds of a model describe it
-        # alike (#476; the order a set comes out in varies between builds).
-        result["considerationQueue"] = [
-            sorted(_clean_name(n.name) if hasattr(n, 'name') else str(n) for n in step)
-            for step in cq
-        ]
-
-    return result
 
 
 def _get_constructor_kwargs(cls):
@@ -5772,6 +5530,7 @@ def _handle_one_task(payload_str: str) -> str:
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
         "palette_check": task_palette_check,
+        "scheduling_conditions": task_scheduling_conditions,
     }
 
     try:

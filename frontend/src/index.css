@@ -397,6 +397,8 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
   outline-offset: 0;
 }
 /* !important: these rows draw their own resting background inline. */
+/* A section heading that folds it (#770): the heading's own text, as a button. */
+.pnv-section-fold { display: inline-flex; align-items: center; padding: 0; border: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .pnv-disclosure-toggle:hover { background: var(--pnv-selection-hover) !important; }
 
 /* #593: the graph Legend's title, the handle it is dragged by. A real button
