@@ -11,7 +11,7 @@
 
 import { create } from "zustand";
 
-import { beginModelOpen, mayDiscard, mayShowOpened } from "@/utils/modelOpenSequence";
+import { beginModelOpen, mayShowOpened } from "@/utils/modelOpenSequence";
 import { record } from "@/utils/activityLog";
 import { applyAppEdit } from "@/utils/assistantApply";
 import { contextFor, setProposalState, sha256Hex, withProposal } from "@/utils/assistantProposals";
@@ -668,6 +668,9 @@ async function fetchReviewStatus(path: string): Promise<Pick<ReviewOffer, "conte
  * answers is turned into the review offer by `noteUnreviewedResponse`.
  */
 export async function openModelPath(path: string): Promise<boolean> {
+  // Loaded here, not at the top: the browser tests' helpers import this store,
+  // and the tutorial guard the question needs can't be loaded outside the app.
+  const { mayDiscard } = await import("@/utils/discardQuestion");
   if (!mayDiscard()) return false;
   const ticket = beginModelOpen();
   const resp = await fetch("/api/model/load", {

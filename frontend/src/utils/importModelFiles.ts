@@ -16,7 +16,8 @@ import { useLayoutStore } from "@/stores/layoutStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { appendModelView, modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { guardOpen } from "@/utils/tutorialGuard";
-import { beginModelOpen, mayDiscard, mayShowOpened } from "@/utils/modelOpenSequence";
+import { beginModelOpen, mayShowOpened } from "@/utils/modelOpenSequence";
+import { mayDiscard } from "@/utils/discardQuestion";
 
 /** Extensions the importer understands — also the file picker's `accept`. */
 export const IMPORTABLE_EXTENSIONS = [".py", ".pnlproject"] as const;

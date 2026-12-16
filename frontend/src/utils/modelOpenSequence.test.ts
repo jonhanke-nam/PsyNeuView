@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useModelStore } from "@/stores/modelStore";
 import { useFailedOpenStore } from "@/stores/failedOpenStore";
-import { beginModelOpen, isNewestModelOpen, mayDiscard, mayShowOpened, reportFailedOpen, withStillShowing } from "./modelOpenSequence";
+import { beginModelOpen, isNewestModelOpen, mayShowOpened, reportFailedOpen, withStillShowing } from "./modelOpenSequence";
+import { mayDiscard } from "@/utils/discardQuestion";
 
 /** An answer that arrives when the test says so. */
 function later<T>() {

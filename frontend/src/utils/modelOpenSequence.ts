@@ -13,7 +13,8 @@
  * up late is dropped without a word: the person has moved on.
  *
  * The model on screen can be typed in until the answer arrives, so whether its
- * unsaved code may go is asked twice (#822): before the open, in `mayDiscard`,
+ * unsaved code may go is asked twice (#822): before the open, in `mayDiscard`
+ * (discardQuestion.ts),
  * and when the answer is here, about what was typed since, in `mayShowOpened`.
  * Every way of opening a model asks both.
  */
@@ -25,7 +26,6 @@ import { useStatusStore } from "@/stores/statusStore";
 import { record } from "@/utils/activityLog";
 import { turnsDone } from "@/utils/editQueue";
 import { rebuildGraph } from "@/utils/graphView";
-import { discardIsApproved } from "@/utils/tutorialGuard";
 import { t } from "@/i18n/language";
 
 let newest = 0;
@@ -33,14 +33,6 @@ let newest = 0;
 /** The model on screen when the newest open was asked for. Its unsaved code has been asked about. */
 let left: { filePath: string | null; source: string; savedSource: string | null } | null = null;
 
-/** Ask before unsaved code goes (#345). True when there is none, or it may go. */
-export function mayDiscard(then = "Load"): boolean {
-  const { filePath, source, savedSource } = useModelStore.getState();
-  if (!filePath || source === savedSource) return true;
-  // Already answered: the learner chose not to save these (#172).
-  if (discardIsApproved()) return true;
-  return window.confirm(`You have unsaved changes that will be lost. ${then} anyway?`);
-}
 
 /** Take a ticket for an open that is about to ask the server for a model. */
 export function beginModelOpen(): number {

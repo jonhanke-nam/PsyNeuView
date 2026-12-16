@@ -129,7 +129,8 @@ import { EditingPsyNeuLinkMark } from "./EditingPsyNeuLinkMark";
 import { useAskModelAccess, useModelAccess } from "@/hooks/useModelAccess";
 import { useModelTagsStore } from "@/stores/modelTagsStore";
 import { appendModelView, modelViewOptions, showGraphLoadRequest } from "@/utils/showGraphLoadRequest";
-import { beginModelOpen, isNewestModelOpen, mayDiscard, mayShowOpened, reportFailedOpen } from "@/utils/modelOpenSequence";
+import { beginModelOpen, isNewestModelOpen, mayShowOpened, reportFailedOpen } from "@/utils/modelOpenSequence";
+import { mayDiscard } from "@/utils/discardQuestion";
 import { ioRowViolations } from "@/utils/ioRows";
 import { canvasTidyHandle, onCanvasNodesChanged } from "@/stores/ioRowsStore";
 
