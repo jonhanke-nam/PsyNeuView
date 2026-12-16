@@ -137,6 +137,14 @@ export function sample(pieces: Cubic[]): Sampled {
   };
 }
 
+const samples = new WeakMap<Cubic[], Sampled>();
+/** `sample`, remembered for these very pieces: the passes look at the same courses many times. Not to be changed by the caller. */
+export function sampleOnce(pieces: Cubic[]): Sampled {
+  let got = samples.get(pieces);
+  if (!got) samples.set(pieces, (got = sample(pieces)));
+  return got;
+}
+
 /**
  * A course's move: its two ends' shifts blended along it, and one bow along
  * `normal`, peaking at `peak` (a share of the line).
@@ -271,26 +279,60 @@ function onOutline(b: SolidBox, p: Point): Point {
 
 /** Samples of every line in a grid, for finding what runs near what. */
 export class Grid {
+  /** Each cell's samples, as line and sample number in turn, in that order. */
   private cells = new Map<number, number[]>();
-  constructor(private lines: Point[][], private cell: number) {
-    lines.forEach((pts, e) => {
+  private lines: Point[][];
+  constructor(lines: Point[][], private cell: number) {
+    this.lines = [...lines];
+    this.lines.forEach((pts, e) => {
       for (let k = 0; k < pts.length; k++) {
-        const key = this.key(Math.floor(pts[k].x / cell), Math.floor(pts[k].y / cell));
+        const key = this.keyOf(pts[k]);
         const list = this.cells.get(key);
         if (list) list.push(e, k);
         else this.cells.set(key, [e, k]);
       }
     });
   }
+  /** How many lines it holds. */
+  get size() {
+    return this.lines.length;
+  }
   private key(gx: number, gy: number) {
     return (gx + 50000) * 100000 + (gy + 50000);
   }
-  /** The other lines' samples within `r` of `p` (r ≤ cell). */
+  private keyOf(p: Point) {
+    return this.key(Math.floor(p.x / this.cell), Math.floor(p.y / this.cell));
+  }
+  /** Line `e` now runs through `pts`: the same grid as one made afresh, for the cost of one line. */
+  move(e: number, pts: Point[]) {
+    for (const key of new Set(this.lines[e].map((p) => this.keyOf(p)))) {
+      const list = this.cells.get(key)!;
+      const rest: number[] = [];
+      for (let q = 0; q < list.length; q += 2) if (list[q] !== e) rest.push(list[q], list[q + 1]);
+      this.cells.set(key, rest);
+    }
+    this.lines[e] = pts;
+    const mine = new Map<number, number[]>();
+    pts.forEach((p, k) => {
+      const key = this.keyOf(p);
+      const list = mine.get(key);
+      if (list) list.push(e, k);
+      else mine.set(key, [e, k]);
+    });
+    for (const [key, add] of mine) {
+      const list = this.cells.get(key) ?? [];
+      let at = 0;
+      while (at < list.length && list[at] < e) at += 2;
+      this.cells.set(key, [...list.slice(0, at), ...add, ...list.slice(at)]);
+    }
+  }
+  /** The other lines' samples within `r` of `p`. */
   near(p: Point, self: number, r: number, visit: (e: number, k: number, d: number) => void) {
-    const gx = Math.floor(p.x / this.cell), gy = Math.floor(p.y / this.cell);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const list = this.cells.get(this.key(gx + dx, gy + dy));
+    // Only the cells within reach: one or two of them, mostly.
+    const gx1 = Math.floor((p.x + r) / this.cell), gy1 = Math.floor((p.y + r) / this.cell);
+    for (let gx = Math.floor((p.x - r) / this.cell); gx <= gx1; gx++) {
+      for (let gy = Math.floor((p.y - r) / this.cell); gy <= gy1; gy++) {
+        const list = this.cells.get(this.key(gx, gy));
         if (!list) continue;
         for (let q = 0; q < list.length; q += 2) {
           const e = list[q];
@@ -306,10 +348,11 @@ export class Grid {
   }
   /** Whether any other line comes within `r` of `p`. */
   any(p: Point, self: number, r: number): boolean {
-    const gx = Math.floor(p.x / this.cell), gy = Math.floor(p.y / this.cell);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const list = this.cells.get(this.key(gx + dx, gy + dy));
+    // Only the cells within reach: one or two of them, mostly.
+    const gx1 = Math.floor((p.x + r) / this.cell), gy1 = Math.floor((p.y + r) / this.cell);
+    for (let gx = Math.floor((p.x - r) / this.cell); gx <= gx1; gx++) {
+      for (let gy = Math.floor((p.y - r) / this.cell); gy <= gy1; gy++) {
+        const list = this.cells.get(this.key(gx, gy));
         if (!list) continue;
         for (let q = 0; q < list.length; q += 2) {
           if (list[q] === self) continue;
@@ -323,29 +366,25 @@ export class Grid {
   }
 }
 
-/** How much of `pts` (in samples) runs within `r` (TOUCH) of another line. */
-function touching(pts: Point[], self: number, grid: Grid, r = TOUCH): number {
-  let n = 0;
-  for (const p of pts) if (grid.any(p, self, r)) n++;
-  return n;
-}
-
 /** Running along one other line for more than this many samples (over 30 units) puts the one on the other. */
 const ON_RUN = 10;
 
-/** How many other lines `pts` runs on: within TOUCH for more than ON_RUN samples. */
-function linesUnder(pts: Point[], self: number, grid: Grid): number {
-  const count = new Map<number, { n: number; at: number }>();
-  for (let k = 0; k < pts.length; k++) {
-    grid.near(pts[k], self, TOUCH, (e) => {
-      const c = count.get(e);
-      if (!c) count.set(e, { n: 1, at: k });
-      else if (c.at !== k) { c.n++; c.at = k; }
-    });
-  }
-  let n = 0;
-  for (const c of count.values()) if (c.n > ON_RUN) n++;
-  return n;
+/**
+ * What `pts` runs on: how many of its samples are within TOUCH of another
+ * line (`touching`), and how many other lines it is that near for more than
+ * ON_RUN samples (`under`).
+ */
+function runsOn(pts: Point[], self: number, grid: Grid): { touching: number; under: number } {
+  const n = new Int32Array(grid.size), at = new Int32Array(grid.size).fill(-1);
+  let touching = 0, last = -1, k = 0;
+  const visit = (e: number) => {
+    if (last !== k) { last = k; touching++; }
+    if (at[e] !== k) { at[e] = k; n[e]++; }
+  };
+  for (; k < pts.length; k++) grid.near(pts[k], self, TOUCH, visit);
+  let under = 0;
+  for (const c of n) if (c > ON_RUN) under++;
+  return { touching, under };
 }
 
 type Side = "top" | "bottom" | "left" | "right";
@@ -457,12 +496,12 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
   const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
   const courses = [...input].filter((c) => c.pieces.length).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const boxes = new Map(solid.map((b) => [b.id, b]));
-  const sampled = courses.map((c) => sample(c.pieces));
+  const sampled = courses.map((c) => sampleOnce(c.pieces));
   // show_graph's own changes of direction, the most each line may have plus one.
   const smooth = (pts: Point[]) => smoothness(resample(pts, 2), { step: 2 });
   const ownChanges = sampled.map((s) => smooth(s.pts).changes);
   const moves: Move[] = courses.map(() => NO_MOVE);
-  let current = sampled.map((s) => s.pts);
+  const current = sampled.map((s) => s.pts);
 
   const acceptable = (i: number, m: Move): Point[] | null => {
     const c = courses[i];
@@ -493,15 +532,23 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
     return pts;
   };
 
+  // One grid for all the steps below, each moved line moved in it.
+  const all = [...current, ...fixed];
+  const grid = new Grid(all, NEAR * 2);
+  const gridHas = (i: number) => {
+    if (all[i] === current[i]) return;
+    all[i] = current[i];
+    grid.move(i, current[i]);
+  };
+
   // A′: spread crowded ends.
   const shifts = endShifts(courses, sampled, boxes);
   if (shifts.size) {
-    const grid = new Grid([...current, ...fixed], NEAR * 2);
+    // Each against the lines as they were; the grid follows once all are done.
     courses.forEach((_, i) => {
       const d0 = shifts.get(`${i}|s`), d1 = shifts.get(`${i}|t`);
       if (!d0 && !d1) return;
-      const before = touching(current[i], i, grid);
-      const onBefore = linesUnder(current[i], i, grid);
+      const before = runsOn(current[i], i, grid);
       // #597: both ends spread, then either alone, scored by the routing
       // order. An end left crowded is overlap (its line stays on the others
       // at the node), so both ends win when that passes.
@@ -512,7 +559,9 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
         ].map((c) => ({ ...c, pts: null as Point[] | null })),
         (c) => {
           const pts = (c.pts = acceptable(i, c.m));
-          if (!pts || touching(pts, i, grid) > before || linesUnder(pts, i, grid) > onBefore) return null;
+          if (!pts) return null;
+          const now = runsOn(pts, i, grid);
+          if (now.touching > before.touching || now.under > before.under) return null;
           return { hidden: 0, overlap: c.crowded, length: lengthOf(pts), controlPoints: courses[i].pieces.length - 1 };
         },
         (sc) => sc.overlap === 0,
@@ -524,14 +573,14 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
     });
   }
 
+  courses.forEach((_, i) => gridHas(i));
+
   // C′: bow whole lines apart where they run together. Each line takes a
   // lane among the lines it runs along, an offset across them within
   // ±MAX_NUDGE, in the order they lie across, and is bowed out to it by one
   // hump that peaks where it runs along them. A move that breaks a rule, or
   // doesn't leave the line touching less, is halved, then dropped.
   for (let round = 0; round < ROUNDS; round++) {
-    let all = [...current, ...fixed];
-    let grid = new Grid(all, NEAR * 2);
     const tangent = (pts: Point[], k: number) => {
       const a = pts[Math.max(0, k - 3)], b = pts[Math.min(pts.length - 1, k + 3)];
       const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
@@ -601,9 +650,8 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       let lane = Math.max(-MAX_NUDGE, Math.min(MAX_NUDGE, (rank - (k - 1) / 2) * gap));
       if (Math.abs(lane) < 0.5) return; // the middle lane stays where it is
       const peak = Math.max(0.2, Math.min(0.8, u / ownN));
-      const before = touching(pts, i, grid);
-      if (!before) return;
-      const onBefore = linesUnder(pts, i, grid);
+      const before = runsOn(pts, i, grid);
+      if (!before.touching) return;
       // #597: the full lane, half and a quarter of it, as the router bows
       // a line into its lane: of those that leave the line touching less,
       // scored by the routing order, where the share of the lane given up
@@ -617,7 +665,9 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
         tries,
         (c) => {
           const moved = (c.pts = acceptable(i, c.m));
-          if (!moved || touching(moved, i, grid) >= before || linesUnder(moved, i, grid) > onBefore) return null;
+          if (!moved) return null;
+          const now = runsOn(moved, i, grid);
+          if (now.touching >= before.touching || now.under > before.under) return null;
           const length = lengthOf(moved);
           return { hidden: 0, overlap: (1 - c.frac) * length, length, controlPoints: courses[i].pieces.length - 1 };
         },
@@ -627,8 +677,7 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
         moves[i] = got.best.m;
         current[i] = got.best.pts!;
         changed = true;
-        all = [...current, ...fixed];
-        grid = new Grid(all, NEAR * 2);
+        gridHas(i);
       }
     });
     if (!changed) break;
@@ -646,7 +695,6 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       (endsAt.get(id) ?? endsAt.set(id, []).get(id)!).push({ i, start });
     }
   });
-  let last: Grid | null = null;
   for (const [id, ends] of endsAt) {
     const box = boxes.get(id);
     if (!box || ends.length < 2) continue;
@@ -663,9 +711,7 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
       const own = endOf(sampled[e.i].pts, e.start);
       const { side, u } = sideOf(box, here);
       const half = (side === "top" || side === "bottom" ? box.w : box.h) / 2 || 1;
-      last ??= new Grid([...current, ...fixed], NEAR * 2);
-      const before = touching(current[e.i], e.i, last);
-      const onBefore = linesUnder(current[e.i], e.i, last);
+      const before = runsOn(current[e.i], e.i, grid);
       let best: { m: Move; pts: Point[]; shared: number; by: number } | null = null;
       for (const by of [3, -3, 6, -6, 9, -9, 12, -12]) {
         const to = onSide(box, side, Math.max(-0.95, Math.min(0.95, u + by / half)));
@@ -674,14 +720,16 @@ export function separateCourses(input: CourseIn[], solid: SolidBox[], fixed: Poi
         if (Math.hypot(d.x, d.y) > MAX_NUDGE || left >= (best?.shared ?? shared)) continue;
         const m = e.start ? { ...moves[e.i], d0: d } : { ...moves[e.i], d1: d };
         const pts = acceptable(e.i, m);
-        if (!pts || touching(pts, e.i, last) > before || linesUnder(pts, e.i, last) > onBefore) continue;
+        if (!pts) continue;
+        const now = runsOn(pts, e.i, grid);
+        if (now.touching > before.touching || now.under > before.under) continue;
         best = { m, pts, shared: left, by };
         if (!left) break;
       }
       if (!best) continue;
       moves[e.i] = best.m;
       current[e.i] = best.pts;
-      last = null;
+      gridHas(e.i);
     }
   }
 

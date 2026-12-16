@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hump, MAX_NUDGE, movePieces, NO_MOVE, sample, separateCourses, splitAt, type CourseIn, type SolidBox } from "./separateCourses";
+import { Grid, hump, MAX_NUDGE, movePieces, NO_MOVE, sample, separateCourses, splitAt, type CourseIn, type SolidBox } from "./separateCourses";
 import { samplePieces } from "./showGraphLayout";
 import { sharpestCorner } from "./layoutAgreement";
 import { resample, smoothness } from "./curveSmoothness";
@@ -157,5 +157,23 @@ describe("two ends on one point of a node (#771)", () => {
     const { moved } = separateCourses(courses, nodes);
     const ends = courses.map((c) => (moved.get(c.id) ?? c.pieces).slice(-1)[0][3]);
     expect(Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y)).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("Grid (#771)", () => {
+  it("a line moved in it is found exactly as in a grid made afresh, in the same order", () => {
+    const line = (y: number, slope = 0) => Array.from({ length: 60 }, (_, k) => ({ x: k * 3, y: y + k * slope }));
+    const before = [line(0), line(4), line(9, 0.2)];
+    const after = [line(0), line(14, -0.1), line(9, 0.2)];
+    const moved = new Grid(before, 24);
+    moved.move(1, after[1]);
+    const fresh = new Grid(after, 24);
+    const found = (g: Grid) => {
+      const out: [number, number][] = [];
+      for (const p of line(6, 0.1)) g.near(p, 0, 12, (e, k) => out.push([e, k]));
+      return out;
+    };
+    expect(found(fresh).length).toBeGreaterThan(50);
+    expect(found(moved)).toEqual(found(fresh));
   });
 });

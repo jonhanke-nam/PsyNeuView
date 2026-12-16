@@ -29,7 +29,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { Point, ShowGraphCurve } from "@/stores/showGraphCurvesStore";
 import { LEARNED_PROJECTION_NODE } from "@/utils/learnedProjections";
 import { boundaryDir, nodeShapeFor, onShapeBoundary, type NodeShape, type ShapedNodeData } from "@/utils/nodeShape";
-import { Grid, MAX_NUDGE, sample, separateCourses, type SolidBox } from "@/utils/separateCourses";
+import { Grid, MAX_NUDGE, sampleOnce, separateCourses, type SolidBox } from "@/utils/separateCourses";
 import { clearCourses } from "@/utils/clearCourses";
 import { straightenCourses } from "@/utils/straightenCourses";
 import { currentLineNodeGap } from "@/stores/lineNodeGapStore";
@@ -970,7 +970,7 @@ const CROSSING = 4;
 /** How much of each line runs on another (its samples within 5 units of one), by id (#694). */
 function linesOnLines(curves: Record<string, ShowGraphCurve>): Map<string, number> {
   const ids = Object.keys(curves);
-  const lines = ids.map((id) => sample(curves[id].pieces).pts);
+  const lines = ids.map((id) => sampleOnce(curves[id].pieces).pts);
   const grid = new Grid(lines, 10);
   const out = new Map<string, number>();
   lines.forEach((pts, i) => {

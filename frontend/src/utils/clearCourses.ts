@@ -46,6 +46,7 @@ import {
   Grid,
   MAX_NUDGE,
   sample,
+  sampleOnce,
   shiftPieces,
   splitAt,
   splitPiece,
@@ -298,14 +299,14 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
   if (setting <= 0 || !courses.length) return { moved, left, ms: 0 };
   const gap = setting + MARGIN;
   const outlines = solid.map(outlineOf);
-  const sampled = courses.map((c) => sample(c.pieces));
+  const sampled = courses.map((c) => sampleOnce(c.pieces));
   const current = sampled.map((s) => s.pts);
   let grid: Grid | null = null;
   const gridNow = () => (grid ??= new Grid(current, GRID_CELL));
 
   const curPieces = courses.map((c) => c.pieces);
   const ownChanges: (number | undefined)[] = [];
-  const ownOf = (j: number) => (ownChanges[j] ??= changesOf(sample(courses[j].original).pts).changes);
+  const ownOf = (j: number) => (ownChanges[j] ??= changesOf(sampleOnce(courses[j].original).pts).changes);
   // What a line is moved to keep: the gap and a unit (MARGIN), or, where
   // that can't be had without crowding other lines, the gap itself.
   let want = gap;
@@ -331,13 +332,13 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
   const touches = (pts: Point[], self: number, g: Grid) => {
     count.fill(0);
     seen.fill(-1);
-    for (let k = 0; k < pts.length; k += 2) {
-      g.near(pts[k], self, TOUCH + APART, (e) => {
-        if (seen[e] === k) return;
-        seen[e] = k;
-        count[e]++;
-      });
-    }
+    let k = 0;
+    const visit = (e: number) => {
+      if (seen[e] === k) return;
+      seen[e] = k;
+      count[e]++;
+    };
+    for (; k < pts.length; k += 2) g.near(pts[k], self, TOUCH + APART, visit);
     const out = new Map<number, number>();
     count.forEach((n, e) => { if (n) out.set(e, n); });
     return out;
@@ -353,7 +354,7 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
     moved.set(courses[j].id, { pieces: got.pieces, how });
     curPieces[j] = got.pieces;
     current[j] = got.pts;
-    grid = null;
+    grid?.move(j, got.pts);
     touched = new Map();
   };
 
@@ -409,7 +410,7 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
       const moves = new Map<number, { pts: Point[]; u: number[]; rise: (u: number) => number }>();
       for (const { j, by } of pushed) {
         if (after[j] !== current[j]) return null; // it would have to move twice
-        const uj = sample(curPieces[j]).u;
+        const uj = sampleOnce(curPieces[j]).u;
         let top = { k: -1, d: 0 };
         const lift: { k: number; d: number }[] = [];
         nearestOn(current[j], by.pts).forEach(({ d: best, at }, k) => {
@@ -474,7 +475,7 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
     if (!close.length) return true;
     const before = close.reduce((n, v) => n + v.ks.length, 0);
     const alongBefore = touchesNow(i);
-    const u = moved.has(c.id) ? sample(curPieces[i]).u : sampled[i].u;
+    const u = moved.has(c.id) ? sampleOnce(curPieces[i]).u : sampled[i].u;
 
     // 1. One bow, away from the nearest node. Where that would put the line
     //    on another running beside it (two lines along one corridor past the
@@ -550,7 +551,7 @@ export function clearCourses(input: ClearIn[], solid: SolidBox[], setting: numbe
     // #597: every bow that passes, scored by the routing order; the reroute
     // only when none of them keeps to show_graph's course.
     const strays = (ps: Point[], j = i) => {
-      const original = sample(courses[j].original).pts;
+      const original = sampleOnce(courses[j].original).pts;
       let most = 0;
       for (let k = 0; k < ps.length; k += 2) {
         let least = Infinity;
