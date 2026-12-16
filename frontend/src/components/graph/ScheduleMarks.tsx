@@ -18,7 +18,8 @@ import { useScheduleFocus } from "@/stores/scheduleFocusStore";
 import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
 import type { Box, P } from "@/utils/lineNamePlacement";
 import { graphNodeFor, partsText, sentence } from "@/utils/schedule";
-import { neverFinishes, neverRuns, scheduleTrouble } from "@/utils/scheduleChecks";
+import { neverFinishes, neverRuns, noLimit, scheduleTrouble } from "@/utils/scheduleChecks";
+import { noLimitWords } from "@/components/inspector/scheduling/NeverFinishes";
 import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
 import { MARK_SIZE, placeScheduleMarks, type Drawn, type NodeToMark } from "@/utils/scheduleMarkPlacement";
 import { linePoints } from "./LineNamePlacer";
@@ -48,6 +49,8 @@ function useMarks(): Mark[] {
     const out: Mark[] = [];
     for (const schedule of schedules) {
       const wrong = new Set([...neverRuns(schedule), ...(neverFinishes(schedules, schedule)?.nodes ?? [])]);
+      // What a trial waits for with nothing to end it: at the node that waits (#799).
+      const endless = noLimit(schedules, schedule);
       const said = new Map<string, { varName: string | null; words: string[] }>();
       // Which kind it is, as the Inspector's two headings say it.
       for (const [start, placed] of [["", schedule.conditions], ["Order: ", schedule.ordering]] as const) {
@@ -61,7 +64,8 @@ function useMarks(): Mark[] {
         const node = graphNodeFor(nodes, name, varName);
         if (!node || out.some((m) => m.nodeId === node.id)) continue;
         const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, name) : null;
-        out.push({ nodeId: node.id, name, kind: trouble?.level ?? "condition", words: [...(trouble ? [trouble.words.replace(/\.$/, "")] : []), ...words].join(". ") });
+        const says = trouble?.words ?? (endless?.needs.some((n) => n.owner === name) ? noLimitWords(endless, catalog) : null);
+        out.push({ nodeId: node.id, name, kind: trouble?.level ?? (says ? "warning" : "condition"), words: [...(says ? [says.replace(/\.$/, "")] : []), ...words].join(". ") });
       }
     }
     // Inside a composition that is folded, the folded node has the sign.

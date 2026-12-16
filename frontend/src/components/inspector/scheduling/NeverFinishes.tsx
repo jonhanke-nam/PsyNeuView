@@ -10,8 +10,8 @@ import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useScheduleFocus } from "@/stores/scheduleFocusStore";
-import { graphNodeFor, partsText, stopSentence, type Schedule } from "@/utils/schedule";
-import { deadNodes, neverFinishes, scheduleTrouble, trialsInARow, type NeverFinishes } from "@/utils/scheduleChecks";
+import { graphNodeFor, isNodeRef, partsText, sentence, stopSentence, type Catalog, type Schedule } from "@/utils/schedule";
+import { and, deadNodes, neverFinishes, noLimit, scheduleTrouble, trialsInARow, type NeverFinishes, type NoLimit } from "@/utils/scheduleChecks";
 import { orNotify, removeCondition, setStop } from "@/utils/scheduleEdits";
 import { Says, ShowInCode, type Px } from "./parts";
 
@@ -53,8 +53,17 @@ export function notStarted(why: NeverFinishes, what: "run" | "learn") {
   );
 }
 
+/** "This trial has no limit. It ends only when DECISION's value is at least 5." */
+export function noLimitWords({ needs }: NoLimit, catalog: Catalog | null): string {
+  const says = needs.map(({ owner, condition: c }) =>
+    c.type === "WhenFinished" && isNodeRef(c.args.dependency)
+      ? `when ${c.args.dependency.node} reaches its threshold`
+      : partsText(sentence(c, catalog, { owner: owner ?? undefined })));
+  return `This trial has no limit. It ends only ${says.length ? and([...new Set(says)]) : "when a value is reached, and no one can say that it will be"}.`;
+}
+
 /** What the sign beside Run says of the whole model, what is inside it too: the worst there is. */
-function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | null): { kind: SignKind; short: string; words: string } | null {
+function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | null, catalog: Catalog | null): { kind: SignKind; short: string; words: string } | null {
   if (why) return { kind: "error", short: why.trial === 0 ? "Can never finish" : `Can't get past trial ${why.trial}`, words: cantFinish(why) };
   const inside = [...schedule.path, schedule.name];
   const all = [schedule, ...schedules.filter((s) => inside.every((n, i) => s.path[i] === n))];
@@ -66,6 +75,8 @@ function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | 
       words: troubles.map((t) => t.trouble!.words).join(" "),
     };
   }
+  const endless = all.map((s) => noLimit(schedules, s)).find(Boolean);
+  if (endless) return { kind: "warning", short: "No limit on a trial", words: noLimitWords(endless, catalog).replace(/\.$/, "") };
   const n = all.reduce((sum, s) => sum + new Set([...s.conditions, ...s.ordering].map((c) => c.owner)).size, 0);
   return n === 0 ? null : {
     kind: "condition", short: n === 1 ? "1 condition" : `${n} conditions`,
@@ -77,7 +88,8 @@ function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | 
 export function RunSign({ composition, why, testId }: { composition: string | null | undefined; why: NeverFinishes | null; testId: string }) {
   const schedules = useModelStore((s) => s.schedules);
   const schedule = scheduleNamed(schedules, composition);
-  const sign = useMemo(() => schedule && signOf(schedules, schedule, why), [schedules, schedule, why]);
+  const catalog = useConditionCatalog();
+  const sign = useMemo(() => schedule && signOf(schedules, schedule, why, catalog), [schedules, schedule, why, catalog]);
   if (!sign || !schedule) return null;
   return (
     <Button

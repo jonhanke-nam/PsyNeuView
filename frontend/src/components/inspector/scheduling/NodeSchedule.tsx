@@ -17,11 +17,12 @@ import {
   canRewrite, defaultSentence, graphNodeFor, lines, mentions, ranWords, stepOf, toSpec, waitsFor, withLine,
   type Condition, type ConditionSpec, type NodeCondition, type OrderingCondition, type Schedule,
 } from "@/utils/schedule";
-import { scheduleTrouble } from "@/utils/scheduleChecks";
+import { noLimit, scheduleTrouble } from "@/utils/scheduleChecks";
 import { orNotify, removeLine } from "@/utils/scheduleEdits";
 import { addCondition, changeCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
+import { noLimitWords } from "./NeverFinishes";
 import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
@@ -52,7 +53,9 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
   const waiting = waitsFor(schedule, name, catalog);
 
   const { how, parts } = own ? lines(own.condition) : { how: null, parts: [] };
-  const never = scheduleTrouble(schedules, schedule, name);
+  const endless = noLimit(schedules, schedule);
+  const never = scheduleTrouble(schedules, schedule, name)
+    ?? (endless?.needs.some((n) => n.owner === name) ? { level: "warning" as const, words: noLimitWords(endless, catalog) } : null);
 
   const changeNumber = (c: NodeCondition, line: Condition, i: number) => {
     if (!c.editable || !canRewrite(line, catalog)) return undefined;

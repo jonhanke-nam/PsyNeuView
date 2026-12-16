@@ -10,11 +10,12 @@ import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useModelStore } from "@/stores/modelStore";
 import { everyOtherNode, stopSentence, stopStart, partsText, type Schedule, type StopRule } from "@/utils/schedule";
 import { changeStop } from "@/utils/placeCondition";
-import { scheduleTrouble } from "@/utils/scheduleChecks";
+import { noLimit, scheduleTrouble, type NoLimit } from "@/utils/scheduleChecks";
 import { orNotify, setMode, setStop } from "@/utils/scheduleEdits";
 import { ConditionForm } from "./ConditionForm";
 import { OrderingCard } from "./OrderingCard";
 import { NeverFinishesBox } from "./NeverFinishes";
+import { noLimitWords } from "./NeverFinishes";
 import { Beneath, Card, faint, Heading, NotHeld, Says, ShowInCode, TitleSign, TroubleNote, Warning, type Px } from "./parts";
 import { NodeName, ScheduleWords } from "./ScheduleWords";
 
@@ -27,6 +28,8 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
   const others = everyOtherNode(schedule);
   const schedules = useModelStore((st) => st.schedules);
   const never = scheduleTrouble(schedules, schedule);
+  const endless = noLimit(schedules, schedule);
+  const [limiting, setLimiting] = useState(false);
   const onNodes = (placed: { owner: string }[]) => `${new Set(placed.map((c) => c.owner)).size} of ${nodes.length - learning.size} nodes`;
   if (nodes.length === 0) return <div data-testid="schedule-empty" style={faint(s)}>With no nodes yet, there is nothing to schedule.</div>;
   return (
@@ -34,7 +37,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
       <DisclosureDetails
         defaultOpen
         remember="schedule.overview"
-        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}<TitleSign kind={never?.level ?? (schedule.conditions.length + schedule.ordering.length > 0 ? "condition" : null)} /></span>}
+        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}<TitleSign kind={never?.level ?? (endless ? "warning" : null) ?? (schedule.conditions.length + schedule.ordering.length > 0 ? "condition" : null)} /></span>}
         summaryTestId="schedule-overview-fold"
         summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}
       >
@@ -104,28 +107,51 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
           ))}
 
           <Heading fontPx={s}>When it stops</Heading>
-          {schedule.stops.map((rule) => <Stop key={rule.scale} schedule={schedule} rule={rule} nested={nested} fontPx={s} />)}
+          {endless && <NoLimitNote schedule={schedule} endless={endless} fontPx={s} onAdd={limiting ? undefined : () => setLimiting(true)} />}
+          {schedule.stops.map((rule) => (
+            <Stop key={rule.scale} schedule={schedule} rule={rule} nested={nested} fontPx={s} limiting={limiting && rule.scale === "TRIAL"} onLimited={() => setLimiting(false)} />
+          ))}
         </div>
       </DisclosureDetails>
     </div>
   );
 }
 
+/** "This trial has no limit" (#799): said, never changed unasked. */
+function NoLimitNote({ schedule, endless, fontPx, onAdd }: { schedule: Schedule; endless: NoLimit; fontPx: Px; onAdd?: () => void }) {
+  const catalog = useConditionCatalog();
+  return (
+    <TroubleNote testId="schedule-no-limit" trouble={{ level: "warning", words: noLimitWords(endless, catalog) }} fontPx={fontPx}>
+      {schedule.stopsEditable
+        ? onAdd && <Button kind="small" size="line" data-testid="schedule-add-limit" onClick={onAdd}>Add a limit…</Button>
+        : <ShowInCode line={schedule.stopsLine} label="when it stops" />}
+    </TroubleNote>
+  );
+}
+
 /** "A trial ends when every node has run", and Change…. */
-function Stop({ schedule, rule, nested, fontPx: s }: { schedule: Schedule; rule: StopRule; nested: boolean; fontPx: Px }) {
+function Stop({ schedule, rule, nested, fontPx: s, limiting, onLimited }: {
+  schedule: Schedule; rule: StopRule; nested: boolean; fontPx: Px;
+  /** "Add a limit…" was pressed. */
+  limiting: boolean; onLimited: () => void;
+}) {
   const catalog = useConditionCatalog();
   const [editing, setEditing] = useState(false);
   const start = partsText(stopStart(rule.scale)).trim();
-  if (editing) {
+  const done = () => {
+    setEditing(false);
+    onLimited();
+  };
+  if (editing || limiting) {
     return (
       <ConditionForm
-        schedule={schedule} nested={nested} use="stop" owner={null} lead={start} present={rule.default ? undefined : rule.condition} saveLabel="Save" fontPx={s}
+        schedule={schedule} nested={nested} use="stop" owner={null} lead={start} present={rule.default && !limiting ? undefined : rule.condition} limit={limiting} saveLabel="Save" fontPx={s}
         onSave={async (spec) => {
           const placed = await changeStop(schedule, rule.scale, spec);
-          if (placed.done) setEditing(false);
+          if (placed.done) done();
           return placed.why ?? null;
         }}
-        onCancel={() => setEditing(false)}
+        onCancel={done}
       />
     );
   }

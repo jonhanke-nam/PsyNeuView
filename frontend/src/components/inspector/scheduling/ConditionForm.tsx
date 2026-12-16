@@ -134,6 +134,16 @@ function draftOf(cond: Condition, catalog: Catalog, path: number[] = []): Any {
   return { type: cond.type in SEVERAL ? SEVERAL[cond.type] : cond.type === "And" ? "All" : cond.type === "Or" ? "Any" : cond.type, args };
 }
 
+/** The passes "Add a limit" starts from: as many as the limit in Settings. */
+const START_LIMIT = 1000;
+
+function limited(d: Any): Draft {
+  // "Every node has run" is written with no nodes; an empty list of them would be a mistake.
+  const now = "args" in d && Array.isArray(d.args.dependencies) && d.args.dependencies.length === 0 ? { ...d, args: {} } : d;
+  const had = "type" in now && now.type === "Any" ? (now.args.conditions as unknown as Any[]) : [now];
+  return { type: "Any", args: { conditions: [...had, { type: "AfterNPasses", args: { n: START_LIMIT } }] as unknown as SpecValue } };
+}
+
 interface FormProps {
   schedule: Schedule;
   nested: boolean;
@@ -142,6 +152,8 @@ interface FormProps {
   /** The words before the sentence: "RESPONSE runs", "A trial ends". */
   lead: string;
   present?: Condition;
+  /** Starts from `present` with a number of passes beside it: whichever comes first. */
+  limit?: boolean;
   saveLabel: string;
   fontPx: (n: number) => number;
   /** Null when it was made, else why not. */
@@ -159,10 +171,10 @@ export function ConditionForm(props: FormProps) {
   return <Form {...props} catalog={catalog} />;
 }
 
-function Form({ catalog, schedule, nested, use, owner, lead, present, saveLabel, fontPx: s, onSave, onCancel, chosen, clicked }: FormProps & { catalog: Catalog }) {
+function Form({ catalog, schedule, nested, use, owner, lead, present, limit, saveLabel, fontPx: s, onSave, onCancel, chosen, clicked }: FormProps & { catalog: Catalog }) {
   const choices: Choices = { catalog, use, schedule, owner, nested };
   const [draft, setDraft] = useState<Any>(() => {
-    if (present) return draftOf(present, catalog);
+    if (present) return limit ? limited(draftOf(present, catalog)) : draftOf(present, catalog);
     if (!chosen) return start(offered(choices, false)[0], choices);
     const { prefer } = chosen;
     return start(catalogEntry(catalog, chosen.type)!, choices, prefer ? { dependency: prefer, node: prefer, dependencies: [prefer], nodes: [prefer] } : {});
