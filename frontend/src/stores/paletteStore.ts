@@ -345,6 +345,9 @@ interface PaletteState {
    */
   draggingFunction: string | null;
   setDraggingFunction: (type: string | null) => void;
+  /** #770: the same for a condition, and the nodes it can go on. */
+  draggingCondition: string | null;
+  setDraggingCondition: (type: string | null) => void;
 
   /** #718: the open panel's width in px, as remembered (the window may hold it narrower). */
   panelWidth: number;
@@ -482,6 +485,8 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   pulseStillPlacing: () => set((s) => ({ stillPlacingPulse: s.stillPlacingPulse + 1 })),
   draggingFunction: null,
   setDraggingFunction: (draggingFunction) => set({ draggingFunction }),
+  draggingCondition: null,
+  setDraggingCondition: (draggingCondition) => set({ draggingCondition }),
 
   panelWidth: loadPanelWidth(),
   setPanelWidth: (width, remember = true) => {

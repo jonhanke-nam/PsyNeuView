@@ -144,7 +144,7 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await expect(row(page, "InputPort")).toHaveCount(0);
     await search(page, "");
     await page.getByTestId("palette-fold").click();
-    await expect(page.getByTestId("palette-category")).toHaveCount(4);
+    await expect(page.getByTestId("palette-category")).toHaveCount(5);
     await expect(page.locator('[data-testid="palette-category"][data-category="ports"]')).toHaveCount(0);
   });
 
