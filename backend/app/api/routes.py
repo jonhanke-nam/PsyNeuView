@@ -72,6 +72,7 @@ from app.services.jobs import job_manager, build_provenance
 from app.services.json_safe import safe_learn_result
 from app.services import run_progress
 from app.services import mdf_script
+from app.services import model_compare
 from app.services import trained_weights
 from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
 from app.services.labels import load_labels, save_labels, labels_path
@@ -931,6 +932,7 @@ class LoadModelResponse(BaseModel):
     # Absent for non-reference loads.
     workingCopy: dict | None = None
     isStandardized: bool = True
+    compared: Optional[str] = None  # what a conversion checked, in words (#806)
     formatIssues: list[str] = []
     starImportConverted: bool = False
     # Absolute path of the working copy the model was loaded into. Set by the
@@ -3486,7 +3488,7 @@ def convert_model(request: ConvertRequest):
     guard_edit(path)
 
     try:
-        new_source = convert_to_standard_format(request.file_path, request.backup)
+        new_source, compared = convert_to_standard_format(request.file_path, request.backup)
     except UnreviewedAssistantCode:
         # The review 409 naming the file, so the page offers the review,
         # not a "conversion failed" (#187).
@@ -3494,6 +3496,9 @@ def convert_model(request: ConvertRequest):
     except run_limits.RunStopped:
         # The run limits' 422 with its plain-English reason (#179, B3).
         raise
+    except model_compare.NotTheSame as e:
+        # Nothing was written (#806). The dialog lists what would be lost.
+        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines})
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
@@ -3505,6 +3510,7 @@ def convert_model(request: ConvertRequest):
         layout=layout,
         isStandardized=True,
         formatIssues=[],
+        compared=compared,
     )
 
 

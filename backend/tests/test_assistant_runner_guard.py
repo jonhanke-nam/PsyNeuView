@@ -227,7 +227,6 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/assistant/guard_integrity.py": (1, 0),  # not a start: it names sandbox_worker.py among the guard modules it hashes (#560)
         "services/assistant/reach.py": (0, 3),   # not a load: the names of calls that load code, which it looks for in a model's text (#518)  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)
         "services/fresh_source.py": (0, 1),      # module_spec (#481): the model's own spec, loaded by its callers after require_runnable/check_model_path; FreshSourceLoader.get_code asks the guard's vet (#179)
-        "services/converter.py": (0, 1),         # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
         "services/executor.py": (0, 5),          # in-process run, learn, input nodes (fresh_source.module_spec + exec_module each, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
         "services/file_writer.py": (0, 1),       # compile of a parameter value in "eval" mode to check its syntax; never run
         "services/github_auth.py": (1, 0),       # git credential helper
@@ -475,7 +474,7 @@ def test_a_source_checkout_is_not_purged_or_re_imported(st):
 WORKER_TASKS = [
     "introspect", "run", "learn", "get_input_nodes", "show_graph",
     "export_mdf", "mdf_gaps", "connection_options", "connection_targets",
-    "weights_shapes",
+    "weights_shapes", "model_facts", "standard_source",
 ]
 # Tasks that open no model file at all, so there is nothing to refuse: the
 # Components panel's check of what this PsyNeuLink can make (#620).
@@ -659,10 +658,10 @@ def test_a_model_that_opens_files_and_starts_processes_works_while_something_is_
 
 
 @pytest.mark.parametrize("how", ["import", "exec_open", "runpy_run_path", "subprocess_list"])
-def test_the_in_process_converter_refuses_a_tracked_file_run_any_way(st, how):
-    """``/model/convert`` runs the model in the server's own process. A
-    tracked, unapproved helper is refused there too, whether imported or run
-    another way, and its marker never appears."""
+def test_the_converter_refuses_a_tracked_file_run_any_way(st, how):
+    """``/model/convert`` builds the model in the worker (#806). A tracked,
+    unapproved helper is refused there too, whether imported or run another
+    way, and its marker never appears."""
     marker2 = st["tmp"] / f"conv_ran_{how}.txt"
     helper = st["models"] / f"conv_helper_{how}.py"
     helper.write_text(_helper(marker2))
@@ -1032,7 +1031,7 @@ def test_a_thread_in_the_worker_is_refused(st):
     assert not marker2.exists()
 
 
-def test_a_thread_in_the_in_process_converter_is_refused(st):
+def test_a_thread_in_the_converter_is_refused(st):
     marker2 = st["tmp"] / "conv_thread_ran.txt"
     helper = st["models"] / "conv_thread_helper.py"
     helper.write_text(_helper(marker2))

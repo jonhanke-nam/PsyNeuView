@@ -367,7 +367,7 @@ def _materialize_gc_compositions(module, before_ids):
 
 
 def load_module(file_path, run_user_code=False, reset_registry=False,
-                tolerate_exec_error=False):
+                tolerate_exec_error=False, text=None):
     """Load and execute a .py file as a module.
 
     Clears sys.argv before execution so that scripts using argparse
@@ -399,6 +399,9 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     for execution_id …" (#796). The Composition and mechanisms already exist in
     the module namespace, so a caller that drives its own run/learn can proceed;
     it detects a genuine load failure separately (target Composition is None).
+
+    ``text`` builds the model as if its file held that text (#806). Never for
+    a file the AI assistant wrote: what was reviewed is what's on disk.
     """
     if reset_registry:
         try:
@@ -411,12 +414,14 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     # against the review state (#179, #187); the guard's hooks cover its imports.
     _guard.refresh()
     _guard.check_model_path(file_path)
+    if text is not None and _guard.is_tracked(file_path):
+        raise _guard.UnreviewedImport(file_path)
 
     # Helper files next to the model import, as with `python model.py`; the
     # previous model's folder and its helpers are dropped first (#494).
     model_folder.switch_to(file_path)
 
-    spec = fresh_source.module_spec("user_model", file_path)
+    spec = fresh_source.module_spec("user_model", file_path, text)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 
@@ -456,6 +461,8 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         for restore_fn in patches:
             restore_fn()
 
+    if text is not None:
+        return module  # not what the file holds, so never kept as its model
     try:
         _built_model_cache().loaded(module, file_path)  # #468, #476
     except Exception:
@@ -4153,6 +4160,26 @@ def task_mdf_gaps(params):
     return {"gaps": gaps}
 
 
+def task_standard_source(params):
+    """The model written out in the standard format, for Convert (#806)."""
+    from app.services import converter
+
+    module = load_module(params["file_path"], reset_registry=True)
+    try:
+        return {"source": converter.source_of(module, params["file_path"])}
+    except ValueError as e:
+        return {"refused": str(e)}
+
+
+def task_model_facts(params):
+    """What the model is made of, or (``run``) what a short run of it gives (#806)."""
+    from app.services import model_facts
+
+    module = model_facts.build(lambda: load_module(
+        params["file_path"], reset_registry=True, tolerate_exec_error=True, text=params.get("text")))
+    return model_facts.facts(module, run=bool(params.get("run")))
+
+
 def _resolve_cim(mech, comp, direction):
     """Resolve a CompositionInterfaceMechanism to the visible node.
 
@@ -6031,6 +6058,8 @@ def _handle_one_task(payload_str: str) -> str:
         "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
+        "model_facts": task_model_facts,
+        "standard_source": task_standard_source,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
         "palette_check": task_palette_check,
