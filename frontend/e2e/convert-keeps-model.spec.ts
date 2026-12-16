@@ -65,11 +65,25 @@ test.describe("Convert to Standard Format keeps the model (#806)", { tag: "@ci" 
     expect(readFileSync(model.replace(".py", ".original.py"), "utf8")).toBe(PLAIN);
   });
 
-  test("with typed code not saved it asks for a save, and doesn't convert", async ({ page }) => {
+  test("code typed and not saved is saved first, and is in the original that is kept", async ({ page }) => {
     test.setTimeout(180_000);
-    await openAndAsk(page, PLAIN, "# typed");
+    const model = await openAndAsk(page, PLAIN, "# typed");
     const dialog = page.getByTestId("convert-confirm-dialog");
-    await expect(dialog).toContainText("changes that aren't saved");
-    await expect(dialog.getByRole("button", { name: "Convert" })).toBeDisabled();
+    await expect(dialog).toContainText("changes that aren't saved yet are saved first");
+    await dialog.getByRole("button", { name: "Convert" }).click();
+    await expect(page.getByTestId("notification").filter({ hasText: "are the same" })).toBeVisible({ timeout: 60_000 });
+    expect(readFileSync(model.replace(".py", ".original.py"), "utf8")).toBe(`${PLAIN}# typed`);
+  });
+
+  test("converting from the model card closes the card, which would cover the message", async ({ page }) => {
+    test.setTimeout(180_000);
+    await openAndAsk(page, PLAIN);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("model-title").click();
+    await page.getByTestId("model-card-convert").click();
+    await page.getByTestId("convert-confirm-dialog").getByRole("button", { name: "Convert" }).click();
+    await expect(page.getByTestId("notification").filter({ hasText: "are the same" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("model-card-convert")).toHaveCount(0);
+    await expect(page.getByTestId("model-card-edit")).toHaveCount(0);
   });
 });

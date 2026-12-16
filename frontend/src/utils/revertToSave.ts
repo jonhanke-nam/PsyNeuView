@@ -13,12 +13,17 @@ import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import type { RevertTarget } from "@/stores/revertToSaveStore";
 import { checkpointEditor } from "./checkpoints";
+import { afterEdits } from "./editQueue";
 import { recordAction } from "./history";
 import { requestSave } from "./saveRequest";
 import { formatSaveTime } from "./saveHistory";
 
 /** True when the file now holds the saved version. */
-export async function revertToSave({ snapshot, mark }: RevertTarget): Promise<boolean> {
+export function revertToSave(target: RevertTarget): Promise<boolean> {
+  return afterEdits("Reverting the file", () => revertNow(target));
+}
+
+async function revertNow({ snapshot, mark }: RevertTarget): Promise<boolean> {
   const notify = useNotificationStore.getState().addNotification;
   const store = useModelStore.getState();
   if (!store.filePath) return false;
@@ -35,7 +40,7 @@ export async function revertToSave({ snapshot, mark }: RevertTarget): Promise<bo
   }
   recordAction(`Reverted to the save of ${formatSaveTime(mark.at, true)}`);
 
-  const heard = await requestSave({ source: snapshot.source, revertedTo: mark.at });
+  const heard = await requestSave({ source: snapshot.source, revertedTo: mark.at, inTurn: true });
   if (!heard) {
     notify("error", "Couldn't save: the code editor isn't open. The editor holds the saved version; press Save to write it.");
     return false;

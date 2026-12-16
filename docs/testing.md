@@ -276,6 +276,12 @@ cd frontend && npx playwright test e2e/tutorials
 | `e2e.yml` | Broader e2e (CI subset, `test:e2e:ci` = specs tagged `@ci`), in 3 parallel shards plus the `e2e` check ([below](#e2e-shards)) | `frontend/**` | 0.19 sync `b0a750db14` |
 | `container-image.yml` | Builds the deployment image, runs it, converts it to Apptainer | `backend/**`, `frontend/**`, `Dockerfile` | 0.19 sync `b0a750db14` (as `ARG` in the Dockerfile) |
 
+**Every bundled model** (#765, #806). The tests that export or convert every
+demo, reference and Library model take about 10 minutes, so they run once, in
+their own job of `backend-tests.yml`, "backend pytest (every model)"; the other
+jobs skip them. A test joins by using the mark in `backend/tests/every_model.py`.
+To run them yourself: `PSYNEUVIEW_EVERY_MODEL=1 pytest <file>`.
+
 **The pinned ref** (`b0a750db14`, `PSYNEULINK_GIT_REF` in each workflow) is the
 2026‑07‑29 sync onto the PsyNeuLink 0.19 line, matching the version the app is
 vendored against (#803/#804). Keeping CI and the app on the same PsyNeuLink

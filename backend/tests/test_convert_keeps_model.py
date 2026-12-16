@@ -8,7 +8,6 @@ The last test converts every bundled and PsyNeuLink Library model: on the
 pinned PsyNeuLink in every PR, and nightly on the newest one
 (.github/workflows/backend-tests-pip.yml).
 """
-import os
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,7 @@ from app.main import app
 from app.services import converter, model_compare
 from app.services.model_compare import NotTheSame, differences, require_same
 from app.services.sandbox import run_in_sandbox
+from tests.every_model import in_its_own_job
 
 BACKEND = Path(__file__).parents[1]
 client = TestClient(app)
@@ -166,7 +166,7 @@ def _all_models():
     return [p for d in folders for p in sorted(d.glob("*.py")) if p.name != "__init__.py"]
 
 
-@pytest.mark.skipif(os.environ.get("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL") == "1", reason="runs in the job without the assistant")
+@in_its_own_job
 @pytest.mark.parametrize("source", _all_models(), ids=lambda p: f"{p.parent.name}-{p.stem}")
 def test_every_model_converts_to_the_same_or_is_refused(source, tmp_path):
     path = tmp_path / source.name
