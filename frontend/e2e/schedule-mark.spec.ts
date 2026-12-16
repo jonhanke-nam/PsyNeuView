@@ -187,14 +187,22 @@ const bundled = ["demos", "reference_models"].flatMap((dir) =>
   readdirSync(path.join("../backend", dir)).filter((f) => f.endsWith(".py") && !f.startsWith("_")).map((f) => `${dir}/${f}`));
 const SIGNED = process.env.ALL_MODELS ? bundled : ["demos/stroop_with_control.py", "demos/nested_compositions.py", "reference_models/Giallanza2024_ego_study2.py"];
 
-for (const model of SIGNED) {
-  test(`red signs stay readable zoomed out, and hide nothing: ${path.basename(model)}`, { tag: ["@ci"] }, async ({ page }) => {
+// In the layout a model opens with; the suite's own choice is Layered (test-base.ts).
+const LAYOUTS = process.env.ALL_MODELS ? ["show_graph", "layered"] : ["show_graph"];
+
+for (const [model, layout] of SIGNED.flatMap((m) => LAYOUTS.map((l) => [m, l] as const))) {
+  test(`red signs stay readable zoomed out, and hide nothing: ${path.basename(model)}, ${layout}`, { tag: ["@ci"] }, async ({ page }) => {
+    await page.addInitScript((l) => {
+      for (const k of ["layoutDefault", "ioRows"]) localStorage.removeItem(`psyneuview.graph.${k}`);
+      if (l === "layered") localStorage.setItem("psyneuview.graph.layoutDefault", l);
+    }, layout);
     const file = path.join(mkdtempSync(path.join(tmpdir(), "signs799-")), path.basename(model));
     writeFileSync(file, readFileSync(path.join("../backend", model), "utf8") + EVERY);
     await page.goto("/");
     await open(page, file);
     const red = page.locator('[data-testid="schedule-mark"][data-kind="error"]');
     await expect(red.first()).toBeVisible({ timeout: 30_000 });
+    await expect(layoutSelect(page).locator("option:checked")).toHaveText(layout === "layered" ? /^Layered/ : /^Like show_graph/);
     await fitGraph(page);
     const zoom = () => page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
     const said: string[] = [];
@@ -209,7 +217,7 @@ for (const model of SIGNED) {
       for (const w of now) expect(w).toBeGreaterThanOrEqual(MARK_SIZE * at - 0.1);
       said.push(`${at.toFixed(2)}: ${now.filter((w) => w >= LEAST_PX - 0.1).length} of ${now.length} full, least ${Math.min(...now).toFixed(1)} px`);
     }
-    console.log(`SIGNS ${path.basename(model)} ${said.join("; ")}`);
+    console.log(`SIGNS ${path.basename(model)} ${layout} ${said.join("; ")}`);
   });
 }
 
