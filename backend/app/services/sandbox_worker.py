@@ -1967,7 +1967,13 @@ def task_run(params):
         # #475: still report whether the build exposes the `_debugger` hook so
         # the run panel / trace bar can explain degraded support (the autodiff
         # path never populates snapshots, but hook availability is build-level).
-        result = _autodiff_observability(comp, pnl_inputs)
+        from app.services import pass_limit
+
+        with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
+            result = _autodiff_observability(comp, pnl_inputs)
+        if passes.stopped is not None:  # its trace is made afterwards, so there is none to keep
+            stopped = passes.report(len(comp.results), max(map(len, pnl_inputs.values()), default=1))
+            return {"error": stopped["message"], "run_stopped": pass_limit.PASSES, "stopped": stopped}
         result["debuggerHookAvailable"] = _debugger_hook_available()
         # This path goes through the torch wrappers regardless of what was
         # asked for, so report PyTorch and say why if it differs (#764).
@@ -2065,9 +2071,14 @@ def task_run(params):
     run_counts = watch_run_counts(pnl, comp, run_kwargs)
     trial_seconds = add_trial_timing(run_kwargs, on_trial=on_trial)
 
-    debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
-        comp, pnl_inputs, run_kwargs=run_kwargs
-    )
+    # #799: a trial that goes on for ever is stopped after so many passes, and
+    # what it recorded is kept like any other run's.
+    from app.services import pass_limit
+
+    with pass_limit.watch(params.get("pass_limit")) as passes:
+        debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
+            comp, pnl_inputs, run_kwargs=run_kwargs, passes=passes
+        )
 
     # Collect results
     trial_results = []
@@ -2138,6 +2149,10 @@ def task_run(params):
         **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
+        # #799: None for a run that ended by itself. ``numTrials`` and
+        # ``results`` are of the finished trials; the trace and the logs hold
+        # what the stopped one did, too.
+        "stopped": passes.report(len(trial_results), max(map(len, pnl_inputs.values()), default=1)),
         "controlAllocations": control_allocations_result(
             control_signals, control_per_trial, len(trial_results)
         ),
@@ -2223,7 +2238,15 @@ def task_learn(params):
     # #672: continue from the weights this model learned earlier in the
     # session (or the saved ones the user chose), as PsyNeuLink does.
     weights_report = _apply_session_weights(comp, params)
-    result = _task_learn_composition(comp, module, params, pnl)
+    from app.services import pass_limit
+
+    before = len(comp.results)
+    with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
+        result = _task_learn_composition(comp, module, params, pnl)
+    if passes.stopped is not None:
+        stopped = passes.report(
+            len(comp.results) - before, max(map(len, params["inputs"].values()), default=1), int(params.get("epochs", 10)))
+        return {"error": stopped["message"], "run_stopped": pass_limit.PASSES, "stopped": stopped}
     if isinstance(result, dict) and "error" not in result:
         result["build"] = build_info
         result["compositionName"] = comp_name
@@ -2648,7 +2671,7 @@ def control_allocations_result(signals, per_trial, num_trials):
     return {"signals": signals, "values": per_trial}
 
 
-def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None):
+def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None, passes=None):
     """Run ``comp`` with a ``_debugger`` listener attached.
 
     Returns ``(snapshots, trial_boundaries)`` where ``trial_boundaries`` is a
@@ -2673,10 +2696,12 @@ def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run
     # capture read as a complete one.
     dropped = {"parameterSetting": 0, "global": 0}
 
+    ends_here = passes.ends_here if passes is not None else contextlib.nullcontext
     try:
         from psyneulink import _debugger
     except ImportError:
-        comp.run(**run_kwargs)
+        with ends_here():
+            comp.run(**run_kwargs)
         return [], [0], dropped
 
     snapshots = []
@@ -2716,7 +2741,8 @@ def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run
 
     _debugger.set_listener(listener)
     try:
-        comp.run(**run_kwargs)
+        with ends_here():
+            comp.run(**run_kwargs)
     finally:
         _debugger.set_listener(None)
     # If the hook is installed but no BEGINNING_OF_TRIAL fired (e.g. a build
