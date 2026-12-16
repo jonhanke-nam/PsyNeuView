@@ -13,6 +13,7 @@ import { cimAnchor, cimPosition } from "@/utils/cimPlacement";
 import { retargetFrameEdges } from "@/utils/frameEdges";
 import { makeRoomForFrames } from "@/utils/frameRoom";
 import { useHistoryStore } from "./historyStore";
+import { afterEdits } from "@/utils/editQueue";
 import { recordAction } from "@/utils/history";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
@@ -407,6 +408,8 @@ interface ModelState {
 
   // Compositions metadata
   compositionNames: string[];
+  /** The compositions as the last build lists them, with their nodes' names: an edit finds its composition here. */
+  compositionList: { varName?: string; name?: string; nodes: { name?: string; varName?: string }[] }[];
   activeComposition: string | null;
   // #763: executionModes is the per-composition capability matrix from the
   // backend (structure x install availability). Absent on models loaded by an
@@ -815,6 +818,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   edges: [],
   lineMap: {},
   compositionNames: [],
+  compositionList: [],
   activeComposition: null,
   compositionMeta: {},
   compositionControl: {},
@@ -1113,7 +1117,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   revealModelError: () =>
     set((state) => ({ errorRevealNonce: state.errorRevealNonce + 1 })),
   noteGraphEdit: (kind, label) => set({ lastGraphEdit: { kind, label, before: get().source } }),
-  undoLastGraphEdit: async () => {
+  undoLastGraphEdit: () => afterEdits("Undoing that edit", async () => {
     const edit = get().lastGraphEdit;
     if (!edit) return false;
     useNotificationStore.getState().dismissKey(GRAPH_EDIT_BROKE_KEY);
@@ -1124,7 +1128,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     if (ok) recordAction(`Undid: ${edit.label}`);
     else useNotificationStore.getState().addNotification("error", "The code from before the edit couldn't be written back.");
     return ok;
-  },
+  }),
   clearTrace: () => set({ executionTrace: [], executionCounts: {}, traceStep: null, executionTrialBoundaries: [], debuggerSnapshots: [], traceStepValues: new Map(), debuggerHookAvailable: null, steppingSupport: null }),
   setWebSocket: (ws) => set({ ws }),
 
@@ -2358,6 +2362,11 @@ export const useModelStore = create<ModelState>((set, get) => ({
     set({
       ...(markSaved ? { savedSource: get().source, previewPath: null } : {}),
       nodes: layoutNodes, edges, lineMap,
+      compositionList: allComps.map((c: any) => ({
+        varName: c.varName,
+        name: c.name,
+        nodes: (c.nodes || []).map((n: any) => ({ name: n.name, varName: n.varName })),
+      })),
       compositionNames: compNames, activeComposition: activeComp, compositionMeta, compositionControl,
       compositionDisplayNames,
       compositionOptions,
