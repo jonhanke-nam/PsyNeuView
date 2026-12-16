@@ -49,6 +49,73 @@ class Scheduling:
         return [f for f in self.found if f.kind == kind and (comp is None or f.comp == comp)]
 
 
+def usable_functions(tree: ast.Module | None, block: list[ast.stmt] | None = None) -> dict[str, ast.FunctionDef]:
+    """The code's own functions a condition can ask (``While``), by name: they
+    give an answer, take what a condition can give them, and aren't called by
+    the code itself, as one that builds the model is."""
+    if tree is None:
+        return {}
+    out = {}
+    for s in [*tree.body, *(block or [])]:
+        if isinstance(s, ast.FunctionDef) and not s.decorator_list and asked_for(s) is not None and _answers(s):
+            out[s.name] = s
+    called = {
+        n.func.id for s in [*tree.body, *(block or [])] if not isinstance(s, (ast.FunctionDef, ast.ClassDef))
+        for n in ast.walk(s) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+    }
+    return {k: v for k, v in out.items() if k not in called}
+
+
+def block_building(tree: ast.Module, comp: str) -> list[ast.stmt] | None:
+    """The statements among which ``comp`` is made: the file's, or a function's."""
+    return next((b for b in _blocks(tree.body) if any(comp in names_given(s) for s in b)), None)
+
+
+def _blocks(body: list[ast.stmt]):
+    yield body
+    for stmt in body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.With)):
+            yield from _blocks(stmt.body)
+
+
+def names_given(stmt: ast.stmt) -> set[str]:
+    """The names a statement sets, a function's own among them."""
+    if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return {stmt.name}
+    targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target] if isinstance(stmt, ast.AnnAssign) else []
+    return {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+
+
+# What PsyNeuLink passes by itself, by name, to a function that takes it.
+_PASSED = ("context", "execution_id", "scheduler")
+
+
+def asked_for(fn: ast.FunctionDef) -> list[str] | None:
+    """The arguments the condition has to give it, in order; None if it can't."""
+    a = fn.args
+    placed = [*a.posonlyargs, *a.args]
+    needed = placed[: len(placed) - len(a.defaults)]
+    names = [x.arg for x in needed if x.arg not in _PASSED]
+    if a.posonlyargs or any(d is None and x.arg not in _PASSED for x, d in zip(a.kwonlyargs, a.kw_defaults)):
+        return None
+    # Given in place, so one PsyNeuLink passes by name can't come before them.
+    return names if names == [x.arg for x in placed[: len(names)]] else None
+
+
+def _answers(fn: ast.FunctionDef) -> bool:
+    """It returns something, and isn't a generator."""
+    answers, todo = False, list(fn.body)
+    while todo:
+        n = todo.pop()
+        if isinstance(n, (ast.Yield, ast.YieldFrom)):
+            return False
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            continue
+        answers = answers or isinstance(n, ast.Return) and n.value is not None
+        todo += ast.iter_child_nodes(n)
+    return answers
+
+
 def class_name(node: ast.expr | None) -> str | None:
     func = node.func if isinstance(node, ast.Call) else None
     if isinstance(func, ast.Attribute):
