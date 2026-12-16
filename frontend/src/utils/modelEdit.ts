@@ -18,7 +18,9 @@
  *    it can't be, the edit is refused and the code stays in the editor.
  * 4. The edit is made and loaded as one step, so one Undo takes back the edit
  *    and leaves what was typed.
- * 5. Code typed while the edit was out is kept, on top of the edit.
+ * 5. Code typed while the edit was out is kept, on top of the edit. When both
+ *    changed the same lines the edit is refused: the file is put back as it
+ *    was, and the typed code stays.
  *
  * modelEditGuard.test.ts fails when a request that changes the code is sent
  * any other way.
@@ -65,22 +67,28 @@ export type ModelEditResult =
   | { ok: false; reason: string; replaced?: boolean };
 
 const NO_MODEL = "No model is open.";
+const ANOTHER_MODEL = "Another model was opened first.";
 const STOPPED = "you stopped waiting for it. If it was made after all, PsyNeuView asks before saving over it.";
 
 /**
  * Put code that isn't saved in the file, so an edit is made to what the user
  * sees. Null when the edit can go ahead, else why it can't; the code in the
- * editor is never changed. Exported for an edit made of several requests.
+ * editor is never changed. It is about the model open now: when another is
+ * opened before it is done, that one's code is left alone. Exported for an
+ * edit made of several requests.
  */
 export async function saveTypedCode(stop?: AbortSignal): Promise<string | null> {
+  const model = useModelStore.getState().filePath;
+  if (!model) return NO_MODEL;
   for (;;) {
     const { filePath, source, savedSource, lastGoodSource } = useModelStore.getState();
-    if (!filePath) return NO_MODEL;
+    if (filePath !== model) return ANOTHER_MODEL;
     if (source === savedSource) return null;
     // Usually the live preview has already built it, and there is nothing to wait for.
     if (lastGoodSource === source) break;
     const why = await rebuildGraphNow();
     stop?.throwIfAborted();
+    if (useModelStore.getState().filePath !== model) return ANOTHER_MODEL;
     if (why) {
       return `The code in the editor isn't saved and can't be built as it stands: ${why.trim().replace(/[.:]$/, "")}. Fix it, then try again.`;
     }
@@ -92,6 +100,28 @@ export async function saveTypedCode(stop?: AbortSignal): Promise<string | null> 
     return "The code in the editor isn't saved, and it couldn't be saved first. It is still in the editor.";
   }
   return null;
+}
+
+const TYPED_OVER = "You typed over the same lines while it was being made, so it wasn't made. What you typed is kept.";
+
+/** Take an edit the server has made out of the file again. The code as it was, names kept beside it included (#632). */
+async function takeBack(filePath: string, edited: string, before: string): Promise<boolean> {
+  const { bundleOrigin } = useModelStore.getState();
+  try {
+    const resp = await fetch(bundleOrigin ? "/api/model/save-project" : "/api/model/save-source", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        file_path: filePath,
+        source: before,
+        ...(bundleOrigin ? { bundle_path: bundleOrigin } : { base_source: edited }),
+        ...modelViewOptions(),
+      }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
 }
 
 /** The edit as a step, also in the pause after an Undo, which is for the app's own rebuild (#391). */
@@ -106,10 +136,16 @@ function recordStep(step: string) {
   }
 }
 
-/** Change the model's code: see the top of this file. `body` is the request, without the file and the view. */
+/**
+ * The request, without the file and the view. A function when it depends on
+ * what the model holds: it is asked at the edit's turn, with the typed code built.
+ */
+type EditBody = Record<string, unknown> | (() => Record<string, unknown>);
+
+/** Change the model's code: see the top of this file. */
 export async function editModel(
   route: ModelEditRoute,
-  body: Record<string, unknown>,
+  body: EditBody,
   options: ModelEditOptions,
 ): Promise<ModelEditResult> {
   const { filePath } = useModelStore.getState();
@@ -125,7 +161,7 @@ export async function editModel(
 function makeEdit(
   filePath: string,
   route: ModelEditRoute,
-  body: Record<string, unknown>,
+  body: EditBody,
   options: ModelEditOptions,
   stop: AbortSignal,
 ): Promise<ModelEditResult> {
@@ -152,11 +188,11 @@ function makeEdit(
 async function sendEdit(
   filePath: string,
   route: ModelEditRoute,
-  body: Record<string, unknown>,
+  body: EditBody,
   { step, beforeLoad, meanwhile }: ModelEditOptions,
   stop: AbortSignal,
 ): Promise<ModelEditResult> {
-  const another = { ok: false as const, reason: "Another model was opened first." };
+  const another = { ok: false as const, reason: ANOTHER_MODEL };
   if (useModelStore.getState().filePath !== filePath) return another;
   const refused = await saveTypedCode(stop);
   stop.throwIfAborted();
@@ -168,8 +204,9 @@ async function sendEdit(
   const shown = useModelStore.getState().source === base ? meanwhile?.(base) ?? base : base;
   if (shown !== base) useModelStore.getState().setSource(shown);
   const putBack = () => {
+    stop.removeEventListener("abort", putBack);
     const now = useModelStore.getState();
-    if (shown !== base && now.filePath === filePath) now.setSource(withTypedSince(shown, now.source, base));
+    if (shown !== base && now.filePath === filePath) now.setSource(withTypedSince(shown, now.source, base).text);
   };
   stop.addEventListener("abort", putBack, { once: true });
 
@@ -179,7 +216,7 @@ async function sendEdit(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // The model sent back is in the view shown (#252, #431).
-      body: JSON.stringify({ file_path: filePath, ...modelViewOptions(), ...body }),
+      body: JSON.stringify({ file_path: filePath, ...modelViewOptions(), ...(typeof body === "function" ? body() : body) }),
       signal: stop,
     });
     reply = await resp.json().catch(() => null);
@@ -195,9 +232,25 @@ async function sendEdit(
     throw e;
   }
 
+  // Both changed the same lines: what was typed stays, and the edit goes.
+  const typedOver = () => {
+    const now = useModelStore.getState();
+    return now.filePath === filePath && typeof reply.source === "string" && withTypedSince(shown, now.source, reply.source).clash;
+  };
+  const refuseTypedOver = async (): Promise<ModelEditResult> => {
+    putBack();
+    if (await takeBack(filePath, reply.source, base)) return { ok: false, reason: TYPED_OVER };
+    return {
+      ok: false,
+      reason: "You typed over the same lines while it was being made. What you typed is kept in the editor, but the file has the edit and couldn't be put back.",
+    };
+  };
+  if (typedOver()) return refuseTypedOver();
+
   const store = useModelStore.getState();
   const ownLayout = store.filePath === filePath ? await beforeLoad?.(reply) : undefined;
   stop.throwIfAborted();
+  if (typedOver()) return refuseTypedOver();
   stop.removeEventListener("abort", putBack);
   // Another model opened meanwhile: this one's file has the edit, and its graph isn't wanted.
   if (useModelStore.getState().filePath !== filePath) return { ok: true, reply };
@@ -214,7 +267,7 @@ async function sendEdit(
     }
     recordStep(step);
     if (typedSince) {
-      useModelStore.getState().setSource(withTypedSince(shown, typed, reply.source));
+      useModelStore.getState().setSource(withTypedSince(shown, typed, reply.source).text);
     }
   });
   if (typedSince) void rebuildGraphNow();

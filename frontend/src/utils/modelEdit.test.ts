@@ -6,8 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useModelStore } from "@/stores/modelStore";
-import { withTypedSince } from "./editorText";
 import { editModel } from "./modelEdit";
+import { changed, lines, randomFrom } from "./randomCode";
 
 const SAVED = "a = 1\nb = 2\n";
 const TYPED = "a = 1\nb = 2\ntyped = 3\n";
@@ -154,17 +154,141 @@ describe("edits in turn (#784)", () => {
   });
 });
 
-describe("what was typed, on top of an edit", () => {
-  const base = "a\nb\nc\nd\n";
-  it.each([
-    ["a line added above a deleted one", "a\nnew\nb\nc\nd\n", "a\nb\nd\n", "a\nnew\nb\nd\n"],
-    ["both at the end", "a\nb\nc\nd\ntyped\n", "a\nb\nc\nd\nedit\n", "a\nb\nc\nd\nedit\ntyped\n"],
-    ["a line changed that the edit took out", "a\nb\nC\nd\n", "a\nb\nd\n", "a\nb\nC\nd\n"],
-    ["a line changed beside one the edit added", "a\nB\nc\nd\n", "a\nb\nx\nc\nd\n", "a\nB\nx\nc\nd\n"],
-    ["a line changed below one the edit added", "a\nb\nC\nd\n", "a\nb\nx\nc\nd\n", "a\nb\nx\nC\nd\n"],
-    ["nothing typed", base, "a\n", "a\n"],
-    ["the edit changed nothing", "a\nd\n", base, "a\nd\n"],
-  ])("%s", (_name, typed, edited, both) => {
-    expect(withTypedSince(base, typed, edited)).toBe(both);
+/** Hold the edit's reply, do `meanwhile`, let it go. */
+async function editWhile(meanwhile: () => void, options: { meanwhile?: (source: string) => string | null } = {}) {
+  let release = () => {};
+  hold = new Promise<void>((r) => (release = r));
+  asked = [];
+  const edit = editModel("/api/model/structural-change", { changes: { action: "set" } }, { step: "Set a", ...options });
+  await vi.waitFor(() => expect(asked).toContain("structural-change"), { interval: 1 });
+  meanwhile();
+  release();
+  const result = await edit;
+  await new Promise((r) => setTimeout(r, 0));
+  return result;
+}
+
+describe("typed over the same lines as an edit that is out (#784)", () => {
+  it("refuses the edit and says so: the typed line stays alone, and the file is as it was", async () => {
+    server((text) => text.replace("a = 1", "a = 4"));
+    const result = await editWhile(() => state().setSource("a = 3\nb = 2\n"));
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("You typed over the same lines") });
+    expect(state().source).toBe("a = 3\nb = 2\n");
+    expect(file).toBe(SAVED);
+    expect(state().savedSource).toBe(SAVED);
+    expect(steps()).not.toContain("Set a");
+  });
+
+  it("but not when the edit was already shown there: what is typed over it is newer, and goes on top", async () => {
+    server((text) => text.replace("a = 1", "a = 4").replace("b = 2", "b = 5"));
+    const soon = "a = 4\nb = 5\n";
+    await editWhile(() => state().setSource("a = 3\nb = 5\n"), { meanwhile: () => soon });
+    expect(file).toContain("a = 4");
+    expect(state().source).toBe("a = 3\nb = 5\n");
+  });
+
+  it("says so when the file can't be put back", async () => {
+    server((text) => text.replace("a = 1", "a = 4"));
+    const result = await editWhile(() => {
+      state().setSource("a = 3\nb = 2\n");
+      saves = false;
+    });
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("the file has the edit and couldn't be put back") });
+    expect(state().source).toBe("a = 3\nb = 2\n");
+  });
+
+  it("keeps a deleted node's lines out when lines above and below them were typed", async () => {
+    server((text) => text.replace("b = 2\n", ""));
+    expect((await editWhile(() => state().setSource("top = 0\na = 1\nb = 2\nend = 9\n"))).ok).toBe(true);
+    expect(state().source).toBe("top = 0\na = 1\nend = 9\n");
+  });
+
+  it("refuses it in code too long to compare, and makes it there when nothing was typed", async () => {
+    const long = Array.from({ length: 5200 }, (_, i) => `v${i} = ${i}`).join("\n");
+    file = long;
+    state().setSource(long);
+    useModelStore.setState({ savedSource: long });
+    server((text) => `${text}\nc = 4`);
+    const result = await editWhile(() => state().setSource(`top = 0\n${long}`));
+    expect(result.ok).toBe(false);
+    expect(state().source).toBe(`top = 0\n${long}`);
+    expect(file).toBe(long);
+    state().setSource(long);
+    expect((await editWhile(() => undefined)).ok).toBe(true);
+    expect(state().source).toBe(`${long}\nc = 4`);
+  });
+
+  it("whatever is typed and edited, the editor has both, or the typed code with the file as it was", async () => {
+    const random = randomFrom(7);
+    let refused = 0;
+    for (let n = 0; n < 150; n++) {
+      const base = lines(random, 8);
+      const typed = changed(random, base, "typed").join("\n");
+      const edited = changed(random, base, "edit").join("\n");
+      const was = base.join("\n");
+      file = was;
+      state().setSource(was);
+      useModelStore.setState({ savedSource: was, lastGoodSource: was });
+      server(() => edited);
+      const result = await editWhile(() => state().setSource(typed));
+      if (result.ok) {
+        expect(file).toBe(edited);
+        for (const line of [...typed.split("\n"), ...edited.split("\n")].filter((l) => /typed|edit/.test(l))) {
+          expect(state().source.split("\n").filter((l) => l === line)).toHaveLength(1);
+        }
+      } else {
+        refused++;
+        expect(state().source).toBe(typed);
+        expect(file).toBe(was);
+      }
+    }
+    expect(refused).toBeGreaterThan(10);
+    expect(refused).toBeLessThan(140);
+  });
+});
+
+describe("another model opened while an edit's typed code is being built (#784)", () => {
+  it("leaves the second model's unsaved code alone: nothing is written to its file", async () => {
+    let release = () => {};
+    const saved: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? "{}");
+      if (url.endsWith("/save-source")) saved.push(body.file_path);
+      if (url.endsWith("/structural-change")) saved.push(`edit ${body.file_path}`);
+      if (url.endsWith("/preview") && body.file_path === "/m.py") await new Promise<void>((r) => (release = r));
+      const data = { preview_path: "/p.py", model, layout: {}, source: body.source };
+      return { ok: true, status: 200, statusText: "", json: async () => data, text: async () => JSON.stringify(data) };
+    }));
+    state().setSource(TYPED);
+    const edit = change("add_node");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/model/preview", expect.anything()));
+    state().setFilePath("/other.py");
+    state().setSource("z = 1\n");
+    useModelStore.setState({ savedSource: "z = 1\n" });
+    state().setSource("z = 1\nnot saved = 2\n");
+    release();
+    expect(await edit).toMatchObject({ ok: false, reason: "Another model was opened first." });
+    expect(saved).toEqual([]);
+    expect(state().source).toBe("z = 1\nnot saved = 2\n");
+    expect(state().savedSource).toBe("z = 1\n");
+  });
+});
+
+describe("an edit that writes what the model holds (#784)", () => {
+  it("is asked for at its turn, with the typed code built; one that can't be written is refused", async () => {
+    state().setSource(TYPED);
+    let seen = "";
+    const edit = await editModel("/api/model/structural-change", () => {
+      seen = state().savedSource ?? "";
+      return { changes: { action: "x" } };
+    }, { step: "x" });
+    expect(edit.ok).toBe(true);
+    expect(seen).toBe(TYPED);
+    const before = file;
+    const refused = await editModel("/api/model/structural-change", () => {
+      throw new Error("not this one");
+    }, { step: "y" });
+    expect(refused).toEqual({ ok: false, reason: "not this one" });
+    expect(file).toBe(before);
   });
 });

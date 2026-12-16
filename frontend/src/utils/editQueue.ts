@@ -13,6 +13,8 @@
  *                               Undo was pressed in between.
  * Typing                        Never waits. It is kept on top of the edit, not
  *                               saved, and goes in before an edit still waiting.
+ *                               Typed over the same lines as the edit: the edit
+ *                               is refused and the file put back as it was.
  * A live preview's reply        Dropped: the graph comes from the edit. Code
  *                               typed meanwhile is built after it.
  * Undo, Redo                    Wait their turn: after what was asked for before
@@ -31,7 +33,8 @@
  * or code typed since. When that edit is refused there is nothing to take
  * back, and Undo says so and leaves the code alone; it never takes the step
  * before instead. A Redo of that Undo does nothing either. What is typed after
- * Undo was pressed, and before its turn, stays on top of what it goes back to;
+ * Undo was pressed, and before its turn, stays on top of what it goes back to,
+ * or nothing is undone when both change the same lines;
  * but typing that Undo was pressed in the middle of is one piece, as always.
  *
  * With no edit out, all of these act at once, as they always have; an edit

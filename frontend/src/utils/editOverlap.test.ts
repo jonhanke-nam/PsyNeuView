@@ -103,6 +103,21 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 
 describe("Undo and Redo while an edit is out", () => {
+  it("undoes nothing, and says so, when its lines were typed over after it was pressed", async () => {
+    hold();
+    const x = edit("x");
+    await out();
+    const back = undo();
+    const y = edit("y");
+    letGo();
+    await x;
+    type(code().replace("x = 0", "x = 7"));
+    await settle(back, y);
+    expect(code()).toContain("x = 7");
+    expect(code()).not.toContain("x = 0");
+    expect(said()).toContain("you have typed over the same lines since");
+  });
+
   it.each(["preview", "save-source", "structural-change"])("held at %s: Undo takes back the edit and leaves the typed code", async (route) => {
     hold(route);
     type(TYPED);

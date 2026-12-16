@@ -104,13 +104,22 @@ async function moveUnderTyping(redo: boolean): Promise<void> {
   }
   const before = past[past.length - steps]?.source;
   if (before === undefined || typed === before) return startMove(redo, 1, "step");
+  const target = redo ? useHistoryStore.getState().future[0] : past[past.length - 1 - steps];
+  if (target && withTypedSince(before, typed, target.source).clash) {
+    useNotificationStore.getState().addNotification(
+      "info",
+      `Nothing ${redo ? "redone" : "undone"}: you have typed over the same lines since, and that is kept`,
+      { key: HISTORY_NOTICE_KEY, durationMs: NOTICE_MS },
+    );
+    return;
+  }
   let move: Promise<void> = Promise.resolve();
   // The step's code is put in at once, and its graph is built after.
   asOneChange(() => {
     // As the current step has it, or the move would take the typing as a step.
     setSource(past[past.length - 1].source);
     move = startMove(redo, steps, "step");
-    setSource(withTypedSince(before, typed, useModelStore.getState().source));
+    setSource(withTypedSince(before, typed, useModelStore.getState().source).text);
   });
   await move;
   await rebuildGraphNow();
