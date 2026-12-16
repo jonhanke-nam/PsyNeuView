@@ -120,18 +120,29 @@ def test_an_mdf_files_script_is_made_in_the_model_runner(models_folder, monkeypa
     ("while True: pass", "stopped after 1 seconds"),
 ])
 def test_a_runner_that_ends_or_never_finishes_an_mdf_import(tmp_path, models_folder, monkeypatch, does, says):
-    """With a stand-in for the runner, which does it at the first task."""
+    """With a stand-in for the runner, which does it at the first task.
+
+    The stand-in plays only the warm runner, so the task is kept off the safe
+    path, whose runners are started differently (``test_safe_path_scope``
+    covers that an MDF import takes it). The real runner is back afterward,
+    for the tests that follow in this process."""
     if "while" in does:
         monkeypatch.setenv(open_limits.OPEN_ENV, "1")
     stub = tmp_path / "stub_worker.py"
     stub.write_text(f'import os, sys\nprint("###READY###", flush=True)\nsys.stdin.readline()\n{does}\n')
+    monkeypatch.setattr(sandbox.assistant_review, "worker_must_be_fresh", lambda model: False)
+    monkeypatch.setattr(sandbox.os_sandbox, "active", lambda model=None: False)
     monkeypatch.setattr(sandbox, "WORKER_PATH", str(stub))
     sandbox.restart_warm_worker()
-    response = _import_an_mdf_file()
-    assert response.status_code == 400, response.text
-    assert says in response.json()["detail"]
-    assert not models_folder.exists(), "nothing was saved"
-    assert client.get("/health").status_code == 200
+    try:
+        response = _import_an_mdf_file()
+        assert response.status_code == 400, response.text
+        assert says in response.json()["detail"]
+        assert not models_folder.exists(), "nothing was saved"
+        assert client.get("/health").status_code == 200
+    finally:
+        monkeypatch.undo()
+        sandbox.restart_warm_worker()
 
 
 def test_every_route_that_runs_a_model_runs_it_outside_the_server(tmp_path):
