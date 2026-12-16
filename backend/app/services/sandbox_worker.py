@@ -3397,8 +3397,7 @@ def task_connection_options(params):
 def task_mdf_script(params):
     """PsyNeuLink's script for the MDF file at ``file_path`` (``mdf_script.py``).
 
-    Here, not in the server, with every protection a model gets: making the
-    script counts as running the file (#817). Returns ``{"script": ...}``, or
+    Here, not in the server, with every protection a model gets (#817). Returns ``{"script": ...}``, or
     ``{"error": ..., "needs": name}`` with the missing module's name when that
     was the reason.
     """

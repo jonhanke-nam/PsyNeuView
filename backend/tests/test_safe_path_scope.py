@@ -83,8 +83,7 @@ def test_a_model_beside_an_unreviewed_file_runs_sandboxed_in_fresh_workers(st, t
 
 
 def test_an_mdf_import_gets_the_protections_of_a_model(st, tmp_path, monkeypatch):
-    """Making the script counts as running the file (#817): sandboxed, in a
-    fresh worker, while anything the assistant wrote is unreviewed; on the
+    """Sandboxed (#817), in a fresh worker, while anything the assistant wrote is unreviewed; on the
     fast path otherwise."""
     import psyneulink as pnl
     from modeci_mdf.mdf import Model
