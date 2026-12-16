@@ -44,7 +44,7 @@ import {
   SOFT_TENSION, anchorHandles, handlePath, handleTip, hasPinnedHandles, pinFromDrag, type Anchor,
 } from "@/utils/curveHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
-import { loopReachFor, pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import { loopReachFor, pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide, withinLoopReach, type SelfLoop } from "@/utils/selfLoop";
 import { useSelfLoopDirectionStore } from "@/stores/selfLoopDirectionStore";
 import { earlierLoops, useEdgeCourses } from "@/stores/edgeCoursesStore";
 import { useLineNames } from "@/stores/lineNamesStore";
@@ -205,6 +205,7 @@ export function ProjectionEdge({
   const setLoop = useEdgeCourses((s) => s.setLoop);
   // #771: the loops on nearby nodes that this one gives way to. Near enough to
   // meet: both nodes' widest reach, and their loops'.
+  const placedLoop = useRef<{ key: string; loop: SelfLoop } | null>(null);
   const loopNode = selfLoop ? ovalOf(nodeLookup.get(source) as any) : null;
   const otherLoops = useEdgeCourses((s) =>
     loopNode ? earlierLoops(s.loops, id, source, { x: loopNode.cx, y: loopNode.cy }, Math.max(loopNode.a, loopNode.b) * 2 + LOOPS_MEET) : "",
@@ -374,8 +375,8 @@ export function ProjectionEdge({
         const live = new Set(rfEdges.map((e) => e.id));
         const lines = Object.entries(courses)
           .filter(([eid]) => live.has(eid))
-          .map(([, d]) => coursePoints(d));
-        for (const d of otherLoops ? otherLoops.split("|") : []) lines.push(coursePoints(d));
+          .map(([, d]) => d);
+        if (otherLoops) lines.push(...otherLoops.split("|"));
         // #771: in a graph with no other line there is nothing to wait for.
         if (!lines.length && rfEdges.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline, 1, loopDirection, loopReach);
         const boxes: { x: number; y: number; w: number; h: number }[] = [];
@@ -386,7 +387,17 @@ export function ProjectionEdge({
           const g = edgeNodeClearance;
           if (pos) boxes.push({ x: pos.x - g, y: pos.y - g, w: (n.measured?.width ?? 150) + 2 * g, h: (n.measured?.height ?? 60) + 2 * g });
         });
-        return placeSelfLoop(loopOval, lines, onOutline, boxes, loopDirection, loopReach);
+        // #771: trying every side is the costly part, and while a node is
+        // dragged most loops have nothing new near them: keep the last answer
+        // until something within reach changes.
+        const within = withinLoopReach(loopOval, loopReach);
+        const near = lines.filter((d) => within.line(coursePoints(d)));
+        const nearBoxes = boxes.filter(within.box);
+        const key = JSON.stringify([loopOval, shape, loopDirection, loopReach, near, nearBoxes]);
+        if (placedLoop.current?.key !== key) {
+          placedLoop.current = { key, loop: placeSelfLoop(loopOval, near.map(coursePoints), onOutline, nearBoxes, loopDirection, loopReach) };
+        }
+        return placedLoop.current.loop;
       })()
     : null;
   if (loop) {

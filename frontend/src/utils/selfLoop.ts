@@ -259,6 +259,18 @@ export function loopContact(loop: Point[], lines: Point[][], boxes: Box[] = [], 
 }
 
 /**
+ * Which lines and boxes are near enough to `oval` for any loop on it to touch:
+ * all that `placeSelfLoop` looks at, so while these are the same, so is the loop.
+ */
+export function withinLoopReach(oval: Oval, reach = LOOP_REACH) {
+  const far = Math.max(oval.a, oval.b) * Math.SQRT2 + LARGE * reach + LOOP_LINE_CLEARANCE;
+  return {
+    line: (l: Point[]) => l.some((p) => Math.abs(p.x - oval.cx) < far && Math.abs(p.y - oval.cy) < far),
+    box: (b: Box) => b.x < oval.cx + far && b.x + b.w > oval.cx - far && b.y < oval.cy + far && b.y + b.h > oval.cy - far,
+  };
+}
+
+/**
  * The loop on `oval`, placed clear of `lines`, the other lines as drawn (as
  * points, see `pathPoints`), and of `boxes`, the other nodes (#464). Each
  * side is tried in order of preference (show_graph's right first), at the
@@ -285,12 +297,9 @@ export function placeSelfLoop(
   reach = LOOP_REACH,
 ): SelfLoop & { side: number; size: number } {
   // Only what lies near the node can touch a loop on it.
-  const far = Math.max(oval.a, oval.b) * Math.SQRT2 + LARGE * reach + LOOP_LINE_CLEARANCE;
-  const nearBy = (p: Point) => Math.abs(p.x - oval.cx) < far && Math.abs(p.y - oval.cy) < far;
-  const near = lines.filter((l) => l.some(nearBy));
-  const nearBoxes = boxes.filter(
-    (b) => b.x < oval.cx + far && b.x + b.w > oval.cx - far && b.y < oval.cy + far && b.y + b.h > oval.cy - far,
-  );
+  const reached = withinLoopReach(oval, reach);
+  const near = lines.filter(reached.line);
+  const nearBoxes = boxes.filter(reached.box);
   function* candidates() {
     const at = (side: number, size: number) => ({ ...selfLoopGeometry(oval, side, onOutline, size, direction, reach), side, size });
     for (const side of ALL_SIDES) for (const size of SIZES) yield at(side, size);
