@@ -153,3 +153,31 @@ for (const kind of KINDS) test.describe(`${kind.name} (#795)`, () => {
     expect(await code(page)).toBe(typed);
   });
 });
+
+test("another model opened while the backup is read is left alone (#795) @ci", async ({ page }) => {
+  test.setTimeout(120_000);
+  const kind = KINDS.find((k) => k.name.includes("Revert"))!;
+  const { file } = await open(page, kind);
+  const other = path.join(mkdtempSync(path.join(tmpdir(), "replace795-")), "other.py");
+  writeFileSync(other, `${STANDARD}# another model\n`);
+
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  let reading = false;
+  await page.route("**/api/model/load", async (r) => {
+    if (r.request().postDataJSON().file_path.endsWith(".original.py")) {
+      reading = true;
+      await held;
+    }
+    await r.continue();
+  });
+  await kind.button(page).click();
+  await expect.poll(() => reading).toBe(true);
+  await openModel(page, other);
+  await expect.poll(() => code(page)).toContain("# another model");
+  release();
+  // The model it was asked for gets its original back; the open one keeps its code.
+  await expect.poll(() => readFileSync(file, "utf8"), { timeout: 60_000 }).toBe(kind.becomes);
+  expect(readFileSync(other, "utf8")).toContain("# another model");
+  expect(await code(page)).toContain("# another model");
+});

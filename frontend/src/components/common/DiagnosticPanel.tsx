@@ -330,15 +330,14 @@ function RevertButton({ filePath }: { filePath: string }) {
     setAsking(false);
     setReverting(true);
     try {
-      const resp = await postJson("/api/model/load", { file_path: backupPath });
-      if (!resp.ok) {
-        addNotification("warning", "No backup found (.original.py). The original was not preserved.");
-        return;
-      }
-      const { source } = await resp.json();
-      const done = await replaceCode("Reverted to the original", (path, base) =>
-        postJson("/api/model/save-source", { file_path: path, source, base_source: base, ...modelViewOptions() }), // #431
-      );
+      // The backup is read in the replacement's turn, not before it: another
+      // model opened meanwhile would otherwise be the one written over.
+      const done = await replaceCode("Reverted to the original", async (path, base) => {
+        const resp = await postJson("/api/model/load", { file_path: backupPath });
+        if (!resp.ok) throw new Error("No backup found (.original.py). The original was not preserved.");
+        const { source } = await resp.json();
+        return postJson("/api/model/save-source", { file_path: path, source, base_source: base, ...modelViewOptions() }); // #431
+      });
       if (done.ok) addNotification("success", "Reverted to original format. Undo brings back the code you had.");
       else addNotification("error", `Couldn't revert to the original: ${done.reason}`);
     } catch (e) {
