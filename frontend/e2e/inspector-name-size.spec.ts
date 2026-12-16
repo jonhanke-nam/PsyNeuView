@@ -63,6 +63,9 @@ test.describe("naming a node and setting its size in the Inspector (#699)", { ta
     // The notice after placing says where to name and size it.
     await expect(page.getByText(/Name it and set its size in the Inspector/).first()).toBeVisible({ timeout: 15_000 });
     await expect(node(page, "New_TransferMechanism_1")).toBeVisible({ timeout: 30_000 });
+    // It is kept picked up until Esc (#696), so the click on the canvas below
+    // would put down another, and Undo would be for that one (#784).
+    await page.keyboard.press("Escape");
     await node(page, "New_TransferMechanism_1").click();
     await page.getByTestId("tab-inspector").click();
 
@@ -116,6 +119,7 @@ test.describe("naming a node and setting its size in the Inspector (#699)", { ta
 
     // Undo: the size first (back to the [1] the panel writes), then the rename.
     await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
+    expect(await source(page), "the click put nothing down").not.toContain("New_TransferMechanism_1");
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => source(page), { timeout: 15_000 }).toMatch(/^colors_input = pnl\.TransferMechanism\(\s*input_shapes=\[1\]/m);
     await page.keyboard.press("ControlOrMeta+z");
