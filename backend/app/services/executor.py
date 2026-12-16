@@ -515,6 +515,8 @@ def _learn_model_inprocess(
         comp = getattr(module, composition_name, None)
         if comp is None or not isinstance(comp, pnl.Composition):
             return {"error": f"Composition '{composition_name}' not found in {file_path}"}
+        from app.services.sandbox_worker import _never_finishes
+
         stuck = _never_finishes(comp, module, file_path, inputs)  # #799
         if stuck:
             return stuck
