@@ -328,4 +328,79 @@ test.describe("an edit made on the graph keeps code that isn't saved (#784)", ()
     await undoOnce(page);
     await expect.poll(() => code(page)).toBe(just);
   });
+
+  // The editor's own part in the rules of utils/editQueue.ts; the rest of them
+  // are in editOverlap.test.ts.
+  test("typing, its live preview, Save and Undo while an edit is being made @ci", async ({ page }) => {
+    const { file, typed } = await openAndType(page);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/structural-change", async (route) => {
+      const answer = await route.fetch();
+      await held;
+      await route.fulfill({ response: answer });
+    });
+    const sent = page.waitForRequest((r) => r.url().endsWith("/structural-change"));
+    await EDITS[0].press(page);
+    await sent;
+    const meanwhile = "# typed meanwhile\n";
+    // Its live preview comes back before the edit does.
+    const previewed = page.waitForResponse((r) => r.url().endsWith("/api/model/preview") && !!r.request().headers()["x-psyneuview-background"]);
+    await typeCode(page, meanwhile + typed);
+    await (await previewed).finished();
+    const saves: string[] = [];
+    page.on("request", (r) => { if (r.url().endsWith("/save-source")) saves.push(r.postDataJSON().source); });
+    await page.keyboard.press("ControlOrMeta+s");
+    await page.waitForTimeout(500);
+    expect(saves, "Save waits").toEqual([]);
+    release();
+    // What is saved has the edit and what was typed since.
+    await expect.poll(() => saves.length).toBe(1);
+    await expect(unsaved(page)).toHaveCount(0);
+    const now = await code(page);
+    expect(now).not.toMatch(/^d = /m);
+    expect(now.startsWith(meanwhile)).toBe(true);
+    expect(saves[0]).toBe(now);
+    expect(readFileSync(file, "utf8")).toBe(now);
+    await settledBoxes(page);
+    await undoOnce(page);
+    await expect.poll(() => code(page), { message: "what was typed since" }).toBe(now.slice(meanwhile.length));
+    await undoOnce(page);
+    await expect.poll(() => code(page), { message: "then the edit" }).toBe(typed);
+  });
+
+  // The editor held back text the app set until typing stopped, so the next
+  // key went on the text from before the edit, and the held text then replaced
+  // what was typed.
+  test("typing that goes on while the edit's reply lands keeps every key, and the edit @ci", async ({ page }) => {
+    const { file } = await openAndType(page);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/structural-change", async (route) => {
+      const answer = await route.fetch();
+      await held;
+      await route.fulfill({ response: answer });
+    });
+    const sent = page.waitForRequest((r) => r.url().endsWith("/structural-change"));
+    await EDITS[0].press(page);
+    await sent;
+    await editor(page).click();
+    await page.keyboard.press("ControlOrMeta+End");
+    const keys = "# every key of this line is typed while the reply lands";
+    const landed = page.waitForResponse((r) => r.url().endsWith("/structural-change"));
+    for (const [n, key] of [...keys].entries()) {
+      if (n === 15) release();
+      await page.keyboard.type(key);
+      if (n === 25) await landed;
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(2_000);
+    const now = await code(page);
+    expect(now, "every key").toContain(keys);
+    expect(now, "the edit").not.toMatch(/^d = /m);
+    // What the editor shows is what Save writes.
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(unsaved(page)).toHaveCount(0);
+    await expect.poll(() => readFileSync(file, "utf8")).toBe(now);
+  });
 });
