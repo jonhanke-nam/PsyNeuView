@@ -110,9 +110,9 @@ export function refuseOnCanvas(type: string, frame?: GraphNode): void {
   const schedule = inside ?? schedules.find((s) => s.path.length === 0);
   const ends = entry.kind === "condition" && entry.stop && schedule?.stopsEditable && schedule.nodes.length > 0;
   const how = inside ? ` For ${inside.name} itself, use its title or border.` : "";
-  say(`A condition goes on a node: the one that waits.${how}`, ends
+  say(`A condition goes on a node: the one that waits.${how}${ends ? ` Or it can end a trial of ${schedule!.name}.` : ""}`, ends
     ? {
-        label: `End a trial of ${schedule.name} with it`,
+        label: "End a trial with it",
         run: () => useConditionPlacing.getState().start({ type, use: "stop", composition: { name: schedule.name, path: schedule.path }, owner: null }),
       }
     : undefined);
