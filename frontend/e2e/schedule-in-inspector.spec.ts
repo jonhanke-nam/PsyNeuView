@@ -247,6 +247,8 @@ test("code not saved is read too, and a change to it keeps it @ci", async ({ pag
   await add(page, "JustRan", "A");
   await question(page).getByTestId("schedule-question-go").click();
   await onDisk(file).toContain("(B, pnl.All(pnl.AfterNCalls(A, 4), pnl.JustRan(A)))");
+  // The file has it before the editor does, and typing over it in between takes it back (#784).
+  await expect(editor).toContainText("pnl.JustRan(A)");
 
   // Code that can't be built: the last schedule stays, and nothing is written.
   const good = readFileSync(file, "utf8");

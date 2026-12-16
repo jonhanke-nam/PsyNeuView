@@ -12,6 +12,7 @@ import { mutatingTest as test, expect, fitGraph } from "./test-base";
 import { openModel } from "./showGraphViews";
 
 const SHOTS = process.env.WHY799_SHOTS;
+if (SHOTS) test.use({ viewport: { width: 1280, height: 1400 }, deviceScaleFactor: 2 });
 const ALL = "A trial ends only when every node has run";
 const stop = (rule: string) => `comp.scheduler.termination_conds = {pnl.TimeScale.TRIAL: ${rule}}\n`;
 const on = (node: string, condition: string) => `comp.scheduler.add_condition(${node}, ${condition})\n`;
