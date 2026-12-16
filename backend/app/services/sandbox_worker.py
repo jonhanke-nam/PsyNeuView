@@ -2003,7 +2003,7 @@ def task_run(params):
             continue
         if wanted is not None and node.name not in wanted:
             continue
-        node.log.set_log_conditions("value")
+        log_value(node)
         logged_nodes.append(node.name)
 
     # Run, capturing debugger snapshots if the _debugger hook is available
@@ -2149,6 +2149,25 @@ def _built_for_execution(task, file_path, comp_name, execution_mode, load, fresh
         lambda module: _resolve_composition(module, comp_name),
         fresh=bool(fresh),
     )
+
+
+def log_value(node):
+    """Log a node's value on every execution: what the debugger, value pills
+    and Run State read.
+
+    A nested Composition's is set on its parameter directly, which is all
+    ``set_log_conditions`` does in the end. Since PsyNeuLink 0.21 that call
+    fails for a Composition holding any projection (``KeyError: "'a_to_b' is
+    not in Component."``): looking a name up in a list raises ``KeyError``
+    now, and ``CompositionLog`` still expects ``TypeError`` (#790).
+    """
+    import psyneulink as pnl
+    from psyneulink.core.globals.log import LogCondition
+
+    if isinstance(node, pnl.Composition):
+        node.parameters.value.log_condition = LogCondition.EXECUTION
+    else:
+        node.log.set_log_conditions("value")
 
 
 def run_log_entry(log_dict, execution_id):
