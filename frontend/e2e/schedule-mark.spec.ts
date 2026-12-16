@@ -150,6 +150,8 @@ test("a clock reads its condition, opens its section, and one setting hides it @
   await viewSelect(page).selectOption("outer");
   const mark = page.locator('[data-testid="schedule-mark"][data-node-id="OTHER"]');
   await expect(mark).toHaveAttribute("aria-label", "OTHER runs after LOOP has run 1 time. Open its schedule.");
+  // An ordering condition says that it is one.
+  await expect(page.locator('[data-testid="schedule-mark"][data-node-id="LAST"]')).toHaveAttribute("aria-label", "Order: LAST runs after OTHER in each pass. Open its schedule.");
   await mark.click({ button: "right" });
   await expect(page.getByTestId("node-menu-remove-condition")).toBeVisible();
   await page.keyboard.press("Escape");

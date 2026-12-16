@@ -44,14 +44,17 @@ function useMarks(): Mark[] {
     const out: Mark[] = [];
     for (const schedule of schedules) {
       const said = new Map<string, { varName: string | null; words: string[] }>();
-      for (const c of [...schedule.conditions, ...schedule.ordering]) {
-        const own = said.get(c.owner) ?? { varName: c.ownerVar, words: [] };
-        own.words.push(partsText(sentence(c.condition, catalog, { owner: c.owner })));
-        said.set(c.owner, own);
+      // Which kind it is, as the Inspector's two headings say it.
+      for (const [start, placed] of [["", schedule.conditions], ["Order: ", schedule.ordering]] as const) {
+        for (const c of placed) {
+          const own = said.get(c.owner) ?? { varName: c.ownerVar, words: [] };
+          own.words.push(`${start}${c.owner} runs ${partsText(sentence(c.condition, catalog, { owner: c.owner }))}`);
+          said.set(c.owner, own);
+        }
       }
       for (const [name, { varName, words }] of said) {
         const node = graphNodeFor(nodes, name, varName);
-        if (node && !out.some((m) => m.nodeId === node.id)) out.push({ nodeId: node.id, name, words: `${name} runs ${words.join(". It runs ")}` });
+        if (node && !out.some((m) => m.nodeId === node.id)) out.push({ nodeId: node.id, name, words: words.join(". ") });
       }
     }
     return out;
