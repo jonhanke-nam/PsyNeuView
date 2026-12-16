@@ -118,7 +118,7 @@ class Night:
     def signature(self) -> str:
         """Changes when something new is wrong, so the same failure every
         night updates the issue without another notification."""
-        what = sorted([leg.name, leg.stopped_at, *sorted(leg.tests)] for leg in self.bad_legs)
+        what = sorted([leg.name, leg.conclusion, leg.stopped_at, *sorted(leg.tests)] for leg in self.bad_legs)
         return hashlib.sha256(json.dumps([self.status, what]).encode()).hexdigest()[:12]
 
 
@@ -216,7 +216,12 @@ class GitHub:
     def freezes(self, run: dict) -> dict[str, dict[str, str]]:
         """What each leg installed, from its pip-freeze artifact."""
         found = {}
-        for a in self.get(f"repos/{self.repo}/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]:
+        try:
+            artifacts = self.get(f"repos/{self.repo}/actions/runs/{run['id']}/artifacts?per_page=100")["artifacts"]
+        except RuntimeError as exc:  # the alert matters more than the comparison
+            print(f"Can't list the artifacts of run {run['id']}: {exc}", file=sys.stderr)
+            return found
+        for a in artifacts:
             if not a["name"].startswith("pip-freeze-") or a["expired"]:
                 continue
             try:
@@ -243,8 +248,9 @@ class GitHub:
             items = self.get(f"repos/{self.repo}/issues?state=all&creator=github-actions%5Bbot%5D"
                              f"&sort=created&direction=asc&per_page=100&page={page}")
             for item in items:
+                # By title too, in case someone edited the state out of it.
                 if (item["user"]["login"] == BOT and "pull_request" not in item
-                        and read_state(item["body"]) is not None):
+                        and (read_state(item["body"]) is not None or item["title"].startswith(TITLE))):
                     return item
             if len(items) < 100:
                 return None
@@ -365,6 +371,8 @@ def _hint(night: Night) -> str:
     if len(ran) < 2 or not bad:
         return ""
     if len(bad) == len(ran):
+        if not any(leg.tests for leg in ran):
+            return ""  # stopped before the tests: the steps above say where
         if len({tuple(leg.tests) for leg in ran}) == 1:
             return ("It failed the same way on every PsyNeuLink, so PsyNeuLink's newest commits are probably not "
                     "the cause. Look at the Python packages and at PsyNeuView first.")
@@ -435,8 +443,8 @@ def body(night: Night) -> str:
     if night.status == "missing":
         out.append("GitHub turns a repository's schedules off after 60 days without activity, and skips some when it "
                    f"is very busy. Open [the workflow](https://github.com/{os.environ.get('GITHUB_REPOSITORY', '')}"
-                   f"/actions/workflows/{WORKFLOW}) to see whether it is disabled, and start it there with "
-                   "\"Run workflow\". This issue says so once a scheduled run has passed again.")
+                   f"/actions/workflows/{WORKFLOW}); if it is disabled, choose \"Enable workflow\" there. "
+                   "\"Run workflow\" starts a run now, but this issue waits for a scheduled one to pass.")
     if night.status == "failed":
         if night.nights > 1:
             out.append(f"It has been {night.nights} nights in a row, since {_day(night.since)}.")

@@ -69,8 +69,8 @@ class FakeGitHub(na.GitHub):
                 {"sha": f"{i:040x}", "commit": {"message": m}} for i, m in enumerate(self._commits, 1)]}
         if "/issues?" in path:
             stranger = {"number": 1, "user": {"login": "someone"}, "state": "open",
-                        "body": '<!-- nightly-alert {"status": "good"} -->'}
-            other = {"number": 2, "user": {"login": na.BOT}, "state": "open", "body": "Docs drift"}
+                        "body": '<!-- nightly-alert {"status": "good"} -->', "title": na.TITLE}
+            other = {"number": 2, "user": {"login": na.BOT}, "state": "open", "body": "x", "title": "Docs drift"}
             return [stranger, other] + ([self.kept] if self.kept else [])
         raise AssertionError(path)
 
@@ -196,6 +196,13 @@ def test_one_issue_through_failure_repeat_new_failure_recovery_and_close():
     assert gh.kept["state"] == "open", "reopened, not a second one"
 
 
+def test_still_one_issue_when_its_description_was_rewritten():
+    gh = a_failure()
+    tell(gh)
+    gh.kept["body"] = "my own notes"
+    assert tell(gh) == ["POST", "PATCH"]
+
+
 def test_never_ran_is_said_once():
     gh = FakeGitHub([a_run(2)])
     assert tell(gh) == ["POST"]
@@ -242,15 +249,15 @@ def test_cancelled_and_failed_before_the_tests():
     tell(gh)
     assert "On PsyNeuLink devel (commit bbbbbbbbbb): it failed at the step `Install with venv + pip`" in gh.kept["body"]
     assert "it was stopped (cancelled, or out of time)" in gh.kept["body"]
+    assert "the same way" not in gh.kept["body"], "no test named on either says nothing about the cause"
 
 
 def test_missing_artifacts_and_logs_dont_stop_the_alert(monkeypatch):
     gh = a_failure()
-    gh._freezes = {}
     real = gh.call
 
     def no_logs(path, method="GET", body=None):
-        if path.endswith("/logs"):
+        if path.endswith("/logs") or "/artifacts" in path:
             raise RuntimeError("HTTP 410")
         return real(path, method, body)
     monkeypatch.setattr(gh, "call", no_logs)
