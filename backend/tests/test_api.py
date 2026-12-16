@@ -284,25 +284,30 @@ def test_import_mdf_compound_extension(mdf_json_bytes, cleanup_imported):
     assert Path(data["file_path"]).exists()
 
 
-def test_import_mdf_auto_applies_standard_format(mdf_yaml_bytes, cleanup_imported):
-    """MDF imports land in Standard format by default (#94 task 1).
-
-    The Python that ``generate_script_from_mdf`` produces is functionally
-    correct but verbose. We run it through ``convert_to_standard_format``
-    in-place so the user sees a clean, header-prefixed file by default.
-    """
+def test_import_mdf_keeps_the_weights_and_settings(tmp_path, cleanup_imported):
+    """An import keeps what the file holds (#765). It used to be rewritten in
+    the standard format at once, which put every weight, scheduling condition
+    and composition setting back to its default, without a word."""
+    model = tmp_path / "weighted.py"
+    model.write_text(
+        "import psyneulink as pnl\n"
+        "a = pnl.TransferMechanism(name='a', input_shapes=2)\n"
+        "b = pnl.TransferMechanism(name='b', input_shapes=1)\n"
+        "p = pnl.MappingProjection(name='p', sender=a, receiver=b, matrix=[[0.25], [0.75]])\n"
+        "comp = pnl.Composition(name='comp', pathways=[a, p, b])\n"
+        "comp.scheduler.add_condition(b, pnl.EveryNCalls(a, 3))\n"
+    )
+    exported = client.post("/api/model/export-mdf", json={"file_path": str(model), "fmt": "json"})
+    assert exported.status_code == 200, exported.text
     resp = client.post(
         "/api/model/import-mdf",
-        files={"file": ("tiny.mdf.yaml", mdf_yaml_bytes, "application/x-yaml")},
+        files={"file": ("weighted.mdf.json", exported.content, "application/json")},
     )
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert data["isStandardized"] is True, data
-    # The standard-format header is the canonical signal — ``is_standardized_format``
-    # in services/converter.py keys on this exact prefix.
-    assert data["source"].lstrip().startswith("# PsyNeuLink Model File"), data["source"][:200]
-    # The on-disk file is the standardized version.
-    assert Path(data["file_path"]).read_text().lstrip().startswith("# PsyNeuLink Model File")
+    assert "[[0.25], [0.75]]" in data["source"]
+    assert "pnl.EveryNCalls(dependency=a, n=3)" in data["source"]
+    assert Path(data["file_path"]).read_text() == data["source"]
 
 
 def test_import_mdf_bare_json_emits_rename_warning(mdf_json_bytes, cleanup_imported):
