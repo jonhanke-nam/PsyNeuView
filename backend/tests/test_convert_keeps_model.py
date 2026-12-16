@@ -160,20 +160,41 @@ def test_a_condition_that_would_be_added_is_a_difference(model):
     assert "the scheduling conditions of b" in e.value.lines
 
 
-def test_a_difference_past_the_numbers_sent_back_is_found(tmp_path):
+def test_a_difference_past_the_numbers_sent_back_is_found(tmp_path, monkeypatch):
+    """Three trials of 1,700 numbers: the end of the last is past the 5,000
+    sent back one by one, and is compared by its hash. A plain Linear function,
+    so it runs the same every time, and quickly."""
+    from app.services import sandbox
+
     path = tmp_path / "wide.py"
-    text = """import numpy as np
-import psyneulink as pnl
-def last(variable):
-    return np.where(np.arange(2000) < 1999, variable, STEP)
-STEP = 1
-m = pnl.ProcessingMechanism(name='m', input_shapes=2000, function=last)
+    text = """import psyneulink as pnl
+m = pnl.ProcessingMechanism(name='m', input_shapes=1700, function=pnl.Linear(intercept=0.5))
 comp = pnl.Composition(name='comp', pathways=[m])
 """
     path.write_text(text)
-    assert "are the same" in require_same(str(path), text)
+    replies = []
+
+    def kept(name, params, timeout=None):
+        replies.append(reply := run_in_sandbox(name, params, timeout=timeout))
+        return reply
+
+    monkeypatch.setattr(sandbox, "run_in_sandbox", kept)
+    said = require_same(str(path), text)
+    runs = [r.get("runs", r) for r in replies if r.get("runs") or "parts" not in r]
+    assert "are the same" in said, (said, runs)
+    first = runs[0]["comp"]
+    assert first["more"][0] == 5100 and len(first["results"]) == 5000
+
+    # Only the last number differs: the first 5,000 agree, so only the hash can tell.
+    def last_differs(name, params, timeout=None):
+        reply = run_in_sandbox(name, params, timeout=timeout)
+        if params.get("run") and "text" in params:
+            reply["runs"]["comp"]["more"][1] = "a different hash"
+        return reply
+
+    monkeypatch.setattr(sandbox, "run_in_sandbox", last_differs)
     with pytest.raises(NotTheSame, match="results of a short run"):
-        require_same(str(path), text.replace("STEP = 1", "STEP = 2"))
+        require_same(str(path), text)
 
 
 def test_only_the_outermost_composition_is_run(tmp_path):
