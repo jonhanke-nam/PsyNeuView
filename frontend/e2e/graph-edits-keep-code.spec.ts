@@ -218,7 +218,7 @@ const GROUPS: [string, Edit[]][] = [
 test.describe("an edit made on the graph keeps code that isn't saved (#784)", () => {
   test.describe.configure({ timeout: 300_000 });
 
-  test("every edit is in a group", () => {
+  test("every edit is in a group @ci", () => {
     expect(GROUPS.flatMap(([, g]) => g).length).toBe(EDITS.length);
   });
 
@@ -402,5 +402,42 @@ test.describe("an edit made on the graph keeps code that isn't saved (#784)", ()
     await page.keyboard.press("ControlOrMeta+s");
     await expect(unsaved(page)).toHaveCount(0, { timeout: 30_000 });
     await expect.poll(() => readFileSync(file, "utf8")).toBe(now);
+  });
+
+  // Both versions of the line were written, and the edit's won.
+  test("typing over the lines an edit changes refuses the edit: the typed line stays alone @ci", async ({ page }) => {
+    const { file, typed } = await openAndType(page);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/structural-change", async (route) => {
+      const answer = await route.fetch();
+      await held;
+      await route.fulfill({ response: answer });
+    });
+    const sent = page.waitForRequest((r) => r.url().endsWith("/structural-change"));
+    await EDITS[0].press(page);
+    await sent;
+    const over = typed.replace("d = pnl.TransferMechanism(name='d')", "d = pnl.TransferMechanism(name='d', input_shapes=2)");
+    expect(over).not.toBe(typed);
+    await typeCode(page, over);
+    release();
+    await expect(page.getByText(/You typed over the same lines while it was being made/)).toBeVisible({ timeout: 30_000 });
+    expect(await code(page)).toBe(over);
+    // The file is as it was before the edit, and the node is still there.
+    expect(readFileSync(file, "utf8")).toBe(typed);
+    await expect(node(page, "d")).toBeVisible({ timeout: 30_000 });
+    await expect(unsaved(page)).toBeVisible();
+  });
+
+  // The Scheduler tab writes the whole list, and wrote it as last shown.
+  test("a stopping rule typed just before another is set in the Scheduler tab stays @ci", async ({ page }) => {
+    const { file, typed } = await openAndType(page);
+    await page.getByTestId("tab-scheduler").click();
+    await page.getByTestId("panel-scheduler").getByText("+ Add Termination Condition").click();
+    await typeCode(page, `${typed}comp.scheduler.termination_conds = {pnl.TimeScale.ENVIRONMENT_SEQUENCE: pnl.AfterNCalls(b, 7)}\n`);
+    await page.getByTestId("panel-scheduler").getByRole("button", { name: "Set", exact: true }).click();
+    await expect.poll(() => code(page), { timeout: 30_000 }).toMatch(/ENVIRONMENT_STATE_UPDATE/);
+    expect(await code(page)).toMatch(/ENVIRONMENT_SEQUENCE: pnl\.AfterNCalls\(b, (n=)?7\)/);
+    expect(readFileSync(file, "utf8")).toBe(await code(page));
   });
 });
