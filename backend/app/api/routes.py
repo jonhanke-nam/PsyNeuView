@@ -92,6 +92,7 @@ from app.services.sidecar_index import (
 from app.services import app_settings
 from app.services import deployment_mode
 from app.services import experimental
+from app.services.auto_reports import session_memory
 from app.services.assistant.same_site import same_site
 from app.services import run_limits
 from app.services import trial_sets
@@ -1400,6 +1401,7 @@ def load_model(request: LoadModelRequest):
         pytorch=request.pytorch, show_graph=request.show_graph,
     )
     _keep_show_graph_answers(str(path), model.pop("showGraph", None))
+    session_memory.note(model_opened=True)  # a count, never which model (#796)
     t2 = time.time()
     layout, labels, bundle, sidecars = _sidecar_payload(path)
     standardized = is_standardized_format(source)
