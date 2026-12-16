@@ -17,16 +17,22 @@
 
 import type { Proposal, ProposalOp } from "@/stores/assistantTypes";
 import { useModelStore } from "@/stores/modelStore";
+import { inTurn } from "./editQueue";
 import { recordAction } from "./history";
 import { saveTypedCode } from "./modelEdit";
 
 type Applier = (filePath: string, args: Record<string, unknown>) => Promise<void>;
 
+/** Set while a proposal is being applied: it is no longer waited for (#784). */
+let stopped: AbortSignal | undefined;
+
 async function postEdit(route: string, body: Record<string, unknown>): Promise<void> {
+  const signal = stopped;
   const resp = await fetch(route, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!resp.ok) {
     let detail = "";
@@ -39,6 +45,7 @@ async function postEdit(route: string, body: Record<string, unknown>): Promise<v
     throw new Error(`${route.replace("/api/model/", "")}: HTTP ${resp.status}${detail ? ` (${detail})` : ""}`);
   }
   const data = (await resp.json()) as { source?: string; model?: unknown; layout?: unknown };
+  signal?.throwIfAborted();
   const store = useModelStore.getState();
   if (data.source) store.setSource(data.source);
   if (data.model) store.loadModelFromServer(data.model, data.layout);
@@ -150,11 +157,30 @@ export async function applyAppEdit(proposal: Proposal): Promise<void> {
   const unknown = proposal.ops.find((op) => !isKnownOp(op));
   if (unknown) throw new Error(`refused: "${unknown.op}" isn't a structured edit the page applies`);
   if (proposal.ops.length === 0) throw new Error("refused: the proposal has no ops");
-  // Code not saved goes in the file first; if it can't, nothing is applied (#784).
-  const refused = await saveTypedCode();
-  if (refused) throw new Error(refused);
-  for (const op of proposal.ops) {
-    await APP_EDIT_APPLIERS[op.op](filePath, op.args);
+  let done = 0;
+  // One turn for all of them (#784, editQueue.ts): the ops before one that
+  // fails stand, so then too there is something for Undo to take back.
+  const failed = await inTurn(proposal.summary || "The Assistant's edit", (stop) => Promise.race([
+    new Promise((resolve) => stop.addEventListener("abort", () => resolve(new Error("you stopped waiting for it")), { once: true })),
+    apply(filePath, stop),
+  ]), { made: () => done > 0 });
+  if (failed) throw failed;
+
+  async function apply(filePath: string, stop: AbortSignal): Promise<unknown> {
+    stopped = stop;
+    try {
+      // Code not saved goes in the file first; if it can't, nothing is applied (#784).
+      const refused = await saveTypedCode(stop);
+      if (refused) throw new Error(refused);
+      for (const op of proposal.ops) {
+        stop.throwIfAborted();
+        await APP_EDIT_APPLIERS[op.op](filePath, op.args);
+        done++;
+      }
+      recordAction(`Assistant: ${proposal.summary}`);
+      return undefined;
+    } catch (e) {
+      return e;
+    }
   }
-  recordAction(`Assistant: ${proposal.summary}`);
 }
