@@ -145,7 +145,9 @@ for (const [name, reason] of Object.entries(REASONS)) {
         // One Undo, and it is as it was.
         if (trials) await page.getByRole("status").filter({ hasText: /^Trials? .*removed/ }).getByRole("button", { name: "Undo" }).click();
         else {
+          // Where the graph re-fitted itself after the fix, Undo takes that back first (#533).
           await page.getByTestId("undo-button").click();
+          if (/re-fit/.test((await page.getByTestId("redo-button").getAttribute("aria-label")) ?? "")) await page.getByTestId("undo-button").click();
           await expect(page.getByTestId("undo-button")).toBeDisabled();
         }
         await look();
