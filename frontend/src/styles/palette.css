@@ -31,6 +31,7 @@
      textContrast.test.ts checks both. */
   --pnv-text-hint: #6b6b6b;    /* hints, counts, a disabled button's text */
   --pnv-text-faint: #707070;   /* placeholders, line numbers, "No history" */
+  --pnv-mark-light: #8a8a8a;   /* a mark, never text, that should stand back: a clock PsyNeuLink set (3:1 on white) */
   --pnv-on-primary: #fff;      /* text on a filled primary button, or on a filled badge */
 
   /* Surfaces and borders. */

@@ -1,5 +1,6 @@
 /**
  * A small clock by each node whose schedule has a condition on it (#770).
+ * Lighter where PsyNeuLink set the condition itself, which its words then say.
  * Hover or focus reads the condition in words; a click selects the node and
  * opens its Scheduling section. Settings ▸ Appearance ▸ Scheduling hides them.
  *
@@ -33,7 +34,8 @@ const SMALL_THINGS = [
   ".react-flow__handle:not([data-testid='node-drop-target'])",
 ].join(", ");
 
-interface Mark { nodeId: string; name: string; words: string }
+/** `own`: PsyNeuLink set every one of its conditions, not the model's code. */
+interface Mark { nodeId: string; name: string; words: string; own: boolean }
 
 /** Every node on the graph with a condition, and what its conditions say. */
 function useMarks(): Mark[] {
@@ -43,18 +45,19 @@ function useMarks(): Mark[] {
   return useMemo(() => {
     const out: Mark[] = [];
     for (const schedule of schedules) {
-      const said = new Map<string, { varName: string | null; words: string[] }>();
+      const said = new Map<string, { varName: string | null; words: string[]; own: boolean }>();
       // Which kind it is, as the Inspector's two headings say it.
       for (const [start, placed] of [["", schedule.conditions], ["Order: ", schedule.ordering]] as const) {
         for (const c of placed) {
-          const own = said.get(c.owner) ?? { varName: c.ownerVar, words: [] };
-          own.words.push(`${start}${c.owner} runs ${partsText(sentence(c.condition, catalog, { owner: c.owner }))}`);
+          const own = said.get(c.owner) ?? { varName: c.ownerVar, words: [], own: true };
+          own.words.push(`${start}${c.owner} runs ${partsText(sentence(c.condition, catalog, { owner: c.owner }))}${c.source === "psyneulink" ? ", set by PsyNeuLink" : ""}`);
+          own.own &&= c.source === "psyneulink";
           said.set(c.owner, own);
         }
       }
-      for (const [name, { varName, words }] of said) {
+      for (const [name, { varName, words, own }] of said) {
         const node = graphNodeFor(nodes, name, varName);
-        if (node && !out.some((m) => m.nodeId === node.id)) out.push({ nodeId: node.id, name, words: words.join(". ") });
+        if (node && !out.some((m) => m.nodeId === node.id)) out.push({ nodeId: node.id, name, words: words.join(". "), own });
       }
     }
     return out;
@@ -115,6 +118,7 @@ function Clock({ mark, x, y }: { mark: Mark; x: number; y: number }) {
       className="nodrag nopan"
       data-testid="schedule-mark"
       data-node-id={mark.nodeId}
+      data-set-by={mark.own ? "psyneulink" : "code"}
       aria-label={`${mark.words}. Open its schedule.`}
       data-tip={mark.words}
       onClick={(e) => {
@@ -132,7 +136,7 @@ function Clock({ mark, x, y }: { mark: Mark; x: number; y: number }) {
       }}
       style={{
         position: "absolute", left: x - MARK_SIZE / 2, top: y - MARK_SIZE / 2, width: MARK_SIZE, height: MARK_SIZE,
-        padding: 0, border: "none", borderRadius: "50%", background: "var(--pnv-surface)", color: "var(--pnv-text-secondary)",
+        padding: 0, border: "none", borderRadius: "50%", background: "var(--pnv-surface)", color: mark.own ? "var(--pnv-mark-light)" : "var(--pnv-text-secondary)",
         cursor: "pointer", pointerEvents: "all", zIndex: NODE_LAYER_Z + 2, display: "block",
       }}
     >
