@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/common/Button";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { StoppedNote } from "@/components/common/StoppedNote";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useRunResults } from "@/stores/runResultsStore";
@@ -282,9 +283,10 @@ function LastRun({ schedule, name, condition, fontPx: s }: { schedule: Schedule;
     <div data-testid="node-schedule-last-run">
       <Heading fontPx={s}>Last run</Heading>
       <OutOfDateNote because={because} onRefresh={runAgain} testId="schedule-out-of-date" />
+      <StoppedNote testId="schedule-stopped" />
       {counts && mine ? (
         <div style={because.length ? STALE_STYLE : undefined}>
-          Ran {ranWords(mine, counts.trials)}.
+          Ran {ranWords(mine, counts.trials)}{results.stopped ? ", of those that finished" : ""}.
           {named.map((n) => <span key={n.name}> {n.name} ran {ranWords(counts.nodes[n.name], counts.trials)}.</span>)}
         </div>
       ) : (

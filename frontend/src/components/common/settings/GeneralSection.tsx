@@ -107,6 +107,7 @@ export function GeneralSection({
       <Group id="running-models" title="Running models">
         <OnChangeRow />
         <RunTimeLimitRow />
+        <PassLimitRow />
       </Group>
       <Group id="busy-indicator" title="Busy indicator">
         <BusyThresholdRow />
@@ -858,6 +859,88 @@ function RunTimeLimitRow() {
       <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
         A run that takes longer is stopped, and the Run tab says which trial was running and why it may never have
         finished, such as a decision that never reaches its threshold. You can also stop a run yourself with Stop (⌘.).
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The most passes in one trial of a run (#799), or none. Stored by the
+ * backend, which counts them. A trial that reaches it is stopped, what it
+ * recorded is kept, and the result says so wherever it is shown.
+ */
+function PassLimitRow() {
+  const addNotification = useNotificationStore((s) => s.addNotification);
+  const [limit, setLimit] = useState<{ passes: number; min: number; max: number; default: number } | null>(null);
+  const [draft, setDraft] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/settings/pass-limit")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!live || !data) return;
+        setLimit(data);
+        setDraft(String(data.passes || data.default));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const save = async (passes: number) => {
+    if (!limit || passes === limit.passes) return;
+    try {
+      const resp = await fetch("/api/settings/pass-limit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passes }),
+      });
+      if (!resp.ok) throw new Error((await resp.json()).detail ?? resp.statusText);
+      setLimit(await resp.json());
+    } catch (e: any) {
+      addNotification("error", `Couldn't change the limit on passes: ${e?.message || e}`);
+    }
+  };
+  const inRange = () => {
+    if (!limit) return 0;
+    const n = Math.round(Number(draft));
+    return Number.isFinite(n) && draft !== "" ? Math.max(limit.min, Math.min(limit.max, n)) : limit.passes || limit.default;
+  };
+  const commit = () => {
+    const n = inRange();
+    setDraft(String(n));
+    void save(n);
+  };
+  const on = !!limit && limit.passes > 0;
+
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)", marginTop: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500 }}>
+          <input type="checkbox" data-testid="setting-pass-limit-on" checked={on} disabled={!limit} onChange={(e) => void save(e.target.checked ? inRange() : 0)} />
+          Stop a trial after
+        </label>
+        <input
+          type="number" data-testid="setting-pass-limit" aria-label="The most passes in one trial"
+          min={limit?.min} max={limit?.max} step={1} value={draft} disabled={!on}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const n = Number(e.target.value);
+            if (limit && Number.isInteger(n) && n >= limit.min && n <= limit.max) void save(n);
+          }}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+          }}
+          style={{ width: 80, fontSize: "var(--pnv-fs-12)", padding: "2px 4px" }}
+        />
+        passes
+      </div>
+      <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
+        For a trial that waits for a value it never reaches. The run is stopped, its result is marked as stopped, and you
+        can step through what it recorded. A trial that ends by itself is not changed. Compiled runs aren&apos;t counted.
       </span>
     </div>
   );
