@@ -26,7 +26,7 @@ from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from typing import Callable, Optional
 
-from app.services import open_limits, run_time_limit
+from app.services import open_limits, run_time_limit, runner_report
 
 from app.services.stderr_summary import (
     count_warnings as count_stderr_warnings,
@@ -62,6 +62,12 @@ RESULT_MARKER = "###PSYNEUVIEW_RESULT###"
 # A task's progress lines (sandbox_worker.PROGRESS_MARKER): the warm worker
 # relays them to the caller's ``on_progress`` while the task runs (#357).
 PROGRESS_MARKER = "###PSYNEUVIEW_PROGRESS###"
+
+
+#: The runner's first line: this, then what it found (``runner_report``) as JSON.
+READY_MARKER = "###READY###"
+#: Its first line when PsyNeuLink can't be imported: this, then why, as JSON.
+FAILED_MARKER = "###FAILED###"
 
 
 class WarmWorker:
@@ -187,16 +193,25 @@ class WarmWorker:
                 deadline = time.time() + WORKER_READY_TIMEOUT
                 while time.time() < deadline:
                     if sel.select(timeout=min(0.5, max(0.0, deadline - time.time()))):
-                        ready_line = (proc.stdout.readline() or "").strip()
-                        break
+                        ready_line = proc.stdout.readline() or ""
+                        if not ready_line or ready_line.startswith((READY_MARKER, FAILED_MARKER)):
+                            break
+                        # Something printed while PsyNeuLink was imported.
+                        logger.warning(f"{self.NAME} printed before it was ready: {ready_line.strip()!r}")
+                        ready_line = ""
             finally:
                 sel.close()
 
-            if not ready_line:
-                logger.error(
-                    f"Warm worker did not signal ready within {WORKER_READY_TIMEOUT}s; "
-                    "killing it rather than blocking every request behind it"
-                )
+            ready_line = ready_line.strip()
+            if not ready_line or ready_line.startswith(FAILED_MARKER):
+                if ready_line:
+                    why = json.loads(ready_line[len(FAILED_MARKER):])
+                elif proc.poll() is not None or time.time() - t0 < WORKER_READY_TIMEOUT:
+                    why = "the model runner stopped while it was starting"
+                else:
+                    why = f"the model runner did not start within {WORKER_READY_TIMEOUT} seconds"
+                logger.error(f"{self.NAME} could not start: {why}")
+                self._report_start(why, None)
                 try:
                     proc.kill()
                 except Exception:
@@ -205,17 +220,27 @@ class WarmWorker:
                 return None
 
             elapsed = time.time() - t0
-            if ready_line == "###READY###":
-                # Named by kind (#518): a pool worker is the safe path, so the log says which ran.
-                logger.info(f"[perf] {self.NAME} started in {elapsed:.2f}s (PID {proc.pid})")
-            else:
-                logger.warning(f"{self.NAME} sent unexpected ready signal: {ready_line!r}")
+            self._report_start(None, ready_line[len(READY_MARKER):])
+            # Named by kind (#518): a pool worker is the safe path, so the log says which ran.
+            logger.info(f"[perf] {self.NAME} started in {elapsed:.2f}s (PID {proc.pid})")
             self._notify_ready(True, elapsed)
             return proc
         except Exception as e:
             logger.error(f"Failed to start warm worker: {e}")
+            self._report_start(f"the model runner did not start: {e}", None)
             self._notify_ready(False, time.time() - t0)
             return None
+
+    def _report_start(self, why_not: str | None, said: str | None) -> None:
+        """Keep what the runner said about PsyNeuLink as it started (#816).
+        Only the warm worker's word counts: a pool worker can be ended while
+        it starts, which says nothing about PsyNeuLink."""
+        if type(self) is not WarmWorker:
+            return
+        if why_not is not None:
+            runner_report.failed(why_not)
+        elif said:
+            runner_report.ready(json.loads(said))
 
     @staticmethod
     def _kill(proc: subprocess.Popen | None) -> None:
@@ -245,6 +270,8 @@ class WarmWorker:
         a running task is talking to, or overlap another restart and leave
         an orphaned worker running untracked (#1208).
         """
+        if type(self) is WarmWorker:
+            runner_report.forget()  # this is how another PsyNeuLink takes effect (#816)
         with self._lock:
             self._restart()
 
@@ -288,7 +315,9 @@ class WarmWorker:
                 if not self.is_alive():
                     self._restart()
                 if not self.is_alive():
-                    return {"error": f"{self.NAME} failed to start"}
+                    # Why, in the answer: PsyNeuLink may not import (#816).
+                    why = runner_report.current()["error"] if type(self) is WarmWorker else None
+                    return {"error": f"The model runner couldn't start: {why}" if why else f"{self.NAME} failed to start"}
                 return self._send(task, params, timeout, on_progress)
         finally:
             self._cancellable = False
