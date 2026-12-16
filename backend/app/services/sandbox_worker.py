@@ -361,6 +361,13 @@ def _materialize_gc_compositions(module, before_ids):
             setattr(module, attr, obj)
 
 
+def _guard_pytorch():
+    """Opening a model that can never finish doesn't hang (#799)."""
+    from app.services.never_finishes import guard_pytorch
+
+    guard_pytorch()
+
+
 def load_module(file_path, run_user_code=False, reset_registry=False,
                 tolerate_exec_error=False):
     """Load and execute a .py file as a module.
@@ -406,6 +413,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     # against the review state (#179, #187); the guard's hooks cover its imports.
     _guard.refresh()
     _guard.check_model_path(file_path)
+    _guard_pytorch()
 
     # Helper files next to the model import, as with `python model.py`; the
     # previous model's folder and its helpers are dropped first (#494).
@@ -482,6 +490,7 @@ def load_module_resilient(file_path, run_user_code=False):
 
     _guard.refresh()
     _guard.check_model_path(file_path)
+    _guard_pytorch()
     with open(file_path) as f:
         source = f.read()
 
