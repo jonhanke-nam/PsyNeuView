@@ -6,13 +6,13 @@
  * section, and one setting hides it.
  */
 import type { Page } from "@playwright/test";
-import { mkdtempSync, writeFileSync } from "fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 import { mutatingTest as test, expect, closePalette, fitGraph, showSchedulingArrows } from "./test-base";
 import { openModel, viewSelect } from "./showGraphViews";
 import { readGeometry } from "./nothingHiddenRead";
-import { MARK_SIZE, meetsSolid, toLine } from "../src/utils/scheduleMarkPlacement";
+import { LEAST_PX, MARK_SIZE, meetsSolid, toLine } from "../src/utils/scheduleMarkPlacement";
 
 const marks = (page: Page) => page.getByTestId("schedule-mark");
 const layoutSelect = (page: Page) =>
@@ -67,8 +67,8 @@ async function covered(page: Page): Promise<string[]> {
     };
   });
   const out: string[] = [];
-  const r = MARK_SIZE / 2;
   for (const c of clocks) {
+    const r = (c.x1 - c.x0) / 2;
     const p = { x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 };
     for (const n of geo.nodes) {
       if (n.frame) {
@@ -78,7 +78,7 @@ async function covered(page: Page): Promise<string[]> {
     }
     for (const e of geo.edges) if (toLine(p, e.pts) < r) out.push(`${c.id}'s clock is on the line ${e.id}`);
     for (const b of [...(geo.labels ?? []), ...small, ...frames]) if (meetsSolid(p, r, b, false)) out.push(`${c.id}'s clock is on ${b.id}`);
-    for (const d of clocks) if (d.id < c.id && Math.hypot(p.x - (d.x0 + d.x1) / 2, p.y - (d.y0 + d.y1) / 2) < 2 * r) out.push(`${c.id}'s clock is on ${d.id}'s`);
+    for (const d of clocks) if (d.id < c.id && Math.hypot(p.x - (d.x0 + d.x1) / 2, p.y - (d.y0 + d.y1) / 2) < r + (d.x1 - d.x0) / 2 - 0.1) out.push(`${c.id}'s clock is on ${d.id}'s`);
   }
   return out;
 }
@@ -171,3 +171,44 @@ test("a clock reads its condition, opens its section, and one setting hides it @
   await openModel(page, file);
   await expect(marks(page)).toHaveCount(0);
 });
+
+// #799: zoomed out, red signs keep a readable size and still cover nothing.
+// The worst there can be: every node of every composition has one. The rest of
+// the bundled models are tried on a Mac, not in CI: ALL_MODELS=1.
+const EVERY = `
+
+import psyneulink as _pnl
+for _comp in [v for v in list(globals().values()) if isinstance(v, _pnl.Composition)]:
+    for _node in list(_comp.nodes):
+        _comp.scheduler.add_condition(_node, _pnl.Never())
+    _comp.scheduler.termination_conds = {_pnl.TimeScale.TRIAL: _pnl.AllHaveRun()}
+`;
+const bundled = ["demos", "reference_models"].flatMap((dir) =>
+  readdirSync(path.join("../backend", dir)).filter((f) => f.endsWith(".py") && !f.startsWith("_")).map((f) => `${dir}/${f}`));
+const SIGNED = process.env.ALL_MODELS ? bundled : ["demos/stroop_with_control.py", "demos/nested_compositions.py", "reference_models/Giallanza2024_ego_study2.py"];
+
+for (const model of SIGNED) {
+  test(`red signs stay readable zoomed out, and hide nothing: ${path.basename(model)}`, { tag: ["@ci"] }, async ({ page }) => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "signs799-")), path.basename(model));
+    writeFileSync(file, readFileSync(path.join("../backend", model), "utf8") + EVERY);
+    await page.goto("/");
+    await open(page, file);
+    const red = page.locator('[data-testid="schedule-mark"][data-kind="error"]');
+    await expect(red.first()).toBeVisible({ timeout: 30_000 });
+    await fitGraph(page);
+    const zoom = () => page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+    const said: string[] = [];
+    for (const target of [1, 0.6, 0.35, 0.2, 0.1]) {
+      for (let i = 0; i < 20 && (await zoom()) > target; i++) await page.locator(".react-flow__controls-zoomout").click();
+      const at = await zoom();
+      const sizes = () => red.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+      // Placed again once the zoom has ended: at the smallest readable size, or smaller only for want of room.
+      await expect.poll(async () => Math.max(...(await sizes())), { timeout: 15_000, message: `at zoom ${at.toFixed(2)}` }).toBeGreaterThanOrEqual(LEAST_PX - 0.1);
+      await expect.poll(() => covered(page), { timeout: 15_000, message: `at zoom ${at.toFixed(2)}` }).toEqual([]);
+      const now = await sizes();
+      for (const w of now) expect(w).toBeGreaterThanOrEqual(MARK_SIZE * at - 0.1);
+      said.push(`${at.toFixed(2)}: ${now.filter((w) => w >= LEAST_PX - 0.1).length} of ${now.length} full, least ${Math.min(...now).toFixed(1)} px`);
+    }
+    console.log(`SIGNS ${path.basename(model)} ${said.join("; ")}`);
+  });
+}
