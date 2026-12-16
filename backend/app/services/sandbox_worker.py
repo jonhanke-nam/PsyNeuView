@@ -316,13 +316,34 @@ def _composition_snapshot():
     MontagueDayanSejnowski96 loaded with "no composition found". Holding the
     references keeps the old objects alive until the load is done, so no new
     object can take their ids.
+
+    It also keeps the collection after the load from freeing that garbage, and
+    the next snapshot picks it up again, so without more it is never freed:
+    each load searched more than the last (#773). So once it has piled up it
+    is collected here, before the snapshot that will be held. Not every time:
+    a collection takes a tenth of a second or more.
     """
+    global _compositions_kept
     import gc
     try:
         import psyneulink as pnl
     except Exception:
         return {}
-    return {id(o): o for o in gc.get_objects() if isinstance(o, pnl.Composition)}
+
+    def alive():
+        return {id(o): o for o in gc.get_objects() if isinstance(o, pnl.Composition)}
+
+    found = alive()
+    if len(found) > 2 * _compositions_kept + 4:
+        found = None
+        gc.collect()
+        found = alive()
+        _compositions_kept = len(found)
+    return found
+
+
+# How many were still in use after the last collection above.
+_compositions_kept = 0
 
 
 def _materialize_gc_compositions(module, before_ids):
