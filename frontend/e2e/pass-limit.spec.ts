@@ -99,17 +99,35 @@ test("the limit can be raised or turned off in Settings @ci", async ({ page }) =
     const passes = page.getByTestId("setting-pass-limit");
     await expect(passes).toHaveValue("20");
     const now = async () => (await (await page.request.get("/api/settings/pass-limit")).json()).passes;
-    await passes.fill("30");
+    await passes.fill("1000");
     await passes.press("Enter");
-    await expect.poll(now).toBe(30);
+    await expect.poll(now).toBe(1000);
     await page.getByTestId("pass-limit-on").click();
     await expect.poll(now).toBe(0);
     await expect(page.getByTestId("pass-limit-on")).not.toBeChecked();
     await page.getByTestId("pass-limit-on").click();
-    await expect.poll(now).toBe(30);
+    await expect.poll(now).toBe(1000);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Run Model" }).click();
-    await expect(page.getByTestId("run-stopped-at-limit")).toContainText("Stopped at 30 passes", { timeout: 60_000 });
+    await expect(page.getByTestId("run-stopped-at-limit")).toContainText("Stopped at 1,000 passes", { timeout: 60_000 });
+    // A count this long stands clear of the node's name.
+    for (const name of ["STIM", "DECISION"]) {
+      const badge = page.getByTestId(`run-badge-${name}`);
+      await expect(badge).toContainText("/1000");
+      const gap = await badge.evaluate((el, label) => {
+        const walk = document.createTreeWalker(el.closest(".react-flow__node")!, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          if (walk.currentNode.textContent !== label) continue;
+          const r = document.createRange();
+          r.selectNodeContents(walk.currentNode);
+          const [a, b] = [r.getBoundingClientRect(), el.getBoundingClientRect()];
+          return Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+        }
+        return null;
+      }, name);
+      expect(gap, name).not.toBeNull();
+      expect(gap!, name).toBeGreaterThan(-4); // the text's box is taller than its letters
+    }
   } finally {
     await setLimit(page, 1000);
   }

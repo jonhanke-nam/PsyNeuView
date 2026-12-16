@@ -327,10 +327,15 @@ function Fields({ draft, choices, onChange, inside, autoFocus, chosen, fontPx: s
               {nodeChoices(choices).map((n) => (
                 <label key={n.value} style={{ display: "flex", gap: 4, alignItems: "center" }}>
                   <input type={a.single ? "radio" : "checkbox"} name={fid} checked={chosen.includes(n.value)}
-                    onChange={(e) => set(a.name, a.single ? [n.value] : e.target.checked ? [...chosen, n.value] : chosen.filter((x) => x !== n.value))} />
+                    onChange={(e) => {
+                      const left = a.single ? [n.value] : e.target.checked ? [...chosen, n.value] : chosen.filter((x) => x !== n.value);
+                      // With none checked, a rule about every node is about every node again.
+                      set(a.name, left.length === 0 && entry.none ? undefined : left);
+                    }} />
                   {n.label}
                 </label>
               ))}
+              {v === undefined && entry.none && <span style={{ color: "var(--pnv-text-muted)" }}>None checked: every node</span>}
             </fieldset>
           );
         }
