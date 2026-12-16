@@ -17,33 +17,15 @@
  *
  * With PNV_READ_ONLY_BOX_SHOTS set to a folder, it saves a picture of each.
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
+import { mkdirSync, readFileSync } from "fs";
 import path from "path";
 import type { Page } from "@playwright/test";
 import { mutatingTest as test, expect } from "./test-base";
-import { fixturePath } from "./fixtures";
-import { checkoutTree, declareInstall, openModelFromPath } from "./pnl-install";
-import { readOnlyBox, tryToType } from "./readOnlyBox";
+import { declareInstall, openModelFromPath } from "./pnl-install";
+import { READ_ONLY_REASONS, locked, readOnlyBox, tryToType, type ReadOnlyReasonCase } from "./readOnlyBox";
 
-const FIXTURE = readFileSync(fixturePath("two_mech_projection"), "utf8");
 const content = (page: Page) => page.locator(".cm-content");
 const line = (page: Page, n: number) => page.locator(".cm-line").nth(n);
-
-function scratch(protection?: string): string {
-  const file = path.join(mkdtempSync(path.join(tmpdir(), "box767-")), "my_model.py");
-  const lines = FIXTURE.split("\n");
-  if (protection) lines.splice(2, 0, protection);
-  writeFileSync(file, lines.join("\n"));
-  return file;
-}
-
-async function locked(page: Page): Promise<string> {
-  const model = scratch();
-  const resp = await page.request.post("/api/model/edit-mode", { data: { file_path: model, mode: "viewOnly" } });
-  expect(resp.ok()).toBe(true);
-  return model;
-}
 
 async function shot(page: Page, name: string) {
   const dir = process.env.PNV_READ_ONLY_BOX_SHOTS;
@@ -68,16 +50,6 @@ async function openReadOnly(page: Page, model: string) {
   await expect(readOnlyBox(page)).toHaveCount(0);
 }
 
-interface Reason {
-  name: string;
-  reason: string;
-  model: (page: Page) => Promise<string>;
-  says: RegExp;
-  button: string;
-  /** What pressing the button did. */
-  then: (page: Page) => Promise<void>;
-}
-
 const editable = async (page: Page) => {
   await expect(content(page)).not.toHaveAttribute("aria-readonly", "true");
   await expect(page.getByTestId("model-title-read-only")).toHaveCount(0);
@@ -89,52 +61,15 @@ const editable = async (page: Page) => {
 const saveCopy = async (page: Page) => {
   await expect(page.getByTestId("save-copy-dialog")).toBeVisible();
 };
-const managed = (kind: "github" | "pypi") => async (page: Page) => {
-  const { root, model } = checkoutTree(`${kind}-767`);
-  await declareInstall(page, kind, root);
-  return model;
-};
-
-const REASONS: Reason[] = [
-  {
-    name: "a PsyNeuLink from PyPI", reason: "managed", model: managed("pypi"),
-    says: /the PsyNeuLink that PsyNeuView installed from PyPI/, button: "Save a copy as…", then: saveCopy,
-  },
-  {
-    name: "a PsyNeuLink from GitHub", reason: "managed", model: managed("github"),
-    says: /the PsyNeuLink that PsyNeuView installed from GitHub/, button: "Save a copy as…", then: saveCopy,
-  },
-  {
-    name: "edits to the checkout turned off", reason: "checkout",
-    model: async (page) => {
-      const { root, model } = checkoutTree("local-767");
-      await declareInstall(page, "local", root);
-      const resp = await page.request.post("/api/model/pnl-source/protect", { data: { file_path: model, protect: true } });
-      expect(resp.ok()).toBe(true);
-      return model;
-    },
-    says: /you turned off edits to that checkout/, button: "Allow edits to this checkout", then: editable,
-  },
-  {
-    name: "locked by the user", reason: "lock", model: locked,
-    says: /It is locked/, button: "Unlock this model", then: editable,
-  },
-  {
-    name: "a protected file", reason: "protected", model: async () => scratch("# PsyNeuView: protected"),
-    says: /"# PsyNeuView: protected" line/, button: "Unlock this model", then: editable,
-  },
-  {
-    name: "a permanently protected file", reason: "permanent", model: async () => scratch("# PsyNeuView: protected permanently"),
-    says: /can.t be unlocked here/, button: "Save a copy as…", then: saveCopy,
-  },
-];
+// What the button did: a copy is offered, or the model can be edited.
+const then = (r: ReadOnlyReasonCase) => (r.button === "Save a copy as…" ? saveCopy : editable);
 
 test.describe("the code editor's read-only box (#767)", { tag: "@ci" }, () => {
   test.afterEach(async ({ page }) => {
     await declareInstall(page, null);
   });
 
-  for (const r of REASONS) {
+  for (const r of READ_ONLY_REASONS) {
     test(`${r.name}: hidden until you type, then says why and offers what helps`, async ({ page }) => {
       test.setTimeout(180_000);
       const model = await r.model(page);
@@ -161,7 +96,7 @@ test.describe("the code editor's read-only box (#767)", { tag: "@ci" }, () => {
 
       await readOnlyBox(page).getByRole("button", { name: r.button, exact: true }).click();
       await expect(readOnlyBox(page)).toHaveCount(0);
-      await r.then(page);
+      await then(r)(page);
     });
   }
 
