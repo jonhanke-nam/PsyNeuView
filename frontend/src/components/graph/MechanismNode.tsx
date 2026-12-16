@@ -818,9 +818,8 @@ export const MechanismNode = memo(function MechanismNode({
         <div
           style={{
             position: "absolute",
-            top: -8,
-            // A long count grows out from the node, so it never covers its name (#799).
-            ...(countText.length > 5 ? { left: "calc(100% - 28px)", whiteSpace: "nowrap" } : { right: -8 }),
+            // A long count grows up and out from the node, so it never covers its name (#799).
+            ...(countText.length > 5 ? { top: -14, left: "calc(100% - 20px)", whiteSpace: "nowrap" } : { top: -8, right: -8 }),
             background: isActiveStep ? "var(--pnv-step-active-ring)" : "var(--pnv-count-badge)",
             color: "var(--pnv-on-primary)",
             fontSize: 10,
