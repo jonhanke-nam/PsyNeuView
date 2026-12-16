@@ -21,6 +21,49 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A fresh pip install couldn't check for a newer PsyNeuLink (2026-12-15)
+
+**Caught by:** the nightly `backend-tests-pip.yml` (run of 2026-12-15) → four
+tests in `test_pnl_freshness.py` and `test_guard_catches_freshness_when_on`,
+on both PsyNeuLinks: `No module named 'httpx'`. Every other job passed: they
+install from the lock, which holds `httpx` for another package's sake.
+
+A product bug (#789). The backend imports `httpx` but didn't list it, and the
+newest versions pip installs no longer bring it along. For someone installing
+with pip, the check for a newer PsyNeuLink answered "unknown" and the list of
+releases couldn't be fetched. **Fix:** `httpx` is listed in `pyproject.toml`,
+and so are 13 more packages we import that only came along with others.
+`test_dependencies_listed.py` fails when an import isn't listed.
+## Undo pressed while an edit was being made lost the typed code (2026-12-15)
+
+**Caught by:** e2e on pull request #785 (shard 2/3) → `inspector-condition-undo.spec.ts`:
+"the step is taken before the edit", on both attempts. It passed locally.
+
+A product bug in that pull request (#784), never released. An edit is written
+to the file before its reply, the rebuilt model, comes back, and on CI the test
+pressed Undo in between. Undo took back the step before, the code just typed,
+and the reply then put the edit on top: the edit stayed and the typed code was
+gone. Undo, Redo and a jump in History now wait for an edit that is on its way.
+A browser test holds the reply back and presses Undo, for delete, connect, add a
+node and removing a condition; all five edits lost the code without the wait.
+
+The same pull request's next run failed `inspector-name-size.spec.ts` (#699),
+on both attempts. That was the test, and the same bug had been hiding it. A
+component picked in the Components panel is kept picked up until Esc (#696), so
+the test's click on the canvas put down a second node just before its Undo.
+Undo used to take back the step before, the size the test looks at, and the
+reply then put it back, after the test had looked. With Undo waiting, it took
+back the second node, as it should. The test now presses Esc.
+
+Going through every order in which something can overlap an edit found more:
+Save could write the file while the edit was being written, Undo after a refused edit
+took back typed code, and an edit that never got a reply held everything up
+with nothing said. The code editor also held back text the app set until typing
+stopped, so keys typed as a reply landed took the edit out of the code and were
+then lost themselves; that one is older than this pull request
+(`components/editor/SourceMirror.tsx`). The rules are at the top of `utils/editQueue.ts`, each with
+a test in `editOverlap.test.ts` that holds the replies.
+
 ## The Autosave switch unticked itself after a click (2026-12-15)
 
 **Caught by:** e2e on `devel` after the release batch #766 (run 49550529391)
