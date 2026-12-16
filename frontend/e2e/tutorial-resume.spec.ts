@@ -85,6 +85,33 @@ test.describe("Resuming a tutorial", { tag: "@ci" }, () => {
     await expectResumed(page, "# made on step 1");
   });
 
+  test("what is typed while the resumed code is being saved stays (#822)", async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto("/");
+    await leaveOnStep2(page, "# made on step 1");
+    let saving = () => {};
+    let go = () => {};
+    const out = new Promise<void>((r) => (saving = r));
+    const released = new Promise<void>((r) => (go = r));
+    await page.route("**/api/model/save-source", async (route) => {
+      const response = await route.fetch();
+      saving();
+      await released;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await pickSelecting(page);
+    await page.getByTestId("tutorial-choice-resume").click();
+    await out;
+    await page.locator(".cm-content").first().click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText("\n# typed while it saves");
+    go();
+    await expect.poll(async () => (await tourState(page)).savedSource).toContain("# made on step 1");
+    const held = await tourState(page);
+    expect(held.source).toContain("# made on step 1");
+    expect(held.source).toContain("# typed while it saves");
+  });
+
   test("resume after reloading the page", async ({ page }) => {
     test.setTimeout(180_000);
     await page.goto("/");

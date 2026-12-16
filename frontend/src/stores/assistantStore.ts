@@ -11,6 +11,7 @@
 
 import { create } from "zustand";
 
+import { beginModelOpen, mayDiscard, mayShowOpened } from "@/utils/modelOpenSequence";
 import { record } from "@/utils/activityLog";
 import { applyAppEdit } from "@/utils/assistantApply";
 import { contextFor, setProposalState, sha256Hex, withProposal } from "@/utils/assistantProposals";
@@ -667,6 +668,8 @@ async function fetchReviewStatus(path: string): Promise<Pick<ReviewOffer, "conte
  * answers is turned into the review offer by `noteUnreviewedResponse`.
  */
 export async function openModelPath(path: string): Promise<boolean> {
+  if (!mayDiscard()) return false;
+  const ticket = beginModelOpen();
   const resp = await fetch("/api/model/load", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -681,6 +684,7 @@ export async function openModelPath(path: string): Promise<boolean> {
   }
   // The same fields the Open menu reads from this route.
   const data = (await readJson(resp)) as { source?: string; model?: any; layout?: any; labels?: any; bundle?: any; sidecars?: any };
+  if (!(await mayShowOpened(ticket, path))) return false;
   const store = useModelStore.getState();
   store.markFreshOpen();
   store.setFilePath(path);

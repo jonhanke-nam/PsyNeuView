@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_ASSISTANT_SETTINGS } from "./assistantTypes";
-import { messageRefusal, noteUnreviewedResponse, useAssistantStore } from "./assistantStore";
+import { messageRefusal, noteUnreviewedResponse, openModelPath, useAssistantStore } from "./assistantStore";
 import { useModelStore } from "./modelStore";
 
 type Call = { url: string; init?: RequestInit };
@@ -20,6 +20,7 @@ function json(body: unknown, status = 200): Response {
 beforeEach(() => {
   calls = [];
   answers = {};
+  useModelStore.setState({ filePath: null, source: "", savedSource: "" });
   useAssistantStore.setState({
     available: null, settings: DEFAULT_ASSISTANT_SETTINGS, keySet: false, loadError: null, saving: false,
     pendingRaise: null, sessionId: null, items: [], proposals: {}, next: 0, turn: "idle",
@@ -294,6 +295,17 @@ describe("assistantStore (#179)", () => {
     expect(useAssistantStore.getState().loadError).toContain("hard link");
     const accept = calls.find((c) => c.url.endsWith("/proposals/w1/accept"));
     expect(JSON.parse(String(accept?.init?.body)).current_hash).toBe("b");
+  });
+
+  it("opening a file asks before code that isn't saved goes (#822)", async () => {
+    useModelStore.setState({ filePath: "/mine.py", source: "typed", savedSource: "saved" });
+    const confirm = vi.fn().mockReturnValue(false);
+    vi.stubGlobal("window", { confirm });
+    answers["POST /api/model/load"] = () => json({ source: "x = 1", model: { nodes: [] } });
+    expect(await openModelPath("/m.py")).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual([]);
+    expect(useModelStore.getState().source).toBe("typed");
   });
 
   it("Accept all takes only what was on screen when pressed", async () => {

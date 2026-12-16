@@ -1,10 +1,13 @@
 /** The newest model open wins (#386). */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync, readdirSync, statSync } from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useModelStore } from "@/stores/modelStore";
 import { useFailedOpenStore } from "@/stores/failedOpenStore";
-import { beginModelOpen, isNewestModelOpen, reportFailedOpen, withStillShowing } from "./modelOpenSequence";
+import { beginModelOpen, isNewestModelOpen, mayDiscard, mayShowOpened, reportFailedOpen, withStillShowing } from "./modelOpenSequence";
 
 /** An answer that arrives when the test says so. */
 function later<T>() {
@@ -118,5 +121,79 @@ describe("a failed open is kept for the banner over the graph (#401)", () => {
     reportFailedOpen("missing.py", "nope", () => {});
     beginModelOpen();
     expect(useFailedOpenStore.getState().failed).toBeNull();
+  });
+});
+
+describe("code that isn't saved when a model opens (#822)", () => {
+  const set = (filePath: string | null, source: string, savedSource = source) =>
+    useModelStore.setState({ filePath, source, savedSource, bundleOrigin: null });
+  let confirm: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    confirm = vi.fn().mockReturnValue(false);
+    vi.stubGlobal("window", { confirm });
+    set("/m/a.py", "a");
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    set(null, "");
+  });
+
+  it("asks before the open only when something isn't saved", () => {
+    expect(mayDiscard()).toBe(true);
+    set(null, "typed", "");
+    expect(mayDiscard()).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    set("/m/a.py", "typed", "a");
+    expect(mayDiscard("Import")).toBe(false);
+    expect(confirm).toHaveBeenCalledWith("You have unsaved changes that will be lost. Import anyway?");
+  });
+
+  it("asks again only about what was typed after that", async () => {
+    set("/m/a.py", "typed", "a");
+    const ticket = beginModelOpen();
+    expect(await mayShowOpened(ticket, "/m/b.py")).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    set("/m/a.py", "typed more", "a");
+    expect(await mayShowOpened(ticket, "/m/b.py")).toBe(false);
+    expect(confirm.mock.calls[0][0]).toMatch(/^You changed a\.py while b\.py was opening/);
+    confirm.mockReturnValue(true);
+    expect(await mayShowOpened(ticket, "/m/b.py")).toBe(true);
+  });
+
+  it("doesn't ask when a tutorial replaces its own copy, or a newer open was asked for", async () => {
+    const ticket = beginModelOpen();
+    set("/m/a.py", "typed", "a");
+    expect(await mayShowOpened(ticket, "/m/b.py", { ask: false })).toBe(true);
+    beginModelOpen();
+    expect(await mayShowOpened(ticket, "/m/b.py")).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("the open file, saved since it was asked for: what arrived is older and isn't shown", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    const ticket = beginModelOpen();
+    expect(await mayShowOpened(ticket, "/m/a.py")).toBe(true);
+    set("/m/a.py", "newer");
+    expect(await mayShowOpened(ticket, "/m/a.py")).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(useModelStore.getState().source).toBe("newer");
+  });
+
+  it("every place that opens a model asks", () => {
+    const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((n) => {
+        const f = path.join(dir, n);
+        return statSync(f).isDirectory() ? files(f) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [f] : [];
+      });
+    const opens = files(src).flatMap((f) => {
+      const text = readFileSync(f, "utf8");
+      return [...text.matchAll(/(?<![\w])setFilePath\(([^)]*)\)/g)]
+        // Save As, which writes the code first; and the tutorial guard's own, which is asked before.
+        .filter((m) => !m[1].includes("keepPanels") && !text.slice(0, m.index).endsWith("switchFileUnasked: (path: string) => useModelStore.getState()."))
+        .map((m) => ({ at: `${path.relative(src, f)}:${text.slice(0, m.index).split("\n").length}`, asks: text.slice(Math.max(0, m.index - 900), m.index).includes("mayShowOpened(") }));
+    });
+    expect(opens.length).toBeGreaterThan(10);
+    expect(opens.filter((o) => !o.asks).map((o) => o.at)).toEqual([]);
   });
 });

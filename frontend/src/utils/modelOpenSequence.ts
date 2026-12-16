@@ -11,6 +11,11 @@
  * Every way of opening a model takes a ticket before it asks, and applies the
  * answer only while its ticket is still the newest. An older answer that turns
  * up late is dropped without a word: the person has moved on.
+ *
+ * The model on screen can be typed in until the answer arrives, so whether its
+ * unsaved code may go is asked twice (#822): before the open, in `mayDiscard`,
+ * and when the answer is here, about what was typed since, in `mayShowOpened`.
+ * Every way of opening a model asks both.
  */
 
 import { useFailedOpenStore } from "@/stores/failedOpenStore";
@@ -18,13 +23,30 @@ import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { record } from "@/utils/activityLog";
+import { turnsDone } from "@/utils/editQueue";
+import { rebuildGraph } from "@/utils/graphView";
+import { discardIsApproved } from "@/utils/tutorialGuard";
 import { t } from "@/i18n/language";
 
 let newest = 0;
 
+/** The model on screen when the newest open was asked for. Its unsaved code has been asked about. */
+let left: { filePath: string | null; source: string; savedSource: string | null } | null = null;
+
+/** Ask before unsaved code goes (#345). True when there is none, or it may go. */
+export function mayDiscard(then = "Load"): boolean {
+  const { filePath, source, savedSource } = useModelStore.getState();
+  if (!filePath || source === savedSource) return true;
+  // Already answered: the learner chose not to save these (#172).
+  if (discardIsApproved()) return true;
+  return window.confirm(`You have unsaved changes that will be lost. ${then} anyway?`);
+}
+
 /** Take a ticket for an open that is about to ask the server for a model. */
 export function beginModelOpen(): number {
   newest += 1;
+  const { filePath, source, savedSource } = useModelStore.getState();
+  left = { filePath, source, savedSource };
   // A new open answers the last failed one (#401): its banner goes.
   useFailedOpenStore.getState().clear();
   return newest;
@@ -33,6 +55,46 @@ export function beginModelOpen(): number {
 /** Whether this open is still the newest one asked for. */
 export function isNewestModelOpen(ticket: number): boolean {
   return ticket === newest;
+}
+
+/**
+ * Whether the model that has arrived may take the place of the one on screen
+ * (#822). Not when a newer open was asked for, nor when the user keeps what
+ * they typed while this one was on its way. A save that is still out is let
+ * finish first: what it writes isn't lost.
+ *
+ * `path` is the file that arrived. When it is the one on screen and has been
+ * saved or edited since it was asked for, what arrived is older than that: the
+ * file is read again instead.
+ *
+ * `ask: false` is for a tutorial replacing its own copy, which is never asked about.
+ */
+export async function mayShowOpened(ticket: number, path: string, { ask = true }: { ask?: boolean } = {}): Promise<boolean> {
+  const typedSince = () => {
+    const { filePath, source, savedSource } = useModelStore.getState();
+    return !!filePath && source !== savedSource && !(filePath === left?.filePath && source === left.source);
+  };
+  if (!isNewestModelOpen(ticket)) return false;
+  if (ask && (typedSince() || useModelStore.getState().filePath === path)) await turnsDone("Opening a model");
+  if (!isNewestModelOpen(ticket)) return false;
+  const name = baseName(path);
+  const shown = baseName(shownModelPath() ?? "");
+  if (
+    ask &&
+    typedSince() &&
+    !window.confirm(
+      `You changed ${shown} while ${name === shown ? "it" : name} was opening, and those changes aren't saved. They will be lost. Open ${name === shown ? "it again" : name} anyway?`,
+    )
+  ) {
+    useNotificationStore.getState().addNotification("info", `${name} wasn't opened${name === shown ? " again" : ""}. Your changes are still in the editor.`);
+    return false;
+  }
+  const now = useModelStore.getState();
+  if (now.filePath === path && left?.filePath === path && now.savedSource !== left.savedSource && now.source === now.savedSource) {
+    void rebuildGraph();
+    return false;
+  }
+  return true;
 }
 
 /**

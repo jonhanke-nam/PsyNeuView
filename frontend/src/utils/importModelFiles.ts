@@ -16,7 +16,7 @@ import { useLayoutStore } from "@/stores/layoutStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { appendModelView, modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { guardOpen } from "@/utils/tutorialGuard";
-import { beginModelOpen, isNewestModelOpen } from "@/utils/modelOpenSequence";
+import { beginModelOpen, mayDiscard, mayShowOpened } from "@/utils/modelOpenSequence";
 
 /** Extensions the importer understands — also the file picker's `accept`. */
 export const IMPORTABLE_EXTENSIONS = [".py", ".pnlproject"] as const;
@@ -51,7 +51,7 @@ async function importProject(file: File): Promise<void> {
       return;
     }
     const data = await resp.json();
-    if (!isNewestModelOpen(ticket)) return;
+    if (!(await mayShowOpened(ticket, data.file_path))) return;
     store.setFilePath(data.file_path);
     store.setSource(data.source);
     store.markFreshOpen(); // #906: re-pick layout mode from the sidecar
@@ -69,11 +69,11 @@ async function importProject(file: File): Promise<void> {
 async function importPython(file: File): Promise<void> {
   const store = useModelStore.getState();
   const notify = useNotificationStore.getState();
+  const ticket = beginModelOpen(); // #386: the newest open wins
   // Read here rather than sending a path: the browser has the contents, and
   // the server may be a different machine entirely.
   const source = await file.text();
   const fileName = file.name;
-  const ticket = beginModelOpen(); // #386: the newest open wins
 
   try {
     const dirsResp = await fetch("/api/models/dirs");
@@ -81,13 +81,20 @@ async function importPython(file: File): Promise<void> {
     const dir = dirsData.default_save_dir || "";
     let fullPath = `${dir}/${fileName}`;
 
-    // A file of that name already in the models folder is written over, with
-    // no conflict check: dropping it again means "use this version".
-    const saveResp = await fetch("/api/model/save-source", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: fullPath, source, ...modelViewOptions() }), // #431
-    });
+    // A file of that name already in the models folder is written over, once
+    // the user says so (#822): it may be another model, with their own work in
+    // it. `base_source` has the server refuse (409) a file that differs.
+    const write = (check: object) =>
+      fetch("/api/model/save-source", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file_path: fullPath, source, ...check, ...modelViewOptions() }), // #431
+      });
+    let saveResp = await write({ base_source: source });
+    if (saveResp.status === 409) {
+      if (!window.confirm(`${fileName} is already in your models folder, and its code is different. Replace it with the file you are importing?`)) return;
+      saveResp = await write({});
+    }
     if (saveResp.status === 404) {
       // A new name: save-source only writes files that exist, so create it
       // with save-as (#227). The server answers 404 here, it does not throw.
@@ -121,7 +128,7 @@ async function importPython(file: File): Promise<void> {
       return;
     }
     const data = await loadResp.json();
-    if (!isNewestModelOpen(ticket)) return;
+    if (!(await mayShowOpened(ticket, fullPath))) return;
     store.setFilePath(fullPath);
     store.setSource(data.source);
     store.markFreshOpen(); // #906: re-pick layout mode from the sidecar
@@ -183,16 +190,7 @@ export async function importModelFiles(
   if (!passes) return false;
 
   // Warn before discarding unsaved edits (#345)
-  {
-    const s = useModelStore.getState();
-    if (
-      s.filePath &&
-      s.source !== s.savedSource &&
-      !window.confirm("You have unsaved changes that will be lost. Import anyway?")
-    ) {
-      return false;
-    }
-  }
+  if (!mayDiscard("Import")) return false;
 
   importing = true;
   try {
