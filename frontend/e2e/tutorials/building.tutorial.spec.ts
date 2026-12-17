@@ -18,8 +18,6 @@
  * walkthroughs (#1180), and until now the interaction it rests on had no
  * coverage at all. Drag-add remains unscripted; click-add drives the same
  * `addNodeToModel` path, so the model-building contract is gated either way.
- *
- * Read-only w.r.t. backend reset (no PSYNEUVIEW_TEST_MODE required).
  */
 import { clickEmptyCanvas } from "../tourDriver";
 import { readOnlyTest as test, expect } from "../test-base";

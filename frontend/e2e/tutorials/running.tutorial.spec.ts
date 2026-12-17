@@ -13,9 +13,6 @@
  * The numeric guarantee ("output matches stock PsyNeuLink") is proven by the
  * backend equivalence tests (#580/#653); here we assert the workflow completes
  * and produces per-trial results.
- *
- * Read-only: loads + runs but never resets backend state, so it runs against
- * any backend (no PSYNEUVIEW_TEST_MODE required).
  */
 import { readOnlyTest as test, expect } from "../test-base";
 import { docsShot } from "../docsShots";

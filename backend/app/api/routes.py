@@ -92,9 +92,10 @@ from app.services.sidecar_index import (
 from app.services import app_settings
 from app.services import deployment_mode
 from app.services import experimental
+from app.services.auto_reports import session_memory
 from app.services.assistant.same_site import same_site
 from app.services import run_limits
-from app.services import trial_sets
+from app.services import schedule_writer, trial_sets
 from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migrate as migrate_placement
 from app.services import sidecar_copy
 from app.services.converter import is_standardized_format, detect_format_issues, convert_to_standard_format, convert_star_imports
@@ -1400,6 +1401,7 @@ def load_model(request: LoadModelRequest):
         pytorch=request.pytorch, show_graph=request.show_graph,
     )
     _keep_show_graph_answers(str(path), model.pop("showGraph", None))
+    session_memory.note(model_opened=True)  # a count, never which model (#796)
     t2 = time.time()
     layout, labels, bundle, sidecars = _sidecar_payload(path)
     standardized = is_standardized_format(source)
@@ -2070,24 +2072,9 @@ def preview_source_endpoint(request: PreviewSourceRequest):
     )
 
 
-@router.post("/model/save-source", response_model=LoadModelResponse)
-def save_source_endpoint(request: SaveSourceRequest):
-    """Save edited source from the code editor, then re-introspect."""
-    path = Path(request.file_path)
-    if not path.exists():
-        raise HTTPException(status_code=404, detail=f"File not found: {path}")
-
-    # Refuse to overwrite work that arrived after we loaded (#926).
-    #
-    # Live sync (#1026) catches most of this by telling the editor as soon as
-    # the file changes, but it is a notification, not a guarantee: the watcher
-    # may not be running, the socket may have dropped, the backend may have
-    # restarted, or the machine may have slept through the change. This is the
-    # check that does not depend on having been told.
-    #
-    # Compared as text rather than by hash because writes here are verbatim —
-    # `write_model_source` does not normalise — so equality is exact and there
-    # is no digest to agree on across two languages.
+def _refuse_stale(path: Path, request) -> None:
+    """409 when the file isn't what the page last saw on disk, its
+    ``base_source`` (#926). None: write whatever the file holds."""
     if request.base_source is not None:
         on_disk = path.read_text()
         if on_disk != request.base_source:
@@ -2113,6 +2100,27 @@ def save_source_endpoint(request: SaveSourceRequest):
                     "disk_model": _attach_dangling(disk_model, on_disk),
                 },
             )
+
+
+@router.post("/model/save-source", response_model=LoadModelResponse)
+def save_source_endpoint(request: SaveSourceRequest):
+    """Save edited source from the code editor, then re-introspect."""
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+
+    # Refuse to overwrite work that arrived after we loaded (#926).
+    #
+    # Live sync (#1026) catches most of this by telling the editor as soon as
+    # the file changes, but it is a notification, not a guarantee: the watcher
+    # may not be running, the socket may have dropped, the backend may have
+    # restarted, or the machine may have slept through the change. This is the
+    # check that does not depend on having been told.
+    #
+    # Compared as text rather than by hash because writes here are verbatim —
+    # `write_model_source` does not normalise — so equality is exact and there
+    # is no digest to agree on across two languages.
+    _refuse_stale(path, request)
 
     old_source = path.read_text()
     save_source(request.file_path, request.source)
@@ -2649,13 +2657,19 @@ def show_graph(request: ShowGraphRequest):
     return result
 
 
+class UndoStarConvertRequest(LoadModelRequest):
+    #: As SaveSourceRequest's: refuse when the file changed elsewhere since (#795).
+    base_source: Optional[str] = None
+
+
 @router.post("/model/undo-star-convert")
-def undo_star_convert(request: LoadModelRequest):
+def undo_star_convert(request: UndoStarConvertRequest):
     """Restore the original file from before star import conversion."""
     path = Path(request.file_path)
     backup = artifact_path(path.with_suffix(".star_import_original.py"))
     if not backup.exists():
         raise HTTPException(status_code=404, detail="No star import backup found")
+    _refuse_stale(path, request)
     write_model_source(path, backup.read_text(), reason="convert", detail="undo the star-import conversion")
     backup.unlink()
     source = path.read_text()
@@ -3419,8 +3433,8 @@ def _structural_change(request: StructuralChangeRequest, path: Path):
     try:
         model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
         action = str(request.changes.get("action", ""))
-        if model.get("error") and (action.endswith("learning_pathway") or action in ("add_port", "remove_port", "set_input_shapes")):
-            # #657, #656: learning and ports are added (or taken out) only
+        if model.get("error") and (action.endswith("learning_pathway") or action in ("add_port", "remove_port", "set_input_shapes", *schedule_writer.ACTIONS)):
+            # #657, #656, #770: learning, ports and the schedule are added (or taken out) only
             # when PsyNeuLink can build the result. Otherwise the file goes
             # back as it was and the reason comes back instead: nothing to undo.
             write_generated_source(path, original_source, operation="change the graph", checkpoint=False)
@@ -3429,6 +3443,13 @@ def _structural_change(request: StructuralChangeRequest, path: Path):
             else:
                 detail = f"PsyNeuLink couldn't build the model with this change, so it wasn't made: {model['error']}"
             raise HTTPException(status_code=400, detail=detail)
+        circle = next((x["name"] for x in model.get("schedules") or [] if x.get("problem")), None)
+        if circle and action == "set_ordering":
+            # #770: PsyNeuLink builds it with only a warning, and then runs no node at all.
+            write_generated_source(path, original_source, operation="change the graph", checkpoint=False)
+            raise HTTPException(status_code=400, detail=(
+                f"PsyNeuLink couldn't work out an order for {circle} with this change: the order and the "
+                "model's arrows go round in a circle. So it wasn't made."))
         why = trial_sets.failed_to_build(updated_source, request.changes, model) if is_set else None
         if why:
             raise RuntimeError(why)
@@ -4788,6 +4809,18 @@ def palette_availability():
 
     result = run_in_sandbox("palette_check", {})
     if "unavailable" not in result:
+        raise HTTPException(status_code=503, detail=result.get("error", "No answer"))
+    return result
+
+
+@router.get("/scheduling/conditions")
+def scheduling_conditions():
+    """Every scheduling condition this PsyNeuLink has, in plain words (#770):
+    the one list the Inspector offers and reads conditions back with."""
+    from app.services.sandbox import run_in_sandbox
+
+    result = run_in_sandbox("scheduling_conditions", {})
+    if "conditions" not in result:
         raise HTTPException(status_code=503, detail=result.get("error", "No answer"))
     return result
 

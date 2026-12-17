@@ -21,7 +21,7 @@ Under the name, **Start from** picks what the model begins as:
   hint, *Add components from the Components panel, or drag one onto the
   canvas*, and a button that opens the panel. The hint goes when the first
   node arrives, which is written into that composition with `add_node`.
-  Until then Run, Learn, Scheduler and show_graph say *Add a node to run this
+  Until then Run, Learn and show_graph say *Add a node to run this
   model* rather than showing an error.
 - **Simple pathway (input → output)**: two `TransferMechanism`s,
   **input_node → output_node**, wired by a `MappingProjection`. Runnable at
@@ -36,8 +36,8 @@ PsyNeuLink source — the two stay in sync.
 ## 2. Add components from the palette
 
 The **Components** palette (left of the canvas) holds every PsyNeuLink building
-block, grouped as PsyNeuLink groups them: mechanisms (processing, then
-modulatory), projections, compositions and functions. Each is shown by its
+block, grouped as PsyNeuLink groups them: compositions, mechanisms (processing,
+then modulatory), projections and functions. Each is shown by its
 PsyNeuLink class name, such as TransferMechanism; **Names in the panel** in ⚙
 Settings ▸ Appearance ▸ Components panel can show short names instead. The
 groups start closed so the palette opens short — **click** a heading to open
