@@ -161,3 +161,73 @@ test("a server fault is told in plain words, and the next press recovers @ci", a
   await expect.poll(() => picture(page).innerHTML().catch(() => ""), { timeout: 60_000 }).toBe(start);
   await expect(error(page)).toHaveCount(0);
 });
+
+/** A model that takes a moment to build, kept in a folder of its own. */
+function slowModel(seconds: number): string {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "slow773-")), "slow_stroop.py");
+  const code = readFileSync(path.join(BACKEND_DIR, "demos/stroop_with_control.py"), "utf8");
+  writeFileSync(file, `import time\ntime.sleep(${seconds})\n${code}`);
+  return file;
+}
+
+/** Every picture the page asks for from now on: the options in each. */
+function asked(page: Page): Record<string, boolean>[] {
+  const out: Record<string, boolean>[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/model/show-graph")) out.push(JSON.parse(r.postData() ?? "{}").options);
+  });
+  return out;
+}
+
+test("boxes clicked quickly on a slow model: only the newest choice is drawn @ci", async ({ page }) => {
+  test.setTimeout(180_000);
+  const start = await openTab(page, slowModel(2));
+  const requests = asked(page);
+
+  // Five choices within the time of one picture: the first is under way, the next three are never asked for.
+  const keys = ["cim", "node_structure", "types", "dimensions", "projection_labels"];
+  for (const key of keys) await option(page, key).click();
+  await expect(page.getByTestId("show-graph-viewport"), "the old picture is marked").toHaveAttribute("data-stale", "true");
+  await drawn(page);
+  expect(requests.length, "the one under way and the newest").toBe(2);
+  for (const key of keys) {
+    await expect(option(page, key)).toBeChecked();
+    expect(requests[1]![`show_${key}`], `the picture has ${key}`).toBe(true);
+  }
+  await expect(picture(page)).toContainText("InputPorts");
+
+  // All off again: back to the first picture, not the one in between.
+  for (const key of keys) await option(page, key).click();
+  expect(await drawn(page)).toBe(start);
+  for (const key of keys) await expect(option(page, key)).not.toBeChecked();
+});
+
+test("a choice taken back while its picture is drawn never shows that picture @ci", async ({ page }) => {
+  test.setTimeout(180_000);
+  const start = await openTab(page, slowModel(2));
+  await page.evaluate(() => {
+    const seen = ((window as any).__seen773 = new Set<string>());
+    const look = () => {
+      const view = document.querySelector('[data-testid="show-graph-viewport"]');
+      const svg = document.querySelector('[data-testid="show-graph-picture"]')?.innerHTML;
+      if (svg && view?.getAttribute("data-stale") === "false") seen.add(svg);
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+  await option(page, "node_structure").click();
+  await option(page, "node_structure").click();
+  expect(await drawn(page)).toBe(start);
+  const current = await page.evaluate(() => [...((window as any).__seen773 as Set<string>)]);
+  expect(current.filter((svg) => svg !== start), "no other picture was shown as the current one").toEqual([]);
+});
+
+test("a slow picture says why, once it is known @ci", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openTab(page, slowModel(4.5));
+  const why = page.getByTestId("show-graph-slow");
+  await expect(why).toHaveCount(0);
+  await option(page, "types").click();
+  await expect(why).toContainText(/takes about \d+ seconds, because PsyNeuView runs the model's code again/);
+  await drawn(page);
+  await expect(why, "gone with the wait").toHaveCount(0);
+});
