@@ -253,7 +253,7 @@ PRs into it get a **deliberately reduced** set of checks:
 | Runs on a tutorial slice | Cost | Runs once, at the PR into `devel` | Cost |
 | --- | --- | --- | --- |
 | `typecheck (tsc)` | ~30s | `tutorials` | ~14 min |
-| `unit tests (vitest)` | ~25s | `e2e` | ~30 min (4 shards in parallel) |
+| `unit tests (vitest)` | ~25s | `e2e` | ~30 min (5 shards in parallel) |
 | `mkdocs build (strict)` (path-triggered) | ~20s | `backend pytest` ×2 | ~26–29 min each |
 | `Docs drift guard` (on push) | ~7s | | |
 | `tutorials`, **only when** walkthrough YAML, tour-named source, `frontend/e2e/`, or `tutorials.yml` changed | ~14 min | | |
@@ -380,17 +380,17 @@ The AI assistant ships as an experimental feature, off by default. So CI tests b
 
 ### The e2e shards {#e2e-shards}
 
-`e2e.yml` (#295) runs the `@ci` specs as **4 shards on 4 runners at once**,
+`e2e.yml` (#295) runs the `@ci` specs as **5 shards on 5 runners at once**,
 because one runner had grown to about an hour of tests and was hitting its
 75-minute limit. It started with 3; by December 2026 the third ran past 75
-minutes under a busy queue, with no test failing, so it became 4. Each shard (`e2e shard 1/4` to `4/4`) installs everything,
+minutes under a busy queue, with no test failing, so it became 4; the rc4 batch (#840) pushed the second of four past 75 minutes the same way, so it became 5. Each shard (`e2e shard 1/5` to `5/5`) installs everything,
 builds the frontend and starts its own servers, exactly as the single job did,
-then runs `playwright test --grep "@ci\b" --shard=N/4`. Playwright hands each
-shard a run of whole spec files in name order, a quarter of the tests each
+then runs `playwright test --grep "@ci\b" --shard=N/5`. Playwright hands each
+shard a run of whole spec files in name order, a fifth of the tests each
 (`workers: 1`, `fullyParallel: false`, so files never split). One failing
 shard doesn't stop the others.
 
-- **One check.** A last job named **`e2e`** passes only if all four shards
+- **One check.** A last job named **`e2e`** passes only if all five shards
   passed (or if the `changes` job skipped them all). It is the check `devel`'s
   branch protection requires, so the shard jobs need no protection entry, and
   adding a shard needs no admin change. It runs even when a shard fails or
@@ -521,11 +521,11 @@ cd backend && uv run --no-sync pytest tests -q
 # Typecheck
 cd frontend && npx tsc -b
 
-# The CI e2e suite, as CI runs it, or just one of its four shards (#295):
+# The CI e2e suite, as CI runs it, or just one of its five shards (#295):
 cd frontend && npm run test:e2e:ci
-cd frontend && npm run test:e2e:ci -- --shard=2/4
+cd frontend && npm run test:e2e:ci -- --shard=2/5
 # See which spec files a shard would run, without running them:
-cd frontend && npx playwright test --grep "@ci\b" --shard=2/4 --list
+cd frontend && npx playwright test --grep "@ci\b" --shard=2/5 --list
 # Open a CI run's merged report (the playwright-results-<run id> artifact):
 gh run download <run id> -n playwright-results-<run id> -D /tmp/pw-report
 npx playwright show-report /tmp/pw-report

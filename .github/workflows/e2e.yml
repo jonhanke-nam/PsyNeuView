@@ -11,7 +11,7 @@ name: E2E
 # checked-in file list). The full / smoke sets remain available via manual
 # "Run workflow".
 #
-# #295: the suite runs as 4 parallel shards (Playwright `--shard=N/4`), each on
+# #295: the suite runs as 5 parallel shards (Playwright `--shard=N/5`), each on
 # its own runner with its own build and servers. The final job, named `e2e`,
 # passes only if every shard passed; it is the check devel's branch protection
 # requires, so adding or removing shards needs no protection change. It also
@@ -117,7 +117,7 @@ jobs:
 
   shard:
     # Not `e2e`: that name belongs to the summary job below, the required check.
-    name: e2e shard ${{ matrix.shard == 'assistant' && 'assistant on' || format('{0}/4', matrix.shard) }}
+    name: e2e shard ${{ matrix.shard == 'assistant' && 'assistant on' || format('{0}/5', matrix.shard) }}
     needs: changes
     # #991: `!= 'false'` rather than `== 'true'`, so this gate only skips when
     # `changes` actually decided the paths were irrelevant. If `changes` dies
@@ -146,7 +146,7 @@ jobs:
         # 1-4: the @ci suite with the experimental AI assistant off, as users
         # have it (#200). "assistant": the @assistant specs with it on
         # (PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1), against the real backend.
-        shard: [1, 2, 3, 4, assistant]
+        shard: [1, 2, 3, 4, 5, assistant]
 
     steps:
       - name: Checkout
@@ -295,10 +295,10 @@ jobs:
       # Each shard builds the frontend itself (~30 s): cheaper and simpler
       # than handing dist/ between jobs, which the stale-dist check would
       # also have to trust.
-      - name: Run E2E tests (shard ${{ matrix.shard }}/4)
+      - name: Run E2E tests (shard ${{ matrix.shard }}/5)
         working-directory: frontend
         env:
-          SHARD_ARGS: --shard=${{ matrix.shard }}/4 --reporter=github,blob
+          SHARD_ARGS: --shard=${{ matrix.shard }}/5 --reporter=github,blob
         run: |
           if [ "${{ matrix.shard }}" = "assistant" ]; then
             # Its own report only: these specs also ran (or skipped) in shards
