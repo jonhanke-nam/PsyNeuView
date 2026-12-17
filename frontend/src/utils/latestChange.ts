@@ -6,9 +6,15 @@
  * read is out. A reply that set off before the user's change holds the old
  * value: showing it would undo the change on screen until the save answers.
  * Each such store keeps one of these, and asks it before showing a reply.
+ *
+ * Reads can overtake each other too (#795): once a newer read's answer has
+ * been shown, an older one's is out of date.
  */
 export interface LatestChange {
-  /** Call as a read is sent. The answer says whether its reply is still current. */
+  /**
+   * Call as a read is sent. Ask the answer once, when there is a value to show:
+   * it says whether that value is still current, and older reads no longer are.
+   */
   read: () => () => boolean;
   /** Call as a change is sent. */
   change: () => {
@@ -22,12 +28,19 @@ export interface LatestChange {
 export function latestChange(): LatestChange {
   let changes = 0;
   let pending = 0;
+  let reads = 0;
+  let shown = 0;
   return {
     read: () => {
+      const mine = ++reads;
       const sentAfter = changes;
       // Sent while a change is out, the backend may answer it first.
       const clean = pending === 0;
-      return () => clean && changes === sentAfter;
+      return () => {
+        if (!clean || changes !== sentAfter || mine < shown) return false;
+        shown = mine;
+        return true;
+      };
     },
     change: () => {
       const mine = ++changes;
