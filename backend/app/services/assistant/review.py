@@ -160,21 +160,34 @@ def _load() -> dict:
         return _load_locked()
 
 
+def _stat_key(path: str) -> tuple:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return (None, None, None, None)
+    # The inode too: every save replaces the file, so a rewrite of the same
+    # size within a coarse timestamp still reads as changed (#311).
+    return (st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns)
+
+
+def _state_key(p: Path) -> tuple:
+    """What the state read from disk depends on: the record, and, when the
+    record is missing, its backup and the marker the assistant leaves. All
+    three, so a backup or marker that comes or goes while the record is
+    missing is read again, not served from the cache (#311, U5)."""
+    return (str(p), _stat_key(str(p)), _stat_key(str(p) + ".bak"), _stat_key(str(p) + ".written"))
+
+
 def _load_locked() -> dict:
     global _cache, _cache_key, _broken
     p = state_path()
-    try:
-        st = p.stat()
-        # The inode too: every save replaces the file, so a rewrite of the
-        # same size within a coarse timestamp still reads as changed (#311).
-        key = (str(p), st.st_mtime_ns, st.st_size, st.st_ino, st.st_ctime_ns)
-    except OSError:
-        key = (str(p), None, None, None, None)
+    key = _state_key(p)
     if _cache is not None and key == _cache_key:
         return _cache
     files: dict = {}
     broken = False
-    if key[1] is None:
+    record_missing = key[1][0] is None
+    if record_missing:
         # No record. Its backup, or the marker the assistant leaves once it
         # has written files, say one existed: read the backup, or fail closed
         # (#311, T4, U5).
@@ -182,15 +195,25 @@ def _load_locked() -> dict:
         if broken:
             logger.error("assistant review state missing (%s) though the assistant has written files; refusing to "
                          "run models until it is restored from its backup or reset", p)
-    if key[1] is not None:
+    else:
         # The same reader the sandbox worker uses, so both see one state.
         files, broken = import_guard.read_state(str(p))
         if broken:
             logger.error("assistant review state unreadable and no usable backup (%s); refusing to run models until it is repaired or removed", p)
         elif _parse(p) is None:
             logger.warning("assistant review state unreadable; using its backup (%s)", backup_path())
-    _cache, _cache_key, _broken = {"files": files}, key, broken
-    return _cache
+    result = {"files": files}
+    _broken = broken
+    if _state_key(p) == key:
+        _cache, _cache_key = result, key
+    else:
+        # The files changed while they were read (the record or its backup
+        # deleted, say): what was read is answered now but not kept, so the
+        # next look reads them again. Kept under the earlier key, it was
+        # served after the record and its backup were both gone, as a state
+        # that wasn't broken (#311, a CI run of PR #841).
+        _cache, _cache_key = None, None
+    return result
 
 
 def _kept_versions_exist() -> bool:
@@ -202,10 +225,17 @@ def _kept_versions_exist() -> bool:
         return False
 
 
+def _files_and_broken() -> tuple[dict, bool]:
+    """The tracked files and whether the state is broken, from one read:
+    another thread's read can't change ``_broken`` in between."""
+    with _lock:
+        files = _load_locked()["files"]
+        return files, _broken
+
+
 def state_broken() -> bool:
     """True when a state file exists but neither it nor its backup can be read."""
-    _load()
-    return _broken
+    return _files_and_broken()[1]
 
 
 def _save(state: dict) -> None:
@@ -468,8 +498,7 @@ def worker_must_be_fresh(model_path: str | None = None) -> bool:
     from app.services import experimental
     if not experimental.live():
         return False
-    _load()  # sets _broken when the record can't be read
-    if _broken:
+    if state_broken():
         return True
     if not model_path:
         return False
@@ -509,5 +538,5 @@ def _in_sandbox_worker() -> bool:
 
 
 if not _in_sandbox_worker():
-    import_guard.install(provider=lambda: (_load()["files"], _broken))
+    import_guard.install(provider=_files_and_broken)
     import_guard.install_audit_hook()
