@@ -107,6 +107,15 @@ smooth bend, by no more than the gap plus the 12 units, or, if no bend
 clears it, rerouted around the node
 ([#525](https://github.com/jonhanke-nam/PsyNeuView/issues/525)).
 
+Neither pass may leave a mark of its own
+([#771](https://github.com/jonhanke-nam/PsyNeuView/issues/771)): a moved line
+has no corner show_graph's hasn't, and is drawn in show_graph's own curve
+pieces plus at most three. A line lifted only to make room for another goes no
+further than keeps the two apart. Nodes are sized by their names in the
+canvas's font, so some are enlarged less than the picture is; a course that
+stops short of such a node is carried on to it along its own curve, not by a
+straight piece, which met it at an angle.
+
 ### How lines are routed: the goals, in order
 
 Every layout draws its lines by the same goals, in this order; a higher goal
@@ -136,9 +145,15 @@ show_graph passes all choose by it; where two candidates tie on every goal,
 the earlier one in the caller's own order of preference wins.
 
 **Self-loops** sit where show_graph puts them, usually on the node's right,
-in every layout, and move to another side only where that spot would put
-the loop on another line or node
-([#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464)). They
+in every layout, and are its size: show_graph draws every loop 18 points out
+from its node, whatever the node's size, and here it is 22 units, about 1.2
+times larger, as the rest of the picture usually is. Where that spot would put the
+loop on another line or node, a slightly smaller loop there is tried first,
+and only then another side
+([#464](https://github.com/jonhanke-nam/PsyNeuView/issues/464),
+[#771](https://github.com/jonhanke-nam/PsyNeuView/issues/771)). Loops on
+neighboring nodes keep clear of each other too: the first by node name goes
+where it would alone, and the other gives way. They
 travel **downward**: a loop leaves its node at its higher end and comes back
 at its lower end, so its arrowhead points down. *Settings ▸ Appearance ▸
 Lines between nodes ▸ Self-loop direction* turns them upward; only the

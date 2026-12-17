@@ -65,8 +65,8 @@ export function editWords(
       return {
         answer: no,
         reason:
-          `This file is part of the PsyNeuLink that PsyNeuView installed from ${access.managedFrom}, which stays ` +
-          "the same as where it came from. To change the model, save your own copy and work on that.",
+          `This file is part of the PsyNeuLink that PsyNeuView installed from ${access.managedFrom}. Those files ` +
+          "are kept exactly as they were installed. To change the model, save your own copy and work on that.",
       };
     case "checkout": {
       const also =
