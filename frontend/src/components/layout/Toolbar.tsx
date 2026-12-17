@@ -102,7 +102,6 @@ import { causedBy } from "@/utils/waitLog";
 import { noteModelOrigin } from "@/utils/diagnostics";
 import { windowRequest } from "@/utils/appWindow";
 import {
-  discardIsApproved,
   followSavedCopy,
   guardOpen,
   isTutorialCopy,
@@ -127,7 +126,8 @@ import { EditingPsyNeuLinkMark } from "./EditingPsyNeuLinkMark";
 import { useAskModelAccess, useModelAccess } from "@/hooks/useModelAccess";
 import { useModelTagsStore } from "@/stores/modelTagsStore";
 import { appendModelView, modelViewOptions, showGraphLoadRequest } from "@/utils/showGraphLoadRequest";
-import { beginModelOpen, isNewestModelOpen, reportFailedOpen } from "@/utils/modelOpenSequence";
+import { beginModelOpen, isNewestModelOpen, mayShowOpened, reportFailedOpen } from "@/utils/modelOpenSequence";
+import { mayDiscard } from "@/utils/discardQuestion";
 import { ioRowViolations } from "@/utils/ioRows";
 import { canvasTidyHandle, onCanvasNodesChanged } from "@/stores/ioRowsStore";
 
@@ -798,17 +798,6 @@ export function Toolbar() {
     window.dispatchEvent(new CustomEvent("psyneuview:save"));
   }, [filePath, source, savedSource]);
 
-  // Guard against silently discarding unsaved edits when switching models (#345).
-  const confirmDiscard = useCallback(() => {
-    const s = useModelStore.getState();
-    if (!s.filePath || s.source === s.savedSource) return true;
-    // Already answered: the learner chose not to save these (#172).
-    if (discardIsApproved()) return true;
-    return window.confirm(
-      "You have unsaved changes that will be lost. Load anyway?"
-    );
-  }, []);
-
   const { setStatus, clearStatus } = useStatusStore();
 
   // A walkthrough in progress gets a say before its model is replaced (#172).
@@ -841,7 +830,7 @@ export function Toolbar() {
         return;
       }
       const data = await resp.json();
-      if (!isNewestModelOpen(ticket)) return;
+      if (!(await mayShowOpened(ticket, data.file_path))) return;
       setFilePath(data.file_path);
       setSource(data.source);
       setBundleOrigin(bundlePath);
@@ -879,7 +868,7 @@ export function Toolbar() {
    */
   const loadFromPath = async (path: string, { fresh = true }: { fresh?: boolean } = {}) => {
     if (fresh && !(await guardOpen({ kind: "path", path }))) return;
-    if (!confirmDiscard()) return;
+    if (!mayDiscard()) return;
     // #386: the newest open wins; an answer to an older one is dropped.
     const ticket = beginModelOpen();
     if (path.endsWith(".pnlproject")) {
@@ -921,14 +910,14 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const t2 = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
+      // #422: a working copy from before each source had its own folder opens
+      // where it is now; Recent follows it.
+      const opened: string = data.file_path ?? path;
+      if (!(await mayShowOpened(ticket, opened))) return;
       // #906: marked only once there is a model to open; a failed open leaves
       // the one on screen as it was.
       if (fresh) useModelStore.getState().markFreshOpen();
       useModelIdentityStore.getState().note(data.identity); // #422
-      // #422: a working copy from before each source had its own folder opens
-      // where it is now; Recent follows it.
-      const opened: string = data.file_path ?? path;
       // #524: an open (not a reload of the same file) asks about an updated reference layout.
       if (!isReload) useLayoutUpdateStore.getState().noteOpen(opened, data.layoutUpdate);
       if (opened !== path) removeRecentPath(path);
@@ -999,7 +988,8 @@ export function Toolbar() {
     // #172: a walkthrough opens its own fresh copy. Starting over discards the
     // last one's edits without asking: that is what starting over is.
     const tutorial = tutorialCopyFor(demo.title);
-    if (!(byTutorial && isTutorialCopy(useModelStore.getState().filePath)) && !confirmDiscard()) return;
+    const ownCopy = byTutorial && isTutorialCopy(useModelStore.getState().filePath);
+    if (!ownCopy && !mayDiscard()) return;
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
@@ -1027,12 +1017,12 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const parseDoneAt = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
-      useModelIdentityStore.getState().note(data.identity); // #422
       // Use the working path the backend actually wrote to; fall back to the
       // pristine-derived guess only for older backends that don't return it.
       const workingPath =
         data.file_path ?? demo.pristine_path.replace("/demos/", "/");
+      if (!(await mayShowOpened(ticket, workingPath, { ask: !ownCopy }))) return;
+      useModelIdentityStore.getState().note(data.identity); // #422
       noteModelOrigin(workingPath, { kind: "demo", section: "demos" });
       setFilePath(workingPath);
       if (tutorial) noteTutorialModel(workingPath, { copy: true, source: data.source });
@@ -1112,9 +1102,6 @@ export function Toolbar() {
   const startNewModel = async () => {
     setDropdownOpen(false);
     if (!(await guardOpen({ kind: "newModel" }))) return;
-    // It replaces the open model, so it asks like every other open does
-    // (MacApp#110); a running walkthrough's own copy is its to replace.
-    if (!walkthroughMayReplace(useModelStore.getState().filePath) && !confirmDiscard()) return;
     // #704: suggest new_model_N, the first not used in the folder it is
     // saved to, pre-selected so Enter takes it; checked as you type.
     let taken: string[] = [];
@@ -1127,6 +1114,9 @@ export function Toolbar() {
         suggested = typeof d.suggested === "string" ? d.suggested : suggestNewModelName(taken);
       }
     } catch { /* suggest new_model_1; the save still refuses a name in use */ }
+    // It replaces the open model, so it asks like every other open does
+    // (MacApp#110); a running walkthrough's own copy is its to replace.
+    if (!walkthroughMayReplace(useModelStore.getState().filePath) && !mayDiscard()) return;
     setPromptState({
       title: "New model",
       message: "Name for new model:",
@@ -1163,7 +1153,7 @@ export function Toolbar() {
             return;
           }
           const data = await resp.json();
-          if (!isNewestModelOpen(ticket)) return; // #386: a newer open since
+          if (!(await mayShowOpened(ticket, data.file_path))) return; // #386: a newer open since
           setFilePath(data.file_path);
           // #172: the model a walkthrough step had the learner create is its model.
           noteNewModel(data.file_path);
@@ -1216,9 +1206,10 @@ export function Toolbar() {
     // Reset on the tutorial's own copy resets that copy, not the shared one.
     const tutorial =
       restore && !isTutorialCopy(useModelStore.getState().filePath) ? null : tutorialCopyFor(rm.title);
+    const ownCopy = byTutorial && isTutorialCopy(useModelStore.getState().filePath);
     if (restore) {
       if (!window.confirm(`Put ${rm.title} back to the bundled version? Your edits to it will be lost.`)) return;
-    } else if (!(byTutorial && isTutorialCopy(useModelStore.getState().filePath)) && !confirmDiscard()) return;
+    } else if (!ownCopy && !mayDiscard()) return;
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
@@ -1247,13 +1238,13 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const parseDoneAt = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
-      useModelIdentityStore.getState().note(data.identity); // #422
       // Use the working path the backend actually wrote to; fall back to the
       // pristine-derived guess only for older backends that don't return it
       // (the guess is wrong when the working dir is isolated, e.g. in CI).
       const workingPath =
         data.file_path ?? rm.pristine_path.replace("/reference_models/", "/");
+      if (!(await mayShowOpened(ticket, workingPath, { ask: !ownCopy }))) return;
+      useModelIdentityStore.getState().note(data.identity); // #422
       noteModelOrigin(workingPath, { kind: "reference", section: "references" });
       useLayoutUpdateStore.getState().noteOpen(workingPath, data.layoutUpdate); // #524
       setFilePath(workingPath);
@@ -1311,7 +1302,7 @@ export function Toolbar() {
       if (!window.confirm(`Put ${m.title} back to PsyNeuLink's version? Your edits to it will be lost.`)) return;
     } else {
       if (!(await guardOpen({ kind: "file", name: m.title }))) return;
-      if (!confirmDiscard()) return;
+      if (!mayDiscard()) return;
     }
     setDropdownOpen(false);
     clearNotifications();
@@ -1335,7 +1326,7 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const parseDoneAt = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
+      if (!(await mayShowOpened(ticket, data.file_path ?? m.path))) return;
       useModelIdentityStore.getState().note(data.identity); // #422
       noteModelOrigin(data.file_path ?? m.path, { kind: "example", section: "examples" });
       setFilePath(data.file_path ?? m.path);
@@ -1407,7 +1398,7 @@ export function Toolbar() {
     content: string;
   }) => {
     if (!(await guardOpen({ kind: "file", name: file.path.split("/").pop() ?? file.path }))) return;
-    if (!confirmDiscard()) return;
+    if (!mayDiscard()) return;
     setGithubLoaderOpen(false);
     clearNotifications();
     const basename = file.path.split("/").pop() || "github_file.py";
@@ -1441,7 +1432,7 @@ export function Toolbar() {
         return;
       }
       // #386: saved, but a newer open was asked for since; it stays in the list.
-      if (!isNewestModelOpen(ticket)) {
+      if (!(await mayShowOpened(ticket, saved.file_path))) {
         refreshUserModels();
         return;
       }
@@ -1472,6 +1463,7 @@ export function Toolbar() {
   // handleGithubFileLoaded). The suggested_filename already encodes the
   // source stem + qualified name so the listing stays readable.
   const handleDevTestExtracted = async (extracted: ExtractedTest) => {
+    if (!mayDiscard()) return;
     setDevTestsOpen(false);
     clearNotifications();
     const baseName = extracted.suggested_filename;
@@ -1514,7 +1506,7 @@ export function Toolbar() {
         return;
       }
       // #386: saved, but a newer open was asked for since; it stays in the list.
-      if (!isNewestModelOpen(ticket)) {
+      if (!(await mayShowOpened(ticket, saved.file_path))) {
         refreshUserModels();
         return;
       }
@@ -1569,6 +1561,7 @@ export function Toolbar() {
     e.target.value = "";
     if (!file) return;
     if (!(await guardOpen({ kind: "file", name: file.name }))) return;
+    if (!mayDiscard("Import")) return;
 
     clearNotifications();
     setStatus(`Importing MDF: ${file.name}…`, { opening: true });
@@ -1588,7 +1581,7 @@ export function Toolbar() {
       }
       const data = await resp.json();
       // Imported, but a newer open was asked for since: it is in the list, not on screen.
-      if (!isNewestModelOpen(ticket)) {
+      if (!(await mayShowOpened(ticket, data.file_path))) {
         refreshUserModels();
         return;
       }
