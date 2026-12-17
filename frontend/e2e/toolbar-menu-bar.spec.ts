@@ -83,6 +83,8 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
       "Versions…",
       // The diary (#616).
       "Start diary session…",
+      // Course mode (#741).
+      "Start course session…",
       "Diary…",
       "Lock this model (view only)",
       "Pause watching for changes",

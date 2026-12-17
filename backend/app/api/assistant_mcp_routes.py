@@ -15,7 +15,8 @@ context (the open model and selection, which the page shares as it changes).
 - ``Authorization: Bearer <token>`` matches a connection token, else 401;
 - and the assistant is available, on, and the choice made in Settings is the
   one that token belongs to, else 403. So a program set up for one company's
-  subscription gets nothing while the user has agreed to the other's.
+  subscription gets nothing while the user has agreed to the other's;
+- and no course session is active (#741), else 403.
 
 The client group has three routes: hello, the tool list, and a tool call. No
 route in it reads or changes settings, reads the API key, accepts or rejects
@@ -30,7 +31,7 @@ import logging
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 
 from app.api.assistant_routes import available, enabled
-from app.services import deployment_mode
+from app.services import deployment_mode, notebook
 from app.services.assistant import keys, mcp_clients, mcp_link
 from app.services.assistant import settings as assistant_settings
 from app.services.assistant import tools as assistant_tools
@@ -99,7 +100,7 @@ async def get_status(request: Request):
     chosen = mcp_clients.get(current["agent"]["type"])
     agent_type = (chosen or mcp_clients.CLAUDE).agent_type
     out = mcp_link.status(agent_type, current)
-    active = current["enabled"] and chosen is not None
+    active = current["enabled"] and chosen is not None and notebook.assistant_block() is None
     if active:
         # Corrects the port guessed at start, and takes the discovery file
         # over from a backend that has stopped.
@@ -148,6 +149,9 @@ async def mcp_client(request: Request) -> dict:
         raise _refuse(403, "off", "the AI assistant is off in PsyNeuView (Settings ▸ AI assistant)")
     if current["agent"]["type"] != client.agent_type:
         raise _refuse(403, "not_chosen", f"in PsyNeuView, Settings ▸ AI assistant ▸ Which agent isn't set to {client.choice}, which this setup is for")
+    blocked = notebook.assistant_block()
+    if blocked:
+        raise _refuse(403, "course", blocked)
     return current
 
 
