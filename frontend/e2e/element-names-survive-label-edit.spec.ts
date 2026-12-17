@@ -33,8 +33,9 @@ test("element names and the side-file badge survive a label edit", { tag: "@ci" 
   await expect(badge).toHaveText("+1 file");
   await clickCanvasNode(page, "color_input");
   await page.getByTestId("tab-inspector").click();
-  const names = page.getByTestId("port-element-names").first();
-  await expect(names).toContainText("red_ink");
+  // #827: each name is a field now.
+  const names = page.getByTestId("port-element-name-COLOR-0");
+  await expect(names).toHaveValue("red_ink");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "names-01-before-edit.png") });
 
   const section = page.getByTestId("labels-input-section");
@@ -50,6 +51,6 @@ test("element names and the side-file badge survive a label edit", { tag: "@ci" 
 
   // Still there after the reload the edit caused.
   await expect(badge).toHaveText("+1 file");
-  await expect(page.getByTestId("port-element-names").first()).toContainText("red_ink");
+  await expect(names).toHaveValue("red_ink");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "names-02-after-edit.png") });
 });

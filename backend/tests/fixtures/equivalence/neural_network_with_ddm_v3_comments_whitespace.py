@@ -2,7 +2,7 @@
 
 Should normalize to exactly the same standardized output as the canonical
 variant (v1) and the star-import variant (v2). Extra comments, blank
-lines, and trailing-comma quirks must not survive canonicalization.
+lines, and trailing-comma quirks must not change the model once converted.
 
 Pins DDM serialization in particular: drift_rate / threshold / noise on
 DriftDiffusionAnalytical must come back alphabetized in the canonical

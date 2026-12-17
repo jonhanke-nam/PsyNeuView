@@ -61,6 +61,7 @@ export function conditionSays(c: CatalogEntry): string {
   };
   const said = (c.sentence ?? "")
     .replace(/:\s*\{conditions?\}/, "")
+    .replace("{func}({args}), a function in the code,", "a function in the code")
     .replace(/\{(\w+)(?:\|[^|}]*\|([^}]*))?\}/g, (_, name: string, plural?: string) => (plural ? `N ${plural}` : name === "n" ? "N" : words[name] ?? ""))
     .replace(" is past ", " passes ")
     .replace(/\s+/g, " ")
@@ -84,6 +85,12 @@ export function conditionQuestion(c: CatalogEntry, owner: string): string {
 
 /** Whether there is anything to choose before it is written. */
 export const asksFor = (c: CatalogEntry): boolean => c.args.some((a) => !a.optional && a.kind !== "other") || c.type === "TimeInterval";
+
+export const asksFunction = (c: CatalogEntry): boolean => c.args.some((a) => a.kind === "function");
+
+/** Run in the backend's tests, so it works as it stands. */
+export const FUNCTION_EXAMPLE = "def ready(node, context=None):\n    return node.parameters.value.get(context)[0][0] > 0.5";
+export const NO_FUNCTION = "The code has no function this can ask. Write one in the code first: one that takes a node and answers True or False.";
 
 /** The field a click on a node of the graph fills in. */
 export const nodeField = (c: CatalogEntry | undefined) => c?.args.find((a) => a.kind === "node" || a.kind === "nodes");
@@ -125,6 +132,7 @@ export function conditionTarget(node: GraphNode, type: string, schedules: Schedu
     const own = schedule.conditions.find((c) => c.owner === name);
     if (own && !own.editable) return why(`${name} has a condition that only its code can change. ${own.why ?? ""}`.trim());
   }
+  if (entry && asksFunction(entry) && !schedule.functions?.length) return why(NO_FUNCTION);
   if (nodeField(entry) && pickable(schedule, entry!, name).length === 0) return why(`${schedule.name} has no other node for ${name} to go by.`);
   return { schedule, name, varName: found.varName };
 }

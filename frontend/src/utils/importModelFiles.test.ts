@@ -154,6 +154,28 @@ describe("a dropped .py file (#227)", () => {
     expect(useModelStore.getState().filePath).toBe("/models/old.py");
   });
 
+  it.each([true, false])("asks before another file of that name is replaced (#822): %s", async (yes) => {
+    const confirm = vi.fn().mockReturnValue(yes);
+    vi.stubGlobal("window", { confirm });
+    const replies: Record<string, Reply> = {
+      "/api/models/dirs": { status: 200, body: { default_save_dir: "/models" } },
+      "/api/model/save-source": { status: 409, body: { detail: { reason: "stale_buffer" } } },
+      "/api/model/load": loaded,
+    };
+    const calls = serve(replies);
+    confirm.mockImplementation(() => {
+      replies["/api/model/save-source"] = { status: 200, body: {} };
+      return yes;
+    });
+    await importModelFiles([file("old.py", "x = 1")], "drop");
+    vi.unstubAllGlobals();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const saves = calls.filter((c) => c.url.includes("save-source")).map((c) => c.body as { base_source?: string });
+    // First only if the file is the same; then, once the user says so, whatever it holds.
+    expect(saves.map((b) => b.base_source)).toEqual(yes ? ["x = 1", undefined] : ["x = 1"]);
+    expect(useModelStore.getState().filePath).toBe(yes ? "/models/old.py" : null);
+  });
+
   it("says why, and loads nothing, when the file cannot be written", async () => {
     const calls = serve({
       "/api/models/dirs": { status: 200, body: { default_save_dir: "/models" } },

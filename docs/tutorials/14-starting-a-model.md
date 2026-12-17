@@ -71,11 +71,10 @@ qualified names to know what it's looking at.
 **Standardizing is available, and optional.** PsyNeuView has an internal "standard
 format" that some editing features work best against. If you want it, it's in
 the Inspector as **Convert to Standard Format** — and it backs your file up as
-`model.original.py` first. You never have to. It writes your model out again
-from what PsyNeuLink built, without your comments and your own functions, so on a
-file you share with other people, think before you do. PsyNeuView compares the two
-models first: if the new one would lose anything, such as weights or conditions,
-your file stays as it is and you're told what it would lose.
+`model.original.py` first. You never have to. It adds a header at the
+top and section headings (Mechanisms, Projections, Compositions) and leaves your
+code, comments and functions as they are. PsyNeuView checks first that the model is
+still the same, and changes nothing if it isn't.
 
 ## C. Built in PsyNeuView, then taken into PyCharm
 

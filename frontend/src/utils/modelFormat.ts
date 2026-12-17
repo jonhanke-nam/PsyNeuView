@@ -19,10 +19,19 @@ export type ModelFormat = "standard" | "script" | "converted";
 
 export const FORMAT_HEADER = "# PsyNeuLink Model File";
 
+// First in the file, or after the lines that only work on top: "#!…" and "# -*- coding: … -*-"
+// (backend model_sections.py reads it the same way).
+const STANDARD = new RegExp(`^\\s*(?:#!.*\\r?\\n)?(?:#.*?coding[:=].*\\r?\\n)?\\s*${FORMAT_HEADER}`);
+
+/** Whether the text has the standard format's header. */
+export function isStandardFormat(source: string): boolean {
+  return STANDARD.test(source);
+}
+
 /** The open file's format, from its text; null with no file. */
 export function modelFormat(source: string | null | undefined, starImportsConverted: boolean): ModelFormat | null {
   if (!source) return null;
-  if (source.trimStart().startsWith(FORMAT_HEADER)) return "standard";
+  if (isStandardFormat(source)) return "standard";
   return starImportsConverted ? "converted" : "script";
 }
 
@@ -61,7 +70,7 @@ export const FORMAT_EXPLANATION: Record<ModelFormat, string> = {
  */
 export function convertNote(readOnly: boolean): string {
   return readOnly
-    ? "This file is read only, so it can't be converted. Save a copy as… gives you a copy that can."
-    : "Convert to Standard Format writes the model out again in sections, if it can keep the model the same. " +
-        "Your comments and own functions aren't kept. Your original is, as .original.py.";
+    ? "This file is read only, so it can't be converted where it is. Save a converted copy as… makes a converted copy to work on, and leaves this file as it is."
+    : "Convert to Standard Format adds the header and section headings. Your code and comments stay as they are, " +
+        "and your original is kept as .original.py.";
 }

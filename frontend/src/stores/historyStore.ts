@@ -120,6 +120,13 @@ export interface Snapshot {
    * the backend keeps (POST /api/checkpoints/restore-sidecars).
    */
   sidecarStash?: { filePath: string; undo: string; redo: string };
+  /**
+   * The step named the elements of a port's value in the Inspector (#827).
+   * The names live in the element-names file beside the model, not in its
+   * code: undoing the step writes `before` back to that file, redoing it
+   * `after`. Null is no file.
+   */
+  elementNames?: { filePath: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 }
 
 /** How a save came about. */
@@ -517,7 +524,9 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       lastEntry &&
       snapshotsEqual(lastEntry, snapshot) &&
       !(snapshot.moves && !samePositions(lastEntry, snapshot)) &&
-      !(snapshot.reshapes && !sameRoutes(lastEntry.edgeRoutes, snapshot.edgeRoutes))
+      !(snapshot.reshapes && !sameRoutes(lastEntry.edgeRoutes, snapshot.edgeRoutes)) &&
+      // Element names change no code and no graph: the step is the names (#827).
+      !snapshot.elementNames
     ) return;
 
     // The redo steps are about to go; the current step may hold its code as a
@@ -536,7 +545,11 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     ) {
       // Replace the last entry instead of adding a new one. A reshape that
       // left Auto still did once merged with the next one (#164).
-      const merged = lastEntry.fromAuto ? { ...snapshot, fromAuto: true } : snapshot;
+      let merged = lastEntry.fromAuto ? { ...snapshot, fromAuto: true } : snapshot;
+      // Names typed one after another are one step: from the first's before (#827).
+      if (lastEntry.elementNames && merged.elementNames) {
+        merged = { ...merged, elementNames: { ...merged.elementNames, before: lastEntry.elementNames.before } };
+      }
       const next = admit({ ...merged, timestamp: now }, state.past[state.past.length - 2]);
       rebaseOnto(state.past, lastEntry, next);
       set({

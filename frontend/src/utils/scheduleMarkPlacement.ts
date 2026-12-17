@@ -9,12 +9,19 @@
  * the marks in the same places. A node with no free place near it gets none,
  * rather than one that hides something; its Inspector section still says it.
  *
- * All lengths are flow units.
+ * A red or yellow sign (#799) has to be noticed, so zoomed out it keeps a
+ * smallest size on the screen. At that size it goes further from its node if
+ * it must, and it gets smaller only where no place is clear. The clock
+ * shrinks with its node.
+ *
+ * All lengths are flow units, unless they say pixels.
  */
 import type { Box, P } from "./lineNamePlacement";
 
 /** The mark's diameter. */
 export const MARK_SIZE = 16;
+/** The smallest a red or yellow sign is on the screen, in pixels, where there is room. */
+export const LEAST_PX = 14;
 /** The room left round it. */
 export const MARK_GAP = 2;
 /** How far out it may go, and in what steps. */
@@ -24,14 +31,21 @@ const TURN = Math.PI / 12;
 const START = -Math.PI / 4;
 
 /** A node to mark: `square` when its outline is its box (a frame, a rectangle). */
-export interface NodeToMark { id: string; box: Box; square: boolean }
+export interface NodeToMark { id: string; box: Box; square: boolean; urgent?: boolean }
+/** Where a mark's middle is, from its node's top left corner, and its diameter. */
+export interface Place extends P { size: number }
 /** What is drawn: solid ovals or boxes, and lines with the half-width each takes up. */
 export interface Drawn {
   solids: { box: Box; oval: boolean }[];
   lines: { pts: P[]; half: number }[];
 }
 
-const R = MARK_SIZE / 2 + MARK_GAP;
+/** The sizes to try, the one to keep first. */
+function sizesAt(zoom: number, urgent = false): number[] {
+  const least = LEAST_PX / zoom;
+  if (!urgent || least <= MARK_SIZE) return [MARK_SIZE];
+  return [...[1, 0.85, 0.7, 0.55, 0.4].map((k) => k * least).filter((s) => s > MARK_SIZE), MARK_SIZE];
+}
 
 /** The point on the outline at an angle from the middle, and the way out from it. */
 function outline(b: Box, square: boolean, angle: number): { x: number; y: number; nx: number; ny: number } {
@@ -74,34 +88,37 @@ export function toLine(p: P, pts: P[]): number {
   return best;
 }
 
-/** Each mark's middle, from its node's top left corner. */
-export function placeScheduleMarks(nodes: NodeToMark[], drawn: Drawn): Record<string, P> {
+/** Each mark's place and size at this zoom, the red and yellow ones first. */
+export function placeScheduleMarks(nodes: NodeToMark[], drawn: Drawn, zoom = 1): Record<string, Place> {
   const lines = drawn.lines.filter((l) => l.pts.length).map((l) => ({
     ...l,
     x0: Math.min(...l.pts.map((p) => p.x)), x1: Math.max(...l.pts.map((p) => p.x)),
     y0: Math.min(...l.pts.map((p) => p.y)), y1: Math.max(...l.pts.map((p) => p.y)),
   }));
-  const placed: P[] = [];
-  const free = (p: P) =>
-    !placed.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < MARK_SIZE + MARK_GAP) &&
+  const placed: Place[] = [];
+  const free = (p: P, size: number, R: number) =>
+    !placed.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < (size + q.size) / 2 + MARK_GAP) &&
     !drawn.solids.some((s) => meetsSolid(p, R, s.box, s.oval)) &&
     !lines.some((l) => {
       const r = R + l.half;
       return p.x > l.x0 - r && p.x < l.x1 + r && p.y > l.y0 - r && p.y < l.y1 + r && toLine(p, l.pts) < r;
     });
-  const out: Record<string, P> = {};
-  for (const { id, box, square } of [...nodes].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    search: for (let far = 0; far <= FAR; far += STEP) {
-      for (let i = 0; i < 24; i++) {
-        // Nearest the start first: 0, +15°, -15°, +30°…
-        const angle = START + TURN * (i % 2 ? (i + 1) / 2 : -i / 2);
-        const o = outline(box, square, angle);
-        const d = R + 0.5 + far;
-        const p = { x: o.x + o.nx * d, y: o.y + o.ny * d };
-        if (!free(p)) continue;
-        out[id] = { x: p.x - box.x0, y: p.y - box.y0 };
-        placed.push(p);
-        break search;
+  const out: Record<string, Place> = {};
+  for (const { id, box, square, urgent } of [...nodes].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || (a.id < b.id ? -1 : 1))) {
+    search: for (const size of sizesAt(zoom, urgent)) {
+      const R = size / 2 + MARK_GAP, k = size / MARK_SIZE;
+      for (let far = 0; far <= FAR * k; far += STEP * k) {
+        for (let i = 0; i < 24; i++) {
+          // Nearest the start first: 0, +15°, -15°, +30°…
+          const angle = START + TURN * (i % 2 ? (i + 1) / 2 : -i / 2);
+          const o = outline(box, square, angle);
+          const d = R + 0.5 + far;
+          const p = { x: o.x + o.nx * d, y: o.y + o.ny * d };
+          if (!free(p, size, R)) continue;
+          out[id] = { x: p.x - box.x0, y: p.y - box.y0, size };
+          placed.push({ ...p, size });
+          break search;
+        }
       }
     }
   }

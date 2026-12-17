@@ -11,7 +11,7 @@ name: E2E
 # checked-in file list). The full / smoke sets remain available via manual
 # "Run workflow".
 #
-# #295: the suite runs as 3 parallel shards (Playwright `--shard=N/3`), each on
+# #295: the suite runs as 5 parallel shards (Playwright `--shard=N/5`), each on
 # its own runner with its own build and servers. The final job, named `e2e`,
 # passes only if every shard passed; it is the check devel's branch protection
 # requires, so adding or removing shards needs no protection change. It also
@@ -117,7 +117,7 @@ jobs:
 
   shard:
     # Not `e2e`: that name belongs to the summary job below, the required check.
-    name: e2e shard ${{ matrix.shard == 'assistant' && 'assistant on' || format('{0}/3', matrix.shard) }}
+    name: e2e shard ${{ matrix.shard == 'assistant' && 'assistant on' || format('{0}/5', matrix.shard) }}
     needs: changes
     # #991: `!= 'false'` rather than `== 'true'`, so this gate only skips when
     # `changes` actually decided the paths were irrelevant. If `changes` dies
@@ -132,6 +132,9 @@ jobs:
     # ran out the same day: about 10 of setup plus 50 of tests. 75 then
     # ran out with no test failing (#295), so the suite is now split across
     # runners; 75 stays per shard as a safety net, against ~25 minutes each.
+    # By 2026-12-16 the third of three shards (319-334 tests) ran past 75 minutes
+    # under a busy queue on #788, #824 and #829, with no test failing, so the
+    # suite is now split four ways.
     timeout-minutes: 75
     permissions:
       contents: read
@@ -140,10 +143,10 @@ jobs:
       # or the merged report would hide whatever else broke.
       fail-fast: false
       matrix:
-        # 1-3: the @ci suite with the experimental AI assistant off, as users
+        # 1-4: the @ci suite with the experimental AI assistant off, as users
         # have it (#200). "assistant": the @assistant specs with it on
         # (PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1), against the real backend.
-        shard: [1, 2, 3, assistant]
+        shard: [1, 2, 3, 4, 5, assistant]
 
     steps:
       - name: Checkout
@@ -285,21 +288,21 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
-      # Playwright splits the selected tests into 3 contiguous runs of whole
+      # Playwright splits the selected tests into 4 contiguous runs of whole
       # spec files, by test count (workers: 1, fullyParallel: false). Measured
       # against a full @ci run (2026-11-18) that comes to ~21 / 21 / 24 minutes
       # of tests; see docs/testing.md before reaching for hand-balancing.
       # Each shard builds the frontend itself (~30 s): cheaper and simpler
       # than handing dist/ between jobs, which the stale-dist check would
       # also have to trust.
-      - name: Run E2E tests (shard ${{ matrix.shard }}/3)
+      - name: Run E2E tests (shard ${{ matrix.shard }}/5)
         working-directory: frontend
         env:
-          SHARD_ARGS: --shard=${{ matrix.shard }}/3 --reporter=github,blob
+          SHARD_ARGS: --shard=${{ matrix.shard }}/5 --reporter=github,blob
         run: |
           if [ "${{ matrix.shard }}" = "assistant" ]; then
             # Its own report only: these specs also ran (or skipped) in shards
-            # 1-3, and the merged report keeps one result per test.
+            # 1-4, and the merged report keeps one result per test.
             PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1 npm run build
             PSYNEUVIEW_ASSISTANT_EXPERIMENTAL=1 npx playwright test --grep "@assistant\b" --reporter=github
             exit $?

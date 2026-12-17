@@ -102,7 +102,6 @@ import { causedBy } from "@/utils/waitLog";
 import { noteModelOrigin } from "@/utils/diagnostics";
 import { windowRequest } from "@/utils/appWindow";
 import {
-  discardIsApproved,
   followSavedCopy,
   guardOpen,
   isTutorialCopy,
@@ -127,7 +126,8 @@ import { EditingPsyNeuLinkMark } from "./EditingPsyNeuLinkMark";
 import { useAskModelAccess, useModelAccess } from "@/hooks/useModelAccess";
 import { useModelTagsStore } from "@/stores/modelTagsStore";
 import { appendModelView, modelViewOptions, showGraphLoadRequest } from "@/utils/showGraphLoadRequest";
-import { beginModelOpen, isNewestModelOpen, reportFailedOpen } from "@/utils/modelOpenSequence";
+import { beginModelOpen, isNewestModelOpen, mayShowOpened, reportFailedOpen } from "@/utils/modelOpenSequence";
+import { mayDiscard } from "@/utils/discardQuestion";
 import { ioRowViolations } from "@/utils/ioRows";
 import { canvasTidyHandle, onCanvasNodesChanged } from "@/stores/ioRowsStore";
 
@@ -303,6 +303,8 @@ export function Toolbar() {
   const [currentDemo, setCurrentDemo] = useState<string | null>(null);
   const [pristineSource, setPristineSource] = useState<string | null>(null);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
+  // Save a converted copy as… (#806): the same dialog, for a .py copy in the standard format.
+  const [saveAsConvert, setSaveAsConvert] = useState(false);
   // The open model's file has a protection line (#1346): a .py copy is
   // written without it, and the dialog says so.
   const copyStartsUnprotected = useEditLockStore(
@@ -734,7 +736,10 @@ export function Toolbar() {
     return name + ".py";
   }, []);
 
-  const openSaveAs = useCallback(() => {
+  const openSaveAs = useCallback((e?: Event) => {
+    const convert = !!(e as CustomEvent<{ convert?: boolean }> | undefined)?.detail?.convert;
+    setSaveAsConvert(convert);
+    if (convert) setSaveAsDest("server");
     setSaveAsOpen(true);
     setSaveAsFormat("py");
     setExporting(false);
@@ -793,17 +798,6 @@ export function Toolbar() {
     window.dispatchEvent(new CustomEvent("psyneuview:save"));
   }, [filePath, source, savedSource]);
 
-  // Guard against silently discarding unsaved edits when switching models (#345).
-  const confirmDiscard = useCallback(() => {
-    const s = useModelStore.getState();
-    if (!s.filePath || s.source === s.savedSource) return true;
-    // Already answered: the learner chose not to save these (#172).
-    if (discardIsApproved()) return true;
-    return window.confirm(
-      "You have unsaved changes that will be lost. Load anyway?"
-    );
-  }, []);
-
   const { setStatus, clearStatus } = useStatusStore();
 
   // A walkthrough in progress gets a say before its model is replaced (#172).
@@ -836,7 +830,7 @@ export function Toolbar() {
         return;
       }
       const data = await resp.json();
-      if (!isNewestModelOpen(ticket)) return;
+      if (!(await mayShowOpened(ticket, data.file_path))) return;
       setFilePath(data.file_path);
       setSource(data.source);
       setBundleOrigin(bundlePath);
@@ -874,7 +868,7 @@ export function Toolbar() {
    */
   const loadFromPath = async (path: string, { fresh = true }: { fresh?: boolean } = {}) => {
     if (fresh && !(await guardOpen({ kind: "path", path }))) return;
-    if (!confirmDiscard()) return;
+    if (!mayDiscard()) return;
     // #386: the newest open wins; an answer to an older one is dropped.
     const ticket = beginModelOpen();
     if (path.endsWith(".pnlproject")) {
@@ -916,14 +910,14 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const t2 = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
+      // #422: a working copy from before each source had its own folder opens
+      // where it is now; Recent follows it.
+      const opened: string = data.file_path ?? path;
+      if (!(await mayShowOpened(ticket, opened))) return;
       // #906: marked only once there is a model to open; a failed open leaves
       // the one on screen as it was.
       if (fresh) useModelStore.getState().markFreshOpen();
       useModelIdentityStore.getState().note(data.identity); // #422
-      // #422: a working copy from before each source had its own folder opens
-      // where it is now; Recent follows it.
-      const opened: string = data.file_path ?? path;
       // #524: an open (not a reload of the same file) asks about an updated reference layout.
       if (!isReload) useLayoutUpdateStore.getState().noteOpen(opened, data.layoutUpdate);
       if (opened !== path) removeRecentPath(path);
@@ -994,7 +988,8 @@ export function Toolbar() {
     // #172: a walkthrough opens its own fresh copy. Starting over discards the
     // last one's edits without asking: that is what starting over is.
     const tutorial = tutorialCopyFor(demo.title);
-    if (!(byTutorial && isTutorialCopy(useModelStore.getState().filePath)) && !confirmDiscard()) return;
+    const ownCopy = byTutorial && isTutorialCopy(useModelStore.getState().filePath);
+    if (!ownCopy && !mayDiscard()) return;
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
@@ -1022,12 +1017,12 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const parseDoneAt = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
-      useModelIdentityStore.getState().note(data.identity); // #422
       // Use the working path the backend actually wrote to; fall back to the
       // pristine-derived guess only for older backends that don't return it.
       const workingPath =
         data.file_path ?? demo.pristine_path.replace("/demos/", "/");
+      if (!(await mayShowOpened(ticket, workingPath, { ask: !ownCopy }))) return;
+      useModelIdentityStore.getState().note(data.identity); // #422
       noteModelOrigin(workingPath, { kind: "demo", section: "demos" });
       setFilePath(workingPath);
       if (tutorial) noteTutorialModel(workingPath, { copy: true, source: data.source });
@@ -1107,9 +1102,6 @@ export function Toolbar() {
   const startNewModel = async () => {
     setDropdownOpen(false);
     if (!(await guardOpen({ kind: "newModel" }))) return;
-    // It replaces the open model, so it asks like every other open does
-    // (MacApp#110); a running walkthrough's own copy is its to replace.
-    if (!walkthroughMayReplace(useModelStore.getState().filePath) && !confirmDiscard()) return;
     // #704: suggest new_model_N, the first not used in the folder it is
     // saved to, pre-selected so Enter takes it; checked as you type.
     let taken: string[] = [];
@@ -1122,6 +1114,9 @@ export function Toolbar() {
         suggested = typeof d.suggested === "string" ? d.suggested : suggestNewModelName(taken);
       }
     } catch { /* suggest new_model_1; the save still refuses a name in use */ }
+    // It replaces the open model, so it asks like every other open does
+    // (MacApp#110); a running walkthrough's own copy is its to replace.
+    if (!walkthroughMayReplace(useModelStore.getState().filePath) && !mayDiscard()) return;
     setPromptState({
       title: "New model",
       message: "Name for new model:",
@@ -1158,7 +1153,7 @@ export function Toolbar() {
             return;
           }
           const data = await resp.json();
-          if (!isNewestModelOpen(ticket)) return; // #386: a newer open since
+          if (!(await mayShowOpened(ticket, data.file_path))) return; // #386: a newer open since
           setFilePath(data.file_path);
           // #172: the model a walkthrough step had the learner create is its model.
           noteNewModel(data.file_path);
@@ -1211,9 +1206,10 @@ export function Toolbar() {
     // Reset on the tutorial's own copy resets that copy, not the shared one.
     const tutorial =
       restore && !isTutorialCopy(useModelStore.getState().filePath) ? null : tutorialCopyFor(rm.title);
+    const ownCopy = byTutorial && isTutorialCopy(useModelStore.getState().filePath);
     if (restore) {
       if (!window.confirm(`Put ${rm.title} back to the bundled version? Your edits to it will be lost.`)) return;
-    } else if (!(byTutorial && isTutorialCopy(useModelStore.getState().filePath)) && !confirmDiscard()) return;
+    } else if (!ownCopy && !mayDiscard()) return;
     if (tutorial) applyTutorialViewModes(getWalkthrough(tutorial)); // #428: its own view
     setDropdownOpen(false);
     clearNotifications();
@@ -1242,13 +1238,13 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const parseDoneAt = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
-      useModelIdentityStore.getState().note(data.identity); // #422
       // Use the working path the backend actually wrote to; fall back to the
       // pristine-derived guess only for older backends that don't return it
       // (the guess is wrong when the working dir is isolated, e.g. in CI).
       const workingPath =
         data.file_path ?? rm.pristine_path.replace("/reference_models/", "/");
+      if (!(await mayShowOpened(ticket, workingPath, { ask: !ownCopy }))) return;
+      useModelIdentityStore.getState().note(data.identity); // #422
       noteModelOrigin(workingPath, { kind: "reference", section: "references" });
       useLayoutUpdateStore.getState().noteOpen(workingPath, data.layoutUpdate); // #524
       setFilePath(workingPath);
@@ -1306,7 +1302,7 @@ export function Toolbar() {
       if (!window.confirm(`Put ${m.title} back to PsyNeuLink's version? Your edits to it will be lost.`)) return;
     } else {
       if (!(await guardOpen({ kind: "file", name: m.title }))) return;
-      if (!confirmDiscard()) return;
+      if (!mayDiscard()) return;
     }
     setDropdownOpen(false);
     clearNotifications();
@@ -1330,7 +1326,7 @@ export function Toolbar() {
       }
       const data = await resp.json();
       const parseDoneAt = performance.now();
-      if (!isNewestModelOpen(ticket)) return;
+      if (!(await mayShowOpened(ticket, data.file_path ?? m.path))) return;
       useModelIdentityStore.getState().note(data.identity); // #422
       noteModelOrigin(data.file_path ?? m.path, { kind: "example", section: "examples" });
       setFilePath(data.file_path ?? m.path);
@@ -1402,7 +1398,7 @@ export function Toolbar() {
     content: string;
   }) => {
     if (!(await guardOpen({ kind: "file", name: file.path.split("/").pop() ?? file.path }))) return;
-    if (!confirmDiscard()) return;
+    if (!mayDiscard()) return;
     setGithubLoaderOpen(false);
     clearNotifications();
     const basename = file.path.split("/").pop() || "github_file.py";
@@ -1436,7 +1432,7 @@ export function Toolbar() {
         return;
       }
       // #386: saved, but a newer open was asked for since; it stays in the list.
-      if (!isNewestModelOpen(ticket)) {
+      if (!(await mayShowOpened(ticket, saved.file_path))) {
         refreshUserModels();
         return;
       }
@@ -1467,6 +1463,7 @@ export function Toolbar() {
   // handleGithubFileLoaded). The suggested_filename already encodes the
   // source stem + qualified name so the listing stays readable.
   const handleDevTestExtracted = async (extracted: ExtractedTest) => {
+    if (!mayDiscard()) return;
     setDevTestsOpen(false);
     clearNotifications();
     const baseName = extracted.suggested_filename;
@@ -1509,7 +1506,7 @@ export function Toolbar() {
         return;
       }
       // #386: saved, but a newer open was asked for since; it stays in the list.
-      if (!isNewestModelOpen(ticket)) {
+      if (!(await mayShowOpened(ticket, saved.file_path))) {
         refreshUserModels();
         return;
       }
@@ -1564,6 +1561,7 @@ export function Toolbar() {
     e.target.value = "";
     if (!file) return;
     if (!(await guardOpen({ kind: "file", name: file.name }))) return;
+    if (!mayDiscard("Import")) return;
 
     clearNotifications();
     setStatus(`Importing MDF: ${file.name}…`, { opening: true });
@@ -1583,7 +1581,7 @@ export function Toolbar() {
       }
       const data = await resp.json();
       // Imported, but a newer open was asked for since: it is in the list, not on screen.
-      if (!isNewestModelOpen(ticket)) {
+      if (!(await mayShowOpened(ticket, data.file_path))) {
         refreshUserModels();
         return;
       }
@@ -1625,6 +1623,7 @@ export function Toolbar() {
           overwrite,
           // #1244: the copy takes this model's layout, labels and index.
           source_path: filePath || null,
+          convert: saveAsConvert,
           ...modelViewOptions(), // #428
         }),
       });
@@ -1640,8 +1639,14 @@ export function Toolbar() {
           }
           return;
         }
+        if (saveAsConvert && resp.status === 422) {
+          // Not the same model: nothing was written, and the message says what it can't keep.
+          const err = await resp.json().catch(() => null);
+          addNotification("error", err?.detail?.message ?? "The converted copy wasn't saved.", { durationMs: 0 });
+          return;
+        }
         const detail = await errorDetail(resp);
-        addNotification("error", `Save failed: ${detail}`);
+        addNotification("error", `${saveAsConvert ? "Not saved" : "Save failed"}: ${detail}`);
         return;
       }
       const data = await resp.json();
@@ -1659,7 +1664,12 @@ export function Toolbar() {
       addRecentPath(newPath);
       setRecentPaths(getRecentPaths());
       refreshUserModels();
-      addNotification("success", `Saved as ${saveAsName.trim()}`);
+      addNotification(
+        "success",
+        saveAsConvert
+          ? `Saved a converted copy as ${saveAsName.trim()}, and opened it. ${data.compared ?? ""} The original is as it was.`
+          : `Saved as ${saveAsName.trim()}`,
+      );
       setSaveAsOpen(false);
       setSaveAsName("");
     } catch (e) {
@@ -1843,7 +1853,7 @@ export function Toolbar() {
   useMacMenuCommand(MAC_MENU_COMMANDS.importGithub, { enabled: true }, () => setGithubLoaderOpen(true));
   useMacMenuCommand(MAC_MENU_COMMANDS.developerTests, developerMode ? { enabled: true } : null, () => setDevTestsOpen(true));
   useMacMenuCommand(MAC_MENU_COMMANDS.save, { enabled: !!unsavedName, keys: macKeys("model.save") }, handleSave);
-  useMacMenuCommand(MAC_MENU_COMMANDS.saveCopy, { enabled: !!filePath }, openSaveAs);
+  useMacMenuCommand(MAC_MENU_COMMANDS.saveCopy, { enabled: !!filePath }, () => openSaveAs());
   useMacMenuCommand(MAC_MENU_COMMANDS.saveVersion, { enabled: !!filePath && versionsAvailable }, () =>
     useCheckpointsStore.getState().setSaveVersionOpen(true),
   );
@@ -2533,7 +2543,17 @@ export function Toolbar() {
               }}
             />
             {/* The diary (#616): off until a session is started. */}
-            {diaryActive ? (
+            {diaryActive?.course ? (
+              <MenuItem
+                label="Review and hand in…"
+                testId="file-menu-course-hand-in"
+                tip="Read everything this course session has recorded, stop it, and save the file to hand in"
+                onSelect={() => {
+                  setDropdownOpen(false);
+                  useDiaryStore.getState().openHandIn(diaryActive.id);
+                }}
+              />
+            ) : diaryActive ? (
               <MenuItem
                 label="Stop diary session"
                 testId="file-menu-diary-stop"
@@ -2552,6 +2572,18 @@ export function Toolbar() {
                 onSelect={() => {
                   setDropdownOpen(false);
                   useDiaryStore.getState().setStartOpen(true);
+                }}
+              />
+            )}
+            {!diaryActive && (
+              <MenuItem
+                label="Start course session…"
+                testId="file-menu-course-start"
+                disabledReason={!diaryAvailable ? DIARY_HOSTED_NOTE : null}
+                tip="Record your work on an assignment, on this computer only, to review and hand in yourself"
+                onSelect={() => {
+                  setDropdownOpen(false);
+                  useDiaryStore.getState().setCourseOpen(true);
                 }}
               />
             )}
@@ -2804,8 +2836,20 @@ export function Toolbar() {
               boxShadow: "var(--pnv-shadow-dialog)",
             }}
           >
-            <DialogHeader title="Save a copy as…" titleId="save-copy-title" onClose={() => { if (!exporting) setSaveAsOpen(false); }} />
+            <DialogHeader
+              title={saveAsConvert ? "Save a converted copy as…" : "Save a copy as…"}
+              titleId="save-copy-title"
+              onClose={() => { if (!exporting) setSaveAsOpen(false); }}
+            />
             <div style={{ padding: "16px 28px 24px" }}>
+            {saveAsConvert ? (
+              <div data-testid="save-copy-convert-note" style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>
+                The copy is in the standard format: PsyNeuView&rsquo;s header and section headings are added, and
+                every line of the model is kept. It is saved only if it is still the same model, and then opened.
+                The original isn&rsquo;t changed.
+              </div>
+            ) : (
+            <>
 
             <label style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-secondary)", marginBottom: 4 }}>
               Where
@@ -2861,6 +2905,8 @@ export function Toolbar() {
                 </option>
               ))}
             </select>
+            </>
+            )}
 
             {needsName ? (
               <>
@@ -3845,7 +3891,7 @@ function FormatBadge() {
             {FORMAT_EXPLANATION[format]}
             {!standard && ` ${convertNote(readOnly)}`}
           </div>
-          {!standard && filePath && !readOnly && (
+          {!standard && filePath && (
             <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 12px 12px" }}>
               <ConvertButton filePath={filePath} compact testId="format-note-convert" />
             </div>

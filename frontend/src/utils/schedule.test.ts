@@ -37,6 +37,7 @@ describe("sentences", () => {
     [cond("AllHaveRun", { dependencies: [ref("X"), ref("Y"), ref("Z")] }), "after X, Y and Z have all run"],
     [cond("AllHaveRun", { dependencies: [ref("X")] }), "after X has run"],
     [cond("AllHaveRun", { dependencies: [] }), "when every node has run"],
+    [cond("AllHaveRun", {}), "when every node has run"], // as the form has it
     [cond("Threshold", { dependency: ref("X"), parameter: "value", threshold: 0.5, comparator: ">=", indices: [0, 1], atol: 0.1 }), "when X's value at [0, 1] is at least 0.5, give or take 0.1"],
     [cond("Threshold", { dependency: ref("X"), parameter: "value", threshold: 0.5, comparator: ">", rtol: 0.2 }), "when X's value is more than 0.5 (with rtol=0.2)"],
     [cond("TimeInterval", { repeat: "2 ms", end: "9 ms" }), "every 2 ms until 9 ms, in model time"],
@@ -45,6 +46,7 @@ describe("sentences", () => {
     [cond("All", { conditions: [cond("AtPass", { n: 1 }), cond("AfterNCalls", { dependency: ref("X"), n: 2 })] }), "when both are true: on pass 1 of each trial; and after X has run 2 times"],
     [cond("Not", { condition: cond("AtPass", { n: 1 }) }), "whenever this isn't true: on pass 1 of each trial"],
     [cond("While", {}, { function: "ready" }), "whenever ready(), a function in the code, says yes"],
+    [cond("WhileNot", { func: "ready", args: [ref("X"), 0.5] }, { function: "ready" }), "whenever ready(X, 0.5), a function in the code, says no"],
     [cond("SomethingNew", {}), "by a condition PsyNeuView has no words for: pnl.SomethingNew(…)"],
   ])("%j", (c, expected) => expect(says(c)).toBe(expected));
 

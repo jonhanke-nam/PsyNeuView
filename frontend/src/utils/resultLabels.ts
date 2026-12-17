@@ -27,6 +27,8 @@ export interface LabelledResults {
   results: LabelledTrial[];
   outputNames?: string[];
   nodeOutputLabels?: Record<string, string[][][]>;
+  /** #799: its trial was stopped at the limit on passes. */
+  stopped?: { trial: number; message: string } | null;
 }
 
 /** The text shown beside a value: `red`, or `red / warm` when several labels match. */
@@ -111,6 +113,8 @@ export function resultsCsv(results: LabelledResults): string {
   for (const row of rows) {
     lines.push([row.trial, row.output, row.label, ...row.values].map(csvCell).join(","));
   }
+  // #799: a run that was stopped says so here too, in a row of the trial that didn't end.
+  if (results.stopped) lines.push([results.stopped.trial, results.stopped.message].map(csvCell).join(",") + ",".repeat(width + 1));
   return `${lines.join("\n")}\n`;
 }
 

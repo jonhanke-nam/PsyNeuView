@@ -172,3 +172,50 @@ def test_non_autodiff_falls_back_to_structural():
     assert res["flattened"] is False
     kinds = {n["name"].split("-")[0]: n["kind"] for n in res["nodes"]}
     assert kinds.get("inner_comp") == "composition"
+
+
+# ─────────────── #812: roles come from the composition a node is in ─────────
+
+
+def _roles_by_place(nodes, path=()):
+    """(composition path, name) -> roles, over a nested serialization's tree."""
+    out = {}
+    for n in nodes:
+        if n["kind"] == "composition":
+            out.update(_roles_by_place(n["nodes"], (*path, n["name"])))
+        else:
+            out[(*path, n["name"])] = n["roles"]
+    return out
+
+
+def test_nested_nodes_keep_their_roles(ego):
+    """The nodes inside EM have the roles the nested view gives them."""
+    nested = _roles_by_place(serialize_composition("EGO_comp", ego, {}, {}, {})["nodes"])
+    flat = {
+        (*n["compPath"], n["name"]): n["roles"]
+        for n in serialize_composition("EGO_comp", ego, {}, {}, {}, pytorch=True)["nodes"]
+    }
+    assert flat == {k: nested[k] for k in flat}
+    inside = {k: set(v) for k, v in flat.items() if len(k) > 1}
+    assert len(inside) == 14
+    assert sum("INPUT" in r for r in inside.values()) == 3
+    assert sum("OUTPUT" in r for r in inside.values()) == 3
+
+
+def test_outline_colors_are_show_graphs(ego):
+    """Input green, output red, the rest black: as show_graph draws the model with EM open."""
+    import re
+
+    dot = ego.show_graph(output_fmt="source")
+    drawn = {}
+    for quoted, bare, attrs in re.findall(r'^\s*(?:"([^"]+)"|(\w+)) \[(.*)\]$', dot, re.M):
+        color = re.search(r"\bcolor=(\w+)", attrs)
+        if color:
+            drawn[quoted or bare] = color[1]
+
+    def color(roles):
+        return "green" if "INPUT" in roles else "red" if "OUTPUT" in roles else "black"
+
+    nodes = serialize_composition("EGO_comp", ego, {}, {}, {}, pytorch=True)["nodes"]
+    ours = {n["name"]: color(n["roles"]) for n in nodes}
+    assert ours == {name: drawn[name] for name in ours}

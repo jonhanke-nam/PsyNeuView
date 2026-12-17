@@ -46,6 +46,8 @@ export interface RecordActionOptions {
   keepRedo?: boolean;
   /** A Restore of a version put the layout back too (#722). See `Snapshot.sidecarStash`. */
   sidecarStash?: Snapshot["sidecarStash"];
+  /** Element names given in the Inspector (#827). See `Snapshot.elementNames`. */
+  elementNames?: Snapshot["elementNames"];
 }
 
 /**
@@ -91,6 +93,7 @@ export function recordAction(description: string, opts?: RecordActionOptions) {
     ...(opts?.reshapes ? { reshapes: true } : {}),
     ...(opts?.fromAuto ? { fromAuto: true } : {}),
     ...(opts?.sidecarStash ? { sidecarStash: opts.sidecarStash } : {}),
+    ...(opts?.elementNames ? { elementNames: opts.elementNames } : {}),
   };
 
   useHistoryStore.getState().pushSnapshot(snapshot, opts?.keepRedo ? { keepRedo: true } : undefined);

@@ -19,6 +19,12 @@ const MODEL = `import psyneulink as pnl
 A = pnl.TransferMechanism(name='A')
 B = pnl.TransferMechanism(name='B')
 C = pnl.TransferMechanism(name='C')
+
+
+def ready(node, context=None):
+    return True
+
+
 comp = pnl.Composition(name='comp', pathways=[[A, B]])
 comp.add_node(C)
 `;

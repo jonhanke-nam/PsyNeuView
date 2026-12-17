@@ -198,6 +198,15 @@ With the assistant off, every session and proposal route answers 403 with
 `detail: {"reason": "off"}`; where the deployment has no assistant, 403 with
 `detail: {"reason": "unavailable"}`.
 
+While a course session is active (#741), recording or paused, they answer 403
+with `detail: {"reason": "course"}` whatever the settings say, Test connection
+and the model list answer `ok: false`, `reason: "course"` and send nothing,
+and the MCP command's routes answer 403 `course`. A turn under way ends when
+the session starts. The same check stands below the routes, in
+`session.start_turn`, at each step of a turn and at each tool call
+(`notebook.assistant_block`, read from disk every time, so it holds across a
+restart).
+
 ## Proposals
 
 ```json
@@ -462,7 +471,8 @@ backend, so a checkout that borrows another's environment runs its own code.
 4. The assistant is available (403 `unavailable`), on (403 `off`), and
    `agent.type` is the token's own choice (403 `not_chosen`), so a program set
    up for one company's subscription gets nothing, not even the tool list,
-   while the user has agreed to the other's.
+   while the user has agreed to the other's. No course session may be active
+   (403 `course`, #741).
 
 | Route | Does |
 |---|---|

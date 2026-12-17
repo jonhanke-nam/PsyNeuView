@@ -1,8 +1,11 @@
 """A model's schedule, read from and written to its code (#770)."""
 
+import re
+import runpy
 import shutil
 from pathlib import Path
 
+import psyneulink as pnl
 import pytest
 
 from app.services import schedule_writer
@@ -102,6 +105,75 @@ def test_a_custom_function_is_shown_as_its_code(tmp_path):
     condition = read["conditions"][0]["condition"]
     assert condition["type"] == "While" and condition["function"] == "ready"
     assert condition["code"] == "pnl.While(ready, a)"
+
+
+ASKED = """
+def ready(node, context=None):
+    return node.parameters.value.get(context)[0][0] > 0.5
+
+def past(node, limit=0.5):
+    return True
+
+def build():
+    return pnl.TransferMechanism(name='extra')
+
+def says_nothing(node):
+    print(node)
+
+extra = build()
+"""
+
+
+def test_only_functions_a_condition_can_ask_are_offered(tmp_path):
+    """Not one that builds the model, or gives no answer."""
+    assert schedules(tmp_path, SIMPLE + ASKED)["comp"]["functions"] == [
+        {"name": "ready", "takes": ["node"]}, {"name": "past", "takes": ["node"]}]
+
+
+@pytest.mark.parametrize("code,function,can", [
+    ("pnl.While(ready, a)", "ready", True),
+    ("pnl.WhileNot(ready, a)", "ready", True),
+    ("pnl.Condition(ready, a)", "ready", True),
+    # PsyNeuLink drops what it has a default for, and the form has no place for names.
+    ("pnl.While(past, a, 0.9)", "past", False),
+    ("pnl.While(past, a, limit=0.9)", "past", False),
+    ("pnl.WhileNot(lambda: True)", "<lambda>", False),
+])
+def test_one_written_as_the_form_writes_it_can_be_changed_there(tmp_path, code, function, can):
+    read = schedules(tmp_path, SIMPLE + ASKED + f"comp.scheduler.add_condition(b, {code})\n")["comp"]
+    condition = read["conditions"][0]["condition"]
+    assert condition["function"] == function and condition["code"] == code
+    assert ("func" in condition["args"]) is can
+
+
+def test_the_function_the_form_shows_works(tmp_path):
+    """The example offered where the code has no function, as written there."""
+    page = (BACKEND.parent / "frontend" / "src" / "utils" / "conditionItems.ts").read_text()
+    example = re.search(r'FUNCTION_EXAMPLE = "(.*)";', page).group(1).encode().decode("unicode_escape")
+    path = tmp_path / "model.py"
+    path.write_text(SIMPLE + "\n" + example + "\n")
+    spec = {"type": "While", "args": {"func": {"name": "ready"}, "args": ["a"]}}
+    path.write_text(write(path.read_text(), "set_condition", owner_var="b", condition=spec))
+    ns = runpy.run_path(str(path))
+    ns["comp"].scheduler.termination_conds = {pnl.TimeScale.TRIAL: pnl.AfterNPasses(3)}
+    ns["comp"].run(inputs={ns["a"]: [[1.0]]})
+    # a's value is 1, more than 0.5, from its first run on.
+    assert [n.name for step in ns["comp"].scheduler.execution_list[ns["comp"].default_execution_id] for n in step] \
+        == ["a", "b", "a", "b", "a", "b"]
+
+
+def test_a_function_is_asked_only_where_the_code_has_it_by_then():
+    new = {"type": "While", "args": {"func": {"name": "ready"}, "args": ["a"]}}
+    # Further down than the model: the condition goes after it.
+    added = write(SIMPLE + ASKED, "set_condition", owner_var="b", condition=new)
+    assert added.index("def ready") < added.index("comp.scheduler.add_condition(b, pnl.While(ready, a))")
+    present = SIMPLE + "comp.scheduler.add_condition(b, pnl.AtPass(0))\n" + ASKED
+    with pytest.raises(ValueError, match="further down"):
+        write(present, "set_condition", owner_var="b", condition=new)
+    with pytest.raises(ValueError, match="takes 1 argument, not 0"):
+        write(SIMPLE + ASKED, "set_condition", owner_var="b", condition={"type": "While", "args": {"func": {"name": "ready"}, "args": []}})
+    with pytest.raises(ValueError, match="no function build"):
+        write(SIMPLE + ASKED, "set_condition", owner_var="b", condition={"type": "While", "args": {"func": {"name": "build"}, "args": []}})
 
 
 def test_a_number_given_by_name_says_the_name():
