@@ -1648,6 +1648,23 @@ def test_a_noisy_leftover_process_doesnt_stall_or_steer_later_tasks(st):
         victim.kill()
 
 
+def test_a_process_the_model_leaves_writing_cant_spoil_its_answer(st):
+    """#832: the worker answered on the output a model's programs inherit, so
+    one left writing could put a line between the answer's marker and the
+    answer, and the open failed with a 500, "Failed to parse worker output".
+    Before the fix, five or six of six such opens failed; the worker now
+    answers on a copy of its output that no program it starts inherits."""
+    noise = ("import os, time\nos.setsid()\nend = time.time() + 5\n"
+             "while time.time() < end:\n"
+             "    try:\n"
+             "        os.write(1, b'noise\\n')\n"
+             "    except OSError:\n        break\n")
+    for i in range(4):
+        model = _plain_model(st["tmp"] / f"H1n{i}", f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {noise!r}])\n")
+        r = load(model)
+        assert _runs_normally(r), (i, r.status_code, r.text[:300])
+
+
 def test_a_write_through_dir_fd_into_the_apps_code_is_refused(st):
     """H2: ``os.open(name, O_WRONLY | O_APPEND, dir_fd=d)`` names its folder
     only through the fd, which the audit event doesn't show; the folder is
