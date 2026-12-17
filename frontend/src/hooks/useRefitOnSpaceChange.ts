@@ -60,7 +60,7 @@ export function settleStep(settled: Size, pending: Size | null, size: Size): "sa
   return "restart";
 }
 
-export function useRefitOnSpaceChange(fitGraph: () => void): void {
+export function useRefitOnSpaceChange(fitGraph: (fitted?: () => void) => void): void {
   const store = useStoreApi();
   const { setViewport, getNodes, getNodesBounds } = useReactFlow();
 
@@ -86,8 +86,7 @@ export function useRefitOnSpaceChange(fitGraph: () => void): void {
       const viewOf = (t: [number, number, number]): Viewport => ({ x: t[0], y: t[1], zoom: t[2] });
       if (!isViewUsers() && !keepZoom) {
         const from = viewOf(s.transform);
-        fitGraph();
-        recordRefit(from, viewOf(store.getState().transform));
+        fitGraph(() => recordRefit(from, viewOf(store.getState().transform)));
         return;
       }
       const rects = getNodes()

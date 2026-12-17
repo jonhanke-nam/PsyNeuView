@@ -8,8 +8,6 @@
  * "Change install" control are present. The form starts on what is installed,
  * so there is nothing to apply and no "Apply & restart" button (#1303): a
  * quiet "In use now" line stands in its place. Nothing is reinstalled.
- *
- * Read-only.
  */
 import { readOnlyTest as test, expect } from "../test-base";
 import { docsShot } from "../docsShots";

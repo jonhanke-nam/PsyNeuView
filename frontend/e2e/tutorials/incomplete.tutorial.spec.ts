@@ -7,8 +7,6 @@
  * defined node), draws a phantom endpoint + dangling projection for the missing
  * piece, and surfaces the problem, instead of failing. Before the save, the
  * live preview holds the last graph that built and says so.
- *
- * Read-only w.r.t. backend reset.
  */
 import { readOnlyTest as test, expect } from "../test-base";
 import { docsShot } from "../docsShots";

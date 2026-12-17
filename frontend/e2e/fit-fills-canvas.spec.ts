@@ -13,6 +13,8 @@
 import { mutatingTest as test, expect } from "./test-base";
 import path from "path";
 import { fileURLToPath } from "url";
+import { fixturePath } from "./fixtures";
+import { openModel, settledBoxes } from "./showGraphViews";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MODELS_DIR = path.resolve(__dirname, "..", "..", "backend", "reference_models");
@@ -86,4 +88,47 @@ test("Fit: a wide graph fills the canvas's width and is centred (#54)", { tag: "
   // Fit frames, so allow 2% of the canvas).
   expect(Math.abs(left - right), margins).toBeLessThanOrEqual(pane.width * 0.02);
   expect(Math.abs(top - bottom), margins).toBeLessThanOrEqual(pane.height * 0.02);
+});
+
+// A rebuilt graph's nodes have no size until the browser has measured them.
+// Fit in that moment centered their corners, and the view stayed like that.
+test("Fit pressed while the graph is being rebuilt centers the nodes, not their corners (#818)", { tag: "@ci" }, async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __holdSizes: boolean; __letSizesGo: () => void };
+    const waiting: (() => void)[] = [];
+    w.__holdSizes = false;
+    w.__letSizesGo = () => {
+      w.__holdSizes = false;
+      for (const go of waiting.splice(0)) go();
+    };
+    const Native = window.ResizeObserver;
+    window.ResizeObserver = class extends Native {
+      constructor(seen: ResizeObserverCallback) {
+        super((entries, self) => (w.__holdSizes ? void waiting.push(() => seen(entries, self)) : seen(entries, self)));
+      }
+    };
+  });
+  await page.goto("/");
+  await openModel(page, fixturePath("two_mech_projection"));
+  await settledBoxes(page);
+  const nodes = page.getByTestId("graph-canvas").locator(".react-flow__node");
+  const fit = page.getByTestId("graph-canvas").locator(".react-flow__controls-fitview");
+  const middle = () =>
+    nodes.evaluateAll((els) => {
+      const r = els.map((el) => el.getBoundingClientRect());
+      const of = (a: number[], b: number[]) => Math.round((Math.min(...a) + Math.max(...b)) / 2);
+      return { x: of(r.map((b) => b.left), r.map((b) => b.right)), y: of(r.map((b) => b.top), r.map((b) => b.bottom)) };
+    });
+  await fit.click();
+  const before = await middle();
+
+  await page.evaluate(() => void ((window as unknown as { __holdSizes: boolean }).__holdSizes = true));
+  await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
+  // Drawn again, and not measured: React Flow keeps them out of sight.
+  await expect(nodes.first()).toBeHidden();
+  await fit.click();
+  await page.evaluate(() => (window as unknown as { __letSizesGo: () => void }).__letSizesGo());
+  await expect(nodes.first()).toBeVisible();
+  await settledBoxes(page);
+  expect(await middle()).toEqual(before);
 });

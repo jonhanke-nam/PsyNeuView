@@ -306,6 +306,18 @@ that `make install` takes the pip route with no uv, a broken uv, or
 and on demand, and isn't a required check: an upstream release can break it
 with no change here, and that is for fixing, not for blocking unrelated PRs.
 
+**The nightly alert** (`nightly-alert.yml`, script `scripts/nightly_alert.py`,
+#790). Says on one issue, "Nightly check against PsyNeuLink", when the nightly
+run of the standard-tools job failed, was cancelled or never ran: which tests,
+on which PsyNeuLink, and what changed since the last good run (PsyNeuLink's
+commits, the Python packages, our own commits). It comments when something new
+is wrong and when it's good again; the same failure on later nights only
+updates the description. It reopens that issue rather than opening a second,
+and never closes it. It runs after each nightly, at 13:43 UTC, and on every
+merge to `devel`, so a nightly that never started is noticed too. To see what
+it would say now, without changing anything:
+`python3 scripts/nightly_alert.py --dry-run`.
+
 **The code scan** (`code-scan.yml`, script `scripts/code_scan.py`, #243). Checks
 across PsyNeuView and the Mac app for patterns no single PR shows: two files
 whose names differ only in capitals, pip where uv belongs, a `[tool.uv.sources]`
@@ -629,8 +641,7 @@ edit here. Three guards:
    It checks that the PsyNeuLink pin and the gate-workflow list here match the
    actual workflows; on drift it opens/updates a tracking issue and fails the
    run. Run it locally with
-   `python3 scripts/docs_drift_check.py`. (GitHub cron only fires from the
-   default branch `main`, not the `devel` trunk, so it runs per-merge instead.)
+   `python3 scripts/docs_drift_check.py`.
 3. **Periodic review:** a standing docs-freshness pass re-checks this doc against
    the actual workflows, `backend/tests/`, `frontend/e2e/`, and `devel`'s
    required checks (the parts the automated guard doesn't cover). Tracked as a
