@@ -66,6 +66,28 @@ place near it has no clock, and only the Inspector says it. Where a node can
 never run, a yellow triangle takes the clock's place; where it is why the model
 can never finish, a red "no entry". Those two show with the clocks hidden, too.
 
+## A condition that asks a function
+
+**When a function says yes** (`While`) and **When a function says no**
+(`WhileNot`) ask one of the model's own functions, each time the node could
+run: "Runs whenever ready(A), a function in the code, says yes". Choose the
+function, then what each of its arguments gets: a node or a number. The
+first starts as a node, the others as a number.
+PsyNeuLink passes `context`, `execution_id` and `scheduler` by itself, to a
+function that takes them.
+
+- **Offered:** a function the code defines, at the top of the file or where
+  the model is built, that returns something and isn't called by the code
+  itself (so not one that builds the model).
+- **With none,** the form says so and shows one to copy.
+- **Changed here** only where the code gives it as the form writes it: the
+  function's name, then nodes or numbers, one for each argument it needs.
+  Otherwise, such as a lambda, a value given by name, or one for an argument
+  with a default (which PsyNeuLink drops), it is shown and **Show in code**
+  goes to it.
+- **Never guessed about.** What a function will answer can't be known before
+  the run, so the warnings about a model that can never finish leave it out.
+
 ## Several conditions, and conflicts
 
 PsyNeuLink keeps one condition a node: a second replaces the first. So:

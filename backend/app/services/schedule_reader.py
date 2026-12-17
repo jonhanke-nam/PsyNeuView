@@ -17,11 +17,15 @@ import inspect
 import re
 
 from app.services.condition_catalog import condition_classes, is_ordering, scale_name
-from app.services.schedule_source import Found, Scheduling, class_name, find_scheduling
+from app.services.schedule_source import (
+    Found, Scheduling, asked_for, block_building, class_name, find_scheduling, usable_functions,
+)
 
 # The compositions a person builds node by node. Others (EMComposition,
 # GRUComposition…) come with a schedule PsyNeuLink writes.
 _PLAIN = ("Composition", "AutodiffComposition")
+# Conditions that ask a function.
+_ASKS = ("Condition", "While", "When", "WhileNot")
 
 
 def read_schedules(pnl, module, comps: dict, source: str, line_map: dict, name_to_var: dict) -> list[dict]:
@@ -36,6 +40,7 @@ class _Reader:
         self.code: Scheduling = find_scheduling(source)
         self.classes = condition_classes(pnl)
         self.returned = self._returned_names()
+        self.functions: dict[str, ast.FunctionDef] = {}  # of the composition being read
         self.line_map = line_map
         self.name_to_var = name_to_var
         self.var_of_id: dict[int, str] = {}
@@ -117,6 +122,8 @@ class _Reader:
         comp_var = self.var(comp)
         code_var = self.code_var(comp, comp_var)
         plain = type(comp).__name__ in _PLAIN
+        block = block_building(self.code.tree, code_var) if self.code.tree and code_var else None
+        self.functions = usable_functions(self.code.tree, block)
         position = {id(n): i for i, n in enumerate(comp.nodes)}
 
         def by_place(nodes):
@@ -133,6 +140,8 @@ class _Reader:
             # The name its building code uses: what a change is written with.
             # None: PsyNeuView can't add to this schedule.
             "codeVar": code_var if plain else None,
+            # The code's own functions a condition can ask, and what each needs.
+            "functions": [{"name": k, "takes": asked_for(fn)} for k, fn in self.functions.items()],
             "path": path,
             "type": type(comp).__name__,
             "mode": getattr(getattr(sched, "mode", None), "name", "STANDARD"),
@@ -245,6 +254,10 @@ class _Reader:
         return self.render(cond)
 
     def render(self, cond) -> str:
+        if type(cond).__name__ in _ASKS:
+            given = [self.value(a) for a in cond.args]
+            said = [(v.get("varName") or v.get("node") or v.get("code")) if isinstance(v, dict) else repr(v) for v in given]
+            return f"{type(cond).__name__}({', '.join([_asked(cond), *said])})"
         parts = []
         for name, value in self.arguments(cond).items():
             values = value if name in ("dependencies", "nodes", "conditions") else [value]
@@ -272,8 +285,16 @@ class _Reader:
                     names[arg] = ast.unparse(e)
         if names:
             out["names"] = names
-        if getattr(getattr(cond, "func", None), "__name__", None) and kind in ("Condition", "While", "When", "WhileNot"):
-            out["function"] = cond.func.__name__
+        if kind in _ASKS:
+            out["function"] = _asked(cond)
+            out["args"] = {"args": [self.value(a) for a in cond.args]}
+            fn = self.functions.get(out["function"])
+            # Given the way PsyNeuView writes it, so it can be changed here.
+            if (fn is not None and isinstance(expr, ast.Call) and not expr.keywords
+                    and expr.args and isinstance(expr.args[0], ast.Name) and expr.args[0].id == fn.name
+                    and len(expr.args) - 1 == len(asked_for(fn)) == len(cond.args)
+                    and all(_plain_value(v, e) for v, e in zip(out["args"]["args"], expr.args[1:]))):
+                out["args"]["func"] = fn.name
         out["code"] = self.written(cond, expr)
         return out
 
@@ -413,6 +434,19 @@ def _is_default(scale, cond) -> bool:
     return (name == "RUN" and kind == "Never") or (
         name == "TRIAL" and kind == "AllHaveRun" and not cond.args
         and scale_name(_from_closure(cond, "time_scale") or "TRIAL") == "TRIAL")
+
+
+def _asked(cond) -> str:
+    """The name of the function a condition asks; WhileNot keeps it inside one of its own."""
+    func = _from_closure(cond, "func") if type(cond).__name__ == "WhileNot" else cond.func
+    return getattr(func, "__name__", None) or type(func).__name__
+
+
+def _plain_value(v, expr: ast.expr) -> bool:
+    """A node the code names, or a number written out: what the form can show and write."""
+    if isinstance(v, dict):
+        return bool(v.get("varName")) and isinstance(expr, ast.Name)
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and not any(isinstance(n, ast.Name) for n in ast.walk(expr))
 
 
 def _from_closure(cond, name: str):

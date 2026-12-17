@@ -46,6 +46,7 @@ describe("sentences", () => {
     [cond("All", { conditions: [cond("AtPass", { n: 1 }), cond("AfterNCalls", { dependency: ref("X"), n: 2 })] }), "when both are true: on pass 1 of each trial; and after X has run 2 times"],
     [cond("Not", { condition: cond("AtPass", { n: 1 }) }), "whenever this isn't true: on pass 1 of each trial"],
     [cond("While", {}, { function: "ready" }), "whenever ready(), a function in the code, says yes"],
+    [cond("WhileNot", { func: "ready", args: [ref("X"), 0.5] }, { function: "ready" }), "whenever ready(X, 0.5), a function in the code, says no"],
     [cond("SomethingNew", {}), "by a condition PsyNeuView has no words for: pnl.SomethingNew(…)"],
   ])("%j", (c, expected) => expect(says(c)).toBe(expected));
 
