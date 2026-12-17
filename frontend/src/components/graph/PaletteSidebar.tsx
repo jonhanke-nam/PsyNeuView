@@ -21,7 +21,7 @@ import { useEditLockStore } from "@/stores/editLockStore";
 import { requestSaveCopy } from "@/utils/saveRequest";
 import {
   PNL_TAXONOMY_TREE,
-  PANEL_CATEGORIES,
+  PANEL_TAXONOMY,
   collectAllDefs,
   findDefByType,
   type PnlObjectDef,
@@ -121,7 +121,7 @@ export function PaletteSidebar() {
   // that can be added here, with the advanced ones while they are asked for.
   const taxonomy = useMemo(
     () => prune(
-      PNL_TAXONOMY_TREE.filter((n) => PANEL_CATEGORIES.includes(n.id)),
+      PANEL_TAXONOMY,
       (d) => itemShown(d, showAdvanced, unavailable),
     ),
     [showAdvanced, unavailable],
