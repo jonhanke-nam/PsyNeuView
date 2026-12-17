@@ -6045,11 +6045,33 @@ def _install_orphan_watchdog(interval: float = 1.0, use_signal_timer: bool = Fal
             pass
 
 
+#: Before the reason PsyNeuLink couldn't be imported (``sandbox.FAILED_MARKER``).
+FAILED_MARKER = "###FAILED###"
+
+
+def _runner_facts(pnl) -> dict:
+    """What the server tells the page about PsyNeuLink (``runner_report.Facts``),
+    so the server needn't import it (#816)."""
+    from app.services import execution_modes
+
+    return {
+        "version": str(getattr(pnl, "__version__", "unknown")),
+        **execution_modes.probe(),
+        "debugger_hook": _debugger_hook_available(),
+        "public_names": sorted(
+            n for n in dir(pnl)
+            if not n.startswith("_") and (isinstance(getattr(pnl, n, None), type) or n.isupper())
+        ),
+    }
+
+
 def _run_persistent():
     """Persistent mode: import PsyNeuLink once, then loop handling tasks.
 
     Protocol:
-    1. Print "###READY###" when PsyNeuLink is imported and ready
+    1. Print "###READY###" and a JSON object (``_runner_facts``) when
+       PsyNeuLink is imported and ready, or "###FAILED###" and a JSON string,
+       the reason, when it can't be
     2. Read one JSON line from stdin per task
     3. Print "###PSYNEUVIEW_RESULT###" marker, then JSON result on next line
     4. Repeat until stdin closes
@@ -6058,12 +6080,17 @@ def _run_persistent():
     t0 = time.time()
 
     # Pre-import PsyNeuLink (the expensive part)
-    import psyneulink as pnl  # noqa: F401
+    try:
+        import psyneulink as pnl
+    except Exception as e:
+        # Why, for the person: the server can't find out by itself (#816).
+        print(FAILED_MARKER + json.dumps(f"{type(e).__name__}: {e}"), flush=True)
+        raise
     elapsed = time.time() - t0
     sys.stderr.write(f"[perf] persistent worker: PNL import {elapsed:.2f}s\n")
 
-    # Signal ready
-    print("###READY###", flush=True)
+    # Signal ready, with what the server wants to know about PsyNeuLink (#816)
+    print("###READY###" + json.dumps(_runner_facts(pnl)), flush=True)
 
     # Task loop
     for line in sys.stdin:

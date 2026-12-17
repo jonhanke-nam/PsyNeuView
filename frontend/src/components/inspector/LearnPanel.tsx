@@ -41,6 +41,7 @@ import { paletteColor } from "@/utils/paletteColor";
 import { changedInputs, useInputVersions, versionOf, type ComputedFrom } from "@/stores/computedFrom";
 import { CHECK_DELAY_MS } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
+import { askInstallModes } from "@/utils/installModes";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 
@@ -219,6 +220,7 @@ export function LearnPanel() {
     return perComp ?? installModes;
   }, [compositionName, compositionMeta, installModes]);
   const [executionMode, setExecutionMode] = useState("PyTorch");
+  const modeChosen = useRef(false);
   const learningProfile = compositionName ? compositionMeta[compositionName]?.learningProfile ?? null : null;
   // #997: the install default is PyTorch, which can't train a learning-pathway
   // Composition — move to a backend that can whenever the composition changes.
@@ -284,22 +286,15 @@ export function LearnPanel() {
 
   // Backend capability detection (#537): probe which ExecutionMode backends
   // this install supports, and default the selector to the server's choice.
-  useEffect(() => {
-    let active = true;
-    fetch("/api/execution-modes")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
+  useEffect(
+    () =>
+      askInstallModes((data) => {
         setInstallModes(data.modes ?? []);
-        if (data.defaultLearn) setExecutionMode(data.defaultLearn);
-      })
-      .catch(() => {
-        // Selector stays at its PyTorch default; learning still works.
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+        // Not over a choice made while the answer was awaited (#816).
+        if (data.defaultLearn && !modeChosen.current) setExecutionMode(data.defaultLearn);
+      }),
+    [],
+  );
 
   // Pick the composition: keep the canvas-active one if it's learnable,
   // else the first autodiff comp in the model.
@@ -909,7 +904,10 @@ export function LearnPanel() {
                 still shows every option in full. */}
             <select
               value={executionMode}
-              onChange={(e) => setExecutionMode(e.target.value)}
+              onChange={(e) => {
+                modeChosen.current = true;
+                setExecutionMode(e.target.value);
+              }}
               disabled={busy}
               style={{ maxWidth: 160 }}
             >

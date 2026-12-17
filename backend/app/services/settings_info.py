@@ -61,8 +61,9 @@ class PnlFeaturesInfo(TypedDict):
     # jonhanke-nam fork ships it; stock PrincetonUniversity / PyPI builds don't.
     # When absent, the per-node value pill and debugger snapshots are
     # unavailable and trial nav falls back to an estimated split (#470).
-    debugger_hook: bool
-    level: Literal["full", "basic"]
+    # None and "unknown" until the model runner has started (#816).
+    debugger_hook: Optional[bool]
+    level: Literal["full", "basic", "unknown"]
 
 
 class DeploymentCapabilitiesInfo(TypedDict):
@@ -326,23 +327,25 @@ def get_modeci_mdf_info() -> ModeciMdfInfo:
     return {"version": _safe_version("modeci_mdf") or "unknown"}
 
 
-def debugger_hook_available() -> bool:
-    """True when the installed PsyNeuLink exposes the `_debugger` hook.
-
-    Mirrors the import guard the run worker uses (sandbox_worker
-    `_run_capturing_debugger_snapshots`). Read-only — imports the submodule
-    to confirm it's present, swallowing the ImportError on stock builds.
-    """
-    try:
-        import psyneulink._debugger  # noqa: F401
-    except Exception:
-        return False
-    return True
-
-
 def get_pnl_features() -> PnlFeaturesInfo:
-    hook = debugger_hook_available()
+    """Whether PsyNeuLink exposes the `_debugger` hook, as the model runner
+    found when it started; None and "unknown" until it has (#816)."""
+    from app.services import runner_report
+
+    facts = runner_report.facts()
+    if facts is None:
+        return {"debugger_hook": None, "level": "unknown"}
+    hook = facts["debugger_hook"]
     return {"debugger_hook": hook, "level": "full" if hook else "basic"}
+
+
+def pnl_version() -> str:
+    """The running PsyNeuLink's version: the model runner's, or the installed
+    package's record until the runner has started (#816)."""
+    from app.services import runner_report
+
+    facts = runner_report.facts()
+    return facts["version"] if facts else _safe_version("psyneulink") or "unknown"
 
 
 def get_github_auth_info() -> GithubAuthInfo:
