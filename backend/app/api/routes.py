@@ -3568,7 +3568,7 @@ def convert_model(request: ConvertRequest):
         raise
     except model_compare.NotTheSame as e:
         # Nothing was written (#806). The dialog lists what would be lost.
-        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines})
+        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines, "note": e.note})
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
@@ -4638,7 +4638,7 @@ def save_as(request: SaveAsRequest):
         except (UnreviewedAssistantCode, run_limits.RunStopped):
             raise
         except model_compare.NotTheSame as e:
-            raise HTTPException(status_code=422, detail={"message": e.copy_message, "loses": e.lines})
+            raise HTTPException(status_code=422, detail={"message": e.copy_message, "loses": e.lines, "note": e.note})
         except Exception as e:
             raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
     write_model_source(target, source)
