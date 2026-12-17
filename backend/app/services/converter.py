@@ -39,7 +39,7 @@ def detect_format_issues(source: str) -> list[str]:
         issues.append("Missing standardized format header")
 
     # Check for 'from psyneulink import *' (non-standard import)
-    if re.search(r"from\s+psyneulink\s+import\s+\*", source):
+    if uses_star_import(source):
         issues.append("Uses 'from psyneulink import *' instead of 'import psyneulink as pnl'")
 
     # Check for missing section banners
@@ -84,37 +84,98 @@ def _get_pnl_public_names() -> set[str]:
         }
 
 
+_STAR_IMPORT = re.compile(r"from\s+psyneulink\s+import\s+\*")
+# Tokens after which a new statement starts.
+_STATEMENT_ENDS = {tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING}
+
+
+def _tokens(source: str) -> list[tokenize.TokenInfo] | None:
+    try:
+        return list(tokenize.generate_tokens(io.StringIO(source).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return None
+
+
+def _statement_starts(tokens: list[tokenize.TokenInfo]):
+    """The index of each token that starts a statement."""
+    starts = True
+    for i, tok in enumerate(tokens):
+        if tok.type in (tokenize.NL, tokenize.COMMENT):
+            continue
+        if tok.type in _STATEMENT_ENDS:
+            starts = True
+            continue
+        if starts:
+            yield i
+        starts = tok.type == tokenize.OP and tok.string == ";"
+
+
+def _star_imports(tokens: list[tokenize.TokenInfo]) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+    """Where the code says ``from psyneulink import *``: the start and end of
+    each, as (line, column). Not in a comment or a string (#834)."""
+    found = []
+    for i in _statement_starts(tokens):
+        words = [t.string for t in tokens[i:i + 4]]
+        if words == ["from", "psyneulink", "import", "*"]:
+            found.append((tokens[i].start, tokens[i + 3].end))
+    return found
+
+
+def _import_statement_tokens(tokens: list[tokenize.TokenInfo]) -> set[int]:
+    """The indexes of the tokens that are part of an import statement."""
+    inside: set[int] = set()
+    for i in _statement_starts(tokens):
+        if tokens[i].string not in ("import", "from"):
+            continue
+        j = i
+        while j < len(tokens) and tokens[j].type != tokenize.NEWLINE and tokens[j].string != ";":
+            inside.add(j)
+            j += 1
+    return inside
+
+
+def uses_star_import(source: str) -> bool:
+    """Whether the code imports PsyNeuLink with ``from psyneulink import *``."""
+    tokens = _tokens(source)
+    if tokens is None:
+        return _STAR_IMPORT.search(source) is not None
+    return bool(_star_imports(tokens))
+
+
+def _replace_spans(source: str, spans, text_for) -> str:
+    """``source`` with each (start, end) span, as (line, column), replaced."""
+    lines = source.split("\n")
+    for (row, col), (end_row, end_col) in sorted(spans, reverse=True):
+        lines[row - 1:end_row] = [lines[row - 1][:col] + text_for((row, col)) + lines[end_row - 1][end_col:]]
+    return "\n".join(lines)
+
+
 def convert_star_imports(source: str) -> tuple[str, bool]:
     """Convert `from psyneulink import *` to `import psyneulink as pnl`.
 
     Uses Python's tokenize module to safely walk the token stream,
     prefixing bare PNL class/constant names with `pnl.` while correctly
-    skipping strings and comments.
+    skipping strings and comments: a comment or a string that mentions the
+    star import is left as it is, too (#834).
 
     Returns (converted_source, was_converted). If the source doesn't
     use star imports, returns (source, False) unchanged.
     """
-    # Check if conversion is needed
-    star_import_pattern = re.compile(r"from\s+psyneulink\s+import\s+\*")
-    if not star_import_pattern.search(source):
+    tokens = _tokens(source)
+    if tokens is None:
+        if not _STAR_IMPORT.search(source):
+            return source, False
+    elif not _star_imports(tokens):
         return source, False
 
     pnl_names = _get_pnl_public_names()
     if not pnl_names:
         return source, False
 
-    # Also collect names used in the source to avoid prefixing unused ones
-    # (optimization, not strictly necessary)
-
-    # Step 1: Replace the import line
-    converted = star_import_pattern.sub("import psyneulink as pnl", source)
-
-    # Step 2: Use tokenize to find bare PNL names and prefix them.
-    # We rebuild the source from tokens, inserting "pnl." before matches.
-    try:
-        tokens = list(tokenize.generate_tokens(io.StringIO(converted).readline))
-    except tokenize.TokenError:
-        # If tokenization fails, fall back to regex (less safe but better than nothing)
+    if tokens is None:
+        # It doesn't tokenize, so it can't run either: rewrite the text as
+        # best we can (less safe, but better than nothing).
+        converted = _STAR_IMPORT.sub("import psyneulink as pnl", source)
         for name in sorted(pnl_names, key=len, reverse=True):
             # Only replace word-boundary matches not preceded by a dot
             converted = re.sub(
@@ -124,13 +185,18 @@ def convert_star_imports(source: str) -> tuple[str, bool]:
             )
         return converted, True
 
-    # Walk tokens and build replacement map: (row, col) → "pnl." prefix to insert
-    insertions: list[tuple[int, int, str]] = []  # (line, col, name)
+    # Step 1: Replace the import statements themselves.
+    converted = _replace_spans(source, _star_imports(tokens), lambda _: "import psyneulink as pnl")
+
+    # Step 2: Find bare PNL names and prefix them.
+    tokens = _tokens(converted)
+    if tokens is None:  # can't happen: only whole statements were swapped
+        return converted, True
+    in_imports = _import_statement_tokens(tokens)
+    insertions: list[tuple[tuple[int, int], tuple[int, int]]] = []
 
     for i, tok in enumerate(tokens):
-        if tok.type != tokenize.NAME:
-            continue
-        if tok.string not in pnl_names:
+        if tok.type != tokenize.NAME or tok.string not in pnl_names or i in in_imports:
             continue
 
         # Skip if already preceded by "pnl." (check previous token)
@@ -151,24 +217,9 @@ def convert_star_imports(source: str) -> tuple[str, bool]:
             ):
                 continue
 
-        # Skip if inside the import line itself (already handled)
-        line_text = converted.split("\n")[tok.start[0] - 1] if tok.start[0] > 0 else ""
-        if "import psyneulink" in line_text:
-            continue
+        insertions.append((tok.start, tok.start))
 
-        insertions.append((tok.start[0], tok.start[1], tok.string))
-
-    if not insertions:
-        return converted, True  # Import was converted but no bare names found
-
-    # Apply insertions in reverse order (so offsets don't shift)
-    lines = converted.split("\n")
-    for line_no, col, name in reversed(insertions):
-        line_idx = line_no - 1
-        line = lines[line_idx]
-        lines[line_idx] = line[:col] + "pnl." + line[col:]
-
-    return "\n".join(lines), True
+    return _replace_spans(converted, insertions, lambda _: "pnl."), True
 
 
 def convert_to_standard_format(file_path: str, backup: bool = True) -> tuple[str, str]:

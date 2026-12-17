@@ -81,6 +81,25 @@ comp = pnl.Composition(name="comp", pathways=[doubler])
     await expect(gap).toContainText("MDF has no way to hold one");
   });
 
+  // #834: warnings about the file as it was before are not shown as current.
+  test("an answer about a file that changed while it was checked is dropped, and asked again", async ({ page }) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "mdf-gaps-"));
+    const model = path.join(dir, "shared_model.py");
+    writeFileSync(model, MODEL);
+    let asked = 0;
+    await page.route("**/api/model/mdf-gaps", async (route) => {
+      asked += 1;
+      const real = await route.fetch();
+      const body = await real.json();
+      // The first answer: the file changed while it was checked.
+      await route.fulfill({ response: real, json: asked === 1 ? { ...body, checked: null } : body });
+    });
+    const dialog = await openSaveCopy(page, model);
+    await formatSelect(page).selectOption("mdf-yaml");
+    await expect(dialog.getByTestId("mdf-gap-83")).toBeVisible({ timeout: 30_000 });
+    expect(asked).toBe(2);
+  });
+
   test("a plain model gets no gap warnings", async ({ page }) => {
     const dialog = await openSaveCopy(page, fixturePath("two_mech_projection"));
     await formatSelect(page).selectOption("mdf-json");

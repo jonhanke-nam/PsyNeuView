@@ -103,3 +103,32 @@ a = TransferMechanism(name='TransferMechanism is cool')
     result, _ = convert_star_imports(source)
     # The string content should NOT be prefixed
     assert "'TransferMechanism is cool'" in result or "'pnl.TransferMechanism is cool'" not in result
+
+
+def test_a_comment_or_string_that_mentions_the_star_import_is_kept():
+    """Only the import itself is rewritten, not words about it (#834)."""
+    source = '''\
+# Written for `from psyneulink import *`, as in the tutorial.
+from psyneulink import *
+NOTE = "from psyneulink import * is what the tutorial uses"
+a = TransferMechanism(name='a')
+'''
+    result, converted = convert_star_imports(source)
+    assert converted
+    assert result == '''\
+# Written for `from psyneulink import *`, as in the tutorial.
+import psyneulink as pnl
+NOTE = "from psyneulink import * is what the tutorial uses"
+a = pnl.TransferMechanism(name='a')
+'''
+
+
+def test_a_mention_alone_is_not_a_star_import():
+    source = "# not `from psyneulink import *`\nimport psyneulink as pnl\n"
+    assert convert_star_imports(source) == (source, False)
+
+
+def test_a_star_import_sharing_its_line_with_code():
+    """The code after a `;` on the import's line is prefixed too (#834)."""
+    result, _ = convert_star_imports("from psyneulink import *; comp = Composition(name='c')\n")
+    assert result == "import psyneulink as pnl; comp = pnl.Composition(name='c')\n"

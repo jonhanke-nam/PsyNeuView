@@ -23,6 +23,9 @@ _NOT_THERE = object()
 class NotTheSame(ValueError):
     """The other text is a different model: ``lines`` say what it loses."""
 
+    #: Something more to say about the comparison: :data:`READS_ITSELF`.
+    note: str | None = None
+
     def __init__(self, lines: list[str]):
         self.lines = lines
         super().__init__("The converted model wouldn't be the same as this one, so nothing was changed. "
@@ -121,9 +124,94 @@ def differences(before: dict, after: dict) -> list[str]:
     return lines
 
 
+#: Said with the comparison of a model that reads its own file (#834).
+READS_ITSELF = ("This model reads its own file, and both versions were built reading the file as it is now, "
+                "so the check can't confirm that the added header leaves what it does unchanged.")
+
+# Calls that get a module's own source, whatever file they are given.
+_SOURCE_CALLS = frozenset({
+    "getsource", "getsourcelines", "getsourcefile", "getfile", "findsource", "getlines", "getline",
+    "get_source", "getmodule", "run_path",
+})
+# Calls that read a file.
+_READ_CALLS = frozenset({
+    "open", "read_text", "read_bytes", "read", "readlines", "readline", "getline", "getlines", "load", "loadtxt",
+    "parse", "compile", "exec", "check_output", "Popen",  # not "run": every model runs its Composition
+})
+# Names for the module's own file.
+_OWN_FILE = frozenset({"__file__", "__spec__", "__loader__", "__cached__"})
+
+
+def reads_itself(source: str) -> bool:
+    """Whether the model's code may read its own file (#834).
+
+    Generous on purpose: a false alarm costs a sentence, a miss a change no
+    one is told about. ``__file__`` used only to find the folder the model is
+    in (``os.path.dirname(__file__)``, ``Path(__file__).parent``), to reach a
+    file beside it, doesn't count.
+    """
+    import ast
+
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    parent: dict[ast.AST, ast.AST] = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parent[child] = node
+
+    def name_of(call: ast.Call) -> str | None:
+        f = call.func
+        return f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+
+    def only_its_folder(node: ast.AST) -> bool:
+        at = parent.get(node)
+        while at is not None and not isinstance(at, ast.stmt):
+            if isinstance(at, ast.Call) and name_of(at) == "dirname":
+                return True
+            if isinstance(at, ast.Attribute) and at.attr in ("parent", "parents"):
+                return True
+            at = parent.get(at)
+        return False
+
+    calls = {name_of(n) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    if calls & _SOURCE_CALLS:
+        return True
+    own = [n for n in ast.walk(tree)
+           if (isinstance(n, ast.Name) and n.id in _OWN_FILE) or (isinstance(n, ast.Attribute) and n.attr in _OWN_FILE)]
+    return bool(calls & _READ_CALLS) and any(not only_its_folder(n) for n in own)
+
+
 def require_same(file_path: str, text: str, *, before_text: str | None = None, at: str | None = None) -> str:
     """Raise :class:`NotTheSame` unless ``text`` is the model that ``file_path``
     holds. Returns what was compared, in words for the person.
+
+    A model that reads its own file sees the original in both builds, so for
+    one the answer says the check can't confirm it (#834), on its ``note``
+    when it is refused.
+    """
+    original = before_text
+    if original is None:
+        try:
+            with open(file_path, encoding="utf-8") as f:
+                original = f.read()
+        except (OSError, UnicodeDecodeError):
+            original = None
+    note = READS_ITSELF if original is not None and reads_itself(original) else None
+    try:
+        compared = _require_same(file_path, text, before_text=before_text, at=at)
+    except NotTheSame as e:
+        if note:
+            e.note = note
+            e.args = (f"{e.args[0]} {note}",)
+            e.copy_message = f"{e.copy_message} {note}"
+        raise
+    return f"{compared} {note}" if note else compared
+
+
+def _require_same(file_path: str, text: str, *, before_text: str | None = None, at: str | None = None) -> str:
+    """:func:`require_same`, without the note.
 
     ``before_text``: the model is that text in ``file_path``'s place, not the
     file as saved. ``at``: ``text`` is built where it is to be written, a copy's

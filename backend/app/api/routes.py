@@ -2896,16 +2896,29 @@ def mdf_gaps(request: MdfGapsRequest):
     Each gap: ``issue``, ``upstream`` (link or null), ``severity``
     ("warning" or "info"), ``title``, ``detail`` and the ``items`` it found.
     Checked on the live Composition in the sandbox, like the export itself.
+
+    ``checked`` is the SHA-256 of the file that was checked, or null when the
+    file changed while it was (#834): the gaps may then be about either
+    version, and the dialog asks again rather than show them.
     """
+    import hashlib
+
     path = Path(request.file_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
     from app.services.sandbox import run_in_sandbox
 
+    def version() -> str | None:
+        try:
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            return None
+
+    before = version()
     result = run_in_sandbox("mdf_gaps", {"file_path": str(path), "composition_name": request.composition_name})
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
-    return {"gaps": result.get("gaps", [])}
+    return {"gaps": result.get("gaps", []), "checked": before if before == version() else None}
 
 
 class SaveCopyRequest(BaseModel):
@@ -3555,7 +3568,7 @@ def convert_model(request: ConvertRequest):
         raise
     except model_compare.NotTheSame as e:
         # Nothing was written (#806). The dialog lists what would be lost.
-        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines})
+        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines, "note": e.note})
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
@@ -4625,7 +4638,7 @@ def save_as(request: SaveAsRequest):
         except (UnreviewedAssistantCode, run_limits.RunStopped):
             raise
         except model_compare.NotTheSame as e:
-            raise HTTPException(status_code=422, detail={"message": e.copy_message, "loses": e.lines})
+            raise HTTPException(status_code=422, detail={"message": e.copy_message, "loses": e.lines, "note": e.note})
         except Exception as e:
             raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
     write_model_source(target, source)

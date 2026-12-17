@@ -155,6 +155,17 @@ comp = Composition(name='comp', pathways=[a])
     "no line end": """import psyneulink as pnl
 a = pnl.ProcessingMechanism(name='a')
 comp = pnl.Composition(name='comp', pathways=[a])""",
+    # #834: the Composition is made on the import's own line...
+    "all on one line": """import psyneulink as pnl; comp = pnl.Composition(name="comp")
+""",
+    # ...or when a function is defined, as its default argument.
+    "made as a default argument": """import psyneulink as pnl
+
+def make(comp=pnl.Composition(name="comp")):
+    return comp
+
+comp = make()
+""",
 }
 
 
