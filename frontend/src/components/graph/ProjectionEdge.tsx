@@ -44,15 +44,17 @@ import {
   SOFT_TENSION, anchorHandles, handlePath, handleTip, hasPinnedHandles, pinFromDrag, type Anchor,
 } from "@/utils/curveHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
-import { pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide } from "@/utils/selfLoop";
+import { loopReachFor, pathPoints, placeSelfLoop, selfLoopGeometry, selfLoopSide, withinLoopReach, type SelfLoop } from "@/utils/selfLoop";
 import { useSelfLoopDirectionStore } from "@/stores/selfLoopDirectionStore";
-import { useEdgeCourses } from "@/stores/edgeCoursesStore";
+import { earlierLoops, useEdgeCourses } from "@/stores/edgeCoursesStore";
 import { useLineNames } from "@/stores/lineNamesStore";
 import { pointOnLine } from "@/utils/lineNamePlacement";
 import { linePoints } from "./LineNamePlacer";
 import type { Arrowhead } from "@/utils/projectionLook";
 import { optionKeyName } from "@/shortcuts/keyLabels";
 
+// #771: how far past its node's own reach another loop may start and still meet this one.
+const LOOPS_MEET = 120;
 // #464: no self-loop subscribes to nothing.
 const NO_COURSES: Record<string, string> = {};
 // The points along each published line, kept while its path is unchanged.
@@ -200,6 +202,14 @@ export function ProjectionEdge({
   const graphHasLoop = rfEdges.length < allEdges.length;
   const courses = useEdgeCourses((s) => (selfLoop ? s.courses : NO_COURSES));
   const setCourse = useEdgeCourses((s) => s.setCourse);
+  const setLoop = useEdgeCourses((s) => s.setLoop);
+  // #771: the loops on nearby nodes that this one gives way to. Near enough to
+  // meet: both nodes' widest reach, and their loops'.
+  const placedLoop = useRef<{ key: string; loop: SelfLoop } | null>(null);
+  const loopNode = selfLoop ? ovalOf(nodeLookup.get(source) as any) : null;
+  const otherLoops = useEdgeCourses((s) =>
+    loopNode ? earlierLoops(s.loops, id, source, { x: loopNode.cx, y: loopNode.cy }, Math.max(loopNode.a, loopNode.b) * 2 + LOOPS_MEET) : "",
+  );
   // #282: manual per-port placement overrides (Alt-dragged). When present for
   // this edge's source/target port, they win over auto attachment.
   const portOverrides = usePortLayout((s) => s.overrides);
@@ -360,11 +370,15 @@ export function ProjectionEdge({
         // #464: on a side no drawn line comes near, or failing that the
         // side and size that touch least; before the other lines have been
         // drawn, on the side their nodes leave free.
+        // #771: no smaller than its arrowhead (2 × the head size) needs.
+        const loopReach = loopReachFor(2 * arrowheadSize * edgeArrowheadScale(lineWidth));
         const live = new Set(rfEdges.map((e) => e.id));
         const lines = Object.entries(courses)
           .filter(([eid]) => live.has(eid))
-          .map(([, d]) => coursePoints(d));
-        if (!lines.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline, 1, loopDirection);
+          .map(([, d]) => d);
+        if (otherLoops) lines.push(...otherLoops.split("|"));
+        // #771: in a graph with no other line there is nothing to wait for.
+        if (!lines.length && rfEdges.length) return selfLoopGeometry(loopOval, selfLoopSide(loopOval, others), onOutline, 1, loopDirection, loopReach);
         const boxes: { x: number; y: number; w: number; h: number }[] = [];
         nodeLookup.forEach((n: any, nid: string) => {
           if (nid === source || n.type === "compositionNode") return;
@@ -373,7 +387,17 @@ export function ProjectionEdge({
           const g = edgeNodeClearance;
           if (pos) boxes.push({ x: pos.x - g, y: pos.y - g, w: (n.measured?.width ?? 150) + 2 * g, h: (n.measured?.height ?? 60) + 2 * g });
         });
-        return placeSelfLoop(loopOval, lines, onOutline, boxes, loopDirection);
+        // #771: trying every side is the costly part, and while a node is
+        // dragged most loops have nothing new near them: keep the last answer
+        // until something within reach changes.
+        const within = withinLoopReach(loopOval, loopReach);
+        const near = lines.filter((d) => within.line(coursePoints(d)));
+        const nearBoxes = boxes.filter(within.box);
+        const key = JSON.stringify([loopOval, shape, loopDirection, loopReach, near, nearBoxes]);
+        if (placedLoop.current?.key !== key) {
+          placedLoop.current = { key, loop: placeSelfLoop(loopOval, near.map(coursePoints), onOutline, nearBoxes, loopDirection, loopReach) };
+        }
+        return placedLoop.current.loop;
       })()
     : null;
   if (loop) {
@@ -522,6 +546,11 @@ export function ProjectionEdge({
     else setCourse(id, null);
   }, [id, edgePath, selfLoop, graphHasLoop, setCourse]);
   useEffect(() => () => setCourse(id, null), [id, setCourse]);
+  // #771: and a self-loop its own, for the loops after it to keep clear of.
+  useEffect(() => {
+    setLoop(id, selfLoop ? { node: source, d: edgePath } : null);
+  }, [id, edgePath, selfLoop, source, setLoop]);
+  useEffect(() => () => setLoop(id, null), [id, setLoop]);
 
   // #508: the name sits on the line as drawn, where LineNamePlacer put it so
   // that it covers no other name and no node: a fraction of the way along,
@@ -895,6 +924,7 @@ export function ProjectionEdge({
         // show_graph's edge it follows, by its ends' names (#73).
         data-showgraph-ends={curve?.ends?.join("\u0000")}
         data-separated={curve?.separated ? "true" : undefined}
+        data-straightened={curve?.straightened ? "true" : undefined}
         // The nodes the edge is drawn between (#209): a member inside an open
         // frame, where the projection goes through the frame's interface.
         data-ends={`${source}\u0000${target}`}
