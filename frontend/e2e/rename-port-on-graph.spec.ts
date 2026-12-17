@@ -47,6 +47,11 @@ const editorText = (page: Page) => page.evaluate(() => (window as any).__pnvUndo
 async function expand(page: Page, name: string) {
   await canvasNode(page, name).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Expand Node" }).or(page.getByText("Expand Node", { exact: true })).first().click();
+  // The expanded node is taller than the fitted one. Fit again so its port list
+  // is on screen: on CI's runner it reached under the Inspector, and the hover
+  // landed on the panel (rc4 batch, #841).
+  await expect(canvasNode(page, name).first().locator('[data-testid="node-port-name"]').first()).toBeVisible({ timeout: 30_000 });
+  await fitGraph(page);
 }
 
 const portName = (page: Page, node: string, kind: "input" | "output", name: string) =>
