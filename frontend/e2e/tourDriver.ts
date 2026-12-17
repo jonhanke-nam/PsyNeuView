@@ -125,7 +125,9 @@ async function putDownIfTold(page: Page, step: TourStep): Promise<void> {
 async function act(page: Page, step: TourStep, untilDone: (timeout: number) => Promise<void>): Promise<void> {
   // The orientation's verbs (#1310): plain UI actions on stable test ids.
   if (step.act?.click) {
-    await page.getByTestId(step.act.click).click();
+    // The first, as the walkthrough's ring goes round the first: a red sign's
+    // fix shows in the node's note and in the model's (#770).
+    await page.getByTestId(step.act.click).first().click();
     return;
   }
   if (step.act?.next) {

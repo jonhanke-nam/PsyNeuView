@@ -711,6 +711,12 @@ describe("parseWalkthrough — the orientation's fields (#1310)", () => {
     expect(w.steps[0].pointer).toBe(true);
   });
 
+  it("reads recorded: false, for lines waiting for review, and nothing else there", () => {
+    expect(parseWalkthrough(doc("recorded: false\n")).recorded).toBe(false);
+    expect(parseWalkthrough(doc("")).recorded).toBeUndefined();
+    expect(() => parseWalkthrough(doc("recorded: true\n"))).toThrow(/recorded is only ever false/);
+  });
+
   it("accepts a list of docs pages", () => {
     const w = parseWalkthrough(doc("docs:\n  - a.md\n  - tutorials/b.md\n"));
     expect(w.docs).toEqual(["a.md", "tutorials/b.md"]);

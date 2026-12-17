@@ -1,0 +1,167 @@
+# Scheduling: when each node runs, as a guided walkthrough (#770).
+#
+# Opens a three-node line whose middle node waits for the first to run twice,
+# and goes through the Inspector's Scheduling section: reading a condition,
+# seeing it in a run, adding one with the form, and a model that can never
+# finish, with its red sign and the fix the app offers. What it says about the
+# model is pinned in backend/tests/test_demo_scheduling_basics.py.
+
+id: scheduling
+title: "Scheduling: when each node runs"
+model: Scheduling Basics
+minutes: 4
+docs: scheduler-ui.md
+
+view: nested                    # the view it was written for (#428)
+
+steps:
+  - id: open-it
+    anchor:
+      testid: open-menu
+    instruct: >-
+      Open the Scheduling Basics demo: three nodes in a line, stimulus,
+      evidence and response.
+    say: >-
+      Open the Scheduling Basics demo: three nodes in a line.
+    done:
+      nodeExists: stimulus
+    opens: Scheduling Basics
+    act:
+      openModel: Scheduling Basics
+
+  - id: its-condition
+    anchor:
+      node: evidence
+    instruct: >-
+      Select evidence. Its Scheduling section, further down the Inspector,
+      says when it runs: each time stimulus has run 2 more times. That is its
+      condition. The clock on the node says it has one.
+    say: >-
+      Select the evidence node. Further down, the Inspector says when it runs:
+      each time the stimulus has run two more times.
+    done:
+      selectedNode: evidence
+    act:
+      selectNode: evidence
+
+  - id: run-it
+    anchor:
+      testid: tab-run
+    instruct: >-
+      Run the model. In a trial, stimulus runs twice, then evidence, then
+      response. The trial ends once every node has run.
+    say: >-
+      Run it. The stimulus runs twice, then the evidence, then the response.
+    done:
+      trialsAtLeast: 1
+    act:
+      runModel: true
+
+  - id: the-response
+    anchor:
+      node: response
+    instruct: >-
+      Select response.
+    say: >-
+      Now select the response node.
+    done:
+      selectedNode: response
+    act:
+      selectNode: response
+
+  - id: no-condition
+    anchor:
+      testid: tab-inspector
+    instruct: >-
+      Open the Inspector. response has no condition, so its Scheduling section
+      says it runs when what it receives is ready, after evidence.
+    say: >-
+      Open the Inspector. The response has no condition, so it runs as soon as
+      what it receives is ready.
+    done:
+      visible: node-condition-default
+    act:
+      click: tab-inspector
+
+  - id: add-one
+    anchor:
+      testid: condition-add
+    instruct: >-
+      Press + Add a condition. The form reads as a sentence: response runs
+      after evidence has run 1 time. Each part is a choice you can change.
+    say: >-
+      Press Add a condition. The form reads as a sentence, and each part of it
+      is a choice.
+    done:
+      visible: condition-form
+    act:
+      click: condition-add
+
+  - id: save-it
+    anchor:
+      testid: condition-form-save
+    instruct: >-
+      Press Add. The condition is written into the code, and the response node
+      gets a clock. This one changes nothing, since response already ran after
+      evidence; Undo takes it back.
+    say: >-
+      Press Add. The condition goes into the code, and the node gets a clock.
+    done:
+      visible: node-condition
+    act:
+      click: condition-form-save
+
+  - id: back-to-evidence
+    anchor:
+      node: evidence
+    instruct: >-
+      Select evidence again.
+    say: >-
+      Select the evidence node again.
+    done:
+      selectedNode: evidence
+    act:
+      selectNode: evidence
+
+  - id: never
+    anchor:
+      testid: code-editor-pane
+    instruct: >-
+      Now a condition that stops the model. In the code, change
+      pnl.EveryNCalls(stimulus, 2) to pnl.Never(). evidence never runs, so
+      neither does response, and a trial waits for them forever. A red sign
+      says evidence is set never to run, so the model can never finish.
+    say: >-
+      Now change the condition in the code so the evidence never runs. A red
+      sign says the model can never finish, and why.
+    done:
+      visible: condition-never
+    act:
+      replaceInCode:
+        find: "pnl.EveryNCalls(stimulus, 2)"
+        replace: "pnl.Never()"
+
+  - id: fix-it
+    anchor:
+      testid: schedule-fix-remove
+    instruct: >-
+      The sign offers a fix. Press Remove the condition. The red sign goes.
+    say: >-
+      The sign offers a fix. Press it, and the red sign goes.
+    done:
+      hidden: condition-never
+    act:
+      click: schedule-fix-remove
+
+  - id: run-again
+    anchor:
+      testid: tab-run
+    instruct: >-
+      Run it again. With no condition, evidence runs as soon as stimulus has,
+      and each node runs once in a trial.
+    say: >-
+      Run it again. Now the evidence runs as soon as the stimulus has.
+    done:
+      runsAtLeast: 2
+    act:
+      runModel: true

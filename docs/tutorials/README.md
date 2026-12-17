@@ -50,6 +50,7 @@ DOCS_SHOTS=1 DOCS_SHOTS_DIR=../docs/assets/what-you-can-edit \
 | 15 | [The two-editor workflow](15-two-headed-workflow.md) | #1034 |
 | 16 | [Guided walkthroughs: the Cognitive Neuroscience Course](16-course-walkthroughs.md) | #1180 |
 | 17 | [Guided walkthroughs: the PsyNeuLink Tutorials](17-psyneulink-tutorials.md) | #9 |
+| 18 | [Scheduling: when each node runs](18-scheduling.md) | #770 |
 
 ## Reference models
 

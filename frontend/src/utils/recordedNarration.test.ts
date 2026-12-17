@@ -3,6 +3,7 @@ import { existsSync, readdirSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { narratedCaptions } from "./narratedCaptions";
+import { WALKTHROUGHS } from "./tourStep";
 import { SAMPLE_CAPTION } from "./narration";
 import { DEFAULT_NARRATION_VOICE, RECORDED_VOICES, clipFile, clipUrl, recordedVoice, wordsHash } from "./recordedNarration";
 
@@ -34,6 +35,15 @@ describe("recorded voices", () => {
     expect(recordedVoice("recorded:nobody")).toBeNull();
     expect(recordedVoice("com.apple.voice.compact.en-US.Samantha")).toBeNull();
     expect(recordedVoice(null)).toBeNull();
+  });
+});
+
+describe("lines waiting for review", () => {
+  it("aren't in the list to record, and every other walkthrough's are", () => {
+    const listed = new Set(narratedCaptions());
+    for (const w of Object.values(WALKTHROUGHS)) {
+      for (const step of w.steps) expect(listed.has((step.say ?? step.instruct).trim()) || w.recorded === false, `${w.id}/${step.id}`).toBe(true);
+    }
   });
 });
 

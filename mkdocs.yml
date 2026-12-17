@@ -83,6 +83,7 @@ nav:
       - The two-editor workflow: tutorials/15-two-headed-workflow.md
       - Guided walkthroughs (the course): tutorials/16-course-walkthroughs.md
       - Guided walkthroughs (PsyNeuLink Tutorials): tutorials/17-psyneulink-tutorials.md
+      - "Scheduling: when each node runs": tutorials/18-scheduling.md
   - Developer:
       - Testing: testing.md
       - What's tested: testing-coverage.md
