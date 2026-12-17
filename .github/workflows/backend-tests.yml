@@ -28,11 +28,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Hook-capable PsyNeuLink (PrincetonUniversity @ jonhanke-dev) — matches the
-  # shipped app and the tutorials CI, so hook-dependent tests (debugger
-  # snapshots, autodiff observability) behave as in production. e2e.yml still
-  # pins the stock ref; reconcile when its triggers activate (#168).
-  PSYNEULINK_GIT_REF: b0a750db14f0e18f13f4af6d4228e5824a7f2797
   PYTHON_VERSION: "3.13"
   # #687: PyTorch's CPU wheel and the rest still come over the network; give
   # a slow download five minutes rather than uv's 30 s, and retry it.
@@ -141,14 +136,13 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      # The environment comes from backend/uv.lock (#247): every package at
-      # exactly the lock's version, except PsyNeuLink, which goes in on top
-      # from the commit pinned as PSYNEULINK_GIT_REF, the way the Mac app puts
-      # a user's chosen source on top, and torch, which comes CPU-only from
-      # PyTorch's index without the ~2 GB of CUDA wheels (#687). The script
-      # fails if any nvidia-* package is installed. --frozen fails rather than
-      # re-resolve. No uv cache, for the reason setup-python has none (#1368);
-      # see docs/testing.md for why it stays off with CPU-only torch too.
+      # The environment comes from backend/uv.lock (#247): every package,
+      # PsyNeuLink included (#790), at exactly the lock's version, except
+      # torch, which comes CPU-only from PyTorch's index without the ~2 GB of
+      # CUDA wheels (#687). The script fails if any nvidia-* package is
+      # installed. --frozen fails rather than re-resolve. No uv cache, for the
+      # reason setup-python has none (#1368); see docs/testing.md for why it
+      # stays off with CPU-only torch too.
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
         with:
@@ -347,23 +341,12 @@ jobs:
       - name: Note the Python crash reports already here (#684)
         run: python backend/tests/crash_guard.py snapshot "$RUNNER_TEMP/crash-reports-before.json"
 
-      # PsyNeuLink has two branches whose names differ only in case
-      # (models/EGO/testing and models/ego/testing). When uv can't resolve the
-      # commit through GitHub's API it fetches every branch, and git 2.52+ on
-      # a Mac's case-insensitive disk refuses to store them with its default
-      # ("files") ref storage. The "reftable" storage holds them both, and uv
-      # makes its copy of the repo with a plain `git init`, which takes this
-      # default. Needs git 2.45+ (the runner has 2.56).
-      - name: Let git store branch names that differ only in case
-        run: |
-          git --version
-          git config --global init.defaultRefFormat reftable
-
+      # PsyNeuLink comes from PyPI, at the lock's version. A job that fetches
+      # it from git on a Mac needs reftable first (test_ci_macos_git_reftable.py).
       - name: Install backend from the lock
         working-directory: backend
         run: |
-          uv sync --frozen --extra dev --no-install-package psyneulink --python "$(command -v python)"
-          uv pip install --python .venv/bin/python "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+          uv sync --frozen --extra dev --python "$(command -v python)"
 
       # The show_graph tests skip without it; these don't need it, but every
       # job that runs tests installs it (tests/test_ci_installs_graphviz.py).
@@ -454,14 +437,13 @@ jobs:
         with:
           python-version: "3.14"
 
-      # The environment comes from backend/uv.lock (#247): every package at
-      # exactly the lock's version, except PsyNeuLink, which goes in on top
-      # from the commit pinned as PSYNEULINK_GIT_REF, the way the Mac app puts
-      # a user's chosen source on top, and torch, which comes CPU-only from
-      # PyTorch's index without the ~2 GB of CUDA wheels (#687). The script
-      # fails if any nvidia-* package is installed. --frozen fails rather than
-      # re-resolve. No uv cache, for the reason setup-python has none (#1368);
-      # see docs/testing.md for why it stays off with CPU-only torch too.
+      # The environment comes from backend/uv.lock (#247): every package,
+      # PsyNeuLink included (#790), at exactly the lock's version, except
+      # torch, which comes CPU-only from PyTorch's index without the ~2 GB of
+      # CUDA wheels (#687). The script fails if any nvidia-* package is
+      # installed. --frozen fails rather than re-resolve. No uv cache, for the
+      # reason setup-python has none (#1368); see docs/testing.md for why it
+      # stays off with CPU-only torch too.
       - name: Set up uv
         uses: astral-sh/setup-uv@v6
         with:

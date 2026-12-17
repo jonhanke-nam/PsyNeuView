@@ -100,7 +100,7 @@ $(VENV_DIR)/bin/activate:
 # --- Installation targets ---
 
 # With uv (#247): every package at backend/uv.lock's version. A new
-# environment gets the lock's PsyNeuLink (the commit CI tests); an existing one
+# environment gets the lock's PsyNeuLink (the one CI tests); an existing one
 # keeps whichever PsyNeuLink it has, so a source chosen in Settings or with
 # install-pnl survives `make backend`. --inexact leaves anything else you
 # added alone. Run `make clean-venv install` for an environment exactly the
