@@ -16,12 +16,15 @@ import {
   placementFromGraphviz,
   placementKey,
   scaleFor,
+  selfLoopLines,
   simplify,
   splitCubic,
   type Cubic,
   type ShowGraphRequest,
 } from "./showGraphLayout";
 import { curveFits } from "@/stores/showGraphCurvesStore";
+import { measureCourse, sharpestCorner } from "./layoutAgreement";
+import { pathPoints, placeSelfLoop } from "@/utils/selfLoop";
 
 // show_graph(output_fmt="source") for the bundled Stroop reference model
 // (backend/reference_models/stroop_reference_basic.py), as the backend returns
@@ -330,14 +333,39 @@ describe("Like show_graph edges (#23)", () => {
     expect(r(octagon[0][0])).toBeGreaterThan(21); // the octagon's corner reaches further
   });
 
-  it("leads a course that stops short of an outline in from it", () => {
+  it("carries a course that stops short of an outline on to it, with no extra piece and no corner (#771)", () => {
     const source = { x: 0, y: 0, w: 10, h: 10 };
     const target = { x: 0, y: 40, w: 10, h: 10 };
     const short = coursePieces([15, 18, 22, 25].map((y) => ({ x: 5, y }))); // touches neither
     const cut = cutToOutlines(short, source, target)!;
-    expect(cut).toHaveLength(3);
-    expect(cut[0][0]).toEqual({ x: 5, y: expect.closeTo(10, 3) });
-    expect(cut[2][3]).toEqual({ x: 5, y: expect.closeTo(40, 3) });
+    expect(cut).toHaveLength(1);
+    expect(cut[0][0]).toEqual({ x: expect.closeTo(5, 6), y: expect.closeTo(10, 1) });
+    expect(cut[0][3]).toEqual({ x: expect.closeTo(5, 6), y: expect.closeTo(40, 1) });
+  });
+
+  it("has no corner where a curve meets a circle enlarged less than the picture (#771)", () => {
+    // The horse race's COLORS HIDDEN → RESPONSE, in miniature: an arc between
+    // two circles that stops 8 units short of both, heading well off the
+    // line to their centres. The straight lead-in turned about 20 degrees.
+    const source = { x: -50, y: -50, w: 100, h: 100 };
+    const target = { x: 190, y: -50, w: 100, h: 100 };
+    const arc = coursePieces([{ x: 50, y: -30 }, { x: 90, y: -55 }, { x: 150, y: -55 }, { x: 190, y: -30 }]);
+    const cut = cutToOutlines(arc, source, target, "circle", "circle")!;
+    expect(cut).toHaveLength(1);
+    expect(sharpestCorner(cut)).toBe(0);
+    for (const [p, cx] of [[cut[0][0], 0], [cut[0][3], 240]] as const) expect(Math.hypot(p.x - cx, p.y)).toBeCloseTo(50, 1);
+    expect(measureCourse(cut, arc).stray).toBeLessThan(1);
+  });
+
+  it("redraws the first piece from the outline where its own curve would miss the node (#771)", () => {
+    const source = { x: -20, y: -20, w: 40, h: 40 };
+    const target = { x: -20, y: 180, w: 40, h: 40 };
+    // Starts 5 units right of the node, heading straight down past it.
+    const past = coursePieces([{ x: 25, y: 0 }, { x: 25, y: 60 }, { x: 10, y: 120 }, { x: 0, y: 180 }]);
+    const cut = cutToOutlines(past, source, target, "circle", "circle")!;
+    expect(cut).toHaveLength(1);
+    expect(Math.hypot(cut[0][0].x, cut[0][0].y)).toBeCloseTo(20, 1);
+    expect(sharpestCorner(cut)).toBe(0);
   });
 
   it("simplifies a straight run to its ends, and grabs a curve by its turning points", () => {
@@ -346,6 +374,55 @@ describe("Like show_graph edges (#23)", () => {
     const elbow = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }, { x: 100, y: 100 }];
     expect(curveBends(elbow)).toEqual([{ x: 100, y: 0 }]);
     expect(curveBends(straight)).toEqual([{ x: 20, y: 20 }]); // nearly straight: its middle
+  });
+});
+
+describe("where the separation expects the self-loops (#771)", () => {
+  it("is where the canvas draws them: on the right, though the node's neighbor is there", () => {
+    // Two recurrent nodes side by side, joined by an arc over the top and one
+    // underneath, as the horse race's COLORS HIDDEN and RESPONSE are.
+    const solid = [
+      { id: "A", x: 0, y: 0, w: 160, h: 160, shape: "circle" as const },
+      { id: "B", x: 220, y: 20, w: 120, h: 120, shape: "circle" as const },
+    ];
+    const boxes = new Map(solid.map((b) => [b.id, b]));
+    const edges = [
+      { id: "aa", source: "A", target: "A" },
+      { id: "ab", source: "A", target: "B" },
+      { id: "ba", source: "B", target: "A" },
+    ] as Edge[];
+    const courses = ["M 140 25 C 170 -5 215 -5 240 35", "M 240 125 C 215 165 170 165 140 135"].map((d) => pathPoints(d, 4));
+    const loops = selfLoopLines(edges, { boxes }, courses, solid, 8);
+    expect(loops).toHaveLength(1);
+    expect(Math.max(...loops[0].map((p) => p.x))).toBeGreaterThan(160 + 15);
+    expect(Math.min(...loops[0].map((p) => p.x))).toBeGreaterThan(80);
+
+    // The same loop the canvas places, given the same lines and nodes.
+    const drawn = placeSelfLoop({ cx: 80, cy: 80, a: 80, b: 80 }, courses, undefined, [{ x: 212, y: 12, w: 136, h: 136 }]);
+    const [first, last] = [loops[0][0], loops[0][loops[0].length - 1]];
+    expect(Math.hypot(first.x - drawn.start.x, first.y - drawn.start.y)).toBeLessThan(0.01);
+    expect(Math.hypot(last.x - drawn.end.x, last.y - drawn.end.y)).toBeLessThan(0.01);
+  });
+
+  it("keeps two nodes' loops clear of each other, in the order the canvas gives way in (#771)", () => {
+    // Side by side, 48 apart: A's loop on its right, and B's on its left, the
+    // only side a line round the rest of B leaves free. At full size they'd
+    // be 4 units apart.
+    const solid = [
+      { id: "A", x: 0, y: 0, w: 100, h: 100, shape: "circle" as const },
+      { id: "B", x: 148, y: 0, w: 100, h: 100, shape: "circle" as const },
+    ];
+    const boxes = new Map(solid.map(({ id, x, y, w, h }) => [id, { x, y, w, h }]));
+    const edges = ["B", "A"].map((n) => ({ id: n, source: n, target: n }));
+    const round = [{ x: 145, y: -8 }, { x: 256, y: -8 }, { x: 256, y: 108 }, { x: 145, y: 108 }];
+    const [a, b] = selfLoopLines(edges, { boxes }, [round], solid, 0);
+    const alone = selfLoopLines([edges[0]], { boxes }, [round], solid, 0)[0];
+    const between = (one: typeof a, two: typeof a) =>
+      Math.min(...one.map((p) => Math.min(...two.map((q) => Math.hypot(p.x - q.x, p.y - q.y)))));
+    expect(between(a, alone)).toBeLessThan(5); // B's, not knowing of A's
+    expect(between(a, b)).toBeGreaterThanOrEqual(7.5);
+    // The first in order is placed as if the other weren't there.
+    expect(a).toEqual(selfLoopLines([edges[1]], { boxes }, [round], solid, 0)[0]);
   });
 });
 
