@@ -21,6 +21,32 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A deleted review record and backup read as "not broken" (2026-12-17)
+
+**Caught by:** `backend pytest (assistant on)` on PR #841, the sandboxed
+runner-guard step → `test_u5_a_deleted_record_and_backup_fail_closed_when_the_assistant_has_written`,
+once (run 50066020016). It passed on re-run, 4 times on a Mac and 10 times
+on Linux.
+
+**Real bug, not a flaky test.** The server keeps the review record's last
+read, keyed by the record's file details alone. The import guard's audit
+hook reads the record from any thread that opens a file; after the flooding
+tests the sandbox's sweep thread does that many times. A read that started
+with the record gone but its backup still there could finish after the
+backup was deleted too, and its answer (the backup's entries, "not broken")
+stayed under a key that still matched. The record and backup, both gone,
+then read as not broken instead of unknown, which should make every run
+refuse. A script that does the test's steps while another thread reads the
+record got it wrong in 436 of 6000 tries; with the fix, 0 of 6000. Looking
+wider: a backup put back while the record was missing wasn't read either, and
+a failure to leave the "assistant has written files" marker was only logged.
+
+**Fix (#311):** the cache key covers the record, its backup and the marker,
+and a read the files changed under isn't kept; `state_broken` takes its answer
+from one locked read. The marker is left before the record, and failing to
+leave it refuses the write. `tests/test_review_record_reads.py` makes the
+race happen every time.
+
 ## A hand-in report showed part of a home folder (2026-12-15)
 
 **Caught by:** all three backend pytest jobs on #761 (before merge) →
