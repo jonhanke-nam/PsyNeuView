@@ -22,6 +22,7 @@ import buildYaml from "@/walkthroughs/build.yaml?raw";
 import conflictYaml from "@/walkthroughs/conflict.yaml?raw";
 import ddmYaml from "@/walkthroughs/ddm.yaml?raw";
 import dynamicsYaml from "@/walkthroughs/dynamics.yaml?raw";
+import schedulingYaml from "@/walkthroughs/scheduling.yaml?raw";
 import egoYaml from "@/walkthroughs/ego.yaml?raw";
 import hebbianYaml from "@/walkthroughs/hebbian.yaml?raw";
 import hopfieldYaml from "@/walkthroughs/hopfield.yaml?raw";
@@ -715,6 +716,7 @@ export const WALKTHROUGHS: Record<string, Walkthrough> = {
   ddm: parseWalkthrough(ddmYaml),
   stroop: parseWalkthrough(stroopYaml),
   dynamics: parseWalkthrough(dynamicsYaml),
+  scheduling: parseWalkthrough(schedulingYaml),
   logistic: parseWalkthrough(logisticYaml),
   perceptron: parseWalkthrough(perceptronYaml),
   memory: parseWalkthrough(memoryYaml),
