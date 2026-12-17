@@ -13,6 +13,7 @@ import { useModelStore } from "@/stores/modelStore";
 import type { MechanismData, ParamMeta } from "@/stores/modelStore";
 import { useRunResults, type RunResults } from "@/stores/runResultsStore";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { StoppedNote } from "@/components/common/StoppedNote";
 import { outOfDateText } from "@/stores/computedFrom";
 import { STALE_STYLE } from "@/stores/runStaleness";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -1427,6 +1428,7 @@ function TrajectoryCard({
   return (
     <>
     {stale && <OutOfDateNote because={staleBecause} onRefresh={runAgain} testId="trajectory-out-of-date" />}
+    <StoppedNote testId="trajectory-stopped" />
     <div
       data-testid="trajectory-card"
       data-stale={stale ? "true" : "false"}

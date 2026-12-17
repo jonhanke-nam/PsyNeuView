@@ -72,7 +72,7 @@ export interface Schedule {
   path: string[];
   type: string;
   mode: string;
-  nodes: { name: string; varName: string | null; learning?: boolean }[];
+  nodes: { name: string; varName: string | null; learning?: boolean; /** It has finished only once it reaches a threshold (#799). */ finishes?: "value" }[];
   /** The steps of a pass, each the nodes that run together. */
   order: string[][];
   /** Each node's senders, as PsyNeuLink orders them. */
@@ -187,7 +187,8 @@ export function sentence(cond: Condition, catalog: Catalog | null, options: Sent
   const { args } = cond;
   const many = args.dependencies ?? args.nodes;
   let template = entry.sentence;
-  if (Array.isArray(many) && many.length === 0 && entry.none) template = entry.none;
+  // No nodes named is every node: an empty list as read from the code, left out in the form.
+  if (entry.none && (Array.isArray(many) ? many.length === 0 : many === undefined)) template = entry.none;
   else if (Array.isArray(many) && many.length === 1 && entry.one_of) template = entry.one_of;
   else if (Array.isArray(args.conditions) && args.conditions.length === 2 && entry.pair) template = entry.pair;
   else if (args.n === 1 && entry.one && !options.withNumber && !cond.names?.n) template = entry.one;

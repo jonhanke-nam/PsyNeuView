@@ -166,7 +166,7 @@ a yellow one: a sign there means that something needs attention.
 | Sign | What it says |
 |---|---|
 | **No entry**: a red circle with a white bar | The model can never finish, so it isn't run until this is changed |
-| **Triangle with "!"**, yellow | Look at this: a node can never run. The model still runs |
+| **Triangle with "!"**, yellow | Look at this: a node can never run, a trial has no limit, or a run was stopped at its limit. The model can still be run |
 | **Clock**, gray | When this node runs is set by a condition. Nothing is wrong |
 
 - The shape says it without the color, and words always go with the sign:

@@ -6,9 +6,9 @@
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { againstArrows, contradictions, neverFinishes, neverRuns, overruled, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
+import { againstArrows, contradictions, neverFinishes, neverRuns, noLimit, overruled, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
 import { type Catalog, type Condition, type OrderingCondition, type Schedule } from "./schedule";
-import { explainNever, newTrouble, scheduleTrouble } from "./scheduleWhy";
+import { explainNever, newTrouble, noLimitTrouble, scheduleTrouble, whyStopped } from "./scheduleWhy";
 
 interface Refused { composition: string; nodes: string[]; rule: boolean; trial: number }
 interface Case {
@@ -198,6 +198,47 @@ describe("the order", () => {
     const added = { owner: "A", condition: { type: "AfterNode", args: { nodes: [ref("D")] }, code: "" } };
     expect(withoutContradiction(present, added)).toMatchObject({ type: "BeforeNode", args: { nodes: [ref("B")] } });
     expect(withoutContradiction({ ...present, condition: { ...added.condition, type: "BeforeNode" } }, added)).toBeNull();
+  });
+});
+
+describe("a trial with no limit (#799)", () => {
+  // Written by backend/tests/test_pass_limit.py: whether a trial ended though the value was never reached.
+  const cases = JSON.parse(readFileSync(new URL("./__fixtures__/noLimitCases.json", import.meta.url), "utf8")) as Record<string, { schedules: Schedule[]; ended: boolean }>;
+
+  // These went on too, and nothing is said: it can't be told from the schedule.
+  const unsaid = ["a threshold on a count", "finished, a node that goes on by itself"];
+  it.each(Object.keys(cases))("says it of %s only if it went on", (name) => {
+    const { schedules, ended } = cases[name];
+    expect(noLimit(schedules, schedules[0]) !== null).toBe(!ended && !unsaid.includes(name));
+  });
+
+  it("names what the trial can't end without", () => {
+    const of = (name: string) => noLimit(cases[name].schedules, cases[name].schedules[0])!.needs.map((n) => [n.owner, n.condition.type]);
+    expect(of("a threshold")).toEqual([["R", "Threshold"]]);
+    expect(of("a rule on a threshold")).toEqual([[null, "Threshold"]]);
+    expect(of("finished, a DDM that steps")).toEqual([["R", "WhenFinished"]]);
+    expect(of("either of two thresholds")).toEqual([]);
+  });
+
+  it("says so at the node that waits, with a way to add a limit", () => {
+    const { schedules } = cases["finished, a DDM that steps"];
+    const all = noLimitTrouble(schedules, schedules[0], CATALOG)!;
+    expect(all).toMatchObject({ level: "warning", head: "This trial has no limit." });
+    expect(all.words).toMatch(/^This trial has no limit\. It ends only when \w+ reaches its threshold\.$/);
+    expect(all.causes[0].fixes.map((f) => f.words)).toEqual(["Add a limit…"]);
+    expect(noLimitTrouble(schedules, schedules[0], CATALOG, "R")?.words).toBe(all.words);
+    expect(noLimitTrouble(schedules, schedules[0], CATALOG, schedules[0].nodes.find((n) => n.name !== "R")!.name)).toBeNull();
+  });
+
+  it("a stopped run says why, with both ways to change it, and only of the model that ran", () => {
+    const { schedules } = cases["finished, a DDM that steps"];
+    const stopped = { message: "Stopped at 1,000 passes in trial 1, waiting for R to run.", composition: schedules[0].name };
+    const now = whyStopped(schedules, stopped, CATALOG, true)!;
+    expect(now.words).toMatch(/^Stopped at 1,000 passes in trial 1, waiting for R to run\. The trial ends only when \w+ reaches its threshold\.$/);
+    expect(now.causes[0].fixes.map((f) => f.words)).toEqual(["Add a limit…"]);
+    // Changed since: only what happened. Another composition's schedule is never blamed.
+    expect(whyStopped(schedules, stopped, CATALOG, false)).toMatchObject({ words: stopped.message, causes: [] });
+    expect(whyStopped(schedules, { ...stopped, composition: "gone" }, CATALOG, true)).toBeNull();
   });
 });
 

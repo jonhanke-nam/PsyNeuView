@@ -219,12 +219,16 @@ function unsatisfiable(t: Test, trial: number | null): boolean {
   return true;
 }
 
+/** Conditions taken never to hold. */
+type Shut = (c: Condition) => boolean;
+
 /**
  * Whether `c` might ever hold, in that trial of a run (null: in any), when
  * only the nodes in `runs` run in it. True when it can't be told.
  */
-function possible(given: Condition, runs: Set<string>, known: Set<string>, trial: number | null = null): boolean {
+function possible(given: Condition, runs: Set<string>, known: Set<string>, trial: number | null = null, shut?: Shut): boolean {
   const c = opened(given);
+  if (shut?.(given)) return false;
   // After the first trial, a count can have come from an earlier one.
   const carried = !!trial && ((c.args.time_scale ?? "TRIAL") !== "TRIAL" || c.type === "EveryNCalls" || c.type === "JustRan");
   const may = (v: ArgValue | undefined) => carried || !isNodeRef(v) || !known.has(v.node) || runs.has(v.node);
@@ -246,13 +250,13 @@ function possible(given: Condition, runs: Set<string>, known: Set<string>, trial
     case "AllHaveRun":
       return many.length ? many.every(may) : carried || [...known].every((n) => runs.has(n));
     case "NWhen":
-      return possible(c.args.condition as Condition, runs, known, trial);
+      return possible(c.args.condition as Condition, runs, known, trial, shut);
     case "Any":
     case "Or":
-      return parts(c).length === 0 || parts(c).some((x) => possible(x, runs, known, trial));
+      return parts(c).length === 0 || parts(c).some((x) => possible(x, runs, known, trial, shut));
     case "All":
     case "And": {
-      if (!parts(c).every((x) => possible(x, runs, known, trial))) return false;
+      if (!parts(c).every((x) => possible(x, runs, known, trial, shut))) return false;
       // Two tests of one counter that no value passes: pass 1 and pass 3.
       const by = new Map<string, Test[]>();
       for (const t of flat(c).map(testOf)) if (t) by.set(t.counter, [...(by.get(t.counter) ?? []), t]);
@@ -273,7 +277,7 @@ export const knownTo = (schedule: Schedule) => new Set(schedule.nodes.filter((n)
  * allow. `never`: nested compositions that can't finish, so never have run.
  * `freed`: as if they had no condition.
  */
-export function able(schedule: Schedule, trial: number | null = null, never: Set<string> = new Set(), freed: Set<string> = new Set()): Set<string> {
+export function able(schedule: Schedule, trial: number | null = null, never: Set<string> = new Set(), freed: Set<string> = new Set(), shut?: Shut): Set<string> {
   const known = knownTo(schedule);
   const own = new Map(schedule.conditions.map((c) => [c.owner, c.condition]));
   const runs = new Set<string>();
@@ -283,7 +287,7 @@ export function able(schedule: Schedule, trial: number | null = null, never: Set
       if (runs.has(name) || never.has(name)) continue;
       const condition = freed.has(name) ? undefined : own.get(name);
       const can = condition
-        ? possible(condition, runs, known, trial)
+        ? possible(condition, runs, known, trial, shut)
         : !!trial || (schedule.after[name] ?? []).every((n) => !known.has(n) || runs.has(n));
       if (can) {
         runs.add(name);
@@ -388,6 +392,46 @@ function turns(schedule: Schedule, trials: number): number[] {
   };
   for (const c of [...schedule.conditions, ...schedule.stops]) look(c.condition);
   return [...out].filter((t) => t > 0 && t < trials).sort((a, b) => a - b);
+}
+
+/** A trial that ends only once a value is reached, with nothing in the schedule to end it if it never is (#799). */
+export interface NoLimit {
+  /** What it can't end without, and the node that waits for each (null: the stopping rule). Empty: one of several. */
+  needs: { owner: string | null; condition: Condition }[];
+}
+
+/**
+ * Null, or what a trial of `schedule` waits for with no limit. Yellow: it runs,
+ * and may well end. Said only where it is certain that nothing else can end
+ * it; each case is tried on real runs (test_pass_limit.py).
+ */
+export function noLimit(schedules: Schedule[], schedule: Schedule): NoLimit | null {
+  const rule = trialRule(schedule);
+  if (schedule.type !== "Composition" || schedule.mode !== "STANDARD" || schedule.problem || !rule) return null;
+  // A rule of its own for when a run ends may end it in the middle of a trial.
+  if (schedule.stops.some((s) => s.scale === "RUN" && !s.default) || neverFinishes(schedules, schedule)) return null;
+  const known = knownTo(schedule);
+  const byValue = new Set(schedule.nodes.filter((n) => n.finishes === "value").map((n) => n.name));
+  const ends = (shut: Shut) => possible(rule, able(schedule, 0, undefined, undefined, shut), known, 0, shut);
+  if (ends((c) => waitsOnValue(c, byValue))) return null;
+  const all: NoLimit["needs"] = [];
+  const look = (owner: string | null, c: Condition) => {
+    if (waitsOnValue(c, byValue)) all.push({ owner, condition: c });
+    else if (c.args.conditions || c.args.condition) parts(c).forEach((x) => look(owner, x));
+  };
+  for (const c of schedule.conditions) if (known.has(c.owner)) look(c.owner, c.condition);
+  look(null, rule);
+  return { needs: all.filter((n) => !ends((c) => c === n.condition)) };
+}
+
+/** Whether only a value decides it, so nothing says it will ever hold. A parameter that counts isn't one. */
+function waitsOnValue(c: Condition, byValue: Set<string>): boolean {
+  if (c.type === "Threshold") return (c.args.parameter ?? "value") === "value";
+  if (c.type === "WhenFinished") return isNodeRef(c.args.dependency) && byValue.has(c.args.dependency.node);
+  const nodes = [c.args.dependencies].flat().filter(isNodeRef);
+  if (nodes.length === 0) return false;
+  if (c.type === "WhenFinishedAny") return nodes.every((n) => byValue.has(n.node));
+  return c.type === "WhenFinishedAll" && nodes.some((n) => byValue.has(n.node));
 }
 
 /** What to change: the conditions that stop nodes from running, or the rule. */

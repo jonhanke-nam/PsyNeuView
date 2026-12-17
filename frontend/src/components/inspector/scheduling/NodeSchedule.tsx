@@ -16,7 +16,7 @@ import {
   canRewrite, defaultSentence, graphNodeFor, lines, mentions, ranWords, stepOf, toSpec, waitsFor, withLine,
   type Condition, type ConditionSpec, type NodeCondition, type OrderingCondition, type Schedule,
 } from "@/utils/schedule";
-import { scheduleTrouble } from "@/utils/scheduleWhy";
+import { noLimitTrouble, scheduleTrouble } from "@/utils/scheduleWhy";
 import { orNotify, removeLine } from "@/utils/scheduleEdits";
 import { addCondition, changeCondition, placeOrdering, type Placed } from "@/utils/placeCondition";
 import { ConditionForm } from "./ConditionForm";
@@ -52,7 +52,7 @@ export function NodeSchedule({ schedule, name, fontPx: s, title = "Scheduling" }
   const waiting = waitsFor(schedule, name, catalog);
 
   const { how, parts } = own ? lines(own.condition) : { how: null, parts: [] };
-  const never = scheduleTrouble(schedules, schedule, catalog, name);
+  const never = scheduleTrouble(schedules, schedule, catalog, name) ?? noLimitTrouble(schedules, schedule, catalog, name);
 
   const changeNumber = (c: NodeCondition, line: Condition, i: number) => {
     if (!c.editable || !canRewrite(line, catalog)) return undefined;

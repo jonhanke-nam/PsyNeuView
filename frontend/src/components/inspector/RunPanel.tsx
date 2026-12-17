@@ -52,11 +52,12 @@ import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "
 import { nextTrialTexts, stopRun, stoppedRun, type PartialTrial } from "@/utils/runStop";
 import { registerCommand } from "@/shortcuts/commands";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
-import { useRunResults } from "@/stores/runResultsStore";
+import { useRunResults, type StoppedRun } from "@/stores/runResultsStore";
 import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { useInputVersions, versionOf } from "@/stores/computedFrom";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { RunStopped } from "./scheduling/RunStopped";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
@@ -207,6 +208,8 @@ interface RunResults {
   // #459: each labelled node's output labels, per trial and output port.
   nodeOutputLabels?: Record<string, string[][][]>;
   logs: Record<string, { trials: number[]; values: number[][][] }>;
+  /** #799: its trial was stopped at the limit on passes. */
+  stopped?: StoppedRun | null;
   numTrials: number;
   // #337: the version of the model this run ran (see runResultsStore).
   sourceHash?: string;
@@ -669,6 +672,7 @@ export function RunPanel() {
       // how it went and how long it took.
       let outcome: "ok" | "failed" = "failed";
       let reason: string | null = null;
+      let atLimit = false;
       recordActivity("run", `Run started: ${compositionName}`, { composition: compositionName, executionMode });
       try {
         const resp = await fetch("/api/model/run", {
@@ -734,7 +738,9 @@ export function RunPanel() {
         };
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
-        outcome = "ok";
+        atLimit = !!data.stopped; // #799: its trial didn't end
+        if (atLimit) reason = data.stopped.message;
+        else outcome = "ok";
         // #672: say which weights this run used.
         const openPath = useModelStore.getState().filePath;
         if (openPath) useTrainedWeights.getState().set(openPath, data.weights);
@@ -822,7 +828,7 @@ export function RunPanel() {
         reason = e.message || "Run failed";
         setError(reason);
       } finally {
-        recordActivity("run", outcome === "ok" ? `Run finished: ${compositionName}` : `Run failed: ${compositionName}`, {
+        recordActivity("run", atLimit ? `Run stopped at its limit on passes: ${compositionName}` : outcome === "ok" ? `Run finished: ${compositionName}` : `Run failed: ${compositionName}`, {
           composition: compositionName,
           outcome,
           durationMs: Math.round(performance.now() - t0),
@@ -1556,7 +1562,7 @@ export function RunPanel() {
                 paddingBottom: 3,
               }}
             >
-              Results ({results.numTrials} trials)
+              Results ({results.stopped ? `stopped: ${results.numTrials} of ${results.stopped.total} trials finished` : `${results.numTrials} trials`})
               {/* #894: a muted record of how long the last run took, mirroring
                   the "loaded in X.Xs" figure the load path shows. */}
               {lastRunTiming && (
@@ -1572,6 +1578,8 @@ export function RunPanel() {
                 </span>
               )}
             </div>
+
+            <RunStopped current={!resultsStale} />
 
             {/* #337, #674: something this run was computed from changed (the
                 code, the composition, the inputs or the run settings). The
@@ -1857,6 +1865,9 @@ function downloadRunRecord(record: RunRecord, format: "json" | "yaml" = "json") 
   }
 }
 
+/** #799: what a saved run says of being stopped, or null. */
+const stoppedIn = (record: RunRecord) => (record.results as RunResults | null)?.stopped ?? null;
+
 // The run's results as CSV, with each value's PsyNeuLink output label (#459).
 function downloadResultsCsv(record: RunRecord) {
   const base = record.modelPath.split("/").pop()?.replace(/\.py$/, "") || "model";
@@ -2033,6 +2044,11 @@ function RecentRunsList({
                     {r.compositionName}{" "}
                     <span style={{ color: "var(--pnv-text-faint)" }}>
                       · {r.numTrials} trial{r.numTrials === 1 ? "" : "s"}
+                      {stoppedIn(r) && (
+                        <span data-testid="run-record-stopped" data-tip={stoppedIn(r)!.message} style={{ color: "var(--pnv-warning-text)" }}>
+                          , then stopped in trial {stoppedIn(r)!.trial}
+                        </span>
+                      )}
                       {/* #894: per-run duration, preserved across reruns. */}
                       {typeof r.runMs === "number" && (
                         <span
