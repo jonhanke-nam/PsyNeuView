@@ -214,6 +214,11 @@ export function afterEdits<T>(label: string, work: () => Promise<T>): Promise<T>
   return run;
 }
 
+/** Resolves when nothing asked for so far is out: edits, and a save that is being written. */
+export function turnsDone(label: string): Promise<void> {
+  return queued() || taking.size > 0 ? wait(label, async () => undefined) : Promise.resolve();
+}
+
 /**
  * Take one step of Undo or Redo, for the last thing done before it was
  * pressed. `nothing` is called instead when that was an edit that wasn't made.

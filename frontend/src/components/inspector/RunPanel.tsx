@@ -51,11 +51,12 @@ import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "
 import { nextTrialTexts, stopRun, stoppedRun, type PartialTrial } from "@/utils/runStop";
 import { registerCommand } from "@/shortcuts/commands";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
-import { useRunResults } from "@/stores/runResultsStore";
+import { useRunResults, type StoppedRun } from "@/stores/runResultsStore";
 import { CHECK_DELAY_MS, STALE_STYLE, recheckRunStaleness, watchRunStaleness } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { useInputVersions, versionOf } from "@/stores/computedFrom";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { RunStopped } from "./scheduling/RunStopped";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 import { recordVersion } from "@/utils/recordVersion";
 import { useRunTimingStore } from "@/stores/runTimingStore";
@@ -84,6 +85,7 @@ import { roleColorFor, roleNameFor } from "@/constants/pnlTypes";
 import { classifyStepRow, type StepStatus } from "@/utils/stepHighlight";
 import { exportAndTell } from "@/utils/exportAndTell";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { cantFinish, notStarted, RunRefusal, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
 
 interface InputPortInfo {
   name: string;
@@ -147,6 +149,9 @@ function inputLabelsOf(node: InputNodeInfo): PortLabel[][] {
 }
 
 /** Each trial's one-hot default input, one text per port. */
+const removedWords = (trials: number[]) =>
+  trials.length === 1 ? `Trial ${trials[0]}` : `Trials ${trials[0]} to ${trials[trials.length - 1]}`;
+
 function defaultTexts(nodes: InputNodeInfo[], numTrials: number): Record<string, string[][]> {
   const out: Record<string, string[][]> = {};
   for (const node of nodes) {
@@ -202,6 +207,8 @@ interface RunResults {
   // #459: each labelled node's output labels, per trial and output port.
   nodeOutputLabels?: Record<string, string[][][]>;
   logs: Record<string, { trials: number[]; values: number[][][] }>;
+  /** #799: its trial was stopped at the limit on passes. */
+  stopped?: StoppedRun | null;
   numTrials: number;
   // #337: the version of the model this run ran (see runResultsStore).
   sourceHash?: string;
@@ -309,7 +316,8 @@ export function RunPanel() {
   // index + per-node values so a mis-click can be reversed. Cleared whenever
   // the grid is rebuilt wholesale (model change, CSV paste).
   const [removedTrials, setRemovedTrials] = useState<
-    Array<{ trial: number; values: Record<string, string[]> }>
+    // Each entry is one removal, of one trial or of several at once (#799), lowest first.
+    Array<{ trial: number; values: Record<string, string[]> }[]>
   >([]);
   const [results, setResults] = useState<RunResults | null>(null);
   // #337: the results ran an earlier version of the open model.
@@ -636,6 +644,13 @@ export function RunPanel() {
   const executeRun = useCallback(
     async (inputs: Record<string, TrialInput[]>) => {
       if (!filePath || !compositionName) return;
+      // #799: certain never to finish, so it isn't started, whatever asked for
+      // it. The tab says why; the server refuses it too.
+      const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, trialsOf(inputs));
+      if (why) {
+        notStarted(why, "run");
+        return;
+      }
       const { setStatus, clearStatus } = useStatusStore.getState();
       setRunning(true);
       setError(null);
@@ -662,6 +677,7 @@ export function RunPanel() {
       // how it went and how long it took.
       let outcome: "ok" | "failed" = "failed";
       let reason: string | null = null;
+      let atLimit = false;
       recordActivity("run", `Run started: ${compositionName}`, { composition: compositionName, executionMode });
       try {
         const resp = await fetch("/api/model/run", {
@@ -727,7 +743,9 @@ export function RunPanel() {
         };
         // #540: what each trial was given, labels as typed, for Run State.
         data.trialInputs = inputs;
-        outcome = "ok";
+        atLimit = !!data.stopped; // #799: its trial didn't end
+        if (atLimit) reason = data.stopped.message;
+        else outcome = "ok";
         // #672: say which weights this run used.
         const openPath = useModelStore.getState().filePath;
         if (openPath) useTrainedWeights.getState().set(openPath, data.weights);
@@ -815,7 +833,7 @@ export function RunPanel() {
         reason = e.message || "Run failed";
         setError(reason);
       } finally {
-        recordActivity("run", outcome === "ok" ? `Run finished: ${compositionName}` : `Run failed: ${compositionName}`, {
+        recordActivity("run", atLimit ? `Run stopped at its limit on passes: ${compositionName}` : outcome === "ok" ? `Run finished: ${compositionName}` : `Run failed: ${compositionName}`, {
           composition: compositionName,
           outcome,
           durationMs: Math.round(performance.now() - t0),
@@ -872,6 +890,8 @@ export function RunPanel() {
     setVersion("runSettings", runSettingsVersion(executionMode, sentInputs));
   }, [sentInputs, executionMode, inputNodes.length]);
 
+  const sentTrials = trialsOf(sentInputs);
+  const neverFinishes = useNeverFinishes(compositionName, sentTrials);
   const handleRun = useCallback(() => {
     void executeRun(sentInputs);
   }, [sentInputs, executeRun]);
@@ -959,25 +979,31 @@ export function RunPanel() {
     markTyped();
   }, [inputNodes]);
 
-  const removeTrial = useCallback(
-    (trial: number) => {
-      const values: Record<string, string[]> = {};
-      for (const [varName, rows] of Object.entries(inputCells)) {
-        if (rows[trial]) values[varName] = rows[trial].slice();
-      }
-      setRemovedTrials((stack) => [...stack, { trial, values }]);
+  const removeTrials = useCallback(
+    (trials: number[]) => {
+      const gone = trials.map((trial) => ({
+        trial,
+        values: Object.fromEntries(Object.entries(inputCells).filter(([, rows]) => rows[trial]).map(([varName, rows]) => [varName, rows[trial].slice()])),
+      }));
+      setRemovedTrials((stack) => [...stack, gone]);
       setInputCells((prev) => {
         const next: Record<string, string[][]> = {};
         for (const [varName, rows] of Object.entries(prev)) {
-          next[varName] = rows.filter((_, i) => i !== trial).map((r) => r.slice());
+          next[varName] = rows.filter((_, i) => !trials.includes(i)).map((r) => r.slice());
         }
         return next;
       });
-      setNumTrials((n) => Math.max(1, n - 1));
+      setNumTrials((n) => Math.max(1, n - trials.length));
       markTyped();
     },
     [inputCells],
   );
+  const removeTrial = useCallback((trial: number) => removeTrials([trial]), [removeTrials]);
+  /** #799: "Keep only the first trial", where the model can't get past it. */
+  const keepFirst = (count: number) => {
+    const rows = Object.values(inputCells)[0]?.length ?? 0;
+    removeTrials(Array.from({ length: Math.max(0, rows - count) }, (_, i) => count + i));
+  };
 
   // Reverse the most recent trial deletion: re-insert the saved row at its
   // original index in every node (clamped in case rows were added/removed
@@ -986,18 +1012,15 @@ export function RunPanel() {
   const undoRemoveTrial = useCallback(() => {
     const last = removedTrials[removedTrials.length - 1];
     if (!last) return;
-    const restoredLength = (Object.values(inputCells)[0]?.length ?? 0) + 1;
+    const restoredLength = (Object.values(inputCells)[0]?.length ?? 0) + last.length;
     setInputCells((prev) => {
       const next: Record<string, string[][]> = {};
       for (const [varName, rows] of Object.entries(prev)) {
         const node = inputNodes.find((n) => n.varName === varName);
-        const restored = (last.values[varName] ?? zeroTexts(node)).slice();
-        const at = Math.min(last.trial, rows.length);
-        next[varName] = [
-          ...rows.slice(0, at).map((r) => r.slice()),
-          restored,
-          ...rows.slice(at).map((r) => r.slice()),
-        ];
+        next[varName] = rows.map((r) => r.slice());
+        for (const { trial, values } of last) {
+          next[varName].splice(Math.min(trial, next[varName].length), 0, (values[varName] ?? zeroTexts(node)).slice());
+        }
       }
       return next;
     });
@@ -1284,12 +1307,15 @@ export function RunPanel() {
                 >
                   Reset
                 </Button>
+                <RunSign composition={compositionName} why={neverFinishes} testId="run-sign" />
                 <Button
                   kind="primary" size="compact"
                   onClick={handleRun}
-                  disabled={running || hasInvalid}
+                  disabled={running || hasInvalid || !!neverFinishes}
                   data-tip={
-                    hasFlagged
+                    neverFinishes
+                      ? `${cantFinish(neverFinishes)}. See why below`
+                      : hasFlagged
                       ? "Fix the highlighted inputs first"
                       : hasInvalid
                         ? "Finish typing the label first"
@@ -1341,6 +1367,7 @@ export function RunPanel() {
             </div>
             {/* #672: which weights this Run uses, for a model that can learn. */}
             <TrainedWeightsLine tab="run" />
+            <RunRefusal composition={compositionName} why={neverFinishes} trials={sentTrials} onFirst={keepFirst} />
             {error && (
               <div
                 role="alert"
@@ -1470,7 +1497,7 @@ export function RunPanel() {
                 }}
               >
                 <span>
-                  Trial {removedTrials[removedTrials.length - 1].trial + 1} removed
+                  {removedWords(removedTrials[removedTrials.length - 1].map((r) => r.trial + 1))} removed
                   {removedTrials.length > 1 ? ` (+${removedTrials.length - 1} earlier)` : ""}
                 </span>
                 <Button
@@ -1537,7 +1564,7 @@ export function RunPanel() {
                 paddingBottom: 3,
               }}
             >
-              Results ({results.numTrials} trials)
+              Results ({results.stopped ? `stopped: ${results.numTrials} of ${results.stopped.total} trials finished` : `${results.numTrials} trials`})
               {/* #894: a muted record of how long the last run took, mirroring
                   the "loaded in X.Xs" figure the load path shows. */}
               {lastRunTiming && (
@@ -1553,6 +1580,8 @@ export function RunPanel() {
                 </span>
               )}
             </div>
+
+            <RunStopped current={!resultsStale} />
 
             {/* #337, #674: something this run was computed from changed (the
                 code, the composition, the inputs or the run settings). The
@@ -1838,6 +1867,9 @@ function downloadRunRecord(record: RunRecord, format: "json" | "yaml" = "json") 
   }
 }
 
+/** #799: what a saved run says of being stopped, or null. */
+const stoppedIn = (record: RunRecord) => (record.results as RunResults | null)?.stopped ?? null;
+
 // The run's results as CSV, with each value's PsyNeuLink output label (#459).
 function downloadResultsCsv(record: RunRecord) {
   const base = record.modelPath.split("/").pop()?.replace(/\.py$/, "") || "model";
@@ -2014,6 +2046,11 @@ function RecentRunsList({
                     {r.compositionName}{" "}
                     <span style={{ color: "var(--pnv-text-faint)" }}>
                       · {r.numTrials} trial{r.numTrials === 1 ? "" : "s"}
+                      {stoppedIn(r) && (
+                        <span data-testid="run-record-stopped" data-tip={stoppedIn(r)!.message} style={{ color: "var(--pnv-warning-text)" }}>
+                          , then stopped in trial {stoppedIn(r)!.trial}
+                        </span>
+                      )}
                       {/* #894: per-run duration, preserved across reruns. */}
                       {typeof r.runMs === "number" && (
                         <span

@@ -424,6 +424,13 @@ def _materialize_gc_compositions(module, before_ids):
             setattr(module, attr, obj)
 
 
+def _guard_pytorch():
+    """Opening a model that can never finish doesn't hang (#799)."""
+    from app.services.never_finishes import guard_pytorch
+
+    guard_pytorch()
+
+
 def load_module(file_path, run_user_code=False, reset_registry=False,
                 tolerate_exec_error=False, text=None):
     """Load and execute a .py file as a module.
@@ -474,6 +481,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     _guard.check_model_path(file_path)
     if text is not None and _guard.is_tracked(file_path):
         raise _guard.UnreviewedImport(file_path)
+    _guard_pytorch()
 
     # Helper files next to the model import, as with `python model.py`; the
     # previous model's folder and its helpers are dropped first (#494).
@@ -552,6 +560,7 @@ def load_module_resilient(file_path, run_user_code=False):
 
     _guard.refresh()
     _guard.check_model_path(file_path)
+    _guard_pytorch()
     with open(file_path) as f:
         source = f.read()
 
@@ -960,7 +969,9 @@ def _compute_diagnostics(module, compositions, line_map, pnl):
     elif re.search(r"from\s+psyneulink\s+import\s+\*", source):
         import_style = "star"
 
-    is_standardized = source.strip().startswith("# PsyNeuLink Model File")
+    from app.services import model_sections
+
+    is_standardized = model_sections.is_standard(source)
 
     # Provenance of the loaded file, if it carries a vendored-from header (#835):
     # which upstream repo/file/commit this model was vendored from, + a GitHub
@@ -1963,6 +1974,29 @@ def _resolve_composition(module, comp_name):
     return None
 
 
+def _never_finishes(comp, module, file_path, inputs):
+    """#799: a model that can certainly never finish is refused, whatever
+    started the run and however old the page's copy of its schedule is. So is
+    a run with more trials than the model can get through."""
+    from app.services.never_finishes import refusal
+
+    autodiff = _is_autodiff(comp)
+    # PsyNeuLink starts counting trials again for each set it trains on, one
+    # trial each here, so an AutodiffComposition never gets to a second.
+    # Each epoch of other learning starts again too. Inputs of different
+    # lengths: PsyNeuLink decides, so only the first trial is certain.
+    lengths = {len(v) for v in (inputs or {}).values() if hasattr(v, "__len__")} - {1}
+    trials = lengths.pop() if len(lengths) == 1 and not autodiff else 1
+
+    try:
+        with open(file_path, encoding="utf-8") as f:
+            source = f.read()
+    except (OSError, UnicodeDecodeError):
+        source = ""
+    # PyTorch runs what is nested in an AutodiffComposition without its schedule.
+    return refusal(comp, module, source, nested=not autodiff, trials=trials)
+
+
 def task_run(params):
     """Execute a composition with inputs."""
     import psyneulink as pnl
@@ -1984,6 +2018,9 @@ def task_run(params):
         "run", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    stuck = _never_finishes(comp, module, file_path, inputs)
+    if stuck:
+        return stuck
     # #672: a Run after a Learn uses the learned weights, as in PsyNeuLink.
     weights_report = _apply_session_weights(comp, params)
 
@@ -2011,7 +2048,13 @@ def task_run(params):
         # #475: still report whether the build exposes the `_debugger` hook so
         # the run panel / trace bar can explain degraded support (the autodiff
         # path never populates snapshots, but hook availability is build-level).
-        result = _autodiff_observability(comp, pnl_inputs)
+        from app.services import pass_limit
+
+        with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
+            result = _autodiff_observability(comp, pnl_inputs)
+        if passes.stopped is not None:  # its trace is made afterwards, so there is none to keep
+            stopped = passes.report(len(comp.results), max(map(len, pnl_inputs.values()), default=1))
+            return {"error": stopped["message"], "run_stopped": pass_limit.PASSES, "stopped": stopped}
         result["debuggerHookAvailable"] = _debugger_hook_available()
         # This path goes through the torch wrappers regardless of what was
         # asked for, so report PyTorch and say why if it differs (#764).
@@ -2109,9 +2152,14 @@ def task_run(params):
     run_counts = watch_run_counts(pnl, comp, run_kwargs)
     trial_seconds = add_trial_timing(run_kwargs, on_trial=on_trial)
 
-    debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
-        comp, pnl_inputs, run_kwargs=run_kwargs
-    )
+    # #799: a trial that goes on for ever is stopped after so many passes, and
+    # what it recorded is kept like any other run's.
+    from app.services import pass_limit
+
+    with pass_limit.watch(params.get("pass_limit")) as passes:
+        debugger_snapshots, execution_trial_boundaries, snapshots_dropped = _run_capturing_debugger_snapshots(
+            comp, pnl_inputs, run_kwargs=run_kwargs, passes=passes
+        )
 
     # Collect results
     trial_results = []
@@ -2182,6 +2230,10 @@ def task_run(params):
         **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
+        # #799: None for a run that ended by itself. ``numTrials`` and
+        # ``results`` are of the finished trials; the trace and the logs hold
+        # what the stopped one did, too.
+        "stopped": passes.report(len(trial_results), max(map(len, pnl_inputs.values()), default=1)),
         "controlAllocations": control_allocations_result(
             control_signals, control_per_trial, len(trial_results)
         ),
@@ -2280,10 +2332,21 @@ def task_learn(params):
         "learn", file_path, comp_name, requested_mode, _load, fresh=params.get("fresh"))
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    stuck = _never_finishes(comp, module, file_path, params["inputs"])
+    if stuck:
+        return stuck
     # #672: continue from the weights this model learned earlier in the
     # session (or the saved ones the user chose), as PsyNeuLink does.
     weights_report = _apply_session_weights(comp, params)
-    result = _task_learn_composition(comp, module, params, pnl)
+    from app.services import pass_limit
+
+    before = len(comp.results)
+    with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
+        result = _task_learn_composition(comp, module, params, pnl)
+    if passes.stopped is not None:
+        stopped = passes.report(
+            len(comp.results) - before, max(map(len, params["inputs"].values()), default=1), int(params.get("epochs", 10)))
+        return {"error": stopped["message"], "run_stopped": pass_limit.PASSES, "stopped": stopped}
     if isinstance(result, dict) and "error" not in result:
         result["build"] = build_info
         result["compositionName"] = comp_name
@@ -2708,7 +2771,7 @@ def control_allocations_result(signals, per_trial, num_trials):
     return {"signals": signals, "values": per_trial}
 
 
-def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None):
+def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run_kwargs=None, passes=None):
     """Run ``comp`` with a ``_debugger`` listener attached.
 
     Returns ``(snapshots, trial_boundaries)`` where ``trial_boundaries`` is a
@@ -2733,10 +2796,12 @@ def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run
     # capture read as a complete one.
     dropped = {"parameterSetting": 0, "global": 0}
 
+    ends_here = passes.ends_here if passes is not None else contextlib.nullcontext
     try:
         from psyneulink import _debugger
     except ImportError:
-        comp.run(**run_kwargs)
+        with ends_here():
+            comp.run(**run_kwargs)
         return [], [0], dropped
 
     snapshots = []
@@ -2776,7 +2841,8 @@ def _run_capturing_debugger_snapshots(comp, pnl_inputs, execution_mode=None, run
 
     _debugger.set_listener(listener)
     try:
-        comp.run(**run_kwargs)
+        with ends_here():
+            comp.run(**run_kwargs)
     finally:
         _debugger.set_listener(None)
     # If the hook is installed but no BEGINNING_OF_TRIAL fired (e.g. a build
@@ -4242,24 +4308,30 @@ def task_mdf_gaps(params):
     return {"gaps": gaps}
 
 
-def task_standard_source(params):
-    """The model written out in the standard format, for Convert (#806)."""
-    from app.services import converter
-
-    module = load_module(params["file_path"], reset_registry=True)
-    try:
-        return {"source": converter.source_of(module, params["file_path"])}
-    except ValueError as e:
-        return {"refused": str(e)}
-
-
 def task_model_facts(params):
     """What the model is made of, or (``run``) what a short run of it gives (#806)."""
     from app.services import model_facts
 
     module = model_facts.build(lambda: load_module(
         params["file_path"], reset_registry=True, tolerate_exec_error=True, text=params.get("text")))
-    return model_facts.facts(module, run=bool(params.get("run")))
+    try:
+        return model_facts.facts(module, run=bool(params.get("run")))
+    finally:
+        # Let go of the model before the next task. Convert asks this worker
+        # four times in a row, and each load built its model while the one
+        # before was still held, by ``sys.modules`` and PsyNeuLink's
+        # registries, until that load replaced it. A wide model was held
+        # twice over with a run on top: 1,700 numbers a trial came to 8 GB in
+        # CI, over the run limit (#806). Nothing else uses this build.
+        import gc
+        import psyneulink as pnl
+        from app.services.pnl_registry import clear_registries
+
+        if sys.modules.get("user_model") is module:
+            del sys.modules["user_model"]
+        del module
+        clear_registries(pnl)
+        gc.collect()
 
 
 def _resolve_cim(mech, comp, direction):
@@ -5091,13 +5163,17 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
     # and where it is declared, walking the compositions in their node order.
     comp_path = {}
     declared = {}
+    # The composition each node is in: the one that knows its roles (#812).
+    holder = {}
 
     def walk_paths(c, path):
+        _ensure_graph_analyzed(c)
         for node in c.nodes:
             if isinstance(node, pnl.Composition):
                 walk_paths(node, path + [node.name])
             elif not is_cim(node):
                 comp_path[id(node)] = path
+                holder.setdefault(id(node), c)
                 declared.setdefault(id(node), len(declared))
 
     walk_paths(comp, [])
@@ -5115,7 +5191,9 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
     for mech, wrapper in sorted(nodes_map.items(), key=lambda kv: node_order(kv[0])):
         node_data = serialize_mechanism(mech)
         node_data["kind"] = "mechanism"
-        node_data["roles"] = _get_node_roles(comp, mech)
+        # #812: asked of the node's own composition, as _flatten_graph does. A
+        # node inside EM isn't one of EGO's nodes, so EGO gives it no roles.
+        node_data["roles"] = _get_node_roles(holder.get(id(mech), comp), mech)
         handle = _resolve_node_handle(mech.name, line_map, name_to_var)
         if handle:
             node_data["varName"] = handle
@@ -5879,7 +5957,6 @@ def _handle_one_task(payload_str: str) -> str:
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
         "model_facts": task_model_facts,
-        "standard_source": task_standard_source,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
         "palette_check": task_palette_check,

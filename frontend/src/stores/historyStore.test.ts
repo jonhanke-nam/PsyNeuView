@@ -230,3 +230,27 @@ describe("steps that only reshape arrows", () => {
     expect(past[1].edgeRoutes).toEqual(route(90).edgeRoutes);
   });
 });
+
+describe("element names given in the Inspector are a step (#827)", () => {
+  beforeEach(() => useHistoryStore.getState().clear());
+  const names = (before: string, after: string) => ({
+    elementNames: { filePath: "/models/a.py", before: { n: { element_names: [before] } }, after: { n: { element_names: [after] } } },
+  });
+
+  it("is kept though the code and graph didn't change", () => {
+    const h = useHistoryStore.getState();
+    h.pushSnapshot(snap({ description: "Model loaded" }));
+    h.pushSnapshot(snap({ description: "Named the elements of n's InputPort-0", ...names("a", "b") }));
+    expect(useHistoryStore.getState().past).toHaveLength(2);
+  });
+
+  it("names typed one after another are one step, from the first's before", () => {
+    const h = useHistoryStore.getState();
+    h.pushSnapshot(snap({ description: "Model loaded" }));
+    h.pushSnapshot(snap({ description: "Named the elements of n's InputPort-0", ...names("a", "b") }));
+    h.pushSnapshot(snap({ description: "Named the elements of n's InputPort-0", ...names("b", "c") }));
+    const past = useHistoryStore.getState().past;
+    expect(past).toHaveLength(2);
+    expect(past[1].elementNames).toEqual(names("a", "c").elementNames);
+  });
+});

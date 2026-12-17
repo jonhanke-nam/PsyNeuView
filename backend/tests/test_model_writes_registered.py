@@ -73,6 +73,7 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/bundle.py", "extract_bundle", "write_text"): "a bundle's manifest.json beside its working copy",
     ("services/converter.py", "convert_to_standard_format", "shutil.copy2"): "backup of the model, beside it",
     ("services/sandbox_worker.py", "_mdf_round_trip_changes", "open"): "an MDF file in a temporary folder, read back and dropped (#765)",
+    ("services/sandbox_worker.py", "_answer_privately", "open"): "the null device, opened for the worker's own output, never a file (#832)",
     ("services/labels.py", "save_labels", "write_text"): "labels sidecar",
     ("services/layout.py", "save_layout", "write_text"): "layout sidecar",
     ("services/layout.py", "stamp_demo_origin", "write_text"): "layout sidecar",
@@ -114,6 +115,9 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/notebook.py", "_append", "open"): "a diary entry, appended to its session file in the notebook folder",
     ("services/notebook.py", "_write_active", "write_text"): "the diary's active-session marker, in the notebook folder",
     ("services/notebook.py", "_write_active", "os.replace"): "the diary's active-session marker, in the notebook folder",
+    # A course session's hand-in (#741): a .zip where the student chose, never a model.
+    ("services/course_handin.py", "save_to", "write_bytes"): "the hand-in zip, where the student chose to save it",
+    ("services/course_handin.py", "save_to", "os.replace"): "the hand-in zip, where the student chose to save it",
     ("services/checkpoints.py", "follow_move", "Path.rename"): "a model's checkpoint folder following the model",
     # App state, settings, logs and caches.
     ("services/activity_log.py", "start_launch", "shutil.move"): "activity log",

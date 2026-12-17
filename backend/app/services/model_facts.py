@@ -24,6 +24,8 @@ from typing import Any
 #: model whose trial never ends by itself is stopped there.
 TRIALS = 3
 MAX_PASSES = 500
+#: As many of its results are sent back one by one.
+_NUMBERS = 5000
 
 _SEED = 806
 
@@ -205,7 +207,13 @@ def _outermost(module: Any) -> list:
     import psyneulink as pnl
 
     found = {id(v): v for v in vars(module).values() if isinstance(v, pnl.Composition)}
-    inner = {id(n) for c in found.values() for n in c.nodes if isinstance(n, pnl.Composition)}
+    inner: set[int] = set()
+    waiting = list(found.values())
+    while waiting:  # one made inside a function has no name in the file, but holds others
+        for node in waiting.pop().nodes:
+            if isinstance(node, pnl.Composition) and id(node) not in inner:
+                inner.add(id(node))
+                waiting.append(node)
     return [c for i, c in found.items() if i not in inner]
 
 
@@ -249,7 +257,9 @@ def short_run(module: Any) -> dict:
                     flat.append(float(v))
 
             numbers(list(comp.results))
-            out[comp.name] = {"results": [x if x == x else "nan" for x in flat[:5000]]}
+            out[comp.name] = {"results": [x if x == x else "nan" for x in flat[:_NUMBERS]]}
+            if len(flat) > _NUMBERS:  # the rest by what they come to, so a difference there shows too
+                out[comp.name]["more"] = [len(flat), hashlib.sha256(np.array(flat[_NUMBERS:]).tobytes()).hexdigest()]
         except _TooLong:
             out[comp.name] = {"stopped": True}
         except Exception as e:  # noqa: BLE001 — the same trouble in both is no difference
@@ -269,4 +279,7 @@ def facts(module: Any, run: bool) -> dict:
     """The worker's answer: what the model is made of, or what a short run gives."""
     if run:
         return {"runs": short_run(module)}
-    return {"parts": describe(module), "problem": getattr(module, "__psyneuview_load_error__", None)}
+    problem = getattr(module, "__psyneuview_load_error__", None)
+    # As a notice too, where the server looks for a run limit that stopped it.
+    notices = [f"{problem.get('type')}: {problem.get('message')}"] if problem else []
+    return {"parts": describe(module), "problem": problem, "notices": notices}

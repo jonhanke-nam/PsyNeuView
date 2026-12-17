@@ -511,19 +511,74 @@ def test_a_save_that_stalls_past_the_debounce_is_not_an_outside_edit(watcher, mo
     assert not _wait_for(lambda: fired), "a stalled save of ours is not external"
 
 
-def test_a_partial_write_that_stalls_is_judged_on_the_finished_content(watcher, model_file):
-    """Half a file is not the edit; the finished file is, and it is reported once."""
+class _NoFolders:
+    """Stands in for the shared folder watches: no real file events arrive."""
+
+    def add(self, folder, watcher):
+        pass
+
+    def remove(self, folder, watcher):
+        pass
+
+
+class _HandTimer:
+    """The watcher's one timer, run by the test instead of by the clock.
+
+    The watcher keeps at most one timer: scheduling replaces it. Run by hand,
+    a stall is exactly as long as the test says, however loaded the machine.
+    """
+
+    def __init__(self, watcher):
+        self.queued = None
+        watcher._schedule = lambda delay_ms, fn: setattr(self, "queued", fn)
+
+    def step(self) -> None:
+        fn, self.queued = self.queued, None
+        assert fn is not None, "the watcher has nothing waiting"
+        fn()
+
+    def run_out(self, limit: int = 20) -> None:
+        for _ in range(limit):
+            if self.queued is None:
+                return
+            self.step()
+        raise AssertionError("the watcher never settled")
+
+
+@pytest.fixture
+def hand_watcher():
+    w = ModelFileWatcher(debounce_ms=DEBOUNCE_MS, folders=_NoFolders())
+    yield w, _HandTimer(w)
+    w.stop()
+
+
+@pytest.mark.parametrize("event", ["arrives", "is-lost"])
+def test_a_partial_write_that_stalls_is_judged_on_the_finished_content(
+        hand_watcher, model_file, event):
+    """Half a file is not the edit; the finished file is, and it is reported once.
+
+    This used to sleep for the stall and let the real timers run (#831). The
+    stall was 80 ms; the watcher reads again about 100 ms after the first
+    write. Under a loaded CI machine the second write landed after that
+    second read, so the half file had held still, was reported as an edit,
+    and the finished file was then reported again. With the timers run by
+    hand the second write always lands inside the settle window.
+    """
+    watcher, timer = hand_watcher
     fired = []
-    watcher.watch(str(model_file), lambda p: fired.append(p))
+    watcher.watch(str(model_file), lambda p: fired.append(Path(p).read_text()))
 
     theirs = MODEL_SRC + "\nb = pnl.TransferMechanism(name='b')\n"
     model_file.write_text(theirs[:20])
     watcher._on_file_changed()
-    time.sleep(DEBOUNCE_MS / 1000 * 1.6)
-    model_file.write_text(theirs)
+    timer.step()                       # the debounce ends: half a file is read...
+    assert not fired, "half a file is not reported on first sight"
+    model_file.write_text(theirs)      # ...and the rest lands before it is confirmed,
+    if event == "arrives":             # its own event arriving, or lost/coalesced.
+        watcher._on_file_changed()
+    timer.run_out()
 
-    assert _wait_for(lambda: fired), "the finished outside edit is reported"
-    assert not _wait_for(lambda: len(fired) > 1, timeout=0.5), "and reported once"
+    assert fired == [theirs], "the finished outside edit is reported, once"
 
 
 def test_emptying_the_file_on_purpose_is_still_reported(watcher, model_file):

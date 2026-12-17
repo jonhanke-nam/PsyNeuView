@@ -21,6 +21,52 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A deleted review record and backup read as "not broken" (2026-12-17)
+
+**Caught by:** `backend pytest (assistant on)` on PR #841, the sandboxed
+runner-guard step → `test_u5_a_deleted_record_and_backup_fail_closed_when_the_assistant_has_written`,
+once (run 50066020016). It passed on re-run, 4 times on a Mac and 10 times
+on Linux.
+
+**Real bug, not a flaky test.** The server keeps the review record's last
+read, keyed by the record's file details alone. The import guard's audit
+hook reads the record from any thread that opens a file; after the flooding
+tests the sandbox's sweep thread does that many times. A read that started
+with the record gone but its backup still there could finish after the
+backup was deleted too, and its answer (the backup's entries, "not broken")
+stayed under a key that still matched. The record and backup, both gone,
+then read as not broken instead of unknown, which should make every run
+refuse. A script that does the test's steps while another thread reads the
+record got it wrong in 436 of 6000 tries; with the fix, 0 of 6000. Looking
+wider: a backup put back while the record was missing wasn't read either, and
+a failure to leave the "assistant has written files" marker was only logged.
+
+**Fix (#311):** the cache key covers the record, its backup and the marker,
+and a read the files changed under isn't kept; `state_broken` takes its answer
+from one locked read. The marker is left before the record, and failing to
+leave it refuses the write. `tests/test_review_record_reads.py` makes the
+race happen every time.
+
+## A hand-in report showed part of a home folder (2026-12-15)
+
+**Caught by:** all three backend pytest jobs on #761 (before merge) →
+`test_home_folders_are_written_as_a_tilde_everywhere`. It passed on a Mac.
+
+**Real bug, not a macOS assumption in the test.** Names in a run's summary
+were cut to 80 characters as they were recorded, and home folders were written
+as `~` only later, at export. The runner's longer temporary folder put the cut
+inside the home folder's path, which then no longer matched, so most of it
+stayed in a file a student hands in. Looking wider found more that the pattern
+missed on every machine: homes on a mounted disk (`/mnt/c/Users/name`,
+`/Volumes/Disk/Users/name`, `/export/home/name`), and Windows ones in lower
+case, with a space in the name, on a share or under `Documents and Settings`.
+
+**Fix (#741):** home folders are replaced before anything is cut, by one
+module that knows the macOS, Linux and Windows shapes whatever it runs on
+(`app/services/home_paths.py`). The tests use made-up names in fixed paths, so
+they mean the same on every machine, and try every cut length. Code that shows
+`~` for a path says on which lines, and the review tells the student.
+
 ## A fresh pip install couldn't check for a newer PsyNeuLink (2026-12-15)
 
 **Caught by:** the nightly `backend-tests-pip.yml` (run of 2026-12-15) → four
@@ -1039,7 +1085,9 @@ kept here so the cost/value of standing up CI is visible too.
 | 2026-12-11 | vitest | On [#734](https://github.com/jonhanke-nam/PsyNeuView/pull/734), `spellingGuard.test.ts` (#660) found UK spelling in text the user sees: the greyed microphone's tooltip on a Mac without on-device recognition said it "can't recognise English speech". The local pre-push run had covered only the specs near the change, not this guard. | The message says "recognize" ([#734](https://github.com/jonhanke-nam/PsyNeuView/pull/734)) |
 | 2026-12-15 | Backend pytest | On [#788](https://github.com/jonhanke-nam/PsyNeuView/pull/788), every test of the built-model cache failed with "not-reusable", though each file passed alone. A new test file, `test_schedule_checks.py`, imported Python's `random`; the cache counts every loaded file outside the installed packages as one of the model's own, so once pytest had collected that file every model looked as if it drew unseeded random numbers. The product was right; the test file was the cause. | The test takes `Random` without a plain import, and says why ([#786](https://github.com/jonhanke-nam/PsyNeuView/pull/786)). |
 | 2026-12-15 | E2E | Moving the main tests from PsyNeuLink 0.19 to 0.21.1 ([#794](https://github.com/jonhanke-nam/PsyNeuView/pull/794)), `stale-run-results.spec.ts`, "a fold toggle doesn't make results stale", waited a minute for a run on both attempts. The trace showed why: Run had answered 400, `KeyError: "'inner_a_to_b' is not in Component."` On PsyNeuLink 0.21, PsyNeuView couldn't run any model with a nested Composition that holds a projection, the bundled `nested_compositions` demo included. Before a run the app logs every node's value; in 0.21 a list raises `KeyError`, not `TypeError`, for a name it doesn't hold, and PsyNeuLink's `CompositionLog` wasn't changed to match. CI had stayed on 0.19, and no backend test ran a nested model. | A nested Composition's log condition is set on its parameter, which is what PsyNeuLink's call does in the end; `test_run_nested_model.py` runs nested models both ways the app does ([#794](https://github.com/jonhanke-nam/PsyNeuView/pull/794)) |
+| 2026-12-16 | E2E | On [#826](https://github.com/jonhanke-nam/PsyNeuView/pull/826) every browser test job stopped before any test ran: "Cannot find package '@/walkthroughs'". The new question before an open (#822) imported the tutorial guard, and through the busy wheel's and the Assistant's stores that reached `tourStep.ts`, which the browser tests' helpers can't load outside the app. The local runs had built the app but not listed every spec. | The question has its own module, which the Assistant loads only when it opens a file; `npx playwright test --list` loads every spec (#822) |
 | 2026-12-16 | Backend tests | On [#811](https://github.com/jonhanke-nam/PsyNeuView/pull/811), the memory fix for #810, `test_built_model_identity.py` failed for nine or more models: the same run gave two warnings instead of one. The fix looked through memory twice, and `isinstance` asks every object for its `__class__`, which one of PyTorch's answers with a deprecation warning. People would have seen that warning twice, about nothing in their model. It now looks at `type(o)`, which sets off no warning. The builder and I had run only the new tests. The same CI run showed that the new memory test depended on what other tests held in memory; it now has a process of its own. |
 | 2026-12-16 | E2E | `mac-native-menus.spec.ts`, "Tidy Inputs and Outputs: offered once a layout breaks the rule", failed on [#788](https://github.com/jonhanke-nam/PsyNeuView/pull/788), which didn't touch it, and passed on its retry. The trace showed why: switching Layout: Auto to Custom loads the model again, the spec pressed on a node without waiting for that, and the reply came 2 ms after the press. The node was hidden for the redraw, so the drag moved the canvas. At the same speed locally its neighbor also failed another way, and that one was the app's: the view was fitted while the redrawn nodes had no size yet, which left the graph off-center for good ([#818](https://github.com/jonhanke-nam/PsyNeuView/issues/818)). | Fit waits until the nodes are measured; the spec waits for the reload, and fails at once if a drag misses its node (#818) |
 | 2026-12-16 | E2E (local, slowed to CI's speed) | `busy-indicator.spec.ts`, "over twenty seconds", failed every time on a slow machine. Playwright's fake clock runs one timer at a time, and after typing the code editor runs a 1 ms timer 200 times, so the wheel's own timer waited seconds for its turn. | The spec moves `Date.now` forward instead of using a fake clock (#818) |
+| 2026-12-16 | Backend tests (assistant on) | On [#814](https://github.com/jonhanke-nam/PsyNeuView/pull/814), `test_a_difference_past_the_numbers_sent_back_is_found` was stopped by the run limit: "used more than 7991 MB of memory in one process". An earlier failure of the same test, a bare 500, was probably this too. Two causes. Convert's comparison asks the same warm worker four times, and each load built its model while the one before was still held (by `sys.modules` and PsyNeuLink's registries), so a model was held twice with a run on top. And the test's model, one node of 1,700 numbers, took 1.5 GB to build, since PsyNeuLink makes a square matrix as wide as a node for a composition's own connections. With the assistant off there is no run limit, so only that job showed it. | The comparison task lets go of its model when it ends; a test checks it does, and the test's model is four nodes of 450 (#806) |
 | 2026-12-17 | Backend tests (assistant on, pool) | On [#807](https://github.com/jonhanke-nam/PsyNeuView/pull/807), `test_a_noisy_leftover_process_doesnt_stall_or_steer_later_tasks` got a 500 once in about 60 runs. The model started a process that kept writing lines to the output it inherited, which was also the channel the worker answers on. One of its lines landed between the answer's marker and the answer, so the server read "noise" as the answer: "Failed to parse worker output". A test that writes without pause reproduced it in five or six of six opens, in both the pool and fork-server modes. Any model whose helper program prints after the model is built could hit it. The comment on #832 blamed memory, but that was a different test. | The worker answers on a private copy of its output that no program it starts inherits, and points the shared one at the null device (#832) | [#832](https://github.com/jonhanke-nam/PsyNeuView/issues/832) |

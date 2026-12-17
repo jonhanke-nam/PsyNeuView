@@ -1,7 +1,7 @@
 /**
  * The questions asked before a condition is written (#770, picture 4): "RESPONSE
  * already has a condition", "These orders contradict each other", "RESPONSE
- * could never run". One dialog, from scheduleQuestionStore.
+ * would never run". One dialog, from scheduleQuestionStore.
  */
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
@@ -10,6 +10,7 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_DIALOG } from "@/constants/zLayers";
 import { useScheduleQuestion, type Question } from "@/stores/scheduleQuestionStore";
 import { Card, faint, Says } from "./parts";
+import { TroubleNote } from "./TroubleNote";
 
 const px = (n: number) => n;
 
@@ -47,7 +48,7 @@ function Asked({ question: q }: { question: Question }) {
                 <div key={i}>
                   <div style={faint(px)}>{c.label}</div>
                   <Card fontPx={px} testId={`schedule-question-${c.label.toLowerCase()}`}>
-                    {c.owner} runs <Says condition={c.condition} owner={c.owner} fontPx={px} plain />
+                    {c.lead ?? `${c.owner} runs`} <Says condition={c.condition} owner={c.owner} fontPx={px} plain />
                   </Card>
                 </div>
               ))}
@@ -71,8 +72,12 @@ function Asked({ question: q }: { question: Question }) {
               </fieldset>
             )}
             {choice.warning && (
-              <div role="alert" data-testid="schedule-question-warning" style={{ color: "var(--pnv-warning-text-on-tint)", background: "var(--pnv-warning-tint)", border: "1px solid var(--pnv-warning-border)", borderRadius: 4, padding: "6px 8px" }}>
-                {choice.warning}
+              <div role="alert" data-testid="schedule-question-warning" data-level={choice.warning.level}>
+                <div style={faint(px)}>Then</div>
+                <TroubleNote trouble={choice.warning} fontPx={px} fixes={false} />
+                {choice.warning.level === "error" && (
+                  <div style={{ marginTop: 4 }}>You can still add it and go on editing. PsyNeuView won&apos;t run the model until this is changed.</div>
+                )}
               </div>
             )}
           </div>

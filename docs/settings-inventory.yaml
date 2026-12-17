@@ -360,7 +360,10 @@ settings:
       code of each save as a version whether or not this is on (the session
       is the user's consent), and those are never pruned; the diary itself
       has no setting: File ▸ Start diary session… is the opt-in, and the
-      Recording pill shows until File ▸ Stop diary session.
+      Recording pill shows until File ▸ Stop diary session. A course
+      session (#741) has no setting either: what it records is chosen in
+      File ▸ Start course session…, for that session only, and the AI
+      assistant is off while one is active whatever its settings say.
 
   - id: checkpoints-minutes
     label: General ▸ Model files ▸ Versions ▸ While editing, every N minutes
@@ -539,6 +542,19 @@ settings:
       is stopped, its worker process ended and a fresh one started, and the
       Run tab says which trial was running and the likely cause.
       PSYNEUVIEW_RUN_SECONDS overrides it (tests, launchers).
+
+  - id: pass-limit
+    label: General ▸ Running models ▸ Stop a trial after N passes
+    keywords: ["pass limit", "passes", "safety limit", "stuck", "never ends", "threshold", "stopped"]
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "pass_limit"; 0 is off)
+    control: setting-pass-limit
+    notes: >-
+      Whole number, 10 to 1,000,000, default 1,000; the checkbox beside it
+      turns it off (#799). A trial that reaches it is stopped and what it
+      recorded is kept. The most any bundled or Library model uses is 10.
+      PSYNEUVIEW_RUN_PASSES overrides it (tests, launchers).
 
   - id: busy-threshold
     label: General ▸ Busy indicator ▸ Show the busy wheel
@@ -1091,7 +1107,8 @@ settings:
       Shown (default, the owner's decision on #770) or Hidden. A small clock
       by each node whose schedule has a condition on it, placed clear of the
       nodes, lines and names; hovering reads the condition, a click opens the
-      node's Scheduling section in the Inspector.
+      node's Scheduling section in the Inspector. The red and yellow signs
+      that take its place (#799) always show.
 
   - id: graph-scheduling-arrows
     label: Appearance ▸ Scheduling ▸ Scheduling-condition arrows

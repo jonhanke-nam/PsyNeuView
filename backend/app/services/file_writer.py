@@ -14,7 +14,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
 
-from app.services import checkpoints, edit_lock, pnl_source_guard, schedule_writer, trial_sets
+from app.services import checkpoints, edit_lock, model_sections, pnl_source_guard, schedule_writer, trial_sets
 from app.services.code_view import code_only_lines, code_only_text
 from app.services.watcher import file_watcher
 
@@ -764,6 +764,15 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
     return source
 
 
+def _inside_statements(source: str) -> set[int]:
+    """The 0-based lines that are a later part of a top-level statement."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    return {i for stmt in tree.body for i in range(stmt.lineno, stmt.end_lineno or stmt.lineno)}
+
+
 def _find_section(source: str, section_name: str) -> tuple[int, int]:
     """Find the line range of a section delimited by comment banners.
 
@@ -774,8 +783,11 @@ def _find_section(source: str, section_name: str) -> tuple[int, int]:
     lines = source.splitlines()
     section_start = None
     section_end = None
+    inside = _inside_statements(source)
 
     for i, line in enumerate(lines):
+        if i in inside:
+            continue  # text in a string, or a comment halfway down a call
         # A banner is a top-level comment whose text *is* the section name —
         # not any comment mentioning it. `# Perceptual Mechanisms`, sitting
         # inside a function in PsyNeuLink's Predator-Prey script, used to match
@@ -793,8 +805,13 @@ def _find_section(source: str, section_name: str) -> tuple[int, int]:
             # Found the section header — skip the banner lines
             section_start = i
             # Skip banner lines (===... lines)
+            closed = False
             while section_start < len(lines) - 1:
                 section_start += 1
+                if lines[section_start].startswith("#") and "====" in lines[section_start]:
+                    if closed:
+                        break  # the next heading: this section is empty
+                    closed = True
                 if not lines[section_start].strip().startswith("#") and lines[section_start].strip() != "":
                     break
                 if lines[section_start].strip() == "":
@@ -806,7 +823,7 @@ def _find_section(source: str, section_name: str) -> tuple[int, int]:
     # Find end: next section banner or end of file
     section_end = len(lines)
     for i in range(section_start + 1, len(lines)):
-        if "====" in lines[i] and lines[i].strip().startswith("#"):
+        if i not in inside and "====" in lines[i] and lines[i].strip().startswith("#"):
             # Back up to before any blank lines before this banner
             section_end = i
             while section_end > section_start and lines[section_end - 1].strip() == "":
@@ -832,28 +849,17 @@ def _first_composition_line(source: str) -> int:
     except SyntaxError:
         return -1
 
-    def builds_composition(node: ast.AST) -> bool:
-        for inner in ast.walk(node):
-            if not isinstance(inner, ast.Call):
-                continue
-            func = inner.func
-            name = (
-                func.attr if isinstance(func, ast.Attribute)
-                else func.id if isinstance(func, ast.Name)
-                else None
-            )
-            if name and name.endswith("Composition"):
-                return True
-        return False
-
-    for stmt in tree.body:
-        if builds_composition(stmt):
-            # lineno is 1-based; the list index to insert *before* is one less.
-            first = min(
-                [stmt.lineno] + [d.lineno for d in getattr(stmt, "decorator_list", [])]
-            )
-            return max(0, first - 1)
+    for at, kinds in enumerate(model_sections.built_by(tree)):
+        if "composition" in kinds:
+            return model_sections.start_line(tree, at)
     return -1
+
+
+def _above_first_composition(source: str) -> int:
+    """Where something the first Composition uses goes when there is no section
+    for it: above the Composition, its comments and its heading. -1 for none."""
+    line = _first_composition_line(source)
+    return line if line < 0 else model_sections.above_comments(source.splitlines(), line)
 
 
 # The Function classes the Components panel offers (frontend pnlTypes.ts,
@@ -934,7 +940,10 @@ def _add_node(source: str, changes: dict) -> str:
     lines = source.splitlines()
     mech_start, mech_end = _find_section(source, "Mechanisms")
 
-    if mech_start >= 0:
+    # Never below the Composition that is to use it, whatever the heading says
+    # in a file with an order of its own (#806).
+    first = _first_composition_line(source)
+    if mech_start >= 0 and (first < 0 or mech_end <= first):
         # Insert at end of Mechanisms section
         lines.insert(mech_end, declaration)
     else:
@@ -947,7 +956,7 @@ def _add_node(source: str, changes: dict) -> str:
         # and occasionally wrong: PsyNeuLink's own Predator-Prey Sebastian
         # REDUCED.py ends inside `if __name__ == "__main__":`, so a top-level
         # declaration appended there is an unexpected indent. (#1129)
-        comp_line = _first_composition_line(source)
+        comp_line = _above_first_composition(source)
         if comp_line < 0:
             # Fall back to the old banner search, then to the end of the file.
             banner_start, _ = _find_section(source, "Compositions")
@@ -1086,17 +1095,16 @@ def _add_projection(source: str, changes: dict) -> str:
     elif proj_start >= 0:
         lines.insert(after, declaration)
     else:
-        # Append before compositions section
-        comp_start, _ = _find_section(source, "Compositions")
-        if comp_start >= 0:
-            lines.insert(comp_start - 1, declaration)
+        # Above the Composition, when both ends are there already.
+        comp_line = _above_first_composition(source)
+        if comp_line >= 0 and after is not None and after <= comp_line:
+            lines.insert(comp_line, declaration)
         else:
             # #253: a model without section headers. Appending at the end
             # put the declaration after the `comp.add_projection(...)` that
             # uses it, so the model failed with "name ... is not defined".
             # It goes straight after whichever of its sender and receiver is
             # defined later: the first place it can be defined.
-            after = _last_definition_line(source, [sender, receiver])
             if after is not None:
                 lines.insert(after, declaration)
             else:
@@ -1185,6 +1193,10 @@ def _append_to_composition(
             return "\n".join(lines)
 
     lines = source.splitlines()
+    at = _after_last_add(source, comp_var)
+    if at is not None:
+        lines.insert(at, statement)
+        return "\n".join(lines)
     last_add_idx = -1
 
     for i, line in enumerate(lines):
@@ -1203,6 +1215,26 @@ def _append_to_composition(
                 break
 
     return "\n".join(lines)
+
+
+def _after_last_add(source: str, comp_var: str) -> int | None:
+    """The line after the last top-level ``comp_var.add_node(…)`` or
+    ``add_projection(…)``, over however many lines it is written, or after
+    the statement that makes ``comp_var``. None when it can't tell (#806)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    made = added = None
+    for stmt in tree.body:
+        targets = getattr(stmt, "targets", [getattr(stmt, "target", None)])
+        if any(isinstance(n, ast.Name) and n.id == comp_var and isinstance(n.ctx, ast.Store)
+               for t in targets if t is not None for n in ast.walk(t)):
+            made = stmt.end_lineno
+        call = _comp_call(stmt, comp_var)
+        if call is not None and call[0] in ("add_node", "add_projection"):
+            added = stmt.end_lineno
+    return added or made
 
 
 def _adds_nodes(method: str) -> bool:
