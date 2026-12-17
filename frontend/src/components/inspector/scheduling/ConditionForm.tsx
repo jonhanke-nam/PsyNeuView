@@ -89,7 +89,7 @@ function problem(d: Any, c: Choices): string | null {
     const v = d.args[a.name];
     if (v === undefined) continue;
     if (a.kind === "node" && !v) return "Choose a node.";
-    if (a.kind === "function" && !(v as { name: string }).name) return NO_FUNCTION;
+    if (a.kind === "function" && !(v as { name: string }).name) return "There is nothing to add until the code has one.";
     if (a.kind === "passed" && (v as SpecValue[]).some((x) => x === "" || Number.isNaN(x))) return "Give a number.";
     if (a.kind === "nodes" && (v as unknown[]).length === 0) return "Choose at least one node.";
     if (a.kind === "count" && typeof v !== "object" && !(Number.isInteger(v) && (v as number) >= (entry!.least ?? 1))) {
@@ -361,7 +361,7 @@ function Fields({ draft, choices, onChange, inside, autoFocus, chosen, fontPx: s
           if (functions.length === 0) {
             return (
               <div key={a.name} data-testid="condition-no-function" style={{ color: "var(--pnv-text-secondary)" }}>
-                For instance:
+                {NO_FUNCTION} For instance:
                 <pre style={{ margin: "4px 0 0", fontSize: s(11), overflowX: "auto" }}>{FUNCTION_EXAMPLE}</pre>
               </div>
             );
