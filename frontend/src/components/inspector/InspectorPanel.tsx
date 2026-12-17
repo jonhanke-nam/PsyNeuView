@@ -36,6 +36,8 @@ import {
   expandMultiPort,
   formatLabeledValue,
   resolvePortDisplayName,
+  withPortElementNames,
+  writeElementNames,
   type ModelLabels,
 } from "@/utils/labels";
 import { getEnumChoices, matchEnumChoice } from "@/constants/paramEnums";
@@ -47,6 +49,8 @@ import { LearningSection } from "./LearningSection";
 import { compositionOf } from "@/utils/learningPathway";
 import { declaredKind, removePort, useAddPortDialog, useDeclaredPorts, type AddPortKind } from "@/utils/addPort";
 import { LabelsDictsSection } from "./LabelsDictsSection";
+import { recordAction } from "@/utils/history";
+import { useModelAccess } from "@/hooks/useModelAccess";
 import type { EditGroup, LabelKind } from "@/utils/labelEdits";
 import { logSeries } from "@/utils/logSeries";
 
@@ -470,6 +474,27 @@ export function InspectorPanel() {
       }
     },
     [filePath, setModelLabels, setYamlScrollIntent, addNotification],
+  );
+
+  // #827: name the elements of a port's value, one field each. Kept in the
+  // element-names file beside the model, never in its code; one Undo step.
+  const handleElementNames = useCallback(
+    async (varName: string, portKind: PortKind, portName: string, names: string[]) => {
+      if (!filePath) return;
+      const before = useModelStore.getState().modelLabels ?? null;
+      const next = withPortElementNames(before, varName, portKind, portName, names);
+      const after = Object.keys(next).length ? next : null;
+      const written = await writeElementNames(filePath, after);
+      if (written === null) {
+        addNotification("error", `Couldn't save the element names of ${varName}'s ${portName}.`);
+        return;
+      }
+      recordAction(`Named the elements of ${varName}'s ${portName}`, {
+        elementNames: { filePath, before, after: written ?? null },
+      });
+      setYamlScrollIntent({ node: varName, port: portName, kind: portKind, ts: Date.now() });
+    },
+    [filePath, setYamlScrollIntent, addNotification],
   );
 
   const schedules = useModelStore((s) => s.schedules);
@@ -1306,6 +1331,7 @@ export function InspectorPanel() {
             void removePort({ varName: data.varName, label: data.label || data.varName, kind, name })
           }
           onSetDisplayName={handlePortDisplayName}
+          onSetElementNames={handleElementNames}
           onSetSize={isViewOnly ? undefined : (value) => setNodeSize(data.varName, data.label || data.varName, value)}
         />
 
@@ -1675,6 +1701,7 @@ function PortsSection({
   declaredKind: kindInCode,
   onRemoveDeclared,
   onSetDisplayName,
+  onSetElementNames,
   onSetSize,
 }: {
   varName: string;
@@ -1697,6 +1724,8 @@ function PortsSection({
   declaredKind: (shownAs: PortKind, name: string) => AddPortKind | null;
   onRemoveDeclared: (kind: AddPortKind, name: string) => void;
   onSetDisplayName: (varName: string, kind: PortKind, portName: string, newLabel: string) => void;
+  /** #827: name the elements of a port's value. */
+  onSetElementNames: (varName: string, kind: PortKind, portName: string, names: string[]) => void;
   /** #699: write the mechanism's size (input_shapes=); null, or what went wrong. */
   onSetSize?: (value: string) => Promise<string | null>;
 }) {
@@ -1708,6 +1737,8 @@ function PortsSection({
   const inputNames = inputPorts.map((p) => p.name);
   const outputNames = outputPorts.map((p) => p.name);
   const open = useSectionOpen("ports");
+  // #827: a locked or protected model's element names aren't changed either.
+  const modelReadOnly = useModelAccess().readOnly;
 
   const renderList = (
     kind: PortKind,
@@ -1750,6 +1781,10 @@ function PortsSection({
               : resolveOutputLabels(modelLabels, varName, p.name, ports)
           }
           onSetDisplayName={(newLabel) => onSetDisplayName(varName, kind, p.name, newLabel)}
+          // #827: names the model's own code gives are changed there, not here.
+          namesFromCode={!!p.element_names?.length}
+          namesReadOnly={readOnly || modelReadOnly}
+          onSetElementNames={(names) => onSetElementNames(varName, kind, p.name, names)}
           // #409: light up this row when the YAML cursor is parked on it.
           // Reading the store at render is fine since cursor changes are
           // throttled by CodeMirror's update batching.
@@ -1860,6 +1895,9 @@ function PortRow({
   onRename,
   onRemove,
   onSetDisplayName,
+  namesFromCode = false,
+  namesReadOnly = false,
+  onSetElementNames,
   isYamlCursorTarget,
 }: {
   name: string;
@@ -1880,6 +1918,12 @@ function PortRow({
   // #404: write-back path for the display name. Undefined for kinds
   // we don't expose this affordance on (parameter ports).
   onSetDisplayName?: (newLabel: string) => void;
+  /** #827: the element names come from the model's code (PsyNeuLink), so they're shown, not edited. */
+  namesFromCode?: boolean;
+  /** #827: the model, or this node, is read only. */
+  namesReadOnly?: boolean;
+  /** #827: save the element names; blanks keep their place. */
+  onSetElementNames?: (names: string[]) => void;
   // #409: when true, the YAML editor's cursor is parked on this port's
   // entry. Render a subtle outline so the user can see the bidirectional
   // sync working as they navigate.
@@ -2003,40 +2047,19 @@ function PortRow({
         </Button>
       )}
     </div>
-    {/* #431: model-intrinsic element labels (resolved with three-layer
-        precedence). Read-only row — sidecar override + source-edit are
-        the writeback paths. Hidden when the port has no labels. */}
-    {elementNames && elementNames.length > 0 && (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          marginTop: 1,
-          marginLeft: 8,
-          flexWrap: "wrap",
-        }}
-        data-tip="Element labels (from PsyNeuLink element_names; sidecar overrides if set)"
-        data-testid="port-element-names"
-      >
-        <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>elements:</span>
-        {elementNames.map((label, i) => (
-          <span
-            key={`${label}-${i}`}
-            style={{
-              fontSize: s(10),
-              fontFamily: "var(--pnv-font-mono)",
-              color: "var(--pnv-text-secondary)",
-              background: "var(--pnv-surface-sunken)",
-              padding: "0 4px",
-              borderRadius: 2,
-            }}
-          >
-            {label}
-          </span>
-        ))}
-      </div>
-    )}
+    {/* #431, #827: the name of each element of the port's value, one field
+        each, saved to the element-names file beside the model. Shown as text
+        when they can't be changed here: a read-only model, or names the
+        model's own code gives. */}
+    <ElementNamesRow
+      portName={name}
+      size={shape.length > 0 ? shape[shape.length - 1] : 0}
+      names={elementNames}
+      editable={!!onSetElementNames && !namesReadOnly && !namesFromCode}
+      why={namesFromCode ? "Named in the model's code, so they are changed there." : namesReadOnly ? "The model is read only." : null}
+      fontScale={fontScale}
+      onSave={(names) => onSetElementNames?.(names)}
+    />
     {/* #404: optional display-name input (called "label:" before #459). Sidecar-only — saves to
         `<model>.elements.yaml` (or an older `.labels.yaml`), never touches model.py. Empty clears the
         override. Hidden for parameter ports (no save-back wired). */}
@@ -2072,6 +2095,120 @@ function PortRow({
         />
       </div>
     )}
+    </div>
+  );
+}
+
+// ─── ElementNamesRow (#827) ──────────────────────────────────────
+
+/**
+ * One field per element of a port's value: what each number means
+ * (`red_ink`, `green_ink`). Saved when focus leaves the row, or on Enter;
+ * Escape puts the names back. Read only, the names are text, as before.
+ */
+function ElementNamesRow({
+  portName,
+  size,
+  names,
+  editable,
+  why,
+  fontScale,
+  onSave,
+}: {
+  portName: string;
+  size: number;
+  names: string[] | null;
+  editable: boolean;
+  why: string | null;
+  fontScale: number;
+  onSave: (names: string[]) => void;
+}) {
+  const s = (base: number) => Math.round(base * fontScale);
+  const count = Math.max(size, names?.length ?? 0);
+  const shown = Array.from({ length: count }, (_, i) => names?.[i] ?? "");
+  const [drafts, setDrafts] = useState<string[]>(shown);
+  const [editing, setEditing] = useState(false);
+  // Escape leaves the row without saving what was typed.
+  const cancelled = useRef(false);
+  const key = shown.join("\u0000");
+  useEffect(() => {
+    if (!editing) setDrafts(key ? key.split("\u0000") : shown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, editing]);
+  if (count === 0 || (!editable && !(names && names.length > 0))) return null;
+
+  const commit = () => {
+    setEditing(false);
+    if (cancelled.current) {
+      cancelled.current = false;
+      return;
+    }
+    if (drafts.map((d) => d.trim()).join("\u0000") === shown.join("\u0000")) return;
+    onSave(drafts);
+  };
+  const chip: React.CSSProperties = {
+    fontSize: s(10),
+    fontFamily: "var(--pnv-font-mono)",
+    color: "var(--pnv-text-secondary)",
+    background: "var(--pnv-surface-sunken)",
+    padding: "0 4px",
+    borderRadius: 2,
+  };
+  return (
+    <div
+      style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 1, marginLeft: 8, flexWrap: "wrap" }}
+      data-tip={
+        editable
+          ? "What each number of this port's value means. Kept in the element-names file beside the model, never in its code; PsyNeuLink doesn't read them."
+          : `Element names. ${why ?? ""}`.trim()
+      }
+      data-testid="port-element-names"
+      onBlur={(e) => {
+        // Saved once focus leaves the row, not between its fields.
+        if (editable && !e.currentTarget.contains(e.relatedTarget as Node | null)) commit();
+      }}
+    >
+      <span style={{ fontSize: s(10), color: "var(--pnv-text-faint)" }}>elements:</span>
+      {editable
+        ? drafts.map((d, i) => (
+            <input
+              key={i}
+              type="text"
+              data-testid={`port-element-name-${portName}-${i}`}
+              aria-label={`Name of element ${i} of port ${portName}`}
+              value={d}
+              placeholder={String(i)}
+              onChange={(e) => {
+                const next = [...drafts];
+                next[i] = e.target.value;
+                setDrafts(next);
+                setEditing(true);
+              }}
+              onFocus={() => setEditing(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                if (e.key === "Escape") {
+                  cancelled.current = true;
+                  setDrafts(shown);
+                  setEditing(false);
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              style={{
+                ...chip,
+                border: "1px solid transparent",
+                outline: "none",
+                width: `${Math.max(2, (d || String(i)).length) + 1}ch`,
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--pnv-border-light)"; }}
+              onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) e.currentTarget.style.borderColor = "transparent"; }}
+            />
+          ))
+        : (names ?? []).map((label, i) => (
+            <span key={`${label}-${i}`} style={chip}>
+              {label || i}
+            </span>
+          ))}
     </div>
   );
 }
