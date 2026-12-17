@@ -15,13 +15,18 @@
  * self-loop's arc bulges out past its node, and an edge's label can sit past
  * both ends. So the bounds take in what the canvas actually drew — each
  * edge's path and label — measured on screen and read back in graph units.
+ *
+ * A rebuilt graph's nodes have no size until they are drawn and measured, a
+ * moment later (200 ms on a slow computer). Fitted then, each counts as a
+ * point, and the view was left centred on the nodes' corners (#818). So Fit
+ * waits for their sizes.
  */
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useReactFlow, useStoreApi, type Rect, type Viewport } from "@xyflow/react";
 import { useShowGraphCurves, type Point } from "@/stores/showGraphCurvesStore";
 import { fitAvoidingOverlays, fitInBox, type Box } from "@/utils/canvasFreeSpace";
-import { noteViewFitted } from "@/utils/viewFit";
+import { isViewUsers, noteViewFitted } from "@/utils/viewFit";
 
 /** The margin Fit leaves on every side, in screen pixels. */
 export const FIT_MARGIN_PX = 24;
@@ -125,15 +130,44 @@ export function overlayBoxes(domNode: Element | null | undefined, origin: { left
   return out;
 }
 
-export function useFitGraph(): () => void {
+/** Frames Fit waits for the nodes' sizes, some seconds, before it goes by the ones it has. */
+const MAX_FRAMES = 300;
+
+/**
+ * Run `fit` once `measured`, now if it already is: looked at on each frame,
+ * given up when `wanted` is no longer true. Returns the way to stop it.
+ */
+export function whenMeasured(
+  measured: () => boolean,
+  fit: () => void,
+  wanted: () => boolean = () => true,
+  nextFrame: (f: () => void) => number = requestAnimationFrame,
+  cancel: (id: number) => void = cancelAnimationFrame,
+): () => void {
+  let frame: number | null = null;
+  let left = MAX_FRAMES;
+  const look = () => {
+    frame = null;
+    if (!wanted()) return;
+    if (measured() || left-- <= 0) fit();
+    else frame = nextFrame(look);
+  };
+  look();
+  return () => {
+    if (frame !== null) cancel(frame);
+  };
+}
+
+/** Fit the graph; `fitted` runs once the view is set, which is later when the graph has just been rebuilt. */
+export function useFitGraph(): (fitted?: () => void) => void {
   const { setViewport, getNodes, getNodesBounds } = useReactFlow();
   const store = useStoreApi();
-  return useCallback(() => {
+  const stop = useRef<() => void>(() => undefined);
+  useEffect(() => () => stop.current(), []);
+  const fitNow = useCallback(() => {
     const nodes = getNodes();
     const { width, height, minZoom, maxZoom, domNode, transform } = store.getState();
     if (nodes.length === 0 || width === 0 || height === 0) return;
-    // A fitted view is the app's again: a change of space re-fits it (#533).
-    noteViewFitted();
     const curves = Object.values(useShowGraphCurves.getState().curves);
     const origin = domNode?.getBoundingClientRect() ?? { left: 0, top: 0 };
     const bounds = unionRect(
@@ -150,4 +184,20 @@ export function useFitGraph(): () => void {
       }),
     );
   }, [setViewport, getNodes, getNodesBounds, store]);
+  return useCallback((fitted) => {
+    stop.current();
+    const { width, height } = store.getState();
+    if (getNodes().length === 0 || width === 0 || height === 0) return;
+    // A fitted view is the app's again: a change of space re-fits it (#533).
+    noteViewFitted();
+    stop.current = whenMeasured(
+      () => [...store.getState().nodeLookup.values()].every((n) => n.hidden || n.measured.width || n.width),
+      () => {
+        fitNow();
+        fitted?.();
+      },
+      // Panned or zoomed while it waited: the view is the user's.
+      () => !isViewUsers(),
+    );
+  }, [fitNow, getNodes, store]);
 }
