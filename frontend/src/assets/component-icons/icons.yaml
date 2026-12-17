@@ -29,6 +29,10 @@ categories:
     file: functions.svg
     source: original
     meaning: "an italic f: a function"
+  conditions:
+    file: condition.svg
+    source: original
+    meaning: "a clock, as on a node that has a condition: when a node runs. Every condition has it (#770)"
   ports:
     file: ports.svg
     source: original

@@ -201,11 +201,8 @@ def test_the_one_shot_fallback_stops_a_spin(low_limits, tmp_path):
     assert result.get("run_limit") == "cpu", result
 
 
-def test_the_sandboxed_converter_stops_a_spin(low_limits, tmp_path):
-    from app.services import os_sandbox
+def test_the_converter_stops_a_spin(low_limits, tmp_path):
     from tests.test_assistant_runner_guard import client
-    if not os_sandbox.active():
-        pytest.skip("the converter runs in its own process only under the sandbox (PSYNEUVIEW_OS_SANDBOX=on)")
     model = _hostile(tmp_path / "Own", "cpu")
     t0 = time.time()
     r = client.post("/api/model/convert", json={"file_path": str(model), "backup": False})

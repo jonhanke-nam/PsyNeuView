@@ -304,6 +304,12 @@ When PsyNeuLink brings out a release, run
 and let CI test it. Read every failure: it is a bug of ours, a change in
 PsyNeuLink, or a test that assumed the old version, and the PR says which.
 
+**Every bundled model** (#765, #806). The tests that export or convert every
+demo, reference and Library model take about 10 minutes, so they run once, in
+their own job of `backend-tests.yml`, "backend pytest (every model)"; the other
+jobs skip them, and the nightly pip job runs them on PsyNeuLink's devel. A test joins by using the mark in `backend/tests/every_model.py`.
+To run them yourself: `PSYNEUVIEW_EVERY_MODEL=1 pytest <file>`.
+
 **The lock** (#247). `backend/uv.lock` holds every Python package at an exact
 version, PsyNeuLink's included, and CI builds from it with `uv sync --frozen`.
 The Mac app installs everything else from it, then the user's chosen

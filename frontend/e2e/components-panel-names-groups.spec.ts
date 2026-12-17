@@ -151,7 +151,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await page.keyboard.press("Tab");
     await expect(tooltip(page)).toHaveText("Projections: choose one to add");
     // Decision 12: every category has the chevron; a shortcut tile doesn't.
-    await expect(page.getByTestId("palette-category").locator('[data-testid="palette-category-mark"]')).toHaveCount(4);
+    await expect(page.getByTestId("palette-category").locator('[data-testid="palette-category-mark"]')).toHaveCount(5);
     const shortcut = page.locator('[data-testid="palette-item"][data-shortcut]').first();
     await expect(shortcut).toBeVisible();
     await expect(shortcut.locator('[data-testid="palette-category-mark"]')).toHaveCount(0);
@@ -163,7 +163,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     const labels = page.getByTestId("palette-category-label");
     // The full words (a soft hyphen marks where one may wrap).
     expect(await labels.evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\u00AD/g, "")))).toEqual(
-      ["Compositions", "Mechanisms", "Projections", "Functions"],
+      ["Compositions", "Mechanisms", "Projections", "Functions", "Conditions"],
     );
     // Never cut off: each fits inside its tile.
     for (const fits of await labels.evaluateAll((els) => els.map((e) => e.scrollWidth <= e.clientWidth + 0.5))) expect(fits).toBe(true);
@@ -178,7 +178,7 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
 
   test("decision 1: the old strip headings turn into labels", async ({ page }) => {
     await open(page, { start: "strip", extra: { "psyneuview.components.stripHeadings": "true" } });
-    await expect(page.getByTestId("palette-category-label")).toHaveCount(4);
+    await expect(page.getByTestId("palette-category-label")).toHaveCount(5);
   });
 
   test("decision 9: a strip menu closes once something is picked up with the mouse", async ({ page }) => {

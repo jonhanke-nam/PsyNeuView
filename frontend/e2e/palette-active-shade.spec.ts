@@ -77,7 +77,7 @@ test.describe("Components panel shades the active item (#387)", { tag: "@ci" }, 
 
     const palette = page.getByTestId("palette-sidebar");
     const categories = palette.getByTestId("palette-category");
-    await expect(categories).toHaveCount(4);
+    await expect(categories).toHaveCount(5);
     await categories.first().click();
     const flyout = page.getByTestId("palette-compact-flyout");
     await expect(flyout).toBeVisible();

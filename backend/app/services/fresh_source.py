@@ -64,14 +64,26 @@ class FreshSourceLoader(importlib.machinery.SourceFileLoader):
         return self.source_to_code(data, path)
 
 
-def module_spec(name: str, file_path: str):
-    """The spec to load the model at ``file_path`` as module ``name``.
+class _GivenTextLoader(FreshSourceLoader):
+    """Compiles the text it was given as the file's, which isn't read (#806)."""
+
+    def __init__(self, fullname, path, text: str):
+        super().__init__(fullname, path, track=False)
+        self._text = text
+
+    def get_data(self, path):
+        return self._text.encode("utf-8") if path == self.path else super().get_data(path)
+
+
+def module_spec(name: str, file_path: str, text: str | None = None):
+    """The spec to load the model at ``file_path`` as module ``name``. With
+    ``text``, as it would be if the file held that instead (#806).
 
     Use it in place of ``importlib.util.spec_from_file_location``. Helpers an
     earlier load imported that have since changed are forgotten first.
     """
     forget_changed()
-    loader = FreshSourceLoader(name, file_path, track=False)
+    loader = FreshSourceLoader(name, file_path, track=False) if text is None else _GivenTextLoader(name, file_path, text)
     return importlib.util.spec_from_file_location(name, file_path, loader=loader)
 
 

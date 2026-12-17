@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { useModelStore } from "./modelStore";
+import { registerConditions } from "@/utils/conditionItems";
 import type { Catalog } from "@/utils/schedule";
 
 interface State {
@@ -20,7 +21,10 @@ export const useConditionCatalogStore = create<State>((set) => ({
   load: () => {
     asking ??= fetch("/api/scheduling/conditions")
       .then(async (r) => {
-        if (r.ok) set({ catalog: (await r.json()) as Catalog });
+        if (!r.ok) return;
+        const catalog = (await r.json()) as Catalog;
+        registerConditions(catalog);
+        set({ catalog });
       })
       .catch(() => {})
       .finally(() => {

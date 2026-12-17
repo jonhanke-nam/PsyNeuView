@@ -171,6 +171,65 @@ jobs:
         run: .venv/bin/python -m pytest tests -q -ra -n auto --durations=30
 
 
+  # The tests that take every demo, reference and Library model through a whole
+  # export or conversion (#765, #806). They take about 10 minutes on 4 cores,
+  # which put the jobs above and below at their 60-minute limit, so they run
+  # here, once, beside them. The other jobs skip them (tests/every_model.py).
+  # A check of its own, not required on devel yet.
+  every-model:
+    name: backend pytest (every model)
+    needs: changes
+    # #991: the same condition as the job above, for the same reason.
+    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # PsyNeuLink pulls torch, whose default wheel bundles multi-GB CUDA
+      # libraries that exhaust the runner's root disk ([Errno 28]). Reclaim
+      # space before installing.
+      - name: Free up runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force || true
+          df -h /
+
+      # The Graphviz programs (`dot`) draw show_graph's picture for the
+      # show_graph tab. Without them the tests of that picture skip (#161).
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends graphviz
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        # No pip cache, for the reason the job above gives (#1368).
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # The same environment as the job above.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.11"
+          enable-cache: false
+
+      - name: Install backend from the lock, with CPU-only torch (#687)
+        run: scripts/ci-install-backend.sh --extra dev
+
+      - name: Run the every-model tests
+        working-directory: backend
+        env:
+          PSYNEUVIEW_ASSISTANT_EXPERIMENTAL: "0"
+          PSYNEUVIEW_EVERY_MODEL: "1"
+        run: .venv/bin/python -m pytest $(grep -rl "every_model import" tests) -q -ra -n auto --durations=30
+
   # The experimental AI assistant ON (#179, #200): the whole suite again, then
   # its security suites under the worker pool and the OS sandbox. A check of
   # its own, not required on devel yet, so the required checks keep their names.
