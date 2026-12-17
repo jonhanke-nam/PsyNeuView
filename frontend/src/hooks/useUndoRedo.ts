@@ -18,6 +18,7 @@ import { afterEdits, editsOut, historyTurn } from "@/utils/editQueue";
 import { asOneChange, textOfLastEdit, withTypedSince } from "@/utils/editorText";
 import { recordAction } from "@/utils/history";
 import { putBackSidecars, reloadSidecars } from "@/utils/checkpointSidecars";
+import { writeElementNames } from "@/utils/labels";
 import { applyView, captureView, rebuildGraphNow, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
 import { redoRefit, refitIsNewerThanTyping, undoRefit } from "@/utils/viewUndo";
@@ -348,6 +349,15 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
       const ordered = redo ? stashes : [...stashes].reverse();
       for (const s of ordered) await putBackSidecars(s.sidecarStash!.filePath, redo ? s.sidecarStash!.redo : s.sidecarStash!.undo);
       await reloadSidecars(filePath!, { positions: false });
+    }
+    // Element names given in the Inspector (#827): the file as it was before
+    // the oldest step undone, or after the newest step redone.
+    const named = crossed.filter((s) => s.elementNames && s.elementNames.filePath === filePath);
+    if (named.length) {
+      const byTime = [...named].sort((a, b) => a.timestamp - b.timestamp);
+      const names = redo ? byTime[byTime.length - 1].elementNames!.after : byTime[0].elementNames!.before;
+      const written = await writeElementNames(filePath!, names);
+      if (written === null) addNotification("error", "The element names couldn't be put back in their file.");
     }
     if (filePath) {
       // The layout sidecar is written, as a node move is when it is made.
