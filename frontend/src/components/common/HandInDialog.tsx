@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useDiaryStore, type HandIn } from "@/stores/diaryStore";
+import { exportFile } from "@/utils/exportFile";
 import { hasFileBridge, pickSavePath } from "@/utils/fileBridge";
 import { Button } from "./Button";
 import { diaryDictationControl } from "./DiaryPanel";
@@ -55,15 +56,11 @@ async function exportHandIn(id: string, handIn: HandIn): Promise<string | null> 
     throw new Error(typeof detail === "string" ? detail : `the server answered ${resp.status}`);
   }
   if (destination) return shortFolder((await resp.json()).saved);
-  const url = URL.createObjectURL(await resp.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = handIn.filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // After the click has been handled; revoking at once can cancel it.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // In a browser, through the one way the page gives a file (exportFile.ts):
+  // the Mac app took the path above.
+  const outcome = await exportFile(handIn.filename, await resp.blob(), "application/zip");
+  if (outcome.status === "canceled") return null;
+  if (outcome.status === "saved") return outcome.folder;
   return `your downloads, as ${handIn.filename}`;
 }
 
