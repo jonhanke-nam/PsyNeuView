@@ -192,6 +192,40 @@ RESULT_MARKER = "###PSYNEUVIEW_RESULT###"
 # cold-start fallback) are unaffected by these extra lines.
 PROGRESS_MARKER = "###PSYNEUVIEW_PROGRESS###"
 
+
+def _answer_privately() -> None:
+    """Answer the server on a channel nothing the model starts can write to (#832).
+
+    The worker answers on its standard output: a marker line, then the
+    answer. A program the model starts inherits that output, and one that
+    keeps writing after the model is done (a process left behind) can put a
+    line of its own between the two. The server then reads that line as the
+    answer and can't, and the open fails with a server error, "Failed to
+    parse worker output". The answer itself can be split the same way.
+
+    So the worker keeps a copy of its output for itself, which no program it
+    starts inherits (Python makes copies of descriptors non-inheritable,
+    PEP 446), and points its standard output at the null device. Only this
+    process can write an answer. What the model's programs print was never
+    shown (the server drops lines that aren't an answer), so nothing is
+    lost. Not to standard error: a program printing without pause filled
+    that pipe, and the worker's own writes to it then waited, until the
+    open's time limit. Called once, before anything of a model's runs.
+    """
+    import os
+
+    try:
+        out = sys.stdout.fileno()
+        sys.stdout.flush()
+        private = os.dup(out)
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, out)
+        os.close(devnull)
+    except (AttributeError, OSError, ValueError):
+        return  # no real output to protect (a test's captured one)
+    answers = os.fdopen(private, "w", encoding="utf-8", errors="replace", newline="\n")
+    sys.stdout = sys.__stdout__ = answers
+
 # Parameters to skip in introspection
 _SKIP_MECH_PARAMS = {
     "variable", "value", "execution_count", "num_executions",
@@ -6295,6 +6329,8 @@ def _run_forked_child(stdin_fd: int, write_end: int | None, token: str):
             # This child's output is its own pipe, never the server's.
             os.dup2(write_end, sys.stdout.fileno())
             os.close(write_end)
+            # Only this child answers on it, not what the model starts (#832).
+            _answer_privately()
         payload = _apply_task_sandbox(_read_line_unbuffered(stdin_fd) or "")
         # After the sandbox, so the watchdog's thread is inside it too.
         _install_orphan_watchdog(use_signal_timer=False)
@@ -6386,6 +6422,11 @@ if __name__ == "__main__":
     # new process, renamed or linked (#187). Not when a test imports this file.
     _guard.install_audit_hook(everywhere=True)
     _GUARD_FINGERPRINT = _guard.fingerprint()
+    # The answer goes where nothing the model starts can write (#832). Not
+    # the fork server's parent, which runs no model code and copies each
+    # child's answers to the server; each child does this for itself.
+    if not fork_server:
+        _answer_privately()
     # The worker never writes compiled files: while something is tracked the
     # guard refuses writes under the app's code and the installed packages,
     # and a model mustn't be able to pass a forged one off as Python's own.
