@@ -27,6 +27,9 @@ class NotTheSame(ValueError):
         self.lines = lines
         super().__init__("The converted model wouldn't be the same as this one, so nothing was changed. "
                          "It can't keep: " + "; ".join(lines) + ".")
+        #: The same, for a copy that wasn't saved.
+        self.copy_message = ("The converted copy wouldn't be the same model as this one, so it wasn't saved. "
+                             "It can't keep: " + "; ".join(lines) + ".")
 
 
 #: PsyNeuLink's own names for a nested Composition's way in and out, and a connection's port.
@@ -118,14 +121,21 @@ def differences(before: dict, after: dict) -> list[str]:
     return lines
 
 
-def require_same(file_path: str, text: str) -> str:
+def require_same(file_path: str, text: str, *, before_text: str | None = None, at: str | None = None) -> str:
     """Raise :class:`NotTheSame` unless ``text`` is the model that ``file_path``
-    holds. Returns what was compared, in words for the person."""
+    holds. Returns what was compared, in words for the person.
+
+    ``before_text``: the model is that text in ``file_path``'s place, not the
+    file as saved. ``at``: ``text`` is built where it is to be written, a copy's
+    place (#806), so the copy is what is compared. Neither is written."""
     from app.services.sandbox import run_in_sandbox
 
     def facts(new: bool, run: bool) -> dict:
-        params = {"file_path": file_path, "run": run, **({"text": text} if new else {})}
-        return run_in_sandbox("model_facts", params, timeout=RUN_SECONDS if run else None)
+        if new:
+            params = {"file_path": at or file_path, "text": text}
+        else:
+            params = {"file_path": file_path, **({"text": before_text} if before_text is not None else {})}
+        return run_in_sandbox("model_facts", {**params, "run": run}, timeout=RUN_SECONDS if run else None)
 
     before = facts(new=False, run=False)
     if "parts" not in before:
@@ -136,7 +146,11 @@ def require_same(file_path: str, text: str) -> str:
     if "parts" not in after:
         raise NotTheSame([f"a model that runs (the converted file stops with: {after.get('error')})"])
     lines = differences(before["parts"], after["parts"])
-    if not lines and after.get("problem") and not before.get("problem"):
+    stops = after.get("problem") if not before.get("problem") else None
+    if stops and lines:
+        # What it then lacks follows from where it stops: say that, not the list.
+        lines = [f"a model that builds (the converted file stops with {stops.get('type')}: {stops.get('message')})"]
+    elif stops:
         lines = ["a file that runs to its end"]
     if lines:
         raise NotTheSame(lines)

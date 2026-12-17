@@ -21,6 +21,8 @@ import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { editModel, replaceCode } from "@/utils/modelEdit";
+import { abbreviateHome } from "@/utils/modelTitle";
+import { requestSaveCopy } from "@/utils/saveRequest";
 import { isStandardFormat } from "@/utils/modelFormat";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
@@ -435,13 +437,13 @@ export function ConvertButton({
   filePath,
   compact = false,
   testId,
-  onConverted,
+  onDone,
 }: {
   filePath: string;
   compact?: boolean;
   testId?: string;
-  /** The model card closes: it covers the message that says what was compared. */
-  onConverted?: () => void;
+  /** The model card closes when this is done: it would cover the message, or the Save dialog. */
+  onDone?: () => void;
 }) {
   const access = useModelAccess();
   const [converting, setConverting] = useState(false);
@@ -465,7 +467,7 @@ export function ConvertButton({
       const edit = await editModel("/api/model/convert", { backup: true }, { step: "Converted to standard format" });
       if (edit.ok) {
         addNotification("success", `Converted to the standard format. ${edit.reply.compared ?? ""} Your original is kept as .original.py: Revert to Original brings it back.`);
-        onConverted?.();
+        onDone?.();
       } else if (Array.isArray(edit.detail?.loses)) {
         setLoses(edit.detail.loses);
         setConfirmOpen(true);
@@ -479,7 +481,24 @@ export function ConvertButton({
     }
   };
 
-  if (access.readOnly || !access.known) return null;
+  if (!access.known) return null;
+  // Not changed where it is: a converted copy instead (#806).
+  if (access.readOnly) {
+    return (
+      <Button
+        kind="secondary"
+        size={compact ? "slim" : "tall"}
+        data-testid={testId ? `${testId}-copy` : "convert-copy"}
+        data-closes-model-card
+        onClick={() => requestSaveCopy({ convert: true })}
+        style={compact ? undefined : { marginTop: 6 }}
+      >
+        Save a converted copy as…
+      </Button>
+    );
+  }
+  // In the person's own PsyNeuLink checkout: Convert changes PsyNeuLink's own file.
+  const checkout = access.editingPsyNeuLink ? abbreviateHome(access.checkoutRoot ?? "") : null;
   return (
     <>
       <Button
@@ -510,7 +529,8 @@ export function ConvertButton({
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--pnv-surface)", borderRadius: 12, display: "flex", flexDirection: "column", overflow: "hidden",
-              maxWidth: 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
+              // Wider with three buttons, so they stay on one line.
+              maxWidth: checkout !== null && !loses ? 540 : 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
             }}
           >
             <DialogHeader
@@ -532,6 +552,21 @@ export function ConvertButton({
                 </>
               ) : (
                 <>
+                  {checkout !== null && (
+                    <div
+                      data-testid="convert-checkout-warning"
+                      role="alert"
+                      style={{
+                        marginBottom: 12, padding: "10px 12px", borderRadius: 6, lineHeight: 1.45,
+                        border: "1px solid var(--pnv-warning-border)", background: "var(--pnv-warning-tint)",
+                        color: "var(--pnv-warning-text-on-tint)",
+                      }}
+                    >
+                      This file is inside your PsyNeuLink checkout{checkout ? <> at <code>{checkout}</code></> : null}.
+                      Converting changes PsyNeuLink&rsquo;s own file there. To leave it as it is, save a converted
+                      copy instead.
+                    </div>
+                  )}
                   This adds PsyNeuView's header at the top of your file, and section headings: Mechanisms, Projections
                   and Compositions. Your code, comments and functions stay as they are.
                   <br /><br />
@@ -544,7 +579,7 @@ export function ConvertButton({
                 </>
               )}
             </div>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
               {loses ? (
                 <Button kind="primary" onClick={close}>Close</Button>
               ) : (
@@ -552,6 +587,19 @@ export function ConvertButton({
                   <Button kind="secondary" onClick={close}>
                     Cancel
                   </Button>
+                  {checkout !== null && (
+                    <Button
+                      kind="secondary"
+                      data-testid="convert-copy-instead"
+                      onClick={() => {
+                        close();
+                        onDone?.();
+                        requestSaveCopy({ convert: true });
+                      }}
+                    >
+                      Save a converted copy instead
+                    </Button>
+                  )}
                   <Button kind="primary" onClick={doConvert}>
                     Convert
                   </Button>

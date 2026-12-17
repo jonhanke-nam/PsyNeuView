@@ -209,6 +209,25 @@ def convert_to_standard_format(file_path: str, backup: bool = True) -> tuple[str
     return new_source, compared
 
 
+def converted_copy(source_path: str, source: str, target: str) -> tuple[str, str]:
+    """``source``, the model at ``source_path``, in the standard format, for a
+    new file at ``target`` (#806: Save a converted copy as…). Built where the
+    copy goes and compared with the original before the caller writes it;
+    nothing is written here, and the original is never changed.
+
+    Returns the copy's text and what was compared in words.
+    """
+    require_runnable(source_path)
+    if assistant_review.is_tracked(source_path):
+        raise ValueError(
+            "the AI assistant wrote this file, and changed code has to be reviewed before it may run, so the "
+            "converted copy can't be compared with it. Nothing was saved."
+        )
+    new_source = standard_source(source)
+    compared = model_compare.require_same(source_path, new_source, before_text=source, at=target)
+    return new_source, compared
+
+
 def _as_written(path: Path) -> str:
     """The file's text with its own line endings."""
     with path.open(encoding="utf-8", newline="") as f:

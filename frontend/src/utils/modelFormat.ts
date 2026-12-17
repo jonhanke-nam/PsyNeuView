@@ -70,7 +70,7 @@ export const FORMAT_EXPLANATION: Record<ModelFormat, string> = {
  */
 export function convertNote(readOnly: boolean): string {
   return readOnly
-    ? "This file is read only, so it can't be converted. Save a copy as… gives you a copy that can."
+    ? "This file is read only, so it can't be converted where it is. Save a converted copy as… makes a converted copy to work on, and leaves this file as it is."
     : "Convert to Standard Format adds the header and section headings. Your code and comments stay as they are, " +
         "and your original is kept as .original.py.";
 }

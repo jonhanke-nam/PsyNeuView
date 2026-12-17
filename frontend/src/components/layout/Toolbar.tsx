@@ -303,6 +303,8 @@ export function Toolbar() {
   const [currentDemo, setCurrentDemo] = useState<string | null>(null);
   const [pristineSource, setPristineSource] = useState<string | null>(null);
   const [saveAsOpen, setSaveAsOpen] = useState(false);
+  // Save a converted copy as… (#806): the same dialog, for a .py copy in the standard format.
+  const [saveAsConvert, setSaveAsConvert] = useState(false);
   // The open model's file has a protection line (#1346): a .py copy is
   // written without it, and the dialog says so.
   const copyStartsUnprotected = useEditLockStore(
@@ -734,7 +736,10 @@ export function Toolbar() {
     return name + ".py";
   }, []);
 
-  const openSaveAs = useCallback(() => {
+  const openSaveAs = useCallback((e?: Event) => {
+    const convert = !!(e as CustomEvent<{ convert?: boolean }> | undefined)?.detail?.convert;
+    setSaveAsConvert(convert);
+    if (convert) setSaveAsDest("server");
     setSaveAsOpen(true);
     setSaveAsFormat("py");
     setExporting(false);
@@ -1625,6 +1630,7 @@ export function Toolbar() {
           overwrite,
           // #1244: the copy takes this model's layout, labels and index.
           source_path: filePath || null,
+          convert: saveAsConvert,
           ...modelViewOptions(), // #428
         }),
       });
@@ -1640,8 +1646,14 @@ export function Toolbar() {
           }
           return;
         }
+        if (saveAsConvert && resp.status === 422) {
+          // Not the same model: nothing was written, and the message says what it can't keep.
+          const err = await resp.json().catch(() => null);
+          addNotification("error", err?.detail?.message ?? "The converted copy wasn't saved.", { durationMs: 0 });
+          return;
+        }
         const detail = await errorDetail(resp);
-        addNotification("error", `Save failed: ${detail}`);
+        addNotification("error", `${saveAsConvert ? "Not saved" : "Save failed"}: ${detail}`);
         return;
       }
       const data = await resp.json();
@@ -1659,7 +1671,12 @@ export function Toolbar() {
       addRecentPath(newPath);
       setRecentPaths(getRecentPaths());
       refreshUserModels();
-      addNotification("success", `Saved as ${saveAsName.trim()}`);
+      addNotification(
+        "success",
+        saveAsConvert
+          ? `Saved a converted copy as ${saveAsName.trim()}, and opened it. ${data.compared ?? ""} The original is as it was.`
+          : `Saved as ${saveAsName.trim()}`,
+      );
       setSaveAsOpen(false);
       setSaveAsName("");
     } catch (e) {
@@ -1843,7 +1860,7 @@ export function Toolbar() {
   useMacMenuCommand(MAC_MENU_COMMANDS.importGithub, { enabled: true }, () => setGithubLoaderOpen(true));
   useMacMenuCommand(MAC_MENU_COMMANDS.developerTests, developerMode ? { enabled: true } : null, () => setDevTestsOpen(true));
   useMacMenuCommand(MAC_MENU_COMMANDS.save, { enabled: !!unsavedName, keys: macKeys("model.save") }, handleSave);
-  useMacMenuCommand(MAC_MENU_COMMANDS.saveCopy, { enabled: !!filePath }, openSaveAs);
+  useMacMenuCommand(MAC_MENU_COMMANDS.saveCopy, { enabled: !!filePath }, () => openSaveAs());
   useMacMenuCommand(MAC_MENU_COMMANDS.saveVersion, { enabled: !!filePath && versionsAvailable }, () =>
     useCheckpointsStore.getState().setSaveVersionOpen(true),
   );
@@ -2804,8 +2821,20 @@ export function Toolbar() {
               boxShadow: "var(--pnv-shadow-dialog)",
             }}
           >
-            <DialogHeader title="Save a copy as…" titleId="save-copy-title" onClose={() => { if (!exporting) setSaveAsOpen(false); }} />
+            <DialogHeader
+              title={saveAsConvert ? "Save a converted copy as…" : "Save a copy as…"}
+              titleId="save-copy-title"
+              onClose={() => { if (!exporting) setSaveAsOpen(false); }}
+            />
             <div style={{ padding: "16px 28px 24px" }}>
+            {saveAsConvert ? (
+              <div data-testid="save-copy-convert-note" style={{ fontSize: "var(--pnv-fs-13)", color: "var(--pnv-text-secondary)", marginBottom: 16, lineHeight: 1.5 }}>
+                The copy is in the standard format: PsyNeuView&rsquo;s header and section headings are added, and
+                every line of the model is kept. It is saved only if it is still the same model, and then opened.
+                The original isn&rsquo;t changed.
+              </div>
+            ) : (
+            <>
 
             <label style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-secondary)", marginBottom: 4 }}>
               Where
@@ -2861,6 +2890,8 @@ export function Toolbar() {
                 </option>
               ))}
             </select>
+            </>
+            )}
 
             {needsName ? (
               <>
@@ -3845,7 +3876,7 @@ function FormatBadge() {
             {FORMAT_EXPLANATION[format]}
             {!standard && ` ${convertNote(readOnly)}`}
           </div>
-          {!standard && filePath && !readOnly && (
+          {!standard && filePath && (
             <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 12px 12px" }}>
               <ConvertButton filePath={filePath} compact testId="format-note-convert" />
             </div>

@@ -101,6 +101,7 @@ from app.services import schedule_writer, trial_sets
 from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migrate as migrate_placement
 from app.services import sidecar_copy
 from app.services.converter import is_standardized_format, detect_format_issues, convert_to_standard_format, convert_star_imports
+from app.services.converter import converted_copy as convert_copy_of
 from app.services.file_types import FileType, classify_file, classify_upload
 from app.services.model_dirs import list_models, browse_directory, get_default_save_dir, _format_title
 from app.services.model_warnings import (
@@ -4510,6 +4511,9 @@ class SaveAsRequest(ModelViewRequest):
     # to the copy; omitted (a brand-new file, the dev-tests loader, an
     # import) there is nothing to carry.
     source_path: str | None = None
+    # Save a converted copy as… (#806): the copy is in the standard format,
+    # and is written only if it is the same model as the original.
+    convert: bool = False
 
 
 class SaveAsResponse(BaseModel):
@@ -4522,6 +4526,8 @@ class SaveAsResponse(BaseModel):
     labels: dict | None = None
     bundle: list[dict] = []
     sidecars: dict | None = None
+    # For a converted copy: what was compared, in words.
+    compared: str | None = None
 
 
 def _existing_targets_detail(existing: list[Path]) -> str:
@@ -4579,6 +4585,18 @@ def save_as(request: SaveAsRequest):
     # "# PsyNeuView: protected" line is about the original. A brand-new file
     # (no source_path) is written exactly as given.
     source = protection_line.strip_from_source(request.source) if request.source_path else request.source
+    compared = None
+    if request.convert:
+        if not request.source_path:
+            raise HTTPException(status_code=400, detail="A converted copy needs the model it is a copy of.")
+        try:
+            source, compared = convert_copy_of(request.source_path, source, str(target))
+        except (UnreviewedAssistantCode, run_limits.RunStopped):
+            raise
+        except model_compare.NotTheSame as e:
+            raise HTTPException(status_code=422, detail={"message": e.copy_message, "loses": e.lines})
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
     write_model_source(target, source)
     # Written, not run, if it is unreviewed assistant text under a new name (#179).
     assistant_review.refuse_unreviewed_text(str(target), source)
@@ -4600,6 +4618,7 @@ def save_as(request: SaveAsRequest):
         labels=labels,
         bundle=bundle,
         sidecars=sidecars,
+        compared=compared,
     )
 
 
