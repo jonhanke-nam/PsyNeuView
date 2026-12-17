@@ -95,10 +95,41 @@ def save_labels(
         if path.exists():
             path.unlink()
         return
-    # ``sort_keys=False`` preserves the user's mental ordering of nodes
-    # (and lets the file be diff-friendly when only one node's labels
-    # changed). ``default_flow_style=False`` keeps the block-style YAML
-    # the existing fixtures use.
-    ensure_parent(path).write_text(
-        yaml.safe_dump(labels, sort_keys=False, default_flow_style=False)
-    )
+    path = ensure_parent(path)
+    old = path.read_text() if path.exists() else ""
+    path.write_text(_as_yaml(labels, _header(old)))
+
+
+class _Dumper(yaml.SafeDumper):
+    """Lists of names on one line, ``[red_ink, green_ink]``, as people write them (#827)."""
+
+
+def _represent_list(dumper: yaml.SafeDumper, data: list) -> yaml.Node:
+    flat = all(isinstance(x, (str, int, float, bool)) or x is None for x in data)
+    return dumper.represent_sequence("tag:yaml.org,2002:seq", data, flow_style=flat)
+
+
+_Dumper.add_representer(list, _represent_list)
+
+
+def _header(text: str) -> str:
+    """The comments a file starts with, and the blank lines after them: kept
+    when PsyNeuView writes the file again (#827)."""
+    kept: list[str] = []
+    for line in text.splitlines(keepends=True):
+        if line.strip() and not line.lstrip().startswith("#"):
+            break
+        kept.append(line)
+    return "".join(kept) if any(line.strip() for line in kept) else ""
+
+
+def _as_yaml(labels: dict[str, Any], header: str = "") -> str:
+    """The file's text: its header, then each node's block, a blank line apart.
+    ``sort_keys=False`` keeps the nodes in the order given, so a change to one
+    node's names changes only its lines."""
+    blocks = [
+        yaml.dump({name: entry}, Dumper=_Dumper, sort_keys=False, default_flow_style=False,
+                  allow_unicode=True, width=10_000)
+        for name, entry in labels.items()
+    ]
+    return header + "\n".join(blocks)
