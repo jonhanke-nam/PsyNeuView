@@ -16,9 +16,6 @@ import {
   panelMaxWidth,
   usePaletteStore,
 } from "@/stores/paletteStore";
-import { isProtected, usePnlSourceStore } from "@/stores/pnlSourceStore";
-import { useEditLockStore } from "@/stores/editLockStore";
-import { requestSaveCopy } from "@/utils/saveRequest";
 import {
   PNL_TAXONOMY_TREE,
   PANEL_TAXONOMY,
@@ -28,7 +25,6 @@ import {
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
 import {
-  READ_ONLY_NOTE,
   categoryTooltip,
   displayName,
   groupPathText,
@@ -42,11 +38,16 @@ import {
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
+import { PanelReadOnlyBox, pickOf } from "./PanelReadOnlyBox";
+import { useModelAccess } from "@/hooks/useModelAccess";
 import { Button } from "@/components/common/Button";
 import { PanelEdgeHandle } from "@/components/common/PanelEdgeHandle";
 import { DisclosureArrow } from "@/components/common/Disclosure";
 import { usePlaceModeStore } from "@/stores/placeModeStore";
 import { RECENT_MAX, countLeaves, recentItems as categoryRecents, treeLevel } from "@/utils/menuSections";
+
+/** Picks a component up; `row` is the row or strip shortcut it was asked for from. */
+type AddComponent = (item: PnlObjectDef, viaKeyboard: boolean, row: HTMLElement) => void;
 
 /** #354: the drag is over, dropped or not. */
 const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
@@ -95,11 +96,12 @@ function useWindowWidth(): number {
 export function PaletteSidebar() {
   const filePath = useModelStore((s) => s.filePath);
   const addNotification = useNotificationStore((s) => s.addNotification);
-  // #624: a model that can't be changed (a PsyNeuLink Library model, or one
-  // locked view only): nothing can be added, so the panel says so instead.
-  const pnlProtected = usePnlSourceStore((s) => isProtected(s.status));
-  const viewOnly = useEditLockStore((s) => s.mode === "viewOnly");
-  const readOnly = !!filePath && (pnlProtected || viewOnly);
+  // #624: nothing can be added to a model that can't be changed, so the rows
+  // are greyed. Why, and what helps, is said when someone tries (#767).
+  const access = useModelAccess();
+  const readOnly = !!filePath && access.readOnly;
+  const [tried, setTried] = useState<HTMLElement | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   // #620: the Advanced group, only with Show advanced components on.
   const showAdvanced = usePaletteStore((s) => s.showAdvanced);
   const unavailable = usePaletteStore((s) => s.unavailable);
@@ -164,10 +166,20 @@ export function PaletteSidebar() {
   // #553: never hidden. Folded, it is the icon strip, and the edge tab is
   // always there to open it again.
 
-  const handleAdd = (item: PnlObjectDef, viaKeyboard = false) => {
+  // Another model, another reason or none any more, or the list it was in
+  // gone: not what was tried.
+  const flyoutQuery = usePaletteStore((s) => s.flyoutQuery);
+  useEffect(() => setTried(null), [filePath, access.reason, isCompact, compactFlyoutNodeId, searchQuery, flyoutQuery]);
+  const triedReadOnly = (row: HTMLElement) => {
+    setTried(row);
+    // Tab goes on from here to the box's button, also after a click or a drag.
+    pickOf(row).focus({ preventScroll: true });
+  };
+
+  const handleAdd: AddComponent = (item, viaKeyboard, row) => {
     if (!filePath) return;
     if (readOnly) {
-      addNotification("info", READ_ONLY_NOTE);
+      triedReadOnly(row);
       return;
     }
     // #620: this PsyNeuLink can't make it; say why rather than add it.
@@ -213,6 +225,7 @@ export function PaletteSidebar() {
   const handleDragStart = (e: DragEvent, item: PnlObjectDef) => {
     if (readOnly || usePaletteStore.getState().unavailable?.[item.type]) {
       e.preventDefault();
+      if (readOnly) triedReadOnly(e.currentTarget as HTMLElement);
       return;
     }
     e.dataTransfer.setData(
@@ -281,6 +294,7 @@ export function PaletteSidebar() {
 
   return (
     <div
+      ref={panelRef}
       data-testid="palette-sidebar"
       data-read-only={readOnly ? "true" : undefined}
       // #624: the add actions are greyed while the model is read only.
@@ -379,9 +393,6 @@ export function PaletteSidebar() {
           />
         </div>
       )}
-
-      {/* #624: nothing can be added to a read-only model. */}
-      {readOnly && !isCompact && <ReadOnlyNote />}
 
       {/* Scrollable content */}
       <div
@@ -507,41 +518,22 @@ export function PaletteSidebar() {
         <CompactFlyout
           nodeId={compactFlyoutNodeId}
           tree={taxonomy}
-          readOnly={readOnly}
           favorites={favorites}
           onAdd={handleAdd}
           onDragStart={handleDragStart}
         />
       )}
-    </div>
-  );
-}
-
-/** #624: why nothing can be added, and the way out. */
-function ReadOnlyNote() {
-  return (
-    <div
-      data-testid="palette-read-only"
-      role="note"
-      style={{
-        margin: "4px 12px",
-        padding: "6px 8px",
-        fontSize: "var(--pnv-fs-11)",
-        color: "var(--pnv-warning-tag-text)",
-        background: "var(--pnv-warning-tint)",
-        border: "1px solid var(--pnv-warning-tag-border)",
-        borderRadius: 4,
-        display: "flex",
-        alignItems: "baseline",
-        gap: 6,
-        flexWrap: "wrap",
-        flexShrink: 0,
-      }}
-    >
-      <span>{READ_ONLY_NOTE}</span>
-      <Button kind="link" data-testid="palette-save-copy" onClick={requestSaveCopy} style={{ whiteSpace: "nowrap" }}>
-        Save a copy…
-      </Button>
+      {/* #767: after the lists, so it is read and reached after the row tried. */}
+      <PanelReadOnlyBox
+        access={access}
+        tried={tried}
+        onClose={() => {
+          setTried(null);
+          if (tried) pickOf(tried).focus({ preventScroll: true });
+        }}
+        panel={panelRef}
+        compact={isCompact}
+      />
     </div>
   );
 }
@@ -564,7 +556,7 @@ function TreeNode({
   label?: string;
   depth: number;
   favorites: string[];
-  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onAdd: AddComponent;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
   /**
    * A category row (the open panel's top level). #706: a strip menu's tree
@@ -676,7 +668,7 @@ function TreeLevelView({
   node: TaxonomyNode;
   depth: number;
   favorites: string[];
-  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onAdd: AddComponent;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
   const level = treeLevel(node);
@@ -724,7 +716,7 @@ function RecentSection({
 }: {
   category: TaxonomyNode;
   favorites: string[];
-  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onAdd: AddComponent;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
   const show = usePaletteStore((s) => s.showRecent);
@@ -803,7 +795,7 @@ function PaletteLeaf({
   groupText?: string;
   /** #372: a shortcut in the icon strip, which the tooltip names. */
   shortcut?: "favourite" | "recent";
-  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onAdd: AddComponent;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
   onToggleFavorite: () => void;
 }) {
@@ -827,12 +819,15 @@ function PaletteLeaf({
         draggable
         onDragStart={(e) => onDragStart(e, item)}
         onDragEnd={endDrag}
-        onClick={() => onAdd(item)}
+        onClick={(e) => onAdd(item, false, e.currentTarget)}
         // A strip icon is a button to the keyboard too: Tab reaches it, and
         // Enter or Space picks it up as a click does.
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => activateOnKey(e, () => onAdd(item, true))}
+        onKeyDown={(e) => {
+          const tile = e.currentTarget;
+          activateOnKey(e, () => onAdd(item, true, tile));
+        }}
         aria-label={title}
         data-testid="palette-item"
         // #608 decision 10: the panel's own tooltip, kept in the window.
@@ -870,7 +865,7 @@ function PaletteLeaf({
       draggable
       onDragStart={(e) => onDragStart(e, item)}
       onDragEnd={endDrag}
-      onClick={() => onAdd(item)}
+      onClick={(e) => onAdd(item, false, e.currentTarget)}
       data-testid="palette-item"
       data-type={item.type}
       data-armed={armed ? "true" : undefined}
@@ -924,7 +919,10 @@ function PaletteLeaf({
         aria-pressed={armed}
         data-testid="palette-item-pick"
         data-flyout-item=""
-        onKeyDown={(e) => activateOnKey(e, () => onAdd(item, true))}
+        onKeyDown={(e) => {
+          const row = e.currentTarget.parentElement!;
+          activateOnKey(e, () => onAdd(item, true, row));
+        }}
         // #622: the name gives way (an ellipsis; the row's tooltip has it in
         // full), never the base tag beside it.
         style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", color: "var(--pnv-text-body)" }}
@@ -1200,7 +1198,6 @@ function CompactCategoryIcon({
 function CompactFlyout({
   nodeId,
   tree,
-  readOnly,
   favorites,
   onAdd,
   onDragStart,
@@ -1208,9 +1205,8 @@ function CompactFlyout({
   nodeId: string;
   /** The panel's tree, as shown (#619, #620). */
   tree: TaxonomyNode[];
-  readOnly: boolean;
   favorites: string[];
-  onAdd: (item: PnlObjectDef, viaKeyboard?: boolean) => void;
+  onAdd: AddComponent;
   onDragStart: (e: DragEvent, item: PnlObjectDef) => void;
 }) {
   // #706: a strip menu is the folding tree rooted at its category.
@@ -1369,7 +1365,6 @@ function CompactFlyout({
           />
         </div>
       )}
-      {readOnly && <ReadOnlyNote />}
       {/* Body */}
       <div
         role="group"

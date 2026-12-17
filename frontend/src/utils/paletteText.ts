@@ -138,9 +138,6 @@ export const PLACE_HINTS: Record<PaletteKind, string> = {
   port: "a port belongs to a mechanism; this panel can't add one to a mechanism",
 };
 
-/** #624: why nothing can be added to the open model. */
-export const READ_ONLY_NOTE = "This model is read-only. Save a copy to edit.";
-
 /** A component row's tooltip: its name in full, then how to place it. */
 export function rowTooltip(item: Pick<PnlObjectDef, "type" | "advanced">, isDefault = false): string {
   const base = `${rowFullName(item, isDefault)} — ${PLACE_HINTS[paletteKind(item.type)]}`;

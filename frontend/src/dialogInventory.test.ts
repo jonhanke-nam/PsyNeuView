@@ -200,7 +200,9 @@ describe("dialog inventory (#1289)", () => {
         const viaMenuBar = /import \{[^}]*\buseMenuBarMenu\b[^}]*\} from "[^"]*menuBar"/.test(source);
         expect(imports("useDismiss") || viaMenuBar, `${r.name}: ${rel(r.file)} should close with useDismiss`).toBe(true);
       } else {
-        expect(imports("DialogCloseButton"), `${r.name}: ${rel(r.file)} should draw its × with DialogCloseButton`).toBe(true);
+        // The read-only boxes (#767) share common/ReadOnlyNotice, which draws it.
+        const viaReadOnlyNotice = /import \{[^}]*\bReadOnlyNotice\b[^}]*\} from "@\/components\/common\/ReadOnlyNotice"/.test(source);
+        expect(imports("DialogCloseButton") || viaReadOnlyNotice, `${r.name}: ${rel(r.file)} should draw its × with DialogCloseButton`).toBe(true);
       }
     }
   });
