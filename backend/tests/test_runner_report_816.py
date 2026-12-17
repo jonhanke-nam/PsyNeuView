@@ -23,6 +23,11 @@ FACTS = {"version": "9.8.7", "torch": True, "llvm": False, "debugger_hook": True
 @pytest.fixture(autouse=True)
 def _own_report(monkeypatch):
     monkeypatch.setattr(runner_report, "_report", {"status": "unknown", "facts": None, "error": None})
+    yield
+    # A runner started here told this test's report, which is now put back:
+    # left running, it would never tell the real one, and the next star import
+    # waited two minutes for it (#840). Stopped, it is started again when asked.
+    sandbox.shutdown_workers()
 
 
 def _ask():
@@ -159,3 +164,17 @@ def test_a_whole_session_leaves_psyneulink_out_of_the_server(tmp_path):
     assert out["used"]["loaded"] == [], "something in the server imported it"
     assert out["switched"] == {"health": "import_failed", "hook": None, "loaded": []}
     assert "a part it needs is missing" in out["opening"]
+
+
+def test_a_star_import_starts_a_runner_that_was_stopped():
+    """With the runner stopped and its report forgotten, nothing would say the
+    names again: the conversion waited its whole two minutes and gave up (#840)."""
+    import time
+
+    sandbox.shutdown_workers()
+    runner_report.forget()
+    source = "from psyneulink import *\na = TransferMechanism()\n"
+    t0 = time.time()
+    converted, was = converter.convert_star_imports(source)
+    assert was and "pnl.TransferMechanism" in converted
+    assert time.time() - t0 < sandbox.WORKER_READY_TIMEOUT / 2
