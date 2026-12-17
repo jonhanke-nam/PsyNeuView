@@ -75,7 +75,8 @@ def crash_signal(returncode: int | None) -> int | None:
 
 #: What a task was doing, in a message.
 _DOING = {"run": "running the model", "learn": "learning", "introspect": "opening the model",
-          "show_graph": "drawing show_graph"}
+          "show_graph": "drawing show_graph", "model_facts": "converting the model",
+          "mdf_script": "importing the MDF file"}
 
 
 def message(entry: dict) -> str:
@@ -88,6 +89,16 @@ def message(entry: dict) -> str:
         "It has been restarted, so you can try again. If it happens again, please use "
         "Report a Problem: the crash is listed in its diagnostics."
     )
+
+
+def ended_itself(returncode: int | None, *, task: str | None) -> dict:
+    """The answer for a worker that ended without a crash, an error or an
+    answer (#817): something in the model ended Python, with ``os._exit``."""
+    doing = _DOING.get(task or "", "working on the model")
+    return {"error": (
+        f"Python ended while {doing} (exit code {returncode}), without an error message. Something in the "
+        "file, or in a library it uses, ends Python itself, for example with os._exit()."
+    )}
 
 
 def record(returncode: int | None, *, task: str | None, worker: str, model: str | None = None,

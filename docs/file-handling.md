@@ -118,6 +118,22 @@ YAML is the preferred default for human-readable MDF export; JSON is offered for
 tools that require it. Bare `.json` / `.yaml` are accepted on Open only if their
 content sniffs as valid MDF (see [`file-conventions.md`](./file-conventions.md)).
 
+### Importing an MDF file is as protected as opening a model
+
+Import files only from people you trust, whatever their format. PsyNeuView
+gives an MDF import every protection a `.py` model gets (#817):
+
+| Protection | A `.py` model | An imported MDF file |
+| --- | --- | --- |
+| Runs in the model runner, never in PsyNeuView itself | Yes | Yes |
+| The time limit for opening a model, and the limits on memory and processor time | Yes | Yes |
+| What the AI assistant wrote is refused until you review it | Yes | Yes, recognized by its content |
+| The operating-system sandbox | Every run, if you chose that; otherwise a run that may reach a file the assistant wrote and you haven't reviewed | Every import, if you chose that; otherwise any import while there is such a file |
+
+The sandbox and the review belong to the experimental AI assistant. With it
+off, which is the default, neither kind of file is sandboxed. The Python model an
+import makes is then opened like any other.
+
 ## Bundle spec (`.pnlproject`)
 
 A `.pnlproject` is a zip with a `manifest.json` inventory plus the files it
