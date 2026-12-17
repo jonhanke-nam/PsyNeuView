@@ -24,7 +24,7 @@ function cells(line: string): string[] {
 
 /** The rows of "The set": any table line whose second cell is a `code` id. */
 function documented() {
-  // Only real table lines, not the TODO block inside an HTML comment.
+  // Only real table lines, not the to-do block inside an HTML comment.
   const withoutComments = markdown.replace(/<!--[\s\S]*?-->/g, "");
   const rows: { id: string; label: string; mac: string; other: string; group: string }[] = [];
   for (const line of withoutComments.split("\n")) {

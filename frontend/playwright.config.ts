@@ -184,6 +184,7 @@ const harnessEnv: Record<string, string> = {
   PSYNEUVIEW_TEST_FORBIDDEN_WRITES: [
     realAppData,
     path.join(realHome, ".psyneuview.json"),
+    // the old name's settings file, still read for compatibility
     path.join(realHome, ".psynewview.json"),
   ].join(path.delimiter),
   PSYNEUVIEW_TEST_FORBIDDEN_WRITES_LOG: realHomeWritesLog,

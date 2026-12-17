@@ -494,7 +494,7 @@ nothing. What still needs the real home is only read from it:
 - **The crash guard** reads the real `~/Library/Logs/DiagnosticReports`.
 
 **The guard.** The backend and every model worker it starts refuse any write
-under the real `~/.psyneuview`, `~/.psyneuview.json` or `~/.psynewview.json`
+under the real `~/.psyneuview`, `~/.psyneuview.json` or the old name's `~/.psynewview.json`
 (an audit hook, `backend/app/services/real_home_guard.py`, armed only by the
 harness's `PSYNEUVIEW_TEST_FORBIDDEN_WRITES`) and log it; the global
 teardown (`e2e/realHomeGuard.teardown.ts`) fails the run on any, naming the
