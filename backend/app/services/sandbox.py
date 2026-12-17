@@ -136,6 +136,8 @@ class WarmWorker:
         """Start a worker process in persistent mode and wait until it is
         ready. Returns it, or None if it couldn't be started."""
         t0 = time.time()
+        # Only the latest start's word about PsyNeuLink is kept (#816).
+        ticket = runner_report.starting() if type(self) is WarmWorker else None
         try:
             proc = subprocess.Popen(
                 [sys.executable, WORKER_PATH, self.MODE],
@@ -219,7 +221,7 @@ class WarmWorker:
                 else:
                     why = f"the model runner did not start within {WORKER_READY_TIMEOUT} seconds"
                 logger.error(f"{self.NAME} could not start: {why}")
-                self._report_start(why, None)
+                self._report_start(why, None, ticket)
                 try:
                     proc.kill()
                 except Exception:
@@ -228,27 +230,28 @@ class WarmWorker:
                 return None
 
             elapsed = time.time() - t0
-            self._report_start(None, ready_line[len(READY_MARKER):])
+            self._report_start(None, ready_line[len(READY_MARKER):], ticket)
             # Named by kind (#518): a pool worker is the safe path, so the log says which ran.
             logger.info(f"[perf] {self.NAME} started in {elapsed:.2f}s (PID {proc.pid})")
             self._notify_ready(True, elapsed)
             return proc
         except Exception as e:
             logger.error(f"Failed to start warm worker: {e}")
-            self._report_start(f"the model runner did not start: {e}", None)
+            self._report_start(f"the model runner did not start: {e}", None, ticket)
             self._notify_ready(False, time.time() - t0)
             return None
 
-    def _report_start(self, why_not: str | None, said: str | None) -> None:
+    def _report_start(self, why_not: str | None, said: str | None,
+                      ticket: "runner_report.Ticket | None" = None) -> None:
         """Keep what the runner said about PsyNeuLink as it started (#816).
         Only the warm worker's word counts: a pool worker can be ended while
         it starts, which says nothing about PsyNeuLink."""
         if type(self) is not WarmWorker:
             return
         if why_not is not None:
-            runner_report.failed(why_not)
+            runner_report.failed(why_not, ticket)
         elif said:
-            runner_report.ready(json.loads(said))
+            runner_report.ready(json.loads(said), ticket)
 
     @staticmethod
     def _kill(proc: subprocess.Popen | None) -> None:

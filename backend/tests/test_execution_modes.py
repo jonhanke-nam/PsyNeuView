@@ -44,7 +44,8 @@ def test_unavailable_modes_carry_a_reason():
 
 def test_endpoint_shape(monkeypatch):
     facts = execution_modes.probe()
-    monkeypatch.setattr(runner_report, "_report", {"status": "ready", "facts": facts, "error": None})
+    monkeypatch.setattr(runner_report, "_state", runner_report._State())
+    runner_report.ready(facts)
     resp = client.get("/api/execution-modes")
     assert resp.status_code == 200
     body = resp.json()

@@ -117,6 +117,40 @@ def test_a_ready_line_that_comes_with_what_was_printed_before_it_is_read(tmp_pat
         worker._kill(worker._proc)
 
 
+def test_what_an_earlier_start_says_after_a_switch_is_not_kept():
+    """A restart forgets first and then waits for a start already under way;
+    that start, of the PsyNeuLink being replaced, finishes after the forget.
+    Its word is not kept, and nothing is claimed until the new one speaks."""
+    before = runner_report.starting()
+    runner_report.forget()  # a switch of PsyNeuLink
+    assert runner_report.ready(FACTS, before) is False
+    assert runner_report.current()["status"] == "unknown"
+    after = runner_report.starting()
+    assert runner_report.ready({**FACTS, "version": "10.0"}, after) is True
+    assert runner_report.facts()["version"] == "10.0"
+
+
+def test_of_two_starts_the_later_ones_word_is_kept():
+    first, second = runner_report.starting(), runner_report.starting()
+    runner_report.ready({**FACTS, "version": "10.0"}, second)
+    assert runner_report.failed("ImportError: old", first) is False
+    assert runner_report.facts()["version"] == "10.0"
+
+
+def test_a_start_from_before_the_report_was_replaced_tells_its_own_report():
+    """Each start tells the report it began with: one already starting when
+    a test put in its own can't write into the test's (#840)."""
+    real = runner_report._state
+    ticket = runner_report.starting()
+    runner_report._state = runner_report._State()
+    try:
+        runner_report.ready(FACTS, ticket)
+        assert runner_report.current()["status"] == "unknown"
+        assert real.report["facts"] == FACTS
+    finally:
+        runner_report._state = real
+
+
 def test_a_pool_workers_end_says_nothing_about_psyneulink():
     runner_report.ready(FACTS)
     sandbox._PoolMember(None)._report_start("ended while starting", None)

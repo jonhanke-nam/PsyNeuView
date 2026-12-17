@@ -16,7 +16,8 @@ from app.services import pnl_health, runner_report
 @pytest.fixture(autouse=True)
 def _the_runner_loaded_it(monkeypatch):
     """The model runner says whether PsyNeuLink imports (#816)."""
-    monkeypatch.setattr(runner_report, "_report", {"status": "ready", "facts": {}, "error": None})
+    monkeypatch.setattr(runner_report, "_state", runner_report._State())
+    runner_report.ready({})
 
 
 class FakeDist:
