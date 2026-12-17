@@ -5,6 +5,10 @@ changed in the **Inspector**, in plain words, with PsyNeuLink's own name for it
 beneath (decided in [#770](https://github.com/jonhanke-nam/PsyNeuView/issues/770),
 which removed the separate Scheduler tab).
 
+New to it? The tutorial [Scheduling: when each node runs](tutorials/18-scheduling.md),
+also a guided walkthrough, goes through reading, adding and fixing a
+condition on a three-node demo.
+
 ## First principle: the code is the source of truth
 
 Every change is one statement in the model's `.py`:
