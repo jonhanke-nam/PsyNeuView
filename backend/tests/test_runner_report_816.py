@@ -22,7 +22,20 @@ FACTS = {"version": "9.8.7", "torch": True, "llvm": False, "debugger_hook": True
 
 @pytest.fixture(autouse=True)
 def _own_report(monkeypatch):
-    monkeypatch.setattr(runner_report, "_report", {"status": "unknown", "facts": None, "error": None})
+    """A report and a model runner of the test's own. A runner of this process
+    that was started, or is starting, before the test keeps telling the real
+    report, never this one; one started here tells only this one, and ends
+    with the test. Before, a test's runner told a copy that was then thrown
+    away, and the next star import waited two minutes (#840)."""
+    monkeypatch.setattr(runner_report, "_state", runner_report._State())
+    monkeypatch.setattr(sandbox, "_warm_worker", None)
+    yield
+    with sandbox._warm_worker_lock:
+        ours = sandbox._warm_worker
+    if ours is not None:
+        with ours._lock:
+            ours._kill(ours._proc)
+            ours._proc = None
 
 
 def _ask():
@@ -80,6 +93,30 @@ def test_a_restart_replaces_what_was_said_before(tmp_path, monkeypatch):
         worker._kill(worker._proc)
 
 
+def test_a_ready_line_that_comes_with_what_was_printed_before_it_is_read(tmp_path, monkeypatch):
+    """A library's greeting and the ready line, in one write. readline() after
+    a select took both into its own buffer, the select never fired again, and
+    a runner that had started was given up on after two minutes (the rc4
+    batch, #840). Which happened depended on how busy the machine was."""
+    stub = tmp_path / "stub_worker.py"
+    ready = sandbox.READY_MARKER + json.dumps(FACTS)
+    stub.write_text(textwrap.dedent(f"""
+        import sys
+        sys.stdout.write("a library's greeting\\n" + {ready!r} + "\\n")
+        sys.stdout.flush()
+        for _ in sys.stdin:
+            pass
+    """))
+    monkeypatch.setattr(sandbox, "WORKER_PATH", str(stub))
+    monkeypatch.setattr(sandbox, "WORKER_READY_TIMEOUT", 20)
+    worker = sandbox.WarmWorker()
+    try:
+        assert worker.is_alive()
+        assert runner_report.facts() == FACTS
+    finally:
+        worker._kill(worker._proc)
+
+
 def test_a_pool_workers_end_says_nothing_about_psyneulink():
     runner_report.ready(FACTS)
     sandbox._PoolMember(None)._report_start("ended while starting", None)
@@ -88,7 +125,10 @@ def test_a_pool_workers_end_says_nothing_about_psyneulink():
 
 def test_a_star_import_is_left_alone_when_psyneulink_cant_be_loaded(monkeypatch):
     """Never converted by a guess at PsyNeuLink's names."""
-    monkeypatch.setattr(sandbox, "_get_warm_worker", lambda: runner_report.failed("ImportError: broken"))
+    def a_runner_that_cant_load_it():
+        runner_report.failed("ImportError: broken")
+
+    monkeypatch.setattr(sandbox, "_get_warm_worker", a_runner_that_cant_load_it)
     source = "from psyneulink import *\na = TransferMechanism()\n"
     assert converter.convert_star_imports(source) == (source, False)
 

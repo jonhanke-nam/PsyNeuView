@@ -14,7 +14,6 @@ import contextvars
 import json
 import logging
 import os
-import selectors
 import subprocess
 import sys
 import threading
@@ -186,21 +185,30 @@ class WarmWorker:
             # eating the second worker's ###READY### and leaving it looking
             # dead. Holding a local reference makes that impossible here,
             # whatever the callers do.
+            #
+            # Read as raw bytes (``_Lines``), never with readline() after a
+            # select: when a line printed while PsyNeuLink was imported and the
+            # ready line came in one read, readline() kept the ready line in
+            # its own buffer, the select never fired again, and a runner that
+            # had started was given up on after the whole timeout (#821, rc4
+            # batch). The reader stays with the process, so its tasks read on
+            # from where the handshake stopped.
             ready_line = ""
-            sel = selectors.DefaultSelector()
-            sel.register(proc.stdout, selectors.EVENT_READ)
-            try:
-                deadline = time.time() + WORKER_READY_TIMEOUT
-                while time.time() < deadline:
-                    if sel.select(timeout=min(0.5, max(0.0, deadline - time.time()))):
-                        ready_line = proc.stdout.readline() or ""
-                        if not ready_line or ready_line.startswith((READY_MARKER, FAILED_MARKER)):
-                            break
-                        # Something printed while PsyNeuLink was imported.
-                        logger.warning(f"{self.NAME} printed before it was ready: {ready_line.strip()!r}")
-                        ready_line = ""
-            finally:
-                sel.close()
+            lines = _Lines(proc.stdout.fileno())
+            proc._pnv_lines = lines
+            deadline = time.time() + WORKER_READY_TIMEOUT
+            while True:
+                try:
+                    line = lines.next(deadline)
+                except EOFError:
+                    break
+                if line is None:
+                    break
+                if line.startswith((READY_MARKER, FAILED_MARKER)):
+                    ready_line = line
+                    break
+                # Something printed while PsyNeuLink was imported.
+                logger.warning(f"{self.NAME} printed before it was ready: {line.strip()!r}")
 
             ready_line = ready_line.strip()
             if not ready_line or ready_line.startswith(FAILED_MARKER):
@@ -341,10 +349,10 @@ class WarmWorker:
 
     def _raw_lines(self) -> "_Lines":
         """A raw line reader for the current process's output, kept with it."""
-        if getattr(self, "_raw", None) is None or self._raw_for is not self._proc:
-            self._raw = _Lines(self._proc.stdout.fileno())
-            self._raw_for = self._proc
-        return self._raw
+        lines = getattr(self._proc, "_pnv_lines", None)
+        if lines is None:
+            lines = self._proc._pnv_lines = _Lines(self._proc.stdout.fileno())
+        return lines
 
     def _task_pid(self) -> int | None:
         """The process running the task now, for the limits' watch."""
