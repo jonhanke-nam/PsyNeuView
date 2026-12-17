@@ -351,8 +351,8 @@ def test_settings_info_endpoint_shape():
 
     features = data["features"]
     assert set(features.keys()) == {"debugger_hook", "level"}
-    assert isinstance(features["debugger_hook"], bool)
-    assert features["level"] in ("full", "basic")
+    assert features["debugger_hook"] in (True, False, None)
+    assert features["level"] in ("full", "basic", "unknown")
 
     deployment = data["deployment"]
     assert set(deployment.keys()) == {"mode", "capabilities"}
@@ -429,5 +429,5 @@ def test_settings_info_reports_whether_psyneulink_works():
     """
     data = client.get("/api/settings/info").json()
     health = data["health"]
-    assert health["status"] in {"ok", "not_installed", "source_missing", "import_failed"}
+    assert health["status"] in {"ok", "not_installed", "source_missing", "import_failed", "unknown"}
     assert health["detail"]

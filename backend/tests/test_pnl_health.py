@@ -10,7 +10,14 @@ from pathlib import Path
 
 import pytest
 
-from app.services import pnl_health
+from app.services import pnl_health, runner_report
+
+
+@pytest.fixture(autouse=True)
+def _the_runner_loaded_it(monkeypatch):
+    """The model runner says whether PsyNeuLink imports (#816)."""
+    monkeypatch.setattr(runner_report, "_state", runner_report._State())
+    runner_report.ready({})
 
 
 class FakeDist:
@@ -68,16 +75,7 @@ def test_an_import_failure_carries_the_real_error(monkeypatch):
     "PsyNeuLink is unavailable" is not.
     """
     monkeypatch.setattr(pnl_health, "distribution", lambda _: FakeDist())
-    import builtins
-
-    real_import = builtins.__import__
-
-    def fail(name, *a, **k):
-        if name == "psyneulink":
-            raise ImportError("No module named 'numpy'")
-        return real_import(name, *a, **k)
-
-    monkeypatch.setattr(builtins, "__import__", fail)
+    runner_report.failed("ImportError: No module named 'numpy'")
     health = pnl_health.check()
     assert health["status"] == "import_failed"
     assert "numpy" in health["detail"]

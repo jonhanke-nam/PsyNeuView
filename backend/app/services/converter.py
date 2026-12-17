@@ -50,38 +50,23 @@ def detect_format_issues(source: str) -> list[str]:
 
 
 def _get_pnl_public_names() -> set[str]:
-    """Get the set of public names exported by psyneulink.
+    """The classes and constants PsyNeuLink exports, to know which bare names
+    in a star-import file need ``pnl.`` before them.
 
-    This is used to know which bare names in a star-import file
-    need to be prefixed with `pnl.`.
+    The model runner says them when it starts (#816), so this waits for it: a
+    guess would convert half a file. Empty when PsyNeuLink can't be loaded.
     """
-    try:
-        import psyneulink as pnl
-        return {
-            name for name in dir(pnl)
-            if not name.startswith("_")
-            and (isinstance(getattr(pnl, name), type) or name.isupper())
-        }
-    except ImportError:
-        # Fallback: common PNL names if psyneulink isn't importable here
-        return {
-            "Composition", "AutodiffComposition",
-            "TransferMechanism", "ProcessingMechanism", "IntegratorMechanism",
-            "RecurrentTransferMechanism", "DDM", "LCAMechanism",
-            "ObjectiveMechanism", "ComparatorMechanism",
-            "ControlMechanism", "LearningMechanism",
-            "MappingProjection", "ControlProjection", "LearningProjection",
-            "AutoAssociativeProjection",
-            "Linear", "Logistic", "ReLU", "SoftMax", "Exponential",
-            "DriftDiffusionIntegrator", "SimpleIntegrator",
-            "NodeRole", "TimeScale", "Context",
-            "EveryNCalls", "AfterNCalls", "AtPass", "Always",
-            "BeforeNode", "AfterNode", "AddEdgeTo", "RemoveEdgeFrom",
-            "WithNode", "All", "Any", "Not",
-            "IDENTITY_MATRIX", "FULL_CONNECTIVITY_MATRIX",
-            "RANDOM_CONNECTIVITY_MATRIX", "RESULT", "OWNER_VALUE",
-            "INPUT", "OUTPUT", "ENERGY", "ENTROPY",
-        }
+    from app.services import runner_report, sandbox
+
+    if runner_report.current()["status"] == "unknown":
+        worker = sandbox._get_warm_worker()
+        # A runner whose process has ended says nothing until something
+        # starts it again: start it, rather than wait the whole time limit
+        # for nothing (the rc4 batch, #840).
+        if worker is not None:
+            worker.ensure_started()
+    facts = runner_report.wait(sandbox.WORKER_READY_TIMEOUT)["facts"]
+    return set(facts["public_names"]) if facts else set()
 
 
 _STAR_IMPORT = re.compile(r"from\s+psyneulink\s+import\s+\*")
@@ -287,7 +272,7 @@ def _as_written(path: Path) -> str:
 
 def standard_source(source: str) -> str:
     """``source`` in the standard format. Runs nothing."""
-    import psyneulink as pnl
+    from app.services.settings_info import pnl_version
 
     source, _ = convert_star_imports(source)
-    return model_sections.add_standard_format(source, version=getattr(pnl, "__version__", "unknown"))
+    return model_sections.add_standard_format(source, version=pnl_version())

@@ -22,7 +22,10 @@ from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Literal, Optional, TypedDict
 
-Status = Literal["ok", "not_installed", "source_missing", "import_failed"]
+from app.services import runner_report
+
+#: "unknown": the model runner, which finds out, hasn't started yet (#816).
+Status = Literal["ok", "not_installed", "source_missing", "import_failed", "unknown"]
 
 
 class Health(TypedDict):
@@ -84,14 +87,23 @@ def check() -> Health:
             "path": str(source),
         }
 
-    try:
-        import psyneulink  # noqa: F401
-    except Exception as exc:
+    # Whether it imports is the model runner's to say: it has just done it, with
+    # the copy installed now. The server's own import would be of the copy it
+    # loaded first, whatever was installed since (#816).
+    report = runner_report.current()
+    if report["status"] == "failed":
         # The actual error, not a summary of it: an ImportError naming a
         # missing dependency is what someone needs to act on.
         return {
             "status": "import_failed",
-            "detail": f"PsyNeuLink is installed but will not import: {exc}",
+            "detail": f"PsyNeuLink is installed but couldn't be loaded: {report['error']}",
+            "path": str(source) if source else None,
+        }
+    if report["status"] == "unknown":
+        return {
+            "status": "unknown",
+            "detail": f"PsyNeuLink {dist.version} is installed. Whether it imports isn't known yet: "
+                      "the model runner is still starting.",
             "path": str(source) if source else None,
         }
 

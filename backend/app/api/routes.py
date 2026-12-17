@@ -123,11 +123,7 @@ router = APIRouter()
 @router.get("/pnl-version")
 async def pnl_version():
     """Return the installed PsyNeuLink version."""
-    try:
-        import psyneulink as pnl
-        return {"version": pnl.__version__}
-    except ImportError:
-        return {"version": "unknown"}
+    return {"version": _pnl_version()}
 
 
 class PsyNeuLinkInfoResponse(BaseModel):
@@ -156,8 +152,9 @@ class GithubAuthInfoResponse(BaseModel):
 
 
 class PnlFeaturesResponse(BaseModel):
-    debugger_hook: bool
-    level: Literal["full", "basic"]
+    #: None and "unknown" until the model runner has started (#816).
+    debugger_hook: Optional[bool]
+    level: Literal["full", "basic", "unknown"]
 
 
 class DeploymentCapabilitiesResponse(BaseModel):
@@ -176,7 +173,7 @@ class SettingsInfoResponse(BaseModel):
     modeci_mdf: ModeciMdfInfoResponse
     github_auth: GithubAuthInfoResponse
     features: PnlFeaturesResponse
-    #: {"status": ok|not_installed|source_missing|import_failed, detail, path}
+    #: {"status": ok|not_installed|source_missing|import_failed|unknown, detail, path}
     health: dict
     deployment: DeploymentInfoResponse
     #: Whether PsyNeuLink is current, when that was checked, and the last
@@ -375,9 +372,16 @@ async def pnl_freshness():
 
 @router.get("/execution-modes")
 async def execution_modes():
-    """Available PsyNeuLink execution backends + which can train (#537, L4)."""
+    """Available PsyNeuLink execution backends + which can train (#537, L4).
+
+    As the model runner found them when it started. Until it has, ``known`` is
+    False and there are none to offer: ask again (#816)."""
+    from app.services import runner_report
+
+    report = runner_report.current()
     return {
-        "modes": get_execution_modes(),
+        "known": report["status"] != "unknown",
+        "modes": get_execution_modes(report["facts"]) if report["facts"] else [],
         "defaultLearn": DEFAULT_LEARN_MODE,
         "defaultRun": DEFAULT_RUN_MODE,
     }
@@ -2755,11 +2759,9 @@ async def save_layout_endpoint(request: SaveLayoutRequest):
 
 
 def _pnl_version() -> str:
-    try:
-        import psyneulink as pnl
-        return pnl.__version__
-    except ImportError:
-        return "unknown"
+    from app.services.settings_info import pnl_version
+
+    return pnl_version()
 
 
 @router.post("/model/export-project")

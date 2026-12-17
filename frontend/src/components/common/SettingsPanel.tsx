@@ -100,6 +100,14 @@ export function SettingsPanel({ isOpen, onClose, section: requested = null }: Pr
     [refreshInfo],
   );
 
+  // The model runner finds out what PsyNeuLink can do as it starts (#816):
+  // ask again until it has.
+  useEffect(() => {
+    if (!isOpen || info?.health?.status !== "unknown") return;
+    const timer = setTimeout(refreshInfo, 2000);
+    return () => clearTimeout(timer);
+  }, [isOpen, info, refreshInfo]);
+
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
