@@ -111,6 +111,27 @@ test.describe("Convert to Standard Format keeps the model (#806)", { tag: "@ci" 
     await expect(dialog.getByRole("button", { name: "Check again" })).toHaveCount(0);
   });
 
+  test("a model that reads its own file is converted, and told the check can't confirm it (#834)", async ({ page }) => {
+    test.setTimeout(180_000);
+    const model = await openAndAsk(page, `${PLAIN}with open(__file__) as f:\n    own = f.read()\n`);
+    await page.getByTestId("convert-confirm-dialog").getByRole("button", { name: "Convert" }).click();
+    await expect(page.getByTestId("notification").filter({ hasText: "reads its own file" }))
+      .toContainText("can't confirm", { timeout: 60_000 });
+    expect(readFileSync(model, "utf8")).toContain("# PsyNeuLink Model File");
+  });
+
+  test("when it isn't converted, the dialog says so for a model that reads its own file too (#834)", async ({ page }) => {
+    test.setTimeout(180_000);
+    const note = "This model reads its own file, and both versions were built reading the file as it is now.";
+    await page.route("**/api/model/convert", (route) =>
+      route.fulfill({ status: 422, json: { detail: { message: "The converted model wouldn't be the same", loses: ["the weights of a → b"], note } } }));
+    await openAndAsk(page, PLAIN);
+    const dialog = page.getByTestId("convert-confirm-dialog");
+    await dialog.getByRole("button", { name: "Convert" }).click();
+    await expect(dialog).toContainText("Not converted");
+    await expect(page.getByTestId("convert-loses-note")).toHaveText(note);
+  });
+
   test("code typed and not saved is saved first, and is in both files", async ({ page }) => {
     test.setTimeout(180_000);
     const model = await openAndAsk(page, PLAIN, "# typed");

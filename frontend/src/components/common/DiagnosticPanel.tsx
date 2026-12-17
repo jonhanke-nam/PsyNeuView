@@ -453,6 +453,8 @@ export function ConvertButton({
   // The code was changed while the two were compared, so that list is about
   // the code as it was when Convert was chosen (#834).
   const [losesIsOld, setLosesIsOld] = useState(false);
+  // More about the check itself: a model that reads its own file (#834).
+  const [losesNote, setLosesNote] = useState<string | null>(null);
   const unsaved = useModelStore((s) => s.source !== s.savedSource);
   // The confirmation closes the shared ways (#1289): ×, Escape, click outside, Cancel.
   const close = () => {
@@ -476,6 +478,7 @@ export function ConvertButton({
       } else if (Array.isArray(edit.detail?.loses)) {
         setLoses(edit.detail.loses);
         setLosesIsOld(useModelStore.getState().source !== checked);
+        setLosesNote(typeof edit.detail.note === "string" ? edit.detail.note : null);
         setConfirmOpen(true);
       } else if (!edit.replaced) {
         addNotification("error", `Conversion failed: ${edit.reason}`);
@@ -555,6 +558,9 @@ export function ConvertButton({
                   <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
                     {loses.map((line) => <li key={line}>{line}</li>)}
                   </ul>
+                  {losesNote && (
+                    <div data-testid="convert-loses-note" style={{ marginTop: 12 }}>{losesNote}</div>
+                  )}
                   {losesIsOld && (
                     <div data-testid="convert-loses-is-old" style={{ marginTop: 12 }}>
                       You changed the code while it was being checked, so this is about the code as it was when you
