@@ -774,13 +774,19 @@ export function Toolbar() {
   // projection variables, #85 conditions that don't survive, #87 random
   // noise) need the live Composition, so the backend checks them when the
   // dialog is about to write MDF.
+  //
+  // They are asked again when the file changes, and an answer about an
+  // earlier version is dropped (#834): the one asked before the change, or
+  // one whose file changed while it was checked (``checked`` is null).
   const [mdfGaps, setMdfGaps] = useState<MdfGap[]>([]);
+  const [mdfGapsAsked, setMdfGapsAsked] = useState(0);
   const wantsMdf = saveAsOpen && !!getFormatById(saveAsFormat)?.mdfBased;
   useEffect(() => {
-    if (!wantsMdf || !filePath) {
-      setMdfGaps([]);
-      return;
-    }
+    setMdfGaps([]);
+    setMdfGapsAsked(0);
+  }, [wantsMdf, filePath, savedSource]);
+  useEffect(() => {
+    if (!wantsMdf || !filePath) return;
     let cancelled = false;
     fetch("/api/model/mdf-gaps", {
       method: "POST",
@@ -788,10 +794,18 @@ export function Toolbar() {
       body: JSON.stringify({ file_path: filePath }),
     })
       .then((r) => (r.ok ? r.json() : { gaps: [] }))
-      .then((data) => { if (!cancelled) setMdfGaps(Array.isArray(data.gaps) ? data.gaps : []); })
+      .then((data) => {
+        if (cancelled) return;
+        if (data.checked === null) {
+          // Changed while checked: ask again, a few times at most.
+          if (mdfGapsAsked < 3) setMdfGapsAsked((n) => n + 1);
+          return;
+        }
+        setMdfGaps(Array.isArray(data.gaps) ? data.gaps : []);
+      })
       .catch(() => { if (!cancelled) setMdfGaps([]); });
     return () => { cancelled = true; };
-  }, [wantsMdf, filePath]);
+  }, [wantsMdf, filePath, savedSource, mdfGapsAsked]);
 
   const handleSave = useCallback(() => {
     if (!filePath || source === savedSource) return;
