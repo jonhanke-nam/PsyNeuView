@@ -1,0 +1,83 @@
+name: Nightly alert
+
+# Says on one issue when the nightly check against PsyNeuLink
+# (backend-tests-pip.yml) failed, was cancelled or never ran, and when it's
+# good again (#790). scripts/nightly_alert.py does the work: it looks at the
+# latest scheduled run and at what the issue last said, and changes the issue
+# only when there is something new, so running it often costs nothing.
+#
+# A nightly that never ran can't report itself, so this also looks on its own
+# schedule, later in the day, and on every merge to devel: if GitHub stops
+# running this repository's schedules, both of them stop, and merges don't.
+#
+# Security: workflow_run and schedule use this file and the script from devel,
+# never from a pull request. The script reads the run's details from GitHub
+# itself, so nothing from the event (or from a commit message or a test's
+# output) reaches a shell here.
+
+on:
+  workflow_run:
+    workflows: ["Backend tests (standard pip)"]
+    types: [completed]
+    branches: [devel]
+  schedule:
+    - cron: "43 13 * * *"   # 13:43 UTC; the nightly starts at 07:17
+  push:
+    branches: [devel]
+  pull_request:
+    branches: [devel]
+    paths:
+      - "scripts/nightly_alert.py"
+      - ".github/workflows/nightly-alert.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only print what it would do"
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  alert:
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One at a time, so two can't both open the issue.
+    concurrency:
+      group: nightly-alert
+      cancel-in-progress: false
+    permissions:
+      contents: read   # check out the script
+      actions: read    # the nightly's runs, logs and pip-freeze files
+      issues: write    # the one issue
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Look at the latest nightly run, and update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/nightly_alert.py $DRY_RUN
+
+  # On a pull request that changes this: the same look at the real runs, with
+  # no permission to write.
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Print what it would do
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/nightly_alert.py --dry-run

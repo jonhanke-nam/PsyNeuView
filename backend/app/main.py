@@ -22,6 +22,7 @@ from app.api.assistant_review_routes import router as assistant_review_router
 from app.api.assistant_mcp_routes import client_router as assistant_mcp_client_router
 from app.api.assistant_mcp_routes import page_router as assistant_mcp_page_router
 from app.api.assistant_routes import router as assistant_router
+from app.api.auto_report_routes import router as auto_report_router
 from app.api.checkpoint_routes import router as checkpoint_router
 from app.api.notebook_routes import router as notebook_router
 from app.api.routes import router
@@ -42,6 +43,7 @@ from app.services import (
 )
 from app.services.assistant import import_guard, mcp_link, page_secret, review as assistant_review
 from app.services import experimental, server_log
+from app.services.auto_reports import choice as auto_report_choice, session_memory
 from app.services.open_limits import OpenStopped
 from app.services.sandbox import _get_warm_worker
 
@@ -138,6 +140,9 @@ async def lifespan(app: FastAPI):
         guard_integrity.at_start()
     logger.info("Pre-warming PsyNeuLink worker...")
     _prewarm_model_runner()
+    # Memory over this session (#796, #773): kept here, for the report's list.
+    if auto_report_choice.available():
+        session_memory.start()
     # Resolve GitHub auth in the background: the first get_auth() call shells
     # out to `gh auth token` and probes api.github.com (seconds, worst case),
     # which otherwise lands on the first Settings-dialog open (#563).
@@ -160,6 +165,7 @@ async def lifespan(app: FastAPI):
     if experimental.started_on():
         mcp_link.release()
     pnl_updates.stop()
+    session_memory.stop()
     # #681: no model worker outlives the server.
     from app.services.sandbox import shutdown_workers
     shutdown_workers()
@@ -300,6 +306,8 @@ async def _fresh_builds_header(request, call_next):
 app.include_router(router, prefix="/api")
 # Checkpoints (#722): File ▸ Versions…, Save a version…, recovery on open.
 app.include_router(checkpoint_router, prefix="/api")
+# Automatic problem reports (#796): the list, the choice and a look; nothing is sent.
+app.include_router(auto_report_router, prefix="/api")
 # The diary (#616): File ▸ Start diary session…, the Recording pill, export.
 app.include_router(notebook_router, prefix="/api")
 

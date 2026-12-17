@@ -193,6 +193,16 @@ def phase(name: str, detail: str | None = None) -> Iterator[Phase]:
         p.end()
 
 
+_ready_after: float | None = None
+
+
 def ready() -> None:
     """The last line: the app can serve ``/health`` now."""
-    emit("ready", "end", elapsed=seconds_since_process_start())
+    global _ready_after
+    _ready_after = seconds_since_process_start()
+    emit("ready", "end", elapsed=_ready_after)
+
+
+def ready_after() -> float | None:
+    """How long this start took, in seconds; None before it finished."""
+    return _ready_after

@@ -12,8 +12,6 @@
  * upstream, PsyNeuLink#30). For those we still capture whatever the Run panel
  * shows and only forbid a frontend crash — same tolerance as
  * reference-models-runnable.spec.ts.
- *
- * Read-only w.r.t. backend reset.
  */
 import { readOnlyTest as test, expect } from "../../test-base";
 import { docsShot } from "../../docsShots";

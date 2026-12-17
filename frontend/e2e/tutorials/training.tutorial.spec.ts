@@ -7,8 +7,6 @@
  * completes with a final loss, then trains the Hebbian Learning demo — a plain
  * Composition, trained under Python — and verifies it reports weight change,
  * not a loss (#997).
- *
- * Read-only w.r.t. backend reset.
  */
 import { readOnlyTest as test, expect } from "../test-base";
 import { docsShot } from "../docsShots";

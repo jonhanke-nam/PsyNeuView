@@ -258,7 +258,7 @@ export function Toolbar() {
   const setBundleOrigin = useModelStore((s) => s.setBundleOrigin);
   const currentReference = useModelStore((s) => s.currentReference);
   const setCurrentReference = useModelStore((s) => s.setCurrentReference);
-  const gscConditions = useModelStore((s) => s.gscConditions);
+  const schedules = useModelStore((s) => s.schedules);
   const compositionOptions = useModelStore((s) => s.compositionOptions);
   // #717: the Flatten / PyTorch view modes live in the composition selector.
   const flatView = useGraphSettings((s) => s.flat);
@@ -761,9 +761,9 @@ export function Toolbar() {
   // before an MDF copy that the backend will likely reject.
   const gscTypesInModel = useMemo(() => {
     const types = new Set<string>();
-    for (const gsc of gscConditions) types.add(gsc.type);
+    for (const c of schedules.flatMap((x) => x.ordering)) types.add(c.condition.type);
     return Array.from(types).sort();
-  }, [gscConditions]);
+  }, [schedules]);
 
   // Nested Compositions don't survive PsyNeuLink's MDF round-trip (#82): the
   // inner Composition serializes as an opaque node, boundary projections are
@@ -1097,8 +1097,13 @@ export function Toolbar() {
       },
       // #172: a bundled model as it shipped, so replacing it loses nothing.
       isUntouched: () => {
-        const { source } = useModelStore.getState();
-        return (!!currentDemo && source === pristineSource) || (!!currentReference && !referenceEdited);
+        const { source, filePath } = useModelStore.getState();
+        if (currentDemo && source === pristineSource) return true;
+        if (!currentReference || referenceEdited) return false;
+        // #760: edits saved since it was opened are yours too, as a demo's
+        // are. Not in a tutorial's own copy: starting or resuming that one
+        // asks its own question.
+        return source === referenceOpenedAs.current || isTutorialCopy(filePath);
       },
       // Both lists, not either: when demos answered first, a walkthrough
       // written for a reference model (Stroop) looked it up too early, found
@@ -1202,6 +1207,8 @@ export function Toolbar() {
   // #1236: whether the open reference model is an edited working copy, so it
   // can be put back to the bundled version (backend's restore_pristine).
   const [referenceEdited, setReferenceEdited] = useState(false);
+  /** Its code as it was opened (#760). */
+  const referenceOpenedAs = useRef<string | null>(null);
 
   const loadReference = async (
     rm: ReferenceModel,
@@ -1276,6 +1283,7 @@ export function Toolbar() {
       // says "reference model" is the same class of confusion as the reverse
       // used to be — the difference is now visible rather than implied.
       setReferenceEdited(!!data.workingCopy?.diverged);
+      referenceOpenedAs.current = data.source;
       if (data.workingCopy?.diverged) {
         addNotification(
           "info",
@@ -1352,6 +1360,7 @@ export function Toolbar() {
       // #1010 for examples (#422): an edited copy is kept, and said so; the
       // toolbar's Reset to Original puts it back.
       setReferenceEdited(!!data.workingCopy?.diverged);
+      referenceOpenedAs.current = data.source;
       if (data.workingCopy?.diverged) {
         addNotification(
           "info",

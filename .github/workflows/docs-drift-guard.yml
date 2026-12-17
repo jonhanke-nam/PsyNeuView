@@ -1,10 +1,9 @@
 name: Docs drift guard
 
 # Guard that docs/testing.md stays in sync with the CI workflows (#826): checks
-# the PsyNeuLink pin and the gate-workflow list. Runs on every merge to `devel`
-# — GitHub's schedule/cron only fires from the default branch (`main`), not the
-# `devel` trunk, so push-on-devel is the reliable trigger. Also runnable on
-# demand. On drift it opens (or comments on) a tracking issue and fails the run.
+# the PsyNeuLink pin and the gate-workflow list. Runs on every merge to `devel`,
+# which is when they can drift apart, and on demand. On drift it opens (or
+# comments on) a tracking issue and fails the run.
 #
 # Also guards `feature/tutorials`, the tutorial integration branch (#1180).
 # That work is docs-heavy, so drift is exactly what accumulates there — and

@@ -4,8 +4,6 @@
  * Selects a node, edits one of its function parameters in the Inspector, and
  * verifies the change propagates to the model source in the Code Editor — the
  * canvas, inspector, and code stay in sync.
- *
- * Read-only w.r.t. backend reset (loads a reference model, edits in memory).
  */
 // #1010: mutatingTest, not readOnlyTest. This spec loads "Stroop — Basic",
 // which code.tutorial replaces wholesale (nodes alpha/beta) and saves earlier in
