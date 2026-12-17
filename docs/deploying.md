@@ -35,9 +35,8 @@ separately in
 docker build -t psyneuview:dev .
 ```
 
-PsyNeuLink is pinned by `ARG PSYNEULINK_GIT_REF` to the same commit the test
-workflows use, and CI fails the build if the two drift — otherwise "the tests
-passed" would say nothing about the image that ships.
+PsyNeuLink is the release in `backend/uv.lock`, the same one the test workflows
+use, so "the tests passed" says something about the image that ships.
 
 CI builds this on every PR touching `backend/`, `frontend/`, or the Dockerfile,
 runs a container, and asserts it serves the SPA, loads a real model, and is

@@ -4,8 +4,6 @@
  * Demonstrates the edit -> re-run loop: run a model, change a parameter, and
  * run again without reloading — the model, its inputs, and the layout persist
  * across the edit.
- *
- * Read-only w.r.t. backend reset.
  */
 // #1010: mutatingTest, not readOnlyTest. This spec loads "Stroop — Basic",
 // which code.tutorial replaces wholesale (nodes alpha/beta) and saves earlier in

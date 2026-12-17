@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { boundsWithPoints, drawnBounds, fitViewport, unionRect } from "./useFitGraph";
+import { describe, expect, it, vi } from "vitest";
+import { boundsWithPoints, drawnBounds, fitViewport, unionRect, whenMeasured } from "./useFitGraph";
 
 describe("boundsWithPoints (#52)", () => {
   const rect = { x: 0, y: 0, width: 100, height: 50 };
@@ -94,5 +94,56 @@ describe("drawnBounds and unionRect (#507)", () => {
     const nodes = { x: 0, y: 0, width: 100, height: 50 };
     expect(unionRect(nodes, { x: 80, y: -30, width: 60, height: 40 })).toEqual({ x: 0, y: -30, width: 140, height: 80 });
     expect(unionRect(nodes, null)).toBe(nodes);
+  });
+});
+
+describe("Fit and nodes not measured yet (#818)", () => {
+  /** Frames run by hand. */
+  function frames() {
+    let next: (() => void) | null = null;
+    return { ask: (f: () => void) => ((next = f), 1), cancel: () => void (next = null), run: () => { const f = next; next = null; f?.(); }, waiting: () => next !== null };
+  }
+
+  it("fits at once when they are measured", () => {
+    const f = frames();
+    const fit = vi.fn();
+    whenMeasured(() => true, fit, undefined, f.ask, f.cancel);
+    expect(fit).toHaveBeenCalledTimes(1);
+    expect(f.waiting()).toBe(false);
+  });
+
+  it("waits for them, and then fits once", () => {
+    const f = frames();
+    const fit = vi.fn();
+    let measured = false;
+    whenMeasured(() => measured, fit, undefined, f.ask, f.cancel);
+    f.run();
+    f.run();
+    expect(fit).not.toHaveBeenCalled();
+    measured = true;
+    f.run();
+    f.run();
+    expect(fit).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't fit when stopped, or when the user has moved the view meanwhile", () => {
+    const f = frames();
+    const fit = vi.fn();
+    whenMeasured(() => false, fit, undefined, f.ask, f.cancel)();
+    expect(f.waiting()).toBe(false);
+    let wanted = true;
+    whenMeasured(() => false, fit, () => wanted, f.ask, f.cancel);
+    wanted = false;
+    f.run();
+    expect(f.waiting()).toBe(false);
+    expect(fit).not.toHaveBeenCalled();
+  });
+
+  it("doesn't wait for ever for a node that is never measured", () => {
+    const f = frames();
+    const fit = vi.fn();
+    whenMeasured(() => false, fit, undefined, f.ask, f.cancel);
+    for (let i = 0; i < 1000 && f.waiting(); i++) f.run();
+    expect(fit).toHaveBeenCalledTimes(1);
   });
 });

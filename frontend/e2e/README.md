@@ -121,7 +121,7 @@ In the Actions UI, picking `mode=smoke` runs `npm run test:e2e:smoke` (today: `a
 The install + build path mirrors a developer running `make install-all && npm run test:e2e` locally:
 
 1. Python 3.13 + Node 22, with pip / npm caches keyed on the lockfiles.
-2. `python -m venv backend/.venv`, install PsyNeuLink from the pinned git SHA in `PSYNEULINK_GIT_REF` (top of `e2e.yml`), then editable install of `backend/`.
+2. `scripts/ci-install-backend.sh`: `backend/.venv` from `backend/uv.lock`, PsyNeuLink included.
 3. `npm ci` in `frontend/`, then `npx playwright install --with-deps chromium` (cached on the resolved `@playwright/test` version).
 4. `tsc -b && vite build`, then Playwright runs against the backend started by `playwright.config.ts`'s `webServer`.
 
@@ -131,7 +131,7 @@ On failure, the artifact `playwright-results-<mode>-<run_id>` carries traces / v
 
 `playwright.config.ts` hardcodes `backend/.venv/bin/uvicorn` because that's where `make install` puts it. CI mirrors the same path: it creates `backend/.venv` and installs into it, so the same harness code drives both environments. Two intentional differences:
 
-- **PsyNeuLink source.** Local dev uses `pip install -e ../PsyNeuLink` (editable checkout). CI installs from a pinned git SHA — bump `PSYNEULINK_GIT_REF` at the top of `e2e.yml` when CI should track upstream forward; `backend/pyproject.toml` stays decoupled from a specific version.
+- **PsyNeuLink source.** Local dev uses `pip install -e ../PsyNeuLink` (editable checkout). CI installs the release in `backend/uv.lock`; `backend/pyproject.toml` stays decoupled from a specific version. See "Which PsyNeuLink CI tests" in `docs/testing.md`.
 - **Platform.** Local is typically macOS; CI is `ubuntu-latest`. Platform-specific behavior (path separators, font metrics, headless WebGL) will surface here first. If a spec passes locally and fails in CI, suspect platform before flake.
 
 ## What's NOT here yet

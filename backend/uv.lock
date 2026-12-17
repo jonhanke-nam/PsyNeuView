@@ -2749,7 +2749,7 @@ wheels = [
 
 [[package]]
 name = "psyneulink"
-version = "0.21.0.0"
+version = "0.21.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beartype" },
@@ -2777,9 +2777,9 @@ dependencies = [
     { name = "toposort" },
     { name = "torch", marker = "(implementation_name == 'cpython' and platform_machine == 'AMD64' and platform_python_implementation == 'CPython') or (implementation_name == 'cpython' and platform_machine == 'aarch64' and platform_python_implementation == 'CPython') or (implementation_name == 'cpython' and platform_machine == 'arm64' and platform_python_implementation == 'CPython') or (implementation_name == 'cpython' and platform_machine == 'x86_64' and platform_python_implementation == 'CPython')" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/3d/ad/d7726454090ca0cedc5990e3c345d046f05efe59eeed79c35502673175dd/psyneulink-0.21.0.0.tar.gz", hash = "sha256:36c21798c79608dff7085300e891bfaa62e9f30d69399f3709db97b7e5a80453", size = 2738357, upload-time = "2026-10-10T11:28:17.822Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/28/19220ff901d043a9c5448deeed4b4abbd59257d3be99061d4a14478a485e/psyneulink-0.21.1.0.tar.gz", hash = "sha256:ad1b0bf846de2b8326942c21cbcccc0998c1b4c81d074f6d60c23f5773d86fae", size = 2741117, upload-time = "2026-11-19T13:04:52.62Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/f6/4bd71184e027b63ebd26a5744c897f9d12619e595ad021477e0f27a529e3/psyneulink-0.21.0.0-py3-none-any.whl", hash = "sha256:8d2cb769e6dea91050d89ec2b9ea35e0ab4523e2478b15992f84f601601ee0ed", size = 2125894, upload-time = "2026-10-10T11:28:15.972Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/ae/1ac6ddc09512ebb0f0e5b4f829bc56acea98e812646aea12dc61df5901f3/psyneulink-0.21.1.0-py3-none-any.whl", hash = "sha256:740b9cfffa2317c473a1451459ed2bbd48d2b1c5ea4497eba70def2e7805ed1c", size = 2128194, upload-time = "2026-11-19T13:04:50.821Z" },
 ]
 
 [[package]]
@@ -2787,11 +2787,26 @@ name = "psyneuview"
 version = "0.6.29"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
+    { name = "certifi" },
     { name = "fastapi" },
+    { name = "graph-scheduler" },
+    { name = "graphviz" },
+    { name = "httpx" },
+    { name = "matplotlib" },
     { name = "mcp" },
+    { name = "mcp-types" },
+    { name = "modeci-mdf" },
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "psutil" },
     { name = "psyneulink" },
+    { name = "pydantic" },
     { name = "pyflakes" },
     { name = "python-multipart" },
+    { name = "pyyaml" },
+    { name = "starlette" },
+    { name = "torch" },
     { name = "uvicorn", extra = ["standard"] },
     { name = "watchdog" },
     { name = "websockets" },
@@ -2808,16 +2823,31 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "anyio" },
+    { name = "certifi" },
     { name = "fastapi", specifier = ">=0.110.0" },
+    { name = "graph-scheduler" },
+    { name = "graphviz" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "matplotlib" },
     { name = "mcp", specifier = ">=2.3,<3" },
+    { name = "mcp-types" },
+    { name = "modeci-mdf" },
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "psutil" },
     { name = "psyneulink" },
+    { name = "pydantic" },
     { name = "pyflakes", specifier = ">=3.2" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.23" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=5.0" },
     { name = "pytest-xdist", marker = "extra == 'dev'", specifier = ">=3.5" },
     { name = "python-multipart", specifier = ">=0.0.9" },
+    { name = "pyyaml" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.3.0" },
+    { name = "starlette" },
+    { name = "torch" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.29.0" },
     { name = "watchdog", specifier = ">=4.0.0" },
     { name = "websockets", specifier = ">=12.0" },

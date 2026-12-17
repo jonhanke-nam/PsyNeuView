@@ -4,9 +4,6 @@
  * The Code Editor holds the model's Python source. Editing it and pressing Save
  * (Ctrl/Cmd+S) re-parses the source and rebuilds the canvas. This spec edits the
  * source and verifies the graph updates to match.
- *
- * Read-only w.r.t. backend reset (it saves into the loaded model's working copy,
- * not the pristine reference).
  */
 import { readOnlyTest as test, expect } from "../test-base";
 import { docsShot } from "../docsShots";

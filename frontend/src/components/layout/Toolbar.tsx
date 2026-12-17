@@ -35,6 +35,7 @@ import { displayBinding } from "@/shortcuts/binding";
 import { runCommand } from "@/shortcuts/commands";
 import { setPanelVisibleOrExplain } from "@/shortcuts/lastPanel";
 import { useResolvedShortcuts, useShortcutKeys } from "@/shortcuts/useAppShortcuts";
+import { rebuildGraph } from "@/utils/graphView";
 import { focusComposition } from "@/utils/nodeActions";
 import { hasFileBridge, pickSavePath } from "@/utils/fileBridge";
 import { exportAndTell } from "@/utils/exportAndTell";
@@ -257,7 +258,7 @@ export function Toolbar() {
   const setBundleOrigin = useModelStore((s) => s.setBundleOrigin);
   const currentReference = useModelStore((s) => s.currentReference);
   const setCurrentReference = useModelStore((s) => s.setCurrentReference);
-  const gscConditions = useModelStore((s) => s.gscConditions);
+  const schedules = useModelStore((s) => s.schedules);
   const compositionOptions = useModelStore((s) => s.compositionOptions);
   // #717: the Flatten / PyTorch view modes live in the composition selector.
   const flatView = useGraphSettings((s) => s.flat);
@@ -755,9 +756,9 @@ export function Toolbar() {
   // before an MDF copy that the backend will likely reject.
   const gscTypesInModel = useMemo(() => {
     const types = new Set<string>();
-    for (const gsc of gscConditions) types.add(gsc.type);
+    for (const c of schedules.flatMap((x) => x.ordering)) types.add(c.condition.type);
     return Array.from(types).sort();
-  }, [gscConditions]);
+  }, [schedules]);
 
   // Nested Compositions don't survive PsyNeuLink's MDF round-trip (#82): the
   // inner Composition serializes as an opaque node, boundary projections are
@@ -1087,13 +1088,17 @@ export function Toolbar() {
       openPath: (path) => loadFromPath(path),
       // #172: the view modes changed back after a walkthrough; same file, same layout.
       reloadView: async () => {
-        const path = useModelStore.getState().filePath;
-        if (path) await loadFromPath(path, { fresh: false });
+        await rebuildGraph();
       },
       // #172: a bundled model as it shipped, so replacing it loses nothing.
       isUntouched: () => {
-        const { source } = useModelStore.getState();
-        return (!!currentDemo && source === pristineSource) || (!!currentReference && !referenceEdited);
+        const { source, filePath } = useModelStore.getState();
+        if (currentDemo && source === pristineSource) return true;
+        if (!currentReference || referenceEdited) return false;
+        // #760: edits saved since it was opened are yours too, as a demo's
+        // are. Not in a tutorial's own copy: starting or resuming that one
+        // asks its own question.
+        return source === referenceOpenedAs.current || isTutorialCopy(filePath);
       },
       // Both lists, not either: when demos answered first, a walkthrough
       // written for a reference model (Stroop) looked it up too early, found
@@ -1197,6 +1202,8 @@ export function Toolbar() {
   // #1236: whether the open reference model is an edited working copy, so it
   // can be put back to the bundled version (backend's restore_pristine).
   const [referenceEdited, setReferenceEdited] = useState(false);
+  /** Its code as it was opened (#760). */
+  const referenceOpenedAs = useRef<string | null>(null);
 
   const loadReference = async (
     rm: ReferenceModel,
@@ -1271,6 +1278,7 @@ export function Toolbar() {
       // says "reference model" is the same class of confusion as the reverse
       // used to be — the difference is now visible rather than implied.
       setReferenceEdited(!!data.workingCopy?.diverged);
+      referenceOpenedAs.current = data.source;
       if (data.workingCopy?.diverged) {
         addNotification(
           "info",
@@ -1347,6 +1355,7 @@ export function Toolbar() {
       // #1010 for examples (#422): an edited copy is kept, and said so; the
       // toolbar's Reset to Original puts it back.
       setReferenceEdited(!!data.workingCopy?.diverged);
+      referenceOpenedAs.current = data.source;
       if (data.workingCopy?.diverged) {
         addNotification(
           "info",
@@ -2662,13 +2671,13 @@ export function Toolbar() {
               gs.setPytorch(false);
               gs.setFlat(true);
               // Same file, different view — keep the user's layout mode (#906).
-              if (filePath) loadFromPath(filePath, { fresh: false });
+              void rebuildGraph();
               return;
             }
             if (val === "__pytorch__") {
               gs.setFlat(false);
               gs.setPytorch(true);
-              if (filePath) loadFromPath(filePath, { fresh: false });
+              void rebuildGraph();
               return;
             }
             // A specific composition — leave the flattened views.
@@ -2682,7 +2691,7 @@ export function Toolbar() {
             } else {
               useModelStore.getState().setFocusedComposition(null);
               useModelStore.getState().setActiveComposition(val);
-              if (filePath) loadFromPath(filePath, { fresh: false });
+              void rebuildGraph();
             }
           }}
           data-tip="View a composition — nested ones open in focus mode"

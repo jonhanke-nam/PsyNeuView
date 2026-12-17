@@ -31,13 +31,7 @@ RUN npm run build
 # Python version tracks PYTHON_VERSION in .github/workflows/backend-tests.yml.
 FROM python:3.13-slim AS runtime
 
-# PsyNeuLink is pinned to the exact ref CI tests against, so "the tests passed"
-# says something about *this image*. Keep in step with PSYNEULINK_GIT_REF in
-# .github/workflows/backend-tests.yml.
-ARG PSYNEULINK_GIT_REF=b0a750db14f0e18f13f4af6d4228e5824a7f2797
-ARG PSYNEULINK_REPO=https://github.com/PrincetonUniversity/PsyNeuLink.git
-
-# git: pip needs it to resolve the VCS pin above.
+# git: the app calls it, for checkouts and file history.
 # libgomp1: torch's OpenMP runtime, absent from -slim.
 RUN apt-get update \
     && apt-get install --no-install-recommends -y git libgomp1 \
@@ -53,9 +47,12 @@ WORKDIR /app
 # less often than app source, and this is the expensive layer by a wide margin.
 # The package itself is installed from real source further down — a stub here
 # would be what ends up in site-packages.
-COPY backend/pyproject.toml ./backend/
+#
+# PsyNeuLink is the release in backend/uv.lock, the one CI tests, so "the tests
+# passed" says something about *this image* (#790).
+COPY backend/pyproject.toml backend/uv.lock scripts/locked_psyneulink.py ./backend/
 RUN mkdir -p backend/app && touch backend/app/__init__.py \
-    && pip install --no-cache-dir "git+${PSYNEULINK_REPO}@${PSYNEULINK_GIT_REF}" \
+    && pip install --no-cache-dir "psyneulink==$(python backend/locked_psyneulink.py backend/uv.lock)" \
     && pip install --no-cache-dir ./backend \
     && pip uninstall -y psyneuview
 

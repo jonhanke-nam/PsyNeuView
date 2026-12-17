@@ -11,10 +11,12 @@ import { useSafeUpdateNodeInternals } from "@/hooks/useSafeUpdateNodeInternals";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import type { MechanismData } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
+import { findInSchedule, stepOf } from "@/utils/schedule";
 import { useModelStore, NODE_HEIGHT, NODE_WIDTH } from "@/stores/modelStore";
 import { expandedBoxFor, outlineThickness, shapedBoxFor } from "@/utils/nodeBox";
 import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor, isFunctionType } from "@/constants/pnlTypes";
 import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
+import { useConditionDrop } from "@/utils/dropCondition";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
 import { STALE_STYLE } from "@/stores/runStaleness";
@@ -301,9 +303,12 @@ export const MechanismNode = memo(function MechanismNode({
     s.armed && isFunctionType(s.armed.type) ? s.armed.type : s.draggingFunction,
   );
   const functionReason = armedFunction ? functionRefusal(d, armedFunction) : null;
+  // #770: the same for a condition, and, once it is on a node, for the nodes
+  // it can go by.
+  const conditionDrop = useConditionDrop({ id, type: "mechanismNode", data });
   const dropStatus = connecting && !dragFromHere
     ? connectStatus
-    : armedFunction ? (functionReason ? "invalid" : "valid") : null;
+    : armedFunction ? (functionReason ? "invalid" : "valid") : conditionDrop?.status ?? null;
   const nodeBorderWidthEmphasis = nodeBorderWidth + NODE_OUTLINE_EMPHASIS_EXTRA;
   const expanded = useGraphSettings((s) => s.expandedNodes.has(d.label || ""));
 
@@ -573,14 +578,11 @@ export const MechanismNode = memo(function MechanismNode({
   // #386: this node's execution phase, derived from the scheduler's
   // consideration queue (each step is a set of nodes that fire concurrently).
   // Read-only — it shows the consequence of the conditions, not an edit surface.
-  const considerationQueue = useModelStore((s) => s.schedulerConfig.considerationQueue);
-  const executionPhase = (() => {
-    if (!considerationQueue) return null;
-    const idx = considerationQueue.findIndex(
-      (step) => step.includes(d.varName) || step.includes(d.label),
-    );
-    return idx >= 0 ? idx + 1 : null;
-  })();
+  // #770: its own composition's, so a nested node's number is its place there.
+  const executionPhase = useModelStore((s) => {
+    const at = findInSchedule(s.schedules, d);
+    return at && at.schedule.mode !== "EXACT_TIME" ? stepOf(at.schedule, at.name) : null;
+  });
 
   // #318: one uniform border on all four sides. The previous code forced the
   // top border to min 3px (and a different color), which read as a thicker
@@ -712,7 +714,7 @@ export const MechanismNode = memo(function MechanismNode({
       onDoubleClickCapture={onDoubleClick}
       data-node-shape={shape}
       data-connect-target={dropStatus ?? undefined}
-      data-function-target={armedFunction ? (functionReason ? "invalid" : "valid") : undefined}
+      data-function-target={armedFunction ? (functionReason ? "invalid" : "valid") : conditionDrop?.status}
       // #253: a valid drop target pulses a teal halo (index.css), held steady
       // under the pointer; a halo, so it doesn't read as the selection ring,
       // and nothing moves or resizes.
@@ -725,7 +727,7 @@ export const MechanismNode = memo(function MechanismNode({
       data-step-active={isActiveStep ? "true" : undefined}
       data-testid="mechanism-node-body"
       // #348: with a function picked up, the pointer says why it can't go here.
-      data-tip={functionReason ?? nodeTooltip}
+      data-tip={functionReason ?? conditionDrop?.reason ?? nodeTooltip}
       style={{
         opacity: dropStatus === "invalid" ? 0.4 : undefined,
         padding,

@@ -13,6 +13,7 @@
  */
 
 import { create } from "zustand";
+import { latestChange } from "@/utils/latestChange";
 import { track } from "@/utils/pendingWork";
 import { useModelStore } from "./modelStore";
 
@@ -124,6 +125,29 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
       active: data.active ?? null,
     });
 
+  // The diary is asked for as the page starts and when an entry finds it
+  // stopped, while its controls work: an old reply must not undo a press
+  // (#795). Shown as paused or stopped, the page would stop sending entries.
+  const latest = latestChange();
+
+  /** Start, pause, resume or stop, and show what the backend says holds after it. */
+  const change = async (url: string, body?: unknown) => {
+    const mine = latest.change();
+    let shown = false;
+    try {
+      const data = await readJson(await post(url, body));
+      if (mine.isLatest()) {
+        apply(data);
+        shown = true;
+      }
+      return data;
+    } finally {
+      mine.done();
+      // Refused, or a newer change was made: ask what holds now.
+      if (!shown) void get().load();
+    }
+  };
+
   return {
     loaded: false,
     available: true,
@@ -136,25 +160,25 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
     revision: 0,
 
     load: async () => {
+      const current = latest.read();
       try {
-        apply(await readJson(await fetch("/api/diary")));
+        const data = await readJson(await fetch("/api/diary"));
+        if (current()) apply(data);
       } catch {
         // Unknown means not recording: the default, and the safe side.
       }
     },
 
     start: async (title, theme) => {
-      const data = await readJson(await post("/api/diary/start", { title, theme: theme || null }));
-      apply(data);
+      const data = await change("/api/diary/start", { title, theme: theme || null });
       set({ shownId: data.active?.id ?? null });
     },
 
-    pause: async () => apply(await readJson(await post("/api/diary/pause"))),
-    resume: async () => apply(await readJson(await post("/api/diary/resume"))),
+    pause: async () => void (await change("/api/diary/pause")),
+    resume: async () => void (await change("/api/diary/resume")),
 
     stop: async () => {
-      const data = await readJson(await post("/api/diary/stop"));
-      apply(data);
+      const data = await change("/api/diary/stop");
       set((s) => ({ shownId: data.stopped ?? s.shownId, revision: s.revision + 1 }));
       return data.stopped ?? null;
     },

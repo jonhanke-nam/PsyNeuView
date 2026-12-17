@@ -16,6 +16,7 @@ import type { PsyNeuLinkInfo } from "@/utils/pnlSources";
 import { DeveloperBadge } from "../DeveloperBadge";
 import { MacAppInstallSwitcher, MacAppReleaseCandidates } from "../MacAppSettingsSection";
 import { AssistantModelIdSetting } from "./AssistantSection";
+import { AutomaticReportsSetting } from "./AutomaticReportsSetting";
 import { CheckoutUpdates } from "./CheckoutUpdates";
 import { ExperimentalAssistantSetting } from "./ExperimentalAssistantSetting";
 import { InstallControls } from "./InstallControls";
@@ -81,6 +82,9 @@ export function DeveloperSection({
 
       {/* The Mac app's Development menu, and Re-run setup… (#729); in a browser, the two it can do. */}
       <DeveloperTools mode={info?.deployment?.mode ?? null} />
+
+      {/* Automatic problem reports, being built (#796): only in developer mode. */}
+      <AutomaticReportsSetting />
 
       {/* Typing the AI assistant's model id, the escape from its list (#370). */}
       {assistantAvailable && (

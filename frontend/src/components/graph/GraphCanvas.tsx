@@ -36,7 +36,7 @@ import { useRefitOnSpaceChange } from "@/hooks/useRefitOnSpaceChange";
 import { clearViewUndo } from "@/utils/viewUndo";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
 
-import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT } from "@/stores/modelStore";
+import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT, selectExecPath } from "@/stores/modelStore";
 import { clearDroppedNodes, dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -57,6 +57,7 @@ import { FailedOpenBanner } from "./FailedOpenBanner";
 import { LayoutUpdateNotice } from "./LayoutUpdateNotice";
 import { SavedWeightsNotice } from "./SavedWeightsNotice";
 import { HiddenPartsNotice } from "./HiddenPartsNotice";
+import { removeOrderingById, runsWhenFinished } from "@/utils/nodeConditions";
 import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { ValidationPanel } from "./ValidationPanel";
 import { FocusBreadcrumb } from "./FocusBreadcrumb";
@@ -69,7 +70,12 @@ import { NodeContextMenu } from "./NodeContextMenu";
 import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
 import { TourOverlay } from "./TourOverlay";
 import { KeyboardPlacer } from "./KeyboardPlacer";
-import { addNodeToModel, deleteProjection, deleteSchedulingCondition, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
+import { addNodeToModel, deleteProjection, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
+import { ConditionPlacer } from "./ConditionPlacer";
+import { GraphBanner } from "./GraphBanner";
+import { lineRefusal, nameNode, putConditionOn, refuseOnCanvas, refuseOnLine } from "@/utils/dropCondition";
+import { conditionTarget, isConditionType } from "@/utils/conditionItems";
+import { useConditionPlacing } from "@/stores/conditionPlacingStore";
 import { isFunctionType } from "@/constants/pnlTypes";
 import { isProjectionType, findDefByType } from "@/constants/pnlTypes";
 import { ParameterEstimationDialog } from "./ParameterEstimationDialog";
@@ -90,12 +96,13 @@ import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { prunePositions } from "@/utils/prunePositions";
 import { useGraphPointerStore } from "@/stores/graphPointerStore";
 import { graphCursorVars, graphPointerClass } from "@/utils/graphCursor";
-import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
+import { editModel, putGraphBack, type ModelEditResult } from "@/utils/modelEdit";
 import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
 import { canvasNodesChanged, ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
 import { noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
 import { FIT_SETTLE_MS, noteGraphShown, noteUserViewMove, registerViewFit } from "@/utils/viewFit";
 import { LineNamePlacer } from "./LineNamePlacer";
+import { ScheduleMarks } from "./ScheduleMarks";
 
 /** How long after a model opens (or the view switches) the graph may still settle and be re-fitted (#346). */
 
@@ -199,13 +206,17 @@ export function arrowAt(x: number, y: number): { varName: string; label: string 
   return null;
 }
 
+/**
+ * The model the graph is drawn from, for asking PsyNeuLink what connects: the
+ * preview copy while the code isn't saved, so that a node just typed can be
+ * connected too (#784). Asking never writes the file.
+ */
+const drawnModel = () => selectExecPath(useModelStore.getState());
+
 async function createProjectionOnServer(
-  filePath: string,
   sourceNode: string,
   targetNode: string,
   compVarName: string,
-  setSource: (s: string) => void,
-  loadModel: (m: any, l?: any) => void,
   senderPort?: string,
   receiverPort?: string,
   projType?: string,
@@ -213,156 +224,63 @@ async function createProjectionOnServer(
   // port it goes into and, from PsyNeuLink's answer, its own variable.
   extra?: { receiverPortKind?: string; varName?: string },
 ): Promise<boolean> {
-  const { setStatus, clearStatus } = useStatusStore.getState();
   const projName = extra?.varName || `${sourceNode}_to_${targetNode}`.replace(/-\d+/g, "");
-  recordAction(`Added projection ${sourceNode} → ${targetNode}`);
-  setStatus(`Adding projection: ${projName}...`);
-  try {
-    const changes: Record<string, string> = {
-      action: "add_projection",
-      var_name: projName,
-      sender: sourceNode.replace(/-\d+$/, ""),
-      receiver: targetNode.replace(/-\d+$/, ""),
-      composition: compVarName,
-    };
-    if (senderPort) changes.sender_port = senderPort;
-    if (receiverPort) changes.receiver_port = receiverPort;
-    if (projType) changes.type = projType;
-    if (extra?.receiverPortKind) changes.receiver_port_kind = extra.receiverPortKind;
-
-    const resp = await fetch("/api/model/structural-change", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, ...modelViewOptions(), changes }),
-    });
-    if (!resp.ok) return false;
-    const data = await resp.json();
+  const changes: Record<string, string> = {
+    action: "add_projection",
+    var_name: projName,
+    sender: sourceNode.replace(/-\d+$/, ""),
+    receiver: targetNode.replace(/-\d+$/, ""),
+    composition: compVarName,
+  };
+  if (senderPort) changes.sender_port = senderPort;
+  if (receiverPort) changes.receiver_port = receiverPort;
+  if (projType) changes.type = projType;
+  if (extra?.receiverPortKind) changes.receiver_port_kind = extra.receiverPortKind;
+  const edit = await editOnGraph(changes, {
+    doing: `Adding projection: ${projName}...`,
+    step: `Added projection ${sourceNode} → ${targetNode}`,
+    failed: "Couldn't add the projection",
     // #353: if what this wrote doesn't run, the warning names this connection.
-    useModelStore.getState().noteGraphEdit("connect", `${changes.sender} to ${changes.receiver}`);
-    setSource(data.source);
-    loadModel(data.model, data.layout);
-    // #625: true only when it was made and the model still runs.
-    return !editBroke(data.model);
-  } catch {
-    // Silently fail — connection will be reverted on next model load
-    return false;
-  } finally {
-    clearStatus();
-  }
+    beforeLoad: () => useModelStore.getState().noteGraphEdit("connect", `${changes.sender} to ${changes.receiver}`),
+  });
+  // #625: true only when it was made and the model still runs.
+  return edit.ok && !editBroke(edit.reply.model);
 }
 
-// Persist a basic scheduler condition (#385). Mirrors the Inspector's
-// add_basic_condition call: the owner runs per `conditionType`, with `args`
-// naming any dependency. e.g. WhenFinished + {dependency: "responseLayer"} →
-// `comp.scheduler.add_condition(decisionGate, pnl.WhenFinished(responseLayer))`.
-async function addBasicConditionOnServer(
-  filePath: string,
-  composition: string,
-  ownerVar: string,
-  conditionType: string,
-  args: Record<string, unknown>,
-  setSource: (s: string) => void,
-  loadModel: (m: any, l?: any) => void
-) {
+/**
+ * An edit made on the canvas. Refused, it says why and draws the graph as it
+ * was: the canvas has already taken the node off, or drawn the arrow, and a
+ * quiet refusal left it showing something the code doesn't have (#1092).
+ */
+async function editOnGraph(
+  changes: Record<string, unknown>,
+  say: { doing: string; step: string; failed: string; beforeLoad?: () => void },
+): Promise<ModelEditResult> {
   const { setStatus, clearStatus } = useStatusStore.getState();
-  setStatus(`Adding condition: ${ownerVar} ${conditionType}...`);
+  setStatus(say.doing);
   try {
-    const resp = await fetch("/api/model/structural-change", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        file_path: filePath, ...modelViewOptions(),
-        changes: {
-          action: "add_basic_condition",
-          composition,
-          owner_var: ownerVar,
-          condition_type: conditionType,
-          args,
-        },
-      }),
-    });
-    if (!resp.ok) return;
-    const data = await resp.json();
-    setSource(data.source);
-    loadModel(data.model, data.layout);
-  } catch {
-    // Silently fail — condition will be absent on next model load
-  } finally {
-    clearStatus();
-  }
-}
-
-async function deleteNodeOnServer(
-  filePath: string,
-  varNames: string | string[],
-  setSource: (s: string) => void,
-  loadModel: (m: any, l?: any) => void,
-  addNotification: (type: any, msg: string) => void,
-) {
-  // #261: several at once is one change to the file, so one Undo.
-  const names = Array.isArray(varNames) ? varNames : [varNames];
-  const varName = names.join(", ");
-  const { setStatus, clearStatus } = useStatusStore.getState();
-  setStatus(`Removing ${names.length > 1 ? "nodes" : "node"}: ${varName}...`);
-  try {
-    const resp = await fetch("/api/model/structural-change", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        file_path: filePath, ...modelViewOptions(),
-        changes:
-          names.length > 1
-            ? { action: "remove_nodes", var_names: names }
-            : { action: "remove_node", var_name: names[0] },
-      }),
-    });
-    if (!resp.ok) {
-      // #1092: this used to `return` silently. React Flow has already taken the
-      // node off the canvas by then, so a quiet return left the user looking at
-      // a deletion that never reached the file — the graph lying about the code.
-      let detail = "the file couldn't be edited";
-      try {
-        const err = await resp.json();
-        if (err?.detail) detail = err.detail;
-      } catch {
-        // Not JSON; the generic wording stands.
-      }
-      addNotification("error", `Failed to delete node: ${detail}`);
-      await resyncFromFile(filePath, setSource, loadModel);
-      return;
+    const edit = await editModel("/api/model/structural-change", { changes }, { step: say.step, beforeLoad: say.beforeLoad });
+    if (!edit.ok) {
+      useNotificationStore.getState().addNotification("error", `${say.failed}: ${edit.reason}`);
+      putGraphBack();
     }
-    const data = await resp.json();
-    setSource(data.source);
-    loadModel(data.model, data.layout);
-    recordAction(`Deleted ${names.length > 1 ? "nodes" : "node"} ${varName}`);
-  } catch (e) {
-    addNotification("error", `Failed to delete node: ${e}`);
-    await resyncFromFile(filePath, setSource, loadModel);
+    return edit;
   } finally {
     clearStatus();
   }
 }
 
-/// Re-read the model from disk so a refused edit cannot leave the canvas
-/// showing something the file does not contain. (#1092)
-async function resyncFromFile(
-  filePath: string,
-  setSource: (s: string) => void,
-  loadModel: (m: any, l?: any) => void,
-) {
-  try {
-    const resp = await fetch("/api/model/load", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, ...modelLoadOptions() }),
-    });
-    if (!resp.ok) return;
-    const data = await resp.json();
-    setSource(data.source);
-    loadModel(data.model, data.layout);
-  } catch {
-    // The error notification above already told the user the edit did not take.
-  }
+function deleteNodesOnServer(names: string[]) {
+  // #261: several at once is one change to the file, so one Undo.
+  const what = `${names.length > 1 ? "nodes" : "node"}`;
+  return editOnGraph(
+    names.length > 1 ? { action: "remove_nodes", var_names: names } : { action: "remove_node", var_name: names[0] },
+    {
+      doing: `Removing ${what}: ${names.join(", ")}...`,
+      step: `Deleted ${what} ${names.join(", ")}`,
+      failed: "Failed to delete node",
+    },
+  );
 }
 
 /** #608 decision 3: a short name in the hint is followed by its class name. */
@@ -374,8 +292,6 @@ export function GraphCanvas() {
   const storeNodes = useModelStore((s) => s.nodes);
   const storeEdges = useModelStore((s) => s.edges);
   const filePath = useModelStore((s) => s.filePath);
-  const setSource = useModelStore((s) => s.setSource);
-  const loadModelFromServer = useModelStore((s) => s.loadModelFromServer);
   const setSelectedNodeId = useModelStore((s) => s.setSelectedNodeId);
   const autoLayout = useModelStore((s) => s.autoLayout);
   const pointer = useGraphPointerStore((s) => s.pointer);
@@ -426,7 +342,9 @@ export function GraphCanvas() {
     [zoomTo]
   );
   const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
   nodesRef.current = nodes;
+  edgesRef.current = edges;
 
   // Re-fit the graph when the canvas's space changes (#533; it was #226 for
   // panes shown or hidden, #401 and #524 for the strips above the canvas):
@@ -644,7 +562,7 @@ export function GraphCanvas() {
     const resp = await fetch("/api/model/connection-options", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, sender, receiver }),
+      body: JSON.stringify({ file_path: drawnModel(), sender, receiver }),
     });
     if (!resp.ok) {
       addNotification("error", "Couldn't work out what to connect.");
@@ -669,24 +587,16 @@ export function GraphCanvas() {
       receiverLabel: onArrow ? onArrow.label : ((node(targetId)?.data as any)?.label as string) || receiver,
     });
   }, [filePath, addNotification]);
-  const makeDraggedConnection = useCallback(async (sender: string, receiver: string, o: ConnectionOption) => {
-    if (!filePath) return;
-    const resp = await fetch("/api/model/load", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, ...modelLoadOptions() }),
-    });
-    const data = await resp.json();
+  const makeDraggedConnection = useCallback((sender: string, receiver: string, o: ConnectionOption) => {
     // Into a collapsed composition, PsyNeuLink names the composition holding
     // both ends; otherwise the model's first one, as before.
-    const compVarName = o.composition || data.model?.compositions?.[0]?.varName;
+    const compVarName = o.composition || useModelStore.getState().compositionNames[0];
     if (!compVarName) return;
-    createProjectionOnServer(
-      filePath, sender, receiver, compVarName, setSource, loadModelFromServer,
-      o.sender_port, o.receiver_port, o.type,
+    void createProjectionOnServer(
+      sender, receiver, compVarName, o.sender_port, o.receiver_port, o.type,
       { receiverPortKind: o.receiver_port_kind, varName: o.var_name },
     );
-  }, [filePath, setSource, loadModelFromServer]);
+  }, []);
 
   // #253: while a connection is dragged from a node's connector, PsyNeuLink
   // says which nodes it could be dropped on; they light up, the rest dim.
@@ -698,7 +608,7 @@ export function GraphCanvas() {
     void fetch("/api/model/connection-targets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, sender }),
+      body: JSON.stringify({ file_path: drawnModel(), sender }),
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => { if (data?.targets) useConnectTargets.getState().answer(sender, data.targets); })
@@ -730,34 +640,16 @@ export function GraphCanvas() {
 
       // Then persist to .py file
       if (filePath && connection.source && connection.target) {
-        const senderPort = connection.sourceHandle || undefined;
-        const receiverPort = connection.targetHandle || undefined;
-        // Need composition varName
-        const loadAndConnect = async () => {
-          const resp = await fetch("/api/model/load", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ file_path: filePath, ...modelLoadOptions() }),
-          });
-          const data = await resp.json();
-          const compVarName = data.model?.compositions?.[0]?.varName;
-          if (compVarName) {
-            createProjectionOnServer(
-              filePath,
-              connection.source!,
-              connection.target!,
-              compVarName,
-              setSource,
-              loadModelFromServer,
-              senderPort,
-              receiverPort
-            );
-          }
-        };
-        loadAndConnect();
+        const compVarName = useModelStore.getState().compositionNames[0];
+        if (compVarName) {
+          void createProjectionOnServer(
+            connection.source, connection.target, compVarName,
+            connection.sourceHandle || undefined, connection.targetHandle || undefined,
+          );
+        }
       }
     },
-    [filePath, setEdges, setSource, loadModelFromServer, connectFromDrag]
+    [filePath, setEdges, connectFromDrag]
   );
 
   const setSelectedEdgeId = useModelStore((s) => s.setSelectedEdgeId);
@@ -800,21 +692,57 @@ export function GraphCanvas() {
     }
     // #625: Recently Used records it only once it is on the mechanism.
     void setMechanismFunction(
-      filePath, d?.varName || onNode.id, d?.label || d?.varName || onNode.id, fnType,
-      setSource, loadModelFromServer, addNotification,
+      filePath, d?.varName || onNode.id, d?.label || d?.varName || onNode.id, fnType, addNotification,
     ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(fnType); });
     return true;
-  }, [filePath, setSource, loadModelFromServer, addNotification]);
+  }, [filePath, addNotification]);
+
+  // #770: a condition goes on a node. Clicked or dropped anywhere else, it
+  // says why not and what can be done instead.
+  const conditionPending = useConditionPlacing((s) => s.pending !== null);
+  // The innermost open frame around a point of the graph. (Open frames are
+  // click-through, #250, so a click inside one reaches the canvas or an
+  // arrow, not the frame.)
+  const frameAt = useCallback((at: { x: number; y: number }) => {
+    let best: { node: (typeof nodesRef.current)[number]; area: number } | undefined;
+    for (const n of nodesRef.current) {
+      if (n.type !== "compositionNode") continue;
+      const inode = getInternalNode(n.id);
+      const w = inode?.measured?.width, h = inode?.measured?.height;
+      if (!inode || !w || !h) continue;
+      const { x, y } = inode.internals.positionAbsolute;
+      if (at.x < x || at.x > x + w || at.y < y || at.y > y + h) continue;
+      if (!best || w * h < best.area) best = { node: n, area: w * h };
+    }
+    return best?.node;
+  }, [getInternalNode]);
+  const putCondition = useCallback((type: string, e: { clientX: number; clientY: number }, onNode: { id: string; type?: string; data?: any } | undefined, edgeId?: string | null): boolean => {
+    if (onNode) return putConditionOn(type, onNode);
+    const edge = edgeId ? edgesRef.current.find((e) => e.id === edgeId) : undefined;
+    if (edge) refuseOnLine(type, edge, nodesRef.current);
+    else refuseOnCanvas(type, frameAt(screenToFlowPosition({ x: e.clientX, y: e.clientY })));
+    return false;
+  }, [frameAt, screenToFlowPosition]);
 
   // #696: placements one after another, so each new name is worked out from
   // the model the one before it made (quick clicks never reuse a name).
   const placeQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string; data?: any }): boolean => {
+  const placeArmed = useCallback((e: React.MouseEvent | MouseEvent, onNode?: { id: string; type?: string; parentId?: string; data?: any }, edgeId?: string): boolean => {
+    // #770: a condition is asking which node it goes by: a click names one,
+    // and nothing else is picked or put down meanwhile.
+    if (useConditionPlacing.getState().pending) {
+      if (onNode) nameNode(onNode);
+      return true;
+    }
     const pick = usePaletteStore.getState().armed;
     if (!pick || !filePath) return false;
     // #696: Keep placing (the default) keeps it picked up until Esc; Place
     // once puts it back after one, unless Option is held.
     const keep = keepsPicked(usePlaceModeStore.getState().mode, e.altKey);
+    if (isConditionType(pick.type)) {
+      if (putCondition(pick.type, e, onNode, edgeId) && !keep) usePaletteStore.getState().setArmed(null);
+      return true;
+    }
     if (isFunctionType(pick.type)) {
       // Refused, the pick stays; put on, it is put down unless kept.
       if (putFunctionOn(pick.type, onNode) && !keep) usePaletteStore.getState().setArmed(null);
@@ -847,25 +775,10 @@ export function GraphCanvas() {
     if (usePlaceModeStore.getState().mode === "keep" && onNode && onNode.type !== "compositionNode") return false;
     const at = screenToFlowPosition({ x: e.clientX, y: e.clientY });
     // Inside a composition, it goes into that composition: the frame of the
-    // node clicked, or else the innermost open frame around the point. (Open
-    // frames are click-through, #250, so a click inside one reaches the canvas
-    // or an arrow, not the frame.) Its position is then kept relative to the
-    // frame, as every node inside one is.
-    const frameAt = (): string | undefined => {
-      let best: { id: string; area: number } | undefined;
-      for (const n of nodesRef.current) {
-        if (n.type !== "compositionNode") continue;
-        const inode = getInternalNode(n.id);
-        const w = inode?.measured?.width, h = inode?.measured?.height;
-        if (!inode || !w || !h) continue;
-        const { x, y } = inode.internals.positionAbsolute;
-        if (at.x < x || at.x > x + w || at.y < y || at.y > y + h) continue;
-        if (!best || w * h < best.area) best = { id: n.id, area: w * h };
-      }
-      return best?.id;
-    };
+    // node clicked, or else the innermost open frame around the point. Its
+    // position is then kept relative to the frame, as every node inside one is.
     const frameId =
-      onNode?.type === "compositionNode" ? onNode.id : onNode?.parentId ?? frameAt();
+      onNode?.type === "compositionNode" ? onNode.id : onNode?.parentId ?? frameAt(at)?.id;
     const frame = frameId ? getInternalNode(frameId) : undefined;
     // A frame's id can carry the view's prefix ("cluster::inner"); the file
     // knows the composition by its own name.
@@ -874,12 +787,12 @@ export function GraphCanvas() {
     // #625: Recently Used records it only once it was added.
     const point = origin ? { x: at.x - origin.x, y: at.y - origin.y } : at;
     placeQueue.current = placeQueue.current
-      .then(() => addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, point, composition))
+      .then(() => addNodeToModel(filePath, pick.type, pick.defaults, addNotification, point, composition))
       .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); })
       .catch(() => {});
     if (!keep) usePaletteStore.getState().setArmed(null);
     return true;
-  }, [filePath, setSource, loadModelFromServer, addNotification, screenToFlowPosition, getInternalNode, putFunctionOn, setPendingProjectionGesture]);
+  }, [filePath, addNotification, screenToFlowPosition, getInternalNode, frameAt, putFunctionOn, putCondition, setPendingProjectionGesture]);
   // #411: picked up from the keyboard, KeyboardPlacer puts it down: at a
   // point it chose (a component, top level), or on the mechanism it chose (a
   // function). The same changes a click makes.
@@ -887,13 +800,17 @@ export function GraphCanvas() {
     const pick = usePaletteStore.getState().armed;
     // #618: a projection is never put down as a node.
     if (!pick || !filePath || isProjectionType(pick.type)) return;
-    void addNodeToModel(filePath, pick.type, pick.defaults, setSource, loadModelFromServer, addNotification, at)
+    void addNodeToModel(filePath, pick.type, pick.defaults, addNotification, at)
       .then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(pick.type); });
     if (!keep) usePaletteStore.getState().setArmed(null);
-  }, [filePath, setSource, loadModelFromServer, addNotification]);
+  }, [filePath, addNotification]);
   const giveFunctionFromKeyboard = useCallback((node: { id: string; type?: string; data?: any }, keep: boolean) => {
     const pick = usePaletteStore.getState().armed;
     if (!pick) return;
+    if (isConditionType(pick.type)) {
+      if (putConditionOn(pick.type, node, { returnFocus: keep ? null : pick.returnFocus }) && !keep) usePaletteStore.getState().setArmed(null);
+      return;
+    }
     if (putFunctionOn(pick.type, node) && !keep) usePaletteStore.getState().setArmed(null);
   }, [putFunctionOn]);
   // What the placing hint says while placing from the keyboard.
@@ -901,7 +818,8 @@ export function GraphCanvas() {
   useEffect(() => {
     if (!armed) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") usePaletteStore.getState().setArmed(null);
+      // #770: the first Escape closes a condition's question, the next ends placing.
+      if (e.key === "Escape" && !e.defaultPrevented && !useConditionPlacing.getState().pending) usePaletteStore.getState().setArmed(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -919,20 +837,12 @@ export function GraphCanvas() {
   // #618: the projection, made once its direction is known.
   const makePanelProjection = useCallback(async (d: Direction, projType: string) => {
     if (!filePath) return;
-    const resp = await fetch("/api/model/load", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, ...modelLoadOptions() }),
-    });
-    const data = await resp.json();
-    const compVarName = data.model?.compositions?.[0]?.varName;
+    const compVarName = useModelStore.getState().compositionNames[0];
     if (!compVarName) return;
-    const made = await createProjectionOnServer(
-      filePath, d.sender, d.receiver, compVarName, setSource, loadModelFromServer, undefined, undefined, projType,
-    );
+    const made = await createProjectionOnServer(d.sender, d.receiver, compVarName, undefined, undefined, projType);
     // #625: a projection from the panel is recorded once it is made.
     if (made) usePaletteStore.getState().addRecentlyUsed(projType);
-  }, [filePath, setSource, loadModelFromServer]);
+  }, [filePath]);
   // #618: Either order, with both ways possible: which way, asked here.
   const [directionChooser, setDirectionChooser] = useState<
     { x: number; y: number; projType: string; options: Direction[] } | null
@@ -952,7 +862,7 @@ export function GraphCanvas() {
         const r = await fetch("/api/model/connection-targets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ file_path: filePath, sender }),
+          body: JSON.stringify({ file_path: drawnModel(), sender }),
         });
         return r.ok ? ((await r.json()).targets ?? {}) : {};
       } catch {
@@ -1030,24 +940,7 @@ export function GraphCanvas() {
       if (gesture) {
         setPendingConditionGesture(null);
         if (node.id === gesture.ownerNodeId) return;
-        const targetVar = (node.data as any)?.varName || node.id;
-        const comp =
-          useModelStore.getState().activeComposition ||
-          useModelStore.getState().compositionNames[0];
-        if (comp && filePath) {
-          recordAction(
-            `${gesture.ownerVarName} ${gesture.conditionType}(${targetVar})`
-          );
-          addBasicConditionOnServer(
-            filePath,
-            comp,
-            gesture.ownerVarName,
-            gesture.conditionType,
-            { dependency: targetVar },
-            setSource,
-            loadModelFromServer
-          );
-        }
+        void runsWhenFinished(gesture.ownerNodeId, node.id);
         return;
       }
       // #261: a plain click on a node inside a multi-selection selects just
@@ -1111,8 +1004,8 @@ export function GraphCanvas() {
         kind: "edge"; edgeId: string; source: string; target: string; name: string; x: number; y: number;
         /** A projection's variable, when the file declares it (#261: Rename, Delete). */
         varName?: string;
-        /** A scheduling arrow's condition (#261: Edit condition, Delete). */
-        gsc?: { owner: string; gscType: string; target: string };
+        /** A scheduling arrow's condition (its id; #770: Edit, Remove condition). */
+        gsc?: string;
       }
     | { kind: "pane"; x: number; y: number }
     | null
@@ -1128,9 +1021,7 @@ export function GraphCanvas() {
       setSelectedEdgeId(edge.id);
       const name = typeof edge.data?.label === "string" ? edge.data.label : (typeof edge.label === "string" ? edge.label : edge.id);
       const d = edge.data ?? {};
-      const gsc = edge.type === "gscEdge" && d.owner && d.gscType && d.targetNode
-        ? { owner: d.owner, gscType: d.gscType, target: d.targetNode }
-        : undefined;
+      const gsc = edge.type === "gscEdge" ? (d.gscId as string) : undefined;
       const varName = edge.type === "projectionEdge" && d.varName && d.varName in useModelStore.getState().lineMap ? d.varName : undefined;
       setGraphMenu({ kind: "edge", edgeId: edge.id, source: edge.source, target: edge.target, name, x: e.clientX, y: e.clientY, varName, gsc });
     },
@@ -1172,7 +1063,7 @@ export function GraphCanvas() {
     (e: React.MouseEvent, edge: any) => {
       // #252: while placing a component, a click on an arrow puts it down
       // there, as on a node or the canvas; it doesn't select the arrow.
-      if (placeArmed(e)) return;
+      if (placeArmed(e, undefined, edge.id)) return;
       // #469: either half of a learned projection's line selects the projection.
       setSelectedEdgeId(edge.data?.projectionId ?? edge.id);
     },
@@ -1302,14 +1193,10 @@ export function GraphCanvas() {
   // be shown — or rebound — from Settings.
   // #261: delete an arrow, from its menu or the Delete shortcut.
   const deleteEdge = useCallback(
-    async (m: { name: string; varName?: string; gsc?: { owner: string; gscType: string; target: string } }) => {
-      const what = m.gsc ? `the ${m.gsc.gscType} condition on ${m.gsc.owner}` : `projection "${m.name}"`;
-      if (!confirm(`Delete ${what}?`)) return;
-      const err = m.gsc
-        ? await deleteSchedulingCondition(m.gsc.owner, m.gsc.gscType, m.gsc.target)
-        : m.varName
-          ? await deleteProjection(m.varName, m.name)
-          : null;
+    async (m: { name: string; varName?: string }) => {
+      const what = `projection "${m.name}"`;
+      if (!m.varName || !confirm(`Delete ${what}?`)) return;
+      const err = await deleteProjection(m.varName, m.name);
       if (err) addNotification("error", `Couldn't delete ${what}: ${err}`);
     },
     [addNotification],
@@ -1324,29 +1211,31 @@ export function GraphCanvas() {
           ? `Delete node "${varNames[0]}"?`
           : `Delete ${varNames.length} nodes (${varNames.join(", ")})?`;
       if (confirm(question)) {
-        void deleteNodeOnServer(filePath, varNames, setSource, loadModelFromServer, addNotification);
+        void deleteNodesOnServer(varNames);
       }
     },
-    [filePath, setSource, loadModelFromServer, addNotification],
+    [filePath, addNotification],
   );
   const deleteSelectedNode = useCallback(() => {
     const { selectedNodeId, selectedEdgeId } = useModelStore.getState();
     // #261: with an arrow selected and no node, the shortcut deletes the arrow.
     if (!selectedNodeId && selectedEdgeId) {
       const edge = edges.find((ed) => ed.id === selectedEdgeId);
-      const d = (edge?.data ?? {}) as { label?: string; varName?: string; owner?: string; gscType?: string; targetNode?: string };
+      const d = (edge?.data ?? {}) as { label?: string; varName?: string };
       if (!edge) return;
-      const gsc = edge.type === "gscEdge" && d.owner && d.gscType && d.targetNode
-        ? { owner: d.owner, gscType: d.gscType, target: d.targetNode }
-        : undefined;
+      // #770: the Delete key doesn't remove a condition; its menu and the Inspector do.
+      if (edge.type === "gscEdge") {
+        addNotification("info", "The Delete key doesn't remove scheduling conditions. Use Remove in the Inspector, or Remove condition in the arrow's menu.", 8000);
+        return;
+      }
       const varName = edge.type === "projectionEdge" && d.varName && d.varName in useModelStore.getState().lineMap ? d.varName : undefined;
-      if (gsc || varName) void deleteEdge({ name: d.label ?? edge.id, varName, gsc });
+      if (varName) void deleteEdge({ name: d.label ?? edge.id, varName });
       return;
     }
     const many = nodes.filter((n) => n.selected && (n.data as unknown as MechanismData)?.varName);
     const chosen = many.length > 1 ? many : nodes.filter((n) => n.id === selectedNodeId);
     deleteNodes(chosen.map((n) => (n.data as unknown as MechanismData).varName).filter(Boolean));
-  }, [nodes, edges, deleteEdge, deleteNodes]);
+  }, [nodes, edges, deleteEdge, deleteNodes, addNotification]);
 
   useEffect(
     () => registerCommand("graph.deleteSelection", deleteSelectedNode),
@@ -1354,9 +1243,26 @@ export function GraphCanvas() {
   );
 
   // Handle drop from palette
+  const draggingCondition = usePaletteStore((s) => s.draggingCondition);
+  // #770: while a condition is dragged, why it can't go where the pointer is.
+  const [dragNote, setDragNote] = useState<string | null>(null);
+  useEffect(() => setDragNote(null), [draggingCondition]);
+  /** The node or the line under the pointer. */
+  const under = (e: React.DragEvent) => {
+    const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    return {
+      node: nodesRef.current.find((n) => n.id === el?.closest(".react-flow__node")?.getAttribute("data-id")),
+      edge: edgesRef.current.find((n) => n.id === el?.closest(".react-flow__edge")?.getAttribute("data-id")),
+    };
+  };
   const onDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
+    const type = usePaletteStore.getState().draggingCondition;
+    if (!type) return;
+    const { node, edge } = under(e);
+    const at = node && conditionTarget(node, type, useModelStore.getState().schedules);
+    setDragNote(at ? ("refusal" in at ? at.refusal : null) : edge ? lineRefusal(edge, nodesRef.current, type).message : null);
   }, []);
 
   const onDrop = useCallback(
@@ -1366,6 +1272,12 @@ export function GraphCanvas() {
       if (!data || !filePath) return;
       const { type: mechType, defaults } = JSON.parse(data);
       usePaletteStore.getState().setDraggingFunction(null);
+      usePaletteStore.getState().setDraggingCondition(null);
+      if (isConditionType(mechType)) {
+        const { node, edge } = under(e);
+        putCondition(mechType, e, node, edge?.id);
+        return;
+      }
 
       // #354: a function dropped goes onto the mechanism it is dropped on,
       // as when it is picked up and the mechanism clicked (#348).
@@ -1421,17 +1333,18 @@ export function GraphCanvas() {
       // have put it. The projection branch above uses the same point to find a
       // receiver; this is the plain-node case, which used to discard it.
       void addNodeToModel(
-        filePath, mechType, defaults, setSource, loadModelFromServer, addNotification,
+        filePath, mechType, defaults, addNotification,
         screenToFlowPosition({ x: e.clientX, y: e.clientY }),
       ).then((ok) => { if (ok) usePaletteStore.getState().addRecentlyUsed(mechType); });
     },
-    [filePath, setSource, loadModelFromServer, addNotification, setPendingProjectionGesture, screenToFlowPosition, putFunctionOn]
+    [filePath, addNotification, setPendingProjectionGesture, screenToFlowPosition, putFunctionOn, putCondition]
   );
 
   // Defer rendering ReactFlow until the container has non-zero dimensions.
   // The panes settle their dimensions after mount, so on first render the
   // container is 0×0, which triggers React Flow's "parent needs width/height" warning.
   const containerRef = useRef<HTMLDivElement>(null);
+  const aboveRef = useRef<HTMLDivElement>(null);
   const emptyModel = useEmptyModel(); // #704
   const [ready, setReady] = useState(false);
 
@@ -1472,6 +1385,9 @@ export function GraphCanvas() {
       <HiddenPartsNotice />
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         <PaletteSidebar />
+        <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+        {/* #770: for a banner that has no clear place over the graph. */}
+        <div ref={aboveRef} data-testid="graph-banner-row" style={{ flexShrink: 0 }} />
         <div
           ref={containerRef}
           data-testid="graph-canvas-viewport"
@@ -1484,7 +1400,7 @@ export function GraphCanvas() {
           className={
             graphPointerClass(pointer) + (armed ? " graph-placing" : "")
             // #696: placing several, a click on a mechanism selects it, so the pointer there is the plain one.
-            + (armed && placeMode === "keep" && !isProjectionType(armed.type) && !isFunctionType(armed.type) ? " graph-placing-keep" : "")
+            + (armed && placeMode === "keep" && !isProjectionType(armed.type) && !isFunctionType(armed.type) && !isConditionType(armed.type) ? " graph-placing-keep" : "")
           }
           style={{
             flex: 1,
@@ -1502,32 +1418,21 @@ export function GraphCanvas() {
           {ready && <OffscreenNodesIndicator />}
           {ready && <TourOverlay />}
           {pendingConditionGesture && (
-            <div
-              style={{
-                position: "absolute",
-                top: 12,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 20,
-                background: "var(--pnv-gesture-condition)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 14px",
-                borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)",
-                boxShadow: "var(--pnv-shadow-banner)",
-                // #696: the bar's Done button takes clicks; the rest lets them through.
-                pointerEvents: "none",
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-              }}
-            >
+            <GraphBanner color="var(--pnv-gesture-condition)" above={aboveRef} data-testid="condition-gesture-hint">
               Click the node that <b>{pendingConditionGesture.ownerLabel}</b> should
-              wait for, then it runs when that node finishes. <span style={{ opacity: 0.8 }}>Esc to cancel.</span>
-            </div>
+              wait for, then it runs when that node finishes. <span>Esc to cancel.</span>
+            </GraphBanner>
           )}
-          {armed && !pendingProjectionGesture && (
-            <div
+          <ConditionPlacer />
+          {draggingCondition && !armed && (
+            <GraphBanner color="var(--pnv-primary)" above={aboveRef} data-testid="drop-condition-hint" role="status">
+              {dragNote ?? "Drop it on the node that waits."}
+            </GraphBanner>
+          )}
+          {armed && !pendingProjectionGesture && !conditionPending && (
+            <GraphBanner
+              color="var(--pnv-primary)"
+              above={aboveRef}
               data-testid="place-component-hint"
               id="place-component-hint"
               role="status"
@@ -1535,20 +1440,6 @@ export function GraphCanvas() {
               key={stillPlacing ? `still-${stillPlacingPulse}` : "placing"}
               data-still-placing={stillPlacing ? "true" : undefined}
               className={stillPlacing ? "pnv-place-hint-pulse" : undefined}
-              style={{
-                position: "absolute",
-                top: 12,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 20,
-                background: "var(--pnv-primary)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 14px",
-                borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)",
-                boxShadow: "var(--pnv-shadow-banner)",
-                pointerEvents: "none",
-              }}
             >
               {armed.viaKeyboard && keyboardNote ? (
                 // #411: placing from the keyboard: each step, said as it happens.
@@ -1557,7 +1448,9 @@ export function GraphCanvas() {
                 // #717: the picked component clicked again: still picked.
                 <span>
                   Still placing <b>{armed.label}</b>{classAfter(armed)}.{" "}
-                  {isProjectionType(armed.type)
+                  {isConditionType(armed.type)
+                    ? "Click the node that waits"
+                    : isProjectionType(armed.type)
                     ? "Click two nodes to connect"
                     : isFunctionType(armed.type)
                       ? "Click a mechanism to give it this function"
@@ -1574,6 +1467,11 @@ export function GraphCanvas() {
                     <>Click either node this projection (<b>{armed.label}</b>{classAfter(armed)}) connects, then the other.</>
                   )}{" "}
                   <span>{placeMode === "keep" ? "Then the next pair · Esc to finish." : "Esc to cancel."}</span>
+                </>
+              ) : isConditionType(armed.type) ? (
+                <>
+                  Click the node that waits: <b>{armed.label}</b>{classAfter(armed)}.{" "}
+                  <span>{placeMode === "keep" ? "Then another · Esc to finish." : "Esc to cancel."}</span>
                 </>
               ) : isFunctionType(armed.type) ? (
                 <>
@@ -1602,13 +1500,13 @@ export function GraphCanvas() {
                   Done
                 </Button>
               )}
-            </div>
+            </GraphBanner>
           )}
           {/* #696: said once when placing starts, for a screen reader. */}
           <div aria-live="polite" className="pnv-sr-only" data-testid="place-component-announce">
             {armed && !armed.viaKeyboard ? `${stillPlacing ? "Still placing" : "Placing"} ${armed.label}. Press Escape to finish` : ""}
           </div>
-          {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && (
+          {armed && !armed.viaKeyboard && !isProjectionType(armed.type) && !isFunctionType(armed.type) && !isConditionType(armed.type) && (
             <PlaceGhost label={armed.label} type={armed.type} container={containerRef} />
           )}
           {directionChooser && (
@@ -1635,24 +1533,7 @@ export function GraphCanvas() {
             />
           )}
           {pendingProjectionGesture && (
-            <div
-              data-testid="projection-sender-hint"
-              role="status"
-              style={{
-                position: "absolute",
-                top: 12,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 20,
-                background: "var(--pnv-gesture-projection)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 14px",
-                borderRadius: 6,
-                fontSize: "var(--pnv-fs-13)",
-                boxShadow: "var(--pnv-shadow-banner)",
-                pointerEvents: "none",
-              }}
-            >
+            <GraphBanner color="var(--pnv-gesture-projection)" above={aboveRef} data-testid="projection-sender-hint" role="status">
               {pendingProjectionGesture.firstRole === "receiver" ? (
                 <>Now click the node that sends this projection into <b>{pendingProjectionGesture.firstLabel}</b>.</>
               ) : pendingProjectionGesture.firstRole === "sender" ? (
@@ -1661,7 +1542,7 @@ export function GraphCanvas() {
                 <>Now click the other node this projection connects to <b>{pendingProjectionGesture.firstLabel}</b>.</>
               )}{" "}
               <span>Esc to cancel.</span>
-            </div>
+            </GraphBanner>
           )}
           {/* Empty state when no nodes exist */}
           {/* #704: a model with no nodes yet (a new model) gets a hint instead. */}
@@ -1709,7 +1590,9 @@ export function GraphCanvas() {
               <Background />
               {/* #508: line names placed clear of each other and the nodes. */}
               <LineNamePlacer />
-              {armed?.viaKeyboard && (
+              {/* #770: a clock by each node with a scheduling condition. */}
+              <ScheduleMarks />
+              {armed?.viaKeyboard && !conditionPending && (
                 <KeyboardPlacer
                   // A new pick starts afresh.
                   key={armed.type}
@@ -1764,7 +1647,8 @@ export function GraphCanvas() {
               name={graphMenu.name}
               onRename={graphMenu.varName ? (nn) => renameProjection(graphMenu.varName!, graphMenu.name, nn) : undefined}
               onEditCondition={graphMenu.gsc ? () => { setSelectedEdgeId(graphMenu.edgeId); setGraphMenu(null); } : undefined}
-              onDelete={graphMenu.varName || graphMenu.gsc ? () => { const m = graphMenu; setGraphMenu(null); deleteEdge(m); } : undefined}
+              onRemoveCondition={graphMenu.gsc ? () => { void removeOrderingById(graphMenu.gsc!); setGraphMenu(null); } : undefined}
+              onDelete={graphMenu.varName ? () => { const m = graphMenu; setGraphMenu(null); deleteEdge(m); } : undefined}
               onClose={() => setGraphMenu(null)}
             />
           )}
@@ -1795,6 +1679,7 @@ export function GraphCanvas() {
               onClose={() => setContextMenu(null)}
             />
           )}
+        </div>
         </div>
       </div>
     </div>

@@ -207,6 +207,22 @@ settings:
       assistant route answers 404 and the assistant's own "on" is cleared),
       and fully at the next start. Changing it needs the page secret (#381).
 
+  - id: automatic-reports
+    label: Developer ▸ Automatic problem reports ▸ Help fix problems automatically (being built)
+    keywords: ["crash", "error", "telemetry", "usage", "privacy", "memory", "report", "send"]
+    home: settings
+    section: developer
+    storage: backend (~/.psyneuview.json automatic_reports; GET/POST /api/settings/automatic-reports)
+    control: setting-automatic-reports
+    developer_only: true
+    shown_when: developer mode is on (never on a container or hosted server)
+    notes: >-
+      Off by default (#796). Step A: PsyNeuView puts a report together from a
+      fixed list of facts and shows it ("See what would be sent…"). It can't send
+      one, and turning this on isn't agreeing to send: that is asked when
+      sending exists, and the switch then moves to Problem reports for
+      everyone. On makes a random ID (New ID replaces it); off forgets it.
+
   - id: mac-auto-restart
     label: General ▸ Mac app ▸ Restart PsyNeuView if it crashes
     keywords: ["crash", "restart", "relaunch"]
@@ -1051,8 +1067,21 @@ settings:
       not recognised read as Below the wheel. Problem reports record each
       wait's start and stop times whatever this says.
 
+  - id: graph-schedule-marks
+    label: Appearance ▸ Scheduling ▸ Clock on nodes with a condition
+    keywords: ["condition", "scheduler", "clock"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.scheduleMarks); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-graph-schedule-marks
+    notes: >-
+      Shown (default, the owner's decision on #770) or Hidden. A small clock
+      by each node whose schedule has a condition on it, placed clear of the
+      nodes, lines and names; hovering reads the condition, a click opens the
+      node's Scheduling section in the Inspector.
+
   - id: graph-scheduling-arrows
-    label: Appearance ▸ Scheduling arrows ▸ Scheduling-condition arrows
+    label: Appearance ▸ Scheduling ▸ Scheduling-condition arrows
     keywords: ["condition", "scheduler"]
     home: settings
     section: appearance
@@ -1063,7 +1092,7 @@ settings:
       Whether the graph view draws the dashed graph-structure-condition
       arrows; hidden, the graph legend is hidden too. PsyNeuLink's
       show_graph() doesn't draw them. A choice already stored in the
-      browser wins over the default. The Scheduler panel lists the
+      browser wins over the default. The Inspector lists the
       conditions either way. The graph toolbar's Advanced Graph View
       Options menu links here rather than holding a second control.
 

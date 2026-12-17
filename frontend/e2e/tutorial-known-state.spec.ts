@@ -100,6 +100,31 @@ test.describe("Starting a tutorial", { tag: "@ci" }, () => {
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of");
   });
 
+  // #760: opened and edited, or opened with edits from last time, it is the
+  // same work, and the same question.
+  test("A bundled model you changed and saved counts, at once and when opened again", async ({ page }) => {
+    test.setTimeout(180_000);
+    const openBasic = async () => {
+      await openFromMenu(page, "Stroop — Basic");
+      await expect(page.getByText("Loaded reference model: Stroop — Basic")).toBeVisible({ timeout: 60_000 });
+    };
+    const asks = async () => {
+      await startStroop(page);
+      await expect(page.getByTestId("tutorial-choice")).toContainText("You have something in progress here");
+      await page.getByTestId("tutorial-choice-cancel").click();
+      await expect(page.getByTestId("tour-bar")).toHaveCount(0);
+    };
+    await page.goto("/");
+    await openBasic();
+    await typeInCode(page, "# my own edit");
+    await save(page);
+    await asks();
+
+    await page.goto("/");
+    await openBasic();
+    await asks();
+  });
+
   test("Another tutorial running: a new window keeps it here", async ({ page, context }) => {
     test.setTimeout(120_000);
     await inStroopTutorial(page);
@@ -306,7 +331,8 @@ test.describe("Every tutorial starts clean", { tag: "@ci" }, () => {
     await save(page);
     const own = (await tourState(page)).filePath!;
 
-    await startSelecting(page);
+    // Your edited model is open, so it asks (#760).
+    await Promise.all([startSelecting(page), page.getByTestId("tutorial-choice-here").click()]);
     let s = await tourState(page);
     expect(s.filePath).toBe(s.modelPath);
     expect(s.filePath).not.toBe(own);

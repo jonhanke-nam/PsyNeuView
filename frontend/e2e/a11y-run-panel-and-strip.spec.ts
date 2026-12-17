@@ -143,11 +143,11 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     const palette = page.getByTestId("palette-sidebar");
-    await expect(palette.getByTestId("palette-category")).toHaveCount(4);
+    await expect(palette.getByTestId("palette-category")).toHaveCount(5);
 
-    // Tab from the chevron through the four categories, then the shortcuts.
+    // Tab from the chevron through the five categories, then the shortcuts.
     await palette.getByTestId("palette-strip-expand").focus();
-    for (const name of ["Mechanisms", "Projections", "Compositions", "Functions"]) {
+    for (const name of ["Compositions", "Mechanisms", "Projections", "Functions", "Conditions"]) {
       await page.keyboard.press("Tab");
       await expect(focused(page)).toHaveAttribute("data-testid", "palette-category");
       await expect(focused(page)).toHaveAttribute("role", "button");

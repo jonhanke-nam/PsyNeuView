@@ -14,8 +14,7 @@
  *   Cancel adds nothing.
  * - #621: Angle isn't listed: PsyNeuLink deprecated it for
  *   HypersphericalToCartesian, which is.
- * - #624: on a read-only model the add actions are greyed, with a one-line
- *   note and Save a copy….
+ * - #624: on a read-only model the add actions are greyed.
  *
  * The backend test test_components_panel_adds.py adds every item to a fresh
  * model; this spec checks what the panel does with them.
@@ -144,7 +143,7 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await expect(row(page, "InputPort")).toHaveCount(0);
     await search(page, "");
     await page.getByTestId("palette-fold").click();
-    await expect(page.getByTestId("palette-category")).toHaveCount(4);
+    await expect(page.getByTestId("palette-category")).toHaveCount(5);
     await expect(page.locator('[data-testid="palette-category"][data-category="ports"]')).toHaveCount(0);
   });
 
@@ -231,25 +230,21 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
   });
 });
 
-test("#624: on a read-only model the add actions are greyed, with Save a copy…", { tag: "@ci" }, async ({ page }) => {
+test("#624: on a read-only model the add actions are greyed", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   await page.addInitScript(() => localStorage.setItem("psyneuview.components.start", "open"));
   const { root, model } = checkoutTree("panel-624");
   try {
     await declareInstall(page, "github", root);
     await openModelFromPath(page, model);
-    const note = page.getByTestId("palette-read-only");
-    await expect(note).toHaveText(/This model is read-only\. Save a copy to edit\./);
     await search(page, "TransferMechanism");
     const r = row(page, "TransferMechanism").first();
     expect(Number(await r.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(0.6);
     // A click picks nothing up.
     await r.click();
     await expect(page.getByTestId("place-component-hint")).toHaveCount(0);
-    // Save a copy… opens the usual dialog.
-    await note.getByTestId("palette-save-copy").click();
-    await expect(page.getByTestId("save-copy-dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
+    // Why, and what helps, is components-read-only-box.spec.ts's (#767).
+    await expect(page.getByTestId("palette-read-only-box")).toBeVisible();
   } finally {
     await declareInstall(page, null);
   }
