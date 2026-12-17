@@ -300,6 +300,35 @@ def test_a_run_that_gives_no_answer_is_not_called_a_difference(model, monkeypatc
     assert "the short run couldn't be made" in require_same(str(model), MODEL)
 
 
+def test_input_and_training_sets_are_kept_as_written():
+    """The comparison runs a model on inputs of its own, so a person's input
+    and training sets are not compared (#834). Convert only adds comments
+    and the pnl import, so it can't change them; this keeps it that way."""
+    import ast
+
+    text = """from psyneulink import *
+a = ProcessingMechanism(name='a', input_shapes=2)
+b = ProcessingMechanism(name='b')
+comp = AutodiffComposition(name='comp', pathways=[a, b])
+stimuli = {a: [[0, 1], [1, 0]]}
+training = {
+    'inputs': {a: [[0, 1], [1, 0]]},
+    'targets': {b: [[1], [0]]},  # one target a trial
+    'epochs': 2,
+}
+comp.run(inputs=stimuli)
+"""
+    def sets(source: str) -> dict:
+        return {stmt.targets[0].id: ast.dump(stmt.value) for stmt in ast.parse(source).body
+                if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Dict)}
+
+    converted = converter.standard_source(text)
+    before = sets(converter.convert_star_imports(text)[0])
+    assert set(before) == {"stimuli", "training"}
+    assert sets(converted) == before
+    assert "    'targets': {b: [[1], [0]]},  # one target a trial\n" in converted
+
+
 def _all_models():
     import psyneulink
 
