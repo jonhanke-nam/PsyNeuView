@@ -70,8 +70,8 @@ def _attach_dangling(model: dict, source: str) -> dict:
 from app.services.executor import run_model, get_input_nodes, learn_model
 from app.services.jobs import job_manager, build_provenance
 from app.services.json_safe import safe_learn_result
+from app.services import sandbox, worker_crashes
 from app.services import run_progress
-from app.services import mdf_script
 from app.services import model_compare
 from app.services import trained_weights
 from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
@@ -3264,9 +3264,6 @@ async def import_mdf(
         )
         raise HTTPException(status_code=400, detail=detail)
 
-    # Persist the uploaded MDF to a temp file so modeci_mdf can read by path
-    # (it auto-detects format from extension).
-    import tempfile
     try:
         uploaded_text = content.decode("utf-8")
     except UnicodeDecodeError:
@@ -3275,45 +3272,40 @@ async def import_mdf(
         # Assistant-written MDF nobody approved (#179): approve the file where
         # the assistant wrote it, then import it.
         raise UnreviewedAssistantCode(file.filename or "upload")
-    suffix = ".json" if classification.file_type is FileType.MDF_JSON else ".yaml"
-    with tempfile.NamedTemporaryFile(prefix="psyneuview_mdf_", suffix=suffix, delete=False) as tf:
-        tmp_path = Path(tf.name)
-        tf.write(content)
 
-    try:
-        # script_from_mdf: PsyNeuLink's generate_script_from_mdf, with two
-        # things in its script put right (#765). It accepts a path, JSON string, or YAML string
-        # (see PsyNeuLink source: it tries load_mdf(path) first, then JSON, then
-        # writes to temp and loads as YAML). The Model-object signature in its
-        # docstring is misleading. Pass the path we just wrote.
-        try:
-            script_source = mdf_script.script_from_mdf(str(tmp_path))
-        except Exception as e:
-            if nested_comp_nodes:
-                raise _nested_unsupported(
-                    f"the importer crashed while reading them "
-                    f"(underlying error: {e})"
-                )
-            if isinstance(e, ModuleNotFoundError) and e.name == "user_model":
-                raise HTTPException(status_code=400, detail=(  # #765
-                    "This MDF file can't be imported: the model it was exported from uses a Python function "
-                    "of its own, and MDF has no way to hold one. Open the model's Python file instead."
-                ))
-            raise HTTPException(status_code=400, detail=f"Failed to generate PsyNeuLink script from MDF: {e}")
-        if not script_source or not script_source.strip():
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "MDF parsed but produced no PsyNeuLink script. The file may "
-                    "contain a bare Graph rather than a Model, or no recognized "
-                    "compositions."
-                ),
+    # PsyNeuLink's generate_script_from_mdf, with a few things in its script
+    # put right (#765). It runs in the model runner, never here (#817).
+    # It goes there as a file, like any model, so the same rules decide whether
+    # it is sandboxed (``reach.py``).
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="psyneuview_mdf_") as folder:
+        mdf_file = Path(folder) / ("model.mdf.json" if classification.file_type is FileType.MDF_JSON else "model.mdf.yaml")
+        mdf_file.write_bytes(content)
+        made = await run_in_threadpool(sandbox.run_in_sandbox, "mdf_script", {"file_path": str(mdf_file)})
+    worker_crashes.raise_if_crashed(made)
+    if "script" not in made:
+        reason = made.get("error")
+        if nested_comp_nodes:
+            raise _nested_unsupported(
+                f"the importer crashed while reading them "
+                f"(underlying error: {reason})"
             )
-    finally:
-        try:
-            tmp_path.unlink()
-        except OSError:
-            pass
+        if made.get("needs") == "user_model":
+            raise HTTPException(status_code=400, detail=(  # #765
+                "This MDF file can't be imported: the model it was exported from uses a Python function "
+                "of its own, and MDF has no way to hold one. Open the model's Python file instead."
+            ))
+        raise HTTPException(status_code=400, detail=f"Failed to generate PsyNeuLink script from MDF: {reason}")
+    script_source = made["script"]
+    if not script_source.strip():
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "MDF parsed but produced no PsyNeuLink script. The file may "
+                "contain a bare Graph rather than a Model, or no recognized "
+                "compositions."
+            ),
+        )
 
     if nested_comp_nodes:
         classification.warnings.append(
@@ -3375,7 +3367,7 @@ async def import_mdf(
     )
 
     try:
-        model = load_and_introspect(str(target), flat=flat, pytorch=pytorch)
+        model = await run_in_threadpool(load_and_introspect, str(target), flat=flat, pytorch=pytorch)
     except Exception as e:
         raise HTTPException(
             status_code=400,

@@ -30,6 +30,7 @@ from app.services import open_limits, run_time_limit
 
 from app.services.stderr_summary import (
     count_warnings as count_stderr_warnings,
+    NO_REASON,
     summarize as summarize_stderr,
 )
 
@@ -1522,6 +1523,8 @@ def _run_cold_unwatched(task, params, timeout, payload, policy, started, t0) -> 
             # nothing that said why.
             stderr = result.stderr or ""
             error_msg = summarize_stderr(stderr)
+            if error_msg == NO_REASON:
+                return worker_crashes.ended_itself(result.returncode, task=task)
             suppressed = count_stderr_warnings(stderr)
             payload = {"error": f"Script execution failed:\n{error_msg}"}
             if suppressed:
@@ -1537,7 +1540,7 @@ def _run_cold_unwatched(task, params, timeout, payload, policy, started, t0) -> 
 
         stdout = result.stdout.strip()
         if not stdout:
-            return {"error": "Worker produced no output"}
+            return worker_crashes.ended_itself(result.returncode, task=task)
 
         marker = "###PSYNEUVIEW_RESULT###"
         if marker in stdout:

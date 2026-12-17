@@ -4,8 +4,8 @@ This is the core of the Python → GUI direction. Instead of parsing the AST,
 we run the script and ask PsyNeuLink what it built.
 
 Supports two modes:
-- Sandboxed (default): runs in a subprocess for isolation
-- In-process: faster, used for tests and when sandbox is not needed
+- Sandboxed (default): runs in the model runner, a separate process
+- In-process: for the tests only, refused in the server (#817)
 """
 
 import importlib.util
@@ -13,7 +13,7 @@ import sys
 import numpy as np
 from pathlib import Path
 
-from app.services import model_folder, worker_crashes
+from app.services import in_process, model_folder, worker_crashes
 from app.services.fresh_source import module_spec
 
 from app.services.open_limits import OpenStopped
@@ -139,12 +139,13 @@ def _load_and_introspect_inprocess(
     file_path: str,
     developer_mode: bool = False,
 ) -> dict:
-    """In-process introspection (used as fallback and in tests).
+    """In-process introspection (tests only, #817).
 
     See ``load_and_introspect`` for the meaning of ``developer_mode``.
     """
     # Assistant-written content runs only once reviewed (#179).
     require_runnable(file_path)
+    in_process.require_tests()  # never in the server (#817)
     import psyneulink as pnl
 
     # Read source for line mapping and header metadata
