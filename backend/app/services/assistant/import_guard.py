@@ -310,6 +310,13 @@ def vet(path: str) -> None:
             raise UnreviewedImport(real, state_unreadable=True)
 
 
+def is_tracked(path: str) -> bool:
+    """Whether the AI assistant wrote ``path``, reviewed since or not."""
+    state = _state
+    state.catch_up()
+    return state.broken or state.index.find(path) is not None
+
+
 def _check(key: str, path, *, imported: bool = True) -> None:
     """``key``'s entry against the content at ``path`` (the same file under
     whatever spelling was used)."""

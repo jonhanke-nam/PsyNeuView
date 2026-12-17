@@ -300,7 +300,7 @@ export function ModelCard({
             </Detail>
             {format !== "standard" && openPath && !readOnly && (
               <Actions>
-                <ConvertButton filePath={openPath} compact testId="model-card-convert" />
+                <ConvertButton filePath={openPath} compact testId="model-card-convert" onConverted={onClose} />
               </Actions>
             )}
           </Row>
