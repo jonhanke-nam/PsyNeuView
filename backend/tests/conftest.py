@@ -224,9 +224,19 @@ def _disable_show_graph():
     original = pnl.Composition.show_graph
     pnl.Composition.show_graph = lambda self, *args, **kwargs: None
     try:
-        yield
+        yield original
     finally:
         pnl.Composition.show_graph = original
+
+
+@pytest.fixture
+def real_show_graph(_disable_show_graph, monkeypatch):
+    """PsyNeuLink's own show_graph back for one test, which draws in this
+    process the way the worker does: the worker keeps it off only while it
+    loads a model file."""
+    if _disable_show_graph is not None:
+        import psyneulink as pnl
+        monkeypatch.setattr(pnl.Composition, "show_graph", _disable_show_graph)
 
 
 def clean_name(name: str) -> str:
