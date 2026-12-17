@@ -54,6 +54,11 @@ _RUN_LIMIT_KEY = "run_time_limit"
 RUN_LIMIT_DEFAULT_SECONDS = 120
 RUN_LIMIT_MIN_SECONDS = 5
 RUN_LIMIT_MAX_SECONDS = 3600
+# #799: the most passes in one trial of a run; 0 turns the limit off.
+_PASS_LIMIT_KEY = "pass_limit"
+PASS_LIMIT_DEFAULT = 1000
+PASS_LIMIT_MIN = 10
+PASS_LIMIT_MAX = 1_000_000
 
 _lock = threading.Lock()
 
@@ -229,6 +234,35 @@ def set_run_time_limit(seconds: int, *, config_file: Optional[Path] = None) -> i
         config[_RUN_LIMIT_KEY] = int(seconds)
         _write_config_atomic(path, config)
     return get_run_time_limit(config_file=path)
+
+
+def valid_pass_limit(value: object) -> bool:
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and (value == 0 or PASS_LIMIT_MIN <= value <= PASS_LIMIT_MAX)
+    )
+
+
+def get_pass_limit(*, config_file: Optional[Path] = None) -> int:
+    """The most passes in one trial (#799), 0 for no limit; the default for anything unset or invalid."""
+    path = config_file or app_config_path()
+    with _lock:
+        value = _read_config(path).get(_PASS_LIMIT_KEY)
+    return value if valid_pass_limit(value) else PASS_LIMIT_DEFAULT
+
+
+def set_pass_limit(passes: int, *, config_file: Optional[Path] = None) -> int:
+    """Store it. Raises ``ValueError`` for anything but 0 or
+    ``PASS_LIMIT_MIN``–``PASS_LIMIT_MAX``."""
+    if not valid_pass_limit(passes):
+        raise ValueError(f"passes must be 0, for no limit, or a whole number from {PASS_LIMIT_MIN} to {PASS_LIMIT_MAX}")
+    path = config_file or app_config_path()
+    with _lock:
+        config = _read_config(path)
+        config[_PASS_LIMIT_KEY] = int(passes)
+        _write_config_atomic(path, config)
+    return get_pass_limit(config_file=path)
 
 
 def _valid_seconds(value: object) -> bool:

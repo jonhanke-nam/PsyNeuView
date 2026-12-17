@@ -22,7 +22,7 @@ import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
 import type { Box } from "@/utils/lineNamePlacement";
 import { graphNodeFor, partsText, sentence } from "@/utils/schedule";
 import { neverFinishes, neverRuns } from "@/utils/scheduleChecks";
-import { explainNever, scheduleTrouble } from "@/utils/scheduleWhy";
+import { explainNever, noLimitTrouble, scheduleTrouble } from "@/utils/scheduleWhy";
 import { ScheduleSign, type SignKind } from "@/components/common/ScheduleSign";
 import { LEAST_PX, MARK_SIZE, placeScheduleMarks, type Drawn, type NodeToMark, type Place } from "@/utils/scheduleMarkPlacement";
 import { linePoints } from "./LineNamePlacer";
@@ -66,7 +66,8 @@ function useMarks(): Mark[] {
       for (const [name, { varName, words, own }] of said) {
         const node = graphNodeFor(nodes, name, varName);
         if (!node || out.some((m) => m.nodeId === node.id)) continue;
-        const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, catalog, name) : null;
+        // What a trial waits for with nothing to end it: at the node that waits.
+        const trouble = wrong.has(name) ? scheduleTrouble(schedules, schedule, catalog, name) : noLimitTrouble(schedules, schedule, catalog, name);
         out.push({ nodeId: node.id, name, own, kind: trouble?.level ?? "condition", words: [...(trouble ? [trouble.words.replace(/\.$/, "")] : []), ...words].join(". ") });
       }
     }

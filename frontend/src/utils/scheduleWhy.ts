@@ -9,9 +9,9 @@
  * offered only if it makes that trouble go away; each kind of message, and
  * each fix, is tried on real runs in e2e/never-finishes-why.spec.ts.
  */
-import { lines, mentions, partsText, sentence, stopStart, type Catalog, type Condition, type ConditionSpec, type Schedule } from "./schedule";
+import { isNodeRef, lines, mentions, partsText, sentence, stopStart, type Catalog, type Condition, type ConditionSpec, type Schedule } from "./schedule";
 import {
-  able, and, clash, isNever, isPossible, knownTo, neverFinishes, neverRuns, replaceSchedule, trialRule, waitsFor, withCondition, withoutCondition,
+  able, and, clash, isNever, isPossible, knownTo, neverFinishes, neverRuns, noLimit, replaceSchedule, trialRule, waitsFor, withCondition, withoutCondition,
   type NeverFinishes,
 } from "./scheduleChecks";
 
@@ -19,7 +19,8 @@ export type Fix =
   | { kind: "remove" | "show"; owner: string; words: string }
   /** The node's condition, changed. */
   | { kind: "change"; owner: string; spec: ConditionSpec; words: string }
-  | { kind: "stop" | "default"; words: string }
+  /** `limit`: the rule as it is, or a number of passes, whichever comes first. */
+  | { kind: "stop" | "default" | "limit"; words: string }
   | { kind: "code"; line: number | null; words: string };
 
 export interface Cause {
@@ -218,7 +219,7 @@ function fixesFor(r: Reasons, owner: string, why: Found, red: boolean, trial: nu
   return out;
 }
 
-const stopFixes = ({ schedule }: Reasons): Fix[] =>
+const stopFixes = ({ schedule }: Pick<Reasons, "schedule">): Fix[] =>
   schedule.stopsEditable ? [{ kind: "stop", words: "Change when a trial ends…" }] : [{ kind: "code", line: schedule.stopsLine, words: "when it stops" }];
 
 /** Why a run of `schedule` can't finish, as `neverFinishes` found it: about the model. */
@@ -309,6 +310,37 @@ export function scheduleTrouble(schedules: Schedule[], schedule: Schedule, catal
     level: causes.some((c) => c.red) ? "error" : "warning", schedule, causes,
     head: causes.length === 1 ? causes[0].head! : `${and(causes.map((c) => c.owner!))} never run.`,
   });
+}
+
+/**
+ * A trial that ends only once a value is reached, if it ever is (#799): about
+ * the schedule, or about `owner`, where it is the one that waits. Yellow: it
+ * can be run, and may well end.
+ */
+export function noLimitTrouble(schedules: Schedule[], schedule: Schedule, catalog: Catalog | null, owner?: string): Trouble | null {
+  const found = noLimit(schedules, schedule);
+  if (!found || (owner && !found.needs.some((n) => n.owner === owner))) return null;
+  const says = found.needs.map(({ owner: of, condition: c }) =>
+    c.type === "WhenFinished" && isNodeRef(c.args.dependency)
+      ? `when ${c.args.dependency.node} reaches its threshold`
+      : partsText(sentence(c, catalog, { owner: of ?? undefined })));
+  const why = `It ends only ${says.length ? and([...new Set(says)]) : "when a value is reached, and nothing says that it will be"}.`;
+  const fix: Fix = schedule.stopsEditable ? { kind: "limit", words: "Add a limit…" } : { kind: "code", line: schedule.stopsLine, words: "when it stops" };
+  return made({ level: "warning", head: "This trial has no limit.", schedule, causes: [{ owner: null, why, fixes: [fix] }] });
+}
+
+/**
+ * A run that was stopped in a trial (#799): what happened, and why the trial didn't end, as far as the
+ * schedule says. `current`: the model is the one that ran; a changed one can't tell why.
+ */
+export function whyStopped(
+  schedules: Schedule[], stopped: { message: string; composition?: string | null }, catalog: Catalog | null, current: boolean,
+): Trouble | null {
+  const schedule = schedules.find((s) => s.name === stopped.composition);
+  if (!schedule) return null;
+  const endless = current ? noLimitTrouble(schedules, schedule, catalog)?.causes : undefined;
+  const causes = !current ? [] : endless?.map((c) => ({ ...c, why: c.why.replace(/^It /, "The trial ") })) ?? [{ owner: null, why: "", fixes: stopFixes({ schedule }) }];
+  return made({ level: "warning", head: stopped.message, schedule, causes });
 }
 
 /** The trouble a change to `owner`'s condition (or the stopping rule) would make. Null when it was there before. */

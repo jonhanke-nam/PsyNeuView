@@ -42,6 +42,7 @@ export function runSummary(record: RunRecord, executionMode: string | null): Rec
   return {
     composition: record.compositionName,
     num_trials: record.numTrials,
+    ...(results.stopped ? { stopped: results.stopped.message } : {}),
     execution_mode: executionMode,
     duration_ms: record.runMs != null ? Math.round(record.runMs) : null,
     outputs: (results.outputNames ?? []).slice(0, RUN_CAP.outputs),

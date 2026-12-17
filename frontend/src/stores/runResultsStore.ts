@@ -7,7 +7,21 @@ import type { ComputedFrom, InputKey } from "./computedFrom";
 // other surfaces (e.g. the Inspector's per-node Trajectory card #465) can read
 // them without prop-drilling. Cleared on model swap by RunPanel's filePath
 // effect so a stale trajectory doesn't render for the next model (#433).
+/** What the server says of a run whose trial reached the limit on passes (#799). */
+export interface StoppedRun {
+  message: string;
+  passes: number;
+  /** The trial that didn't end, from 1. */
+  trial: number;
+  total: number;
+  epoch?: number;
+  composition: string | null;
+  waitingFor: string[];
+}
+
 export interface RunResults {
+  /** #799: its trial was stopped at the limit on passes. Null: it finished. */
+  stopped?: StoppedRun | null;
   results: { trial: number; output: number[][] }[];
   // One friendly name per output vector (output_CIM port), same across trials
   // (#632). Absent on older backends — callers fall back to `output[i]`.

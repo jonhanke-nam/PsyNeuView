@@ -10,7 +10,7 @@ import { useNotificationStore } from "@/stores/notificationStore";
 import { useModelStore } from "@/stores/modelStore";
 import type { Catalog, Schedule } from "@/utils/schedule";
 import { deadNodes, neverFinishes, trialsInARow, type NeverFinishes } from "@/utils/scheduleChecks";
-import { explainNever, scheduleTrouble } from "@/utils/scheduleWhy";
+import { explainNever, noLimitTrouble, scheduleTrouble } from "@/utils/scheduleWhy";
 import { showSchedule } from "./Fixes";
 import type { Px } from "./parts";
 import { TroubleNote } from "./TroubleNote";
@@ -66,6 +66,8 @@ function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | 
       words: troubles.map((t) => t.trouble!.words).join(" "),
     };
   }
+  const endless = all.map((s) => noLimitTrouble(schedules, s, catalog)).find(Boolean);
+  if (endless) return { kind: "warning", short: "No limit on a trial", words: endless.words.replace(/\.$/, "") };
   return null; // a condition is nothing to attend to
 }
 

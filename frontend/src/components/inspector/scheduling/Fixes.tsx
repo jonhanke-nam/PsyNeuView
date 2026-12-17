@@ -17,16 +17,17 @@ function showNode(schedule: Schedule, owner: string) {
 }
 
 /** Open a schedule's own section, with the form for when a trial ends when `change`. */
-export function showSchedule(schedule: Schedule, change = false) {
+export function showSchedule(schedule: Schedule, change = false, limit = false) {
   const { nodes, setSelectedNodeId } = useModelStore.getState();
   setSelectedNodeId(schedule.path.length ? graphNodeFor(nodes, schedule.name, schedule.varName)?.id ?? null : null);
-  useScheduleFocus.getState().show(null, change ? [...schedule.path, schedule.name].join("\n") : null);
+  useScheduleFocus.getState().show(null, change ? [...schedule.path, schedule.name].join("\n") : null, limit);
 }
 
 function act(schedule: Schedule, fix: Fix) {
   switch (fix.kind) {
     case "show": return showNode(schedule, fix.owner);
     case "stop": return showSchedule(schedule, true);
+    case "limit": return showSchedule(schedule, true, true);
     case "default": return void orNotify(setStop(schedule, "TRIAL", null));
     case "remove":
     case "change": {

@@ -84,7 +84,7 @@ export function Warning({ children, testId, fontPx }: { children: ReactNode; tes
   );
 }
 
-const TITLE_WORDS: Record<SignKind, string> = { error: "can never finish", warning: "something never runs", condition: "has a condition" };
+const TITLE_WORDS: Record<SignKind, string> = { error: "can never finish", warning: "something to look at", condition: "has a condition" };
 
 /** The sign after a section's title, so it shows while the section is folded; the section has the words. */
 export function TitleSign({ kind }: { kind: SignKind | null }) {

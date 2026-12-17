@@ -492,6 +492,8 @@ export const MechanismNode = memo(function MechanismNode({
     }
   }
 
+  const countText = traceStep !== null ? `${execCount}/${totalExecCount}` : String(execCount);
+
   // #365: the same test the current trial card uses, so the two agree.
   // A collapsed composition is active when any node inside it runs.
   const isActiveStep = ranAtStep(executionTrace, traceStep, [d.varName, d.label, ...(d.memberNames ?? [])]);
@@ -816,8 +818,8 @@ export const MechanismNode = memo(function MechanismNode({
         <div
           style={{
             position: "absolute",
-            top: -8,
-            right: -8,
+            // A long count grows up and out from the node, so it never covers its name (#799).
+            ...(countText.length > 5 ? { top: -14, left: "calc(100% - 20px)", whiteSpace: "nowrap" } : { top: -8, right: -8 }),
             background: isActiveStep ? "var(--pnv-step-active-ring)" : "var(--pnv-count-badge)",
             color: "var(--pnv-on-primary)",
             fontSize: 10,
@@ -841,7 +843,7 @@ export const MechanismNode = memo(function MechanismNode({
             (runOutOfDate ? ". Out of date: from an earlier run." : "")
           }
         >
-          {traceStep !== null ? `${execCount}/${totalExecCount}` : execCount}
+          {countText}
         </div>
       )}
 

@@ -540,6 +540,19 @@ settings:
       Run tab says which trial was running and the likely cause.
       PSYNEUVIEW_RUN_SECONDS overrides it (tests, launchers).
 
+  - id: pass-limit
+    label: General ▸ Running models ▸ Stop a trial after N passes
+    keywords: ["pass limit", "passes", "safety limit", "stuck", "never ends", "threshold", "stopped"]
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "pass_limit"; 0 is off)
+    control: setting-pass-limit
+    notes: >-
+      Whole number, 10 to 1,000,000, default 1,000; the checkbox beside it
+      turns it off (#799). A trial that reaches it is stopped and what it
+      recorded is kept. The most any bundled or Library model uses is 10.
+      PSYNEUVIEW_RUN_PASSES overrides it (tests, launchers).
+
   - id: busy-threshold
     label: General ▸ Busy indicator ▸ Show the busy wheel
     keywords: ["spinner", "loading", "wait"]
