@@ -1,6 +1,6 @@
 /**
  * The Components panel's order (#769): Compositions, Mechanisms, Projections,
- * Functions, set once, in PANEL_CATEGORIES. That the strip, the open panel and
+ * Functions, Conditions, set once, in PANEL_CATEGORIES. That the strip, the open panel and
  * the keyboard follow it is in e2e/components-order.spec.ts.
  */
 import { readFileSync } from "fs";
@@ -9,8 +9,8 @@ import { describe, expect, it } from "vitest";
 import { collectAllDefs, PANEL_CATEGORIES, PANEL_TAXONOMY, PNL_TAXONOMY_TREE } from "./pnlTypes";
 
 describe("the Components panel's order (#769)", () => {
-  it("is Compositions, Mechanisms, Projections, Functions", () => {
-    expect(PANEL_TAXONOMY.map((n) => n.label)).toEqual(["Compositions", "Mechanisms", "Projections", "Functions"]);
+  it("is Compositions, Mechanisms, Projections, Functions, Conditions", () => {
+    expect(PANEL_TAXONOMY.map((n) => n.label)).toEqual(["Compositions", "Mechanisms", "Projections", "Functions", "Conditions"]);
   });
 
   it("lists every category named, each in the tree once", () => {

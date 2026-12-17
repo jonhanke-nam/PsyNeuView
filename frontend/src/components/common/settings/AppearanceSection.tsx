@@ -38,7 +38,8 @@
  * only style is the other choice for someone who wants nothing moving.
  */
 
-import { DEFAULT_SAVE_BUTTON, SAVE_BUTTON_MODES, isSaveButtonMode, useSaveButtonStore } from "@/stores/saveButtonStore";
+import { useSaveButtonStore } from "@/stores/saveButtonStore";
+import { useTutorialsMenuStore } from "@/stores/tutorialsMenuStore";
 import { useModelTagsStore } from "@/stores/modelTagsStore";
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
 import { DEFAULT_LEGEND_START_CORNER, LEGEND_START_CORNERS, useLegendAnchorStore } from "@/stores/legendAnchorStore";
@@ -61,6 +62,7 @@ import {
   isSchedulingArrows,
   useSchedulingArrowsStore,
 } from "@/stores/schedulingArrowsStore";
+import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
 import {
   DEFAULT_VIEW_ONLY_TAGS,
   VIEW_ONLY_TAGS,
@@ -125,6 +127,7 @@ import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/
 import { Group, SettingLabel, mutedStyle } from "./shared";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
+import { hasSettingsBridge } from "@/utils/macAppSettings";
 import { windowZoomKeys } from "@/shortcuts/keyLabels";
 
 export function AppearanceSection() {
@@ -134,7 +137,10 @@ export function AppearanceSection() {
         <TextSizeRow />
       </Group>
       <Group id="toolbar" title="Toolbar">
-        <SaveButtonRow />
+        <TutorialsMenuRow />
+        <div style={{ marginTop: 14 }}>
+          <SaveButtonRow />
+        </div>
         <div style={{ marginTop: 14 }}>
           <ModelTagsRow />
         </div>
@@ -190,8 +196,11 @@ export function AppearanceSection() {
           <BusyTimerRow />
         </div>
       </Group>
-      <Group id="scheduling-arrows" title="Scheduling arrows">
-        <SchedulingArrowsRow />
+      <Group id="scheduling-arrows" title="Scheduling">
+        <ScheduleMarksRow />
+        <div style={{ marginTop: 14 }}>
+          <SchedulingArrowsRow />
+        </div>
       </Group>
       <Group id="components-panel" title="Components panel">
         <ComponentsStartRow />
@@ -475,7 +484,7 @@ function StripShortcutsRow() {
         {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
-          apart by a thin line. Off, the strip shows just the four category
+          apart by a thin line. Off, the strip shows just the five category
           menus.
         </span>
       </span>
@@ -809,6 +818,30 @@ function BlankLoadPanelsRow() {
   );
 }
 
+function ScheduleMarksRow() {
+  const marks = useScheduleMarksStore((s) => s.marks);
+  const setMarks = useScheduleMarksStore((s) => s.setMarks);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Clock on nodes with a condition" htmlFor="setting-graph-schedule-marks">
+        A small clock by each node whose schedule has a condition on it. Hover
+        it to read the condition; click it to open the node's schedule in the
+        Inspector. PsyNeuLink's show_graph doesn't draw it.
+      </SettingLabel>
+      <select
+        id="setting-graph-schedule-marks"
+        data-testid="setting-graph-schedule-marks"
+        value={marks}
+        onChange={(e) => setMarks(e.target.value === "hidden" ? "hidden" : "shown")}
+        style={selectStyle}
+      >
+        <option value="shown">Shown (default)</option>
+        <option value="hidden">Hidden, as in show_graph</option>
+      </select>
+    </div>
+  );
+}
+
 function SchedulingArrowsRow() {
   const arrows = useSchedulingArrowsStore((s) => s.arrows);
   const setArrows = useSchedulingArrowsStore((s) => s.setArrows);
@@ -817,8 +850,8 @@ function SchedulingArrowsRow() {
       <SettingLabel title="Scheduling-condition arrows" htmlFor="setting-graph-scheduling-arrows">
         The dashed arrows on the canvas show a model's graph-structure
         conditions (before, after and the like). PsyNeuLink's show_graph
-        doesn't draw them, so hide them to match its picture. The Scheduler
-        panel lists the conditions either way.
+        doesn't draw them, so hide them to match its picture. The Inspector
+        lists the conditions either way.
       </SettingLabel>
       <select
         id="setting-graph-scheduling-arrows"
@@ -875,31 +908,52 @@ function ReduceMotionRow() {
   );
 }
 
-/** Show Save button: Automatic (hidden while autosave is on), Always, Never (#722). */
-function SaveButtonRow() {
-  const mode = useSaveButtonStore((s) => s.mode);
-  const setMode = useSaveButtonStore((s) => s.setMode);
+/** Show Tutorials menu, off by default (#772). */
+function TutorialsMenuRow() {
+  const shown = useTutorialsMenuStore((s) => s.showMenu);
+  const setShown = useTutorialsMenuStore((s) => s.setShowMenu);
   return (
-    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
-      <SettingLabel title="Show Save button" htmlFor="setting-save-button">
-        The Save button in the toolbar. Automatic hides it while autosave is on, since your model is saved for you.
-        File ▸ Save, ⌘S and the unsaved ● beside the model name are there whatever this says.
-      </SettingLabel>
-      <select
-        id="setting-save-button"
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-tutorials-menu"
+        checked={shown}
+        onChange={(e) => setShown(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show Tutorials menu
+        <span style={{ ...mutedStyle, display: "block" }}>
+          A Tutorials menu of its own in the toolbar{hasSettingsBridge() ? " and at the top of the screen" : ""}. The
+          walkthroughs are in the Help and PsyNeuView menus whatever this says.
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Show Save button, off by default (#722, #772). */
+function SaveButtonRow() {
+  const shown = useSaveButtonStore((s) => s.shown);
+  const setShown = useSaveButtonStore((s) => s.setShown);
+  const saveKeys = useShortcutKeys("model.save");
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
         data-testid="setting-save-button"
-        value={mode}
-        onChange={(e) => isSaveButtonMode(e.target.value) && setMode(e.target.value)}
-        style={selectStyle}
-      >
-        {SAVE_BUTTON_MODES.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-            {o.id === DEFAULT_SAVE_BUTTON ? " (default)" : ""}
-          </option>
-        ))}
-      </select>
-    </div>
+        checked={shown}
+        onChange={(e) => setShown(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show Save button
+        <span style={{ ...mutedStyle, display: "block" }}>
+          A Save button in the toolbar. File ▸ Save, {saveKeys} and the unsaved ● beside the model name are
+          there whatever this says.
+        </span>
+      </span>
+    </label>
   );
 }
 

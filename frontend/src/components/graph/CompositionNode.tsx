@@ -7,6 +7,7 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Handle, Position, useStore, ViewportPortal, type NodeProps } from "@xyflow/react";
 import { toggleCompositionCollapse, focusComposition, toggleCompositionInset } from "@/utils/nodeActions";
+import { useConditionDrop } from "@/utils/dropCondition";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import {
   COMPOSITION_HEADER_ROW,
@@ -124,8 +125,14 @@ export const CompositionNode = memo(function CompositionNode({
   // INSET frames use a solid border + brighter fill to read as a
   // self-contained framed sub-graph; NESTED stays dashed/translucent (#427).
   const borderColor = selected ? "var(--pnv-selection-border)" : d.inset ? "var(--pnv-composition-inset)" : "var(--pnv-composition-border)";
+  // #770: a composition inside another is a node of it, so it takes a
+  // condition; its frame lights up with the nodes that can.
+  const drop = useConditionDrop({ id, type: "compositionNode", data });
   return (
     <div
+      className={drop?.status === "valid" ? "pnv-connect-target" : undefined}
+      data-function-target={drop?.status}
+      data-tip={drop?.reason ?? undefined}
       style={{
         width: "100%",
         height: "100%",
