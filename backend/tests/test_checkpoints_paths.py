@@ -237,3 +237,22 @@ def test_every_model_write_says_why():
         "(reason=…, from checkpoints.REASONS), or checkpoint=False for putting "
         f"back a failed change: {missing}"
     )
+
+
+def test_undo_star_convert_refuses_a_file_changed_elsewhere(tmp_path, monkeypatch):
+    """Taking back the conversion replaces the whole file, so it isn't done
+    over a change the page never saw (#795); the backup is kept for later."""
+    monkeypatch.setattr(routes, "load_and_introspect", lambda *_a, **_k: {"compositions": [], "lineMap": {}})
+    star = "from psyneulink import *\na = TransferMechanism(name='a')\n"
+    f = tmp_path / "m.py"
+    f.write_text(star)
+    seen = client.post("/api/model/load", json={"file_path": str(f)}).json()["source"]
+    f.write_text(seen + "# elsewhere\n")
+    body = {"file_path": str(f), "base_source": seen}
+    refused = client.post("/api/model/undo-star-convert", json=body)
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"]["disk_source"] == seen + "# elsewhere\n"
+    assert f.read_text() == seen + "# elsewhere\n"
+    f.write_text(seen)
+    assert client.post("/api/model/undo-star-convert", json=body).status_code == 200
+    assert f.read_text() == star

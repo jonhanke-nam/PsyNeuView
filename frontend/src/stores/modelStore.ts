@@ -13,6 +13,7 @@ import { cimAnchor, cimPosition } from "@/utils/cimPlacement";
 import { retargetFrameEdges } from "@/utils/frameEdges";
 import { makeRoomForFrames } from "@/utils/frameRoom";
 import { useHistoryStore } from "./historyStore";
+import { afterEdits } from "@/utils/editQueue";
 import { recordAction } from "@/utils/history";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
@@ -20,11 +21,12 @@ import { useValueViews } from "@/stores/valueViewStore";
 import { useGraphSettings } from "./graphSettingsStore";
 import { useExternalChangeStore } from "./externalChangeStore";
 import { useLayoutStore } from "./layoutStore";
-import type { GSCInfo, BasicConditionEntry, ConditionInfo, SchedulerConfig, DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile, LabelsDicts } from "@/types/model";
+import { graphNodeFor, isNodeRef, type Schedule } from "@/utils/schedule";
+import type { DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile, LabelsDicts } from "@/types/model";
 import { buildStepNodeValues, type StepNodeValues } from "@/utils/traceValues";
 import { deriveTrialBoundaries } from "@/utils/trialBoundaries";
 import { newlyBrokenStatement, type SkippedStatement } from "@/utils/previewBreak";
-import { gscEdgeId } from "@/utils/gscEdgeId";
+import { gscEdgeId, ORDERING_ARROWS } from "@/utils/gscEdgeId";
 import type { ModelLabels } from "@/utils/labels";
 import {
   listSidecars,
@@ -407,6 +409,8 @@ interface ModelState {
 
   // Compositions metadata
   compositionNames: string[];
+  /** The compositions as the last build lists them, with their nodes' names: an edit finds its composition here. */
+  compositionList: { varName?: string; name?: string; nodes: { name?: string; varName?: string }[] }[];
   activeComposition: string | null;
   // #763: executionModes is the per-composition capability matrix from the
   // backend (structure x install availability). Absent on models loaded by an
@@ -475,10 +479,8 @@ interface ModelState {
   yamlScrollIntent: { node: string; port: string; kind: "input" | "output"; ts: number } | null;
 
   // Scheduling
-  gscConditions: GSCInfo[];
-  basicConditions: BasicConditionEntry[];
-  terminationConditions: Record<string, ConditionInfo>;
-  schedulerConfig: SchedulerConfig;
+  /** #770: every composition's own schedule, nested ones too, outermost first. */
+  schedules: Schedule[];
 
   // Execution trace (from model runs)
   executionTrace: string[][];
@@ -731,7 +733,13 @@ interface ModelState {
    * Returns whether the edit built. When it did not, the graph on screen is
    * held, with the stale banner (#1030, #1367).
    */
-  applyPreviewModel: (modelData: any, previewPath: string, builtSource?: string) => boolean;
+  applyPreviewModel: (
+    modelData: any,
+    previewPath: string,
+    builtSource?: string,
+    /** `step` names the History step; `layout` is the model's saved one, for a build in another view or layout (#780). */
+    opts?: { step?: string; layout?: any },
+  ) => boolean;
   /**
    * Write any unsaved editor buffer to disk (#1029).
    *
@@ -809,6 +817,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   edges: [],
   lineMap: {},
   compositionNames: [],
+  compositionList: [],
   activeComposition: null,
   compositionMeta: {},
   compositionControl: {},
@@ -825,10 +834,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   sidecarLanguage: null,
   yamlCursorContext: null,
   yamlScrollIntent: null,
-  gscConditions: [],
-  basicConditions: [],
-  terminationConditions: {},
-  schedulerConfig: {},
+  schedules: [],
   executionTrace: [],
   executionCounts: {},
   traceStep: null,
@@ -977,7 +983,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }
   },
 
-  applyPreviewModel: (modelData, previewPath, builtSource) => {
+  applyPreviewModel: (modelData, previewPath, builtSource, opts) => {
     // A statement the edit broke was skipped and the rest built (#615): the
     // graph would quietly lose what was just typed. Hold the graph and say so,
     // as for a syntax error (#1367). Only for an edit: a file opened or saved
@@ -1002,8 +1008,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
       return false;
     }
     // Adopt the graph, keep the buffer dirty: these edits are not on disk.
-    get().loadModelFromServer(modelData, undefined, undefined, undefined, undefined, {
+    get().loadModelFromServer(modelData, opts?.layout, undefined, undefined, undefined, {
       markSaved: false,
+      step: opts?.step,
     });
     set({ previewPath });
     // The load records the buffer *now* as the last good source; the text that
@@ -1106,7 +1113,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   revealModelError: () =>
     set((state) => ({ errorRevealNonce: state.errorRevealNonce + 1 })),
   noteGraphEdit: (kind, label) => set({ lastGraphEdit: { kind, label, before: get().source } }),
-  undoLastGraphEdit: async () => {
+  undoLastGraphEdit: () => afterEdits("Undoing that edit", async () => {
     const edit = get().lastGraphEdit;
     if (!edit) return false;
     useNotificationStore.getState().dismissKey(GRAPH_EDIT_BROKE_KEY);
@@ -1117,7 +1124,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     if (ok) recordAction(`Undid: ${edit.label}`);
     else useNotificationStore.getState().addNotification("error", "The code from before the edit couldn't be written back.");
     return ok;
-  },
+  }),
   clearTrace: () => set({ executionTrace: [], executionCounts: {}, traceStep: null, executionTrialBoundaries: [], debuggerSnapshots: [], traceStepValues: new Map(), debuggerHookAvailable: null, steppingSupport: null }),
   setWebSocket: (ws) => set({ ws }),
 
@@ -1987,100 +1994,34 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // Line names are placed once the lines are drawn (#508,
     // components/graph/LineNamePlacer.tsx), so none covers another or a node.
 
-    // --- Convert GraphStructureConditions to React Flow edges ---
-    const allGscConditions: GSCInfo[] = [];
-    for (const comp of compositions) {
-      const scheduling = comp.scheduling || [];
-      for (const gsc of scheduling) {
-        allGscConditions.push(gsc);
-        for (const targetNode of gsc.nodes) {
-          let source: string, target: string;
-          let label: string, color: string;
-
-          switch (gsc.type) {
-            case "BeforeNode":
-            case "BeforeNodes":
-              source = gsc.owner; target = targetNode;
-              label = "before"; color = "var(--pnv-gsc-before)";
-              break;
-            case "AfterNode":
-            case "AfterNodes":
-              source = targetNode; target = gsc.owner;
-              label = "after"; color = "var(--pnv-gsc-after)";
-              break;
-            case "AddEdgeTo":
-              source = gsc.owner; target = targetNode;
-              label = "+edge"; color = "var(--pnv-gsc-add-edge)";
-              break;
-            case "RemoveEdgeFrom":
-              source = targetNode; target = gsc.owner;
-              label = "−edge"; color = "var(--pnv-gsc-remove-edge)";
-              break;
-            case "WithNode":
-              source = gsc.owner; target = targetNode;
-              label = "with"; color = "var(--pnv-gsc-with)";
-              break;
-            default:
-              source = gsc.owner; target = targetNode;
-              label = gsc.type; color = "var(--pnv-gsc-other)";
-              break;
-          }
-
-          // Resolve cleaned names to actual node IDs in the graph
-          const sourceNode = nodes.find(
-            (n) => n.id === source || cleanName(n.id) === source
-              || (n.data as any)?.varName === source
-          );
-          const targetNodeObj = nodes.find(
-            (n) => n.id === target || cleanName(n.id) === target
-              || (n.data as any)?.varName === target
-          );
-
-          if (sourceNode && targetNodeObj) {
-            edges.push({
-              // One GSC condition expands to several edges (e.g. AfterNodes on
-              // STORE → one edge per retrieved node). The id must include BOTH
-              // endpoints: for After/Remove the owner is the constant *target*
-              // and the source varies, so a target-only id collides and React
-              // Flow garbles all but one of the edges (#651).
-              id: gscEdgeId(gsc.id, sourceNode.id, targetNodeObj.id),
-              source: sourceNode.id,
-              target: targetNodeObj.id,
-              type: "gscEdge",
-              label,
-              animated: true,
-              style: {
-                stroke: color,
-                strokeWidth: 2,
-                strokeDasharray: "6 3",
-              },
-              data: {
-                gscType: gsc.type,
-                gscId: gsc.id,
-                owner: gsc.owner,
-                targetNode: targetNode,
-                nodes: gsc.nodes,
-                params: gsc.params,
-                label,
-                color,
-              },
-            });
-          }
+    // --- Ordering conditions (PsyNeuLink's GraphStructureConditions) as dashed arrows ---
+    const schedules = (modelData.schedules ?? []) as Schedule[];
+    for (const { ordering } of schedules) {
+      for (const c of ordering) {
+        const owner = graphNodeFor(nodes, c.owner, c.ownerVar);
+        const after = ["AfterNode", "AfterNodes", "RemoveEdgeFrom"].includes(c.condition.type);
+        const { label, color } = ORDERING_ARROWS[c.condition.type] ?? { label: c.condition.type, color: "var(--pnv-gsc-other)" };
+        for (const to of [c.condition.args.nodes, c.condition.args.node].flat().filter(isNodeRef)) {
+          const other = graphNodeFor(nodes, to.node, to.varName);
+          if (!owner || !other) continue;
+          const [from, into] = after ? [other, owner] : [owner, other];
+          edges.push({
+            // One condition can draw several arrows (AfterNodes), so the id
+            // names both ends: React Flow mixes up two with one id (#651).
+            id: gscEdgeId(c.id, from.id, into.id),
+            source: from.id,
+            target: into.id,
+            type: "gscEdge",
+            label,
+            animated: true,
+            style: { stroke: color, strokeWidth: 2, strokeDasharray: "6 3" },
+            data: { gscType: c.condition.type, gscId: c.id, owner: c.owner, targetNode: to.node, label, color },
+          });
         }
       }
     }
 
     const { showCIMs } = useGraphSettings.getState();
-
-    // --- Collect basic conditions, termination, and scheduler config ---
-    let allBasicConditions: BasicConditionEntry[] = [];
-    let allTerminationConditions: Record<string, ConditionInfo> = {};
-    let allSchedulerConfig: SchedulerConfig = {};
-    for (const comp of compositions) {
-      if (comp.basicConditions) allBasicConditions = allBasicConditions.concat(comp.basicConditions);
-      if (comp.terminationConditions) allTerminationConditions = { ...allTerminationConditions, ...comp.terminationConditions };
-      if (comp.schedulerConfig) allSchedulerConfig = { ...allSchedulerConfig, ...comp.schedulerConfig };
-    }
 
     // #713: in the flat / PyTorch view, wrap each origin composition's nodes in
     // an INSET frame before layout, so the layout machinery lays the members
@@ -2351,14 +2292,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
     set({
       ...(markSaved ? { savedSource: get().source, previewPath: null } : {}),
       nodes: layoutNodes, edges, lineMap,
+      compositionList: allComps.map((c: any) => ({
+        varName: c.varName,
+        name: c.name,
+        nodes: (c.nodes || []).map((n: any) => ({ name: n.name, varName: n.varName })),
+      })),
       compositionNames: compNames, activeComposition: activeComp, compositionMeta, compositionControl,
       compositionDisplayNames,
       compositionOptions,
       focusedComposition: resolvedFocus, focusPath: resolvedFocusPath,
-      gscConditions: allGscConditions,
-      basicConditions: allBasicConditions,
-      terminationConditions: allTerminationConditions,
-      schedulerConfig: allSchedulerConfig,
+      schedules,
       modelError: modelData.error || null,
       modelErrorLine: modelData.errorLine || null,
       modelErrorDetails: (modelData.error && modelData.errorDetails) || null,

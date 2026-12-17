@@ -153,7 +153,7 @@ changing what the mouse does. Adding a component is the worked example:
   with nothing selected in empty space just beside the graph (right, else
   below, else left), never in a gap inside it (`utils/freeSpot.ts`: nothing
   may overlap). The arrows move it and Enter puts it down. Where the mouse clicks a node, Tab or the arrows ring one
-  node at a time and Enter acts on it; a node that refuses says why in words,
+  node at a time and Enter acts on it (a function, a condition); a node that refuses says why in words,
   not only in a hover tooltip.
 - **Each step is said** in a status message (the placing hint), and focus
   goes back to where the gesture started when it ends.

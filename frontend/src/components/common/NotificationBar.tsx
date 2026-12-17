@@ -15,11 +15,14 @@
  * Notices never move the graph and never cover a node (#533): the stack
  * takes no room, sits at the top right over the toolbar, and when a long or
  * stacked notice would reach over a node it moves to the first corner of the
- * window where it covers none (utils/noticePlacement.ts).
+ * window where it covers none (utils/noticePlacement.ts). Over a modal dialog
+ * they are drawn on top of it (#767), and it is the dialog they keep clear of:
+ * the graph is dimmed behind it.
  */
 
 import { Button } from "@/components/common/Button";
 import { DialogCloseButton } from "@/components/common/dialog/DialogHeader";
+import { Z_NOTICE } from "@/constants/zLayers";
 import { useNotificationStore, type NotificationType } from "@/stores/notificationStore";
 import { useLayoutEffect, useRef, useState } from "react";
 import { NOTICE_INSET, pickNoticeCorner, type NoticeCorner } from "@/utils/noticePlacement";
@@ -39,6 +42,29 @@ function visibleNodeBoxes(): Box[] {
   return out;
 }
 
+/** The modal dialogs open now, the part that isn't scrim. */
+function openDialogBoxes(): Box[] {
+  return Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
+}
+
+/** What a notice keeps clear of now. */
+function boxesToKeepClear(): Box[] {
+  const dialogs = openDialogBoxes();
+  return dialogs.length ? dialogs : [...visibleNodeBoxes(), ...titleAreaBoxes()];
+}
+
+/** The model's name in the toolbar, and what stands beside it (#599). */
+function titleAreaBoxes(): Box[] {
+  return Array.from(document.querySelectorAll('[data-testid="model-name"] button'))
+    .filter((el) => !el.closest('[role="dialog"]'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }));
+}
+
 /**
  * The corner the stack goes in: re-checked when the notices change and, while
  * any show, a few times a second (the graph can move under them).
@@ -54,7 +80,7 @@ function useNoticeCorner(ref: React.RefObject<HTMLDivElement | null>, count: num
       const el = ref.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      setCorner(pickNoticeCorner(r.width, r.height, window.innerWidth, window.innerHeight, visibleNodeBoxes()));
+      setCorner(pickNoticeCorner(r.width, r.height, window.innerWidth, window.innerHeight, boxesToKeepClear()));
     };
     check();
     const id = setInterval(check, 300);
@@ -89,7 +115,7 @@ export function NotificationBar() {
         position: "fixed",
         ...(corner.startsWith("top") ? { top: NOTICE_INSET.top } : { bottom: NOTICE_INSET.bottom }),
         ...(corner.endsWith("right") ? { right: NOTICE_INSET.side } : { left: NOTICE_INSET.side }),
-        zIndex: 9999,
+        zIndex: Z_NOTICE,
         display: "flex",
         flexDirection: "column",
         gap: 4,
@@ -138,7 +164,8 @@ export function NotificationBar() {
                 data-testid={notif.action.testId ?? "notification-action"}
                 data-tip={notif.action.title}
                 onClick={notif.action.onClick}
-                style={{ flexShrink: 0, fontWeight: 600 }}
+                // A long one (a node's own name) wraps, and leaves the message its room.
+                style={{ flexShrink: 0, maxWidth: "45%", whiteSpace: "normal", textAlign: "right", fontWeight: 600 }}
               >
                 {notif.action.label}
               </Button>

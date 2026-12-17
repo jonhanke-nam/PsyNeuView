@@ -8,6 +8,7 @@
  * output ports use show_graph's green and red).
  */
 import yaml from "js-yaml";
+import { isConditionType } from "./conditionItems";
 import manifestText from "@/assets/component-icons/icons.yaml?raw";
 
 export type IconSource = "metacell" | "original";
@@ -58,7 +59,8 @@ function resolve(entry: IconEntry | undefined): ResolvedIcon | null {
 
 /** The icon for a palette item's type (e.g. "TransferMechanism"), if it has one. */
 export function iconForType(type: string): ResolvedIcon | null {
-  return resolve(ICON_MANIFEST.items[type]);
+  // A condition's is the clock its node then shows (#770).
+  return resolve(ICON_MANIFEST.items[type] ?? (isConditionType(type) ? ICON_MANIFEST.categories.conditions : undefined));
 }
 
 /** The icon for a top-level palette category ("mechanisms", "projections", …). */

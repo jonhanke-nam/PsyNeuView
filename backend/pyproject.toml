@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psyneuview"
-version = "0.6.28"
+version = "0.6.29"
 description = "Web-first graphical interface for PsyNeuLink"
 requires-python = ">=3.12,<3.15"
 dependencies = [
@@ -18,6 +18,26 @@ dependencies = [
     "pyflakes>=3.2",
     # PsyNeuView's MCP server for Claude Desktop and Claude Code (#201): app/mcp_server.py.
     "mcp>=2.3,<3",
+    # Asks GitHub and PyPI about newer PsyNeuLinks (#789).
+    "httpx>=0.27",
+    # Also imported by the backend itself, so listed here even though another
+    # package brings each one in today (#789). No version limits: FastAPI, mcp
+    # and PsyNeuLink already set them. tests/test_dependencies_listed.py checks
+    # that every package the backend imports is in this file.
+    "anyio",
+    "certifi",
+    "graph-scheduler",
+    "graphviz",
+    "matplotlib",
+    "mcp-types",
+    "modeci_mdf",
+    "numpy",
+    "packaging",
+    "psutil",
+    "pydantic",
+    "PyYAML",
+    "starlette",
+    "torch",
 ]
 
 [project.optional-dependencies]

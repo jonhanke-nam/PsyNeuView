@@ -12,7 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { useDiaryStore, type CourseInfo, type DiaryRecord, type DiarySessionSummary } from "@/stores/diaryStore";
 import { useNotificationStore } from "@/stores/notificationStore";
-import { downloadText } from "@/utils/trialSets";
+import { exportAndTell } from "@/utils/exportAndTell";
 import { Button } from "./Button";
 import { DiaryNoteBox, type DictationTarget } from "./DiaryNoteBox";
 import { DialogHeader } from "./dialog/DialogHeader";
@@ -39,12 +39,11 @@ export function DiaryPanel() {
   return <Diary />;
 }
 
-export async function exportDiary(id: string): Promise<string> {
+export async function exportDiary(id: string): Promise<void> {
   const resp = await fetch(`/api/diary/export?id=${encodeURIComponent(id)}`);
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(typeof data.detail === "string" ? data.detail : "The diary couldn't be exported");
-  downloadText(data.filename, data.markdown, "text/markdown");
-  return data.filename as string;
+  await exportAndTell("the diary", data.filename, data.markdown, "text/markdown");
 }
 
 function time(at: number): string {
@@ -134,10 +133,7 @@ function Diary() {
     }
   };
   const doExport = (id: string) =>
-    act(async () => {
-      const name = await exportDiary(id);
-      addNotification("success", `Exported the diary as ${name}.`, 5000);
-    }, "Couldn't export the diary");
+    act(() => exportDiary(id), "Couldn't export the diary");
 
   const earlier = sessions.filter((s) => s.id !== shownId);
 

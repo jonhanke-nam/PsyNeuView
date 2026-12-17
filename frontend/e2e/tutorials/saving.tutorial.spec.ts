@@ -8,8 +8,6 @@
  *
  * Does NOT confirm "Save a copy as…" (that would write a new file / trigger a
  * download); it only verifies the formats are offered, then cancels.
- *
- * Read-only w.r.t. backend reset (Save overwrites the loaded working copy).
  */
 import { readOnlyTest as test, expect } from "../test-base";
 import { docsShot } from "../docsShots";

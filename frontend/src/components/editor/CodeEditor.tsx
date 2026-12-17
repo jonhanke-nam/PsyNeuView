@@ -45,21 +45,23 @@ import { useExternalChangeStore } from "@/stores/externalChangeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useTextScale } from "@/stores/textSizeStore";
 import type { MechanismData } from "@/stores/modelStore";
+import { afterEdits, editsOut, noteTyped } from "@/utils/editQueue";
 import { recordAction, recordSave } from "@/utils/history";
 import { record as recordActivity } from "@/utils/activityLog";
 import { historyMoveCount } from "@/hooks/useUndoRedo";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { parseYamlMapping, findEntryAtLine, findLineFor } from "@/utils/yamlMapping";
+import { ReadOnlyBox, readOnlyTries, type EditTry } from "./ReadOnlyBox";
+import { SourceMirror } from "./SourceMirror";
 import { SidecarVariantPicker } from "./SidecarVariantPicker";
 import { SidecarPlacementPicker } from "./SidecarPlacementPicker";
-import { isOwnCheckout, isProtected, usePnlSourceStore } from "@/stores/pnlSourceStore";
+import { usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { useEditLockStore } from "@/stores/editLockStore";
-import { openSettings } from "@/components/common/settings/sections";
+import { useModelAccess } from "@/hooks/useModelAccess";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
-import { Button } from "@/components/common/Button";
 import { useAutosaveStore } from "@/stores/autosaveStore";
-import { SAVE_EVENT, requestSaveCopy, type SaveRequestDetail, type SaveRequestOptions } from "@/utils/saveRequest";
+import { SAVE_EVENT, type SaveRequestDetail, type SaveRequestOptions } from "@/utils/saveRequest";
 import { Z_MENU } from "@/constants/zLayers";
 import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
@@ -280,12 +282,13 @@ export function CodeEditor() {
   const savedSource = useModelStore((s) => s.savedSource);
   const setSource = useModelStore((s) => s.setSource);
   const filePath = useModelStore((s) => s.filePath);
-  // A PsyNeuLink file that can't be edited opens read only (#1225).
-  const pnlProtected = usePnlSourceStore((s) => isProtected(s.status));
-  // So does a model locked view only (#1320): the lock covers the code
-  // editor, not just the graph and the inspector. The backend refuses the
-  // save either way; read only here means the refusal is never met.
-  const viewOnly = useEditLockStore((s) => s.mode === "viewOnly");
+  // A PsyNeuLink file that can't be edited opens read only (#1225). So does a
+  // model locked view only (#1320): the lock covers the code editor, not just
+  // the graph and the inspector. The backend refuses the save either way; read
+  // only here means the refusal is never met. Why is said when someone tries
+  // to change the text (#767, ReadOnlyBox).
+  const access = useModelAccess();
+  const [editTry, setEditTry] = useState<EditTry | null>(null);
   const loadModelFromServer = useModelStore((s) => s.loadModelFromServer);
   const applyPreviewModel = useModelStore((s) => s.applyPreviewModel);
   const cursorTargetLine = useModelStore((s) => s.cursorTargetLine);
@@ -320,6 +323,8 @@ export function CodeEditor() {
   const selectedKind = selectedEntry?.kind ?? "source";
   const selectedVariant = selectedEntry?.variant;
   const isSourceView = selectedKind === "source";
+  // Another file, another reason, or none any more: not what was tried.
+  useEffect(() => setEditTry(null), [filePath, access.reason, isSourceView]);
   // #504 Phase A: the editor self-identifies with the model's .py basename
   // (full path on hover) instead of a generic "Code Editor" label.
   const sourceName = filePath ? filePath.split("/").pop() || "Code Editor" : "Code Editor";
@@ -482,6 +487,12 @@ export function CodeEditor() {
       // out. Its answer describes the buffer we had then; adopting it would put
       // the old graph under the new file's source.
       const now = useModelStore.getState();
+      // An edit is out (#784): the graph comes from its reply, and a step
+      // recorded for this one would come before the edit in History.
+      if (editsOut()) {
+        setSyncStatusWithClear("idle");
+        return;
+      }
       // An Undo or Redo since (#366) put other code in the editor: the graph
       // built from this text would sit under it, and Run would run it.
       if (now.filePath !== filePath || now.savedSource !== savedAtSend || historyMoveCount() !== movesAtSend) {
@@ -496,15 +507,16 @@ export function CodeEditor() {
     }
   }, [applyPreviewModel, setSyncStatusWithClear]);
 
-  const saveAndRefresh = useCallback(async (silent = false, opts: SaveRequestOptions = {}) => {
+  const saveNow = useCallback(async (silent = false, opts: SaveRequestOptions = {}) => {
     // Read the path from the store, not the closure. This callback is embedded
     // in the Cmd-S keymap, and an extension's closures are only as fresh as the
     // last reconfiguration; reading current state removes that dependency.
     const filePath = useModelStore.getState().filePath;
     if (!filePath) return;
-    // A revert (#1349) names the text to write; it has just been put in the
-    // store, and the ref follows the store only after the next render.
-    if (opts.source !== undefined) sourceRef.current = opts.source;
+    // A revert (#1349) names the text to write. The ref follows the store only
+    // after the next render, so after an edit it would still hold the text from
+    // before it, and the save would take the edit out of the file (#784).
+    sourceRef.current = opts.source ?? useModelStore.getState().source;
     const currentSource = sourceRef.current;
     if (currentSource === useModelStore.getState().savedSource && silent) return;
 
@@ -593,7 +605,7 @@ export function CodeEditor() {
           // Not a conflict either: the model is locked (#1320). The editor
           // is read only while it is, so this is reached only when the lock
           // was set after typing began, or by another client; say so and
-          // re-read the lock so the banner and the tag catch up.
+          // re-read the lock so the editor and the title catch up.
           if (!silent) addNotification("error", err.detail);
           void useEditLockStore.getState().refresh(filePath);
           setSyncStatusWithClear("error");
@@ -663,13 +675,20 @@ export function CodeEditor() {
     }
   }, [loadModelFromServer]);
 
+  // While an edit is out, Save waits and writes what it leaves (#784, editQueue.ts).
+  const saveAndRefresh = useCallback(
+    (silent = false, opts: SaveRequestOptions = {}) =>
+      opts.inTurn ? saveNow(silent, opts) : afterEdits("Save", () => saveNow(silent, opts)),
+    [saveNow],
+  );
+
   // Toolbar Save button triggers the editor's save (single source of save logic).
   // Autosave (#1347) sends the same request, with a detail to hear when it ends.
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<SaveRequestDetail | undefined>).detail;
       if (detail) detail.accepted = true;
-      const opts = detail ? { automatic: detail.automatic, source: detail.source, revertedTo: detail.revertedTo } : {};
+      const opts = detail ? { automatic: detail.automatic, source: detail.source, revertedTo: detail.revertedTo, inTurn: detail.inTurn } : {};
       void saveAndRefresh(false, opts).finally(() => detail?.done?.());
     };
     window.addEventListener(SAVE_EVENT, handler);
@@ -870,9 +889,10 @@ export function CodeEditor() {
     color: "var(--pnv-text-secondary)",
   };
 
+  const editTries = useMemo(() => readOnlyTries(setEditTry), []);
   const extensions = useMemo(
-    () => [python(), foldGutterWithTips, EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
-    [cursorNodeHighlight, cursorTracker, pnlCompletion, pnlLinter, blockFileDrop, fontThemeExt]
+    () => [editTries, python(), foldGutterWithTips, EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
+    [editTries, cursorNodeHighlight, cursorTracker, pnlCompletion, pnlLinter, blockFileDrop, fontThemeExt]
   );
 
   // ─── On node/edge selection change: highlight code block, scroll ──
@@ -894,32 +914,21 @@ export function CodeEditor() {
     } else if (selectedEdgeId) {
       const edge = edges.find((e) => e.id === selectedEdgeId);
       if (edge && (edge.data as any)?.gscType) {
-        // GSC edge: find the scheduler.add_condition line in source
-        const gscOwner = (edge.data as any)?.owner;
-        const gscType = (edge.data as any)?.gscType;
-        if (gscOwner && gscType) {
-          const sourceLines = source.split("\n");
-          const pattern = new RegExp(
-            `\\.scheduler\\.add_condition\\(\\s*${gscOwner}\\b.*\\b${gscType}\\b`
-          );
-          for (let i = 0; i < sourceLines.length; i++) {
-            if (pattern.test(sourceLines[i])) {
-              const lineNum = i + 1;
-              const changed = `gsc:${selectedEdgeId}` !== prevSelectionKey.current;
-              prevSelectionKey.current = `gsc:${selectedEdgeId}`;
-              view.dispatch({
-                effects: setHighlightRange.of({ from: lineNum, to: lineNum }),
-              });
-              if (changed) {
-                useModelStore.getState().setActiveParamLine(null);
-                const lineObj = view.state.doc.line(Math.min(lineNum, view.state.doc.lines));
-                view.dispatch({
-                  effects: EditorView.scrollIntoView(lineObj.from, { y: "center" }),
-                });
-              }
-              return;
-            }
+        // A scheduling arrow: the line its condition is on, while the code is
+        // what the schedule was read from.
+        const { schedules, lastGoodSource } = useModelStore.getState();
+        const id = (edge.data as { gscId?: string }).gscId;
+        const line = schedules.flatMap((x) => x.ordering).find((c) => c.id === id)?.line;
+        if (line && lastGoodSource === source) {
+          const changed = `gsc:${selectedEdgeId}` !== prevSelectionKey.current;
+          prevSelectionKey.current = `gsc:${selectedEdgeId}`;
+          view.dispatch({ effects: setHighlightRange.of({ from: line, to: line }) });
+          if (changed) {
+            useModelStore.getState().setActiveParamLine(null);
+            const lineObj = view.state.doc.line(Math.min(line, view.state.doc.lines));
+            view.dispatch({ effects: EditorView.scrollIntoView(lineObj.from, { y: "center" }) });
           }
+          return;
         }
         // GSC line not found in source — clear highlight
         view.dispatch({ effects: setHighlightRange.of(null) });
@@ -1214,20 +1223,17 @@ export function CodeEditor() {
           </div>
         )}
       </div>
-      {isSourceView && <PnlProtectedBanner />}
-      {isSourceView && !pnlProtected && <ViewOnlyBanner />}
       {/* #636: the error banner lies over the foot of the editor, so the
           editor never moves when an error comes or goes while you type. */}
       <div className="pnv-editor-body" style={{ flex: 1, overflow: "auto", position: "relative" }}>
         <ModelErrorBanner />
         {isSourceView ? (
-          <CodeMirror
+          <SourceMirror
             ref={editorRef}
-            value={source}
             height="100%"
             basicSetup={BASIC_SETUP}
             extensions={extensions}
-            readOnly={pnlProtected || viewOnly}
+            readOnly={access.readOnly}
             onChange={(value, viewUpdate) => {
               setSource(value);
               // Only auto-refresh on user-initiated edits (typing), not programmatic updates
@@ -1237,6 +1243,7 @@ export function CodeEditor() {
               if (isUserEdit) {
                 // #636: messages round the editor hold still while keys come.
                 useEditorTypingStore.getState().typed();
+                noteTyped();
                 if (autoRefreshTimer.current) clearTimeout(autoRefreshTimer.current);
                 setSyncStatus("idle");
                 // #1029: preview, don't save. Typing must not write a file an
@@ -1264,6 +1271,16 @@ export function CodeEditor() {
             fontPx={editorFontPx}
             onContentChange={(v) => setSidecarContent(v)}
             onSaved={(v) => setSidecarSavedContent(v)}
+          />
+        )}
+        {isSourceView && (
+          <ReadOnlyBox
+            access={access}
+            tried={editTry}
+            onClose={() => {
+              setEditTry(null);
+              editorRef.current?.view?.focus();
+            }}
           />
         )}
       </div>
@@ -1600,138 +1617,6 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
             </button>
           ))}
         </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Why the open file can't be edited, at the top of the file (#1305).
- *
- * A protected PsyNeuLink file used to look merely read-only: the only
- * explanation was a small toolbar badge. The editor itself now says why, with
- * the way out: for a PsyNeuLink that PsyNeuView manages, your own checkout,
- * chosen in Settings ▸ Developer; for your own checkout you protected, the
- * toolbar badge allows edits again.
- *
- * A model locked inside a checkout you then protected (#1346) is read only for
- * the checkout first; the banner says the lock is there too, so allowing edits
- * to the checkout and still finding the model read only isn't a surprise.
- */
-function PnlProtectedBanner() {
-  const status = usePnlSourceStore((s) => s.status);
-  const locked = useEditLockStore((s) => s.mode === "viewOnly");
-  const rule = useEditLockStore((s) => s.rule);
-  if (!isProtected(status) || !status?.message) return null;
-  // What stays read only after allowing edits to the checkout (#1346).
-  const modelNote =
-    rule === "protectedPermanently"
-      ? " This model's file also says \"# PsyNeuView: protected permanently\", so it stays read only after allowing edits; only removing that line outside PsyNeuView changes it."
-      : rule === "protected"
-        ? " This model's file also says \"# PsyNeuView: protected\": after allowing edits, unlock it too with File ▸ Unlock this model."
-        : " This model is also locked (view only): after allowing edits, unlock it too with File ▸ Unlock this model.";
-
-  const managed = status.kind !== "local";
-  return (
-    <div
-      data-testid="pnl-protected-banner"
-      role="note"
-      style={{
-        padding: "6px 12px",
-        background: "var(--pnv-warning-tint)",
-        borderBottom: "2px solid var(--pnv-warning-tag-border)",
-        fontSize: "var(--pnv-fs-12)",
-        color: "var(--pnv-warning-tag-text)",
-        display: "flex",
-        gap: 8,
-        alignItems: "baseline",
-        flexWrap: "wrap",
-      }}
-    >
-      <span>
-        {status.message}
-        {!managed && locked && modelNote}
-      </span>
-      {managed && (
-        <Button kind="link" onClick={() => openSettings("developer")} style={{ whiteSpace: "nowrap" }}>
-          Open Settings ▸ Developer
-        </Button>
-      )}
-    </div>
-  );
-}
-
-/**
- * The model is locked view only, so the code can't be edited either (#1320).
- *
- * Same shape as the protected-file banner, since it answers the same
- * question ("why can't I type?"), and names both ways out: the "view only"
- * tag in the toolbar and File ▸ Unlock this model. The button here is a
- * third, for whoever is already looking at the code. Not shown for a
- * protected PsyNeuLink file: that banner already covers it, and the lock
- * items are hidden there too.
- */
-function ViewOnlyBanner() {
-  const viewOnly = useEditLockStore((s) => s.mode === "viewOnly");
-  // Which rule (#1346): the protection line in the file, or the lock.
-  const rule = useEditLockStore((s) => s.rule);
-  // Inside your own editable checkout the lock covers this model only (#1346).
-  const inCheckout = usePnlSourceStore((s) => isOwnCheckout(s.status));
-  const setMode = useEditLockStore((s) => s.setMode);
-  const addNotification = useNotificationStore((s) => s.addNotification);
-  if (!viewOnly) return null;
-
-  const unlock = async () => {
-    if (!(await setMode("editable"))) addNotification("error", "Couldn't unlock this model.");
-  };
-
-  // "# PsyNeuView: protected permanently": no unlock here, so the way out the
-  // banner offers is a copy, and it says how the file itself can change.
-  const permanent = rule === "protectedPermanently";
-
-  return (
-    <div
-      data-testid="view-only-banner"
-      data-rule={rule ?? "lock"}
-      role="note"
-      style={{
-        padding: "6px 12px",
-        background: "var(--pnv-warning-tint)",
-        borderBottom: "2px solid var(--pnv-warning-tag-border)",
-        fontSize: "var(--pnv-fs-12)",
-        color: "var(--pnv-warning-tag-text)",
-        display: "flex",
-        gap: 8,
-        alignItems: "baseline",
-        flexWrap: "wrap",
-      }}
-    >
-      <span>
-        {permanent ? (
-          <>
-            This model&rsquo;s file says &ldquo;# PsyNeuView: protected permanently&rdquo;, so PsyNeuView won&rsquo;t
-            change it and offers no unlock. To work on it, save a copy (the copy starts unprotected). To make this
-            file editable, remove that line in another editor or with git.
-          </>
-        ) : rule === "protected" ? (
-          <>
-            This model&rsquo;s file says &ldquo;# PsyNeuView: protected&rdquo;, so it opens view only. Click the
-            &lsquo;view only&rsquo; tag or use File ▸ Unlock this model to edit it; the unlock is remembered on this
-            computer and the line stays in the file.
-          </>
-        ) : (
-          <>This model is view only. Click the &lsquo;view only&rsquo; tag or use File ▸ Unlock this model to edit it.</>
-        )}
-        {inCheckout && !permanent && " The other files in your PsyNeuLink checkout stay editable."}
-      </span>
-      {permanent ? (
-        <Button kind="link" data-testid="view-only-banner-save-copy" onClick={requestSaveCopy} style={{ whiteSpace: "nowrap" }}>
-          Save a copy as…
-        </Button>
-      ) : (
-        <Button kind="link" data-testid="view-only-banner-unlock" onClick={() => void unlock()} style={{ whiteSpace: "nowrap" }}>
-          Unlock this model
-        </Button>
       )}
     </div>
   );

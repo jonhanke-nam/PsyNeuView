@@ -41,6 +41,77 @@ module that knows the macOS, Linux and Windows shapes whatever it runs on
 they mean the same on every machine, and try every cut length. Code that shows
 `~` for a path says on which lines, and the review tells the student.
 
+## A fresh pip install couldn't check for a newer PsyNeuLink (2026-12-15)
+
+**Caught by:** the nightly `backend-tests-pip.yml` (run of 2026-12-15) → four
+tests in `test_pnl_freshness.py` and `test_guard_catches_freshness_when_on`,
+on both PsyNeuLinks: `No module named 'httpx'`. Every other job passed: they
+install from the lock, which holds `httpx` for another package's sake.
+
+A product bug (#789). The backend imports `httpx` but didn't list it, and the
+newest versions pip installs no longer bring it along. For someone installing
+with pip, the check for a newer PsyNeuLink answered "unknown" and the list of
+releases couldn't be fetched. **Fix:** `httpx` is listed in `pyproject.toml`,
+and so are 13 more packages we import that only came along with others.
+`test_dependencies_listed.py` fails when an import isn't listed.
+## Undo pressed while an edit was being made lost the typed code (2026-12-15)
+
+**Caught by:** e2e on pull request #785 (shard 2/3) → `inspector-condition-undo.spec.ts`:
+"the step is taken before the edit", on both attempts. It passed locally.
+
+A product bug in that pull request (#784), never released. An edit is written
+to the file before its reply, the rebuilt model, comes back, and on CI the test
+pressed Undo in between. Undo took back the step before, the code just typed,
+and the reply then put the edit on top: the edit stayed and the typed code was
+gone. Undo, Redo and a jump in History now wait for an edit that is on its way.
+A browser test holds the reply back and presses Undo, for delete, connect, add a
+node and removing a condition; all five edits lost the code without the wait.
+
+The same pull request's next run failed `inspector-name-size.spec.ts` (#699),
+on both attempts. That was the test, and the same bug had been hiding it. A
+component picked in the Components panel is kept picked up until Esc (#696), so
+the test's click on the canvas put down a second node just before its Undo.
+Undo used to take back the step before, the size the test looks at, and the
+reply then put it back, after the test had looked. With Undo waiting, it took
+back the second node, as it should. The test now presses Esc.
+
+Going through every order in which something can overlap an edit found more:
+Save could write the file while the edit was being written, Undo after a refused edit
+took back typed code, and an edit that never got a reply held everything up
+with nothing said. The code editor also held back text the app set until typing
+stopped, so keys typed as a reply landed took the edit out of the code and were
+then lost themselves; that one is older than this pull request
+(`components/editor/SourceMirror.tsx`). The rules are at the top of `utils/editQueue.ts`, each with
+a test in `editOverlap.test.ts` that holds the replies.
+
+## The Autosave switch unticked itself after a click (2026-12-15)
+
+**Caught by:** e2e on `devel` after the release batch #766 (run 49550529391)
+→ `autosave.spec.ts`: "on, after N idle seconds the file is saved…", on both
+attempts: "Clicking the checkbox did not change its state".
+
+A product bug (#774). Opening Settings ▸ General reads the autosave setting
+again, while the switch already works. The click landed while that read was
+out, and its reply, holding the old value, unticked the switch. On the runner
+the save's reply put it right a moment later. When the read answers last, the
+switch stays off, and the page doesn't autosave, though the saved setting is
+on. Settings ▸ General sends eight reads at once and a browser sends six at a
+time, so the read can also wait its turn behind slower ones.
+
+Connect to GitHub and Keep automatic versions had the same fault, as did the
+AI assistant's switch, settings and key. **Fix:** each store now sets aside a
+reply that set off before the latest change (`utils/latestChange.ts`).
+`settingsStaleReply.test.ts` releases the replies in each order for every
+store, and `autosave.spec.ts` holds the read past the click.
+
+**The same run, not a product bug:** `run-panel-dock-right.spec.ts` found the
+first result card 1 to 5.5 px above the bottom of the Run row. A finished run
+scrolls smoothly to that card, and the spec read the row, then the card about
+100 ms later, so it compared two moments of one scroll. The video shows the
+card below the row throughout. Read in the same frame, the gap is never less
+than 111 px on a Mac. The spec now reads both in every frame until the scroll
+ends, so it would also see a card that was covered only on the way.
+
 ## A Save's late reply marked a Restore as saved (2026-12-11)
 
 **Caught by:** e2e shard 1 on the 0.6.21-rc1 batch (#725) →
@@ -986,3 +1057,8 @@ kept here so the cost/value of standing up CI is visible too.
 | 2026-11-25 | E2E | `edge-routing-no-crossings.spec.ts`, "an edge routes around a node moved onto it", failed about 1 run in 10, on devel too (#444). It looked like the model reloading after a save, but the failed run's network log had no write to the model file. Switching Layout: Auto to Custom reloads the model (about 0.5 s here), and the spec's drags landed before the reply did, which rebuilt the graph from the old positions. A user dragging straight after the switch lost the drag the same way. | The switch drops its reply if the user moved anything while it was out; a new `@ci` test holds the reload until a node is dragged ([#448](https://github.com/jonhanke-nam/PsyNeuView/pull/448)) |
 | 2026-12-11 | E2E | On [#731](https://github.com/jonhanke-nam/PsyNeuView/pull/731), the toolbar's "PsyNeuView" word became the PsyNeuView ▾ menu, a little wider. At 900 px with the runner's fonts, `toolbar-no-split-buttons.spec.ts` found the model title cut to "two_mech_…ection.py": the title chip's starting width counted the title but not its badges, so it stayed on the first row and the title was shortened to make room for them. It passed on a Mac, whose fonts left a few pixels spare. Diagnosed from the run log, not by re-running. | The chip's starting width counts its badges, so a short title moves down whole ([#731](https://github.com/jonhanke-nam/PsyNeuView/pull/731)) |
 | 2026-12-11 | vitest | On [#734](https://github.com/jonhanke-nam/PsyNeuView/pull/734), `spellingGuard.test.ts` (#660) found UK spelling in text the user sees: the greyed microphone's tooltip on a Mac without on-device recognition said it "can't recognise English speech". The local pre-push run had covered only the specs near the change, not this guard. | The message says "recognize" ([#734](https://github.com/jonhanke-nam/PsyNeuView/pull/734)) |
+| 2026-12-15 | Backend pytest | On [#788](https://github.com/jonhanke-nam/PsyNeuView/pull/788), every test of the built-model cache failed with "not-reusable", though each file passed alone. A new test file, `test_schedule_checks.py`, imported Python's `random`; the cache counts every loaded file outside the installed packages as one of the model's own, so once pytest had collected that file every model looked as if it drew unseeded random numbers. The product was right; the test file was the cause. | The test takes `Random` without a plain import, and says why ([#786](https://github.com/jonhanke-nam/PsyNeuView/pull/786)). |
+| 2026-12-15 | E2E | Moving the main tests from PsyNeuLink 0.19 to 0.21.1 ([#794](https://github.com/jonhanke-nam/PsyNeuView/pull/794)), `stale-run-results.spec.ts`, "a fold toggle doesn't make results stale", waited a minute for a run on both attempts. The trace showed why: Run had answered 400, `KeyError: "'inner_a_to_b' is not in Component."` On PsyNeuLink 0.21, PsyNeuView couldn't run any model with a nested Composition that holds a projection, the bundled `nested_compositions` demo included. Before a run the app logs every node's value; in 0.21 a list raises `KeyError`, not `TypeError`, for a name it doesn't hold, and PsyNeuLink's `CompositionLog` wasn't changed to match. CI had stayed on 0.19, and no backend test ran a nested model. | A nested Composition's log condition is set on its parameter, which is what PsyNeuLink's call does in the end; `test_run_nested_model.py` runs nested models both ways the app does ([#794](https://github.com/jonhanke-nam/PsyNeuView/pull/794)) |
+| 2026-12-16 | Backend tests | On [#811](https://github.com/jonhanke-nam/PsyNeuView/pull/811), the memory fix for #810, `test_built_model_identity.py` failed for nine or more models: the same run gave two warnings instead of one. The fix looked through memory twice, and `isinstance` asks every object for its `__class__`, which one of PyTorch's answers with a deprecation warning. People would have seen that warning twice, about nothing in their model. It now looks at `type(o)`, which sets off no warning. The builder and I had run only the new tests. The same CI run showed that the new memory test depended on what other tests held in memory; it now has a process of its own. |
+| 2026-12-16 | E2E | `mac-native-menus.spec.ts`, "Tidy Inputs and Outputs: offered once a layout breaks the rule", failed on [#788](https://github.com/jonhanke-nam/PsyNeuView/pull/788), which didn't touch it, and passed on its retry. The trace showed why: switching Layout: Auto to Custom loads the model again, the spec pressed on a node without waiting for that, and the reply came 2 ms after the press. The node was hidden for the redraw, so the drag moved the canvas. At the same speed locally its neighbor also failed another way, and that one was the app's: the view was fitted while the redrawn nodes had no size yet, which left the graph off-center for good ([#818](https://github.com/jonhanke-nam/PsyNeuView/issues/818)). | Fit waits until the nodes are measured; the spec waits for the reload, and fails at once if a drag misses its node (#818) |
+| 2026-12-16 | E2E (local, slowed to CI's speed) | `busy-indicator.spec.ts`, "over twenty seconds", failed every time on a slow machine. Playwright's fake clock runs one timer at a time, and after typing the code editor runs a 1 ms timer 200 times, so the wheel's own timer waited seconds for its turn. | The spec moves `Date.now` forward instead of using a fake clock (#818) |

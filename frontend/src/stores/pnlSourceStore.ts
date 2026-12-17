@@ -12,6 +12,7 @@
 
 import { create } from "zustand";
 import { record } from "@/utils/activityLog";
+import { latestChange } from "@/utils/latestChange";
 
 export interface PnlSourceStatus {
   owned: boolean;
@@ -25,6 +26,8 @@ interface PnlSourceState {
   filePath: string | null;
   status: PnlSourceStatus | null;
   refresh: (filePath: string | null) => Promise<void>;
+  /** Ask again for the open file, after an answer that never came (#767). */
+  recheck: () => Promise<void>;
   /** Protect the open file's checkout from edits, or allow edits again. */
   setProtected: (protect: boolean) => Promise<boolean>;
 }
@@ -48,13 +51,23 @@ export function isOwnCheckout(status: PnlSourceStatus | null): boolean {
   return !!status?.owned && status.kind === "local";
 }
 
+// Asked again while its switch works: an old reply must not undo a click (#795).
+// One for every file: the switch is the checkout's, not the model's.
+const latest = latestChange();
+
 export const usePnlSourceStore = create<PnlSourceState>((set, get) => ({
   filePath: null,
   status: null,
 
   refresh: async (filePath) => {
     set({ filePath, status: null });
+    await get().recheck();
+  },
+
+  recheck: async () => {
+    const { filePath } = get();
     if (!filePath) return;
+    const current = latest.read();
     try {
       const resp = await fetch("/api/model/pnl-source", {
         method: "POST",
@@ -64,7 +77,7 @@ export const usePnlSourceStore = create<PnlSourceState>((set, get) => ({
       if (!resp.ok) return;
       const status = (await resp.json()) as PnlSourceStatus;
       // A later file may have opened while this one was being asked about.
-      if (get().filePath === filePath) set({ status });
+      if (get().filePath === filePath && current()) set({ status });
     } catch {
       // Not knowing is not worth a message: the backend still enforces it.
     }
@@ -73,6 +86,8 @@ export const usePnlSourceStore = create<PnlSourceState>((set, get) => ({
   setProtected: async (protect) => {
     const { filePath } = get();
     if (!filePath) return false;
+    const change = latest.change();
+    let shown = false;
     try {
       const resp = await fetch("/api/model/pnl-source/protect", {
         method: "POST",
@@ -85,10 +100,17 @@ export const usePnlSourceStore = create<PnlSourceState>((set, get) => ({
         path: filePath,
         protect,
       });
-      set({ status });
+      // The answer is about this file; one opened since is asked about below.
+      if (get().filePath === filePath && change.isLatest()) {
+        set({ status });
+        shown = true;
+      }
       return true;
     } catch {
       return false;
+    } finally {
+      change.done();
+      if (!shown) void get().recheck();
     }
   },
 }));

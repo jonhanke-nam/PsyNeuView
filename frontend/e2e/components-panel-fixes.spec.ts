@@ -120,7 +120,7 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     await open(page, { start: "strip" });
     const tab = page.getByTestId("palette-strip-expand");
     await expect(tab).toBeVisible();
-    await page.getByTestId("palette-category").first().click();
+    await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     const menu = page.getByTestId("palette-compact-flyout");
     await expect(menu).toBeVisible();
     const tb = (await tab.boundingBox())!;
@@ -216,7 +216,7 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
     await page.getByPlaceholder("Search components…").fill("");
     await page.getByTestId("palette-fold").click();
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
-    await page.getByTestId("palette-category").first().click();
+    await page.locator('[data-testid="palette-category"][data-category="mechanisms"]').click();
     const close = page.getByRole("button", { name: "Close menu" });
     await expect(close).toBeVisible();
     await expect(close).toHaveAttribute("data-tip", "Close menu");
@@ -229,12 +229,12 @@ test.describe("Components panel fixes (#622, #623, #625, #626, #627, #629)", { t
 
   test("#629: the shortcuts setting's help counts the strip's menus", async ({ page }) => {
     await open(page, { start: "strip", extra: { "psyneuview.graph.showPorts": "true" } });
-    // #619: four, with Show ports on too: Ports left the panel.
-    await expect(page.getByTestId("palette-category")).toHaveCount(4);
+    // #619, #770: five, with Show ports on too: Ports left the panel.
+    await expect(page.getByTestId("palette-category")).toHaveCount(5);
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
     const setting = page.getByTestId("setting-components-strip-shortcuts").locator("xpath=..");
-    await expect(setting).toContainText("the four category menus");
-    await expect(setting).not.toContainText("five");
+    await expect(setting).toContainText("the five category menus");
+    await expect(setting).not.toContainText("four");
   });
 });

@@ -39,6 +39,7 @@
  */
 
 import { DEFAULT_SAVE_BUTTON, SAVE_BUTTON_MODES, isSaveButtonMode, useSaveButtonStore } from "@/stores/saveButtonStore";
+import { useModelTagsStore } from "@/stores/modelTagsStore";
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
 import { DEFAULT_LEGEND_START_CORNER, LEGEND_START_CORNERS, useLegendAnchorStore } from "@/stores/legendAnchorStore";
 import { isCorner } from "@/utils/legendAnchor";
@@ -60,6 +61,7 @@ import {
   isSchedulingArrows,
   useSchedulingArrowsStore,
 } from "@/stores/schedulingArrowsStore";
+import { useScheduleMarksStore } from "@/stores/scheduleMarksStore";
 import {
   DEFAULT_VIEW_ONLY_TAGS,
   VIEW_ONLY_TAGS,
@@ -134,6 +136,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="toolbar" title="Toolbar">
         <SaveButtonRow />
+        <div style={{ marginTop: 14 }}>
+          <ModelTagsRow />
+        </div>
       </Group>
       <Group id="pointer" title="Pointer">
         <GraphPointerRow />
@@ -186,8 +191,11 @@ export function AppearanceSection() {
           <BusyTimerRow />
         </div>
       </Group>
-      <Group id="scheduling-arrows" title="Scheduling arrows">
-        <SchedulingArrowsRow />
+      <Group id="scheduling-arrows" title="Scheduling">
+        <ScheduleMarksRow />
+        <div style={{ marginTop: 14 }}>
+          <SchedulingArrowsRow />
+        </div>
       </Group>
       <Group id="components-panel" title="Components panel">
         <ComponentsStartRow />
@@ -471,7 +479,7 @@ function StripShortcutsRow() {
         {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
-          apart by a thin line. Off, the strip shows just the four category
+          apart by a thin line. Off, the strip shows just the five category
           menus.
         </span>
       </span>
@@ -805,6 +813,30 @@ function BlankLoadPanelsRow() {
   );
 }
 
+function ScheduleMarksRow() {
+  const marks = useScheduleMarksStore((s) => s.marks);
+  const setMarks = useScheduleMarksStore((s) => s.setMarks);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Clock on nodes with a condition" htmlFor="setting-graph-schedule-marks">
+        A small clock by each node whose schedule has a condition on it. Hover
+        it to read the condition; click it to open the node's schedule in the
+        Inspector. PsyNeuLink's show_graph doesn't draw it.
+      </SettingLabel>
+      <select
+        id="setting-graph-schedule-marks"
+        data-testid="setting-graph-schedule-marks"
+        value={marks}
+        onChange={(e) => setMarks(e.target.value === "hidden" ? "hidden" : "shown")}
+        style={selectStyle}
+      >
+        <option value="shown">Shown (default)</option>
+        <option value="hidden">Hidden, as in show_graph</option>
+      </select>
+    </div>
+  );
+}
+
 function SchedulingArrowsRow() {
   const arrows = useSchedulingArrowsStore((s) => s.arrows);
   const setArrows = useSchedulingArrowsStore((s) => s.setArrows);
@@ -813,8 +845,8 @@ function SchedulingArrowsRow() {
       <SettingLabel title="Scheduling-condition arrows" htmlFor="setting-graph-scheduling-arrows">
         The dashed arrows on the canvas show a model's graph-structure
         conditions (before, after and the like). PsyNeuLink's show_graph
-        doesn't draw them, so hide them to match its picture. The Scheduler
-        panel lists the conditions either way.
+        doesn't draw them, so hide them to match its picture. The Inspector
+        lists the conditions either way.
       </SettingLabel>
       <select
         id="setting-graph-scheduling-arrows"
@@ -896,6 +928,31 @@ function SaveButtonRow() {
         ))}
       </select>
     </div>
+  );
+}
+
+/** Show tags beside the model name, off by default (#599). */
+function ModelTagsRow() {
+  const shown = useModelTagsStore((s) => s.shown);
+  const setShown = useModelTagsStore((s) => s.setShown);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-model-tags"
+        checked={shown}
+        onChange={(e) => setShown(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show tags beside the model name
+        <span style={{ ...mutedStyle, display: "block" }}>
+          The file&rsquo;s format, which PsyNeuLink it comes from, whether it is locked, and autosave, as tags in
+          the toolbar. A click on the model&rsquo;s name shows all of it either way, and what needs your attention
+          is always in the toolbar.
+        </span>
+      </span>
+    </label>
   );
 }
 

@@ -18,6 +18,8 @@
  */
 
 import { create } from "zustand";
+import { latestChange } from "@/utils/latestChange";
+import { track } from "@/utils/pendingWork";
 import { useModelStore } from "./modelStore";
 
 export const DIARY_HOSTED_NOTE = "The diary isn't available on the shared hosted PsyNeuView.";
@@ -109,6 +111,8 @@ interface DiaryState {
   panelOpen: boolean;
   /** The session the panel shows: the active one, or the one just stopped. */
   shownId: string | null;
+  /** The note box holds text that isn't in the diary yet. */
+  noteUnsent: boolean;
   /** Bumped when an entry is recorded, so the panel re-reads. */
   revision: number;
   load: () => Promise<void>;
@@ -162,6 +166,29 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
       active: data.active ?? null,
     });
 
+  // The diary is asked for as the page starts and when an entry finds it
+  // stopped, while its controls work: an old reply must not undo a press
+  // (#795). Shown as paused or stopped, the page would stop sending entries.
+  const latest = latestChange();
+
+  /** Start, pause, resume or stop, and show what the backend says holds after it. */
+  const change = async (url: string, body?: unknown) => {
+    const mine = latest.change();
+    let shown = false;
+    try {
+      const data = await readJson(await post(url, body));
+      if (mine.isLatest()) {
+        apply(data);
+        shown = true;
+      }
+      return data;
+    } finally {
+      mine.done();
+      // Refused, or a newer change was made: ask what holds now.
+      if (!shown) void get().load();
+    }
+  };
+
   return {
     loaded: false,
     available: true,
@@ -172,25 +199,26 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
     handInId: null,
     panelOpen: false,
     shownId: null,
+    noteUnsent: false,
     revision: 0,
 
     load: async () => {
+      const current = latest.read();
       try {
-        apply(await readJson(await fetch("/api/diary")));
+        const data = await readJson(await fetch("/api/diary"));
+        if (current()) apply(data);
       } catch {
         // Unknown means not recording: the default, and the safe side.
       }
     },
 
     start: async (title, theme) => {
-      const data = await readJson(await post("/api/diary/start", { title, theme: theme || null }));
-      apply(data);
+      const data = await change("/api/diary/start", { title, theme: theme || null });
       set({ shownId: data.active?.id ?? null });
     },
 
     startCourse: async (course) => {
-      const data = await readJson(await post("/api/diary/start", { course }));
-      apply(data);
+      const data = await change("/api/diary/start", { course });
       set({ shownId: data.active?.id ?? null });
     },
 
@@ -208,12 +236,11 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
       set((s) => ({ revision: s.revision + 1 }));
     },
 
-    pause: async () => apply(await readJson(await post("/api/diary/pause"))),
-    resume: async () => apply(await readJson(await post("/api/diary/resume"))),
+    pause: async () => void (await change("/api/diary/pause")),
+    resume: async () => void (await change("/api/diary/resume")),
 
     stop: async () => {
-      const data = await readJson(await post("/api/diary/stop"));
-      apply(data);
+      const data = await change("/api/diary/stop");
       set((s) => ({ shownId: data.stopped ?? s.shownId, revision: s.revision + 1 }));
       return data.stopped ?? null;
     },
@@ -225,7 +252,7 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
       // Nor what this session doesn't record (the backend checks again, #741).
       if (active.course ? !active.course.record.includes(kind) : kind === "edit") return false;
       try {
-        const resp = await post("/api/diary/entries", { kind, ...body });
+        const resp = await track("diary", post("/api/diary/entries", { kind, ...body }));
         if (!resp.ok) return false;
         const data = await resp.json();
         if (data.recorded) {
@@ -249,13 +276,13 @@ export const useDiaryStore = create<DiaryState>((set, get) => {
       if (active.paused) throw new Error("The diary is paused. Resume to add a note.");
       const filePath = useModelStore.getState().filePath;
       const data = await readJson(
-        await post("/api/diary/entries", {
+        await track("diary", post("/api/diary/entries", {
           kind: "note",
           text,
           ...(filePath ? { file_path: filePath } : {}),
           source: origin?.spoken ? "spoken" : "typed",
           ...(origin?.spoken && origin.engine ? { engine: origin.engine } : {}),
-        }),
+        })),
       );
       if (!data.recorded) {
         await get().load();

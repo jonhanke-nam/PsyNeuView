@@ -28,6 +28,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { useTourStore } from "@/stores/tourStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { canOpenAppWindow, openAppWindow, openPathAddress } from "./appWindow";
+import { afterEdits } from "./editQueue";
 import { recordAction } from "./history";
 import { requestSave } from "./saveRequest";
 import { getWalkthrough, OPENS_NEW_MODEL, type TourStep, type Walkthrough } from "./tourStep";
@@ -133,6 +134,14 @@ const tutorialCopies = new Set<string>();
 /** Whether this file is a walkthrough's own copy, opened in this window. */
 export function isTutorialCopy(path: string | null | undefined): boolean {
   return !!path && tutorialCopies.has(path);
+}
+
+/**
+ * Whether the open file is the running walkthrough's to replace without asking.
+ * Once it has ended, its copy holds the learner's edits like any other file.
+ */
+export function walkthroughMayReplace(path: string | null | undefined): boolean {
+  return isTutorialCopy(path) && !!current()?.step;
 }
 
 /** The walkthrough's model is now this file: its own copy opened, or the model a step had the learner create. */
@@ -297,14 +306,18 @@ export async function offerToSave(): Promise<boolean> {
  * the step started, through Save, as reverting to a save does. The edits are
  * one Undo away in History.
  */
-export async function undoStepEdits(): Promise<boolean> {
+export function undoStepEdits(): Promise<boolean> {
+  return afterEdits("Undoing your edits", undoStepEditsNow);
+}
+
+async function undoStepEditsNow(): Promise<boolean> {
   const start = useTourStore.getState().stepStart;
   const store = useModelStore.getState();
   if (!start || store.filePath !== start.filePath) return false;
   if (store.source === start.source && store.savedSource === start.source) return true;
   store.setSource(start.source);
   recordAction("Undid my edits since this tutorial step began");
-  const heard = await requestSave({ source: start.source });
+  const heard = await requestSave({ source: start.source, inTurn: true });
   if (!heard) {
     useNotificationStore
       .getState()
@@ -319,7 +332,11 @@ export async function undoStepEdits(): Promise<boolean> {
  * step began, through Save, as Undo my edits does. A step this run has no
  * code for (before a resume, or before the model opened) is just shown.
  */
-export async function goBackToStep(index: number): Promise<void> {
+export function goBackToStep(index: number): Promise<void> {
+  return afterEdits("Going back a step", () => goBackNow(index));
+}
+
+async function goBackNow(index: number): Promise<void> {
   const { stepIndex, stepStarts, goToStep } = useTourStore.getState();
   if (index < 0 || index >= stepIndex) return;
   const start = stepStarts[index];
@@ -327,7 +344,7 @@ export async function goBackToStep(index: number): Promise<void> {
   if (start && store.filePath === start.filePath && (store.source !== start.source || store.savedSource !== start.source)) {
     store.setSource(start.source);
     recordAction(`Went back to tutorial step ${index + 1}`);
-    const heard = await requestSave({ source: start.source });
+    const heard = await requestSave({ source: start.source, inTurn: true });
     if (!heard) {
       useNotificationStore
         .getState()

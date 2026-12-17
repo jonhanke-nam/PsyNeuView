@@ -33,10 +33,14 @@ come to show different things. These rules keep that from happening again
    Settings… ⌘,, a divider, Restart PsyNeuView (Mac app; asks first about
    unsaved changes) and Restart model engine; Help ▾ is Tutorials and
    walkthroughs, a divider, Keyboard Shortcuts, View Logs, Report a
-   Problem…. The Mac app's native PsyNeuView and Help menus mirror them item
-   for item, and its native Tutorials menu opens the page's; the items that
-   are the page's commands reach it as window events (`pnv:restart-psyneuview`,
-   `pnv:restart-engine`, `pnv:open-tutorials`; `utils/macMenuCommands.ts`).
+   Problem…. The Mac app's native PsyNeuView, File, Edit, View, Tutorials and
+   Help menus mirror them (PsyNeuView-MacApp#110). The items that are the
+   page's commands reach it as window events (`utils/macMenuCommands.ts`), and
+   the page tells the app how each one looks: greyed out, ticked, its key
+   (`utils/macMenuState.ts`, the `menuState` message below). A new row in one
+   of the page's menus gets its line in both, beside the row. Only what a Mac
+   app must do itself stays native: Cut, Copy, Paste, Select All, the windows,
+   the window's zoom, and Undo inside a text field.
 7. **One home for About** (#729): the app's About PsyNeuView opens Settings ▸
    About whenever the server is up; the native About window is the fallback
    when it isn't, or when an older page doesn't take the event.
@@ -48,6 +52,18 @@ come to show different things. These rules keep that from happening again
    app sends `pnv:app-update-check` (`onUpdateCheckResult` in
    `utils/macAppSettings.ts`); the page sets `__pnvHandlesUpdateCheck`, and
    the app's own window or alert answers only when no page takes it.
+   **An update's download** shows there too (PsyNeuView-MacApp#130):
+   "Downloading 0.6.22… 40%", Install and restart remembered while it
+   downloads ("PsyNeuView will restart when 0.6.22 has downloaded", with
+   Cancel), and slow, stuck or failed downloads in plain words with Try again.
+   The app sends `pnv:app-update-progress` and keeps `updateProgress` in its
+   snapshot; Settings and the PsyNeuView menu offer the same step
+   (`utils/restartToUpdate.ts`). When the update is ready after a click, the
+   app sends `pnv:restart-to-update` and the page asks about unsaved changes
+   before it calls `installAndRelaunch`. The page also lets an export finish
+   first, its save panel included, gives the diary time to record the last
+   save, and stops for a diary note that isn't added (#616). An app from before this sends none of
+   it, and the page says so in its own words after a click.
 3. **React detects the bridge** and shows Mac-only parts only when it is
    present. In a browser they are absent and nothing else differs.
 4. **Native windows are exceptions** for what must work before React exists or
@@ -121,6 +137,8 @@ How the app looks and feels, remembered per browser:
   - a bend handle or attachment dot shows the arrow (or the crosshair or circle) rather than the hand, so the exact point is clear
 - **Pointer size** — Small, Medium (default), Large, Extra large, covering the arrow, the hand, the crosshair, the circle and the grabbing hand while dragging (#40), with a preview. Window zoom doesn't scale cursors
   - this is the one control for the size; it is switched off under System arrow and hand, whose pointers the computer sizes
+- **Show tags beside the model name** (#599) — off by default: the toolbar shows the model's name and one quiet line (file, source, "read only"), and a click on the name shows the rest; on, the format, the lock, the PsyNeuLink source and autosave are tags beside the name
+  - the unsaved dot, "read only", autosave that isn't saving and editing your own PsyNeuLink checkout show either way
 - **Node tags** — whether a node whose declaration can't be edited shows its small "view only" tag: Hidden, as in show_graph (default) or Shown (#211)
   - the node's hover text and the Inspector's notice say it either way; the type and role tags are the Advanced Graph View Options' own switch (#122)
 - **Automatic layout** — how models are arranged when they have no layout of your own: Like show_graph (default: where PsyNeuLink's show_graph() puts each node, with its edges, #24; edges show_graph draws on top of each other are nudged apart by a few units, #389), Layered, Radial or Force (#19)
@@ -178,6 +196,7 @@ Everything you can open and where it lives, in File ▸ Open's order, one row ea
 - the **managed PsyNeuLink copies** and **kept official releases** with size, last used and Remove, and the known checkouts (folded)
 - **Keep your checkouts current** (folded): per checkout, Check for upstream changes and Pull on launch, both off by default, with the remote branch, behind or up to date, last checked and the last launch's pull (#1304)
 - *Mac app only:* which PsyNeuView runs: included with the app, or a checkout (folded)
+- *Developer mode only:* **Automatic problem reports** (#796), off by default and being built: **Help fix problems automatically**, the list of what a report would hold and never holds, **See what would be sent…** and, while on, the random ID with **New ID** ([below](#automatic-problem-reports-being-built-796)). Nothing can be sent yet
 - **Developer tools** (#729): inside the Mac app its Development menu — Switch branch… and Pull now (a checkout only), Run self-check…, Open API docs, Copy backend URL, Reveal in Finder, Open in editor, Copy app diagnostics — which need developer mode as their menu items do (disabled with a tooltip saying so), and **Re-run setup…** (the Setup Wizard) for everyone; in a browser, Open API docs and Copy backend URL; not on a hosted PsyNeuView
 
 Developer follows Problem reports in the list rather than being pinned to
@@ -224,12 +243,14 @@ its key to the Mac app's `SettingsBridge.macAppKeys` and the copy in
 | `{op: "switchInstall", …same}` | the same; when it is a switch, the app then stops, switches and starts again |
 | `{op: <action>}` — `checkNow`, `restartPsyNeuView`, `openLogs`, `startReport`, `runSetupWizard`; in developer mode, `switchBranch`, `pullCheckout`, `runSelfCheck`, `openAPIDocs`, `copyBackendURL`, `revealRepo`, `openRepoInEditor`, `copyDiagnostics` (#729, PsyNeuView-MacApp#121) | `{op, started: true}`, and the app runs its menu item; refused with the reason when it can't now. The settings' `actions` lists the ones the app answers |
 | `{op: "versionReport"}` | `{text, lines, details: {testBuild, buildCommit, otherPsyNeuLinkSources, runningFrom, dataFolder, settingsDomain}}`: the native About's text and its parts |
+| `{op: "menuState", state}` (PsyNeuView-MacApp#110), sent whenever it changes: `{items: {<event>: {enabled, checked?, title?, keys?}}, recent: [{which, title, detail}], tutorials: [{title, entries: [{which, title, checked}]}], textField, unsaved}` | `{ok: true}`; an app from before it refuses the op, and the page stops sending |
 | `{op: "startupTimesSummary"}` | `{summary}`: "Startup: usually 6.1 s on this Mac (30 starts)", or null before any start |
 
 ### The `pnvFile` contract
 
-The file bridge (`utils/fileBridge.ts`) has three ops. `open` and `saveAs`
-reply `{path}` (null when cancelled). `reveal` (#1295) shows a folder or
+The file bridge (`utils/fileBridge.ts`) has three operations on paths, and
+two for exports (below). `open` and `saveAs` reply `{path}` (null when
+cancelled). `reveal` (#1295) shows a folder or
 file in Finder:
 
 | Message | Reply |
@@ -242,6 +263,28 @@ supported", copies the path instead and says *"Copied the path. Update the
 PsyNeuView app to open folders in Finder."* In a browser the button is
 **Copy path**. Where everything lives, and the naming rule for folders
 PsyNeuView makes: [Where PsyNeuView keeps things](where-things-live.md).
+
+#### Exports (PsyNeuView-MacApp#135)
+
+A file the page makes (run results, weights, trials, a downloaded copy,
+diagnostics, the diary) leaves it one way: `exportAndTell`
+(`utils/exportAndTell.ts`), over `exportFile` (`utils/exportFile.ts`).
+`exportGuard.test.ts` fails if other code starts a download.
+
+In a browser it is an ordinary download. In the Mac app the same link opens
+the Mac's save panel, and the file is written there and nowhere else: the page
+gives the contents and a suggested name, never a folder. Two messages go
+around the click:
+
+| Message | Reply |
+|---|---|
+| `{op: "export", id}`, before the click | `{ready: true}`, or `{busy: true}` while another export is asking |
+| `{op: "exportResult", id}`, after it | `{saved: true, name, folder, path}` once the file is written, or `{canceled: true}`; or the Promise rejects with words for the user |
+
+| | Newer app | App from before this (0.6.21 and earlier) |
+|---|---|---|
+| **Newer page** | the save panel; the page says where the file went | the page never clicks, because such an app opens the file over the page or reloads it; it says to update the app, and offers to copy a text export instead |
+| **Older page** | the save panel; the app itself says if the file couldn't be saved | replaces or reloads the page |
 
 ### The `pnvSpeech` contract (#617)
 
@@ -502,3 +545,45 @@ the app) choose how:
   says so and offers the other ways.
 - **Send to**: the address reports go to. Empty means the PsyNeuView team's
   contact, shown in the field.
+
+## Automatic problem reports (being built, #796)
+
+The aim: someone who agrees once helps fix crashes, errors and memory growth
+without writing a report. **Today nothing can be sent.** There is no address
+and no network code, and `backend/tests/test_auto_reports_never_send_796.py`
+fails if any appears. What exists is the list, the question, the switch and a
+way to look at a report, all in developer mode only.
+
+**The fixed list** is `backend/app/services/auto_reports/fields.py`. Every fact
+has a type, and no type is free text: a number within limits, one of a fixed set
+of words, text of a fixed shape (a version, a date), or words copied from the
+program's published source. What isn't on the list is dropped as the report is
+made, and a test holds a second copy of the list, so a fact can't be added
+without meaning to.
+
+| A report would hold | Never |
+|---|---|
+| Versions of PsyNeuView, PsyNeuLink and Python | Models: code, names, inputs, results, weights |
+| System, Mac model, processor, memory size | What an error says about the model |
+| Memory and processor use since the start, with how many models were opened | Names and contents of files and folders |
+| Start, run and learning times, and how each ended | Diary notes, dictation, assistant conversations |
+| Crashes: the kind, and what PsyNeuView was doing | Screenshots, names, addresses, passwords, keys |
+| Errors: the kind, and where in the program's own code | |
+| Which features are used, as counts | |
+| The day, and a random ID that can be replaced | |
+
+**Errors without their message.** A message can quote someone's code, and no
+cleaning catches everything, so the message is never read. Instead the report
+looks up the line that raised the error in PsyNeuLink's or PsyNeuView's published
+source and takes the words written there, with a gap for each value: *"Noise
+parameter (…) for … must be a float, function, or array/list of these."* A file
+that isn't exactly as published (your own PsyNeuLink checkout or fork, an edited
+file) isn't named at all (`auto_reports/published.py`).
+
+**Memory over a session** (`auto_reports/session_memory.py`) is noted for the
+server and the model runner at the start, whenever a model opens, and once a
+minute if it changed. It is kept in memory for the session only.
+
+**The answer** is in `~/.psyneuview.json` under `automatic_reports`, always with
+`agreed_to_send: false`: saying yes today isn't agreeing to send, so that will be
+asked again. A container or hosted PsyNeuView has none of this.

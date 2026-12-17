@@ -165,6 +165,7 @@ checks), give it a file under `component-icons/`, and add its line to
 | *projections* (folded strip) | `mapping-projection.svg` | MetaCell `node/composition.svg` | MetaCell's link between two nodes, turned to run bottom to top |
 | *compositions* (folded strip) | `composition.svg` | original, on MetaCell `comp.svg` | MetaCell's dashed boundary around a small graph |
 | *functions* (folded strip) | `functions.svg` | original | an italic f: a function |
+| *conditions* (folded strip), and every condition | `condition.svg` | original | a clock, as on a node that has a condition: when a node runs (#770) |
 | *ports* (folded strip) | `ports.svg` | original | a node with a port on each edge |
 | ProcessingMechanism | `node-oval.svg` | original | the node oval: a mechanism as the graph draws it, a horizontal ellipse about twice as wide as tall (#706) |
 | TransferMechanism | `transfer-mechanism.svg` | original | ring + a logistic curve: input in, transformed out |
