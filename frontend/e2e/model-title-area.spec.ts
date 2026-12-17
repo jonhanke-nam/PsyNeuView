@@ -268,7 +268,7 @@ test.describe("the model title area (#599)", { tag: "@ci" }, () => {
       await expect(page.getByTestId("model-card-format")).toContainText(kind.format);
       await expect(page.getByTestId("model-card-convert")).toHaveCount(kind.convert ? 1 : 0);
       if (kind.format === "Python script" && !kind.convert) {
-        await expect(page.getByTestId("model-card-format")).toContainText("read only, so it can't be converted");
+        await expect(page.getByTestId("model-card-format")).toContainText("read only, so it can't be converted where it is");
       }
       await expect(page.getByTestId("model-card-autosave")).toContainText("Off");
       if (kind.name === "project bundle") {
@@ -377,7 +377,7 @@ test.describe("the model title area (#599)", { tag: "@ci" }, () => {
     await expect(mark).toBeVisible();
   });
 
-  test("Convert, from the card, asks first; a read-only script has none, anywhere", async ({ page }) => {
+  test("Convert, from the card, asks first; a read-only script offers a converted copy instead (#806)", async ({ page }) => {
     test.setTimeout(240_000);
     const model = scratch(SCRIPT);
     await open(page, model);
@@ -392,8 +392,9 @@ test.describe("the model title area (#599)", { tag: "@ci" }, () => {
     await lock(page, "viewOnly", model);
     await open(page, model);
     await title(page).click();
-    await expect(page.getByTestId("model-card-format")).toContainText("Save a copy as… gives you a copy that can");
+    await expect(page.getByTestId("model-card-format")).toContainText("Save a converted copy as… makes a converted copy");
     await expect(page.getByRole("button", { name: "Convert to Standard Format" })).toHaveCount(0);
+    await expect(page.getByTestId("model-card-convert-copy")).toBeVisible();
   });
 
   test("what needs attention stays on the bar: the unsaved dot and autosave that isn't saving", async ({ page }) => {
