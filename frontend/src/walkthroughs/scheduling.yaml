@@ -37,12 +37,12 @@ steps:
     anchor:
       node: evidence
     instruct: >-
-      Select evidence. Its Scheduling section, in the Inspector, says when it
-      runs: every 2 times stimulus runs. That is its condition. The clock on
-      the node says it has one.
+      Select evidence. Its Scheduling section, further down the Inspector,
+      says when it runs: each time stimulus has run 2 more times. That is its
+      condition. The clock on the node says it has one.
     say: >-
-      Select the evidence node. The Inspector says when it runs: every second
-      time the stimulus runs.
+      Select the evidence node. Further down, the Inspector says when it runs:
+      each time the stimulus has run two more times.
     done:
       selectedNode: evidence
     act:
@@ -61,19 +61,31 @@ steps:
     act:
       runModel: true
 
-  - id: no-condition
+  - id: the-response
     anchor:
       node: response
     instruct: >-
-      Select response. It has no condition, so it runs when what it receives
-      is ready, after evidence.
+      Select response.
     say: >-
-      The response has no condition, so it runs as soon as what it receives is
-      ready.
+      Now select the response node.
     done:
       selectedNode: response
     act:
       selectNode: response
+
+  - id: no-condition
+    anchor:
+      testid: tab-inspector
+    instruct: >-
+      Open the Inspector. response has no condition, so its Scheduling section
+      says it runs when what it receives is ready, after evidence.
+    say: >-
+      Open the Inspector. The response has no condition, so it runs as soon as
+      what it receives is ready.
+    done:
+      visible: node-condition-default
+    act:
+      click: tab-inspector
 
   - id: add-one
     anchor:
@@ -122,7 +134,7 @@ steps:
       Now a condition that stops the model. In the code, change
       pnl.EveryNCalls(stimulus, 2) to pnl.Never(). evidence never runs, so
       neither does response, and a trial waits for them forever. A red sign
-      says the model can never finish, and why.
+      says evidence is set never to run, so the model can never finish.
     say: >-
       Now change the condition in the code so the evidence never runs. A red
       sign says the model can never finish, and why.
