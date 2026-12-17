@@ -84,7 +84,16 @@ def differences(before: dict, after: dict) -> list[str]:
             elif setting.startswith("role of "):
                 note("the roles of", setting.removeprefix("role of "))
             elif setting == "components":
-                pass  # said below, by name
+                # A new or renamed component is said below, by name. One the
+                # model already has, put into or taken out of this
+                # Composition, is said here.
+                was = set(value) if isinstance(value, list) else set()
+                now = after[part].get(setting)
+                now = set(now) if isinstance(now, list) else set()
+                moved = sorted(n for n in now - was if f"component {n}" in before)
+                moved += sorted(n for n in was - now if f"component {n}" in after)
+                if moved:
+                    note("the components in", f"{name} ({', '.join(moved)})")
             elif kind == "projection" and setting in ("matrix", "function: matrix"):
                 note("the weights of", name)
             elif setting == "type":

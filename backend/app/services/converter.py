@@ -19,7 +19,7 @@ from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from app.services.clone_manager import artifact_path
 from app.services import model_compare, model_sections
-from app.services.file_writer import write_model_source
+from app.services.file_writer import file_edit_lock, write_model_source
 
 
 def is_standardized_format(source: str) -> bool:
@@ -192,15 +192,20 @@ def convert_to_standard_format(file_path: str, backup: bool = True) -> tuple[str
     original_source = _as_written(path)
     new_source = standard_source(original_source)
     compared = model_compare.require_same(file_path, new_source)
-    if _as_written(path) != original_source:
-        raise ValueError("the file changed while it was being converted. Nothing was changed; try again.")
+    # From the last look at the file to the write, no save from the app can
+    # come in between and be written over: it waits, then finds the file
+    # changed and is refused as out of date (#806). Another editor isn't
+    # held by this; the check below is all there is for one.
+    with file_edit_lock(file_path):
+        if _as_written(path) != original_source:
+            raise ValueError("the file changed while it was being converted. Nothing was changed; try again.")
 
-    # Back up original (redirected out of tree for managed clones — #349)
-    if backup:
-        backup_path = artifact_path(path.with_suffix(".original.py"))
-        shutil.copy2(path, backup_path)
+        # Back up original (redirected out of tree for managed clones — #349)
+        if backup:
+            backup_path = artifact_path(path.with_suffix(".original.py"))
+            shutil.copy2(path, backup_path)
 
-    write_model_source(path, new_source, reason="convert", detail="convert to standard format")
+        write_model_source(path, new_source, reason="convert", detail="convert to standard format")
     return new_source, compared
 
 
