@@ -395,6 +395,11 @@ export interface Walkthrough {
   /** About how long it takes, in minutes, for the menu (#1310). */
   minutes?: number;
   /**
+   * False while its captions wait for review before they are recorded: the
+   * computer's voice reads them, and they aren't in the list of clips to make.
+   */
+  recorded?: boolean;
+  /**
    * The view the walkthrough was written for (#428). Starting it switches the
    * graph to this view before step 1, and the learner's own comes back after.
    * Every shipped walkthrough declares one (a unit test checks).
@@ -589,7 +594,7 @@ function sameTrials(wanted: TrialInputs, actual: Record<string, unknown[]>): boo
 export function parseWalkthrough(text: string): Walkthrough {
   const raw = yaml.load(text) as Partial<Walkthrough> | undefined;
   if (!raw || typeof raw !== "object") throw new Error("walkthrough: not a mapping");
-  const { id, title, model, course, orientation, psyneulink, docs, developerMode, minutes, view, compositions, learning, steps } = raw;
+  const { id, title, model, course, orientation, psyneulink, docs, developerMode, minutes, recorded, view, compositions, learning, steps } = raw;
   if (!id || !title) throw new Error("walkthrough: needs id and title");
   if (!Array.isArray(steps) || steps.length === 0) throw new Error("walkthrough: needs steps");
   steps.forEach((step, i) => {
@@ -657,6 +662,9 @@ export function parseWalkthrough(text: string): Walkthrough {
   if (minutes !== undefined && (typeof minutes !== "number" || minutes <= 0)) {
     throw new Error(`walkthrough "${id}": minutes must be a number`);
   }
+  if (recorded !== undefined && recorded !== false) {
+    throw new Error(`walkthrough "${id}": recorded is only ever false, while its captions wait to be recorded`);
+  }
   if (view !== undefined && !(WALKTHROUGH_VIEWS as readonly unknown[]).includes(view)) {
     throw new Error(`walkthrough "${id}": view must be one of ${WALKTHROUGH_VIEWS.join(", ")}, got ${JSON.stringify(view)}`);
   }
@@ -686,6 +694,7 @@ export function parseWalkthrough(text: string): Walkthrough {
     docs: docList,
     developerMode,
     minutes,
+    recorded,
     view,
     compositions,
     learning,

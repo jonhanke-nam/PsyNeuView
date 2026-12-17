@@ -304,6 +304,12 @@ clips.** It makes only the missing clips and removes those no longer needed.
 It needs `uv` (`brew install uv`) and, on first run, downloads the model
 (about 350 MB) to `~/.psyneuview/kokoro`. Never in CI.
 
+**Lines waiting for review.** A new walkthrough's captions are reviewed before
+they are recorded. Until then its file says `recorded: false`: the
+computer's voice reads its captions, and they are left out of the clips to
+make and of the check above. Once the lines are approved, take the line out
+and run `npm run narration:render`.
+
 **What narration reads, and how the bar shows it (#86).** Narration reads only
 the caption, never the instruction. Captions run about 11 words (a few
 seconds), instructions about 33 (up to 81), too long to hear on every step.
