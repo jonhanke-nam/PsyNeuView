@@ -26,7 +26,7 @@ import { NodeSchedule } from "./scheduling/NodeSchedule";
 import { OrderingArrow } from "./scheduling/OrderingArrow";
 import { ScheduleOverview } from "./scheduling/ScheduleOverview";
 import { useScrollToSchedule } from "./scheduling/useScrollToSchedule";
-import { renameProjection, renameNode, setNodeSize } from "@/utils/nodeActions";
+import { portRenameProblem, renamePort, renameProjection, renameNode, setNodeSize } from "@/utils/nodeActions";
 import { nodeNameProblem, sizeProblem, sizeText } from "@/utils/nodeNameSize";
 import { formatTraceValue } from "@/utils/traceValues";
 import {
@@ -353,13 +353,9 @@ export function InspectorPanel() {
 
   const handlePortRename = useCallback(
     async (varName: string, portKind: PortKind, currentNames: string[], oldName: string, newName: string) => {
-      const step = `Renamed ${portKind} port ${oldName} → ${newName} on ${varName}`;
-      const edit = await editModel(
-        "/api/model/rename-port",
-        { var_name: varName, port_kind: portKind, current_names: currentNames, old_name: oldName, new_name: newName },
-        { step },
-      );
-      if (!edit.ok) addNotification("error", `${step} failed: ${edit.reason}`);
+      // #828: the same rename as double-clicking the port's name on the graph.
+      const err = await renamePort(varName, portKind, currentNames, oldName, newName);
+      if (err) addNotification("error", err);
     },
     [addNotification]
   );
@@ -1540,7 +1536,6 @@ function findLog(results: RunResults, varName: string, label: string) {
 
 // ─── PortsSection ────────────────────────────────────────────────
 
-const PORT_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_\-]*$/;
 /**
  * The mechanism's size, its input_shapes= (#699). Shown with the ports and
  * labelled, so it can be found: before, the only way to set it was an
@@ -1772,14 +1767,9 @@ function PortsSection({
           fontScale={fontScale}
           onRename={(newName) => {
             if (newName === p.name) return;
-            if (!PORT_NAME_PATTERN.test(newName)) {
-              window.alert(
-                `Invalid port name "${newName}". Must start with a letter or underscore and contain only letters, digits, underscores, or hyphens.`
-              );
-              return;
-            }
-            if (names.includes(newName)) {
-              window.alert(`Port "${newName}" already exists on ${varName}.`);
+            const problem = portRenameProblem(varName, names, p.name, newName);
+            if (problem) {
+              window.alert(problem);
               return;
             }
             onRename(varName, kind, names, p.name, newName);
