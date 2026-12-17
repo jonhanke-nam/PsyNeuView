@@ -1,6 +1,6 @@
 /**
- * Whether the open file belongs to the active PsyNeuLink, and if so whether it
- * may be edited (#1225).
+ * Whether the open file belongs to a PsyNeuLink, in use or not (#815), and if
+ * so whether it may be edited (#1225).
  *
  * A PsyNeuLink library model opens in place, so the file on screen is a file of
  * the installed PsyNeuLink. From GitHub or PyPI it's never edited; the user's

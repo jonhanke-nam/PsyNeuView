@@ -5,6 +5,7 @@ import { useEditLockStore } from "@/stores/editLockStore";
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { usePnlSourceStore } from "@/stores/pnlSourceStore";
+import { onPnlSourceChanged } from "@/utils/pnlSourceEvents";
 import { modelAccess, type ModelAccess } from "@/utils/modelAccess";
 
 export function useModelAccess(): ModelAccess {
@@ -60,6 +61,10 @@ export function useAskModelAccess(filePath: string): void {
     void refreshLock(filePath);
     void refreshSource(filePath);
   }, [filePath, refreshLock, refreshSource]);
+
+  // Another PsyNeuLink was selected with this file open (#815): whose the
+  // file is, and so whether it can be edited, may be another answer now.
+  useEffect(() => onPnlSourceChanged(() => void recheckSource()), [recheckSource]);
 
   useEffect(() => {
     void recheckLock();
