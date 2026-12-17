@@ -108,7 +108,8 @@ jobs:
         #   "devel"     Princeton's devel as of tonight, what the Mac app
         #               installs by default. An early warning.
         psyneulink: ["0.20.2.0", release, devel]
-    timeout-minutes: 60
+    # 75, not 60: devel also runs every bundled model (#765, #806).
+    timeout-minutes: 75
     permissions:
       contents: read
     steps:
@@ -172,3 +173,12 @@ jobs:
       - name: Run backend tests
         working-directory: backend
         run: .venv/bin/python -m pytest tests -q -ra -n auto --durations=30
+
+      # Every bundled model exported or converted (#765, #806), which the step
+      # above skips: backend-tests.yml runs them on the release in the lock.
+      - name: Every bundled model, on PsyNeuLink's devel
+        if: ${{ !cancelled() && matrix.psyneulink == 'devel' }}
+        working-directory: backend
+        env:
+          PSYNEUVIEW_EVERY_MODEL: "1"
+        run: .venv/bin/python -m pytest $(grep -rl "every_model import" tests) -q -ra -n auto --durations=30

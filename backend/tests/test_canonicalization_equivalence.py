@@ -2,7 +2,7 @@
 
 Pins that *textually different but semantically equivalent* PsyNeuLink
 sources normalize to the same standardized form when run through
-``convert_to_standard_format``. Catches structural drift in either the
+``standard_source``. Catches structural drift in either the
 canonicalizer or any future write-path (e.g. inspector edits, port
 management) that emits source the canonicalizer should treat as
 equivalent.
@@ -48,7 +48,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.converter import convert_to_standard_format
+from app.services.converter import standard_source
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "equivalence"
@@ -85,7 +85,7 @@ def _canonicalize(fixture_name: str) -> str:
     with tempfile.TemporaryDirectory() as tmpdir:
         dst = Path(tmpdir) / fixture_name
         shutil.copy2(src, dst)
-        return convert_to_standard_format(str(dst), backup=False)
+        return standard_source(str(dst))
 
 
 @pytest.fixture(scope="module", params=list(MODELS.keys()))
@@ -171,7 +171,7 @@ def test_scheduling_demo_conditions_dropped_gap():
 
     ``scheduling_demo`` carries graph-structure and timing conditions. The
     canonicalizer currently emits no ``scheduler`` block at all, so every
-    condition is dropped on the way through ``convert_to_standard_format``.
+    condition is dropped on the way through ``standard_source``.
 
     This is the gap #222 anticipated for ``scheduling_demo`` and is tracked for
     a real fix in #85 (Scheduler Conditions lossy on round-trip). The model is

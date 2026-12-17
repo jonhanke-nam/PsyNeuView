@@ -66,7 +66,8 @@ export interface ModelEditOptions {
 export type ModelEditResult =
   | { ok: true; reply: Reply }
   /** `replaced`: a newer edit took its place, so there is nothing to say. */
-  | { ok: false; reason: string; replaced?: boolean };
+  /** `detail`: what else the server said, when it gave more than a reason (#806). */
+  | { ok: false; reason: string; replaced?: boolean; detail?: Reply };
 
 const NO_MODEL = "No model is open.";
 const ANOTHER_MODEL = "Another model was opened first.";
@@ -178,7 +179,7 @@ function makeEdit(
     stop.addEventListener("abort", () => resolve(refuse(STOPPED)), { once: true });
     sendEdit(filePath, route, body, options, stop).then(
       (result) => {
-        if (!stop.aborted) resolve(result.ok ? result : refuse(result.reason));
+        if (!stop.aborted) resolve(result.ok ? result : { ...result, ...refuse(result.reason) });
       },
       (e) => {
         if (!stop.aborted) resolve(refuse((e as Error).message || String(e)));
@@ -226,8 +227,8 @@ async function sendEdit(
     if (!resp.ok || !reply) {
       putBack();
       const detail = reply?.detail;
-      const reason = typeof detail === "string" ? detail : detail ? JSON.stringify(detail) : `The server gave no answer it could use (${resp.status}).`;
-      return { ok: false, reason };
+      const said = typeof detail === "string" ? detail : detail?.message ?? (detail && JSON.stringify(detail));
+      return { ok: false, reason: said || `The server gave no answer it could use (${resp.status}).`, ...(typeof detail === "object" && detail && { detail }) };
     }
   } catch (e) {
     if (!stop.aborted) putBack();
