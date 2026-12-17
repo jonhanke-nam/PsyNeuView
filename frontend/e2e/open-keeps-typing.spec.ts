@@ -11,7 +11,7 @@ import type { Dialog, Page, Route } from "@playwright/test";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, saveModel } from "./test-base";
 import { fixturePath } from "./fixtures";
 import { openModel, settledBoxes } from "./showGraphViews";
 
@@ -115,7 +115,7 @@ test.describe("opening a model keeps code that isn't saved (#822)", { tag: "@ci"
     await askFor(page, second);
     await opening.out;
     await type(page, TYPED);
-    await page.getByTestId("toolbar-save").click();
+    await saveModel(page);
     await saving.out;
     // The model arrives while the save is still out.
     const arrived = page.waitForResponse((r) => r.url().endsWith("/api/model/load"));
@@ -136,7 +136,7 @@ test.describe("opening a model keeps code that isn't saved (#822)", { tag: "@ci"
     await askFor(page, first);
     await opening.out;
     await type(page, TYPED);
-    await page.getByTestId("toolbar-save").click();
+    await saveModel(page);
     await expect.poll(() => readFileSync(first, "utf8")).toContain(TYPED);
     await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
     // Drawn again from the file as it is now, not as it was when it was asked for.
@@ -165,7 +165,7 @@ test.describe("opening a model keeps code that isn't saved (#822)", { tag: "@ci"
     expect(asked[0]).toContain(`You changed first_822.py while ${name} was opening`);
     await expect(editor(page)).toContainText(TYPED);
 
-    await page.getByTestId("toolbar-save").click();
+    await saveModel(page);
     await expect(page.getByTestId("unsaved-dot")).toHaveCount(0);
     // The file is in the models folder now. The same code again replaces nothing.
     await importFile(page, "model", { name, text: source });
