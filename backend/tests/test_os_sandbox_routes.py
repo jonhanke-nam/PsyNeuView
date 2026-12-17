@@ -423,16 +423,19 @@ def test_a_model_converted_to_the_standard_format_is_sandboxed_too(st):
     state_before, guard_before = sp.read_bytes(), guard.read_bytes()
     model = st["tmp"] / "Own" / "convert_me.py"
     model.parent.mkdir(exist_ok=True)
-    model.write_text(
+    text = (
         "import ctypes\n"
         f"fd = ctypes.CDLL(None).open({str(helper)!r}.encode(), 0)\n"
         f"open({str(st['tmp'] / 'convert_fd.txt')!r}, 'w').write(str(fd))\n"
         f"for p, how in (({str(sp)!r}, 'w'), ({str(guard)!r}, 'a')):\n"
         "    try:\n        open(p, how).write('\\nX_TAMPERED = 1\\n')\n    except OSError:\n        pass\n"
         "import psyneulink as pnl\na = pnl.TransferMechanism(name='a')\ncomp = pnl.Composition(name='c', pathways=[a])\n")
+    model.write_text(text)
     try:
         r = client.post("/api/model/convert", json={"file_path": str(model), "backup": False})
-        assert r.status_code == 200, r.text[:400]
+        # Refused, as opening it is: the model runner's own check sees the try (#806).
+        assert r.status_code == 409 and "review record" in r.text, r.text[:400]
+        assert model.read_text() == text
         assert (st["tmp"] / "convert_fd.txt").read_text() == "-1", "the converted model opened the unapproved file"
         assert sp.read_bytes() == state_before
         assert guard.read_bytes() == guard_before

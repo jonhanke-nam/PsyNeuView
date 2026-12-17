@@ -7,6 +7,7 @@ from app.services.converter import (
     is_standardized_format,
     detect_format_issues,
     convert_to_standard_format,
+    standard_source,
 )
 from app.services.introspector import load_and_introspect
 from tests.conftest import clean_name, find_node
@@ -78,7 +79,7 @@ def test_convert_creates_backup(tmp_freeform):
 
 
 def test_convert_produces_standard_format(tmp_freeform):
-    new_source = convert_to_standard_format(tmp_freeform)
+    new_source, _ = convert_to_standard_format(tmp_freeform)
     assert is_standardized_format(new_source)
     assert "import psyneulink as pnl" in new_source
     assert "# Mechanisms" in new_source
@@ -96,7 +97,7 @@ def test_convert_produces_valid_model(tmp_freeform):
 
 
 def test_convert_preserves_function_params(tmp_freeform):
-    new_source = convert_to_standard_format(tmp_freeform)
+    new_source, _ = convert_to_standard_format(tmp_freeform)
     # The Logistic function had gain=2.0 which differs from default (#94 task 2)
     assert "Logistic" in new_source
     assert "gain=2.0" in new_source, new_source
@@ -108,7 +109,7 @@ def test_convert_strips_default_function_kwargs(tmp_freeform):
     The fixture uses ``Linear()`` (all defaults). The standardized output
     should render that as ``pnl.Linear()``, not ``pnl.Linear(slope=1.0, ...)``.
     """
-    new_source = convert_to_standard_format(tmp_freeform)
+    new_source, _ = convert_to_standard_format(tmp_freeform)
     # ``a`` has Linear() with all defaults — no slope/intercept should leak in.
     assert "pnl.Linear()" in new_source, new_source
     assert "slope=1.0" not in new_source
@@ -157,7 +158,7 @@ def test_convert_preserves_composition_subclass(tmp_path):
     target = tmp_path / "autodiff_model.py"
     target.write_text(src)
 
-    out = convert_to_standard_format(str(target), backup=False)
+    out = standard_source(str(target))
     assert "adc = pnl.AutodiffComposition(name='adc')" in out, out
     assert "adc = pnl.Composition(name='adc')" not in out, out
 
@@ -186,7 +187,7 @@ def test_convert_drops_autoname_suffixes(tmp_path):
     target = tmp_path / "suffix_model.py"
     target.write_text(src)
 
-    out = convert_to_standard_format(str(target), backup=False)
+    out = standard_source(str(target))
     assert "a = pnl.TransferMechanism" in out, out
     assert "b = pnl.TransferMechanism" in out, out
     assert "tiny_model = pnl.Composition(name='tiny_model')" in out, out
@@ -215,10 +216,11 @@ def test_convert_synthesizes_inline_projections(tmp_path):
     target = tmp_path / "inline_proj_model.py"
     target.write_text(src)
 
-    out = convert_to_standard_format(str(target), backup=False)
+    out = standard_source(str(target))
     assert "proj_a_b = pnl.MappingProjection(" in out, out
     assert "tiny.add_projection(proj_a_b)" in out, out
 
+    target.write_text(out)
     # Converted file must reload with the same projection topology.
     result = load_and_introspect(str(target), use_sandbox=False)
     comp = result["compositions"][0]

@@ -47,12 +47,12 @@ async function closeSettings(page: Page) {
 }
 
 test.describe("Components icon strip (#372)", { tag: "@ci" }, () => {
-  test("a fresh strip shows four categories, no shortcuts and no heading words", async ({ page }) => {
+  test("a fresh strip shows five categories, no shortcuts and no heading words", async ({ page }) => {
     await seed(page, "strip");
     await page.goto("/");
     const palette = page.getByTestId("palette-sidebar");
     const categories = palette.getByTestId("palette-category");
-    await expect(categories).toHaveCount(4);
+    await expect(categories).toHaveCount(5);
     await expect(palette.getByTestId("palette-item")).toHaveCount(0);
     await expect(palette.getByRole("heading")).toHaveCount(0);
     await expect(palette.getByTestId("palette-strip-divider")).toHaveCount(0);

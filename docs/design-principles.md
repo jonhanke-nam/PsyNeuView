@@ -89,6 +89,10 @@ misread what connects to what because one thing sits on top of another.
   moves, additions and expanded compositions.
 - **Labels stay readable.** Arrow labels and port names don't sit on top of
   each other or on top of nodes.
+- **A banner or form over the graph covers nothing either**, least of all while
+  it asks for a click on a node: `clearPlace` finds it a place along the edges
+  that hides nothing, and a banner with no such place gets a row above the
+  graph (#770, `e2e/banner-covers-nothing.spec.ts`).
 
 Where the Like show_graph layout follows show_graph's own course for an arrow
 and that course already keeps it apart, the course is kept: show_graph is the

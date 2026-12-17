@@ -88,6 +88,11 @@ try:
     from app.services import pnl_registry
 except ModuleNotFoundError:
     import pnl_registry  # script context: sibling module
+# The script PsyNeuLink makes from an MDF file, as an import runs it (#765).
+try:
+    from app.services import mdf_script
+except ModuleNotFoundError:
+    import mdf_script  # script context: sibling module
 # Every error keeps its full traceback, each frame marked by whose code (#633).
 try:
     from app.services import error_details
@@ -386,7 +391,7 @@ def _materialize_gc_compositions(module, before_ids):
 
 
 def load_module(file_path, run_user_code=False, reset_registry=False,
-                tolerate_exec_error=False):
+                tolerate_exec_error=False, text=None):
     """Load and execute a .py file as a module.
 
     Clears sys.argv before execution so that scripts using argparse
@@ -418,6 +423,9 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     for execution_id …" (#796). The Composition and mechanisms already exist in
     the module namespace, so a caller that drives its own run/learn can proceed;
     it detects a genuine load failure separately (target Composition is None).
+
+    ``text`` builds the model as if its file held that text (#806). Never for
+    a file the AI assistant wrote: what was reviewed is what's on disk.
     """
     if reset_registry:
         try:
@@ -430,12 +438,14 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     # against the review state (#179, #187); the guard's hooks cover its imports.
     _guard.refresh()
     _guard.check_model_path(file_path)
+    if text is not None and _guard.is_tracked(file_path):
+        raise _guard.UnreviewedImport(file_path)
 
     # Helper files next to the model import, as with `python model.py`; the
     # previous model's folder and its helpers are dropped first (#494).
     model_folder.switch_to(file_path)
 
-    spec = fresh_source.module_spec("user_model", file_path)
+    spec = fresh_source.module_spec("user_model", file_path, text)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
 
@@ -475,6 +485,8 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         for restore_fn in patches:
             restore_fn()
 
+    if text is not None:
+        return module  # not what the file holds, so never kept as its model
     try:
         _built_model_cache().loaded(module, file_path)  # #468, #476
     except Exception:
@@ -3722,34 +3734,146 @@ GRAPHVIZ_MISSING = ("This picture is drawn by the Graphviz programs, and they ar
                     "Install Graphviz (graphviz.org/download), then press Refresh.")
 
 
+def _mdf_plain(value):
+    """``value`` with every array and numpy number written as plain Python.
+
+    PsyNeuLink's MDF model keeps a variable whose parts differ in length (a
+    learning mechanism's: input, output, error) as a list of arrays, and its
+    JSON writer stops at them ("ndarray is not JSON serializable", #765),
+    while its YAML writer spells them as Python objects no other tool can
+    read. Lists are what it writes for every other array.
+    """
+    import numpy as np
+
+    if isinstance(value, dict):
+        return {k: _mdf_plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_mdf_plain(v) for v in value]
+    if isinstance(value, np.ndarray):
+        return _mdf_plain(value.tolist())
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def _mdf_text(comp, fmt):
+    """The Composition's MDF, as PsyNeuLink's ``get_mdf_serialized`` writes it,
+    with its arrays made plain first (:func:`_mdf_plain`)."""
+    from psyneulink.core.globals.mdf import get_mdf_model
+
+    data = _mdf_plain(get_mdf_model(comp).to_dict())
+    if fmt == "json":
+        return json.dumps(data, indent=4)
+    import yaml
+
+    return yaml.dump(data, sort_keys=False, indent=4)
+
+
+def _mdf_composition(module, comp_name):
+    """The Composition to write: the one named, or the model's outermost one.
+
+    The app names none. The first in the file used to be taken, which in a
+    model with nested Compositions is an inner one, so the copy held only a
+    part of the model and nothing said so (#765).
+    """
+    import psyneulink as pnl
+
+    if comp_name:
+        return _resolve_composition(module, comp_name)
+    # Public ones only, as the page lists them: a ``_name`` is the model's own
+    # scratch work. Inside another at any depth, through a Composition the
+    # file never names, is inner too.
+    comps = list({id(v): v for k, v in vars(module).items()
+                  if isinstance(v, pnl.Composition) and not k.startswith("_")}.values())
+    inner = {id(n) for c in comps for n in _mdf_nodes(c) if isinstance(n, pnl.Composition)}
+    return next((c for c in comps if id(c) not in inner), None)
+
+
+def _mdf_missing(module, comp_name):
+    """The error when :func:`_mdf_composition` finds nothing."""
+    if comp_name or getattr(module, "__psyneuview_load_error__", None):
+        return missing_composition_error(module, comp_name or "its Composition")
+    return {"error": "No Composition found in this model — nothing to export."}
+
+
+def _mdf_nodes(comp):
+    """Every node of ``comp``, inside nested Compositions too."""
+    import psyneulink as pnl
+
+    for node in comp.nodes:
+        yield node
+        if isinstance(node, pnl.Composition):
+            yield from _mdf_nodes(node)
+
+
+def _mdf_refusal(comp, error):
+    """Why PsyNeuLink couldn't write ``comp`` as MDF: the part and the reason.
+
+    Its own message can be no help: a Python function that MDF can't hold
+    ends in "maximum recursion depth exceeded" (#765).
+    """
+    import psyneulink as pnl
+
+    def fails(write):
+        try:
+            write()
+        except Exception:
+            return True
+        return False
+
+    functions = [
+        n.name for n in _mdf_nodes(comp)
+        if isinstance(getattr(n, "function", None), pnl.UserDefinedFunction) and fails(n.function.as_mdf_model)
+    ]
+    if functions:
+        which = ", ".join(functions)
+        one = len(functions) == 1
+        return (
+            f"This model can't be written as MDF. {which} {'computes' if one else 'compute'} with a Python "
+            f"function of {'its' if one else 'their'} own, and MDF has no way to hold one."
+        )
+    graph_rules = sorted({
+        type(c).__name__
+        for conds in [getattr(getattr(comp, "scheduler", None), "conditions", None)] if conds is not None
+        for c in (getattr(conds, "conditions", None) or {}).values()
+        if type(c).__name__ in str(error)
+    })
+    if graph_rules or "MDF support not yet implemented" in str(error):
+        name = graph_rules[0] if graph_rules else str(error).rsplit(".", 1)[-1].rstrip("'>")
+        return (
+            f"This model can't be written as MDF. Its schedule uses {name}, a scheduling condition that "
+            "PsyNeuLink can't write to MDF yet."
+        )
+    return f"MDF export failed: {error}"
+
+
 def task_export_mdf(params):
     """Serialize a Composition as MDF JSON or YAML.
 
-    Delegates to ``psyneulink.core.globals.mdf.get_mdf_serialized``, which
-    accepts one or more disjoint Compositions and returns the MDF text.
+    ``psyneulink.core.globals.mdf`` builds the MDF model; the text is written
+    by :func:`_mdf_text`.
 
     Note: PsyNeuView-specific metadata injection (issue #86) happens
     in-process in the route, not here, because the sandbox subprocess
     does not have ``app`` on its import path.
     """
-    import psyneulink as pnl
-    from psyneulink.core.globals.mdf import get_mdf_serialized
-
     file_path = params["file_path"]
-    comp_name = params["composition_name"]
+    comp_name = params.get("composition_name")
     fmt = params.get("fmt", "yaml")
     if fmt not in ("json", "yaml", "yml"):
         return {"error": f"Unsupported MDF format: {fmt!r}. Use 'json' or 'yaml'."}
 
-    module = load_module(file_path, tolerate_exec_error=True)  # #161, as task_run
-    comp = _resolve_composition(module, comp_name)
-    if comp is None or not isinstance(comp, pnl.Composition):
-        return missing_composition_error(module, comp_name)
+    # A fresh registry (#765): this worker has usually loaded the model
+    # already, and the second copy's names would go in the file as "name-1".
+    module = load_module(file_path, tolerate_exec_error=True, reset_registry=True)  # #161, as task_run
+    comp = _mdf_composition(module, comp_name)
+    if comp is None:
+        return _mdf_missing(module, comp_name)
 
     try:
-        text = get_mdf_serialized(comp, fmt=fmt)
+        text = _mdf_text(comp, "json" if fmt == "json" else "yaml")
     except Exception as e:
-        return {"error": f"MDF export failed: {e}"}
+        return {"error": _mdf_refusal(comp, e)}
     return {"text": text, "fmt": fmt}
 
 
@@ -3936,17 +4060,210 @@ def find_mdf_gaps(module, comp):
     return gaps
 
 
+# What a component computes with, as against its bookkeeping and its state.
+_MDF_NOT_SETTINGS = frozenset({
+    "variable", "value", "default_variable", "initializer", "previous_value", "execution_count",
+    "num_executions", "is_finished_flag", "seed", "random_state", "has_initializers",
+    "enable_output_type_conversion", "output_type", "changes_shape", "execute_until_finished",
+    # Other names for a setting that is compared under its own.
+    "multiplicative_param", "additive_param",
+})
+
+
+def _mdf_settings(comp):
+    """What each part of ``comp`` computes with, by (part, setting), to hold
+    beside the same Composition read back from its MDF file. Names are as MDF
+    writes them: "my input" is my_input."""
+    import numpy as np
+    import psyneulink as pnl
+    from psyneulink.core.globals.utilities import parse_valid_identifier
+
+    out = {}
+
+    def number(value):
+        """As nested lists of numbers, or None when it isn't numbers."""
+        if isinstance(value, bool) or value is None or isinstance(value, str):
+            return value
+        try:
+            return np.atleast_1d(np.squeeze(np.asarray(value, dtype=float)))
+        except (TypeError, ValueError):
+            return None
+
+    def settings(part, what, function):
+        if not hasattr(function, "parameters"):
+            return
+        out[part, f"{what}"] = type(function).__name__
+        for p in function.parameters:
+            if p.name in _MDF_NOT_SETTINGS:
+                continue
+            try:
+                value = number(p.get())
+            except Exception:
+                continue
+            if value is not None:
+                out[part, f"{what} {p.name}" if what != "function" else p.name] = value
+        # A logistic function's bias and x_0 are one setting: PsyNeuLink reads
+        # an x_0 of 4 back as a bias of -4, which computes the same.
+        x_0, bias = out.pop((part, "x_0"), None), out.get((part, "bias"))
+        if isinstance(x_0, np.ndarray) and isinstance(bias, np.ndarray):
+            out[part, "bias"] = bias - x_0
+
+    for node in comp.nodes:
+        name = parse_valid_identifier(node.name)
+        out[name, None] = type(node).__name__
+        if isinstance(node, pnl.Composition):
+            continue
+        settings(name, "function", node.function)
+        if getattr(node, "integrator_mode", False):
+            settings(name, "integrator_function", getattr(node, "integrator_function", None))
+    for proj in comp.projections:
+        sender, receiver = proj.sender.owner, proj.receiver.owner
+        if any(isinstance(m, pnl.CompositionInterfaceMechanism) for m in (sender, receiver)):
+            continue
+        part = f"{parse_valid_identifier(sender.name)} → {parse_valid_identifier(receiver.name)}"
+        matrix = getattr(proj.parameters, "matrix", None)
+        if matrix is not None:
+            out[part, "weights"] = number(matrix.get())
+    return out
+
+
+def _mdf_round_trip_changes(comp, read_back=True):
+    """What is different in ``comp`` after PsyNeuLink writes it as MDF and
+    reads it back (#765), as lines for the export dialog; [] when it is the
+    same. PsyNeuLink leaves out some settings on the way, for example a
+    recurrent mechanism's learning and its ``hetero`` of 0, without saying so.
+
+    The model is built again from the file's own script, so this clears the
+    name registry; call it last. With ``read_back`` False, it only says
+    whether the file can be written at all.
+    """
+    import numpy as np
+    import psyneulink as pnl
+    import tempfile
+    from psyneulink.core.globals.utilities import parse_valid_identifier
+
+    try:
+        text = _mdf_text(comp, "json")
+    except Exception as e:
+        return [_mdf_refusal(comp, e)]
+    if not read_back:
+        return []
+    before = _mdf_settings(comp)
+    learning = {
+        parse_valid_identifier(n.name)
+        for n in comp.nodes
+        if {pnl.NodeRole.LEARNING, pnl.NodeRole.TARGET_INPUT, pnl.NodeRole.LEARNING_OBJECTIVE}
+        & set(comp.get_roles_by_node(n))
+    }
+    with tempfile.TemporaryDirectory(prefix="pnv_mdf_") as folder:
+        file = _os.path.join(folder, "model.json")
+        with open(file, "w") as f:
+            f.write(text)
+        pnl_registry.clear_registries(pnl)
+        # The importing process hasn't this model's own file, so a function
+        # defined in it must not be found here either.
+        this_file = sys.modules.pop("user_model", None)
+        try:
+            namespace = {}
+            exec(compile(mdf_script.script_from_mdf(file), "<MDF>", "exec"), namespace)
+            again = next(v for v in namespace.values() if isinstance(v, pnl.Composition))
+            after = _mdf_settings(again)
+            # PsyNeuLink may number a name it has seen before, cleared or not.
+            names = {part for part, setting in before if setting is None}
+            base = {
+                part: re.sub(r"_\d+$", "", part)
+                for part, setting in after
+                if setting is None and part not in names and re.sub(r"_\d+$", "", part) in names
+            }
+            after = {
+                (" → ".join(base.get(end, end) for end in part.split(" → ")), setting): value
+                for (part, setting), value in after.items()
+            }
+        except (ModuleNotFoundError, SyntaxError) as e:
+            # What MDF holds in place of a Python function: the name of one in
+            # the model's own file, or words that aren't Python.
+            own = [n.name for n in comp.nodes if isinstance(getattr(n, "function", None), pnl.UserDefinedFunction)]
+            who = ", ".join(own) or "a part of it"
+            return [f"The file can't be read back into PsyNeuLink: {who} uses a Python function of the model's own, and MDF has no way to hold one."]
+        except Exception as e:
+            return [f"The file can't be read back into PsyNeuLink: {(str(e) or type(e).__name__).splitlines()[0]}"]
+        finally:
+            if this_file is not None:
+                sys.modules["user_model"] = this_file
+
+    def short(value):
+        if isinstance(value, np.ndarray):
+            return f"{value[0]:g}" if value.size == 1 else None
+        return str(value)
+
+    lines = []
+    gone = {part for part, setting in before if setting is None and (part, None) not in after}
+    if gone & learning:
+        lines.append("learning: the imported model has no learning pathways, so it can't be trained")
+    for (part, setting), value in before.items():
+        ends = set(part.split(" → "))
+        if part in gone and setting is None and part not in learning:
+            lines.append(f"{part}: not in the imported model")
+        if setting is None or ends & gone:
+            continue
+        other = after.get((part, setting))
+        same = (
+            isinstance(value, np.ndarray) and isinstance(other, np.ndarray)
+            and value.shape == other.shape and np.allclose(value, other, equal_nan=True)
+        ) if isinstance(value, np.ndarray) or isinstance(other, np.ndarray) else value == other
+        if same:
+            continue
+        was, now = short(value), short(other)
+        said = f"{was} here, {now} after import" if was is not None and now is not None else "different after import"
+        lines.append(f"{part}: {setting} {said}")
+    return lines
+
+
 def task_mdf_gaps(params):
-    """The known MDF round-trip gaps in a model's Composition (#83-#87)."""
+    """The known MDF round-trip gaps in a model's Composition (#83-#87), and
+    what else comes back different (#765)."""
     import psyneulink as pnl
 
     # A fresh name registry, so the warnings name components as the model
     # does ("shared", not "shared-1" after an earlier load in this worker).
     module = load_module(params["file_path"], reset_registry=True, tolerate_exec_error=True)  # #161
-    comp = _resolve_composition(module, params["composition_name"])
-    if comp is None or not isinstance(comp, pnl.Composition):
-        return missing_composition_error(module, params["composition_name"])
-    return {"gaps": find_mdf_gaps(module, comp)}
+    comp = _mdf_composition(module, params.get("composition_name"))
+    if comp is None:
+        return _mdf_missing(module, params.get("composition_name"))
+    gaps = find_mdf_gaps(module, comp)
+    # A nested Composition has a warning of its own (#82), and the conditions
+    # above already say that the file can't be read back. That it can't be
+    # written either still has to be said.
+    nested = any(isinstance(n, pnl.Composition) for n in comp.nodes)
+    changes = _mdf_round_trip_changes(comp, read_back=not nested and not any(g["issue"] == 85 for g in gaps))
+    if changes:
+        gaps.append({
+            "issue": 765, "upstream": None, "severity": "warning",
+            "title": "The imported model won't be the same as this one",
+            "detail": "PsyNeuLink doesn't write or read back everything in this model. Keep the Python file as well:",
+            "items": changes,
+        })
+    return {"gaps": gaps}
+
+
+def task_standard_source(params):
+    """The model written out in the standard format, for Convert (#806)."""
+    from app.services import converter
+
+    module = load_module(params["file_path"], reset_registry=True)
+    try:
+        return {"source": converter.source_of(module, params["file_path"])}
+    except ValueError as e:
+        return {"refused": str(e)}
+
+
+def task_model_facts(params):
+    """What the model is made of, or (``run``) what a short run of it gives (#806)."""
+    from app.services import model_facts
+
+    module = model_facts.build(lambda: load_module(
+        params["file_path"], reset_registry=True, tolerate_exec_error=True, text=params.get("text")))
+    return model_facts.facts(module, run=bool(params.get("run")))
 
 
 def _resolve_cim(mech, comp, direction):
@@ -5565,6 +5882,8 @@ def _handle_one_task(payload_str: str) -> str:
         "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
+        "model_facts": task_model_facts,
+        "standard_source": task_standard_source,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
         "palette_check": task_palette_check,

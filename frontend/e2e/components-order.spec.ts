@@ -1,13 +1,13 @@
 /**
  * The Components menu's order (#769): Compositions, Mechanisms, Projections,
- * Functions, in the icon strip, the open panel, search and Favorites, and
+ * Functions, Conditions, in the icon strip, the open panel, search and Favorites, and
  * under the Tab key. Set once, in constants/pnlTypes.ts's PANEL_CATEGORIES.
  */
 import type { Page } from "@playwright/test";
 import path from "path";
 import { readOnlyTest as test, expect } from "./test-base";
 
-const ORDER = ["Compositions", "Mechanisms", "Projections", "Functions"];
+const ORDER = ["Compositions", "Mechanisms", "Projections", "Functions", "Conditions"];
 const IDS = ORDER.map((n) => n.toLowerCase());
 /** One component of each, starred in another order. */
 const ONE_OF_EACH = ["Composition", "TransferMechanism", "MappingProjection", "Logistic"];
@@ -21,6 +21,10 @@ async function open(page: Page, start: "strip" | "open") {
   }, { start, starred: [...ONE_OF_EACH].reverse() });
   await page.goto("/");
   await expect(page.getByTestId("palette-sidebar")).toBeVisible();
+  // Conditions come once the list is read from PsyNeuLink (#770).
+  await expect(start === "strip"
+    ? page.locator('[data-testid="palette-category"][data-category="conditions"]')
+    : page.getByTestId("palette-sidebar").getByText("Conditions", { exact: true })).toBeVisible({ timeout: 30_000 });
 }
 const palette = (page: Page) => page.getByTestId("palette-sidebar");
 

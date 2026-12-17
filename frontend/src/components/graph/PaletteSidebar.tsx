@@ -35,6 +35,8 @@ import {
   searchesFavorites,
   shortcutTooltip,
 } from "@/utils/paletteText";
+import { CONDITIONS_CATEGORY, conditionDef, conditionsTree, isConditionType } from "@/utils/conditionItems";
+import { useConditionCatalogStore } from "@/stores/conditionCatalogStore";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { iconForCategory, iconForType } from "@/utils/componentIcons";
 import { ComponentIcon } from "./ComponentIcon";
@@ -50,7 +52,13 @@ import { RECENT_MAX, countLeaves, recentItems as categoryRecents, treeLevel } fr
 type AddComponent = (item: PnlObjectDef, viaKeyboard: boolean, row: HTMLElement) => void;
 
 /** #354: the drag is over, dropped or not. */
-const endDrag = () => usePaletteStore.getState().setDraggingFunction(null);
+const endDrag = () => {
+  usePaletteStore.getState().setDraggingFunction(null);
+  usePaletteStore.getState().setDraggingCondition(null);
+};
+
+/** A component, or a condition from the list PsyNeuLink gave (#770). */
+const defOf = (type: string): PnlObjectDef | undefined => findDefByType(type) ?? conditionDef(type);
 
 
 function findNode(id: string, nodes: TaxonomyNode[] = PNL_TAXONOMY_TREE): TaxonomyNode | null {
@@ -109,6 +117,13 @@ export function PaletteSidebar() {
     if (usePaletteStore.getState().unavailable === null) void usePaletteStore.getState().loadAvailability();
   }, []);
 
+  // #770: the conditions are the ones the PsyNeuLink in use has. Until the
+  // list comes the category isn't there; being last, it moves nothing.
+  const catalog = useConditionCatalogStore((s) => s.catalog);
+  useEffect(() => {
+    if (!useConditionCatalogStore.getState().catalog) void useConditionCatalogStore.getState().load();
+  }, []);
+
   const isCompact = usePaletteStore((s) => s.isCompact);
   const searchQuery = usePaletteStore((s) => s.searchQuery);
   const favorites = usePaletteStore((s) => s.favorites);
@@ -123,10 +138,10 @@ export function PaletteSidebar() {
   // that can be added here, with the advanced ones while they are asked for.
   const taxonomy = useMemo(
     () => prune(
-      PANEL_TAXONOMY,
+      PANEL_TAXONOMY.map((n) => (n.id === CONDITIONS_CATEGORY ? conditionsTree(catalog) ?? n : n)),
       (d) => itemShown(d, showAdvanced, unavailable),
     ),
-    [showAdvanced, unavailable],
+    [showAdvanced, unavailable, catalog],
   );
   const shownDefs = useMemo(() => collectAllDefs(taxonomy), [taxonomy]);
 
@@ -149,7 +164,7 @@ export function PaletteSidebar() {
     () =>
       recentlyUsed
         .filter((type) => shownTypes.has(type))
-        .map((type) => findDefByType(type))
+        .map(defOf)
         .filter(Boolean) as PnlObjectDef[],
     [recentlyUsed, shownTypes],
   );
@@ -235,6 +250,7 @@ export function PaletteSidebar() {
     e.dataTransfer.effectAllowed = "move";
     // #354: a function dragged goes onto a mechanism; light up those that can take it.
     if (isFunctionType(item.type)) usePaletteStore.getState().setDraggingFunction(item.type);
+    if (isConditionType(item.type)) usePaletteStore.getState().setDraggingCondition(item.type);
   };
 
   // #696: a letter typed anywhere in the panel or a strip menu goes to
@@ -1052,6 +1068,7 @@ const STRIP_LABEL_BREAKS: Record<string, string> = {
   Projections: "Projec\u00ADtions",
   Compositions: "Compo\u00ADsitions",
   Functions: "Func\u00ADtions",
+  Conditions: "Condi\u00ADtions",
 };
 
 function CompactCategoryIcon({
@@ -1070,7 +1087,7 @@ function CompactCategoryIcon({
     () => (armedType && collectAllDefs([node]).some((d) => d.type === armedType) ? armedType : null),
     [armedType, node],
   );
-  const pickedDef = pickedHere ? findDefByType(pickedHere) : undefined;
+  const pickedDef = pickedHere ? defOf(pickedHere) : undefined;
   const pickedIcon = pickedHere ? iconForType(pickedHere) : undefined;
   const icon = iconForCategory(node.id);
   // #608 decision 1: a readable label under the icon, when asked for.
@@ -1095,11 +1112,11 @@ function CompactCategoryIcon({
       tabIndex={0}
       // #411: opened from the keyboard, the menu takes focus.
       onKeyDown={(e) => activateOnKey(e, () => toggle(true))}
-      aria-label={pickedHere ? `${node.label}: placing ${pickedHere}; click to finish` : node.label}
+      aria-label={pickedHere ? `${node.label}: placing ${displayName(pickedHere, "full")}; click to finish` : node.label}
       aria-expanded={isActive}
       data-picked={pickedHere ?? undefined}
       // #608 decision 1: says what the icon does (the panel's tooltip, decision 10).
-      data-tip={pickedHere ? `Placing ${pickedHere}: click to finish` : categoryTooltip(node.label)}
+      data-tip={pickedHere ? `Placing ${displayName(pickedHere, "full")}: click to finish` : categoryTooltip(node.label)}
       data-testid="palette-category"
       data-category={node.id}
       // #387: the open category is shaded as well as outlined (index.css).

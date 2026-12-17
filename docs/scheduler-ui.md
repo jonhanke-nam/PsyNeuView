@@ -29,9 +29,40 @@ way PsyNeuView can't rewrite says so, and **Show in code** goes to it.
 A nested composition has its own schedule, and the same section. Clicking a
 node's name selects it on the graph.
 
-On the graph: a node's right-click menu has **Remove condition ▸** with each of
+## From the Components panel
+
+**Conditions** is the panel's last category: the conditions the PsyNeuLink in
+use has, in plain words and the Inspector's groups. Search finds one by its
+words or by PsyNeuLink's name for it, which is in its tooltip.
+
+- A condition goes on **the node that waits**: drag it there; or click it, then
+  the node; or with the keyboard, Enter, Tab to the node, Enter. The nodes that
+  can take it light up, as for a function.
+- If it needs a node or a number, a small form over the graph asks, for
+  instance "After which node should RESPONSE run?". Click that node, or choose
+  it from the list. One that needs nothing, such as "At the start of a trial",
+  is added at once.
+- A node that has a condition already: both, either, or replace, as below.
+- **A projection can't have one.** PsyNeuLink runs it when the node it goes to
+  runs, so PsyNeuView offers to put the condition on that node.
+- **On the empty canvas** it can end a trial of the model instead, if it is one
+  that can; inside a nested composition's frame, a trial of that composition.
+  The frame's title and border are the composition itself, as a node.
+- Refused, with the reason: a controller, a node PsyNeuLink adds, a node the
+  code gives no name, a node whose condition only its code can change, and
+  conditions in model time where one composition is inside another.
+
+## On the graph
+
+A node's right-click menu has **Remove condition ▸** with each of
 its conditions in words, and **Runs when… finishes**, where the next click is
-the node it waits for. The Delete key doesn't remove conditions.
+the node it waits for. The Delete key doesn't remove conditions. A small clock
+marks each node that has one: hover or focus reads the condition, a click opens
+the node's Scheduling section (Settings ▸ Appearance ▸ Scheduling hides it).
+Where PsyNeuLink set the condition itself, as in an episodic memory, the clock is
+a lighter gray and its sentence ends with "set by PsyNeuLink". It
+is placed clear of the nodes, lines, names and badges; a node with no clear
+place near it has no clock, and only the Inspector says it.
 
 ## Several conditions, and conflicts
 
@@ -65,6 +96,10 @@ decides whether it runs on its turn.
 | Sentences | `frontend/src/utils/schedule.ts` |
 | Contradictions, orders against arrows, conditions that can never be met | `frontend/src/utils/scheduleChecks.ts` |
 | Putting a condition on a node, with the questions | `frontend/src/utils/placeCondition.ts` |
+| Conditions in the Components panel: the items, where one can go and why not | `frontend/src/utils/conditionItems.ts`, `dropCondition.ts` |
+| The form over the graph | `frontend/src/components/graph/ConditionPlacer.tsx` |
+| The banner that says what to click, and where it and the form can lie | `frontend/src/components/graph/GraphBanner.tsx`, `frontend/src/utils/clearPlace.ts` |
+| The clocks on the graph, and where they go | `frontend/src/components/graph/ScheduleMarks.tsx`, `frontend/src/utils/scheduleMarkPlacement.ts` |
 | The Inspector's sections | `frontend/src/components/inspector/scheduling/` |
 
 A condition the list doesn't know is shown as its code.

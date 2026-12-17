@@ -291,7 +291,7 @@ A single **File cluster** in the toolbar, beside the model browser:
 | Export MDF | `POST /api/model/export-mdf` |
 | Import bundle (upload) | `POST /api/model/import-project` |
 | Import MDF | `POST /api/model/import-mdf` |
-| Convert to standardized | `POST /api/model/convert` |
+| Convert to standardized (compared first, refused if the model would change, #806) | `POST /api/model/convert` |
 | List / browse managed models | `GET /api/models`, `/api/models/browse`, `/api/models/dirs` |
 | Catalogs | `GET /api/demos`, `/api/reference-models`, `/api/library-models` |
 | GitHub source | `GET /api/model/github/tree`, `/api/model/github/file` |
