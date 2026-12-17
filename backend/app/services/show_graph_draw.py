@@ -126,9 +126,7 @@ def draw(pnl, comp, options: dict, render) -> dict:
         raise
     except Exception as refusal:
         wanted, dot, picture, refused = _as_much_as_can_be_drawn(pnl, comp, wanted, render, refusal)
-        left_off += [{"option": o, "reason": f"PsyNeuLink can't draw {LABELS.get(o, o)} for this composition"
-                      + (f" together with {_listed(others)}." if others else "."), "detail": detail}
-                     for o, others, detail in refused]
+        left_off += [_left_off(o, others, detail) for o, others, detail in refused]
 
     # A node drawn with its structure has no room for these: show_graph
     # leaves them out of it without a word.
@@ -139,6 +137,18 @@ def draw(pnl, comp, options: dict, render) -> dict:
                                  f"{LABELS[o].lower()} in the nodes that Node Structure draws."})
     return {"picture": picture, "leftOff": left_off, "cannotApply": cannot,
             "alwaysShown": ["show_learning"] if "show_pytorch" in wanted else []}
+
+
+# PsyNeuView's own refusal (never_finishes.guard_pytorch) is already in plain
+# words, so it is the reason itself, not a detail kept for the log (#777, #799).
+_OWN_REFUSAL = "can never finish a trial"
+
+
+def _left_off(option, others, detail) -> dict:
+    if detail and _OWN_REFUSAL in detail:
+        return {"option": option, "reason": detail.split(": ", 1)[-1]}
+    return {"option": option, "reason": f"PsyNeuLink can't draw {LABELS.get(option, option)} for this composition"
+            + (f" together with {_listed(others)}." if others else "."), "detail": detail}
 
 
 def _listed(options) -> str:
