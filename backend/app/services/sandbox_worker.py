@@ -5129,13 +5129,17 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
     # and where it is declared, walking the compositions in their node order.
     comp_path = {}
     declared = {}
+    # The composition each node is in: the one that knows its roles (#812).
+    holder = {}
 
     def walk_paths(c, path):
+        _ensure_graph_analyzed(c)
         for node in c.nodes:
             if isinstance(node, pnl.Composition):
                 walk_paths(node, path + [node.name])
             elif not is_cim(node):
                 comp_path[id(node)] = path
+                holder.setdefault(id(node), c)
                 declared.setdefault(id(node), len(declared))
 
     walk_paths(comp, [])
@@ -5153,7 +5157,9 @@ def _pytorch_flatten(comp, line_map, proj_name_lookup, name_to_var):
     for mech, wrapper in sorted(nodes_map.items(), key=lambda kv: node_order(kv[0])):
         node_data = serialize_mechanism(mech)
         node_data["kind"] = "mechanism"
-        node_data["roles"] = _get_node_roles(comp, mech)
+        # #812: asked of the node's own composition, as _flatten_graph does. A
+        # node inside EM isn't one of EGO's nodes, so EGO gives it no roles.
+        node_data["roles"] = _get_node_roles(holder.get(id(mech), comp), mech)
         handle = _resolve_node_handle(mech.name, line_map, name_to_var)
         if handle:
             node_data["varName"] = handle
