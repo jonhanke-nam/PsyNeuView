@@ -16,6 +16,7 @@
  *  - A function rings one mechanism at a time. Tab and the arrow keys move
  *    the ring (Shift-Tab back), Enter gives it the function, and a mechanism
  *    that can't take it says why.
+ *  - A condition does the same with the nodes it can go on (#770).
  *
  * Esc cancels, as it does for the mouse. Each step is said in the placing
  * hint, the status message added in #410. When it is over, focus goes back
@@ -26,6 +27,7 @@
 import { ViewportPortal, useReactFlow, type Node } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { isFunctionType } from "@/constants/pnlTypes";
+import { conditionTarget, isConditionType } from "@/utils/conditionItems";
 import { useModelStore } from "@/stores/modelStore";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { generateDefaultVarName } from "@/utils/defaultNaming";
@@ -59,7 +61,15 @@ export function KeyboardPlacer({
 }) {
   const { getInternalNode, setCenter, getZoom, screenToFlowPosition } = useReactFlow();
   const ref = useRef<HTMLDivElement>(null);
-  const isFn = isFunctionType(pick.type);
+  const isCondition = isConditionType(pick.type);
+  // It goes onto a node that is there, rather than making one.
+  const isFn = isFunctionType(pick.type) || isCondition;
+  const what = isCondition ? "node" : "mechanism";
+  const refusalFor = (n: Node): string | null => {
+    if (!isCondition) return functionRefusal(n.data as never, pick.type);
+    const at = conditionTarget(n, pick.type, useModelStore.getState().schedules);
+    return "refusal" in at ? at.refusal : null;
+  };
 
   // Focus here at once; back where the pick was made when this goes, unless
   // the user has already moved focus somewhere else.
@@ -87,18 +97,18 @@ export function KeyboardPlacer({
   const targets = useMemo(() => {
     if (!isFn) return [];
     return nodes
-      .filter((n) => n.type === "mechanismNode")
+      .filter((n) => n.type === "mechanismNode" || (isCondition && n.type === "compositionNode"))
       .map((n) => ({ node: n, box: boxOf(n) }))
       .filter((t): t is { node: Node; box: Box } => t.box !== null)
       // Top to bottom, then left to right, as the eye reads the graph.
       .sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
-  }, [isFn, nodes]);
+  }, [isFn, isCondition, nodes]);
   const [targetId, setTargetId] = useState<string | null>(() => {
     if (!isFn) return null;
     const selected = useModelStore.getState().selectedNodeId;
     if (selected && targets.some((t) => t.node.id === selected)) return selected;
     // The first that can take it, or else the first.
-    const able = targets.find((t) => functionRefusal(t.node.data as never, pick.type) === null);
+    const able = targets.find((t) => refusalFor(t.node) === null);
     return (able ?? targets[0])?.node.id ?? null;
   });
   const target = targets.find((t) => t.node.id === targetId) ?? null;
@@ -134,14 +144,17 @@ export function KeyboardPlacer({
   );
 
   // --- What the hint says -------------------------------------------------
-  const refusal = target ? functionRefusal(target.node.data as never, pick.type) : null;
+  const refusal = target ? refusalFor(target.node) : null;
   const targetName = target ? String((target.node.data as { label?: string })?.label || target.node.id) : null;
   const note = isFn
     ? target
       ? refusal
-        ? `${refusal} Tab or the arrow keys choose another mechanism, Esc cancels.`
-        : `Giving ${pick.label} to ${targetName}. Tab or the arrow keys choose another mechanism, Enter gives it, Esc cancels.`
-      : `There is no mechanism to give ${pick.label} to. Esc cancels.`
+        ? `${refusal} Tab or the arrow keys choose another ${what}, Esc cancels.`
+        : isCondition
+          ? `${pick.label}, on ${targetName}. Tab or the arrow keys choose another node, Enter puts it there, Esc cancels.`
+        : `Giving ${pick.label} to ${targetName}. Tab or the arrow keys choose another ${what}, Enter gives it, Esc cancels.`
+      : isCondition ? `There is no node to put it on. Esc cancels.`
+      : `There is no ${what} to give ${pick.label} to. Esc cancels.`
     : `Placing ${pick.label}: the arrow keys move it, Enter puts it down, Esc cancels.`;
   useEffect(() => announce(note), [note, announce]);
 
@@ -221,10 +234,10 @@ export function KeyboardPlacer({
         tabIndex={0}
         // The arrow keys belong to this, not to a screen reader's browsing.
         role="application"
-        aria-label={isFn ? `Choose the mechanism for ${pick.label}` : `Where the new ${pick.label} goes`}
+        aria-label={isFn ? `Choose the ${what} for ${pick.label}` : `Where the new ${pick.label} goes`}
         aria-describedby="place-component-hint"
         data-testid="keyboard-placement"
-        data-mode={isFn ? "function" : "component"}
+        data-mode={isCondition ? "condition" : isFn ? "function" : "component"}
         data-target={isFn ? targetId ?? "" : undefined}
         data-refused={isFn && refusal ? "true" : undefined}
         data-x={isFn ? undefined : Math.round(spot.x)}

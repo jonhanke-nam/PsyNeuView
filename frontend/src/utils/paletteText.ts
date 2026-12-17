@@ -9,6 +9,7 @@ import {
   type PnlObjectDef,
   type TaxonomyNode,
 } from "@/constants/pnlTypes";
+import { conditionItem, conditionPath, conditionSays, isConditionType } from "./conditionItems";
 
 /**
  * #608 decision 3: names. The panel shows PsyNeuLink's class names by
@@ -77,11 +78,16 @@ export function shortName(type: string, path: string[] = GROUP_PATHS[type] ?? []
 
 /** The name a row shows, by the setting. */
 export function displayName(type: string, mode: NameMode): string {
+  // #770: a condition goes by what it does, whatever the setting; its
+  // PsyNeuLink name is in its tooltip and beside it in search results.
+  const condition = conditionItem(type);
+  if (condition) return condition.label;
   return mode === "short" ? shortName(type) : type;
 }
 
 /** A row's place, for a search result: its groups, in grey ("Functions ▸ Transfer"). */
 export function groupPathText(type: string): string {
+  if (isConditionType(type)) return `${type} · ${conditionPath(type).join(" ▸ ")}`;
   return (GROUP_PATHS[type] ?? []).join(" ▸ ");
 }
 
@@ -93,7 +99,8 @@ export function groupPathText(type: string): string {
 export function matchesSearch(type: string, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return false;
-  const words = [type, shortName(type), ...(GROUP_PATHS[type] ?? [])].map((w) => w.toLowerCase());
+  const condition = conditionItem(type);
+  const words = (condition ? [type, condition.label, ...conditionPath(type)] : [type, shortName(type), ...(GROUP_PATHS[type] ?? [])]).map((w) => w.toLowerCase());
   return words.some((w) => w.includes(q) || w.replace(/\s+/g, "").includes(q.replace(/\s+/g, "")));
 }
 
@@ -109,13 +116,14 @@ export function rowFullName(item: Pick<PnlObjectDef, "type">, isDefault = false)
 }
 
 /** The kinds of component the panel lists, each placed its own way (#626). */
-export type PaletteKind = "node" | "function" | "projection" | "port";
+export type PaletteKind = "node" | "function" | "projection" | "port" | "condition";
 
 /** Which kind a component is, by its top-level group in the panel. */
 export function paletteKind(type: string): PaletteKind {
   if (isFunctionType(type)) return "function";
   if (isProjectionType(type)) return "projection";
   if (PORT_TYPES.has(type)) return "port";
+  if (isConditionType(type)) return "condition";
   return "node";
 }
 
@@ -135,11 +143,14 @@ export const PLACE_HINTS: Record<PaletteKind, string> = {
   // #618: clicking it picks it up; Settings ▸ General ▸ Connecting with a
   // projection says which end is clicked first.
   projection: "click it, then click the two nodes it connects (or drag it onto one of them, then click the other)",
+  condition: "drag onto the node that waits, or click it and then click that node",
   port: "a port belongs to a mechanism; this panel can't add one to a mechanism",
 };
 
 /** A component row's tooltip: its name in full, then how to place it. */
 export function rowTooltip(item: Pick<PnlObjectDef, "type" | "advanced">, isDefault = false): string {
+  const condition = conditionItem(item.type);
+  if (condition) return `${condition.label} — ${item.type}. ${conditionSays(condition)} To add it, ${PLACE_HINTS.condition}.`;
   const base = `${rowFullName(item, isDefault)} — ${PLACE_HINTS[paletteKind(item.type)]}`;
   // #620: an advanced component says what usually creates it.
   return item.advanced ? `${base}. ${item.advanced}` : base;
@@ -150,7 +161,8 @@ export function shortcutTooltip(item: Pick<PnlObjectDef, "type">, shortcut: "fav
   const hint = PLACE_HINTS[paletteKind(item.type)];
   // #608 decision 11: "Favorite" (US) and "Recent", as everywhere in the panel.
   const what = shortcut === "favourite" ? "Favorite" : "Recent";
-  return `${what}: ${item.type}. ${hint.charAt(0).toUpperCase()}${hint.slice(1)}`;
+  const condition = conditionItem(item.type);
+  return `${what}: ${condition ? `${condition.label} (${item.type})` : item.type}. ${hint.charAt(0).toUpperCase()}${hint.slice(1)}`;
 }
 
 /** #608 decision 1: a strip category's tooltip says what the icon does. */

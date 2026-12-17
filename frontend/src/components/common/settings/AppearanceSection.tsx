@@ -479,7 +479,7 @@ function StripShortcutsRow() {
         {/* #619: Ports left the panel, so it is always four. */}
         <span style={{ ...mutedStyle, display: "block" }}>
           They sit at the bottom of the strip, under the category menus, set
-          apart by a thin line. Off, the strip shows just the four category
+          apart by a thin line. Off, the strip shows just the five category
           menus.
         </span>
       </span>

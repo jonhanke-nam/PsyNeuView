@@ -133,7 +133,7 @@ test.describe("Components: keep placing until Esc (#696)", { tag: "@ci" }, () =>
 
   test("#706: no Common section; Recent is off by default, and on it leads a category's strip menu", async ({ page }) => {
     await open(page, "strip", { psyneuview_palette_recents: JSON.stringify(["Linear", "DDM", "LCAMechanism", "KWTAMechanism"]) });
-    for (const cat of ["compositions", "mechanisms", "projections", "functions"]) {
+    for (const cat of ["compositions", "mechanisms", "projections", "functions", "conditions"]) {
       await page.locator(`[data-testid="palette-category"][data-category="${cat}"]`).click();
       await expect(menu(page)).toBeVisible();
       await expect(menu(page).getByText(/^Common$/i)).toHaveCount(0);
