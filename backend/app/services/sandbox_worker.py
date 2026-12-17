@@ -60,6 +60,7 @@ if __name__ == "__main__":
             print(f"[guard] the install couldn't be write-protected: {_protect.get('reason')}", file=sys.stderr,
                   flush=True)
 import re
+import time
 import warnings
 
 # Suppress noisy warnings
@@ -191,6 +192,40 @@ RESULT_MARKER = "###PSYNEUVIEW_RESULT###"
 # (#535 job layer). Consumers that split on RESULT_MARKER (warm worker,
 # cold-start fallback) are unaffected by these extra lines.
 PROGRESS_MARKER = "###PSYNEUVIEW_PROGRESS###"
+
+
+def _answer_privately() -> None:
+    """Answer the server on a channel nothing the model starts can write to (#832).
+
+    The worker answers on its standard output: a marker line, then the
+    answer. A program the model starts inherits that output, and one that
+    keeps writing after the model is done (a process left behind) can put a
+    line of its own between the two. The server then reads that line as the
+    answer and can't, and the open fails with a server error, "Failed to
+    parse worker output". The answer itself can be split the same way.
+
+    So the worker keeps a copy of its output for itself, which no program it
+    starts inherits (Python makes copies of descriptors non-inheritable,
+    PEP 446), and points its standard output at the null device. Only this
+    process can write an answer. What the model's programs print was never
+    shown (the server drops lines that aren't an answer), so nothing is
+    lost. Not to standard error: a program printing without pause filled
+    that pipe, and the worker's own writes to it then waited, until the
+    open's time limit. Called once, before anything of a model's runs.
+    """
+    import os
+
+    try:
+        out = sys.stdout.fileno()
+        sys.stdout.flush()
+        private = os.dup(out)
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, out)
+        os.close(devnull)
+    except (AttributeError, OSError, ValueError):
+        return  # no real output to protect (a test's captured one)
+    answers = os.fdopen(private, "w", encoding="utf-8", errors="replace", newline="\n")
+    sys.stdout = sys.__stdout__ = answers
 
 # Parameters to skip in introspection
 _SKIP_MECH_PARAMS = {
@@ -456,6 +491,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     spec = fresh_source.module_spec("user_model", file_path, text)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
+    _note_model_built(module)
 
     saved_argv = sys.argv
     sys.argv = [file_path]
@@ -535,6 +571,7 @@ def load_module_resilient(file_path, run_user_code=False):
     spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
+    _note_model_built(module)
 
     saved_argv = sys.argv
     sys.argv = [file_path]
@@ -3493,6 +3530,21 @@ def task_connection_options(params):
     return _connection_options(pnl, module, sender, receiver)
 
 
+def task_mdf_script(params):
+    """PsyNeuLink's script for the MDF file at ``file_path`` (``mdf_script.py``).
+
+    Here, not in the server, with every protection a model gets (#817). Returns ``{"script": ...}``, or
+    ``{"error": ..., "needs": name}`` with the missing module's name when that
+    was the reason.
+    """
+    file_path = params["file_path"]
+    _guard.check_model_path(file_path)
+    try:
+        return {"script": mdf_script.script_from_mdf(file_path)}
+    except Exception as e:
+        return {"error": str(e), "needs": e.name if isinstance(e, ModuleNotFoundError) else None}
+
+
 def task_palette_check(params):
     """Which Components-panel items this PsyNeuLink can't make (#620).
 
@@ -3687,9 +3739,10 @@ def _show_graph_source(pnl, comp, options):
     with ``show_pytorch=True`` (#72). Then it is asked that way, and the
     answer says so in ``note``.
     """
+    from app.services.show_graph_draw import show_graph_repaired
     try:
-        with _no_dead_projections_left(pnl, comp):
-            return {"dot": comp.show_graph(output_fmt='source', **options)}
+        with _no_dead_projections_left(pnl, comp), show_graph_repaired(pnl, options) as finish:
+            return {"dot": finish(comp.show_graph(output_fmt='source', **options))}
     except Exception as e:
         refusal = e
     if (options.get("show_learning") and not options.get("show_pytorch")
@@ -3717,6 +3770,7 @@ def task_show_graph(params):
     """
     import psyneulink as pnl
 
+    started = time.perf_counter()
     file_path = params["file_path"]
     comp_name = params["composition_name"]
     options = params.get("options", {})
@@ -3729,9 +3783,27 @@ def task_show_graph(params):
     # with context=its composition after a run that never happened (#161).
     module = load_module(file_path, reset_registry=True, tolerate_exec_error=True)
 
-    comp = _resolve_composition(module, comp_name)
+    from app.services import show_graph_draw
+
+    # A nested composition entered on the canvas is asked for by name, and the
+    # model needn't have a variable for it (EGO's EM, #773).
+    def find(module):
+        return _resolve_composition(module, comp_name) or show_graph_draw.find_nested(pnl, module, comp_name)
+
+    comp = find(module)
+    if comp is None and getattr(module, "__psyneuview_load_error__", None):
+        # The file stopped before building this one. Opening it carries on past
+        # a statement that raises (#615), so what it opened with is here too:
+        # Montague in PsyNeuLink's Library plots each figure as it goes, and
+        # only the first figure's composition was found (#773).
+        pnl_registry.clear_registries(pnl)
+        before = _composition_snapshot()
+        carried_on, _ = load_module_resilient(file_path)
+        _materialize_gc_compositions(carried_on, before)
+        comp = find(carried_on)
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    built = time.perf_counter()
 
     # show_pytorch is an AutodiffComposition-only kwarg; a plain Composition's
     # show_graph rejects it outright (at any value), so drop it for non-autodiff
@@ -3745,21 +3817,44 @@ def task_show_graph(params):
         # but offers show_pytorch=True, it is asked that way (#72).
         return _show_graph_source(pnl, comp, options)
 
-    # The show_graph panel has its own show_pytorch checkbox, so it gets
-    # show_graph's refusal as it stands.
-    try:
+    # The show_graph tab: the picture with every option that can be drawn, and
+    # what was left off, with the reason (#773).
+    from graphviz.backend import ExecutableNotFound
+
+    def render(dot_source):
         import graphviz as gv
         from app.services.show_graph_picture import as_graphviz_draws_it
-        # Use 'source' format to get the final DOT with all colors applied,
-        # then render to SVG. The 'gv' format returns an intermediate object
-        # that may not have role-based colors (green/red/purple) applied.
-        dot_source = comp.show_graph(output_fmt='source', **options)
-        svg_bytes = gv.Source(dot_source).pipe(format='svg')
         # Graphviz keeps show_graph's colour names in the SVG, and a browser
         # reads "green" and "purple" darker than show_graph's own PDF draws them (#190).
-        return {"svg": as_graphviz_draws_it(svg_bytes.decode('utf-8'))}
-    except Exception as e:
-        return {"error": f"show_graph failed: {exception_text(e)}"}
+        return as_graphviz_draws_it(gv.Source(dot_source).pipe(format='svg').decode('utf-8'))
+
+    try:
+        with _no_dead_projections_left(pnl, comp):
+            # A node added after the learning pathways has no roles until then.
+            # Only where it is needed: the first run uses this build, and
+            # analyzing it here would leave those steps out of what it records.
+            for c in show_graph_draw.composition_tree(pnl, comp):
+                if not show_graph_draw.learning_is_known(c):
+                    _ensure_graph_analyzed(c)
+            drawn = show_graph_draw.draw(pnl, comp, options, render)
+    except ExecutableNotFound:
+        return {"error": GRAPHVIZ_MISSING}
+    except show_graph_draw.NotDrawn as e:
+        sys.stderr.write(f"[show_graph] {comp.name}: {e}\n")
+        return {"error": f"show_graph failed: PsyNeuLink can't draw '{comp.name}', even with every option off."}
+    for left in drawn["leftOff"]:
+        if left.get("detail"):  # PsyNeuLink's own words are for the log, not the page
+            sys.stderr.write(f"[show_graph] {comp.name}, {left['option']}: {left.pop('detail')}\n")
+    # How long it took, and how much of that was the model's own code: the tab
+    # says so when a picture is slow (#773).
+    return {"svg": drawn.pop("picture"), **drawn,
+            "buildSeconds": round(built - started, 2), "seconds": round(time.perf_counter() - started, 2)}
+
+
+# Not one of show_graph's own failures, so it isn't remembered
+# (show_graph_cache.put): after an install, Refresh draws the picture.
+GRAPHVIZ_MISSING = ("This picture is drawn by the Graphviz programs, and they aren't installed on this computer. "
+                    "Install Graphviz (graphviz.org/download), then press Refresh.")
 
 
 def _mdf_plain(value):
@@ -5922,6 +6017,7 @@ def _handle_one_task(payload_str: str) -> str:
         "show_graph": _show_graph_kept,
         "export_mdf": task_export_mdf,
         "mdf_gaps": task_mdf_gaps,
+        "mdf_script": task_mdf_script,
         "model_facts": task_model_facts,
         "connection_options": task_connection_options,
         "connection_targets": task_connection_targets,
@@ -6027,6 +6123,93 @@ def _handle_one_task(payload_str: str) -> str:
     return json.dumps(result, default=str)
 
 
+#: Whether a task built a model since the last answer, and that model,
+#: weakly: what ``_let_go_of_model`` lets go of.
+_built_since_answer = False
+_last_model = None
+
+
+def _note_model_built(module) -> None:
+    global _built_since_answer, _last_model
+    import weakref
+
+    _built_since_answer = True
+    try:
+        _last_model = weakref.ref(module)
+    except TypeError:
+        _last_model = None
+
+
+#: How long the warm worker waits, after answering, for another task before
+#: it lets go of the model (#838). The wait delays nothing: a task that comes
+#: is read at once.
+LET_GO_AFTER_IDLE = 0.5
+
+
+def _task_waiting(seconds: float) -> bool:
+    """Whether a task comes on standard input within ``seconds``."""
+    import select
+
+    if sys.platform == "win32":
+        return False  # no select on pipes there: let go at once
+    try:
+        ready, _, _ = select.select([sys.stdin], [], [], seconds)
+    except (OSError, ValueError):
+        return False
+    return bool(ready)
+
+
+def _let_go_of_model() -> float:
+    """Let go of the model the last task built, once its answer is sent (#838).
+
+    A task's model stayed held until the next task's load replaced it: by
+    PsyNeuLink's name registries, and by its own reference cycles (its
+    Compositions are full of them), which only a collection frees. The next
+    load's snapshot of the Compositions alive (``_composition_snapshot``)
+    then held that garbage on purpose while the new model was built, so the
+    worker held two models at once with any run on top: for a wide model,
+    past the run's memory limit (#806, #832).
+
+    Done after the answer, while the server is not waiting on this worker,
+    so the time the collection takes isn't added to that task. A model the
+    kept-build cache holds on purpose (#468, #476) stays as it is, with its
+    names registered, since its next run must see what a fresh build would.
+    Returns the seconds it took (0 when there was nothing to let go of).
+    """
+    global _built_since_answer, _last_model
+    import gc
+    import time
+
+    built, _built_since_answer = _built_since_answer, False
+    module = _last_model() if _last_model is not None else None
+    _last_model = None
+    if not built:
+        return 0.0
+    # The module itself is usually gone by now (the task's end drops it from
+    # ``sys.modules``, ``model_folder.leave_current``); its Compositions are
+    # not, being held by the registries and their own cycles.
+    kept = False
+    if module is not None:
+        for name in [n for n, m in sys.modules.items() if m is module]:
+            del sys.modules[name]
+        try:
+            kept = _built_model_cache().holds(module)
+        except Exception:  # noqa: BLE001 - when unsure, keep, as before
+            kept = True
+        del module
+    if kept:
+        return 0.0
+    t0 = time.perf_counter()
+    try:
+        import psyneulink as pnl
+
+        pnl_registry.clear_registries(pnl)
+    except Exception:  # noqa: BLE001 - the next load clears them again
+        pass
+    gc.collect()
+    return time.perf_counter() - t0
+
+
 def _guard_was_replaced() -> bool:
     """True when a model replaced part of the guard (its functions, the
     loader wrapper) during the task just run (#187)."""
@@ -6099,11 +6282,33 @@ def _install_orphan_watchdog(interval: float = 1.0, use_signal_timer: bool = Fal
             pass
 
 
+#: Before the reason PsyNeuLink couldn't be imported (``sandbox.FAILED_MARKER``).
+FAILED_MARKER = "###FAILED###"
+
+
+def _runner_facts(pnl) -> dict:
+    """What the server tells the page about PsyNeuLink (``runner_report.Facts``),
+    so the server needn't import it (#816)."""
+    from app.services import execution_modes
+
+    return {
+        "version": str(getattr(pnl, "__version__", "unknown")),
+        **execution_modes.probe(),
+        "debugger_hook": _debugger_hook_available(),
+        "public_names": sorted(
+            n for n in dir(pnl)
+            if not n.startswith("_") and (isinstance(getattr(pnl, n, None), type) or n.isupper())
+        ),
+    }
+
+
 def _run_persistent():
     """Persistent mode: import PsyNeuLink once, then loop handling tasks.
 
     Protocol:
-    1. Print "###READY###" when PsyNeuLink is imported and ready
+    1. Print "###READY###" and a JSON object (``_runner_facts``) when
+       PsyNeuLink is imported and ready, or "###FAILED###" and a JSON string,
+       the reason, when it can't be
     2. Read one JSON line from stdin per task
     3. Print "###PSYNEUVIEW_RESULT###" marker, then JSON result on next line
     4. Repeat until stdin closes
@@ -6112,12 +6317,17 @@ def _run_persistent():
     t0 = time.time()
 
     # Pre-import PsyNeuLink (the expensive part)
-    import psyneulink as pnl  # noqa: F401
+    try:
+        import psyneulink as pnl
+    except Exception as e:
+        # Why, for the person: the server can't find out by itself (#816).
+        print(FAILED_MARKER + json.dumps(f"{type(e).__name__}: {e}"), flush=True)
+        raise
     elapsed = time.time() - t0
     sys.stderr.write(f"[perf] persistent worker: PNL import {elapsed:.2f}s\n")
 
-    # Signal ready
-    print("###READY###", flush=True)
+    # Signal ready, with what the server wants to know about PsyNeuLink (#816)
+    print("###READY###" + json.dumps(_runner_facts(pnl)), flush=True)
 
     # Task loop
     for line in sys.stdin:
@@ -6132,6 +6342,13 @@ def _run_persistent():
             # After answering, so the server never waits on a survivor
             # (#311, V3): the task's orphans, adopted here, are ended.
             _os_sandbox.end_own_children(time_limit=1.0)
+        # After answering, and only once no task has come for a moment, so
+        # no open or run waits on it (#838). A task that comes at once (the
+        # page often asks for more about the model it just opened) goes
+        # first, and the model is let go after that one.
+        if _built_since_answer and not _task_waiting(LET_GO_AFTER_IDLE):
+            took = _let_go_of_model()
+            sys.stderr.write(f"[perf] let go of the last model in {took:.2f}s\n")
         if _guard_was_replaced():
             # The next task starts in a fresh worker, with a guard nobody
             # has touched; the server restarts a worker that has exited.
@@ -6372,6 +6589,8 @@ def _run_forked_child(stdin_fd: int, write_end: int | None, token: str):
             # This child's output is its own pipe, never the server's.
             os.dup2(write_end, sys.stdout.fileno())
             os.close(write_end)
+            # Only this child answers on it, not what the model starts (#832).
+            _answer_privately()
         payload = _apply_task_sandbox(_read_line_unbuffered(stdin_fd) or "")
         # After the sandbox, so the watchdog's thread is inside it too.
         _install_orphan_watchdog(use_signal_timer=False)
@@ -6463,6 +6682,11 @@ if __name__ == "__main__":
     # new process, renamed or linked (#187). Not when a test imports this file.
     _guard.install_audit_hook(everywhere=True)
     _GUARD_FINGERPRINT = _guard.fingerprint()
+    # The answer goes where nothing the model starts can write (#832). Not
+    # the fork server's parent, which runs no model code and copies each
+    # child's answers to the server; each child does this for itself.
+    if not fork_server:
+        _answer_privately()
     # The worker never writes compiled files: while something is tracked the
     # guard refuses writes under the app's code and the installed packages,
     # and a model mustn't be able to pass a forged one off as Python's own.

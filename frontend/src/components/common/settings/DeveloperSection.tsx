@@ -71,7 +71,7 @@ export function DeveloperSection({
       <Group id="pnl-details" title="PsyNeuLink details" badge={<DeveloperBadge audience="developers" />}>
         {loadError && <div style={errorStyle}>Failed to load: {loadError}</div>}
         {!loadError && !info && <div style={mutedStyle}>Loading…</div>}
-        {info && <PnlDetails pnl={info.psyneulink} previous={previousPnl} features={info.features} />}
+        {info && <PnlDetails pnl={info.psyneulink} previous={previousPnl} features={info.features} health={info.health} />}
       </Group>
 
       {/* The managed copies under ~/.psyneuview/sources, and known checkouts (#1295). */}

@@ -74,6 +74,10 @@ def strip_warnings(lines: list[str]) -> list[str]:
     return out
 
 
+#: The summary when there is nothing to sum up.
+NO_REASON = "Unknown error"
+
+
 def summarize(stderr: str, max_lines: int = 20) -> str:
     """The reason a run failed, for display.
 
@@ -82,7 +86,7 @@ def summarize(stderr: str, max_lines: int = 20) -> str:
     """
     stderr = strip_ansi(stderr).strip()
     if not stderr:
-        return "Unknown error"
+        return NO_REASON
 
     lines = stderr.splitlines()
 

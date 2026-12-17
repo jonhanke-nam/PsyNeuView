@@ -58,10 +58,17 @@ def _llvm_available() -> bool:
     return True
 
 
-def get_execution_modes() -> list[ExecutionModeInfo]:
-    """Probe the install and describe each backend's availability + learn role."""
-    torch_ok = _torch_available()
-    llvm_ok = _llvm_available()
+def probe() -> dict:
+    """Which backends this process can import. Imports them, so only the model
+    runner asks; the server has the runner's answer (``runner_report``, #816)."""
+    return {"torch": _torch_available(), "llvm": _llvm_available()}
+
+
+def get_execution_modes(have: Optional[dict] = None) -> list[ExecutionModeInfo]:
+    """Describe each backend's availability + learn role. ``have`` is what
+    :func:`probe` found, when it was asked elsewhere."""
+    have = probe() if have is None else have
+    torch_ok, llvm_ok = have["torch"], have["llvm"]
 
     pytorch_reason = None if torch_ok else "PyTorch backend unavailable — torch is not installed."
 

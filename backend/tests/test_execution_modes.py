@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 import pytest
 
-from app.services import execution_modes
+from app.services import execution_modes, runner_report
 from app.services.execution_modes import (
     DEFAULT_LEARN_MODE,
     composition_execution_modes,
@@ -42,7 +42,10 @@ def test_unavailable_modes_carry_a_reason():
             assert m["reason"], f"{m['id']} should explain its limitation"
 
 
-def test_endpoint_shape():
+def test_endpoint_shape(monkeypatch):
+    facts = execution_modes.probe()
+    monkeypatch.setattr(runner_report, "_state", runner_report._State())
+    runner_report.ready(facts)
     resp = client.get("/api/execution-modes")
     assert resp.status_code == 200
     body = resp.json()

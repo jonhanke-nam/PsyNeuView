@@ -15,6 +15,9 @@ os.environ.setdefault("PSYNEUVIEW_ALLOWED_HOSTS", "testserver")
 # preferences file never decides it.
 os.environ.setdefault("PSYNEUVIEW_ASSISTANT_EXPERIMENTAL", "0")
 
+# Many tests build a model here to look at it. The server never may (#817).
+os.environ.setdefault("PSYNEUVIEW_TESTS_RUN_MODELS_IN_PROCESS", "1")
+
 # The assistant's page secret (#381) is fixed for the run, so the tests' own
 # page client (tests/assistant_page.py) can send it.
 from app.services.assistant import page_secret as _page_secret  # noqa: E402
@@ -224,9 +227,19 @@ def _disable_show_graph():
     original = pnl.Composition.show_graph
     pnl.Composition.show_graph = lambda self, *args, **kwargs: None
     try:
-        yield
+        yield original
     finally:
         pnl.Composition.show_graph = original
+
+
+@pytest.fixture
+def real_show_graph(_disable_show_graph, monkeypatch):
+    """PsyNeuLink's own show_graph back for one test, which draws in this
+    process the way the worker does: the worker keeps it off only while it
+    loads a model file."""
+    if _disable_show_graph is not None:
+        import psyneulink as pnl
+        monkeypatch.setattr(pnl.Composition, "show_graph", _disable_show_graph)
 
 
 def clean_name(name: str) -> str:

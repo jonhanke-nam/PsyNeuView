@@ -73,6 +73,7 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/bundle.py", "extract_bundle", "write_text"): "a bundle's manifest.json beside its working copy",
     ("services/converter.py", "convert_to_standard_format", "shutil.copy2"): "backup of the model, beside it",
     ("services/sandbox_worker.py", "_mdf_round_trip_changes", "open"): "an MDF file in a temporary folder, read back and dropped (#765)",
+    ("services/sandbox_worker.py", "_answer_privately", "open"): "the null device, opened for the worker's own output, never a file (#832)",
     ("services/labels.py", "save_labels", "write_text"): "labels sidecar",
     ("services/layout.py", "save_layout", "write_text"): "layout sidecar",
     ("services/layout.py", "stamp_demo_origin", "write_text"): "layout sidecar",
@@ -96,7 +97,7 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/working_copies.py", "adopt_renamed_working_copy", "Path.rename"): "rename to a new, unwatched path",
     ("services/sidecar_placement.py", "migrate", "Path.replace"): "moves a model's sidecars, never the model",
     # Scratch files the app reads back once and deletes.
-    ("api/routes.py", "import_mdf", "tempfile.NamedTemporaryFile"): "uploaded MDF, read back and deleted",
+    ("api/routes.py", "import_mdf", "write_bytes"): "uploaded MDF, read back and deleted",
     ("services/file_types.py", "classify_upload", "tempfile.NamedTemporaryFile"): "uploaded file, classified and deleted",
     # A preview is a scratch copy the sandbox runs; no window watches it.
     ("services/preview.py", "write_preview", "write_text"): "scratch preview, never watched",

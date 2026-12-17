@@ -8,16 +8,18 @@
 import { useEffect, useState } from "react";
 import { formatInstallSummary, type PsyNeuLinkInfo } from "@/utils/pnlSources";
 import { PathBox, Row } from "./shared";
-import type { PnlFeaturesInfo, PnlFreshness } from "./types";
+import type { PnlFeaturesInfo, PnlFreshness, SettingsInfo } from "./types";
 
 export function PnlDetails({
   pnl,
   previous,
   features,
+  health,
 }: {
   pnl: PsyNeuLinkInfo;
   previous: PsyNeuLinkInfo | null;
   features?: PnlFeaturesInfo;
+  health?: SettingsInfo["health"];
 }) {
   // #116: "Branch / ref: devel" looks current whether the pinned commit is a
   // day old or four months old — the branch is resolved once, at install, and
@@ -67,11 +69,16 @@ export function PnlDetails({
       {freshness && freshness.status !== "not_applicable" && (
         <Row label="Branch freshness" value={freshness.detail} dimmed={freshness.status !== "behind"} />
       )}
+      {health && health.status !== "ok" && health.status !== "unknown" && <Row label="Problem" value={health.detail} />}
       {features && (
         <Row
           label="Debugging support"
           value={
-            features.debugger_hook
+            features.debugger_hook == null
+              ? health?.status === "unknown"
+                ? "Not known yet — PsyNeuLink is still loading"
+                : "Not known — PsyNeuLink couldn't be loaded"
+              : features.debugger_hook
               ? "Full — per-node values, snapshots, real trial boundaries"
               : "Basic — no _debugger hook; values & snapshots unavailable"
           }

@@ -19,6 +19,8 @@ import { cachedSourceHash } from "@/utils/sourceHash";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 import { rebuildGraph } from "@/utils/graphView";
+import { errorDetail } from "@/utils/errorDetail";
+import { Button } from "@/components/common/Button";
 import {
   centredPan,
   fitPlacement,
@@ -65,8 +67,39 @@ const OPTION_LABELS: Record<keyof ShowGraphOptions, string> = {
   show_pytorch: "PyTorch View",
 };
 
-// PyTorch view is only meaningful for AutodiffComposition subclasses.
-const AUTODIFF_ONLY_OPTIONS: Set<keyof ShowGraphOptions> = new Set(["show_pytorch"]);
+type OptionKey = keyof ShowGraphOptions;
+
+/**
+ * What the server says about the options with each picture (#773). It asks
+ * PsyNeuLink, so nothing here guesses what a model has.
+ */
+interface OptionReport {
+  /** The model and composition it is about. */
+  filePath: string;
+  composition: string;
+  /** Ticked, but not in the picture, each with the reason in one sentence. */
+  leftOff: { option: OptionKey; reason: string }[];
+  /** Nothing to show for these here, ticked or not, with the reason. */
+  cannotApply: Partial<Record<OptionKey, string>>;
+  /** Of those, the ones the picture shows anyway (PyTorch View's learning). */
+  alwaysShown: OptionKey[];
+  /** How long building the model took for this picture, of the seconds it took in all. */
+  buildSeconds?: number;
+  seconds?: number;
+}
+
+/** A picture to ask for: everything that decides what it shows. */
+interface Wanted {
+  filePath: string;
+  composition: string;
+  options: ShowGraphOptions;
+  from: ComputedFrom;
+  /** Equal for two that would be the same picture. */
+  key: string;
+}
+
+/** A picture slower than this says why, when it is known. */
+const SLOW_SECONDS = 4;
 
 interface ShowGraphPanelProps {
   /** Whether the tab is showing. The panel stays mounted while hidden. */
@@ -76,12 +109,9 @@ interface ShowGraphPanelProps {
 export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   const filePath = useModelStore((s) => s.filePath);
   const emptyModel = useEmptyModel(); // #704: a model with no nodes yet
-  // #1029: run what the user is looking at. While the buffer has unsaved
-  // edits this is the preview file, not the model on disk.
-  const execPath = useModelStore(selectExecPath);
   const compositionNames = useModelStore((s) => s.compositionNames);
   const activeComposition = useModelStore((s) => s.activeComposition);
-  const compositionMeta = useModelStore((s) => s.compositionMeta);
+  const focusedComposition = useModelStore((s) => s.focusedComposition);
   const nodes = useModelStore((s) => s.nodes);
 
   const [ownOptions, setOwnOptions] = useState<OwnOptions>(DEFAULT_OPTIONS);
@@ -92,21 +122,26 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     [ownOptions, showController, showLearning],
   );
   const [svg, setSvg] = useState<string | null>(null);
+  const [report, setReport] = useState<OptionReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const fetchIdRef = useRef(0);
+  // The picture that should be showing, until it is; and the asking under way.
+  const wantedRef = useRef<Wanted | null>(null);
+  const askingRef = useRef(false);
+  const answeredRef = useRef<Promise<void>>(Promise.resolve());
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   // Fitted: the view follows the panel (a new picture, a resize). Cleared the
   // moment the user zooms or pans; then their view is kept (#526).
   const fittedRef = useRef(true);
 
+  // The composition on the canvas: a nested one while it is entered (#773).
   const compositionName =
-    activeComposition || compositionNames[compositionNames.length - 1] || null;
+    focusedComposition || activeComposition || compositionNames[compositionNames.length - 1] || null;
 
-  const activeIsAutodiff = !!(compositionName && compositionMeta[compositionName]?.isAutodiff);
+  const about = report && report.filePath === filePath && report.composition === compositionName ? report : null;
 
   // #674: the version of the code the graph was last built from: hashed once
   // per rebuild (a new `nodes`), never per keystroke. A picture records it,
@@ -122,85 +157,107 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   // #724: how long the last picture took, for Bring up to date's estimate.
   const [lastDrawMs, setLastDrawMs] = useState<number | null>(null);
 
-  const fetchShowGraph = useCallback(async () => {
-    if (!filePath || !compositionName) return;
+  // A model change that adds or removes boxes needs a new picture too.
+  const nodeCount = nodes.length;
 
-    // show_pytorch is an AutodiffComposition-only kwarg; a plain Composition's
-    // show_graph rejects it at any value, so omit the key entirely (not just
-    // set it false) for non-autodiff comps (#437).
-    const effectiveOptions: Partial<ShowGraphOptions> = { ...options };
-    if (!activeIsAutodiff) delete effectiveOptions.show_pytorch;
-
-    const fetchId = ++fetchIdRef.current;
-    const t0 = performance.now();
-    const from: ComputedFrom = { code: codeVersion, composition: compositionName, viewOptions: optionsVersion };
-    setLoading(true);
-    setError(null);
-
-    try {
-      const resp = await fetch("/api/model/show-graph", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          file_path: execPath,
-          composition_name: compositionName,
-          options: effectiveOptions,
-        }),
-      });
-
-      if (fetchId !== fetchIdRef.current) return;
-
-      if (!resp.ok) {
-        const err = await resp.json();
-        setError(err.detail || "show_graph request failed");
-        setSvg(null);
-        return;
+  // One picture is asked for at a time. The model runner draws one after
+  // another, so five boxes clicked quickly used to make five pictures, each
+  // waited for, although only the last was wanted (#773). Now a choice made
+  // meanwhile only changes `wantedRef`; when the answer comes, it is shown if
+  // it is still the one wanted, and otherwise the newest choice is asked for.
+  const ask = useCallback(async () => {
+    askingRef.current = true;
+    while (wantedRef.current) {
+      const want = wantedRef.current;
+      const now = useModelStore.getState();
+      if (now.filePath !== want.filePath) {
+        wantedRef.current = null; // another model is open: its own picture is asked for when it is wanted
+        break;
       }
-
-      const data = await resp.json();
+      const t0 = performance.now();
+      let data: any = null;
+      let failed: string | null = null;
+      try {
+        const resp = await fetch("/api/model/show-graph", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            // #1029: what the user is looking at. While the buffer has unsaved
+            // edits this is the preview file, not the model on disk. Read now:
+            // a save since the last render's has no preview any more.
+            file_path: selectExecPath(now),
+            composition_name: want.composition,
+            options: want.options,
+          }),
+        });
+        if (resp.ok) data = await resp.json();
+        else failed = await errorDetail(resp);
+      } catch {
+        failed = "The picture couldn't be fetched: the PsyNeuView server didn't answer. Press Refresh to try again.";
+      }
+      // TypeScript can't see that it may have changed while waiting.
+      const newest = wantedRef.current as Wanted | null;
+      if (newest?.key !== want.key) continue; // no longer wanted: never shown
+      wantedRef.current = null;
+      if (failed !== null) {
+        setError(failed);
+        setSvg(null);
+        setReport(null);
+        break;
+      }
       // Placed (fitted, or kept as the user left it) once it is laid out:
       // see the layout effect below.
       setSvg(data.svg);
-      setPictureFrom(from);
+      setReport({
+        filePath: want.filePath,
+        composition: want.composition,
+        leftOff: data.leftOff ?? [],
+        cannotApply: data.cannotApply ?? {},
+        alwaysShown: data.alwaysShown ?? [],
+        buildSeconds: data.buildSeconds,
+        seconds: data.seconds,
+      });
+      setPictureFrom(want.from);
       setLastDrawMs(performance.now() - t0);
-    } catch (e: any) {
-      if (fetchId === fetchIdRef.current) {
-        setError(e.message || "show_graph request failed");
-        setSvg(null);
-      }
-    } finally {
-      if (fetchId === fetchIdRef.current) {
-        setLoading(false);
-      }
     }
-  }, [filePath, compositionName, options, activeIsAutodiff, codeVersion, optionsVersion]);
+    // With no pause since the check above, so a choice made now starts afresh.
+    askingRef.current = false;
+    setLoading(false);
+  }, []);
+
+  const fetchShowGraph = useCallback((): Promise<void> => {
+    if (!filePath || !compositionName) return Promise.resolve();
+    const from: ComputedFrom = { code: codeVersion, composition: compositionName, viewOptions: optionsVersion };
+    wantedRef.current = {
+      filePath, composition: compositionName, options, from,
+      key: JSON.stringify([filePath, from, nodeCount]),
+    };
+    setLoading(true);
+    setError(null);
+    if (!askingRef.current) answeredRef.current = ask();
+    return answeredRef.current;
+  }, [ask, filePath, compositionName, options, codeVersion, optionsVersion, nodeCount]);
 
   // Fetch only while the tab is showing (#22). The panel stays mounted when
   // hidden, and each fetch reloads the model in the model runner, which
   // handles one request at a time: a hidden fetch on every model open made
   // the "Like show_graph" layout wait about 2 s behind it. Opening the tab
   // fetches once, if anything changed since the picture it already has.
-  // A model change that adds or removes boxes needs a new picture too.
-  const nodeCount = nodes.length;
-  const fetchedFor = useRef<{ fetch: typeof fetchShowGraph; nodeCount: number } | null>(null);
+  const fetchedFor = useRef<typeof fetchShowGraph | null>(null);
   useEffect(() => {
-    if (!active) return;
-    const last = fetchedFor.current;
-    if (last && last.fetch === fetchShowGraph && last.nodeCount === nodeCount) return;
-    fetchedFor.current = { fetch: fetchShowGraph, nodeCount };
+    if (!active || fetchedFor.current === fetchShowGraph) return;
+    fetchedFor.current = fetchShowGraph;
     fetchShowGraph();
-  }, [active, fetchShowGraph, nodeCount]);
+  }, [active, fetchShowGraph]);
 
   // #724: what the out-of-date summary needs from this view. A picture
   // that is out of date is one drawn while the tab was hidden (showing, it is
   // redrawn at once); Bring up to date redraws it without opening the tab.
   const drawRef = useRef(fetchShowGraph);
   drawRef.current = fetchShowGraph;
-  const nodeCountRef = useRef(nodeCount);
-  nodeCountRef.current = nodeCount;
   const redraw = useCallback(() => {
     // Opening the tab later needn't draw the same picture again.
-    fetchedFor.current = { fetch: drawRef.current, nodeCount: nodeCountRef.current };
+    fetchedFor.current = drawRef.current;
     return drawRef.current();
   }, []);
   useEffect(() => {
@@ -375,6 +432,12 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
     setOwnOptions((prev) => ({ ...prev, [key as keyof OwnOptions]: !prev[key as keyof OwnOptions] }));
   };
 
+  // Building the model is most of the wait, and it was slow last time.
+  const slow =
+    about?.buildSeconds && about.seconds && about.buildSeconds >= SLOW_SECONDS && about.buildSeconds > about.seconds / 2
+      ? `Each new picture of this model takes about ${Math.round(about.seconds)} seconds, because PsyNeuView runs the model's code again to build it.`
+      : null;
+
   if (!filePath) {
     return (
       <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
@@ -404,15 +467,23 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
           flexShrink: 0,
         }}
       >
-        {(Object.keys(OPTION_LABELS) as (keyof ShowGraphOptions)[])
-          .filter((key) => !AUTODIFF_ONLY_OPTIONS.has(key) || activeIsAutodiff)
-          .map((key) => (
+        {(Object.keys(OPTION_LABELS) as OptionKey[]).map((key) => {
+          // Grayed out where there is nothing for it to show, saying why.
+          const why = about?.cannotApply[key];
+          const tip =
+            why ??
+            (SHARED_OPTIONS.has(key)
+              ? "Shared with the graph's Advanced Graph View Options: changes both views"
+              : undefined);
+          return (
             <label
               key={key}
+              data-testid={`show-graph-option-label-${key}`}
+              data-tip={tip}
               style={{
                 fontSize: "var(--pnv-fs-11)",
-                color: "var(--pnv-text-secondary)",
-                cursor: "pointer",
+                color: why ? "var(--pnv-text-faint)" : "var(--pnv-text-secondary)",
+                cursor: why ? "default" : "pointer",
                 display: "flex",
                 alignItems: "center",
                 gap: 3,
@@ -421,14 +492,16 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
               <input
                 type="checkbox"
                 data-testid={`show-graph-option-${key}`}
-                data-tip={SHARED_OPTIONS.has(key) ? "Shared with the graph's Advanced Graph View Options: changes both views" : undefined}
-                checked={options[key]}
+                checked={why ? !!about?.alwaysShown.includes(key) : options[key]}
+                disabled={!!why}
+                aria-description={why}
                 onChange={() => toggleOption(key)}
                 style={{ margin: 0 }}
               />
               {OPTION_LABELS[key]}
             </label>
-          ))}
+          );
+        })}
         <button
           onClick={fetchShowGraph}
           disabled={loading}
@@ -508,6 +581,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
       {/* Error display */}
       {error && (
         <div
+          data-testid="show-graph-error"
           style={{
             padding: 8,
             margin: "8px 12px",
@@ -519,6 +593,54 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
           }}
         >
           {error}
+        </div>
+      )}
+
+      {/* #773: ticked, but not in the picture: which, why, and the one press
+          that settles it. The other options are all drawn. */}
+      {about?.leftOff.map(({ option, reason }) => {
+        const wantsPytorch = option === "show_learning" && !!about.cannotApply.show_learning;
+        return (
+          <div
+            key={option}
+            role="status"
+            data-testid={`show-graph-left-off-${option}`}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              margin: "4px 12px",
+              padding: "4px 8px",
+              border: "1px solid var(--pnv-warning-border)",
+              borderRadius: 4,
+              background: "var(--pnv-warning-tint)",
+              color: "var(--pnv-warning-text-on-tint)",
+              fontSize: "var(--pnv-fs-12)",
+              flexShrink: 0,
+            }}
+          >
+            <span style={{ flex: 1 }}>
+              {OPTION_LABELS[option]} isn't in this picture. {reason}
+            </span>
+            <Button
+              kind="small"
+              data-testid={`show-graph-left-off-${option}-action`}
+              onClick={() => toggleOption(wantsPytorch ? "show_pytorch" : option)}
+            >
+              {wantsPytorch ? "Turn on PyTorch View" : `Turn off ${OPTION_LABELS[option]}`}
+            </Button>
+          </div>
+        );
+      })}
+
+      {/* #773: why this one is slow: only what was measured for the last picture. */}
+      {loading && slow && (
+        <div
+          role="status"
+          data-testid="show-graph-slow"
+          style={{ padding: "6px 12px", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-12)", flexShrink: 0 }}
+        >
+          {slow}
         </div>
       )}
 

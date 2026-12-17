@@ -82,6 +82,39 @@ def test_a_model_beside_an_unreviewed_file_runs_sandboxed_in_fresh_workers(st, t
             os.kill(pid, 0)  # single use: ended after its run
 
 
+def test_an_mdf_import_gets_the_protections_of_a_model(st, tmp_path, monkeypatch):
+    """Sandboxed (#817), in a fresh worker, while anything the assistant wrote is unreviewed; on the
+    fast path otherwise."""
+    import psyneulink as pnl
+    from modeci_mdf.mdf import Model
+    from app.api import routes
+
+    model = Model(id="small")
+    model.graphs.append(pnl.Composition(name="c", nodes=[pnl.ProcessingMechanism(name="a")]).as_mdf_model())
+    monkeypatch.setattr(routes, "get_default_save_dir", lambda: tmp_path / "Imported")
+    sandboxed = []
+    real = sandbox._isolated_worker
+
+    def isolated():
+        sandboxed.append((os.path.basename(os_sandbox.current_model()), os_sandbox.active()))
+        return real()
+
+    monkeypatch.setattr(sandbox, "_isolated_worker", isolated)
+
+    def mdf_runs():
+        sandboxed.clear()
+        for name, text in (("m.mdf.json", model.to_json()), ("m.mdf.yaml", model.to_yaml())):
+            answer = client.post("/api/model/import-mdf", files={"file": (name, text.encode(), "text/plain")})
+            assert answer.status_code == 200, answer.text
+        return [run for run in sandboxed if "mdf" in run[0]]
+
+    applied = os_sandbox.available()
+    assert mdf_runs() == [("model.mdf.json", applied), ("model.mdf.yaml", applied)]
+    for path in review.unreviewed_paths():
+        approve(path)
+    assert mdf_runs() == []
+
+
 def test_the_log_names_the_worker_that_ran_each_task(st, tmp_path, caplog):
     """The log says which kind of worker ran a task, so a run on the safe
     path can be told from one on the fast path by reading it (#518): the

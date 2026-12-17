@@ -3,7 +3,8 @@
 Loads the model, enables logging on all nodes, runs with provided inputs,
 and collects per-trial results and logged values.
 
-Supports sandboxed (subprocess) and in-process execution.
+Runs in the model runner, a separate process. The in-process way is for the
+tests only (``in_process.py``, #817).
 """
 
 import contextlib
@@ -13,7 +14,7 @@ import sys
 import numpy as np
 from pathlib import Path
 
-from app.services import model_folder, pass_limit
+from app.services import in_process, model_folder, pass_limit
 from app.services.fresh_source import module_spec
 
 from app.services.sandbox import run_in_sandbox
@@ -180,6 +181,7 @@ def _run_model_inprocess(
     """In-process execution (used as fallback and in tests)."""
     # Assistant-written content runs only once reviewed (#179).
     require_runnable(file_path)
+    in_process.require_tests()  # never in the server (#817)
     import psyneulink as pnl
 
     try:
@@ -502,9 +504,10 @@ def _learn_model_inprocess(
     learning_rate: float | None,
     execution_mode: str | None = None,
 ) -> dict:
-    """In-process learning (used as fallback and in tests)."""
+    """In-process learning (tests only, #817)."""
     # Assistant-written content runs only once reviewed (#179).
     require_runnable(file_path)
+    in_process.require_tests()  # never in the server (#817)
     import psyneulink as pnl
     from app.services.pathway_learning import METRICS
 
@@ -631,6 +634,7 @@ def _get_input_nodes_inprocess(file_path: str, composition_name: str) -> dict:
     """In-process version."""
     # Assistant-written content runs only once reviewed (#179).
     require_runnable(file_path)
+    in_process.require_tests()  # never in the server (#817)
     import psyneulink as pnl
 
     try:

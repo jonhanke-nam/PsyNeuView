@@ -50,7 +50,7 @@ const INFO: SettingsInfo = {
   github_auth: { source: "gh_cli", user: "a-real-person", scopes: ["repo"], has_repo_scope: true },
   features: { debugger_hook: true, level: "full" },
   deployment: { mode: "local" },
-  health: { ok: true },
+  health: { status: "ok", detail: "", path: null },
   updates: { status: "current", last_check_at: 1760000000 },
   os_sandbox: { state: "on", mechanism: "seatbelt", reason: null },
   experimental: { assistant: { enabled: false, active: false, agent: null } },
@@ -157,7 +157,7 @@ describe("collectDiagnostics", () => {
     expect(snap.state.server).toEqual({
       versions: { psyneuview: "0.5.13", psyneuviewCommit: "abc1234", psyneulink: "0.19.1.0", modeciMdf: "0.4.11" },
       deployment: { mode: "local" },
-      health: { ok: true },
+      health: { status: "ok", detail: "", path: null },
       features: { debugger_hook: true, level: "full" },
       githubAuth: { source: "gh_cli", hasRepoScope: true },
       updates: { status: "current", last_check_at: 1760000000 },

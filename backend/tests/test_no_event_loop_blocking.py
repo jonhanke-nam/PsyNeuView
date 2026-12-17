@@ -36,7 +36,7 @@ _BLOCKING_TOKENS = (
 
 # Async endpoints that still call a blocking primitive directly, pending a
 # run_in_threadpool wrap. Tracked in #860 — this set must NOT grow.
-_KNOWN_ASYNC_BLOCKING = {"import_project", "import_mdf"}
+_KNOWN_ASYNC_BLOCKING = {"import_project"}
 
 
 def _is_route_decorator(dec: ast.expr) -> bool:
