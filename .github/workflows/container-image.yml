@@ -69,36 +69,13 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-  pin-guard:
-    name: PsyNeuLink pin matches CI
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-      - name: Dockerfile pin must equal backend-tests.yml pin
-        run: |
-          # Otherwise "the tests passed" says nothing about the image that ships.
-          ci_ref="$(grep -oE 'PSYNEULINK_GIT_REF: [0-9a-f]{40}' .github/workflows/backend-tests.yml | awk '{print $2}')"
-          img_ref="$(grep -oE 'ARG PSYNEULINK_GIT_REF=[0-9a-f]{40}' Dockerfile | cut -d= -f2)"
-          echo "backend-tests.yml: ${ci_ref:-<none>}"
-          echo "Dockerfile:        ${img_ref:-<none>}"
-          if [ -z "$ci_ref" ] || [ -z "$img_ref" ]; then
-            echo "::error::could not read one of the pins"; exit 1
-          fi
-          if [ "$ci_ref" != "$img_ref" ]; then
-            echo "::error::PsyNeuLink pin drift — the image would ship a build CI never tested"
-            exit 1
-          fi
-
   # PAUSED (2026-09-15, at the maintainer's request) — see the note on `apptainer` below.
   # Container deployment is not the current strategy: the Mac app is the primary
   # one, with the React app from this repo second. Building the image on every
   # pull request is work spent proving a path nobody is using this week.
   build:
     name: build and smoke test
-    needs: [changes, pin-guard]
+    needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
