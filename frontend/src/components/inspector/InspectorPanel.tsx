@@ -2198,7 +2198,9 @@ function ElementNamesRow({
                 ...chip,
                 border: "1px solid transparent",
                 outline: "none",
-                width: `${Math.max(2, (d || String(i)).length) + 1}ch`,
+                // Wide enough for the name, with the padding and border on top.
+                boxSizing: "content-box",
+                width: `${Math.max(2, (d || String(i)).length) + 0.5}ch`,
               }}
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--pnv-border-light)"; }}
               onMouseLeave={(e) => { if (document.activeElement !== e.currentTarget) e.currentTarget.style.borderColor = "transparent"; }}
