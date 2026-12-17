@@ -71,8 +71,8 @@ comp.add_projection(processor_to_output)
 # Scheduling
 # ============================================================
 
-# Ensure sensor always runs before output (even without direct projection)
-comp.scheduler.add_condition(sensor, pnl.BeforeNode(output))
+# Ensure sensor always runs before monitor (even without direct projection)
+comp.scheduler.add_condition(sensor, pnl.BeforeNode(monitor))
 
 # Add a dynamic dependency edge from monitor to processor
 comp.scheduler.add_condition(monitor, pnl.AddEdgeTo(processor))

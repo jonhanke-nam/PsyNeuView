@@ -62,7 +62,9 @@ the node's Scheduling section (Settings ▸ Appearance ▸ Scheduling hides it).
 Where PsyNeuLink set the condition itself, as in an episodic memory, the clock is
 a lighter gray and its sentence ends with "set by PsyNeuLink". It
 is placed clear of the nodes, lines, names and badges; a node with no clear
-place near it has no clock, and only the Inspector says it.
+place near it has no clock, and only the Inspector says it. Where a node can
+never run, a yellow triangle takes the clock's place; where it is why the model
+can never finish, a red "no entry". Those two show with the clocks hidden, too.
 
 ## Several conditions, and conflicts
 
@@ -80,6 +82,39 @@ PsyNeuLink keeps one condition a node: a second replaces the first. So:
 6. An order against one of the model's arrows is allowed; PsyNeuView says so.
 7. A condition that can never be met: PsyNeuView warns before adding it, and
    only where it is certain. Elsewhere Stop still works.
+
+## A model that can never finish
+
+A trial goes on until its stopping rule is met: by default, until every node
+has run. Where that is **certain** never to happen, PsyNeuView says so in red
+and doesn't start the run (#799). Editing and saving always work.
+
+- **What is refused:** Run, Run again, Learn, and so stepping, which steps
+  through a run. The page doesn't start it; the server, which checks the model
+  as it has just been built, refuses it too.
+- **What it says:** what happens, why, and what would fix it: "This model can
+  never finish. A trial ends only when every node has run. B waits for the
+  first trial to end, and the first trial waits for B." The Inspector and the
+  Run tab have all three, a node's tooltip the first two, and the sign beside
+  Run the short form. Where the reason isn't a simple one, the conditions are
+  shown and nothing is guessed.
+- **The fixes** are buttons, each with one Undo, such as **Change "all" to
+  "any"**, **Remove the condition**, **Show B** and **Change when a trial
+  ends…**. One that changes a condition is offered only if the trouble would
+  then be gone.
+- **How many trials:** a node that runs only in the first trial makes a second
+  one endless. So a run of two is refused ("This run can't get past trial 1"),
+  and a run of one is not: **Keep only the first trial** does that. Learning starts counting again at each epoch, and an
+  AutodiffComposition at each trial.
+- **Never a guess.** What can't be worked out (a value, a custom condition,
+  exact time, a rule of its own for when a run ends) is run. So is a model that
+  PsyNeuLink would stop with an error of its own.
+- A node that never runs in a model that still finishes is a yellow warning, or
+  nothing where it is switched off on purpose with Never.
+
+Each claim is held against real runs in `backend/tests/test_schedule_checks.py`:
+every refused model has to have hung, in either order PsyNeuLink could have
+taken. `PNV_CASES=1500` tries that many random ones.
 
 What comes first overall: a stopping rule ends the trial even if a node never
 ran; ordering conditions come before the model's arrows; a node's own condition
@@ -99,6 +134,9 @@ decides whether it runs on its turn.
 | Conditions in the Components panel: the items, where one can go and why not | `frontend/src/utils/conditionItems.ts`, `dropCondition.ts` |
 | The form over the graph | `frontend/src/components/graph/ConditionPlacer.tsx` |
 | The banner that says what to click, and where it and the form can lie | `frontend/src/components/graph/GraphBanner.tsx`, `frontend/src/utils/clearPlace.ts` |
+| Whether a model can finish | `frontend/src/utils/scheduleChecks.ts`, `backend/app/services/never_finishes.py` (the same rules, held together by `scheduleCases.json`) |
+| Why, in words, and what would fix it | `frontend/src/utils/scheduleWhy.ts`; each reason and fix is tried on real runs in `frontend/e2e/never-finishes-why.spec.ts` |
+| The box that says so, its buttons, and the sign beside Run | `TroubleNote.tsx`, `Fixes.tsx` and `NeverFinishes.tsx` in `frontend/src/components/inspector/scheduling/` |
 | The clocks on the graph, and where they go | `frontend/src/components/graph/ScheduleMarks.tsx`, `frontend/src/utils/scheduleMarkPlacement.ts` |
 | The Inspector's sections | `frontend/src/components/inspector/scheduling/` |
 

@@ -212,8 +212,13 @@ def _run_model_inprocess(
         if comp is None:
             return {"error": f"Composition '{composition_name}' not found in {file_path}"}
 
+        from app.services.sandbox_worker import _never_finishes, trial_array
+
+        stuck = _never_finishes(comp, module, file_path, inputs)  # #799
+        if stuck:
+            return stuck
+
         # Resolve input mechanism names to actual mechanism objects
-        from app.services.sandbox_worker import trial_array
 
         pnl_inputs = {}
         for var_name, values in inputs.items():
@@ -510,6 +515,11 @@ def _learn_model_inprocess(
         comp = getattr(module, composition_name, None)
         if comp is None or not isinstance(comp, pnl.Composition):
             return {"error": f"Composition '{composition_name}' not found in {file_path}"}
+        from app.services.sandbox_worker import _never_finishes
+
+        stuck = _never_finishes(comp, module, file_path, inputs)  # #799
+        if stuck:
+            return stuck
         if not _is_autodiff(comp):
             # #997: a plain Composition trains through its learning pathways
             # under Python — one shared implementation with the sandbox worker.

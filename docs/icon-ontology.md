@@ -156,6 +156,29 @@ To add or change an icon: draw it on a `0 0 20 20` grid in `currentColor`
 checks), give it a file under `component-icons/`, and add its line to
 `icons.yaml` with its source and meaning, then update the table below.
 
+### The three signs for a schedule (#799)
+
+One component, `components/common/ScheduleSign.tsx`, draws them in all three
+places: after the Scheduling title in the Inspector, beside Run and Start
+Learning, and at the node on the graph. Beside Run there is only ever a red or
+a yellow one: a sign there means that something needs attention.
+
+| Sign | What it says |
+|---|---|
+| **No entry**: a red circle with a white bar | The model can never finish, so it isn't run until this is changed |
+| **Triangle with "!"**, yellow | Look at this: a node can never run. The model still runs |
+| **Clock**, gray | When this node runs is set by a condition. Nothing is wrong |
+
+- The shape says it without the color, and words always go with the sign:
+  beside it, or as its tooltip and accessible name.
+- Where more than one is true, the worst shows.
+- On the graph, zoomed out, the red and yellow ones stay at least 14 pixels
+  wide. They cover nothing: with no clear place at that size, the sign goes
+  further from its node, and gets smaller only as a last resort. The clock
+  shrinks with its node.
+- Never an octagon, which is how PsyNeuLink draws a controller, and never a
+  red outline, which is an output node.
+
 ### Every icon and where it came from
 
 

@@ -6,12 +6,15 @@
  * Each resolves to "placed", "cancelled", or why it couldn't be done.
  */
 import { useScheduleQuestion, type Choice } from "@/stores/scheduleQuestionStore";
-import { againstArrows, contradictions, neverWarning, withCondition, withoutContradiction } from "./scheduleChecks";
+import { useModelStore } from "@/stores/modelStore";
+import { againstArrows, contradictions, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
+import { newTrouble } from "./scheduleWhy";
+import { currentCatalog } from "@/stores/conditionCatalogStore";
 import {
-  lines, partsText, sentence, specCondition, toSpec,
+  lines, partsText, sentence, specCondition, stopStart, toSpec,
   type Catalog, type Condition, type ConditionSpec, type OrderingCondition, type Schedule,
 } from "./schedule";
-import { setCondition, setOrdering, type Dropped } from "./scheduleEdits";
+import { setCondition, setOrdering, setStop, type Dropped } from "./scheduleEdits";
 
 export type Placed = { done: boolean; why?: string };
 const CANCELLED: Placed = { done: false };
@@ -32,7 +35,7 @@ export function joinedSpec(present: Condition, adding: ConditionSpec, how: Join)
 }
 
 const warningFor = (schedule: Schedule, owner: Owner, spec: ConditionSpec, present?: Condition) =>
-  neverWarning(withCondition(schedule, owner.name, specCondition(spec, schedule, present)), owner.name);
+  newTrouble(useModelStore.getState().schedules, schedule, withCondition(schedule, owner.name, specCondition(spec, schedule, present)), currentCatalog(), owner.name);
 
 /** One more condition on when a node runs. */
 export async function addCondition(schedule: Schedule, owner: Owner, adding: ConditionSpec): Promise<Placed> {
@@ -64,10 +67,9 @@ export async function addCondition(schedule: Schedule, owner: Owner, adding: Con
 export async function changeCondition(schedule: Schedule, owner: Owner, spec: ConditionSpec, adding = false): Promise<Placed> {
   const present = schedule.conditions.find((c) => c.owner === owner.name)?.condition;
   const warning = warningFor(schedule, owner, spec, present);
-  // Said already of the condition it has: changing a part of it isn't news.
-  if (warning && warning !== neverWarning(schedule, owner.name)) {
+  if (warning) {
     const answer = await useScheduleQuestion.getState().ask({
-      title: `${owner.name} could never run`,
+      title: warning.level === "error" ? "The model would never finish" : `${owner.name} would never run`,
       cards: [{ label: "New", owner: owner.name, condition: specCondition(spec, schedule, present) }],
       choices: [{ id: "go", words: "", warning }],
       action: adding ? "Add" : "Change",
@@ -75,6 +77,23 @@ export async function changeCondition(schedule: Schedule, owner: Owner, spec: Co
     if (!answer) return CANCELLED;
   }
   return result(await setCondition(schedule, owner, spec, adding));
+}
+
+/** When a trial or a run ends (`spec` null: PsyNeuLink's own rule), saying first when it then never could. */
+export async function changeStop(schedule: Schedule, scale: string, spec: ConditionSpec | null): Promise<Placed> {
+  const present = schedule.stops.find((r) => r.scale === scale)?.condition;
+  const condition = spec && specCondition(spec, schedule, present);
+  const warning = condition && newTrouble(useModelStore.getState().schedules, schedule, withStop(schedule, scale, condition), currentCatalog());
+  if (condition && warning?.level === "error") {
+    const answer = await useScheduleQuestion.getState().ask({
+      title: "The model would never finish",
+      cards: [{ label: "New", owner: "", lead: partsText(stopStart(scale)).trim(), condition }],
+      choices: [{ id: "go", words: "", warning }],
+      action: "Change",
+    });
+    if (!answer) return CANCELLED;
+  }
+  return result(await setStop(schedule, scale, spec));
 }
 
 /** An ordering condition, new or changed (`present`). Two that contradict: the user says which to keep. */
