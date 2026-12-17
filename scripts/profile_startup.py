@@ -46,7 +46,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -111,7 +110,7 @@ def read_startup_times(path: Path) -> list[Start]:
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             rec = json.loads(line)
-            at = datetime.fromisoformat(rec["date"].replace("Z", "+00:00")).timestamp()
+            at = datetime.fromisoformat(rec["date"]).timestamp()
         except (ValueError, KeyError, TypeError, AttributeError):
             continue
         steps = {k: float(v) for k, v in (rec.get("steps") or {}).items() if isinstance(v, (int, float))}
@@ -255,7 +254,7 @@ def timed_import(python: Path, importtime: Path | None = None) -> tuple[float, f
     args = [str(python)] + (["-X", "importtime"] if importtime else []) + ["-c", "import psyneulink"]
     before = os.times()
     started = time.monotonic()
-    proc = subprocess.run(args, capture_output=True, text=True, timeout=900)
+    proc = subprocess.run(args, check=False, capture_output=True, text=True, timeout=900)
     wall = time.monotonic() - started
     after = os.times()
     if proc.returncode != 0:
