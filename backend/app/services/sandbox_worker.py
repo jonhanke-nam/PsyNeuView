@@ -4216,7 +4216,24 @@ def task_model_facts(params):
 
     module = model_facts.build(lambda: load_module(
         params["file_path"], reset_registry=True, tolerate_exec_error=True, text=params.get("text")))
-    return model_facts.facts(module, run=bool(params.get("run")))
+    try:
+        return model_facts.facts(module, run=bool(params.get("run")))
+    finally:
+        # Let go of the model before the next task. Convert asks this worker
+        # four times in a row, and each load built its model while the one
+        # before was still held, by ``sys.modules`` and PsyNeuLink's
+        # registries, until that load replaced it. A wide model was held
+        # twice over with a run on top: 1,700 numbers a trial came to 8 GB in
+        # CI, over the run limit (#806). Nothing else uses this build.
+        import gc
+        import psyneulink as pnl
+        from app.services.pnl_registry import clear_registries
+
+        if sys.modules.get("user_model") is module:
+            del sys.modules["user_model"]
+        del module
+        clear_registries(pnl)
+        gc.collect()
 
 
 def _resolve_cim(mech, comp, direction):
