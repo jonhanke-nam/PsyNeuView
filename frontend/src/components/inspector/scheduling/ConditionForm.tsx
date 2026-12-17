@@ -3,9 +3,10 @@
  * has, then what it needs. The sentence below says what it will do before
  * anything is written. Conditions inside a condition use the same fields.
  */
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/common/Button";
 import { arrowNote } from "@/utils/placeCondition";
+import { nodeField, SEVERAL } from "@/utils/conditionItems";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import {
   catalogEntry, partsText, sentence, sentenceNote, specCondition,
@@ -29,9 +30,6 @@ interface Choices {
   /** PsyNeuLink allows conditions in model time only outside nesting. */
   nested: boolean;
 }
-
-/** Two of PsyNeuLink's names for one thing, by how many nodes: BeforeNode, BeforeNodes. */
-const SEVERAL: Record<string, string> = { BeforeNode: "BeforeNodes", AfterNode: "AfterNodes" };
 
 function offered({ catalog, use, nested }: Choices, inside: boolean): CatalogEntry[] {
   return catalog.conditions.filter((c) =>
@@ -149,6 +147,10 @@ interface FormProps {
   /** Null when it was made, else why not. */
   onSave: (spec: ConditionSpec) => Promise<string | null>;
   onCancel: () => void;
+  /** Chosen already, in the Components panel: what it needs is all there is to ask. */
+  chosen?: { type: string; prefer?: string };
+  /** A node clicked on the graph while this is open: it fills the node field. */
+  clicked?: { varName: string; at: number } | null;
 }
 
 export function ConditionForm(props: FormProps) {
@@ -157,12 +159,33 @@ export function ConditionForm(props: FormProps) {
   return <Form {...props} catalog={catalog} />;
 }
 
-function Form({ catalog, schedule, nested, use, owner, lead, present, saveLabel, fontPx: s, onSave, onCancel }: FormProps & { catalog: Catalog }) {
+function Form({ catalog, schedule, nested, use, owner, lead, present, saveLabel, fontPx: s, onSave, onCancel, chosen, clicked }: FormProps & { catalog: Catalog }) {
   const choices: Choices = { catalog, use, schedule, owner, nested };
   const [draft, setDraft] = useState<Any>(() => {
     if (present) return draftOf(present, catalog);
-    return start(offered(choices, false)[0], choices);
+    if (!chosen) return start(offered(choices, false)[0], choices);
+    const { prefer } = chosen;
+    return start(catalogEntry(catalog, chosen.type)!, choices, prefer ? { dependency: prefer, node: prefer, dependencies: [prefer], nodes: [prefer] } : {});
   });
+  const ref = useRef<HTMLFormElement>(null);
+  // With the condition chosen, the keyboard starts at what it needs.
+  useEffect(() => {
+    if (chosen) ref.current?.querySelector<HTMLElement>("input, select, button")?.focus();
+    // Once, when it opens.
+  }, []);
+  useEffect(() => {
+    if (!clicked) return;
+    setDraft((d) => {
+      if ("keep" in d) return d;
+      const arg = nodeField(catalogEntry(catalog, d.type));
+      if (!arg || !nodeChoices(choices).some((n) => n.value === clicked.varName)) return d;
+      if (arg.kind === "node") return { ...d, args: { ...d.args, [arg.name]: clicked.varName } };
+      const had = d.args[arg.name] as string[];
+      const next = arg.single ? [clicked.varName] : had.includes(clicked.varName) ? had.filter((x) => x !== clicked.varName) : [...had, clicked.varName];
+      return { ...d, args: { ...d.args, [arg.name]: next } };
+    });
+    // Once for each click.
+  }, [clicked?.at]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wrong = problem(draft, choices);
@@ -177,6 +200,7 @@ function Form({ catalog, schedule, nested, use, owner, lead, present, saveLabel,
   };
   return (
     <form
+      ref={ref}
       data-testid="condition-form"
       onSubmit={(e) => {
         e.preventDefault();
@@ -190,7 +214,7 @@ function Form({ catalog, schedule, nested, use, owner, lead, present, saveLabel,
       }}
       style={{ display: "flex", flexDirection: "column", gap: 8, padding: 8, border: "1px solid var(--pnv-border)", borderRadius: 6, fontSize: s(12) }}
     >
-      <Fields draft={draft} choices={choices} onChange={setDraft} inside={false} autoFocus fontPx={s} />
+      <Fields draft={draft} choices={choices} onChange={setDraft} inside={false} autoFocus={!chosen} chosen={!!chosen} fontPx={s} />
       <div data-testid="condition-form-sentence" aria-live="polite" style={{ color: wrong ? "var(--pnv-danger)" : "var(--pnv-text-body)" }}>
         {wrong ?? `${lead} ${partsText(sentence(shown, catalog, { owner: owner ?? undefined }))}.`}
         {!wrong && note && <div style={{ fontSize: s(11), color: "var(--pnv-text-hint)", marginTop: 2 }}>{note}</div>}
@@ -214,8 +238,8 @@ const ARG_LABELS: Record<string, string> = {
 };
 const COMPARATORS = [[">=", "at least"], [">", "more than"], ["<=", "at most"], ["<", "less than"], ["==", "equal to"], ["!=", "not equal to"]];
 
-function Fields({ draft, choices, onChange, inside, autoFocus, fontPx: s }: {
-  draft: Any; choices: Choices; onChange: (d: Any) => void; inside: boolean; autoFocus?: boolean; fontPx: (n: number) => number;
+function Fields({ draft, choices, onChange, inside, autoFocus, chosen, fontPx: s }: {
+  draft: Any; choices: Choices; onChange: (d: Any) => void; inside: boolean; autoFocus?: boolean; chosen?: boolean; fontPx: (n: number) => number;
 }) {
   const id = useId();
   const { catalog } = choices;
@@ -232,7 +256,7 @@ function Fields({ draft, choices, onChange, inside, autoFocus, fontPx: s }: {
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <select
+      {!chosen && <select
         aria-label={inside ? "Condition inside" : "When"}
         data-testid="condition-type"
         autoFocus={autoFocus}
@@ -250,7 +274,7 @@ function Fields({ draft, choices, onChange, inside, autoFocus, fontPx: s }: {
             {g.entries.map((e) => <option key={e.type} value={e.type}>{e.label} — {e.type}</option>)}
           </optgroup>
         ))}
-      </select>
+      </select>}
       {!kept && entry?.args.filter((a) => a.kind !== "other" && a.name !== "rtol").map((a) => {
         const v = draft.args[a.name];
         const fid = `${id}-${a.name}`;

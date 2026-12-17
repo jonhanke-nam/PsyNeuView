@@ -100,7 +100,7 @@ Escape, which every row has.
 | Python script / Standard format (the file's format) | dialog | `layout/Toolbar.tsx` | `format-note` | the format tag beside the model name, "Python script · not standard format" or "Standard format" (#523), with Show tags beside the model name on (#599) | ×, Escape, click outside, the tag again, Convert to Standard Format | no trap |
 | This model (the model card) | dialog | `layout/ModelCard.tsx` | `model-card` | the model title in the toolbar (#422), or "Editing PsyNeuLink" or an autosave warning beside it (#599) | ×, Escape, click outside, the title or the mark again, Save a copy as…, Autosave settings… | no trap |
 | View menu (the Layout menu until #712) | menu | `layout/Toolbar.tsx` | `layout-menu-list` | View ▾, or hovering it while another menu of the bar is open | the View button, click outside, a pick, Escape (View ▸ Layouts first) | takes focus |
-| Tutorials menu | menu | `layout/Toolbar.tsx` | `walkthrough-menu-list` | Tutorials ▾; Help ▸ Tutorials and walkthroughs; hovering it while another menu of the bar is open | the Tutorials button, click outside, a pick | takes focus |
+| Tutorials list | menu | `layout/TutorialsMenu.tsx` | `walkthrough-menu-list` | Help ▾ ▸ Tutorials; PsyNeuView ▾ ▸ Tutorials; Tutorials ▾, when Settings ▸ Appearance ▸ Toolbar shows it (#772) | click outside, a pick, Escape (in Help and PsyNeuView it closes the list first, then the menu) | takes focus |
 | PsyNeuView menu (the app menu, #729) | menu | `layout/HelpMenu.tsx` | `app-menu-list` | PsyNeuView ▾ at the toolbar's left end, or hovering it while another menu of the bar is open | the PsyNeuView button, click outside, a pick | takes focus |
 | Help menu | menu | `layout/HelpMenu.tsx` | `help-menu-list` | Help ▾, or hovering it while another menu of the bar is open | the Help button, click outside, a pick | takes focus |
 | Trial set menu | menu | `inspector/TrialSetBar.tsx` | `trial-set-menu` | Set ▾ beside the Trial set selector in the Run and Learn tabs (#673) | the Set button, click outside, a pick | leaves focus |
@@ -113,6 +113,7 @@ Escape, which every row has.
 | Node context menu | menu | `graph/NodeContextMenu.tsx` | `node-context-menu` | a secondary click (Control-click, right-click) on a node | click outside, a pick | leaves focus |
 | Add a ParameterEstimationComposition | dialog | `graph/ParameterEstimationDialog.tsx` | `pec-dialog` | adding a ParameterEstimationComposition from the Components panel (#620): it asks for `parameters`, `outcome_variables` and `optimization_function` first | ×, click outside, Cancel, Add | trap |
 | Which way does the projection go? | menu | `graph/ProjectionDirectionChooser.tsx` | `projection-direction-chooser` | a projection from the Components panel with Settings ▸ General ▸ Connecting with a projection set to Either order, when PsyNeuLink can connect the two nodes both ways (#618) | click outside, a pick | leaves focus |
+| After which node should … run? (a condition from the Components panel) | dialog | `graph/ConditionPlacer.tsx` | `condition-placer` | putting a condition from the Components panel on a node, when it needs another node or a number (#770) | ×, Cancel, Add; a click on a node of the graph chooses that node; it stays while its both, either or replace question is open | no trap |
 | Port chooser | menu | `graph/PortChooser.tsx` | `port-chooser` | dragging a connection onto a node with several input ports; from a control mechanism, which parameter; from a gating mechanism, which port (#253) | click outside, a pick | leaves focus |
 | Arrow context menu | menu | `graph/GraphMenus.tsx` | `edge-context-menu` | a secondary click on an arrow (#261) | click outside, a pick | leaves focus |
 | Canvas context menu | menu | `graph/GraphMenus.tsx` | `canvas-context-menu` | a secondary click on empty canvas (#261) | click outside, a pick | leaves focus |
@@ -160,7 +161,8 @@ needs a ×.
 |---|---|---|
 | The drop target while a file is dragged over the window | `App.tsx` | goes away with the drag |
 | The walkthrough's spotlight and pointer | `graph/TourOverlay.tsx` | pointer-events none; the walkthrough bar (a real row, not an overlay) has Stop |
-| The canvas gesture hints and the stale-graph banner | `graph/GraphCanvas.tsx` | status; Escape there cancels the gesture, which runs before the stack |
+| The banner that says what to click, for each gesture on the canvas | `graph/GraphBanner.tsx` | status; lies where it covers nothing, else in a row above the graph (#770); Escape cancels the gesture, which runs before the stack |
+| The stale-graph banner | `graph/GraphCanvas.tsx` | status |
 | The drop strips while the bottom panel is dragged to dock it (#533) | `layout/PanelDockDrag.tsx` | shown only during the drag, pointer-events none; Escape cancels the drag |
 | A submenu of the toolbar's menus: File ▸ Open, Open Recent, Import; View ▸ Layouts (#712) | `layout/menuBar.tsx` | part of the menu it opens from, listed above with it: it closes with that menu, and before it on Escape (useDismiss), on Left, or when another row of the menu is hovered |
 | The GSC legend | `graph/GSCLegend.tsx` | canvas furniture with its own hide button and a remembered position |
