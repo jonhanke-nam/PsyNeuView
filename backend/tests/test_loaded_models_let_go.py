@@ -8,13 +8,16 @@ runner grew past 2 GB.
 
 import gc
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import psyneulink as pnl
 import pytest
+from fastapi.testclient import TestClient
 
+from app.main import app
 from app.services import pnl_registry, sandbox_worker
 
 DEMO = str(Path(__file__).resolve().parents[1] / "demos" / "stroop_with_control.py")
@@ -53,6 +56,15 @@ def test_earlier_models_are_let_go(tmp_path, function_built, request):
         assert any(isinstance(v, pnl.Composition) for v in vars(module).values())
         most = max(most, alive() - start)
     assert most <= 9, "of 14 loaded"
+
+
+@pytest.mark.skipif(shutil.which("dot") is None, reason="needs the Graphviz programs")
+def test_a_picture_says_how_long_the_model_took_to_build(tmp_path):
+    model = tmp_path / "slow.py"
+    model.write_text("import time\ntime.sleep(1)\n" + Path(DEMO).read_text())
+    answer = TestClient(app).post("/api/model/show-graph", json={
+        "file_path": str(model), "composition_name": "Stroop_model", "options": {}}).json()
+    assert 1 <= answer["buildSeconds"] <= answer["seconds"]
 
 
 def test_a_graph_scheduler_without_the_cache_is_fine(monkeypatch):

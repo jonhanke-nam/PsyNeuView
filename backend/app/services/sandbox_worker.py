@@ -60,6 +60,7 @@ if __name__ == "__main__":
             print(f"[guard] the install couldn't be write-protected: {_protect.get('reason')}", file=sys.stderr,
                   flush=True)
 import re
+import time
 import warnings
 
 # Suppress noisy warnings
@@ -3733,6 +3734,7 @@ def task_show_graph(params):
     """
     import psyneulink as pnl
 
+    started = time.perf_counter()
     file_path = params["file_path"]
     comp_name = params["composition_name"]
     options = params.get("options", {})
@@ -3765,6 +3767,7 @@ def task_show_graph(params):
         comp = find(carried_on)
     if comp is None or not isinstance(comp, pnl.Composition):
         return missing_composition_error(module, comp_name)
+    built = time.perf_counter()
 
     # show_pytorch is an AutodiffComposition-only kwarg; a plain Composition's
     # show_graph rejects it outright (at any value), so drop it for non-autodiff
@@ -3806,7 +3809,10 @@ def task_show_graph(params):
     for left in drawn["leftOff"]:
         if left.get("detail"):  # PsyNeuLink's own words are for the log, not the page
             sys.stderr.write(f"[show_graph] {comp.name}, {left['option']}: {left.pop('detail')}\n")
-    return {"svg": drawn.pop("picture"), **drawn}
+    # How long it took, and how much of that was the model's own code: the tab
+    # says so when a picture is slow (#773).
+    return {"svg": drawn.pop("picture"), **drawn,
+            "buildSeconds": round(built - started, 2), "seconds": round(time.perf_counter() - started, 2)}
 
 
 # Not one of show_graph's own failures, so it isn't remembered
