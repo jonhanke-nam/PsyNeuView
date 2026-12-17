@@ -299,5 +299,6 @@ The one control is **Settings ▸ Developer ▸ Under development ▸ Show what'
 | File menu | The **Developer / Tests…** entry (open a PsyNeuLink pytest test as a model) | badge after the entry |
 | Settings ▸ Open menu | The *show* switches for the catalogs above read as on and are disabled; the rows carry the badge when developer mode alone shows them (the catalogs under development always sit below the everyday sections, whoever shows them) | badge after the row's name; tooltip *"Always shown in developer mode"* |
 | Settings ▸ Folders | The rows of the catalogs under development carry the badge under the same rule | badge after the row's name |
-| Settings ▸ Developer (advanced) | Nothing: the section is always listed. Its developer-only groups carry the "for developers" badge whether or not the mode is on | badge on the groups; "(advanced)" in the sidebar |
+| Settings ▸ Developer (advanced) | The section is always listed, and developer mode adds one group: **Automatic problem reports** (#796), being built. Its other developer-only groups carry the "for developers" badge whether or not the mode is on | badge on the groups; "(advanced)" in the sidebar |
+| Bottom right, once | The question **Help fix problems automatically?** (#796), until it is answered | badge after the question |
 | Mac app (separate repo) | Its developer menu items, all branches in Switch Branch, and *Open as GitHub issue* in Report a Problem | to be marked there (PsyNeuView-MacApp) |

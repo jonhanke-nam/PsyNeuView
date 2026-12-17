@@ -196,6 +196,7 @@ Everything you can open and where it lives, in File ▸ Open's order, one row ea
 - the **managed PsyNeuLink copies** and **kept official releases** with size, last used and Remove, and the known checkouts (folded)
 - **Keep your checkouts current** (folded): per checkout, Check for upstream changes and Pull on launch, both off by default, with the remote branch, behind or up to date, last checked and the last launch's pull (#1304)
 - *Mac app only:* which PsyNeuView runs: included with the app, or a checkout (folded)
+- *Developer mode only:* **Automatic problem reports** (#796), off by default and being built: **Help fix problems automatically**, the list of what a report would hold and never holds, **See what would be sent…** and, while on, the random ID with **New ID** ([below](#automatic-problem-reports-being-built-796)). Nothing can be sent yet
 - **Developer tools** (#729): inside the Mac app its Development menu — Switch branch… and Pull now (a checkout only), Run self-check…, Open API docs, Copy backend URL, Reveal in Finder, Open in editor, Copy app diagnostics — which need developer mode as their menu items do (disabled with a tooltip saying so), and **Re-run setup…** (the Setup Wizard) for everyone; in a browser, Open API docs and Copy backend URL; not on a hosted PsyNeuView
 
 Developer follows Problem reports in the list rather than being pinned to
@@ -544,3 +545,45 @@ the app) choose how:
   says so and offers the other ways.
 - **Send to**: the address reports go to. Empty means the PsyNeuView team's
   contact, shown in the field.
+
+## Automatic problem reports (being built, #796)
+
+The aim: someone who agrees once helps fix crashes, errors and memory growth
+without writing a report. **Today nothing can be sent.** There is no address
+and no network code, and `backend/tests/test_auto_reports_never_send_796.py`
+fails if any appears. What exists is the list, the question, the switch and a
+way to look at a report, all in developer mode only.
+
+**The fixed list** is `backend/app/services/auto_reports/fields.py`. Every fact
+has a type, and no type is free text: a number within limits, one of a fixed set
+of words, text of a fixed shape (a version, a date), or words copied from the
+program's published source. What isn't on the list is dropped as the report is
+made, and a test holds a second copy of the list, so a fact can't be added
+without meaning to.
+
+| A report would hold | Never |
+|---|---|
+| Versions of PsyNeuView, PsyNeuLink and Python | Models: code, names, inputs, results, weights |
+| System, Mac model, processor, memory size | What an error says about the model |
+| Memory and processor use since the start, with how many models were opened | Names and contents of files and folders |
+| Start, run and learning times, and how each ended | Diary notes, dictation, assistant conversations |
+| Crashes: the kind, and what PsyNeuView was doing | Screenshots, names, addresses, passwords, keys |
+| Errors: the kind, and where in the program's own code | |
+| Which features are used, as counts | |
+| The day, and a random ID that can be replaced | |
+
+**Errors without their message.** A message can quote someone's code, and no
+cleaning catches everything, so the message is never read. Instead the report
+looks up the line that raised the error in PsyNeuLink's or PsyNeuView's published
+source and takes the words written there, with a gap for each value: *"Noise
+parameter (…) for … must be a float, function, or array/list of these."* A file
+that isn't exactly as published (your own PsyNeuLink checkout or fork, an edited
+file) isn't named at all (`auto_reports/published.py`).
+
+**Memory over a session** (`auto_reports/session_memory.py`) is noted for the
+server and the model runner at the start, whenever a model opens, and once a
+minute if it changed. It is kept in memory for the session only.
+
+**The answer** is in `~/.psyneuview.json` under `automatic_reports`, always with
+`agreed_to_send: false`: saying yes today isn't agreeing to send, so that will be
+asked again. A container or hosted PsyNeuView has none of this.
