@@ -324,6 +324,7 @@ def install_ready_update(
         deadline = started + timeout_s
         while job.status in ("pending", "running") and time.time() < deadline:
             time.sleep(0.25)
+        _log_step_times(job)
         if job.status == "succeeded":
             record["outcome"] = "succeeded"
             read = after_info
@@ -356,6 +357,20 @@ def install_ready_update(
     else:
         logger.warning("pnl_updates: %s", record["detail"])
     return record
+
+
+def _log_step_times(job) -> None:
+    """The install job's own step times (``✓ clone/fetch in 1.2s`` …) into
+    the server log, which the Mac app keeps as the launch log (#842): the job
+    log alone lives only in memory, so a slow update left no record of where
+    its time went."""
+    try:
+        for line in list(job.log):
+            text = line.strip()
+            if text.startswith(("✓ ", "✗ ", "Total: ")):
+                logger.info("pnl_updates: install step: %s", text)
+    except Exception:  # noqa: BLE001 — a report must never stop the start
+        logger.debug("pnl_updates: couldn't log the install's step times", exc_info=True)
 
 
 # ── What Settings and Report a Problem read ───────────────────────────
@@ -490,14 +505,24 @@ def run_at_start() -> dict:
             # GitHub off (#639): the ready update stays ready for a start with it on.
             outcome["detail"] = "GitHub is turned off"
         elif should_install_at_start(current, info, auto):
+            # The Mac app watches for this line to tell a real install from a
+            # quick check (PsyNeuView-MacApp#143); keep it as written.
             logger.info("pnl_updates: installing the ready update before starting")
+            # And the same as a phase line of its own (#842), which is sturdier
+            # to watch for than a log message: ``PNV-START pnl-install begin``.
+            from app.services import startup_phases
+
+            installing = startup_phases.Phase("pnl-install")
+            installing.begin(f"{info.get('repo')} @ {info.get('branch')}")
             record = install_ready_update(get_install_manager(), info=info)
             if record.get("outcome") == "succeeded":
                 outcome["install"] = "installed"
                 outcome["detail"] = str(record.get("detail") or "installed the ready update")
+                installing.end(outcome["detail"])
             else:
                 outcome["install"] = "failed"
                 outcome["detail"] = str(record.get("detail") or "the install did not finish")
+                installing.fail(outcome["detail"])
         elif not auto:
             outcome["detail"] = "automatic updates are off"
         elif not current.get("update_ready"):
@@ -511,7 +536,10 @@ def run_at_start() -> dict:
     try:
         from app.services import checkout_updates
 
-        outcome["pulled"] = len(checkout_updates.pull_on_launch())
+        # The checkouts in use first, before the model runner loads them; the
+        # rest alongside the start (#842), which needn't wait for them.
+        outcome["pulled"] = len(checkout_updates.pull_on_launch(in_use=True))
+        checkout_updates.pull_others_in_background()
     except Exception:  # noqa: BLE001
         logger.exception("pnl_updates: pulling checkouts at launch failed")
     if _scheduler is None:

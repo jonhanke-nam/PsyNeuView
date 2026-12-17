@@ -371,12 +371,38 @@ def check_enabled(*, config_file: Optional[Path] = None) -> list[dict]:
     return results
 
 
-def pull_on_launch(*, config_file: Optional[Path] = None) -> list[dict]:
+def pull_others_in_background(*, config_file: Optional[Path] = None) -> threading.Thread:
+    """Pull the checkouts not in use on a thread of their own (#842): on the
+    owner's Mac that took 1.8 to 2.8 s of a 5 s start, before PsyNeuLink
+    loaded, for code nothing running uses. Each pull logs its own outcome."""
+    thread = threading.Thread(
+        target=lambda: _pull_others_logged(config_file),
+        name="pull-checkouts-at-start",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
+def _pull_others_logged(config_file: Optional[Path]) -> None:
+    try:
+        pull_on_launch(config_file=config_file, in_use=False)
+    except Exception:  # noqa: BLE001 — a background pull must never take the server down
+        logger.exception("checkout_updates: pulling checkouts at launch failed")
+
+
+def pull_on_launch(*, config_file: Optional[Path] = None, in_use: Optional[bool] = None) -> list[dict]:
     """At start: pull every checkout whose "Pull on launch" is on. A PsyNeuLink
-    checkout in use that moved restarts the model runner, so it runs the new code."""
+    checkout in use that moved restarts the model runner, so it runs the new code.
+
+    ``in_use`` narrows it (#842): ``True`` pulls only the checkouts in use,
+    which must land before the model runner loads them; ``False`` only the
+    others, which the start needn't wait for. ``None`` pulls all of them."""
     results = []
     for entry in list_checkouts(config_file=config_file):
         if not (entry["pull_on_launch"] and entry["is_checkout"]):
+            continue
+        if in_use is not None and bool(entry["in_use"]) != in_use:
             continue
         try:
             result = pull(entry["path"], config_file=config_file)

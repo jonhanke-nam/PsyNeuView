@@ -10,7 +10,9 @@ announces itself on **stdout**, one line per event, flushed at once::
 
 ``<event>`` is ``begin``, ``end`` or ``skip``; ``elapsed`` appears on ``end``
 only. The phases, in order: ``migrate``, ``pnl-update``, ``import-psyneulink``,
-``warm-worker``, and finally ``ready`` (an ``end`` alone, whose ``elapsed`` is
+``warm-worker``, and finally ``ready``. Inside ``pnl-update``, a
+``pnl-install`` phase is reported only when an update really installs (#842),
+so the app can tell a long install from a quick check by its ``begin`` (an ``end`` alone, whose ``elapsed`` is
 the whole start, since the process began). The same events go to the normal
 logger in plain words, so the Logs window reads naturally.
 
@@ -37,6 +39,7 @@ EVENTS = ("begin", "end", "skip")
 HUMAN_NAMES = {
     "migrate": "Moving working copies and layouts to their current folders",
     "pnl-update": "Installing a ready PsyNeuLink update",
+    "pnl-install": "Installing the PsyNeuLink update itself",
     "import-psyneulink": "Loading PsyNeuLink in the model runner",
     "warm-worker": "Warming up the model runner",
     "ready": "Ready to serve",
