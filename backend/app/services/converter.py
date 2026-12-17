@@ -10,7 +10,6 @@ to `import psyneulink as pnl` with all bare PNL class references prefixed.
 """
 
 import io
-import os
 import re
 import shutil
 import tokenize
@@ -19,8 +18,7 @@ from pathlib import Path
 from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from app.services.clone_manager import artifact_path
-from app.services import model_folder
-from app.services.fresh_source import module_spec
+from app.services import model_compare
 from app.services.file_writer import write_model_source
 
 
@@ -194,141 +192,57 @@ def _protection_header(path) -> list[str]:
 def convert_to_standard_format(
     file_path: str,
     backup: bool = True,
-) -> str:
+) -> tuple[str, str]:
     """Convert a free-form .py file to standardized format.
 
     Executes the file, introspects the PsyNeuLink objects, and generates
-    a new file in the standard format. Backs up the original.
+    a new file in the standard format. The two are compared before anything
+    is written (#806): a conversion that would change the model raises
+    ``model_compare.NotTheSame``. Backs up the original.
 
-    Returns the new source code.
+    Returns the new source code, and what was compared in words.
     """
-    import psyneulink as pnl
-    import importlib.util
-    import sys
-
     path = Path(file_path)
     # Assistant-written content runs only once reviewed (#179).
     require_runnable(file_path)
+    if assistant_review.is_tracked(file_path):
+        raise ValueError(
+            "the AI assistant wrote this file, and changed code has to be reviewed before it may run, so the "
+            "converted model can't be compared with this one. Nothing was changed."
+        )
     original_source = path.read_text()
+
+    new_source = standard_source(file_path)
+    compared = model_compare.require_same(file_path, new_source)
+    if path.read_text() != original_source:
+        raise ValueError("the file changed while it was being converted. Nothing was changed; try again.")
 
     # Back up original (redirected out of tree for managed clones — #349)
     if backup:
         backup_path = artifact_path(path.with_suffix(".original.py"))
         shutil.copy2(path, backup_path)
 
-    # Converting runs the model. Under the operating-system sandbox (#311)
-    # it runs in a sandboxed process of its own, not in the server, so a
-    # model converted here is held to the same boundary as one loaded.
-    from app.services import os_sandbox
-
-    with os_sandbox.for_model(file_path):  # the decision follows this model (#200)
-        refused = os_sandbox.refusal()
-        if refused and not os.environ.get(_IN_SANDBOX_ENV):
-            raise os_sandbox.SandboxRefused(refused)
-        if os_sandbox.active() and not os.environ.get(_IN_SANDBOX_ENV):
-            new_source = _standard_source_in_sandbox(file_path)
-        else:
-            new_source = standard_source(file_path)
     write_model_source(path, new_source, reason="convert", detail="convert to standard format")
-    return new_source
-
-
-_IN_SANDBOX_ENV = "PSYNEUVIEW_CONVERTER_IN_SANDBOX"
-_SOURCE_MARKER = "###PSYNEUVIEW_CONVERTED###"
-
-# The sandboxed converter: applies the policy before importing anything of
-# the app's or the model's, then runs the same generation as in-process.
-_SANDBOXED_CONVERT = """
-import json, os, sys
-sys.path.insert(0, sys.argv[2])
-from app.services import os_sandbox_apply
-if os_sandbox_apply.apply_from_env() is not None:
-    os_sandbox_apply.become_subreaper()
-from app.services.converter import standard_source
-from app.services.assistant.review import UnreviewedAssistantCode
-from app.services.assistant.import_guard import UnreviewedImport
-applied = (os_sandbox_apply.applied() or {}).get("key")
-try:
-    out = {"source": standard_source(sys.argv[1])}
-except UnreviewedAssistantCode as e:
-    out = {"unreviewed": e.path, "message": str(e)}
-except UnreviewedImport as e:
-    out = {"unreviewed": e.path, "message": str(e), "state_unreadable": bool(e.state_unreadable)}
-except BaseException as e:
-    out = {"error": str(e), "type": type(e).__name__}
-out["os_sandbox_applied"] = applied
-print(%r + json.dumps(out), flush=True)
-os_sandbox_apply.end_own_children(time_limit=1.0)
-""" % _SOURCE_MARKER
-
-
-def _standard_source_in_sandbox(file_path: str) -> str:
-    import json
-    import subprocess
-    import sys
-
-    from app.services import os_sandbox
-    from app.services.assistant.review import UnreviewedAssistantCode
-
-    policy = os_sandbox.policy(model_path=file_path)
-    env = os_sandbox.launch_env(policy)
-    env[_IN_SANDBOX_ENV] = "1"
-    backend_root = str(Path(__file__).resolve().parents[2])
-    from app.services import run_limits
-    from app.services.sandbox import _end_group
-    started: list = []
-    # Watched against the run limits like every model run (#179, B3).
-    watch = run_limits.Watch(lambda: started[0].pid if started else None, _end_group)
-    try:
-        from app.services import bounded_run
-        proc = bounded_run.run([sys.executable, "-c", _SANDBOXED_CONVERT, file_path, backend_root],
-                               env=env, timeout=300, cwd=str(Path(file_path).parent), on_start=started.append)
-    finally:
-        reason = watch.stop()
-        os_sandbox.discard_scratch(policy["scratch"])
-        os_sandbox.sweep_survivors()
-    if reason:
-        raise run_limits.RunStopped(reason, run_limits.message(reason))
-    lines = [ln for ln in (proc.stdout or "").splitlines() if ln.startswith(_SOURCE_MARKER)]
-    if not lines:
-        tail = (proc.stderr or "").strip().splitlines()[-1:] or ["no output"]
-        raise RuntimeError(f"the sandboxed conversion didn't finish: {tail[0]}")
-    out = json.loads(lines[-1][len(_SOURCE_MARKER):])
-    if out.get("os_sandbox_applied") != policy.get("key"):
-        raise os_sandbox.SandboxRefused("The conversion should have run sandboxed and its process didn't prove it was.")
-    if out.get("unreviewed"):
-        from app.services.assistant import review as _review
-        raise UnreviewedAssistantCode(out["unreviewed"], out.get("message"),
-                                      reason=_review.REASON_UNREADABLE if out.get("state_unreadable") else None)
-    if "error" in out:
-        # The same kind of error as in-process, so callers and messages match.
-        kind = {"ValueError": ValueError, "SyntaxError": SyntaxError, "ImportError": ImportError,
-                "ModuleNotFoundError": ModuleNotFoundError, "NameError": NameError,
-                "PermissionError": PermissionError}.get(out.get("type"), RuntimeError)
-        raise kind(out["error"])
-    return out["source"]
+    return new_source, compared
 
 
 def standard_source(file_path: str) -> str:
-    """Run the model at ``file_path`` and generate its source in the
-    standard format from the live objects. Writes nothing."""
+    """The model at ``file_path`` written out in the standard format. It is
+    built in the model worker, so under the operating system's sandbox and
+    the run limits, and without the runs its script starts. Writes nothing."""
+    from app.services.sandbox import run_in_sandbox
+
+    answer = run_in_sandbox("standard_source", {"file_path": file_path})
+    if "source" not in answer:
+        raise ValueError(answer.get("refused") or answer.get("error"))
+    return answer["source"]
+
+
+def source_of(module, file_path: str) -> str:
+    """The worker's half: the source generated from ``module``'s live objects."""
     import psyneulink as pnl
-    import importlib.util
-    import sys
 
     path = Path(file_path)
-    require_runnable(file_path)
-    original_source = path.read_text()
-
-    # Execute to get live objects, with the import guard watching its imports
-    # (#179). Entered before the module is registered: the guard's refresh
-    # drops stale user modules from sys.modules, and this one is new.
-    with assistant_review.guard_imports():
-        spec = module_spec("user_model_convert", file_path)  # from source, never a stale .pyc (#481)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules["user_model_convert"] = module
-        with model_folder.on_path(file_path):  # helpers next to it import (#494)
-            spec.loader.exec_module(module)
 
     # Collect all PsyNeuLink objects from the module namespace
     mechanisms = {}
@@ -370,7 +284,6 @@ def standard_source(file_path: str) -> str:
     # is preserved and the user gets a clear explanation.
     uncovered = _uncovered_graph_nodes(top_level, mechanisms, compositions)
     if uncovered or not top_level:
-        del sys.modules["user_model_convert"]
         if not top_level:
             raise ValueError(
                 "no top-level Composition is exposed as a module-level "
@@ -400,9 +313,6 @@ def standard_source(file_path: str) -> str:
     projections = dict(sorted(projections.items()))
     compositions = dict(sorted(compositions.items()))
     top_level = dict(sorted(top_level.items()))
-
-    # Clean up
-    del sys.modules["user_model_convert"]
 
     # Generate standardized source
     current_version = getattr(pnl, "__version__", "unknown")

@@ -68,7 +68,26 @@ changes — every audit should re-verify each:
 | 2D-variable MatrixTransform on import         | #84   | Open — bug, needs detection   |
 | Scheduler Conditions lossy on round-trip      | #85   | Open — bug, needs detection   |
 | Stateful / `time_derivative` parameter exec   | #87   | Open — gap, needs test        |
-| Inline projections dropped by `convert_to_standard_format` | #101 | Open — bug, MDF-imported source |
+| Inline projections dropped by `convert_to_standard_format` | #101 | An import is no longer converted (#765), so it no longer happens on import |
+
+### Faults in PsyNeuLink, and what PsyNeuView does about each (#765)
+
+Found with PsyNeuLink 0.20.2.0 by exporting every bundled model and importing
+it again. None has been sent to PsyNeuLink.
+`backend/tests/mdf/test_every_model_round_trip.py` repeats the check in CI for
+every model, in both formats, and lists the models that can't come back the
+same.
+
+| What PsyNeuLink does | What PsyNeuView does |
+|---|---|
+| The JSON writer stops on a list of arrays of different lengths (XOR Learning), and the YAML writer puts Python objects (`!!python/...`) in the file | Turns the values into plain lists and numbers first (`_mdf_plain` in `sandbox_worker.py`) |
+| The script it makes from a file writes `(OWNER_VALUE, n)` as a list, which PsyNeuLink refuses | Put right after the script is made (`mdf_script.py`) |
+| That script gives nodes roles only learning may assign (`SAMPLE`), which PsyNeuLink refuses | The same |
+| That script gives a `DriftDiffusionIntegrator` a variable of the wrong shape, so each trial's response time has the earlier ones added to it | The same |
+| A Python function of the model's own can't be written, and ends in "maximum recursion depth exceeded", or is written as a name that can't be read back | Says which component and why |
+| Learning pathways aren't read back (the weights are) | Says so before the export |
+| A recurrent mechanism's learning, and settings such as `hetero=0` or `integration_rate=1`, are left out and come back as defaults | Says which before the export |
+| Monitored components with weights, and an `LCControlMechanism` with its objective mechanism, aren't read back | Says so before the export |
 
 The harness that re-runs these on demand is **#88** (still open) — once
 it lands, a "version-bump audit" mode there should be the single command

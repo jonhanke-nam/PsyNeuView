@@ -58,6 +58,29 @@ test.describe("MDF export warns about known round-trip gaps", { tag: "@ci" }, ()
     await expect(dialog.getByTestId("mdf-gap-83")).toHaveCount(0);
   });
 
+  // #765: PsyNeuLink writes the file without a word about what it leaves out.
+  test("a model that won't come back the same says which part is lost, and why", async ({ page }) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "mdf-gaps-"));
+    const model = path.join(dir, "own_function.py");
+    writeFileSync(
+      model,
+      `import psyneulink as pnl
+
+def double(variable):
+    return variable * 2
+
+doubler = pnl.ProcessingMechanism(name="doubler", function=double)
+comp = pnl.Composition(name="comp", pathways=[doubler])
+`,
+    );
+    const dialog = await openSaveCopy(page, model);
+    await formatSelect(page).selectOption("mdf-yaml");
+    const gap = dialog.getByTestId("mdf-gap-765");
+    await expect(gap).toBeVisible({ timeout: 30_000 });
+    await expect(gap).toContainText("doubler");
+    await expect(gap).toContainText("MDF has no way to hold one");
+  });
+
   test("a plain model gets no gap warnings", async ({ page }) => {
     const dialog = await openSaveCopy(page, fixturePath("two_mech_projection"));
     await formatSelect(page).selectOption("mdf-json");
