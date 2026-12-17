@@ -151,6 +151,23 @@ def test_a_start_from_before_the_report_was_replaced_tells_its_own_report():
         runner_report._state = real
 
 
+def test_a_star_import_starts_a_runner_that_was_stopped(tmp_path, monkeypatch):
+    """A runner whose process ended says nothing again until it is started:
+    the conversion waited its whole two minutes and gave up (#840)."""
+    import time
+
+    _stub(tmp_path, monkeypatch, sandbox.READY_MARKER + json.dumps(FACTS))
+    worker = sandbox._get_warm_worker()
+    worker._kill(worker._proc)
+    runner_report.forget()
+    source = "from psyneulink import *\na = TransferMechanism()\n"
+    t0 = time.time()
+    converted, was = converter.convert_star_imports(source)
+    assert was and "pnl.TransferMechanism" in converted
+    assert time.time() - t0 < 30
+    assert worker.is_alive()
+
+
 def test_a_pool_workers_end_says_nothing_about_psyneulink():
     runner_report.ready(FACTS)
     sandbox._PoolMember(None)._report_start("ended while starting", None)

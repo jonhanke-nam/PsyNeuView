@@ -296,6 +296,13 @@ class WarmWorker:
     def is_alive(self) -> bool:
         return self._proc is not None and self._proc.poll() is None
 
+    def ensure_started(self) -> None:
+        """Start it if its process has ended, as a task would. A start already
+        under way is waited for, never repeated, and what it knew is kept."""
+        with self._lock:
+            if not self.is_alive():
+                self._restart()
+
     def send_task(
         self,
         task: str,

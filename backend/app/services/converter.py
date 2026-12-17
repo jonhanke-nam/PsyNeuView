@@ -58,8 +58,13 @@ def _get_pnl_public_names() -> set[str]:
     """
     from app.services import runner_report, sandbox
 
-    if runner_report.facts() is None:
-        sandbox._get_warm_worker()
+    if runner_report.current()["status"] == "unknown":
+        worker = sandbox._get_warm_worker()
+        # A runner whose process has ended says nothing until something
+        # starts it again: start it, rather than wait the whole time limit
+        # for nothing (the rc4 batch, #840).
+        if worker is not None:
+            worker.ensure_started()
     facts = runner_report.wait(sandbox.WORKER_READY_TIMEOUT)["facts"]
     return set(facts["public_names"]) if facts else set()
 
