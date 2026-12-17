@@ -49,6 +49,7 @@ export function requestSave(opts: SaveRequestOptions = {}): Promise<boolean> {
  */
 export const SAVE_COPY_EVENT = "psyneuview:save-copy";
 
-export function requestSaveCopy(): void {
-  window.dispatchEvent(new CustomEvent(SAVE_COPY_EVENT));
+/** `convert`: Save a converted copy as… (#806), the copy in the standard format. */
+export function requestSaveCopy(opts: { convert?: boolean } = {}): void {
+  window.dispatchEvent(new CustomEvent(SAVE_COPY_EVENT, { detail: opts }));
 }

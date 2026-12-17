@@ -195,7 +195,8 @@ export function formatLabeledValue(
     return jsonRound(value, maxLen);
   }
 
-  const parts = labels.map((name, i) => `${name}:${roundNum(flat[i])}`);
+  // A name left blank shows its place instead (#827).
+  const parts = labels.map((name, i) => `${name || i}:${roundNum(flat[i])}`);
   const full = `{${parts.join(", ")}}`;
   return full.length > maxLen ? full.slice(0, maxLen - 1) + "…" : full;
 }
@@ -224,7 +225,7 @@ export function formatDelta(
   if (!Array.isArray(currFlat) || !Array.isArray(prevFlat)) return null;
 
   const nameFor = (i: number) =>
-    labels && labels.length === currFlat.length ? labels[i] : `[${i}]`;
+    labels && labels.length === currFlat.length && labels[i] ? labels[i] : `[${i}]`;
 
   const parts: string[] = [];
   for (let i = 0; i < currFlat.length; i++) {
@@ -252,7 +253,7 @@ export function labeledValueLines(
   if (!labels) return null;
   const flat = flattenIfSingleOuter(value);
   if (!Array.isArray(flat) || flat.length !== labels.length) return null;
-  return labels.map((name, i) => `${name}: ${roundNum(flat[i])}`);
+  return labels.map((name, i) => `${name || i}: ${roundNum(flat[i])}`);
 }
 
 /**
@@ -366,4 +367,62 @@ export function portElementLabels(
       ? resolved
       : Array.from({ length: size }, (_, i) => `[${i}]`);
   });
+}
+
+/**
+ * The element-names file with one port's names set (#827): written under the
+ * port, which wins over the node's shorthand. Names left blank stay blank, so
+ * each keeps its place; all blank takes the port's entry out. The rest of the
+ * file is kept as it is. A new object; `labels` is not changed.
+ */
+export function withPortElementNames(
+  labels: ModelLabels | null | undefined,
+  nodeName: string,
+  kind: "input" | "output",
+  portName: string,
+  names: string[],
+): ModelLabels {
+  const next: Record<string, any> = JSON.parse(JSON.stringify(labels ?? {}));
+  const portsKey = kind === "input" ? "input_ports" : "output_ports";
+  const key = next[nodeName] || !next[nodeName.replace(/-\d+$/, "")] ? nodeName : nodeName.replace(/-\d+$/, "");
+  const trimmed = names.map((n) => n.trim());
+  const node = (next[key] ??= {});
+  const ports = (node[portsKey] ??= {});
+  if (trimmed.some((n) => n)) {
+    ports[portName] = { ...(ports[portName] ?? {}), element_names: trimmed };
+  } else if (ports[portName]) {
+    delete ports[portName].element_names;
+    if (Object.keys(ports[portName]).length === 0) delete ports[portName];
+  }
+  if (Object.keys(ports).length === 0) delete node[portsKey];
+  if (Object.keys(node).length === 0) delete next[key];
+  return next as ModelLabels;
+}
+
+/**
+ * Write the element-names file (#404, #827) and take what is now on disk into
+ * the store. Null names delete the file. Returns the names on disk, or null
+ * when it couldn't be written.
+ */
+export async function writeElementNames(
+  filePath: string,
+  names: Record<string, unknown> | null,
+): Promise<ModelLabels | null | undefined> {
+  try {
+    const resp = await fetch("/api/model/save-labels", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_path: filePath, labels: names ?? {} }),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const { useModelStore } = await import("@/stores/modelStore");
+    if (useModelStore.getState().filePath === filePath) {
+      useModelStore.getState().setModelLabels(data.labels ?? null);
+      void useModelStore.getState().refreshSidecars?.();
+    }
+    return data.labels ?? undefined;
+  } catch {
+    return null;
+  }
 }

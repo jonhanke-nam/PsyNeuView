@@ -8,7 +8,7 @@ import numpy as np
 #   - projections: words_to_response → colors_to_response (reverse alpha)
 #   - composition add_node calls: response → words_input → colors_input
 #   - composition add_projection calls: words_to_response → colors_to_response
-# The canonicalizer must normalize all of these to the same output as v1.
+# Converted, it must still be the same model as v1.
 
 response = pnl.TransferMechanism(
     input_shapes=[2],

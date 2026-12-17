@@ -1,7 +1,6 @@
 # A pipeline (sensor -> processor -> output) plus monitor and logger nodes,
-# carrying scheduler conditions (basic + graph-structure) that the
-# canonicalizer does not currently preserve. Used only by the
-# scheduling_demo gap test, NOT by the equivalence matrix (#222, #85).
+# carrying scheduler conditions (basic + graph-structure), which a converted
+# model has to keep (#222, #806).
 
 import psyneulink as pnl
 

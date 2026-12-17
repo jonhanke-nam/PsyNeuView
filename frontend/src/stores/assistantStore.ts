@@ -11,6 +11,7 @@
 
 import { create } from "zustand";
 
+import { beginModelOpen, mayShowOpened } from "@/utils/modelOpenSequence";
 import { record } from "@/utils/activityLog";
 import { applyAppEdit } from "@/utils/assistantApply";
 import { contextFor, setProposalState, sha256Hex, withProposal } from "@/utils/assistantProposals";
@@ -673,6 +674,11 @@ async function fetchReviewStatus(path: string): Promise<Pick<ReviewOffer, "conte
  * answers is turned into the review offer by `noteUnreviewedResponse`.
  */
 export async function openModelPath(path: string): Promise<boolean> {
+  // Loaded here, not at the top: the browser tests' helpers import this store,
+  // and the tutorial guard the question needs can't be loaded outside the app.
+  const { mayDiscard } = await import("@/utils/discardQuestion");
+  if (!mayDiscard()) return false;
+  const ticket = beginModelOpen();
   const resp = await fetch("/api/model/load", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -687,6 +693,7 @@ export async function openModelPath(path: string): Promise<boolean> {
   }
   // The same fields the Open menu reads from this route.
   const data = (await readJson(resp)) as { source?: string; model?: any; layout?: any; labels?: any; bundle?: any; sidecars?: any };
+  if (!(await mayShowOpened(ticket, path))) return false;
   const store = useModelStore.getState();
   store.markFreshOpen();
   store.setFilePath(path);
@@ -710,7 +717,9 @@ async function pollOnce(): Promise<void> {
   try {
     const resp = await assistantFetch(`/api/assistant/sessions/${sessionId}/events?after=${next}`);
     if (!resp.ok) {
-      set({ turn: "idle", loadError: `Lost the conversation: HTTP ${resp.status}` });
+      // Off for a course session (#741): the tab says so; nothing was lost.
+      const refusal = messageRefusal(await readJson(resp));
+      set(refusal?.reason === "course" ? { turn: "idle" } : { turn: "idle", loadError: `Lost the conversation: HTTP ${resp.status}` });
       return;
     }
     const body = (await readJson(resp)) as { events?: AssistantEvent[]; next?: number; running?: boolean; tokens_used?: number };

@@ -35,7 +35,9 @@ The Inspector is also where you:
 - set a mechanism's **Size**, its `input_shapes=`, above its ports: a number
   (`3`), or one per input (`[3, 2]`). It is written only when PsyNeuLink can
   build the result; otherwise the code is left as it was and the reason shown,
-- rename a port, and add or remove ports,
+- rename a port, and add or remove ports. A port can also be renamed on the
+  graph: expand its node, then double-click the port's name in the list; Enter
+  keeps the new name, Escape puts the old one back, one Undo takes it back,
 - swap a node's **function type**,
 - give a port a **display name** (the "display name:" field under the port; it is kept beside the model, never in the code), and name the elements of its value,
 - add, rename, change and remove a node's PsyNeuLink **labels** (see below).

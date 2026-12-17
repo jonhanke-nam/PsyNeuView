@@ -101,6 +101,7 @@ from app.services import schedule_writer, trial_sets
 from app.services.sidecar_placement import CONCRETE as PLACEMENT_CONCRETE, migrate as migrate_placement
 from app.services import sidecar_copy
 from app.services.converter import is_standardized_format, detect_format_issues, convert_to_standard_format, convert_star_imports
+from app.services.converter import converted_copy as convert_copy_of
 from app.services.file_types import FileType, classify_file, classify_upload
 from app.services.model_dirs import list_models, browse_directory, get_default_save_dir, _format_title
 from app.services.model_warnings import (
@@ -2123,10 +2124,14 @@ def save_source_endpoint(request: SaveSourceRequest):
     # Compared as text rather than by hash because writes here are verbatim —
     # `write_model_source` does not normalise — so equality is exact and there
     # is no digest to agree on across two languages.
-    _refuse_stale(path, request)
+    #
+    # Held from that check to the write, as every other change to the file
+    # is, so a Convert can't write between the two and be written over (#806).
+    with file_edit_lock(request.file_path):
+        _refuse_stale(path, request)
 
-    old_source = path.read_text()
-    save_source(request.file_path, request.source)
+        old_source = path.read_text()
+        save_source(request.file_path, request.source)
     assistant_review.refuse_unreviewed_text(request.file_path, request.source)
     # A name changed in the code: settings keyed by the old name follow it (#632).
     name_carryover.carry_over_edit(request.file_path, old_source, request.source)
@@ -2297,6 +2302,11 @@ def _run_stopped(result: dict, inputs: dict, seen: dict, total: int) -> HTTPExce
     finished = seen["trial"]
     running = finished + 1 if not total or finished < total else None
     reason = result["run_stopped"]
+    if reason == "passes":  # #799, where there is nothing recorded to show
+        return HTTPException(status_code=422, detail={
+            "message": result["error"], "run_stopped": reason, "stopped": result["stopped"],
+            "trial": running, "total": total, "time_limit": None, "partialResults": seen["outputs"],
+        })
     if reason == run_time_limit.TIME:
         cause = run_time_limit.likely_cause(seen["waits"], inputs, finished) if running else None
         message = run_time_limit.time_limit_message(result.get("time_limit") or run_time_limit.run_seconds(),
@@ -2348,6 +2358,29 @@ async def set_run_time_limit_setting(request: RunTimeLimitRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return await get_run_time_limit_setting()
+
+
+class PassLimitRequest(BaseModel):
+    passes: int
+
+
+@router.get("/settings/pass-limit")
+async def get_pass_limit_setting():
+    """Settings ▸ General ▸ Running models (#799): the most passes in one trial, 0 for no limit."""
+    from app.services import pass_limit
+
+    return {"passes": app_settings.get_pass_limit(), "effective": pass_limit.passes(),
+            "min": app_settings.PASS_LIMIT_MIN, "max": app_settings.PASS_LIMIT_MAX,
+            "default": app_settings.PASS_LIMIT_DEFAULT}
+
+
+@router.post("/settings/pass-limit")
+async def set_pass_limit_setting(request: PassLimitRequest):
+    try:
+        app_settings.set_pass_limit(request.passes)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return await get_pass_limit_setting()
 
 
 class LearnModelRequest(BaseModel):
@@ -2538,6 +2571,8 @@ async def create_job(request: CreateJobRequest):
     }
     provenance = build_provenance(request.file_path, config)
     started_from = trained_weights.session_weights.in_use(request.file_path)
+    from app.services import pass_limit
+
     task_params = {
         "file_path": request.file_path,
         "composition_name": request.composition_name,
@@ -2551,6 +2586,7 @@ async def create_job(request: CreateJobRequest):
         # here would make every plain Composition report a spurious fallback.
         "execution_mode": request.execution_mode,
         "stream_progress": True,
+        "pass_limit": pass_limit.passes(),  # #799
         # #672: continue from the weights this model learned earlier.
         "initial_weights": started_from["weights"] if started_from else None,
     }
@@ -2860,16 +2896,29 @@ def mdf_gaps(request: MdfGapsRequest):
     Each gap: ``issue``, ``upstream`` (link or null), ``severity``
     ("warning" or "info"), ``title``, ``detail`` and the ``items`` it found.
     Checked on the live Composition in the sandbox, like the export itself.
+
+    ``checked`` is the SHA-256 of the file that was checked, or null when the
+    file changed while it was (#834): the gaps may then be about either
+    version, and the dialog asks again rather than show them.
     """
+    import hashlib
+
     path = Path(request.file_path)
     if not path.exists():
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
     from app.services.sandbox import run_in_sandbox
 
+    def version() -> str | None:
+        try:
+            return hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            return None
+
+    before = version()
     result = run_in_sandbox("mdf_gaps", {"file_path": str(path), "composition_name": request.composition_name})
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
-    return {"gaps": result.get("gaps", [])}
+    return {"gaps": result.get("gaps", []), "checked": before if before == version() else None}
 
 
 class SaveCopyRequest(BaseModel):
@@ -3519,7 +3568,7 @@ def convert_model(request: ConvertRequest):
         raise
     except model_compare.NotTheSame as e:
         # Nothing was written (#806). The dialog lists what would be lost.
-        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines})
+        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines, "note": e.note})
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
@@ -4506,6 +4555,9 @@ class SaveAsRequest(ModelViewRequest):
     # to the copy; omitted (a brand-new file, the dev-tests loader, an
     # import) there is nothing to carry.
     source_path: str | None = None
+    # Save a converted copy as… (#806): the copy is in the standard format,
+    # and is written only if it is the same model as the original.
+    convert: bool = False
 
 
 class SaveAsResponse(BaseModel):
@@ -4518,6 +4570,8 @@ class SaveAsResponse(BaseModel):
     labels: dict | None = None
     bundle: list[dict] = []
     sidecars: dict | None = None
+    # For a converted copy: what was compared, in words.
+    compared: str | None = None
 
 
 def _existing_targets_detail(existing: list[Path]) -> str:
@@ -4575,6 +4629,18 @@ def save_as(request: SaveAsRequest):
     # "# PsyNeuView: protected" line is about the original. A brand-new file
     # (no source_path) is written exactly as given.
     source = protection_line.strip_from_source(request.source) if request.source_path else request.source
+    compared = None
+    if request.convert:
+        if not request.source_path:
+            raise HTTPException(status_code=400, detail="A converted copy needs the model it is a copy of.")
+        try:
+            source, compared = convert_copy_of(request.source_path, source, str(target))
+        except (UnreviewedAssistantCode, run_limits.RunStopped):
+            raise
+        except model_compare.NotTheSame as e:
+            raise HTTPException(status_code=422, detail={"message": e.copy_message, "loses": e.lines, "note": e.note})
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
     write_model_source(target, source)
     # Written, not run, if it is unreviewed assistant text under a new name (#179).
     assistant_review.refuse_unreviewed_text(str(target), source)
@@ -4596,6 +4662,7 @@ def save_as(request: SaveAsRequest):
         labels=labels,
         bundle=bundle,
         sidecars=sidecars,
+        compared=compared,
     )
 
 

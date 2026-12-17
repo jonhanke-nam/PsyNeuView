@@ -25,7 +25,7 @@ export interface Condition {
   code: string;
   /** Arguments the code gives by name: `{ n: "settling_time" }`. */
   names?: Record<string, string>;
-  /** A custom condition's function. */
+  /** The function it asks. `args.func` says the same where PsyNeuView can write it back, with what it is given in `args.args`. */
   function?: string;
 }
 
@@ -68,11 +68,13 @@ export interface Schedule {
   varName: string | null;
   /** What a change is written with; null: PsyNeuView can't add to it. */
   codeVar: string | null;
+  /** The code's own functions a condition can ask (`While`), and what each has to be given. */
+  functions?: { name: string; takes: string[] }[];
   /** The compositions it is inside, outermost first. */
   path: string[];
   type: string;
   mode: string;
-  nodes: { name: string; varName: string | null; learning?: boolean }[];
+  nodes: { name: string; varName: string | null; learning?: boolean; /** It has finished only once it reaches a threshold (#799). */ finishes?: "value" }[];
   /** The steps of a pass, each the nodes that run together. */
   order: string[][];
   /** Each node's senders, as PsyNeuLink orders them. */
@@ -179,15 +181,21 @@ export interface SentenceOptions {
 export function sentence(cond: Condition, catalog: Catalog | null, options: SentenceOptions = {}): Part[] {
   const entry = catalogEntry(catalog, cond.type);
   if (cond.function !== undefined) {
-    const what = cond.function === "<lambda>" ? "a function in the code" : `${cond.function}(), a function in the code,`;
-    return [text(cond.type === "WhileNot" ? `whenever ${what} says no` : `whenever ${what} says yes`)];
+    const says = ` says ${cond.type === "WhileNot" ? "no" : "yes"}`;
+    if (cond.function === "<lambda>") return [text(`whenever a function in the code${says}`)];
+    const given = ((cond.args.args as ArgValue[]) ?? []).flatMap((v, i): Part[] => [
+      ...(i ? [text(", ")] : []),
+      isNodeRef(v) ? { kind: "node", text: v.node, varName: v.varName } : text(isCondition(v) ? v.code : String(v)),
+    ]);
+    return [text(`whenever ${cond.function}(`), ...given, text(`), a function in the code,${says}`)];
   }
   if (!catalog) return [text(cond.code)]; // the list hasn't come yet
   if (!entry?.sentence) return [text("by a condition PsyNeuView has no words for: "), text(cond.code)];
   const { args } = cond;
   const many = args.dependencies ?? args.nodes;
   let template = entry.sentence;
-  if (Array.isArray(many) && many.length === 0 && entry.none) template = entry.none;
+  // No nodes named is every node: an empty list as read from the code, left out in the form.
+  if (entry.none && (Array.isArray(many) ? many.length === 0 : many === undefined)) template = entry.none;
   else if (Array.isArray(many) && many.length === 1 && entry.one_of) template = entry.one_of;
   else if (Array.isArray(args.conditions) && args.conditions.length === 2 && entry.pair) template = entry.pair;
   else if (args.n === 1 && entry.one && !options.withNumber && !cond.names?.n) template = entry.one;
@@ -439,6 +447,7 @@ export function toSpec(cond: Condition): ConditionSpec {
   for (const [arg, name] of Object.entries(cond.names ?? {})) {
     if (/^[A-Za-z_]\w*$/.test(name)) args[arg] = { name };
   }
+  if (typeof args.func === "string") args.func = { name: args.func };
   return { type: cond.type, args };
 }
 
@@ -456,12 +465,15 @@ export function specCondition(spec: ConditionSpec, schedule: Schedule, present?:
   for (const [k, v] of Object.entries(spec.args)) {
     if (k === "dependency" || k === "node") args[k] = ref(v);
     else if (k === "dependencies" || k === "nodes") args[k] = (v as SpecValue[]).map(ref);
+    else if (k === "args") args[k] = (v as SpecValue[]).map((x) => (typeof x === "string" ? ref(x) : (x as number)));
+    else if (k === "func") continue;
     else if (k === "condition") args[k] = specCondition(v as ConditionSpec, schedule, present);
     else if (k === "conditions") args[k] = (v as ConditionSpec[]).map((x) => specCondition(x, schedule, present));
     else if (v && typeof v === "object" && "name" in v) args[k] = given[k] = v.name;
     else args[k] = v as ArgValue;
   }
-  return { type: spec.type, args, names: given, code: spec.type };
+  const func = spec.args.func as { name: string } | undefined;
+  return { type: spec.type, args: func ? { ...args, func: func.name } : args, names: given, code: spec.type, ...(func ? { function: func.name } : {}) };
 }
 
 /** The conditions a node has, each on its own line: the parts of an All or Any, or the one. */
@@ -485,8 +497,8 @@ export function withLine(cond: Condition, i: number, line: ConditionSpec): Condi
   return how ? { type: how, args: { conditions: parts.map((_, j) => (j === i ? line : { keep: [j] })) } } : line;
 }
 
-/** Whether PsyNeuView can write every part of it back: a custom function it can only show. */
+/** Whether PsyNeuView can write every part of it back. A function given another way than the form writes it, it can only show. */
 export function canRewrite(cond: Condition, catalog: Catalog | null): boolean {
-  if (cond.function !== undefined || !catalogEntry(catalog, cond.type)?.known) return false;
+  if ((cond.function !== undefined && !cond.args.func) || !catalogEntry(catalog, cond.type)?.known) return false;
   return Object.values(cond.args).flat().every((v) => (isCondition(v) ? canRewrite(v, catalog) : !isNodeRef(v) || !!v.varName));
 }

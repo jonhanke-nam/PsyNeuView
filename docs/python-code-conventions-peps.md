@@ -129,6 +129,12 @@ evidence supporting them.
 - **Default naming for auto-created components.** `New_<ComponentType>_<n>`,
   per [#181](https://github.com/jonhanke-nam/PsyNeuView/issues/181).
 
+**Convert to Standard Format** adds the header, the section headings and the
+`pnl` import to a file as the person wrote it (#806). It doesn't reorder,
+rename or rewrite their code to fit the rules above: those are for code that
+PsyNeuView writes itself. Two people's files for one model therefore stay
+different after converting.
+
 The standard format **does not enforce** the following — survey shows
 these vary across the corpus and there is no consensus to codify yet:
 

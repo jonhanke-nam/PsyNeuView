@@ -2,7 +2,7 @@
 
 Should normalize to exactly the same standardized output as the canonical
 variant (v1) and the star-import variant (v2). Extra comments, blank
-lines, and trailing-comma quirks must not survive canonicalization.
+lines, and trailing-comma quirks must not change the model once converted.
 
 Pins nested-composition emission specifically (#234): inner_comp must
 be declared before outer_comp in the canonical output so the

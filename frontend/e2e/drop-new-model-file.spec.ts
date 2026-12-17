@@ -57,8 +57,12 @@ test.describe("dropping a new .py file (#227)", { tag: "@ci" }, () => {
     await expect(failed).toHaveCount(0);
     expect(readFileSync(saved, "utf8")).toBe(source);
 
-    // The same name again: now it is there, and is written over.
+    // The same name again: now it is there, and is written over once the user says so (#822).
     const edited = `${source}\n# dropped again\n`;
+    page.once("dialog", (d) => {
+      expect(d.message()).toContain(`${name} is already in your models folder`);
+      void d.accept();
+    });
     await dropFile(page, name, edited);
     await expect.poll(() => readFileSync(saved, "utf8"), { timeout: 30_000 }).toBe(edited);
     await expect(node).toBeVisible({ timeout: 60_000 });

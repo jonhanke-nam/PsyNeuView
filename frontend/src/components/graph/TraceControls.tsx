@@ -16,6 +16,7 @@
 
 import { useRunResults } from "@/stores/runResultsStore";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { StoppedNote } from "@/components/common/StoppedNote";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
@@ -276,6 +277,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       {outOfDate && (
         <OutOfDateNote because={staleBecause} onRefresh={runAgain} testId="trace-out-of-date" compact />
       )}
+      <StoppedNote testId="trace-stopped" compact />
 
       {/* #475: on hook-less builds, mark the bar so the missing value pill and
           the estimated trial split are explained in-context rather than read

@@ -11,20 +11,28 @@ from __future__ import annotations
 import math
 import re
 
+from app.services import open_limits
 from app.services.model_facts import MAX_PASSES, TRIALS
 
 #: A run that isn't over by then is left out of the comparison.
 RUN_SECONDS = 60
 _EXAMPLES = 3
+_NOT_THERE = object()
 
 
 class NotTheSame(ValueError):
     """The other text is a different model: ``lines`` say what it loses."""
 
+    #: Something more to say about the comparison: :data:`READS_ITSELF`.
+    note: str | None = None
+
     def __init__(self, lines: list[str]):
         self.lines = lines
         super().__init__("The converted model wouldn't be the same as this one, so nothing was changed. "
                          "It can't keep: " + "; ".join(lines) + ".")
+        #: The same, for a copy that wasn't saved.
+        self.copy_message = ("The converted copy wouldn't be the same model as this one, so it wasn't saved. "
+                             "It can't keep: " + "; ".join(lines) + ".")
 
 
 #: PsyNeuLink's own names for a nested Composition's way in and out, and a connection's port.
@@ -64,9 +72,12 @@ def differences(before: dict, after: dict) -> list[str]:
         if part not in after:
             missing.setdefault(kind, []).append(name)
             continue
-        for setting, value in settings.items():
-            if _same(value, after[part].get(setting)):
+        for setting in [*settings, *(s for s in after[part] if s not in settings)]:
+            value = settings.get(setting, _NOT_THERE)
+            if _same(value, after[part].get(setting, _NOT_THERE)):
                 continue
+            if value is _NOT_THERE and setting.startswith("role of "):
+                continue  # a part it would add, or one by another name: said below
             if setting.startswith(("condition of ", "role of ")) and f"component {setting.split(' of ', 1)[1]}" in gone:
                 continue  # said already: it isn't there by that name
             if setting.startswith("condition of "):
@@ -76,7 +87,16 @@ def differences(before: dict, after: dict) -> list[str]:
             elif setting.startswith("role of "):
                 note("the roles of", setting.removeprefix("role of "))
             elif setting == "components":
-                pass  # said below, by name
+                # A new or renamed component is said below, by name. One the
+                # model already has, put into or taken out of this
+                # Composition, is said here.
+                was = set(value) if isinstance(value, list) else set()
+                now = after[part].get(setting)
+                now = set(now) if isinstance(now, list) else set()
+                moved = sorted(n for n in now - was if f"component {n}" in before)
+                moved += sorted(n for n in was - now if f"component {n}" in after)
+                if moved:
+                    note("the components in", f"{name} ({', '.join(moved)})")
             elif kind == "projection" and setting in ("matrix", "function: matrix"):
                 note("the weights of", name)
             elif setting == "type":
@@ -104,14 +124,106 @@ def differences(before: dict, after: dict) -> list[str]:
     return lines
 
 
-def require_same(file_path: str, text: str) -> str:
+#: Said with the comparison of a model that reads its own file (#834).
+READS_ITSELF = ("This model reads its own file, and both versions were built reading the file as it is now, "
+                "so the check can't confirm that the added header leaves what it does unchanged.")
+
+# Calls that get a module's own source, whatever file they are given.
+_SOURCE_CALLS = frozenset({
+    "getsource", "getsourcelines", "getsourcefile", "getfile", "findsource", "getlines", "getline",
+    "get_source", "getmodule", "run_path",
+})
+# Calls that read a file.
+_READ_CALLS = frozenset({
+    "open", "read_text", "read_bytes", "read", "readlines", "readline", "getline", "getlines", "load", "loadtxt",
+    "parse", "compile", "exec", "check_output", "Popen",  # not "run": every model runs its Composition
+})
+# Names for the module's own file.
+_OWN_FILE = frozenset({"__file__", "__spec__", "__loader__", "__cached__"})
+
+
+def reads_itself(source: str) -> bool:
+    """Whether the model's code may read its own file (#834).
+
+    Generous on purpose: a false alarm costs a sentence, a miss a change no
+    one is told about. ``__file__`` used only to find the folder the model is
+    in (``os.path.dirname(__file__)``, ``Path(__file__).parent``), to reach a
+    file beside it, doesn't count.
+    """
+    import ast
+
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False
+    parent: dict[ast.AST, ast.AST] = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parent[child] = node
+
+    def name_of(call: ast.Call) -> str | None:
+        f = call.func
+        return f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
+
+    def only_its_folder(node: ast.AST) -> bool:
+        at = parent.get(node)
+        while at is not None and not isinstance(at, ast.stmt):
+            if isinstance(at, ast.Call) and name_of(at) == "dirname":
+                return True
+            if isinstance(at, ast.Attribute) and at.attr in ("parent", "parents"):
+                return True
+            at = parent.get(at)
+        return False
+
+    calls = {name_of(n) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    if calls & _SOURCE_CALLS:
+        return True
+    own = [n for n in ast.walk(tree)
+           if (isinstance(n, ast.Name) and n.id in _OWN_FILE) or (isinstance(n, ast.Attribute) and n.attr in _OWN_FILE)]
+    return bool(calls & _READ_CALLS) and any(not only_its_folder(n) for n in own)
+
+
+def require_same(file_path: str, text: str, *, before_text: str | None = None, at: str | None = None) -> str:
     """Raise :class:`NotTheSame` unless ``text`` is the model that ``file_path``
-    holds. Returns what was compared, in words for the person."""
+    holds. Returns what was compared, in words for the person.
+
+    A model that reads its own file sees the original in both builds, so for
+    one the answer says the check can't confirm it (#834), on its ``note``
+    when it is refused.
+    """
+    original = before_text
+    if original is None:
+        try:
+            with open(file_path, encoding="utf-8") as f:
+                original = f.read()
+        except (OSError, UnicodeDecodeError):
+            original = None
+    note = READS_ITSELF if original is not None and reads_itself(original) else None
+    try:
+        compared = _require_same(file_path, text, before_text=before_text, at=at)
+    except NotTheSame as e:
+        if note:
+            e.note = note
+            e.args = (f"{e.args[0]} {note}",)
+            e.copy_message = f"{e.copy_message} {note}"
+        raise
+    return f"{compared} {note}" if note else compared
+
+
+def _require_same(file_path: str, text: str, *, before_text: str | None = None, at: str | None = None) -> str:
+    """:func:`require_same`, without the note.
+
+    ``before_text``: the model is that text in ``file_path``'s place, not the
+    file as saved. ``at``: ``text`` is built where it is to be written, a copy's
+    place (#806), so the copy is what is compared. Neither is written."""
     from app.services.sandbox import run_in_sandbox
 
     def facts(new: bool, run: bool) -> dict:
-        params = {"file_path": file_path, "run": run, **({"text": text} if new else {})}
-        return run_in_sandbox("model_facts", params, timeout=RUN_SECONDS if run else None)
+        if new:
+            params = {"file_path": at or file_path, "text": text}
+        else:
+            params = {"file_path": file_path, **({"text": before_text} if before_text is not None else {})}
+        return run_in_sandbox("model_facts", {**params, "run": run}, timeout=RUN_SECONDS if run else None)
 
     before = facts(new=False, run=False)
     if "parts" not in before:
@@ -122,16 +234,22 @@ def require_same(file_path: str, text: str) -> str:
     if "parts" not in after:
         raise NotTheSame([f"a model that runs (the converted file stops with: {after.get('error')})"])
     lines = differences(before["parts"], after["parts"])
-    if not lines and after.get("problem") and not before.get("problem"):
+    stops = after.get("problem") if not before.get("problem") else None
+    if stops and lines:
+        # What it then lacks follows from where it stops: say that, not the list.
+        lines = [f"a model that builds (the converted file stops with {stops.get('type')}: {stops.get('message')})"]
+    elif stops:
         lines = ["a file that runs to its end"]
     if lines:
         raise NotTheSame(lines)
 
-    runs = facts(new=False, run=True).get("runs")
-    if runs is None:
-        return "Its settings were compared. Its results weren't: a short run didn't finish in time."
-    again = facts(new=True, run=True).get("runs")
-    if not _same(runs, again):
+    first, second = facts(new=False, run=True), facts(new=True, run=True)
+    for reply in (first, second):
+        if "runs" not in reply:
+            why = "a short run didn't finish in time" if reply.get("open_stopped") == open_limits.TIME else "the short run couldn't be made"
+            return f"Its settings were compared. Its results weren't: {why}."
+    runs = first["runs"]
+    if not _same(runs, second["runs"]):
         # Noise that no seed reaches differs between two runs of the same file too.
         if _same(runs, facts(new=False, run=True).get("runs")):
             raise NotTheSame(["the results of a short run"])

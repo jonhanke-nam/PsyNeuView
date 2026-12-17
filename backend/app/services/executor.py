@@ -13,7 +13,7 @@ import sys
 import numpy as np
 from pathlib import Path
 
-from app.services import model_folder
+from app.services import model_folder, pass_limit
 from app.services.fresh_source import module_spec
 
 from app.services.sandbox import run_in_sandbox
@@ -145,6 +145,7 @@ def run_model(
             "stream_progress": on_progress is not None,
             # #672: the weights this model learned earlier in the session.
             "initial_weights": initial_weights,
+            "pass_limit": pass_limit.passes(),  # #799
         }, on_progress=on_progress)
     with assistant_review.guard_imports():
         return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
@@ -212,8 +213,13 @@ def _run_model_inprocess(
         if comp is None:
             return {"error": f"Composition '{composition_name}' not found in {file_path}"}
 
+        from app.services.sandbox_worker import _never_finishes, trial_array
+
+        stuck = _never_finishes(comp, module, file_path, inputs)  # #799
+        if stuck:
+            return stuck
+
         # Resolve input mechanism names to actual mechanism objects
-        from app.services.sandbox_worker import trial_array
 
         pnl_inputs = {}
         for var_name, values in inputs.items():
@@ -252,8 +258,10 @@ def _run_model_inprocess(
         label_recorder = watch_output_labels(comp, run_kwargs)  # #459
         control_signals, control_per_trial = watch_control_allocations(comp, run_kwargs)  # #658
         trial_seconds = add_trial_timing(run_kwargs)  # #334
-        comp.run(**run_kwargs)
+        with pass_limit.watch(pass_limit.passes()) as passes, passes.ends_here():  # #799
+            comp.run(**run_kwargs)
         raw_results = list(comp.results)
+        stopped = passes.report(len(raw_results), max(map(len, pnl_inputs.values()), default=1))
 
         # Collect per-trial results
         trial_results = []
@@ -296,6 +304,7 @@ def _run_model_inprocess(
             **output_labels,
             "logs": node_logs,
             "numTrials": len(trial_results),
+            "stopped": stopped,
             "controlAllocations": control_allocations_result(
                 control_signals, control_per_trial, len(trial_results)
             ),
@@ -348,6 +357,7 @@ def learn_model(
             "learning_rate": learning_rate,
             "execution_mode": execution_mode,
             "initial_weights": initial_weights,
+            "pass_limit": pass_limit.passes(),  # #799
         })
     with assistant_review.guard_imports():
         return _learn_model_inprocess(
@@ -510,6 +520,11 @@ def _learn_model_inprocess(
         comp = getattr(module, composition_name, None)
         if comp is None or not isinstance(comp, pnl.Composition):
             return {"error": f"Composition '{composition_name}' not found in {file_path}"}
+        from app.services.sandbox_worker import _never_finishes
+
+        stuck = _never_finishes(comp, module, file_path, inputs)  # #799
+        if stuck:
+            return stuck
         if not _is_autodiff(comp):
             # #997: a plain Composition trains through its learning pathways
             # under Python — one shared implementation with the sandbox worker.

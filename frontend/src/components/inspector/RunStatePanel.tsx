@@ -32,6 +32,7 @@ import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from 
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
 import { useRunResults } from "@/stores/runResultsStore";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { StoppedNote } from "@/components/common/StoppedNote";
 import { stepInputLabels, stepOutputLabels } from "@/utils/resultLabels";
 import { InputLabelTag, OutputLabelTag } from "@/components/inspector/OutputLabelTag";
 
@@ -207,6 +208,7 @@ export function RunStatePanel() {
       {outOfDate && (
         <OutOfDateNote because={staleBecause} onRefresh={runAgain} testId="run-state-out-of-date" />
       )}
+      <StoppedNote testId="run-state-stopped" />
       <div
         style={{
           fontSize: "var(--pnv-fs-12)",

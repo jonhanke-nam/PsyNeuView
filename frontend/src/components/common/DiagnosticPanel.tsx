@@ -21,6 +21,9 @@ import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { editModel, replaceCode } from "@/utils/modelEdit";
+import { abbreviateHome } from "@/utils/modelTitle";
+import { requestSaveCopy } from "@/utils/saveRequest";
+import { isStandardFormat } from "@/utils/modelFormat";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
 /** Format a load-time total (ms) as seconds: "2.3s" (1 decimal under 10s). */
@@ -292,10 +295,10 @@ export function DiagnosticPanel() {
       )}
 
       {/* Convert / Revert buttons */}
-      {!source.trimStart().startsWith("# PsyNeuLink Model File") && filePath && (
+      {!isStandardFormat(source) && filePath && (
         <ConvertButton filePath={filePath} />
       )}
-      {source.trimStart().startsWith("# PsyNeuLink Model File") && filePath && (
+      {isStandardFormat(source) && filePath && (
         <RevertButton key={filePath} filePath={filePath} />
       )}
       </div>
@@ -434,19 +437,24 @@ export function ConvertButton({
   filePath,
   compact = false,
   testId,
-  onConverted,
+  onDone,
 }: {
   filePath: string;
   compact?: boolean;
   testId?: string;
-  /** The model card closes: it covers the message that says what was compared. */
-  onConverted?: () => void;
+  /** The model card closes when this is done: it would cover the message, or the Save dialog. */
+  onDone?: () => void;
 }) {
   const access = useModelAccess();
   const [converting, setConverting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   // What the converted model couldn't keep, when that is why it wasn't (#806).
   const [loses, setLoses] = useState<string[] | null>(null);
+  // The code was changed while the two were compared, so that list is about
+  // the code as it was when Convert was chosen (#834).
+  const [losesIsOld, setLosesIsOld] = useState(false);
+  // More about the check itself: a model that reads its own file (#834).
+  const [losesNote, setLosesNote] = useState<string | null>(null);
   const unsaved = useModelStore((s) => s.source !== s.savedSource);
   // The confirmation closes the shared ways (#1289): ×, Escape, click outside, Cancel.
   const close = () => {
@@ -458,15 +466,19 @@ export function ConvertButton({
 
   const doConvert = async () => {
     setConfirmOpen(false);
+    setLoses(null);
     setConverting(true);
+    const checked = useModelStore.getState().source;
     try {
       // Code typed and not saved goes in the file first, as for any edit (#784).
       const edit = await editModel("/api/model/convert", { backup: true }, { step: "Converted to standard format" });
       if (edit.ok) {
         addNotification("success", `Converted to the standard format. ${edit.reply.compared ?? ""} Your original is kept as .original.py: Revert to Original brings it back.`);
-        onConverted?.();
+        onDone?.();
       } else if (Array.isArray(edit.detail?.loses)) {
         setLoses(edit.detail.loses);
+        setLosesIsOld(useModelStore.getState().source !== checked);
+        setLosesNote(typeof edit.detail.note === "string" ? edit.detail.note : null);
         setConfirmOpen(true);
       } else if (!edit.replaced) {
         addNotification("error", `Conversion failed: ${edit.reason}`);
@@ -478,7 +490,24 @@ export function ConvertButton({
     }
   };
 
-  if (access.readOnly || !access.known) return null;
+  if (!access.known) return null;
+  // Not changed where it is: a converted copy instead (#806).
+  if (access.readOnly) {
+    return (
+      <Button
+        kind="secondary"
+        size={compact ? "slim" : "tall"}
+        data-testid={testId ? `${testId}-copy` : "convert-copy"}
+        data-closes-model-card
+        onClick={() => requestSaveCopy({ convert: true })}
+        style={compact ? undefined : { marginTop: 6 }}
+      >
+        Save a converted copy as…
+      </Button>
+    );
+  }
+  // In the person's own PsyNeuLink checkout: Convert changes PsyNeuLink's own file.
+  const checkout = access.editingPsyNeuLink ? abbreviateHome(access.checkoutRoot ?? "") : null;
   return (
     <>
       <Button
@@ -509,7 +538,8 @@ export function ConvertButton({
             onClick={(e) => e.stopPropagation()}
             style={{
               background: "var(--pnv-surface)", borderRadius: 12, display: "flex", flexDirection: "column", overflow: "hidden",
-              maxWidth: 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
+              // Wider with three buttons, so they stay on one line.
+              maxWidth: checkout !== null && !loses ? 540 : 440, width: "90%", boxShadow: "var(--pnv-shadow-dialog)",
             }}
           >
             <DialogHeader
@@ -528,31 +558,73 @@ export function ConvertButton({
                   <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
                     {loses.map((line) => <li key={line}>{line}</li>)}
                   </ul>
+                  {losesNote && (
+                    <div data-testid="convert-loses-note" style={{ marginTop: 12 }}>{losesNote}</div>
+                  )}
+                  {losesIsOld && (
+                    <div data-testid="convert-loses-is-old" style={{ marginTop: 12 }}>
+                      You changed the code while it was being checked, so this is about the code as it was when you
+                      chose Convert. Check again to convert the code as it is now.
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
-                  This writes the model out again, in sections, from what PsyNeuLink built.
+                  {checkout !== null && (
+                    <div
+                      data-testid="convert-checkout-warning"
+                      role="alert"
+                      style={{
+                        marginBottom: 12, padding: "10px 12px", borderRadius: 6, lineHeight: 1.45,
+                        border: "1px solid var(--pnv-warning-border)", background: "var(--pnv-warning-tint)",
+                        color: "var(--pnv-warning-text-on-tint)",
+                      }}
+                    >
+                      This file is inside your PsyNeuLink checkout{checkout ? <> at <code>{checkout}</code></> : null}.
+                      Converting changes PsyNeuLink&rsquo;s own file there. To leave it as it is, save a converted
+                      copy instead.
+                    </div>
+                  )}
+                  This adds PsyNeuView's header at the top of your file, and section headings: Mechanisms, Projections
+                  and Compositions. Your code, comments and functions stay as they are.
                   <br /><br />
-                  <strong>Not kept:</strong> your comments, your own functions, and code that runs the model or prints
-                  its results.
-                  <br /><br />
-                  PsyNeuView first compares the new model with this one, and runs both briefly. If they differ, it
-                  changes nothing and says why. Your original is kept as <code>.original.py</code>, and Revert to
-                  Original brings it back.
+                  PsyNeuView first checks that the model is still the same, and runs both versions briefly. If they
+                  differ, it changes nothing and says why. Your original is kept as <code>.original.py</code>, and
+                  Revert to Original brings it back.
                   {unsaved && (
                     <div style={{ marginTop: 14 }}>Your changes that aren't saved yet are saved first.</div>
                   )}
                 </>
               )}
             </div>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
               {loses ? (
-                <Button kind="primary" onClick={close}>Close</Button>
+                losesIsOld ? (
+                  <>
+                    <Button kind="secondary" onClick={close}>Close</Button>
+                    <Button kind="primary" onClick={doConvert}>Check again</Button>
+                  </>
+                ) : (
+                  <Button kind="primary" onClick={close}>Close</Button>
+                )
               ) : (
                 <>
                   <Button kind="secondary" onClick={close}>
                     Cancel
                   </Button>
+                  {checkout !== null && (
+                    <Button
+                      kind="secondary"
+                      data-testid="convert-copy-instead"
+                      onClick={() => {
+                        close();
+                        onDone?.();
+                        requestSaveCopy({ convert: true });
+                      }}
+                    >
+                      Save a converted copy instead
+                    </Button>
+                  )}
                   <Button kind="primary" onClick={doConvert}>
                     Convert
                   </Button>

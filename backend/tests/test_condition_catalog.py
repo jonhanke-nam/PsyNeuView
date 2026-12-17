@@ -30,6 +30,12 @@ MODEL = """import psyneulink as pnl
 A = pnl.TransferMechanism(name='A')
 B = pnl.TransferMechanism(name='B')
 C = pnl.TransferMechanism(name='C')
+
+
+def ran(node, times, context=None):
+    return node.execution_count >= times
+
+
 comp = pnl.Composition(name='comp')
 comp.add_linear_processing_pathway([A, B])
 comp.add_node(C)
@@ -82,6 +88,8 @@ NODE = {
     "Threshold": (
         a(dependency="A", parameter="value", threshold=0.5, comparator=">="),
         "pnl.Threshold(A, 'value', 0.5, '>=')", 2, 2, 1, "BB BB"),
+    "While": (a(func="ran", args=["A", 3]), "pnl.While(ran, A, 3)", 8, 1, 1, "..BBBBBB"),
+    "WhileNot": (a(func="ran", args=["A", 3]), "pnl.WhileNot(ran, A, 3)", 8, 1, 1, "BB......"),
     "Always": (a(), "pnl.Always()", 8, 1, 1, "BBBBBBBB"),
     "Never": (a(), "pnl.Never()", 8, 1, 1, "........"),
     "All": (
@@ -124,6 +132,7 @@ STOPS = {
     "AtTimeStep": (a(n=3), "pnl.AtTimeStep(3)"),
     "AfterTimeStep": (a(n=3), "pnl.AfterTimeStep(3)"),
     "AfterNTimeSteps": (a(n=3), "pnl.AfterNTimeSteps(3)"),
+    "While": (a(func="ran", args=["A", 2]), "pnl.While(ran, A, 2)"),
     "Threshold": (a(dependency="A", parameter="value", threshold=0.5, comparator=">="),
                   "pnl.Threshold(A, 'value', 0.5, '>=')"),
 }
@@ -249,6 +258,8 @@ def test_every_stopping_rule_offered_is_tried_or_accounted_for():
     # nodes: trials rules end a run, "finished" needs a node that takes time.
     run_rules = {"AtTrial", "AfterTrial", "AfterNTrials"}
     finished = {"WhenFinished", "WhenFinishedAny", "WhenFinishedAll", "TimeTermination"}
+    # As While, the other way round: tried for a node.
+    finished |= {"WhileNot"}
     assert offered == set(STOPS) | run_rules | finished | {"All", "Any", "Not"}
 
 

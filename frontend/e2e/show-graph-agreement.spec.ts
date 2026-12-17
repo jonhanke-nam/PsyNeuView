@@ -14,6 +14,7 @@
  *   - shapes (#385): each node's shape kind is show_graph's (a circle where
  *     show_graph draws a circle), and its width-to-height ratio within 5% of
  *     show_graph's,
+ *   - outlines (#812): each node's color, and whether its line is heavy,
  *   - self-loops (#771): each loop on show_graph's side of its node, and
  *     about its size (how far it reaches out, as a share of the radius),
  *   - lines (#771): how far each strays from show_graph's course, its
@@ -28,6 +29,7 @@
 import { mutatingTest as test, expect, closePalette } from "./test-base";
 import {
   REFERENCE_MODELS,
+  drawnOutlines,
   drawnShapes,
   enterView,
   loaded,
@@ -56,6 +58,7 @@ import {
   type LinePiece,
 } from "../src/utils/layoutAgreement";
 import { shapeFromShowGraph } from "../src/utils/nodeShape";
+import { measureOutlines, outlinesFromGraphviz } from "../src/utils/outlineAgreement";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.resolve(__dirname, "..", "test-results", "show-graph-agreement");
@@ -105,6 +108,8 @@ interface ViewResult extends Omit<Agreement, "overlaps"> {
   courses: { drawn: number; showGraph: number; missing: string[]; selfLoops: number };
   /** Nodes whose shape kind and proportions are show_graph's (#385), and the rest by name. */
   shapes: { agree: number; nodes: number; off: string[] };
+  /** Nodes outlined in show_graph's color, heavy where its line is (#812), and the rest by name. */
+  outlines: { agree: number; nodes: number; off: string[] };
   /** Self-loops drawn on both, how many are on show_graph's side and about its size, and the rest by name (#771). */
   loops: ReturnType<typeof measureSelfLoops>;
   /**
@@ -351,6 +356,10 @@ async function measureCurrent(
   );
 
   const shapes = measureShapes(await drawnShapes(page), reference, shapeFromShowGraph);
+  const outlines = measureOutlines(
+    await drawnOutlines(page),
+    best ? outlinesFromGraphviz(JSON.parse(gv.layout(best.dot, "json", "dot"))) : new Map(),
+  );
 
   const result: ViewResult = {
     model: path.basename(model),
@@ -359,6 +368,7 @@ async function measureCurrent(
     overlaps: agreement.overlaps.map(([a, b]) => `${a} / ${b}`),
     courses: { drawn: between.length - selfLoops - missing.length, showGraph: between.length - selfLoops, missing, selfLoops },
     shapes,
+    outlines,
     loops,
     lines,
     cutOff: await cutOffAfterFit(page),
@@ -384,6 +394,8 @@ function summaryLine(r: ViewResult): string {
     (r.courses.missing.length ? ` — not drawn: ${r.courses.missing.join(", ")}` : "") +
     ` · shapes ${r.shapes.agree}/${r.shapes.nodes}` +
     (r.shapes.off.length ? ` — not show_graph's: ${r.shapes.off.join(", ")}` : "") +
+    ` · outlines ${r.outlines.agree}/${r.outlines.nodes}` +
+    (r.outlines.off.length ? ` — not show_graph's: ${r.outlines.off.join(", ")}` : "") +
     (r.loops.loops ? ` · self-loops: side ${r.loops.side}/${r.loops.loops}, size ${r.loops.size}/${r.loops.loops}` : "") +
     (r.loops.offSide.length || r.loops.offSize.length ? ` — ${[...r.loops.offSide, ...r.loops.offSize].join(", ")}` : "") +
     ` · lines: at most ${r.lines.stray.toFixed(1)} units off, ${r.lines.corner.toFixed(1)}° corner, ${r.lines.pieces} pieces` +
@@ -421,6 +433,7 @@ const failed = (model: string, view: string, e: unknown): ViewResult => ({
   overlaps: [],
   courses: { drawn: 0, showGraph: 0, missing: [], selfLoops: 0 },
   shapes: { agree: 0, nodes: 0, off: [] },
+  outlines: { agree: 0, nodes: 0, off: [] },
   loops: { loops: 0, side: 0, size: 0, offSide: [], offSize: [] },
   lines: { lines: 0, stray: 0, corner: 0, pieces: 0, off: [] },
   cutOff: [],
@@ -562,14 +575,14 @@ function writeReport(results: ViewResult[]) {
     (r, i) =>
       `| ${i + 1} | ${r.model.replace(/\.py$/, "")} | ${r.view} | ${r.matched}/${r.nodes} | ${pct(share(r.rows))} | ` +
       `${pct(share(r.order))} | ${r.courses.drawn}/${r.courses.showGraph} | ${r.courses.selfLoops ? `side ${r.loops.side}/${r.courses.selfLoops}, size ${r.loops.size}/${r.courses.selfLoops}` : "0"} | ` +
-      `${r.lines.stray.toFixed(1)} | ${r.lines.corner.toFixed(1)} | ${r.lines.pieces} | ${r.shapes.agree}/${r.shapes.nodes} | ${r.overlaps.length} | ${r.cutOff.length} | ` +
-      `${[...r.courses.missing.map((m) => `not drawn: ${m}`), ...r.shapes.off.map((s) => `shape: ${s}`), ...[...r.loops.offSide, ...r.loops.offSize].map((s) => `self-loop: ${s}`), ...r.lines.off.map((s) => `line: ${s}`), ...r.covered, ...(r.savedLayout ? ["had a saved layout"] : []), ...(r.notes ?? []), ...(r.error ? [r.error] : [])].join("; ")} |`,
+      `${r.lines.stray.toFixed(1)} | ${r.lines.corner.toFixed(1)} | ${r.lines.pieces} | ${r.shapes.agree}/${r.shapes.nodes} | ${r.outlines.agree}/${r.outlines.nodes} | ${r.overlaps.length} | ${r.cutOff.length} | ` +
+      `${[...r.courses.missing.map((m) => `not drawn: ${m}`), ...r.shapes.off.map((s) => `shape: ${s}`), ...r.outlines.off.map((s) => `outline: ${s}`), ...[...r.loops.offSide, ...r.loops.offSize].map((s) => `self-loop: ${s}`), ...r.lines.off.map((s) => `line: ${s}`), ...r.covered, ...(r.savedLayout ? ["had a saved layout"] : []), ...(r.notes ?? []), ...(r.error ? [r.error] : [])].join("; ")} |`,
   );
   writeFileSync(
     path.join(OUT_DIR, "agreement.md"),
     [
-      "| # | Model | View | Nodes | Rows | Order | Courses | Self-loops | Farthest off course (units) | Sharpest corner (degrees) | Most pieces | Shapes | Overlaps | Cut off | Notes |",
-      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+      "| # | Model | View | Nodes | Rows | Order | Courses | Self-loops | Farthest off course (units) | Sharpest corner (degrees) | Most pieces | Shapes | Outlines | Overlaps | Cut off | Notes |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
       ...rows,
       "",
     ].join("\n"),
@@ -604,6 +617,14 @@ const REPRESENTATIVE = [
 // Edges show_graph draws that the canvas doesn't yet, each with its issue.
 // Listed exactly, so a fix shows up here as well as a new gap.
 const KNOWN_MISSING: Record<string, string[]> = {};
+
+// Nodes not outlined as show_graph outlines them, each with its issue, listed
+// exactly as above. A folded composition is pink in show_graph unless it is
+// an input or output; PsyNeuView draws compositions in its own colors, an
+// open question on #306 (backend/tests/test_show_graph_palette.py).
+const KNOWN_OUTLINES: Record<string, string[]> = {
+  "nested_compositions.py — outer_comp": ["inner_comp: #000000, show_graph #ffc0cb"],
+};
 
 // Self-loops on another side than show_graph's, on purpose (#771): on the
 // right, TASK's would cross the two lines between it and COLORS HIDDEN, as
@@ -643,6 +664,7 @@ test("representative models agree with show_graph in every view", { tag: "@ci" }
     expect(r.overlaps, `${where}: overlapping boxes`).toEqual([]);
     expect(r.cutOff, `${where}: cut off after Fit`).toEqual([]);
     expect(r.covered, `${where}: frame buttons something sits on`).toEqual([]);
+    expect(r.outlines.off, `${where}: nodes not in show_graph's color and line width`).toEqual(KNOWN_OUTLINES[where] ?? []);
     expect(r.courses.missing, `${where}: show_graph edges not drawn on its course`).toEqual(KNOWN_MISSING[where] ?? []);
     expect(r.lines.lines, `${where}: every line on show_graph's course measured`).toBe(r.courses.drawn);
     expect(r.lines.off, `${where}: lines off show_graph's course, with a corner, or in many pieces`).toEqual([]);
