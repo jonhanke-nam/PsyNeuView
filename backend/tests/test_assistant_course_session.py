@@ -38,7 +38,7 @@ def page(tmp_path, monkeypatch):
     monkeypatch.setenv("PSYNEUVIEW_ASSISTANT_LOG", str(tmp_path / "assistant-log.jsonl"))
     monkeypatch.delenv("PSYNEUVIEW_DEPLOYMENT_MODE", raising=False)
     keys.use_store(keys.MemoryStore())
-    mcp_link.use_token_store(keys.MemoryStore())
+    mcp_link.use_token_stores(keys.MemoryStore)
     sessions.reset()
     mcp_link.reset()
     c = page_client(client=("127.0.0.1", 50000))
@@ -47,7 +47,7 @@ def page(tmp_path, monkeypatch):
     sessions.reset()
     mcp_link.reset()
     keys.use_store(None)
-    mcp_link.use_token_store(None)
+    mcp_link.use_token_stores(None)
 
 
 def blocked(r) -> bool:
@@ -90,9 +90,11 @@ def test_the_assistant_is_off_for_the_whole_course_session(page, monkeypatch):
     assert page.post("/api/assistant/sessions").status_code == 200
 
 
-def test_claude_over_mcp_is_refused_too(page):
-    page.put("/api/assistant/settings", json={"enabled": True, "agent": {"type": "claude_mcp"}, "confirm_raise": True})
-    token = page.get("/api/assistant/mcp/setup").json()["token"]
+@pytest.mark.parametrize("choice", ["claude_mcp", "chatgpt_mcp"])
+def test_claude_over_mcp_is_refused_too(page, choice):
+    """Both programs over MCP: Claude, and ChatGPT through Codex (#758)."""
+    page.put("/api/assistant/settings", json={"enabled": True, "agent": {"type": choice}, "confirm_raise": True})
+    token = page.get("/api/assistant/mcp/setup", params={"client": choice}).json()["token"]
     mcp = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 50000), headers={"Authorization": f"Bearer {token}"})
     assert mcp.post("/api/assistant/mcp-client/hello").status_code == 200
     start()
