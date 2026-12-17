@@ -288,11 +288,12 @@ def mark_unreviewed(path: str, text: str) -> tuple[str, dict | None]:
         key = _entry_key(files, path)
         previous = files.get(key)
         files[key] = {"approved": None, "written": content_hash(text), "written_norm": normalised_hash(text)}
+        # The marker first, and a failure to leave it raises like a failure
+        # to save: without it, the record deleted with its backup would read
+        # as nothing tracked rather than unknown (#311, U5). It used to be
+        # left after the save, and a failure only logged.
+        _note_written()
         _save({"files": files})
-        try:
-            _note_written()
-        except OSError:
-            logger.warning("couldn't leave the marker that the assistant has written files beside %s", state_path())
         return key, previous
 
 
