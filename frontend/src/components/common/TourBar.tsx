@@ -701,7 +701,7 @@ export function TourBar() {
         <button
           type="button"
           data-testid="tour-fit"
-          onClick={fitGraph}
+          onClick={() => fitGraph()}
           style={barButton}
         >
           That node is off-screen — fit the graph
