@@ -166,3 +166,51 @@ def test_moving_sidecars_takes_an_old_named_file_along(tmp_path):
     assert (tmp_path / ".psyneuview" / "m.labels.yaml").exists()
     assert not (tmp_path / "m.labels.yaml").exists()
     assert load_labels(str(m)) == OLD
+
+
+# ── Names given in the Inspector (#827) ───────────────────────────────
+
+
+def test_the_inspector_writes_one_ports_names_and_keeps_the_rest(tmp_path):
+    """The Inspector sends the whole file with one port's names set: written as
+    sent, the node's shorthand and other ports left as they were."""
+    m = _model(tmp_path)
+    save_labels(str(m), {"node": {"element_names": ["a", "b"], "output_ports": {"OutputPort-0": {"display_name": "Out"}}}})
+    sent = {
+        "node": {
+            "element_names": ["a", "b"],
+            "input_ports": {"InputPort-0": {"element_names": ["red_ink", ""]}},
+            "output_ports": {"OutputPort-0": {"display_name": "Out"}},
+        }
+    }
+    client = TestClient(app)
+    resp = client.post("/api/model/save-labels", json={"file_path": str(m), "labels": sent})
+    assert resp.status_code == 200
+    assert resp.json()["labels"] == sent
+    on_disk = yaml.safe_load(labels_path(str(m)).read_text())
+    # A name left blank keeps its place.
+    assert on_disk["node"]["input_ports"]["InputPort-0"]["element_names"] == ["red_ink", ""]
+    assert on_disk["node"]["element_names"] == ["a", "b"]
+    assert on_disk == load_labels(str(m))
+    # Undo of the first names given: no file at all, as before.
+    assert client.post("/api/model/save-labels", json={"file_path": str(m), "labels": {}}).status_code == 200
+    assert not labels_path(str(m)).exists()
+    assert m.read_text() == "# model\n"
+
+
+def test_names_for_a_missing_model_are_refused(tmp_path):
+    resp = TestClient(app).post("/api/model/save-labels", json={"file_path": str(tmp_path / "gone.py"), "labels": {"n": {}}})
+    assert resp.status_code == 404
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_written_file_keeps_its_opening_comments_and_one_line_lists(tmp_path):
+    """Writing the file again keeps what a person wrote at its top, and the
+    names stay on one line, so undoing a name gives back the file as it was."""
+    m = _model(tmp_path)
+    text = "# Names for m.py.\n#\n# Mine.\n\na:\n  element_names: [x, y]\n\nb:\n  element_names: [z]\n"
+    path = labels_path(str(m))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    save_labels(str(m), load_labels(str(m)))
+    assert path.read_text() == text
