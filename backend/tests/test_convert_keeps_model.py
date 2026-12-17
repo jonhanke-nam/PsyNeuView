@@ -164,6 +164,38 @@ def test_a_component_put_into_another_composition_is_a_difference():
     assert differences(after, before) == ["the components in d (a)"]
 
 
+def test_a_save_during_the_convert_write_waits_and_is_refused(model, monkeypatch):
+    """A save that comes in after Convert's last look at the file isn't
+    written, to be written over a moment later: it waits for Convert to finish,
+    then finds the file changed and is refused (#806)."""
+    import threading
+
+    replies = []
+    typed = MODEL + "# typed\n"
+
+    def save():
+        replies.append(client.post("/api/model/save-source", json={
+            "file_path": str(model), "source": typed, "base_source": MODEL}))
+
+    real = converter.write_model_source
+
+    def write(*args, **kwargs):
+        saving = threading.Thread(target=save)
+        saving.start()
+        saving.join(timeout=1.5)
+        assert saving.is_alive(), "the save didn't wait for Convert"
+        real(*args, **kwargs)
+        write.thread = saving
+
+    monkeypatch.setattr(converter, "write_model_source", write)
+    reply = client.post("/api/model/convert", json={"file_path": str(model)})
+    assert reply.status_code == 200, reply.text
+    write.thread.join(timeout=60)
+    assert replies and replies[0].status_code == 409, replies and replies[0].text
+    assert replies[0].json()["detail"]["reason"] == "stale_buffer"
+    assert model.read_text() == reply.json()["source"]
+
+
 def test_a_condition_that_would_be_added_is_a_difference(model):
     plain = MODEL.replace("comp.scheduler.add_condition(b, pnl.EveryNCalls(a, 3))\n", "")
     model.write_text(plain)
