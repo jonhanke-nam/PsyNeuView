@@ -30,10 +30,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The PsyNeuLink the other jobs test (PSYNEULINK_GIT_REF in
-  # backend-tests.yml). The matrix below also runs against Princeton's devel,
-  # the PsyNeuLink people actually get (#264).
-  PSYNEULINK_GIT_REF: b0a750db14f0e18f13f4af6d4228e5824a7f2797
   PYTHON_VERSION: "3.13"
   # #687: a slow download gets five minutes and five retries, not pip's 15 s.
   PIP_DEFAULT_TIMEOUT: "300"
@@ -102,12 +98,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # "pinned": the commit every other job tests. "devel": Princeton's
-        # devel as of tonight, which is what the Mac app installs by default
-        # (#264). CI pins an older commit, so a change in PsyNeuLink's own
-        # wording or behaviour broke tests here only for people on the newer
-        # one; this shows it overnight.
-        psyneulink: [pinned, devel]
+        # The PsyNeuLinks people have (#264, #790). Every other job tests one:
+        # the release in backend/uv.lock.
+        #   "0.20.2.0"  the release before the newest (here, the last one
+        #               before 0.21), so nobody is stuck the day a new one
+        #               comes out. Not a promise of support (#790).
+        #   "release"   PsyNeuLink's newest release, what pip installs. On a
+        #               day a new one comes out, this is the first to try it.
+        #   "devel"     Princeton's devel as of tonight, what the Mac app
+        #               installs by default. An early warning.
+        psyneulink: ["0.20.2.0", release, devel]
+    # 75, not 60: devel also runs every bundled model (#765, #806).
     timeout-minutes: 75
     permissions:
       contents: read
@@ -134,8 +135,8 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      # The standard way: a venv, pip, no lock. PsyNeuLink from the pinned
-      # commit first, so the backend install doesn't pull PyPI's. Its torch
+      # The standard way: a venv, pip, no lock. PsyNeuLink first, so the
+      # backend install keeps the one this job is for. Its torch
       # comes CPU-only (#687): with PyTorch's CPU index as an extra index, pip
       # prefers its "+cpu" build of the newest allowed torch over PyPI's, which
       # on Linux pulls ~2 GB of CUDA wheels a runner without a GPU never uses.
@@ -143,10 +144,12 @@ jobs:
         run: |
           python -m venv backend/.venv
           backend/.venv/bin/pip install --upgrade pip wheel
-          ref="${PSYNEULINK_GIT_REF}"
-          [ "${{ matrix.psyneulink }}" = devel ] && ref=devel
-          backend/.venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu \
-            "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${ref}"
+          case "${{ matrix.psyneulink }}" in
+            release) pnl="psyneulink" ;;
+            devel)   pnl="git+https://github.com/PrincetonUniversity/PsyNeuLink.git@devel" ;;
+            *)       pnl="psyneulink==${{ matrix.psyneulink }}" ;;
+          esac
+          backend/.venv/bin/pip install --extra-index-url https://download.pytorch.org/whl/cpu "$pnl"
           backend/.venv/bin/pip install -e "backend/[dev]"
           backend/.venv/bin/pip freeze > pip-freeze.txt
           backend/.venv/bin/python -c "import psyneulink; print('PsyNeuLink', psyneulink.__version__)"
@@ -172,8 +175,8 @@ jobs:
         run: .venv/bin/python -m pytest tests -q -ra -n auto --durations=30
 
       # Every bundled model exported or converted (#765, #806), which the step
-      # above skips: backend-tests.yml runs them on the pinned PsyNeuLink.
-      - name: Every bundled model, on the newest PsyNeuLink
+      # above skips: backend-tests.yml runs them on the release in the lock.
+      - name: Every bundled model, on PsyNeuLink's devel
         if: ${{ !cancelled() && matrix.psyneulink == 'devel' }}
         working-directory: backend
         env:

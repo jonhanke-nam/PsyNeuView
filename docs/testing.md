@@ -140,7 +140,7 @@ CI). It is not Graphviz: the canvas and show_graph's picture are both laid out
 by the WebAssembly Graphviz in `node_modules` (16.1.0, locked by
 `package-lock.json`), the same everywhere, and the system's `dot` is used only
 for the show_graph panel's picture. Nor PsyNeuLink: show_graph's description
-is the same text from the 0.19 pin CI installs and from 0.20.2. So:
+is the same text from 0.19, 0.20.2 and 0.21.1 in the views scored here. So:
 
 - **On CI** (or with `PNV_NH_REFERENCE=1`, on a machine that draws as CI
   does) the committed baseline is held, as before. Each such run attaches the
@@ -231,8 +231,8 @@ worker from outside instead (SIGTERM, wait, SIGKILL; #681), and
 ## CI workflows
 
 Under `.github/workflows/`. All run on `ubuntu-latest` and install PsyNeuLink
-from a pinned git ref (PsyNeuLink pulls `torch`, so a disk-cleanup step reclaims
-runner space first).
+at the version in `backend/uv.lock` (PsyNeuLink pulls `torch`, so a disk-cleanup
+step reclaims runner space first).
 
 All four run on **every PR to `devel`** (and `devel` pushes), gated by a cheap
 `changes` job so only the relevant expensive job actually runs (see
@@ -270,33 +270,44 @@ cd frontend && npx playwright test e2e/tutorials
 
 | Workflow | Runs | Runs when the diff touches | PsyNeuLink ref |
 | --- | --- | --- | --- |
-| `tutorials.yml` | Tutorial e2e suite | `frontend/**` or `backend/**` | 0.19 sync `b0a750db14` |
-| `backend-tests.yml` | `backend/tests` | `backend/**` | 0.19 sync `b0a750db14` |
+| `tutorials.yml` | Tutorial e2e suite | `frontend/**` or `backend/**` | the lock's |
+| `backend-tests.yml` | `backend/tests` | `backend/**` | the lock's |
 | `typecheck.yml` | `tsc -b`, vitest, the style check (`style-report.mjs --check`) | `frontend/**` | — (no PsyNeuLink) |
-| `e2e.yml` | Broader e2e (CI subset, `test:e2e:ci` = specs tagged `@ci`), in 3 parallel shards plus the `e2e` check ([below](#e2e-shards)) | `frontend/**` | 0.19 sync `b0a750db14` |
-| `container-image.yml` | Builds the deployment image, runs it, converts it to Apptainer | `backend/**`, `frontend/**`, `Dockerfile` | 0.19 sync `b0a750db14` (as `ARG` in the Dockerfile) |
+| `e2e.yml` | Broader e2e (CI subset, `test:e2e:ci` = specs tagged `@ci`), in 3 parallel shards plus the `e2e` check ([below](#e2e-shards)) | `frontend/**`, `backend/uv.lock` | the lock's |
+| `container-image.yml` | Builds the deployment image, runs it, converts it to Apptainer | `backend/**`, `frontend/**`, `Dockerfile` | the lock's |
+| `backend-tests-pip.yml` | `backend/tests`, installed with pip | every night, and changes to how the backend is installed | 0.20.2.0, the newest release, and `devel` |
+
+**Which PsyNeuLink CI tests** (#790). The main tests run on the PsyNeuLink
+release in `backend/uv.lock`, now **0.21.1.0**: the newest release, and what a
+fresh `make install` gets. The lock is the only place that says so; the
+workflows, `scripts/ci-install-backend.sh` and the `Dockerfile` all read it.
+The nightly run covers the rest of what people have. Decided with the owner
+(#790):
+
+- **We test with** PsyNeuLink's newest release and the one before it, so nobody
+  is stuck the day a new one comes out. Its `devel`, which a new Mac app install
+  gets, is tested as an early warning. "The one before it" is **0.20.2.0** for
+  now, the last release before the 0.21 ones.
+- **We don't promise to support old versions.** With anything older, PsyNeuView
+  isn't blocked, but suggests updating. A problem that only happens there is
+  answered with "please update".
+- **Fixes go into the newest PsyNeuView only.**
+
+When PsyNeuLink brings out a release, run
+`cd backend && uv lock --upgrade-package psyneulink`, change the version above,
+and let CI test it. Read every failure: it is a bug of ours, a change in
+PsyNeuLink, or a test that assumed the old version, and the PR says which.
 
 **Every bundled model** (#765, #806). The tests that export or convert every
 demo, reference and Library model take about 10 minutes, so they run once, in
 their own job of `backend-tests.yml`, "backend pytest (every model)"; the other
-jobs skip them, and the nightly pip job runs them on the newest PsyNeuLink. A test joins by using the mark in `backend/tests/every_model.py`.
+jobs skip them, and the nightly pip job runs them on PsyNeuLink's devel. A test joins by using the mark in `backend/tests/every_model.py`.
 To run them yourself: `PSYNEUVIEW_EVERY_MODEL=1 pytest <file>`.
 
-**The pinned ref** (`b0a750db14`, `PSYNEULINK_GIT_REF` in each workflow) is the
-2026‑07‑29 sync onto the PsyNeuLink 0.19 line, matching the version the app is
-vendored against (#803/#804). Keeping CI and the app on the same PsyNeuLink
-avoids the "tests pass against a different version than ships" drift (#790). When
-the app's pin moves, bump `PSYNEULINK_GIT_REF` in every installing workflow in
-lockstep — including the `ARG PSYNEULINK_GIT_REF` in the `Dockerfile`, which
-`container-image.yml` cross-checks against `backend-tests.yml` and fails on
-drift. An image built from a ref CI never tested makes "the tests passed"
-meaningless for the thing that actually ships.
-
 **The lock** (#247). `backend/uv.lock` holds every Python package at an exact
-version. CI builds from it with `uv sync --frozen --no-install-package
-psyneulink`, then installs PsyNeuLink from `PSYNEULINK_GIT_REF` on top, the
-same way the Mac app installs a user's chosen PsyNeuLink over the lock. The
-lock's own PsyNeuLink is the PyPI release, used by a fresh `make install`.
+version, PsyNeuLink's included, and CI builds from it with `uv sync --frozen`.
+The Mac app installs everything else from it, then the user's chosen
+PsyNeuLink on top.
 PsyNeuLink's source is deliberately *not* pinned in `pyproject.toml`
 (`[tool.uv.sources]`): `uv pip install -e backend/` obeys such a pin, and
 would replace the PsyNeuLink every existing Mac app and Settings switch chose.
