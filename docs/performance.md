@@ -275,3 +275,53 @@ reloads the model but leaves EM folded. Chosen from the view menu, the EGO
 composition's own view expands it as it should. Opened from a path, EGO shows EM open, as
 `composition-frame-buttons.spec.ts` expects. The baseline times folding in
 the nested view for that reason.
+
+## Start-up (#842)
+
+How long PsyNeuView takes from opening the app to a working window, step by
+step, for three kinds of start. `scripts/profile_startup.py` makes the table
+from the Mac app's own logs (`~/Library/Logs/PsyNeuView`); run it after a
+release's first start:
+
+```bash
+python3 scripts/profile_startup.py report   # every recorded start, step by step
+python3 scripts/profile_startup.py check    # exit 1, naming the step, when the latest start of a kind is over budget
+```
+
+The budgets are in the script (`BUDGETS`); `backend/tests/test_profile_startup.py`
+holds its parsing and budgets in CI. CI has no Mac like the owner's, so the
+times themselves are checked on a real Mac, not in CI.
+
+### Where the time went (owner's Mac, December 2026)
+
+| Step | First start after an app update | Same, with a PsyNeuLink update | Ordinary start |
+|---|---:|---:|---:|
+| Set up Python | 1.7–2.9 | 1.7 | – |
+| Create the environment | 1.7–2.4 | 1.7 | – |
+| Install packages | 12.7 | 11.8 | – |
+| Prepare for a fast first start | 5.9–10.2 | 5.9 | – |
+| Start the server | 6.8 | 7.0 | 0.5 |
+| Install the PsyNeuLink update | 2.8 | **77.9** | 1.8 |
+| Load PsyNeuLink | **69.4** | 2.9 | 2.7 |
+| **Total** | **107.9** | **109.5** | **5.3** |
+
+**The ~70 s is the first load of each native library in a new environment.**
+Every slow start on record was the first after an app update, which builds a
+new environment. The Mac's security software checks each native library
+(`.so`, `.dylib`: torch, scipy, pandas, llvmlite…) the first time it is
+loaded from a new file, one file at a time. Whichever step first imports
+PsyNeuLink pays it: the update's import check when an update is ready,
+"Load PsyNeuLink" otherwise. `profile_startup.py first-import` reproduces it
+in a scratch copy:
+
+| Experiment | First `import psyneulink` | CPU in the process |
+|---|---:|---:|
+| Fresh copy of the environment (what uv makes: same bytes, new files) | 66.8 s (up to 145 s while the machine was busy) | 4.2 s |
+| The same copy, second import | 2.7 s | 2.5 s |
+| After reading every native library once | 57.7 s | |
+| After loading them in 8 processes at once | the parallel load took 61 s | |
+| Compiling all of PsyNeuLink's bytecode on import | +1.4 s | |
+
+Of the first import, 128 native extension modules took 60.4 s and every
+Python module together 5.8 s. Bytecode is not the cost, and doing the work in
+parallel or earlier only moves the wait.
