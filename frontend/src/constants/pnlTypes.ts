@@ -335,9 +335,16 @@ export const PNL_TAXONOMY_TREE: TaxonomyNode[] = [
   },
 ];
 
-/** The categories the Components panel lists, in this order. Ports are left
- *  out until a mechanism can be given a port (#619, #656). */
-export const PANEL_CATEGORIES: readonly string[] = ["mechanisms", "projections", "compositions", "functions"];
+/** The categories the Components panel lists, in this order: the one place it
+ *  is set (#769). A new category goes in here and in the tree above. Ports are
+ *  left out until a mechanism can be given a port (#619, #656). */
+export const PANEL_CATEGORIES: readonly string[] = ["compositions", "mechanisms", "projections", "functions"];
+
+/** The panel's part of the tree, in that order. The strip, the open panel,
+ *  search and Favorites all list from it. */
+export const PANEL_TAXONOMY: TaxonomyNode[] = PANEL_CATEGORIES.flatMap(
+  (id) => PNL_TAXONOMY_TREE.filter((n) => n.id === id),
+);
 
 /** Recursively collect all leaf PnlObjectDefs from the tree */
 export function collectAllDefs(nodes: TaxonomyNode[]): PnlObjectDef[] {

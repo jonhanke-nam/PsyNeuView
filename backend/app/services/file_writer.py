@@ -14,7 +14,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from pathlib import Path
 
-from app.services import checkpoints, edit_lock, model_sections, pnl_source_guard, trial_sets
+from app.services import checkpoints, edit_lock, model_sections, pnl_source_guard, schedule_writer, trial_sets
 from app.services.code_view import code_only_lines, code_only_text
 from app.services.watcher import file_watcher
 
@@ -726,18 +726,9 @@ def apply_structural_change(file_path: str, changes: dict) -> str:
         source = _add_projection(source, changes)
     elif action == "remove_projection":
         source = _remove_projection(source, changes)
-    elif action == "add_gsc":
-        source = _add_gsc_condition(source, changes)
-    elif action == "remove_gsc":
-        source = _remove_gsc_condition(source, changes)
-    elif action == "add_basic_condition":
-        source = _add_basic_condition(source, changes)
-    elif action == "remove_basic_condition":
-        source = _remove_basic_condition(source, changes)
-    elif action == "set_termination":
-        source = _set_termination_conditions(source, changes)
-    elif action == "set_scheduler_mode":
-        source = _set_scheduler_mode(source, changes)
+    elif action in schedule_writer.ACTIONS:
+        # #770: conditions, ordering, stopping rules and the scheduler's mode.
+        source = schedule_writer.apply(source, changes)
     elif action in ("add_learning_pathway", "remove_learning_pathway"):
         # #657: PsyNeuLink's own learning call, written or taken out.
         from app.services.learning_pathway_writer import add_learning_pathway, remove_learning_pathway
@@ -869,37 +860,6 @@ def _above_first_composition(source: str) -> int:
     for it: above the Composition, its comments and its heading. -1 for none."""
     line = _first_composition_line(source)
     return line if line < 0 else model_sections.above_comments(source.splitlines(), line)
-
-
-def _scheduling_line(source: str, comp_var: str, names: list[str]) -> int | None:
-    """The line for a new scheduling statement of ``comp_var`` (#806): after
-    everything that builds it, the statements that already schedule it and the
-    definitions of ``names``, so before the model is run, whatever stands at
-    the end of the file or of its Scheduling section. None when it can't tell."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return None
-
-    def about_it(stmt: ast.stmt) -> bool:
-        return any(isinstance(n, ast.Name) and n.id == comp_var for n in ast.walk(stmt))
-
-    needed = None
-    for stmt in tree.body:
-        defines = {n.id for n in ast.walk(stmt) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
-                   } if isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.For, ast.With, ast.If)) else set()
-        if defines & {comp_var, *names} or (about_it(stmt) and (
-                model_sections.is_construction(stmt) or model_sections.is_scheduling(stmt))):
-            needed = stmt.end_lineno or stmt.lineno
-    if needed is None:
-        return None
-    start, end = _find_section(source, "Scheduling")
-    if start > needed:
-        # Under the heading, with the scheduling statements already there.
-        inside = [s.end_lineno or s.lineno for s in tree.body
-                  if start <= s.lineno <= end and model_sections.is_scheduling(s)]
-        return max(inside, default=start)
-    return needed
 
 
 # The Function classes the Components panel offers (frontend pnlTypes.ts,
@@ -1209,248 +1169,6 @@ def _remove_projection(source: str, changes: dict) -> str:
         result.append(line)
 
     return "\n".join(result)
-
-
-def _add_gsc_condition(source: str, changes: dict) -> str:
-    """Add a GraphStructureCondition line to the source.
-
-    changes dict:
-        composition: comp variable name (e.g., "comp")
-        owner_var: owner node variable name
-        gsc_type: condition class name (e.g., "BeforeNode")
-        target_vars: list of target variable names
-        params: optional dict of additional params
-    """
-    comp_var = changes["composition"]
-    owner_var = changes["owner_var"]
-    gsc_type = changes["gsc_type"]
-    target_vars = changes.get("target_vars", [])
-    params = changes.get("params", {})
-
-    target_str = ", ".join(target_vars)
-    param_parts = [f"{k}={v}" for k, v in params.items()] if params else []
-    all_args = [target_str] + param_parts if param_parts else [target_str]
-    args_str = ", ".join(all_args)
-
-    line = f"{comp_var}.scheduler.add_condition({owner_var}, pnl.{gsc_type}({args_str}))"
-
-    return _insert_scheduling(source, comp_var, [owner_var, *target_vars], line)
-
-
-def _insert_scheduling(source: str, comp_var: str, names: list[str], statement: str) -> str:
-    """``source`` with ``statement`` in its place, under a ``# Scheduling``
-    comment when it is the first one and there is no section for it."""
-    lines = source.splitlines()
-    at = _scheduling_line(source, comp_var, names)
-    if at is None:
-        _, end = _find_section(source, "Scheduling")
-        at = end if end >= 0 else len(lines)
-    alone = _find_section(source, "Scheduling")[0] < 0 and not any(
-        re.match(r"^\w+\.scheduler\.", line) for line in lines)
-    lines[at:at] = ["", "# Scheduling", statement] if alone else [statement]
-    return "\n".join(lines)
-
-
-def _remove_gsc_condition(source: str, changes: dict) -> str:
-    """Remove a GraphStructureCondition line from the source.
-
-    changes dict:
-        owner_var: owner node variable name
-        gsc_type: condition class name
-        target_var: target node variable name
-    """
-    owner_var = changes["owner_var"]
-    gsc_type = changes["gsc_type"]
-    target_var = changes["target_var"]
-
-    lines = source.splitlines()
-    pattern = re.compile(
-        rf"^\w+\.scheduler\.add_condition\(\s*{re.escape(owner_var)}\s*,"
-        rf"\s*pnl\.{re.escape(gsc_type)}\(\s*{re.escape(target_var)}"
-    )
-    result = [l for l in lines if not pattern.match(l.strip())]
-    return "\n".join(result)
-
-
-# GSC type names — used to distinguish GSC from basic conditions
-_GSC_TYPES = {"BeforeNode", "BeforeNodes", "AfterNode", "AfterNodes",
-              "AddEdgeTo", "RemoveEdgeFrom", "WithNode",
-              "CustomGraphStructureCondition"}
-
-
-# Composite condition types whose arguments are themselves conditions.
-_COMPOSITE_TYPES = {"All", "Any", "And", "Or", "Not", "NWhen"}
-
-
-def _build_condition_expr(condition_type: str, args: dict) -> str:
-    """Build a PNL condition expression string from type and args.
-
-    Flat conditions take a dependency node and/or an integer count:
-        {"dependency": "sensor", "n": 2}  -> pnl.EveryNCalls(sensor, 2)
-        {"n": 5}                          -> pnl.AtPass(5)
-        {}                                -> pnl.Always()
-
-    Composite conditions (All/Any/Not/...) nest other conditions via a
-    "children" list of {type, args} specs, recursively:
-        {"children": [{"type": "WhenFinished", "args": {"dependency": "a"}},
-                      {"type": "AtPass", "args": {"n": 3}}]}
-        -> pnl.All(pnl.WhenFinished(a), pnl.AtPass(3))
-        Not -> single child:  pnl.Not(pnl.WhenFinished(a))
-        NWhen -> single child + count: pnl.NWhen(pnl.WhenFinished(a), 2)
-    """
-    if condition_type in _COMPOSITE_TYPES:
-        children = args.get("children", [])
-        child_exprs = [
-            _build_condition_expr(c["type"], c.get("args", {})) for c in children
-        ]
-        if condition_type == "NWhen":
-            n = args.get("n")
-            inner = child_exprs[0] if child_exprs else ""
-            return f"pnl.NWhen({inner}, {n})" if n is not None else f"pnl.NWhen({inner})"
-        return f"pnl.{condition_type}({', '.join(child_exprs)})"
-
-    dep = args.get("dependency")
-    n = args.get("n")
-
-    if dep and n is not None:
-        return f"pnl.{condition_type}({dep}, {n})"
-    elif dep:
-        return f"pnl.{condition_type}({dep})"
-    elif n is not None:
-        return f"pnl.{condition_type}({n})"
-    else:
-        return f"pnl.{condition_type}()"
-
-
-def _add_basic_condition(source: str, changes: dict) -> str:
-    """Add or replace a basic (non-GSC) condition for a node.
-
-    If a basic condition already exists for this node, it is replaced.
-    """
-    comp_var = changes["composition"]
-    owner_var = changes["owner_var"]
-    condition_type = changes["condition_type"]
-    args = changes.get("args", {})
-
-    # First remove any existing basic condition for this node
-    source = _remove_basic_condition(source, {"owner_var": owner_var})
-
-    expr = _build_condition_expr(condition_type, args)
-    line = f"{comp_var}.scheduler.add_condition({owner_var}, {expr})"
-
-    names = [owner_var, *re.findall(r"[A-Za-z_]\w*", expr)]
-    return _insert_scheduling(source, comp_var, names, line)
-
-
-def _remove_basic_condition(source: str, changes: dict) -> str:
-    """Remove a basic (non-GSC) condition for a node.
-
-    Matches scheduler.add_condition(owner_var, pnl.XXX(...)) where XXX
-    is NOT a GSC type.
-    """
-    owner_var = changes["owner_var"]
-    lines = source.splitlines()
-
-    # Build a pattern that matches any add_condition for this owner that is NOT a GSC
-    gsc_alt = "|".join(re.escape(t) for t in _GSC_TYPES)
-    result = []
-    for l in lines:
-        stripped = l.strip()
-        # Check if it's an add_condition for this owner
-        if re.match(rf"^\w+\.scheduler\.add_condition\(\s*{re.escape(owner_var)}\s*,", stripped):
-            # Check if it's a GSC type — if so, keep it
-            if re.search(rf"pnl\.({gsc_alt})\(", stripped):
-                result.append(l)
-            else:
-                # It's a basic condition — skip it (remove)
-                continue
-        else:
-            result.append(l)
-    return "\n".join(result)
-
-
-def _set_termination_conditions(source: str, changes: dict) -> str:
-    """Write or replace termination conditions in the .py file.
-
-    changes dict:
-        composition: comp variable name
-        conditions: {time_scale_name: {type, args}}
-    """
-    comp_var = changes["composition"]
-    conditions = changes.get("conditions", {})
-
-    # Build the assignment expression
-    entries = []
-    for ts_name, cond in conditions.items():
-        cond_type = cond["type"]
-        cond_args = cond.get("args", {})
-        expr = _build_condition_expr(cond_type, cond_args)
-        entries.append(f"    pnl.TimeScale.{ts_name}: {expr}")
-
-    assignment = (
-        f"{comp_var}.scheduler.termination_conds = {{\n"
-        + ",\n".join(entries) + "\n}"
-    )
-
-    lines = source.splitlines()
-
-    # Look for existing termination_conds assignment
-    term_start = None
-    for i, l in enumerate(lines):
-        if re.match(rf"^{re.escape(comp_var)}\.scheduler\.termination_conds\s*=", l.strip()):
-            term_start = i
-            break
-
-    if term_start is not None:
-        # Find the end of the assignment (closing brace)
-        term_end = term_start
-        depth = 0
-        for i in range(term_start, len(lines)):
-            depth += lines[i].count("{") - lines[i].count("}")
-            if depth <= 0:
-                term_end = i
-                break
-        # No conditions left — drop the assignment entirely rather than
-        # writing an empty `termination_conds = {}` line.
-        if not entries:
-            new_lines = lines[:term_start] + lines[term_end + 1:]
-            return "\n".join(new_lines)
-        # Replace the existing assignment
-        new_lines = lines[:term_start] + [assignment] + lines[term_end + 1:]
-        return "\n".join(new_lines)
-    elif not entries:
-        # Nothing to write and nothing existing — leave source untouched.
-        return source
-    else:
-        names = re.findall(r"[A-Za-z_]\w*", assignment)
-        return _insert_scheduling(source, comp_var, names, assignment)
-
-
-def _set_scheduler_mode(source: str, changes: dict) -> str:
-    """Set (or clear) the scheduler mode for a composition.
-
-    changes dict:
-        composition: comp variable name
-        mode: "STANDARD" | "EXACT_TIME"
-
-    STANDARD is PsyNeuLink's default, so selecting it removes any explicit
-    assignment rather than writing a redundant line; EXACT_TIME writes
-    ``<comp>.scheduler.mode = pnl.SchedulingMode.EXACT_TIME``.
-    """
-    comp_var = changes["composition"]
-    mode = changes["mode"]
-    if mode not in ("STANDARD", "EXACT_TIME"):
-        raise ValueError(f"Unknown scheduler mode: {mode}")
-
-    # Drop any existing mode assignment for this composition.
-    pattern = re.compile(rf"^{re.escape(comp_var)}\.scheduler\.mode\s*=")
-    lines = [l for l in source.splitlines() if not pattern.match(l.strip())]
-
-    if mode == "STANDARD":
-        return "\n".join(lines)
-
-    assignment = f"{comp_var}.scheduler.mode = pnl.SchedulingMode.{mode}"
-    return _insert_scheduling("\n".join(lines), comp_var, [], assignment)
 
 
 def _append_to_composition(

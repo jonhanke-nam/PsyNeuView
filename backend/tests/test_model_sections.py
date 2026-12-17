@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services import file_writer
+from app.services import file_writer, schedule_writer
 from app.services.converter import is_standardized_format, standard_source
 from app.services.model_sections import _kind_of_name
 from app.services.sandbox import run_in_sandbox
@@ -172,10 +172,10 @@ def test_code_in_any_order_converts_and_takes_every_edit(text, tmp_path):
     edit(path, "add_node", var_name="added_806", params={}, composition="comp")
     edit(path, "add_node", var_name="added_806b", params={}, composition="comp")
     edit(path, "add_projection", var_name="p_806", sender="added_806", receiver="added_806b", composition="comp")
-    edit(path, "add_basic_condition", composition="comp", owner_var="added_806b", condition_type="EveryNCalls",
-         args={"dependency": "added_806", "n": 2})
-    edit(path, "set_termination", composition="comp",
-         conditions={"TRIAL": {"type": "AfterNCalls", "args": {"dependency": "added_806", "n": 4}}})
+    edit(path, "set_condition", composition="comp", owner_var="added_806b",
+         condition={"type": "EveryNCalls", "args": {"dependency": "added_806", "n": 2}})
+    edit(path, "set_stop", composition="comp", scale="TRIAL",
+         condition={"type": "AfterNCalls", "args": {"dependency": "added_806", "n": 4}})
     edit(path, "set_scheduler_mode", composition="comp", mode="EXACT_TIME")
     found = check_edited(path)
     assert "AfterNCalls" in str([v for k, v in found["composition comp"].items() if k.startswith("stopping rule for ")])
@@ -195,7 +195,8 @@ def test_an_edit_lands_under_its_heading():
 
 def test_a_schedule_is_set_before_the_model_runs():
     text = standard_source(ORDERS["run, then scheduled, then run again"])
-    out = file_writer._add_basic_condition(text, {"composition": "comp", "owner_var": "a", "condition_type": "Always"})
+    out = schedule_writer.apply(text, {"action": "set_condition", "composition": "comp", "owner_var": "a",
+                                       "condition": {"type": "Always"}})
     assert out.index("comp.scheduler.add_condition(a") < out.index('if __name__ == "__main__"')
     assert "\n# Scheduling\n" in text
 
