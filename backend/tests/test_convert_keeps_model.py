@@ -308,8 +308,8 @@ def test_every_model_converts_and_takes_edits(source, tmp_path):
     edit(path, "add_node", var_name="added_806", params={"input_shapes": "1"}, composition=comp)
     edit(path, "add_node", var_name="added_806b", params={"input_shapes": "1"}, composition=comp)
     edit(path, "add_projection", var_name="p_806", sender="added_806", receiver="added_806b", composition=comp)
-    edit(path, "add_basic_condition", composition=comp, owner_var="added_806b", condition_type="EveryNCalls",
-         args={"dependency": "added_806", "n": 2})
+    edit(path, "set_condition", composition=comp, owner_var="added_806b",
+         condition={"type": "EveryNCalls", "args": {"dependency": "added_806", "n": 2}})
     # Some Library scripts stop where they read the results of a run that
     # PsyNeuView leaves out: they still do, at the same place.
     found = check_edited(path, problem and problem["message"])
