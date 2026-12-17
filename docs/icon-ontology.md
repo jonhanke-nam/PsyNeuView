@@ -165,6 +165,7 @@ checks), give it a file under `component-icons/`, and add its line to
 | *projections* (folded strip) | `mapping-projection.svg` | MetaCell `node/composition.svg` | MetaCell's link between two nodes, turned to run bottom to top |
 | *compositions* (folded strip) | `composition.svg` | original, on MetaCell `comp.svg` | MetaCell's dashed boundary around a small graph |
 | *functions* (folded strip) | `functions.svg` | original | an italic f: a function |
+| *conditions* (folded strip), and every condition | `condition.svg` | original | a clock, as on a node that has a condition: when a node runs (#770) |
 | *ports* (folded strip) | `ports.svg` | original | a node with a port on each edge |
 | ProcessingMechanism | `node-oval.svg` | original | the node oval: a mechanism as the graph draws it, a horizontal ellipse about twice as wide as tall (#706) |
 | TransferMechanism | `transfer-mechanism.svg` | original | ring + a logistic curve: input in, transformed out |
@@ -282,9 +283,9 @@ listed here. The standard is in
 | Mark | Drawn by | Means | Where |
 |---|---|---|---|
 | chevron `‹ › ˄ ˅` on a tab on a line | `PanelEdgeHandle` (`Chevron`, an SVG polyline) | collapse or restore the pane; it points the way the content will move | the code pane, the bottom panel, the Components panel's right edge |
-| chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspector, Run, Run State, Settings, Components tree, File ▸ Open and the Tutorials menu, Validation, Diagnostics, Developer tests, History |
-| trailing text `▾` after a label | the label itself | opens a menu (not a fold) | File ▾, Edit ▾, View ▾, Tutorials ▾, Help ▾, pickers |
-| trailing text `▸` at the right end of a menu row | `Submenu` in `layout/menuBar.tsx` | opens a submenu beside the row (not a fold) | File ▸ Open, Open Recent, Import; View ▸ Layouts |
+| chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspector, Run, Run State, Settings, Components tree, File ▸ Open and the tutorials list, Validation, Diagnostics, Developer tests, History |
+| trailing text `▾` after a label | the label itself | opens a menu (not a fold) | PsyNeuView ▾, File ▾, Edit ▾, View ▾, Help ▾, Tutorials ▾ when shown, pickers |
+| trailing text `▸` at the right end of a menu row | `Submenu` in `layout/menuBar.tsx` | opens a submenu beside the row (not a fold) | File ▸ Open, Open Recent, Import; View ▸ Layouts; Help ▸ Tutorials (which opens to the left, at the window's edge) and PsyNeuView ▸ Tutorials |
 | `−` / `+` in a square on a composition | `CompositionNode`, `MechanismNode` | collapse the composition to a node / expand it again (graph operations) | the graph |
 
 Retired by #418 as fold marks: `▶`/`▼` swapped, a rotated `▶`, the browser's

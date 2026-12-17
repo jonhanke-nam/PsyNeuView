@@ -164,7 +164,8 @@ export function NotificationBar() {
                 data-testid={notif.action.testId ?? "notification-action"}
                 data-tip={notif.action.title}
                 onClick={notif.action.onClick}
-                style={{ flexShrink: 0, fontWeight: 600 }}
+                // A long one (a node's own name) wraps, and leaves the message its room.
+                style={{ flexShrink: 0, maxWidth: "45%", whiteSpace: "normal", textAlign: "right", fontWeight: 600 }}
               >
                 {notif.action.label}
               </Button>

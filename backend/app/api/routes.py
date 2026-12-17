@@ -4761,7 +4761,7 @@ class PnlSourceProtectRequest(BaseModel):
 
 @router.post("/model/pnl-source")
 def pnl_source_status(request: PnlSourceStatusRequest):
-    """Whether ``file_path`` is a file of the active PsyNeuLink, and if it is,
+    """Whether ``file_path`` is a file of a PsyNeuLink, in use or not (#815), and if it is,
     whether PsyNeuView may edit it (#1225). ``owned`` false: an ordinary file."""
     owned = pnl_source_guard.ownership(request.file_path)
     return {"owned": owned is not None, **(owned or {})}

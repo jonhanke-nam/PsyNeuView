@@ -205,15 +205,17 @@ def test_a_condition_that_would_be_added_is_a_difference(model):
 
 
 def test_a_difference_past_the_numbers_sent_back_is_found(tmp_path, monkeypatch):
-    """Three trials of 1,700 numbers: the end of the last is past the 5,000
+    """Three trials of 1,800 numbers: the end of the last is past the 5,000
     sent back one by one, and is compared by its hash. A plain Linear function,
-    so it runs the same every time, and quickly."""
+    so it runs the same every time, and quickly. Four nodes of 450, not one of
+    1,800: PsyNeuLink makes a square matrix as wide as a node for the
+    composition's own connections, and one of 1,700 took 1.5 GB to build."""
     from app.services import sandbox
 
     path = tmp_path / "wide.py"
     text = """import psyneulink as pnl
-m = pnl.ProcessingMechanism(name='m', input_shapes=1700, function=pnl.Linear(intercept=0.5))
-comp = pnl.Composition(name='comp', pathways=[m])
+comp = pnl.Composition(name='comp', nodes=[
+    pnl.ProcessingMechanism(name=f'm{i}', input_shapes=450, function=pnl.Linear(intercept=0.5)) for i in range(4)])
 """
     path.write_text(text)
     replies = []
@@ -227,7 +229,7 @@ comp = pnl.Composition(name='comp', pathways=[m])
     runs = [r.get("runs", r) for r in replies if r.get("runs") or "parts" not in r]
     assert "are the same" in said, (said, runs)
     first = runs[0]["comp"]
-    assert first["more"][0] == 5100 and len(first["results"]) == 5000
+    assert first["more"][0] == 5400 and len(first["results"]) == 5000
 
     # Only the last number differs: the first 5,000 agree, so only the hash can tell.
     def last_differs(name, params, timeout=None):
@@ -239,6 +241,40 @@ comp = pnl.Composition(name='comp', pathways=[m])
     monkeypatch.setattr(sandbox, "run_in_sandbox", last_differs)
     with pytest.raises(NotTheSame, match="results of a short run"):
         require_same(str(path), text)
+
+
+@pytest.mark.parametrize("run", [False, True])
+def test_the_comparison_lets_go_of_its_model(run, tmp_path):
+    """The worker that answers is used again. Holding a model until the next
+    load replaced it meant two at once, and Convert asks four times in a row:
+    a wide model came to 8 GB in CI and was stopped by the run limit (#806)."""
+    import gc
+    import sys
+    import weakref
+
+    import psyneulink as pnl
+
+    from app.services import sandbox_worker
+
+    path = tmp_path / "let_go.py"
+    path.write_text("import psyneulink as pnl\ncomp = pnl.Composition(name='let_go', pathways=[pnl.ProcessingMechanism(name='a')])\n")
+    built = []
+    real = sandbox_worker.load_module
+
+    def load(*args, **kwargs):
+        module = real(*args, **kwargs)
+        built.append(weakref.ref(module.comp))
+        return module
+
+    sandbox_worker.load_module = load
+    try:
+        sandbox_worker.task_model_facts({"file_path": str(path), "run": run})
+    finally:
+        sandbox_worker.load_module = real
+    gc.collect()
+    assert built and built[0]() is None, "the model is still held after the task"
+    assert "user_model" not in sys.modules or getattr(sys.modules["user_model"], "comp", None) is None
+    assert not [c for c in gc.get_objects() if issubclass(type(c), pnl.Composition) and c.name == "let_go"]
 
 
 def test_only_the_outermost_composition_is_run(tmp_path):
