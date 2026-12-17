@@ -907,7 +907,12 @@ class InstallManager:
                 self._append(job, f"Cleared a psyneulink folder the old install left behind; kept its files in {record['kept_in']}")
             for failure in record.get("failures") or []:
                 self._append(job, f"Couldn't move {failure['file']}: {failure['error']}")
+        # A fresh Python importing PsyNeuLink: the first load of every native
+        # library in a new environment, so its time is logged (#842).
+        started = time.monotonic()
         problem = psyneulink_import_problem()
+        mark = "✓" if problem is None else "✗"
+        self._append(job, f"{mark} check that a fresh Python imports PsyNeuLink in {time.monotonic() - started:.1f}s")
         if problem is None:
             return True
         self._append(job, f"PsyNeuLink was installed, but {problem}.")
