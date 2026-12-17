@@ -180,28 +180,30 @@ test("a condition can ask one of the code's functions, chosen in the form @ci", 
   await expect(form(page).getByTestId("condition-no-function")).toContainText("def ready(node, context=None):");
   await expect(form(page).getByTestId("condition-form-save")).toBeDisabled();
 
-  const asked = MODEL.replace("comp = ", "\n\ndef ready(node, context=None):\n    return True\n\n\ndef build():\n    return None\n\n\ncomp = ");
+  const asked = MODEL.replace("comp = ", "\n\ndef ready(node, threshold, context=None):\n    return True\n\n\ndef build():\n    return None\n\n\ncomp = ");
   const file = await open(page, asked + "build()\n");
   await select(page, "B");
   await section(page).getByTestId("condition-add").click();
   await choose(page, "WhileNot");
   // build() makes the model: not a function to ask.
   await expect(form(page).getByTestId("condition-func").locator("option")).toHaveText(["ready()"]);
+  // The first argument starts as a node, the others as a number.
+  await expect(form(page).getByTestId("condition-form-sentence")).toContainText(/whenever ready\(\w+, 0\.5\)/);
   await form(page).getByTestId("condition-passed-0").selectOption("C");
-  await expect(form(page).getByTestId("condition-form-sentence")).toContainText("B runs whenever ready(C), a function in the code, says no.");
+  await expect(form(page).getByTestId("condition-form-sentence")).toContainText("B runs whenever ready(C, 0.5), a function in the code, says no.");
   await form(page).getByTestId("condition-form-save").click();
-  await onDisk(file).toContain("comp.scheduler.add_condition(B, pnl.WhileNot(ready, C))");
-  await expect(section(page).getByTestId("node-condition")).toContainText("whenever ready(C), a function in the code, says no");
+  await onDisk(file).toContain("comp.scheduler.add_condition(B, pnl.WhileNot(ready, C, 0.5))");
+  await expect(section(page).getByTestId("node-condition")).toContainText("whenever ready(C, 0.5), a function in the code, says no");
 
   // As the form writes it, so it is changed there too: to a number.
   await section(page).getByTestId("condition-edit").first().click();
   await form(page).getByTestId("condition-passed-0").selectOption("#");
   await form(page).getByTestId("condition-passed-0-number").fill("2");
   await form(page).getByTestId("condition-form-save").click();
-  await onDisk(file).toContain("pnl.WhileNot(ready, 2)");
-  await expect(section(page).getByTestId("node-condition")).toContainText("ready(2)");
+  await onDisk(file).toContain("pnl.WhileNot(ready, 2, 0.5)");
+  await expect(section(page).getByTestId("node-condition")).toContainText("ready(2, 0.5)");
   await undo(page);
-  await expect(section(page).getByTestId("node-condition")).toContainText("ready(C)");
+  await expect(section(page).getByTestId("node-condition")).toContainText("ready(C, 0.5)");
 });
 
 test("a nested composition has its own schedule @ci", async ({ page }) => {

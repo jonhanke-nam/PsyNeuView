@@ -63,7 +63,7 @@ function start(entry: CatalogEntry, c: Choices, from: Record<string, SpecValue> 
     }
     if (a.kind === "node") args[a.name] = firstOf(from.dependencies ?? from.nodes) ?? node ?? "";
     else if (a.kind === "function") args[a.name] = { name: c.schedule.functions?.[0]?.name ?? "" };
-    else if (a.kind === "passed") args[a.name] = (c.schedule.functions?.[0]?.takes ?? []).map(() => node ?? 0);
+    else if (a.kind === "passed") args[a.name] = (c.schedule.functions?.[0]?.takes ?? []).map((_, i) => given(i, node));
     else if (a.kind === "nodes") args[a.name] = from.dependency ? [from.dependency] : node ? [node] : [];
     else if (a.kind === "count") args[a.name] = entry.start ?? 1;
     else if (a.kind === "comparator") args[a.name] = ">=";
@@ -77,6 +77,9 @@ function start(entry: CatalogEntry, c: Choices, from: Record<string, SpecValue> 
   if (entry.type === "TimeInterval") args.repeat = "1 ms";
   return { type: entry.type, args };
 }
+
+/** What a function's argument starts as: the first a node, the others a number. */
+const given = (i: number, node: string | undefined): SpecValue => (i === 0 && node ? node : 0.5);
 
 const firstOf = (v: SpecValue | undefined) => (Array.isArray(v) ? v[0] : undefined);
 const DURATION = /^\d+(\.\d+)?\s*(us|ms|s|min)$/;
@@ -372,7 +375,7 @@ function Fields({ draft, choices, onChange, inside, autoFocus, chosen, fontPx: s
                 onChange={(e) => {
                   const takes = functions.find((f) => f.name === e.target.value)!.takes;
                   const had = (draft.args.args ?? []) as SpecValue[];
-                  onChange({ ...draft, args: { ...draft.args, func: { name: e.target.value }, args: takes.map((_, i) => had[i] ?? firstNode(choices) ?? 0) } });
+                  onChange({ ...draft, args: { ...draft.args, func: { name: e.target.value }, args: takes.map((_, i) => had[i] ?? given(i, firstNode(choices))) } });
                 }}>
                 {functions.map((f) => <option key={f.name} value={f.name}>{f.name}()</option>)}
               </select>

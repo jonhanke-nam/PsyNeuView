@@ -71,7 +71,8 @@ can never finish, a red "no entry". Those two show with the clocks hidden, too.
 **When a function says yes** (`While`) and **When a function says no**
 (`WhileNot`) ask one of the model's own functions, each time the node could
 run: "Runs whenever ready(A), a function in the code, says yes". Choose the
-function, then what each of its arguments gets: a node or a number.
+function, then what each of its arguments gets: a node or a number. The
+first starts as a node, the others as a number.
 PsyNeuLink passes `context`, `execution_id` and `scheduler` by itself, to a
 function that takes them.
 
