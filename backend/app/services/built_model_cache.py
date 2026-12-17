@@ -915,6 +915,13 @@ def clear() -> None:
     _opened.clear()
 
 
+def holds(module) -> bool:
+    """Whether a kept build is this module (#838): the worker lets go of a
+    model after its task only when nothing here keeps it on purpose."""
+    return any(getattr(e, "module", None) is module
+               for e in (*built_models._items.values(), *_opened.values()))
+
+
 def _still_current(entry_deps: dict[str, str | None], digest_parts: dict, digest: str) -> bool:
     current = {p: _sha(p) for p in entry_deps}
     if _digest(digest_parts, current) == digest:

@@ -490,6 +490,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     spec = fresh_source.module_spec("user_model", file_path, text)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
+    _note_model_built(module)
 
     saved_argv = sys.argv
     sys.argv = [file_path]
@@ -569,6 +570,7 @@ def load_module_resilient(file_path, run_user_code=False):
     spec = fresh_source.module_spec("user_model", file_path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["user_model"] = module
+    _note_model_built(module)
 
     saved_argv = sys.argv
     sys.argv = [file_path]
@@ -6061,6 +6063,93 @@ def _handle_one_task(payload_str: str) -> str:
     return json.dumps(result, default=str)
 
 
+#: Whether a task built a model since the last answer, and that model,
+#: weakly: what ``_let_go_of_model`` lets go of.
+_built_since_answer = False
+_last_model = None
+
+
+def _note_model_built(module) -> None:
+    global _built_since_answer, _last_model
+    import weakref
+
+    _built_since_answer = True
+    try:
+        _last_model = weakref.ref(module)
+    except TypeError:
+        _last_model = None
+
+
+#: How long the warm worker waits, after answering, for another task before
+#: it lets go of the model (#838). The wait delays nothing: a task that comes
+#: is read at once.
+LET_GO_AFTER_IDLE = 0.5
+
+
+def _task_waiting(seconds: float) -> bool:
+    """Whether a task comes on standard input within ``seconds``."""
+    import select
+
+    if sys.platform == "win32":
+        return False  # no select on pipes there: let go at once
+    try:
+        ready, _, _ = select.select([sys.stdin], [], [], seconds)
+    except (OSError, ValueError):
+        return False
+    return bool(ready)
+
+
+def _let_go_of_model() -> float:
+    """Let go of the model the last task built, once its answer is sent (#838).
+
+    A task's model stayed held until the next task's load replaced it: by
+    PsyNeuLink's name registries, and by its own reference cycles (its
+    Compositions are full of them), which only a collection frees. The next
+    load's snapshot of the Compositions alive (``_composition_snapshot``)
+    then held that garbage on purpose while the new model was built, so the
+    worker held two models at once with any run on top: for a wide model,
+    past the run's memory limit (#806, #832).
+
+    Done after the answer, while the server is not waiting on this worker,
+    so the time the collection takes isn't added to that task. A model the
+    kept-build cache holds on purpose (#468, #476) stays as it is, with its
+    names registered, since its next run must see what a fresh build would.
+    Returns the seconds it took (0 when there was nothing to let go of).
+    """
+    global _built_since_answer, _last_model
+    import gc
+    import time
+
+    built, _built_since_answer = _built_since_answer, False
+    module = _last_model() if _last_model is not None else None
+    _last_model = None
+    if not built:
+        return 0.0
+    # The module itself is usually gone by now (the task's end drops it from
+    # ``sys.modules``, ``model_folder.leave_current``); its Compositions are
+    # not, being held by the registries and their own cycles.
+    kept = False
+    if module is not None:
+        for name in [n for n, m in sys.modules.items() if m is module]:
+            del sys.modules[name]
+        try:
+            kept = _built_model_cache().holds(module)
+        except Exception:  # noqa: BLE001 - when unsure, keep, as before
+            kept = True
+        del module
+    if kept:
+        return 0.0
+    t0 = time.perf_counter()
+    try:
+        import psyneulink as pnl
+
+        pnl_registry.clear_registries(pnl)
+    except Exception:  # noqa: BLE001 - the next load clears them again
+        pass
+    gc.collect()
+    return time.perf_counter() - t0
+
+
 def _guard_was_replaced() -> bool:
     """True when a model replaced part of the guard (its functions, the
     loader wrapper) during the task just run (#187)."""
@@ -6166,6 +6255,13 @@ def _run_persistent():
             # After answering, so the server never waits on a survivor
             # (#311, V3): the task's orphans, adopted here, are ended.
             _os_sandbox.end_own_children(time_limit=1.0)
+        # After answering, and only once no task has come for a moment, so
+        # no open or run waits on it (#838). A task that comes at once (the
+        # page often asks for more about the model it just opened) goes
+        # first, and the model is let go after that one.
+        if _built_since_answer and not _task_waiting(LET_GO_AFTER_IDLE):
+            took = _let_go_of_model()
+            sys.stderr.write(f"[perf] let go of the last model in {took:.2f}s\n")
         if _guard_was_replaced():
             # The next task starts in a fresh worker, with a guard nobody
             # has touched; the server restarts a worker that has exited.
