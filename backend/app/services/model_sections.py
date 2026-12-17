@@ -49,11 +49,18 @@ def _kind_of_name(name: str) -> str | None:
 
 
 def _calls(node: ast.AST):
-    """The names ``node`` calls when it runs: not those inside a function it defines."""
+    """The names ``node`` calls when it runs: not those inside a function it
+    defines, but those of what runs as it is defined: its default arguments
+    and decorators, and a class's bases and body (#834)."""
     todo = [node]
     while todo:
         n = todo.pop()
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            todo.extend(d for d in (*n.args.defaults, *n.args.kw_defaults) if d is not None)
+            todo.extend(getattr(n, "decorator_list", []))
+            continue
+        if isinstance(n, ast.ClassDef):
+            todo.extend((*n.bases, *(k.value for k in n.keywords), *n.decorator_list, *n.body))
             continue
         if isinstance(n, ast.Call):
             name = n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", None)
@@ -171,6 +178,12 @@ def _add_alias(lines: list[str], tree: ast.Module) -> int | None:
     return start_line(tree, first) if first < len(tree.body) else len(lines)
 
 
+def _alias_line(tree: ast.Module) -> int:
+    """The 0-based line of the file's first ``import psyneulink as pnl``."""
+    return next(stmt.lineno - 1 for stmt in tree.body if isinstance(stmt, ast.Import)
+                and any(a.name == "psyneulink" and a.asname == "pnl" for a in stmt.names))
+
+
 def add_standard_format(source: str, *, version: str) -> str:
     """``source`` with the standard header, the headings and, if it is
     missing, ``import psyneulink as pnl``. Raises ValueError when it can't."""
@@ -220,6 +233,12 @@ def add_standard_format(source: str, *, version: str) -> str:
             add_heading(above_comments(lines, start_line(tree, scheduling)), "Scheduling", 4)
 
     alias = _add_alias(lines, tree)
+    # Code PsyNeuView adds under a heading needs pnl. When the file imports it
+    # below that heading, as it does when the Composition is made on the
+    # import's own line (#834), pnl is imported again right above it.
+    first_heading = min((line for line, order, _ in added if order in (1, 2, 3)), default=None)
+    if first_heading is not None and (alias if alias is not None else _alias_line(tree)) >= first_heading:
+        alias = first_heading
     if alias is not None:
         added.append((alias, 0, ["import psyneulink as pnl"]))
     top = len(re.match(_TOP_LINES, source)[0].split("\n")) - 1

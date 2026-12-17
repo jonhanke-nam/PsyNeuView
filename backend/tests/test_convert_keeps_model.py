@@ -300,6 +300,83 @@ def test_a_run_that_gives_no_answer_is_not_called_a_difference(model, monkeypatc
     assert "the short run couldn't be made" in require_same(str(model), MODEL)
 
 
+# A model that reads its own file sees the original in both builds (#834).
+READS_ITSELF = {
+    "open(__file__)": "with open(__file__) as f:\n    own = f.read()\n",
+    "Path.read_text": "from pathlib import Path\nown = Path(__file__).read_text()\n",
+    "inspect.getsource": "import inspect, sys\nown = inspect.getsource(sys.modules[__name__])\n",
+    "__loader__.get_source": "own = __loader__.get_source(__name__)\n",
+}
+# __file__ only to reach a file beside the model is not reading itself.
+BESIDE_IT = {
+    "os.path.dirname": ("import os\nhere = os.path.join(os.path.dirname(__file__), 'data.csv')\n"
+                        "if os.path.exists(here):\n    data = open(here).read()\n"),
+    "Path.parent": "from pathlib import Path\nhere = (Path(__file__).parent / 'w.npy')\nhere.exists() and here.read_bytes()\n",
+    "a comment": "# own = open(__file__).read()\n",
+}
+
+
+@pytest.mark.parametrize("code", READS_ITSELF.values(), ids=READS_ITSELF.keys())
+def test_a_model_that_reads_its_own_file_is_said_to_be_unconfirmed(code, tmp_path):
+    path = tmp_path / "model.py"
+    path.write_text(MODEL + code)
+    assert model_compare.reads_itself(path.read_text())
+    said = require_same(str(path), MODEL + code + "# converted\n")
+    assert said.endswith(model_compare.READS_ITSELF), said
+
+
+@pytest.mark.parametrize("code", BESIDE_IT.values(), ids=BESIDE_IT.keys())
+def test_a_model_that_only_reaches_a_file_beside_it_is_not_said_to_read_itself(code):
+    assert not model_compare.reads_itself(MODEL + code)
+
+
+def test_a_refused_model_that_reads_itself_says_so_too(tmp_path, monkeypatch):
+    path = tmp_path / "model.py"
+    path.write_text(MODEL + READS_ITSELF["open(__file__)"])
+    monkeypatch.setattr(converter, "standard_source", lambda source: source.replace(", matrix=[[1, 2], [3, 4]]", ""))
+    reply = client.post("/api/model/convert", json={"file_path": str(path)})
+    assert reply.status_code == 422, reply.text
+    detail = reply.json()["detail"]
+    assert detail["loses"] == ["the weights of a → b"]
+    assert detail["note"] == model_compare.READS_ITSELF
+    assert detail["message"].endswith(model_compare.READS_ITSELF)
+
+
+def test_the_dialog_is_told_nothing_more_for_a_model_that_doesnt_read_itself(model, monkeypatch):
+    monkeypatch.setattr(converter, "standard_source", lambda source: MODEL.replace(", matrix=[[1, 2], [3, 4]]", ""))
+    reply = client.post("/api/model/convert", json={"file_path": str(model)})
+    assert reply.json()["detail"]["note"] is None
+
+
+def test_input_and_training_sets_are_kept_as_written():
+    """The comparison runs a model on inputs of its own, so a person's input
+    and training sets are not compared (#834). Convert only adds comments
+    and the pnl import, so it can't change them; this keeps it that way."""
+    import ast
+
+    text = """from psyneulink import *
+a = ProcessingMechanism(name='a', input_shapes=2)
+b = ProcessingMechanism(name='b')
+comp = AutodiffComposition(name='comp', pathways=[a, b])
+stimuli = {a: [[0, 1], [1, 0]]}
+training = {
+    'inputs': {a: [[0, 1], [1, 0]]},
+    'targets': {b: [[1], [0]]},  # one target a trial
+    'epochs': 2,
+}
+comp.run(inputs=stimuli)
+"""
+    def sets(source: str) -> dict:
+        return {stmt.targets[0].id: ast.dump(stmt.value) for stmt in ast.parse(source).body
+                if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Dict)}
+
+    converted = converter.standard_source(text)
+    before = sets(converter.convert_star_imports(text)[0])
+    assert set(before) == {"stimuli", "training"}
+    assert sets(converted) == before
+    assert "    'targets': {b: [[1], [0]]},  # one target a trial\n" in converted
+
+
 def _all_models():
     import psyneulink
 
