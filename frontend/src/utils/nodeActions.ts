@@ -10,6 +10,7 @@ import { shapedBoxFor } from "@/utils/nodeBox";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { editModel } from "@/utils/modelEdit";
+import { PORT_NAME_PATTERN } from "@/utils/addPort";
 import { assignedNames, generateDefaultVarName } from "@/utils/defaultNaming";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { withBusy } from "@/stores/busyStore";
@@ -179,6 +180,49 @@ export async function renameProjection(
     .map((e) => (e.data as { label?: string } | undefined)?.label)
     .filter((l): l is string => !!l);
   return renameDeclaration(varName, currentName, newName, existing);
+}
+
+/** An input or output port, the two kinds a port can be renamed as. */
+export type RenamablePortKind = "input" | "output";
+
+/**
+ * #828: why `newName` can't replace the port `oldName` among `names` (that
+ * kind's ports on `varName`, in order), or null. The Inspector's checks
+ * (#198), shared with the rename on the graph: a name of letters, digits, _
+ * and -, not starting with a digit, and not another port's.
+ */
+export function portRenameProblem(varName: string, names: string[], oldName: string, newName: string): string | null {
+  if (newName === oldName) return null;
+  if (!PORT_NAME_PATTERN.test(newName)) {
+    return `Invalid port name "${newName}". Must start with a letter or underscore and contain only letters, digits, underscores, or hyphens.`;
+  }
+  if (names.includes(newName)) return `Port "${newName}" already exists on ${varName}.`;
+  return null;
+}
+
+/**
+ * #198, #828: rename a port in the mechanism's code, as one Undo step. Used by
+ * the Inspector and by double-clicking a port's name on the graph. Null, or
+ * what went wrong; an unchanged or empty name does nothing.
+ */
+export async function renamePort(
+  varName: string,
+  kind: RenamablePortKind,
+  names: string[],
+  oldName: string,
+  newName: string,
+): Promise<string | null> {
+  const trimmed = newName.trim();
+  if (!trimmed || trimmed === oldName) return null;
+  const problem = portRenameProblem(varName, names, oldName, trimmed);
+  if (problem) return problem;
+  const step = `Renamed ${kind} port ${oldName} → ${trimmed} on ${varName}`;
+  const edit = await editModel(
+    "/api/model/rename-port",
+    { var_name: varName, port_kind: kind, current_names: names, old_name: oldName, new_name: trimmed },
+    { step },
+  );
+  return edit.ok ? null : `${step} failed: ${edit.reason}`;
 }
 
 /** Apply a structural change and load the result as the step `done`; null, or what went wrong. */

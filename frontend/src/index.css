@@ -484,6 +484,17 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
   border-color: var(--pnv-danger) !important;
 }
 
+/* #828: a port's name on an expanded node can be renamed by double-clicking
+   it, so pointing at it says so: a tint and a dotted underline, and its
+   tooltip (docs/ui-interaction-conventions.md). */
+.pnv-port-rename {
+  border-radius: 2px;
+}
+.pnv-port-rename:hover {
+  background: var(--pnv-selection-hover);
+  text-decoration: underline dotted;
+}
+
 /* #1349: a save marker in History is a full-width row; the global brightness
    hover is invisible on its transparent ground, so it tints like a selection. */
 .pnv-history-save-marker:hover {
