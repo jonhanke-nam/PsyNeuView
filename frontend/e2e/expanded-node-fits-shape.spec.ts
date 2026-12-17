@@ -244,8 +244,10 @@ async function expandEach(page: Page, c: Case) {
       expect.soft(m.overlaps, `${name} (${shape}, Text size ${SCALE[size]}): lines overlap`).toEqual([]);
 
       // Collapsing gives back exactly the node it was: the collapsed layout
-      // is unchanged.
-      await body.dblclick();
+      // is unchanged. Double-clicked by its title: a port's name in the list
+      // is renamed by a double-click instead (#828).
+      const box = (await body.boundingBox())!;
+      await body.dblclick({ position: { x: box.width / 2, y: Math.max(8, box.height * 0.15) } });
       await expect(body.getByText("Input Ports")).toHaveCount(0);
       await expect
         .poll(() => body.evaluate((el) => ({ w: (el as HTMLElement).offsetWidth, h: (el as HTMLElement).offsetHeight })))

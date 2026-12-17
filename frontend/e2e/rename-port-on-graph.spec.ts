@@ -1,0 +1,125 @@
+/**
+ * Rename a port on the graph, by double-clicking its name (#828).
+ *
+ * In an expanded node's port list, pointing at a port's name says it can be
+ * renamed; a double-click opens it in place, and Enter writes the new name to
+ * the mechanism's code through the Inspector's route (/api/model/rename-port),
+ * as one Undo step. A name the Inspector refuses is refused here too, with the
+ * reason, and nothing is written. On a read-only model the name is plain text,
+ * and a double-click folds the node as it does anywhere else on it.
+ * The route is unchanged; its code side is in backend/tests/test_file_writer.py
+ * and test_api.py.
+ */
+import { readOnlyTest as test, expect, closePalette, fitGraph, canvasNode } from "./test-base";
+import { mkdtempSync, readFileSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import path from "path";
+
+type Page = import("@playwright/test").Page;
+const SHOTS = process.env.PNV_SHOT_DIR;
+
+const MODEL = `import psyneulink as pnl
+
+stim = pnl.TransferMechanism(name='stim', input_shapes=2, output_ports=['RESULT', 'copy'])
+decision = pnl.DDM(name='decision')
+comp = pnl.Composition(name='comp', pathways=[stim, decision])
+`;
+
+async function openModel(page: Page, text: string): Promise<string> {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "rename-port-")), "rename_port_model.py");
+  writeFileSync(file, text);
+  await page.goto("/");
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("open-menu-open-from-path").click();
+  const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
+  await prompt.fill(file);
+  await prompt.press("Enter");
+  await expect(page.locator(".react-flow__node-mechanismNode")).toHaveCount(2, { timeout: 60_000 });
+  await closePalette(page);
+  await fitGraph(page);
+  return file;
+}
+
+/** The code the editor holds (Undo changes the editor's copy, as every Undo does). */
+const editorText = (page: Page) => page.evaluate(() => (window as any).__pnvUndoTest.source() as string);
+
+/** Expand a node (its menu's Expand Node), so its port list shows. */
+async function expand(page: Page, name: string) {
+  await canvasNode(page, name).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Expand Node" }).or(page.getByText("Expand Node", { exact: true })).first().click();
+}
+
+const portName = (page: Page, node: string, kind: "input" | "output", name: string) =>
+  canvasNode(page, node).first().locator(`[data-testid="node-port-name"][data-port-kind="${kind}"][data-port-name="${name}"]`);
+
+test.describe("Rename a port on the graph (#828)", { tag: "@ci" }, () => {
+  test("double-click a port's name: hover says so, Enter writes it, a bad name is refused, one Undo takes it back", async ({ page }) => {
+    test.setTimeout(180_000);
+    const file = await openModel(page, MODEL);
+    await expand(page, "stim");
+
+    // Pointing at the name says it can be renamed.
+    const copy = portName(page, "stim", "output", "copy");
+    await expect(copy).toBeVisible({ timeout: 30_000 });
+    await expect(copy).toHaveAttribute("data-tip", "Double-click to rename this port");
+    await copy.hover();
+    await expect(copy).toHaveCSS("text-decoration-style", "dotted");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "1-hover.png") });
+
+    // A double-click opens it in place, and doesn't fold the node.
+    await copy.dblclick();
+    const field = page.getByTestId("node-port-name-input");
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue("copy");
+    await expect(portName(page, "stim", "output", "RESULT")).toBeVisible();
+
+    // A name the Inspector refuses: one already used, then one that isn't a name.
+    const before = readFileSync(file, "utf8");
+    await field.fill("RESULT");
+    await field.press("Enter");
+    await expect(page.getByTestId("node-port-name-error")).toHaveText('Port "RESULT" already exists on stim.');
+    await field.fill("2nd");
+    await field.press("Enter");
+    await expect(page.getByTestId("node-port-name-error")).toContainText('Invalid port name "2nd"');
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "3-refused.png") });
+    expect(readFileSync(file, "utf8")).toBe(before);
+    // Keys typed in the field are the name's: Backspace didn't delete the node.
+    await field.press("Backspace");
+    await expect(canvasNode(page, "stim")).toHaveCount(1);
+
+    // A good name: in the code and on the node.
+    await field.fill("echo");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "2-editing.png") });
+    await field.press("Enter");
+    const line = "stim = pnl.TransferMechanism(name='stim', input_shapes=2, output_ports=['RESULT', 'echo'])";
+    await expect.poll(() => readFileSync(file, "utf8"), { timeout: 60_000 }).toContain(line);
+    await expect.poll(() => editorText(page)).toContain(line);
+    await expect(portName(page, "stim", "output", "echo")).toBeVisible({ timeout: 30_000 });
+    await expect(field).toHaveCount(0);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "4-renamed.png") });
+
+    // One Undo takes it back.
+    await page.getByTestId("undo-button").click();
+    await expect.poll(() => editorText(page), { timeout: 30_000 }).toContain("output_ports=['RESULT', 'copy']");
+    await expect(portName(page, "stim", "output", "copy")).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("on a read-only model a port's name is plain text, and a double-click folds the node", async ({ page }) => {
+    test.setTimeout(120_000);
+    const file = await openModel(page, `# PsyNeuView: protected\n${MODEL}`);
+    await expand(page, "stim");
+
+    const copy = portName(page, "stim", "output", "copy");
+    await expect(copy).toBeVisible({ timeout: 30_000 });
+    await expect(copy).not.toHaveAttribute("data-tip", /.*/);
+    await expect(copy).not.toHaveAttribute("data-port-rename", /.*/);
+    await copy.hover();
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "5-read-only.png") });
+
+    const before = readFileSync(file, "utf8");
+    await copy.dblclick();
+    await expect(page.getByTestId("node-port-name-input")).toHaveCount(0);
+    await expect(copy).toHaveCount(0); // folded
+    expect(readFileSync(file, "utf8")).toBe(before);
+  });
+});
