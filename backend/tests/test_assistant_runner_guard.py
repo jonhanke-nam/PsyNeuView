@@ -234,6 +234,7 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/introspector.py": (0, 3),      # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
         "services/jobs.py": (2, 0),              # the job worker: create_job → require_runnable; payload carries the state
         "services/locations.py": (1, 1),         # git; a dynamic import of an app module
+        "services/auto_reports/build.py": (1, 0),  # `sysctl -n hw.model`, the Mac's model for a report (#796); no model code
         "services/bounded_run.py": (2, 0),       # a worker's process, its output read with a cap (#311, U4)
         "services/os_sandbox.py": (1, 0),        # the sandbox's probe: os_sandbox_apply.py --probe, no model code (#311)
         "services/quick_check.py": (0, 2),       # not a load: the "exec(" and "eval(" it looks for in the text (#256), and a compile that is never run
@@ -478,7 +479,7 @@ WORKER_TASKS = [
 ]
 # Tasks that open no model file at all, so there is nothing to refuse: the
 # Components panel's check of what this PsyNeuLink can make (#620).
-NO_MODEL_TASKS = ["palette_check"]
+NO_MODEL_TASKS = ["palette_check", "scheduling_conditions"]
 
 
 def _direct_worker(payload: dict, *, env_state=None) -> dict:
