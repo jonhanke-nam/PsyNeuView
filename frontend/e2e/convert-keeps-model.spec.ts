@@ -81,6 +81,36 @@ test.describe("Convert to Standard Format keeps the model (#806)", { tag: "@ci" 
     expect(readFileSync(model, "utf8")).toBe(PLAIN);
   });
 
+  test("code edited while Convert checks is said to be newer than what was checked (#834)", async ({ page }) => {
+    test.setTimeout(180_000);
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    let asked = 0;
+    await page.route("**/api/model/convert", async (route) => {
+      asked += 1;
+      if (asked === 1) await answered;
+      await route.fulfill({ status: 422, json: { detail: { message: "The converted model wouldn't be the same", loses: ["the weights of a → b"] } } });
+    });
+    await openAndAsk(page, PLAIN);
+    const dialog = page.getByTestId("convert-confirm-dialog");
+    await dialog.getByRole("button", { name: "Convert" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect.poll(() => asked).toBe(1);
+    // Typed while the two are compared.
+    await page.locator(".cm-content").first().click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("# typed meanwhile");
+    answer();
+    await expect(dialog).toContainText("Not converted");
+    await expect(page.getByTestId("convert-loses-is-old")).toContainText("as it was when you chose Convert");
+    await dialog.getByRole("button", { name: "Check again" }).click();
+    await expect.poll(() => asked).toBe(2);
+    // Nothing typed during the second check: the list is about the code as it is.
+    await expect(dialog).toContainText("Not converted");
+    await expect(page.getByTestId("convert-loses-is-old")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Check again" })).toHaveCount(0);
+  });
+
   test("code typed and not saved is saved first, and is in both files", async ({ page }) => {
     test.setTimeout(180_000);
     const model = await openAndAsk(page, PLAIN, "# typed");

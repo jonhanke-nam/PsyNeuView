@@ -450,6 +450,9 @@ export function ConvertButton({
   const [confirmOpen, setConfirmOpen] = useState(false);
   // What the converted model couldn't keep, when that is why it wasn't (#806).
   const [loses, setLoses] = useState<string[] | null>(null);
+  // The code was changed while the two were compared, so that list is about
+  // the code as it was when Convert was chosen (#834).
+  const [losesIsOld, setLosesIsOld] = useState(false);
   const unsaved = useModelStore((s) => s.source !== s.savedSource);
   // The confirmation closes the shared ways (#1289): ×, Escape, click outside, Cancel.
   const close = () => {
@@ -461,7 +464,9 @@ export function ConvertButton({
 
   const doConvert = async () => {
     setConfirmOpen(false);
+    setLoses(null);
     setConverting(true);
+    const checked = useModelStore.getState().source;
     try {
       // Code typed and not saved goes in the file first, as for any edit (#784).
       const edit = await editModel("/api/model/convert", { backup: true }, { step: "Converted to standard format" });
@@ -470,6 +475,7 @@ export function ConvertButton({
         onDone?.();
       } else if (Array.isArray(edit.detail?.loses)) {
         setLoses(edit.detail.loses);
+        setLosesIsOld(useModelStore.getState().source !== checked);
         setConfirmOpen(true);
       } else if (!edit.replaced) {
         addNotification("error", `Conversion failed: ${edit.reason}`);
@@ -549,6 +555,12 @@ export function ConvertButton({
                   <ul style={{ margin: "8px 0 0", paddingLeft: 20 }}>
                     {loses.map((line) => <li key={line}>{line}</li>)}
                   </ul>
+                  {losesIsOld && (
+                    <div data-testid="convert-loses-is-old" style={{ marginTop: 12 }}>
+                      You changed the code while it was being checked, so this is about the code as it was when you
+                      chose Convert. Check again to convert the code as it is now.
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -581,7 +593,14 @@ export function ConvertButton({
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
               {loses ? (
-                <Button kind="primary" onClick={close}>Close</Button>
+                losesIsOld ? (
+                  <>
+                    <Button kind="secondary" onClick={close}>Close</Button>
+                    <Button kind="primary" onClick={doConvert}>Check again</Button>
+                  </>
+                ) : (
+                  <Button kind="primary" onClick={close}>Close</Button>
+                )
               ) : (
                 <>
                   <Button kind="secondary" onClick={close}>
