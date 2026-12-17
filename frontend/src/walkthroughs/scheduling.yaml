@@ -5,16 +5,12 @@
 # seeing it in a run, adding one with the form, and a model that can never
 # finish, with its red sign and the fix the app offers. What it says about the
 # model is pinned in backend/tests/test_demo_scheduling_basics.py.
-#
-# recorded: false: these lines wait for review before they are recorded. Take
-# it out, and run `npm run narration:render`, once they are approved.
 
 id: scheduling
 title: "Scheduling: when each node runs"
 model: Scheduling Basics
 minutes: 4
 docs: scheduler-ui.md
-recorded: false
 
 view: nested                    # the view it was written for (#428)
 
