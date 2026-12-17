@@ -188,24 +188,66 @@ def test_on_and_off_again_is_the_same_picture():
     assert draw(*STROOP_CONTROL)["svg"] == first
 
 
+# PsyNeuLink seeds each random part of a model from a counter that every build
+# moves on, and that a new process starts from the clock. The Stroop model's
+# DECISION draws its answer from its seed: -1 about 97 times in 100, +1
+# otherwise, with the same response time. So two runs are the same run only
+# from the same place on the counter, with or without pictures in between:
+# each run here sets it first, as test_built_model_identity.py does, and the
+# tasks run as the warm worker runs them. Through the server, whose worker
+# can't be given a seed, this compared runs from two places on the counter and
+# failed whenever DECISION happened to answer differently (#777). At seed 36
+# DECISION answers +1, so a run that kept the picture's seeds would show it.
+STROOP_SEEDS = (5, 36)
+
+
 @pytest.mark.parametrize("model, composition, inputs", [
     (*STROOP_CONTROL, {"COLOR INPUT": [[1, 0]], "WORD INPUT": [[0, 1]], "TASK INPUT": [[1, 0]]}),
     ("demos/autodiff_feedforward.py", "autodiff_comp", {"input_layer": [[1.0, 0.5]]}),
 ])
-def test_a_run_after_the_pictures_is_the_same_run_and_the_pictures_after_it_too(model, composition, inputs):
-    # The first run can reuse the model the picture's request built (#476).
-    def run(fresh):
-        resp = client.post("/api/model/run", json={"file_path": str(BACKEND / model), "composition_name": composition,
-                                                   "inputs": inputs, "fresh": fresh})
-        assert resp.status_code == 200, resp.text
-        return resp.json()["results"]
+def test_a_run_after_the_pictures_is_the_same_run_and_the_pictures_after_it_too(model, composition, inputs,
+                                                                                 monkeypatch, real_show_graph):
+    from psyneulink.core.globals.utilities import set_global_seed
+
+    from tests.built_model_identity import clear, comparable, first_difference, task
+
+    run_params = {"file_path": str(BACKEND / model), "composition_name": composition, "inputs": inputs,
+                  "execution_mode": None}
+
+    def picture(*on, seed):
+        set_global_seed(seed)
+        reply = task("show_graph", {"file_path": str(BACKEND / model), "composition_name": composition,
+                                    "options": {o: o.removeprefix("show_") in on for o in OWN}},
+                     monkeypatch=monkeypatch)
+        assert "svg" in reply, reply.get("error")
+        return reply["svg"]
+
+    def run(seed, *, cache):
+        set_global_seed(seed)
+        reply = task("run", run_params, cache=cache, monkeypatch=monkeypatch)
+        assert not reply.get("error"), reply.get("error")
+        return reply
 
     everything = [o.removeprefix("show_") for o in OWN]
-    alone = run(fresh=True)
-    pictures = [draw(model, composition)["svg"], draw(model, composition, *everything)["svg"]]
-    assert run(fresh=False) == alone
-    show_graph_cache.clear()
-    assert [draw(model, composition)["svg"], draw(model, composition, *everything)["svg"]] == pictures
+    reused = []
+    try:
+        for seed in STROOP_SEEDS:
+            clear()
+            alone = run(seed, cache=False)
+            clear()
+            pictures = [picture(seed=seed + 100), picture(*everything, seed=seed + 200)]
+            # The first run can reuse the model the picture's request built
+            # (#476). Whether it may depends on the numbers DECISION drew while
+            # the two pictures were built (built_model_cache._verdict); either
+            # way it must be the run a fresh build gives.
+            after = run(seed, cache=True)
+            reused.append(after["build"]["cache"])
+            a, b = comparable(alone), comparable(after)
+            assert a == b, f"seed {seed}, {after['build']}: {first_difference(a, b)}"
+            assert [picture(seed=seed + 300), picture(*everything, seed=seed + 400)] == pictures
+    finally:
+        clear()
+    assert "opened" in reused, reused  # the picture's own build was run at least once
 
 
 # The fallback itself, with a composition that refuses what we tell it to.
