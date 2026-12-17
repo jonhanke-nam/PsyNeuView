@@ -152,6 +152,18 @@ def test_a_renamed_component_is_said_once():
     assert differences(before, after) == ["the component a, by that name"]
 
 
+def test_a_component_put_into_another_composition_is_a_difference():
+    """The model has ``a`` already, in ``c``; in ``d`` too is a change all the
+    same, though ``a`` isn't new to the model."""
+    before = {
+        "composition c": {"components": ["a"]}, "composition d": {"components": ["b"]},
+        "component a": {"type": "X"}, "component b": {"type": "X"},
+    }
+    after = {**before, "composition d": {"components": ["a", "b"]}}
+    assert differences(before, after) == ["the components in d (a)"]
+    assert differences(after, before) == ["the components in d (a)"]
+
+
 def test_a_condition_that_would_be_added_is_a_difference(model):
     plain = MODEL.replace("comp.scheduler.add_condition(b, pnl.EveryNCalls(a, 3))\n", "")
     model.write_text(plain)
