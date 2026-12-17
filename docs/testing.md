@@ -84,7 +84,9 @@ PsyNeuView matches it, and CI holds it to that:
   its sharpest corner and its number of curve pieces (#771), and a shape score
   per view); its `@ci` test holds representative models. The limits for lines are
   in `src/utils/layoutAgreement.ts`. `frontend/e2e/self-loops-apart.spec.ts`
-  holds that two nodes' self-loops keep clear of each other.
+  holds that two nodes' self-loops keep clear of each other. It also compares
+  each node's outline color, and whether its line is heavy (#812,
+  `frontend/src/utils/outlineAgreement.ts`).
 
 ### Executable tutorials
 
