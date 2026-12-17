@@ -2,7 +2,7 @@
  * A walkthrough and other work don't collide without asking (#172): opening
  * another model during one, and starting one with something in progress.
  */
-import { mutatingTest as test, expect, canvasNode, LAYOUT_BOTTOM_VISIBLE_KEY, LAYOUT_CODE_VISIBLE_KEY, showCourse } from "./test-base";
+import { mutatingTest as test, expect, canvasNode, LAYOUT_BOTTOM_VISIBLE_KEY, LAYOUT_CODE_VISIBLE_KEY, showCourse, openTutorials, saveModel } from "./test-base";
 import { BEFORE_WALKTHROUGH_KEY, GRAPH_ONLY, EVERYTHING, PALETTE_OPEN_KEY, expectPanels } from "./panels";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ async function openFromMenu(page: Page, label: string) {
 }
 
 async function startStroop(page: Page) {
-  await page.getByTestId("walkthrough-menu").click();
+  await openTutorials(page);
   await page.getByTestId("walkthrough-stroop").click();
 }
 
@@ -100,10 +100,35 @@ test.describe("Starting a tutorial", { tag: "@ci" }, () => {
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of");
   });
 
+  // #760: opened and edited, or opened with edits from last time, it is the
+  // same work, and the same question.
+  test("A bundled model you changed and saved counts, at once and when opened again", async ({ page }) => {
+    test.setTimeout(180_000);
+    const openBasic = async () => {
+      await openFromMenu(page, "Stroop — Basic");
+      await expect(page.getByText("Loaded reference model: Stroop — Basic")).toBeVisible({ timeout: 60_000 });
+    };
+    const asks = async () => {
+      await startStroop(page);
+      await expect(page.getByTestId("tutorial-choice")).toContainText("You have something in progress here");
+      await page.getByTestId("tutorial-choice-cancel").click();
+      await expect(page.getByTestId("tour-bar")).toHaveCount(0);
+    };
+    await page.goto("/");
+    await openBasic();
+    await typeInCode(page, "# my own edit");
+    await save(page);
+    await asks();
+
+    await page.goto("/");
+    await openBasic();
+    await asks();
+  });
+
   test("Another tutorial running: a new window keeps it here", async ({ page, context }) => {
     test.setTimeout(120_000);
     await inStroopTutorial(page);
-    await page.getByTestId("walkthrough-menu").click();
+    await openTutorials(page);
     await page.getByTestId("walkthrough-orientation-editing").click();
     await expect(page.getByTestId("tutorial-choice")).toBeVisible();
     await page.screenshot({ path: process.env.TUTORIAL_SHOTS ? `${process.env.TUTORIAL_SHOTS}/2-starting-with-work-in-progress.png` : undefined });
@@ -115,13 +140,13 @@ test.describe("Starting a tutorial", { tag: "@ci" }, () => {
 
   test("Replace here starts it in this window; Cancel changes nothing", async ({ page }) => {
     await inStroopTutorial(page);
-    await page.getByTestId("walkthrough-menu").click();
+    await openTutorials(page);
     await page.getByTestId("walkthrough-orientation-editing").click();
     await page.getByTestId("tutorial-choice-cancel").click();
     await expect(page.getByTestId("tutorial-choice")).toHaveCount(0);
     await expect(page.getByTestId("tour-bar")).toContainText("Stroop");
 
-    await page.getByTestId("walkthrough-menu").click();
+    await openTutorials(page);
     await page.getByTestId("walkthrough-orientation-editing").click();
     await page.getByTestId("tutorial-choice-here").click();
     await expect(page.getByTestId("tour-bar")).toContainText("Editing");
@@ -167,7 +192,7 @@ test.describe("In the Mac app", { tag: "@ci" }, () => {
     await page.getByTestId("tutorial-choice-stay").click();
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of");
 
-    await page.getByTestId("walkthrough-menu").click();
+    await openTutorials(page);
     await page.getByTestId("walkthrough-orientation-editing").click();
     await expect(page.getByTestId("tutorial-choice")).toContainText("can't open a second window");
     await expect(page.getByTestId("tutorial-choice-window")).toHaveCount(0);
@@ -269,7 +294,7 @@ const tourState = (page: Page) =>
 
 /** "Selecting nodes": two steps on Stroop — Basic, which it opens on start. */
 async function startSelecting(page: Page) {
-  await page.getByTestId("walkthrough-menu").click();
+  await openTutorials(page);
   await page.getByTestId("walkthrough-demo").click();
   await expect(page.getByTestId("tour-bar")).toContainText("step 1 of 2");
   await expect.poll(async () => (await tourState(page)).modelPath, { timeout: 60_000 }).toContain("/tutorials/demo/");
@@ -289,7 +314,7 @@ async function typeInCode(page: Page, text: string) {
 }
 
 async function save(page: Page) {
-  await page.getByTestId("toolbar-save").click();
+  await saveModel(page);
   await expect.poll(async () => {
     const s = await tourState(page);
     return s.source === s.savedSource;
@@ -306,7 +331,8 @@ test.describe("Every tutorial starts clean", { tag: "@ci" }, () => {
     await save(page);
     const own = (await tourState(page)).filePath!;
 
-    await startSelecting(page);
+    // Your edited model is open, so it asks (#760).
+    await Promise.all([startSelecting(page), page.getByTestId("tutorial-choice-here").click()]);
     let s = await tourState(page);
     expect(s.filePath).toBe(s.modelPath);
     expect(s.filePath).not.toBe(own);

@@ -16,7 +16,7 @@
  * Its style is chosen under Appearance too, with a moving preview of each;
  * every style takes the same box and stands still under reduced motion (#169).
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, showSaveButton } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -133,6 +133,9 @@ async function idle(page: Page) {
 
 const seen = (page: Page) =>
   page.evaluate(() => (window as unknown as { __busySeen: number[] }).__busySeen.length);
+
+// The toolbar's Save button is hidden by default (#772); this spec uses it.
+test.beforeEach(async ({ page }) => showSaveButton(page));
 
 test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
   test("a slow save shows the wheel after 0.2 s and clears it; a fast request never does", async ({ page }) => {
@@ -258,14 +261,24 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
   test("with the time in the centre, a long value fits in the wheel's clear space", async ({ page }) => {
     test.setTimeout(120_000);
     await seed(page, { "psyneuview.busy.timerPlace": "center" });
-    await page.clock.install();
     await openFromPath(page, scratchModel());
     await replaceBuffer(page, EDITED);
-    await slowDown(page, "**/api/model/save-source", 4_000);
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/model/save-source", async (route) => {
+      await held;
+      await route.continue();
+    });
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByTestId("busy-wheel")).toBeVisible();
     const before = await box(page, "busy-wheel-box");
-    await page.clock.fastForward("01:02:09");
+    // Only the time is moved on, not the timers: Playwright's clock runs one
+    // timer at a time, and the code editor's 1 ms one after typing then held
+    // the wheel's up for seconds on a slow computer.
+    await page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + ((60 + 2) * 60 + 9) * 1000;
+    });
     await expect(page.getByTestId("busy-elapsed")).toHaveText(/^1:02:\d\d$/);
     await expectTimerCentred(page);
     expect(await box(page, "busy-wheel-box")).toEqual(before);
@@ -274,6 +287,8 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
     // Spokes start at 8.2/12 of the wheel's radius, and this size of type is on one line.
     expect(time.width).toBeLessThan(wheel.width * (8.2 / 12));
     await shot(page, "07-timer-centre-long");
+    release();
+    await idle(page);
   });
 
   for (const [what, layout] of [

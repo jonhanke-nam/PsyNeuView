@@ -72,8 +72,9 @@ const sessionTmp = (() => {
   process.env.PW_SESSION_TMP = dir;
   // #722: the one-time "Keep automatic versions?" question is answered (Not
   // now) for the run, so it doesn't appear on every spec's first edit. The
-  // specs of that question reset it themselves.
-  writeFileSync(path.join(dir, "psyneuview.json"), JSON.stringify({ checkpoints: { asked: true } }));
+  // specs of that question reset it themselves. The same for #796's
+  // "Help fix problems automatically?", which developer mode asks.
+  writeFileSync(path.join(dir, "psyneuview.json"), JSON.stringify({ checkpoints: { asked: true }, automatic_reports: { asked: true } }));
   return dir;
 })();
 // A temporary home for the whole run (#738). Everything the app keeps under

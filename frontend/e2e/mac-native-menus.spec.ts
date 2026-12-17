@@ -18,13 +18,13 @@
  * same script the app does (SettingsBridge.pageCommandScript). The native half
  * is tested in PsyNeuView-MacApp (PageMenuTests).
  */
-import { mutatingTest as test, expect, canvasNode } from "./test-base";
+import { mutatingTest as test, expect, canvasNode, openTutorials, closeTutorials } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { copyFileSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
 import { fixturePath } from "./fixtures";
-import { settledBoxes } from "./showGraphViews";
+import { loaded, settledBoxes } from "./showGraphViews";
 
 function scratchModel(name = "native_menu_model.py"): string {
   const to = path.join(mkdtempSync(path.join(tmpdir(), "pnv-mac110-")), name);
@@ -97,6 +97,30 @@ async function typeInCode(page: Page, text: string) {
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(`\n${text}`);
   await shows(page, "save", { enabled: true });
+}
+
+/**
+ * Switch to Layout: Custom, and wait for the graph it draws again: until that
+ * is measured its nodes can't be pressed, and it is fitted in the view after.
+ */
+async function customLayout(page: Page) {
+  await Promise.all([loaded(page), page.getByRole("button", { name: /^Layout: Auto$/ }).click()]);
+  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+  await settledBoxes(page);
+}
+
+/** Drag a node by its middle to `to`. Fails here if the press missed it. */
+async function dragNode(page: Page, name: string, to: (from: { x: number; y: number }) => { x: number; y: number }) {
+  const node = canvasNode(page, name);
+  await node.hover();
+  const b = (await node.boundingBox())!;
+  const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  const end = to(from);
+  await page.mouse.down();
+  await page.mouse.move((from.x + end.x) / 2, (from.y + end.y) / 2, { steps: 6 });
+  await expect(node, `${name} is being dragged`).toHaveClass(/\bdragging\b/);
+  await page.mouse.move(end.x, end.y, { steps: 8 });
+  await page.mouse.up();
 }
 
 test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci" }, () => {
@@ -372,10 +396,7 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
     await stubMacApp(page, { picks: model });
     await start(page, model);
     await shows(page, "tidy-io-rows", { enabled: false });
-    await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
-    await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
-    // The canvas draws its nodes afresh; a press in that moment lands on the pane and pans.
-    await settledBoxes(page);
+    await customLayout(page);
     // The input, dragged above the output.
     const middle = async (name: string) => {
       const b = (await canvasNode(page, name).boundingBox())!;
@@ -383,11 +404,7 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
     };
     const [input, output] = [await middle("sender_mech"), await middle("receiver_mech")];
     expect(input.y).toBeGreaterThan(output.y);
-    await page.mouse.move(input.x, input.y);
-    await page.mouse.down();
-    await page.mouse.move(input.x + 60, input.y - 40, { steps: 6 });
-    await page.mouse.move(input.x + 150, output.y - 60, { steps: 8 });
-    await page.mouse.up();
+    await dragNode(page, "sender_mech", (from) => ({ x: from.x + 150, y: output.y - 60 }));
     await shows(page, "tidy-io-rows", { enabled: true });
     await send(page, "tidy-io-rows");
     await expect
@@ -400,22 +417,12 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
     const model = scratchModel();
     await stubMacApp(page, { picks: model });
     await start(page, model);
-    await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
-    await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
-    // The canvas draws its nodes afresh; a press in that moment lands on the pane and pans.
-    await settledBoxes(page);
+    await customLayout(page);
     const middle = async (name: string) => {
       const b = (await canvasNode(page, name).boundingBox())!;
       return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     };
-    const drag = async (dx: number, toY: number) => {
-      const from = await middle("sender_mech");
-      await page.mouse.move(from.x, from.y);
-      await page.mouse.down();
-      await page.mouse.move(from.x + dx / 2, (from.y + toY) / 2, { steps: 6 });
-      await page.mouse.move(from.x + dx, toY, { steps: 8 });
-      await page.mouse.up();
-    };
+    const drag = (dx: number, toY: number) => dragNode(page, "sender_mech", (from) => ({ x: from.x + dx, y: toY }));
     const low = (await middle("sender_mech")).y;
     const high = (await middle("receiver_mech")).y - 60;
     // Above the output and back again, twice: none of these is a step of its
@@ -446,12 +453,12 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
   test("Tutorials: the walkthroughs under their headings, the running one ticked", async ({ page }) => {
     await stubMacApp(page);
     await start(page);
-    await page.getByTestId("walkthrough-menu").click();
+    await openTutorials(page);
     const inPage = await page
       .getByTestId("walkthrough-menu-list")
       .locator('[data-testid^="walkthrough-group-"]')
       .evaluateAll((groups) => groups.map((g) => g.querySelector('[data-testid^="tutorials-section-"] span:not([aria-hidden])')!.textContent));
-    await page.keyboard.press("Escape");
+    await closeTutorials(page);
     const groups = (await state(page)).tutorials;
     expect(groups.map((g: any) => g.title)).toEqual(inPage);
     const first = groups[0].entries[0];
@@ -465,6 +472,20 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
     await send(page, "stop-walkthrough");
     await expect(page.getByTestId("tour-bar")).toHaveCount(0);
     await expect.poll(async () => (await state(page)).tutorials[0].entries[0].checked).toBe(false);
+  });
+
+  test("the app's own Tutorials menu follows Show Tutorials menu, off by default (#772)", async ({ page }) => {
+    await stubMacApp(page);
+    await start(page);
+    await expect.poll(async () => (await state(page)).showTutorialsMenu).toBe(false);
+    // The walkthroughs are sent either way: the app lists them in its Help and PsyNeuView menus.
+    expect((await state(page)).tutorials.length).toBeGreaterThan(0);
+    await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-section-appearance").click();
+    await page.getByTestId("setting-tutorials-menu").check();
+    await expect.poll(async () => (await state(page)).showTutorialsMenu).toBe(true);
+    await page.getByTestId("setting-tutorials-menu").uncheck();
+    await expect.poll(async () => (await state(page)).showTutorialsMenu).toBe(false);
   });
 
   test("a key changed in Settings shows on the native item at once", async ({ page }) => {

@@ -26,9 +26,11 @@
  * any other way.
  */
 
-import { recordPendingCodeEdit } from "@/hooks/useUndoRedo";
+import { noteCodeReplaced, recordPendingCodeEdit } from "@/hooks/useUndoRedo";
+import { useExternalChangeStore } from "@/stores/externalChangeStore";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useModelStore } from "@/stores/modelStore";
+import { checkpointEditor } from "@/utils/checkpoints";
 import { asOneChange, noteEditMade, withTypedSince } from "@/utils/editorText";
 import { inTurn } from "@/utils/editQueue";
 import { rebuildGraphNow } from "@/utils/graphView";
@@ -64,7 +66,8 @@ export interface ModelEditOptions {
 export type ModelEditResult =
   | { ok: true; reply: Reply }
   /** `replaced`: a newer edit took its place, so there is nothing to say. */
-  | { ok: false; reason: string; replaced?: boolean };
+  /** `detail`: what else the server said, when it gave more than a reason (#806). */
+  | { ok: false; reason: string; replaced?: boolean; detail?: Reply };
 
 const NO_MODEL = "No model is open.";
 const ANOTHER_MODEL = "Another model was opened first.";
@@ -176,7 +179,7 @@ function makeEdit(
     stop.addEventListener("abort", () => resolve(refuse(STOPPED)), { once: true });
     sendEdit(filePath, route, body, options, stop).then(
       (result) => {
-        if (!stop.aborted) resolve(result.ok ? result : refuse(result.reason));
+        if (!stop.aborted) resolve(result.ok ? result : { ...result, ...refuse(result.reason) });
       },
       (e) => {
         if (!stop.aborted) resolve(refuse((e as Error).message || String(e)));
@@ -224,8 +227,8 @@ async function sendEdit(
     if (!resp.ok || !reply) {
       putBack();
       const detail = reply?.detail;
-      const reason = typeof detail === "string" ? detail : detail ? JSON.stringify(detail) : `The server gave no answer it could use (${resp.status}).`;
-      return { ok: false, reason };
+      const said = typeof detail === "string" ? detail : detail?.message ?? (detail && JSON.stringify(detail));
+      return { ok: false, reason: said || `The server gave no answer it could use (${resp.status}).`, ...(typeof detail === "object" && detail && { detail }) };
     }
   } catch (e) {
     if (!stop.aborted) putBack();
@@ -283,4 +286,55 @@ export function putGraphBack(): void {
   const { nodes, edges, setNodes, setEdges } = useModelStore.getState();
   setNodes([...nodes]);
   setEdges([...edges]);
+}
+
+/**
+ * Put another whole text in the place of the model's code, in the file and the
+ * editor: Revert to Original, and taking back the conversion of `import *`
+ * (#795). Code typed and not saved goes, which the caller asks about first
+ * (`ReplaceCodeDialog`), but it isn't lost: it becomes its own step in
+ * History, also when it can't be built, so one Undo brings it back.
+ *
+ * `send` asks the server for it. The server refuses when the file isn't what
+ * the page last saw on disk (`base_source`), so a change made elsewhere isn't
+ * lost either. It takes its turn as every edit does (editQueue.ts).
+ */
+export async function replaceCode(step: string, send: (filePath: string, baseSource: string) => Promise<Response>): Promise<ModelEditResult> {
+  const { filePath } = useModelStore.getState();
+  if (!filePath) return { ok: false, reason: NO_MODEL };
+  const replace = async (stop: AbortSignal): Promise<ModelEditResult> => {
+    try {
+      if (useModelStore.getState().filePath !== filePath) return { ok: false, reason: "Another model was opened first." };
+      const resp = await send(filePath, useModelStore.getState().savedSource);
+      const reply: Reply = await resp.json().catch(() => null);
+      const detail = reply?.detail;
+      if (stop.aborted) return { ok: false, reason: STOPPED }; // given up on: the answer is dropped
+      const here = useModelStore.getState().filePath === filePath;
+      if (resp.status === 409 && typeof detail?.disk_source === "string") {
+        // Changed on disk: ask, exactly as Save does.
+        if (here) useExternalChangeStore.getState().setPending({ filePath, source: detail.disk_source, model: detail.disk_model });
+        return { ok: false, reason: "The file changed on disk since it was opened here. Nothing was replaced." };
+      }
+      if (!resp.ok || typeof reply?.source !== "string") {
+        const why = typeof detail === "string" ? detail : detail?.message ?? detail?.detail;
+        return { ok: false, reason: why || `The server gave no answer it could use (${resp.status}).` };
+      }
+      if (!here) return { ok: true, reply };
+      // Now, not before: what was typed while it was out is kept as well.
+      void checkpointEditor("revert");
+      recordPendingCodeEdit();
+      noteCodeReplaced();
+      const store = useModelStore.getState();
+      store.setSource(reply.source);
+      store.loadModelFromServer(reply.model, reply.layout, undefined, undefined, undefined, { step });
+      recordStep(step);
+      return { ok: true, reply };
+    } catch (e) {
+      return { ok: false, reason: (e as Error).message || String(e) };
+    }
+  };
+  const stopped = (stop: AbortSignal) =>
+    new Promise<ModelEditResult>((resolve) => stop.addEventListener("abort", () => resolve({ ok: false, reason: STOPPED }), { once: true }));
+  const result = await inTurn(step, (stop) => Promise.race([replace(stop), stopped(stop)]), { made: (made) => made.ok });
+  return result ?? { ok: false, reason: STOPPED };
 }

@@ -65,8 +65,8 @@ export function editWords(
       return {
         answer: no,
         reason:
-          `This file is part of the PsyNeuLink that PsyNeuView installed from ${access.managedFrom}, which stays ` +
-          "the same as where it came from. To change the model, save your own copy and work on that.",
+          `This file is part of the PsyNeuLink that PsyNeuView installed from ${access.managedFrom}. Those files ` +
+          "are kept exactly as they were installed. To change the model, save your own copy and work on that.",
       };
     case "checkout": {
       const also =
@@ -300,7 +300,7 @@ export function ModelCard({
             </Detail>
             {format !== "standard" && openPath && !readOnly && (
               <Actions>
-                <ConvertButton filePath={openPath} compact testId="model-card-convert" />
+                <ConvertButton filePath={openPath} compact testId="model-card-convert" onConverted={onClose} />
               </Actions>
             )}
           </Row>

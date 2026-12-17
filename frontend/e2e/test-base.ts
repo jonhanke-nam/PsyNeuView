@@ -8,6 +8,9 @@
  *     clears PSYNEUVIEW_WORKING_DIR and restarts the warm worker. Use
  *     when a test loads a demo, edits source, runs a model, etc.
  *
+ * Every spec in e2e/tutorials starts from a clean state, with either one
+ * (#760): they open the same bundled models, and one saves into them.
+ *
  * `mutatingTest` is markedly slower because the warm worker re-imports
  * PsyNeuLink on every restart (~1.7s). Don't reach for it unless the
  * test actually mutates state.
@@ -157,8 +160,28 @@ async function holdPageSecret(page: import("@playwright/test").Page, request: im
   );
 }
 
+type Request = import("@playwright/test").APIRequestContext;
+
+/** Empty the model copies and restart the worker, so nothing an earlier test saved is left. */
+async function startClean(request: Request) {
+  // 30s (vs the 20s action default) — the reset can be slow when the CI
+  // backend is briefly busy, and a timeout here fails the whole test in the
+  // fixture, unrelated to what it's testing (#160).
+  const resp = await request.post("/api/test/reset", { timeout: 30_000 });
+  if (!resp.ok()) {
+    throw new Error(
+      `mutatingTest beforeEach: /api/test/reset returned ${resp.status()} — ` +
+        `is the backend running with PSYNEUVIEW_TEST_MODE=1?`,
+    );
+  }
+}
+
+/** A tutorial's spec, e2e/tutorials/…: never the model an earlier spec edited and saved (#760). */
+const isTutorialSpec = (file: string) => /[\\/]e2e[\\/]tutorials[\\/]/.test(file);
+
 export const readOnlyTest = base.extend({
-  page: async ({ page, request }, use) => {
+  page: async ({ page, request }, use, testInfo) => {
+    if (isTutorialSpec(testInfo.file)) await startClean(request);
     await expandOpenMenuSections(page);
     await holdPageSecret(page, request);
     await use(page);
@@ -167,16 +190,7 @@ export const readOnlyTest = base.extend({
 
 export const mutatingTest = base.extend({
   page: async ({ page, request }, use) => {
-    // 30s (vs the 20s action default) — the reset can be slow when the CI
-    // backend is briefly busy, and a timeout here fails the whole test in the
-    // fixture, unrelated to what it's testing (#160).
-    const resp = await request.post("/api/test/reset", { timeout: 30_000 });
-    if (!resp.ok()) {
-      throw new Error(
-        `mutatingTest beforeEach: /api/test/reset returned ${resp.status()} — ` +
-          `is the backend running with PSYNEUVIEW_TEST_MODE=1?`,
-      );
-    }
+    await startClean(request);
     await expandOpenMenuSections(page);
     await holdPageSecret(page, request);
     await use(page);
@@ -208,6 +222,46 @@ export async function showCourse(page: import("@playwright/test").Page) {
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "off");
   }, HIDE_COURSE_KEY);
+}
+
+/**
+ * The toolbar's Tutorials ▾ and Save buttons are hidden by default (#772). The
+ * suite runs without them, as a person does: reach the walkthroughs with
+ * `openTutorials` and save with `saveModel`. A spec about one of the buttons
+ * shows it as Settings ▸ Appearance ▸ Toolbar would, only when unset.
+ */
+const TUTORIALS_BUTTON_KEY = "psyneuview.toolbar.tutorialsMenu";
+export async function showTutorialsButton(page: import("@playwright/test").Page) {
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, "shown");
+  }, TUTORIALS_BUTTON_KEY);
+}
+const SAVE_BUTTON_KEY = "psyneuview.toolbar.saveButton";
+export async function showSaveButton(page: import("@playwright/test").Page) {
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, "always");
+  }, SAVE_BUTTON_KEY);
+}
+
+/** Help ▾ ▸ Tutorials, where the walkthroughs are. */
+export async function openTutorials(page: import("@playwright/test").Page) {
+  if (!(await page.getByTestId("help-menu-list").isVisible())) await page.getByTestId("help-menu-button").click();
+  await page.getByTestId("help-menu-tutorials").click();
+  await expect(page.getByTestId("walkthrough-menu-list")).toBeVisible();
+}
+
+/** Close the walkthroughs' list and the menu it is in: Escape takes the innermost first. */
+export async function closeTutorials(page: import("@playwright/test").Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("walkthrough-menu-list")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("help-menu-list")).toHaveCount(0);
+}
+
+/** File ▸ Save: waits until there is something to save. */
+export async function saveModel(page: import("@playwright/test").Page) {
+  await page.getByTestId("open-menu").click();
+  await page.getByTestId("file-menu-save").click();
 }
 
 /**

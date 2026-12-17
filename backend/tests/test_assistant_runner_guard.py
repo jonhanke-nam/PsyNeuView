@@ -227,7 +227,6 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/assistant/guard_integrity.py": (1, 0),  # not a start: it names sandbox_worker.py among the guard modules it hashes (#560)
         "services/assistant/reach.py": (0, 3),   # not a load: the names of calls that load code, which it looks for in a model's text (#518)  # not a start: it names sandbox_worker.py to know it runs inside the worker, where the worker's own guard stays (#468)
         "services/fresh_source.py": (0, 1),      # module_spec (#481): the model's own spec, loaded by its callers after require_runnable/check_model_path; FreshSourceLoader.get_code asks the guard's vet (#179)
-        "services/converter.py": (0, 1),         # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); under the OS sandbox, the same in a sandboxed process (#311)
         "services/executor.py": (0, 5),          # in-process run, learn, input nodes (fresh_source.module_spec + exec_module each, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
         "services/file_writer.py": (0, 1),       # compile of a parameter value in "eval" mode to check its syntax; never run
         "services/github_auth.py": (1, 0),       # git credential helper
@@ -235,12 +234,13 @@ def test_every_spawn_and_exec_site_is_listed():
         "services/introspector.py": (0, 3),      # in-process load (fresh_source.module_spec + exec_module, #481): require_runnable + guard_imports(); one keyword compile + eval of a parameter
         "services/jobs.py": (2, 0),              # the job worker: create_job → require_runnable; payload carries the state
         "services/locations.py": (1, 1),         # git; a dynamic import of an app module
+        "services/auto_reports/build.py": (1, 0),  # `sysctl -n hw.model`, the Mac's model for a report (#796); no model code
         "services/bounded_run.py": (2, 0),       # a worker's process, its output read with a cap (#311, U4)
         "services/os_sandbox.py": (1, 0),        # the sandbox's probe: os_sandbox_apply.py --probe, no model code (#311)
         "services/quick_check.py": (0, 2),       # not a load: the "exec(" and "eval(" it looks for in the text (#256), and a compile that is never run
         "services/running_from.py": (1, 0),      # which process runs the app
         "services/sandbox.py": (6, 0),           # warm worker + cold fallback + the fork server (#187): run_in_sandbox → require_runnable; payload carries the state
-        "services/sandbox_worker.py": (2, 14),   # load_module and load_module_resilient use fresh_source.module_spec (#481); the fork server's fork of a clean child per task (#187), or on macOS its posix_spawn of a new interpreter that runs the same child (#458); the guard's own load (spec + exec_module); the OS sandbox's own load (spec + exec_module, #311); the e2e harness's real-home guard (spec + exec_module of real_home_guard.py, only when the harness asks, #738); load_module (spec + exec_module) and load_module_resilient (spec, compile + exec): check_model_path + hooks; introspect's syntax compile; two keyword compile + eval
+        "services/sandbox_worker.py": (2, 15),   # load_module and load_module_resilient use fresh_source.module_spec (#481); the fork server's fork of a clean child per task (#187), or on macOS its posix_spawn of a new interpreter that runs the same child (#458); the guard's own load (spec + exec_module); the OS sandbox's own load (spec + exec_module, #311); the e2e harness's real-home guard (spec + exec_module of real_home_guard.py, only when the harness asks, #738); load_module (spec + exec_module) and load_module_resilient (spec, compile + exec): check_model_path + hooks; introspect's syntax compile; two keyword compile + eval; the MDF check's compile + exec of PsyNeuLink's script for a model load_module has just checked and run, in the same process under the same hooks (#765)
         "services/settings_info.py": (2, 0),     # git
         "services/working_copies.py": (2, 0),    # which files are open
     }
@@ -475,7 +475,7 @@ def test_a_source_checkout_is_not_purged_or_re_imported(st):
 WORKER_TASKS = [
     "introspect", "run", "learn", "get_input_nodes", "show_graph",
     "export_mdf", "mdf_gaps", "connection_options", "connection_targets",
-    "weights_shapes",
+    "weights_shapes", "model_facts", "standard_source",
 ]
 # Tasks that open no model file at all, so there is nothing to refuse: the
 # Components panel's check of what this PsyNeuLink can make (#620).
@@ -659,10 +659,10 @@ def test_a_model_that_opens_files_and_starts_processes_works_while_something_is_
 
 
 @pytest.mark.parametrize("how", ["import", "exec_open", "runpy_run_path", "subprocess_list"])
-def test_the_in_process_converter_refuses_a_tracked_file_run_any_way(st, how):
-    """``/model/convert`` runs the model in the server's own process. A
-    tracked, unapproved helper is refused there too, whether imported or run
-    another way, and its marker never appears."""
+def test_the_converter_refuses_a_tracked_file_run_any_way(st, how):
+    """``/model/convert`` builds the model in the worker (#806). A tracked,
+    unapproved helper is refused there too, whether imported or run another
+    way, and its marker never appears."""
     marker2 = st["tmp"] / f"conv_ran_{how}.txt"
     helper = st["models"] / f"conv_helper_{how}.py"
     helper.write_text(_helper(marker2))
@@ -1032,7 +1032,7 @@ def test_a_thread_in_the_worker_is_refused(st):
     assert not marker2.exists()
 
 
-def test_a_thread_in_the_in_process_converter_is_refused(st):
+def test_a_thread_in_the_converter_is_refused(st):
     marker2 = st["tmp"] / "conv_thread_ran.txt"
     helper = st["models"] / "conv_thread_helper.py"
     helper.write_text(_helper(marker2))
@@ -1622,11 +1622,14 @@ def test_a_noisy_leftover_process_doesnt_stall_or_steer_later_tasks(st):
         for i in range(2):
             model = _plain_model(st["tmp"] / f"H1ctl{i}", f"comp_name_{i} = 'c{i}'\n")
             t0 = time.time()
-            assert _runs_normally(load(model))
+            r = load(model)
+            assert _runs_normally(r), r.text[:600]
             controls.append(time.time() - t0)
         control = max(controls)
         first = _plain_model(st["tmp"] / "H1a", f"import subprocess\nsubprocess.Popen([sys.executable, '-c', {gc!r}])\n")
-        assert _runs_normally(load(first))
+        # Said in full: it failed once in CI with a 500 and nothing else to go on (#806).
+        r = load(first)
+        assert _runs_normally(r), (r.status_code, r.text[:600])
         for i in range(3):
             model = _plain_model(st["tmp"] / f"H1b{i}", f"comp_name_{i} = 'c{i}'\n")
             t0 = time.time()

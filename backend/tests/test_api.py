@@ -284,25 +284,30 @@ def test_import_mdf_compound_extension(mdf_json_bytes, cleanup_imported):
     assert Path(data["file_path"]).exists()
 
 
-def test_import_mdf_auto_applies_standard_format(mdf_yaml_bytes, cleanup_imported):
-    """MDF imports land in Standard format by default (#94 task 1).
-
-    The Python that ``generate_script_from_mdf`` produces is functionally
-    correct but verbose. We run it through ``convert_to_standard_format``
-    in-place so the user sees a clean, header-prefixed file by default.
-    """
+def test_import_mdf_keeps_the_weights_and_settings(tmp_path, cleanup_imported):
+    """An import keeps what the file holds (#765). It used to be rewritten in
+    the standard format at once, which put every weight, scheduling condition
+    and composition setting back to its default, without a word."""
+    model = tmp_path / "weighted.py"
+    model.write_text(
+        "import psyneulink as pnl\n"
+        "a = pnl.TransferMechanism(name='a', input_shapes=2)\n"
+        "b = pnl.TransferMechanism(name='b', input_shapes=1)\n"
+        "p = pnl.MappingProjection(name='p', sender=a, receiver=b, matrix=[[0.25], [0.75]])\n"
+        "comp = pnl.Composition(name='comp', pathways=[a, p, b])\n"
+        "comp.scheduler.add_condition(b, pnl.EveryNCalls(a, 3))\n"
+    )
+    exported = client.post("/api/model/export-mdf", json={"file_path": str(model), "fmt": "json"})
+    assert exported.status_code == 200, exported.text
     resp = client.post(
         "/api/model/import-mdf",
-        files={"file": ("tiny.mdf.yaml", mdf_yaml_bytes, "application/x-yaml")},
+        files={"file": ("weighted.mdf.json", exported.content, "application/json")},
     )
     assert resp.status_code == 200, resp.text
     data = resp.json()
-    assert data["isStandardized"] is True, data
-    # The standard-format header is the canonical signal — ``is_standardized_format``
-    # in services/converter.py keys on this exact prefix.
-    assert data["source"].lstrip().startswith("# PsyNeuLink Model File"), data["source"][:200]
-    # The on-disk file is the standardized version.
-    assert Path(data["file_path"]).read_text().lstrip().startswith("# PsyNeuLink Model File")
+    assert "[[0.25], [0.75]]" in data["source"]
+    assert "pnl.EveryNCalls(dependency=a, n=3)" in data["source"]
+    assert Path(data["file_path"]).read_text() == data["source"]
 
 
 def test_import_mdf_bare_json_emits_rename_warning(mdf_json_bytes, cleanup_imported):
@@ -472,6 +477,32 @@ def test_export_mdf_when_var_name_differs_from_composition_name(tmp_path):
     model = Model.from_yaml(resp.text)
     # PsyNeuLink may suffix the graph id within a session (different_model_1).
     assert any(g.id.startswith("different_model") for g in model.graphs), [g.id for g in model.graphs]
+
+
+@pytest.mark.parametrize("before", ["leaf", "_scratch"])
+def test_mdf_export_names_none_writes_the_outermost_public_composition(before, tmp_path):
+    """#765: with no composition named, the export writes the whole model.
+    Not one two levels down, reached through a Composition the file never
+    names, and not a ``_name`` one the model keeps for its own use. Each is
+    defined first here, where the first one found used to be taken."""
+    src = tmp_path / "three_levels.py"
+    src.write_text(
+        "import psyneulink as pnl\n"
+        "_scratch = pnl.Composition(name='scratch', nodes=[pnl.ProcessingMechanism(name='s')])\n"
+        "leaf = pnl.Composition(name='leaf', nodes=[pnl.ProcessingMechanism(name='x')])\n"
+        "def middle():\n"
+        "    return pnl.Composition(name='middle', nodes=[leaf])\n"
+        "root = pnl.Composition(name='root', nodes=[middle()])\n"
+        if before == "leaf" else
+        "import psyneulink as pnl\n"
+        "_scratch = pnl.Composition(name='scratch', nodes=[pnl.ProcessingMechanism(name='s')])\n"
+        "root = pnl.Composition(name='root', nodes=[pnl.ProcessingMechanism(name='x')])\n"
+    )
+    resp = client.post("/api/model/export-mdf", json={"file_path": str(src), "fmt": "json"})
+    assert resp.status_code == 200, resp.text
+    (model,) = json.loads(resp.text).values()
+    graphs = list(model["graphs"])
+    assert len(graphs) == 1 and graphs[0].startswith("root"), graphs
 
 
 # --- MDF roundtrip (export ↔ import contract) ----------------------------

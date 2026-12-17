@@ -71,6 +71,8 @@ from app.services.executor import run_model, get_input_nodes, learn_model
 from app.services.jobs import job_manager, build_provenance
 from app.services.json_safe import safe_learn_result
 from app.services import run_progress
+from app.services import mdf_script
+from app.services import model_compare
 from app.services import trained_weights
 from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
 from app.services.labels import load_labels, save_labels, labels_path
@@ -92,6 +94,7 @@ from app.services.sidecar_index import (
 from app.services import app_settings
 from app.services import deployment_mode
 from app.services import experimental
+from app.services.auto_reports import session_memory
 from app.services.assistant.same_site import same_site
 from app.services import run_limits
 from app.services import schedule_writer, trial_sets
@@ -930,6 +933,7 @@ class LoadModelResponse(BaseModel):
     # Absent for non-reference loads.
     workingCopy: dict | None = None
     isStandardized: bool = True
+    compared: Optional[str] = None  # what a conversion checked, in words (#806)
     formatIssues: list[str] = []
     starImportConverted: bool = False
     # Absolute path of the working copy the model was loaded into. Set by the
@@ -1400,6 +1404,7 @@ def load_model(request: LoadModelRequest):
         pytorch=request.pytorch, show_graph=request.show_graph,
     )
     _keep_show_graph_answers(str(path), model.pop("showGraph", None))
+    session_memory.note(model_opened=True)  # a count, never which model (#796)
     t2 = time.time()
     layout, labels, bundle, sidecars = _sidecar_payload(path)
     standardized = is_standardized_format(source)
@@ -2070,24 +2075,9 @@ def preview_source_endpoint(request: PreviewSourceRequest):
     )
 
 
-@router.post("/model/save-source", response_model=LoadModelResponse)
-def save_source_endpoint(request: SaveSourceRequest):
-    """Save edited source from the code editor, then re-introspect."""
-    path = Path(request.file_path)
-    if not path.exists():
-        raise HTTPException(status_code=404, detail=f"File not found: {path}")
-
-    # Refuse to overwrite work that arrived after we loaded (#926).
-    #
-    # Live sync (#1026) catches most of this by telling the editor as soon as
-    # the file changes, but it is a notification, not a guarantee: the watcher
-    # may not be running, the socket may have dropped, the backend may have
-    # restarted, or the machine may have slept through the change. This is the
-    # check that does not depend on having been told.
-    #
-    # Compared as text rather than by hash because writes here are verbatim —
-    # `write_model_source` does not normalise — so equality is exact and there
-    # is no digest to agree on across two languages.
+def _refuse_stale(path: Path, request) -> None:
+    """409 when the file isn't what the page last saw on disk, its
+    ``base_source`` (#926). None: write whatever the file holds."""
     if request.base_source is not None:
         on_disk = path.read_text()
         if on_disk != request.base_source:
@@ -2113,6 +2103,27 @@ def save_source_endpoint(request: SaveSourceRequest):
                     "disk_model": _attach_dangling(disk_model, on_disk),
                 },
             )
+
+
+@router.post("/model/save-source", response_model=LoadModelResponse)
+def save_source_endpoint(request: SaveSourceRequest):
+    """Save edited source from the code editor, then re-introspect."""
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+
+    # Refuse to overwrite work that arrived after we loaded (#926).
+    #
+    # Live sync (#1026) catches most of this by telling the editor as soon as
+    # the file changes, but it is a notification, not a guarantee: the watcher
+    # may not be running, the socket may have dropped, the backend may have
+    # restarted, or the machine may have slept through the change. This is the
+    # check that does not depend on having been told.
+    #
+    # Compared as text rather than by hash because writes here are verbatim —
+    # `write_model_source` does not normalise — so equality is exact and there
+    # is no digest to agree on across two languages.
+    _refuse_stale(path, request)
 
     old_source = path.read_text()
     save_source(request.file_path, request.source)
@@ -2680,13 +2691,19 @@ def show_graph(request: ShowGraphRequest):
     return result
 
 
+class UndoStarConvertRequest(LoadModelRequest):
+    #: As SaveSourceRequest's: refuse when the file changed elsewhere since (#795).
+    base_source: Optional[str] = None
+
+
 @router.post("/model/undo-star-convert")
-def undo_star_convert(request: LoadModelRequest):
+def undo_star_convert(request: UndoStarConvertRequest):
     """Restore the original file from before star import conversion."""
     path = Path(request.file_path)
     backup = artifact_path(path.with_suffix(".star_import_original.py"))
     if not backup.exists():
         raise HTTPException(status_code=404, detail="No star import backup found")
+    _refuse_stale(path, request)
     write_model_source(path, backup.read_text(), reason="convert", detail="undo the star-import conversion")
     backup.unlink()
     source = path.read_text()
@@ -2790,19 +2807,9 @@ def _generate_mdf_text(
     """
     from app.services.sandbox import run_in_sandbox
 
-    comp_name = composition_name
-    if not comp_name:
-        introspected = load_and_introspect(file_path)
-        comps = introspected.get("compositions", [])
-        if not comps:
-            raise ValueError("No Composition found in this model — nothing to export.")
-        comp_name = comps[0].get("varName") or comps[0].get("name")
-        if not comp_name:
-            raise ValueError("Could not determine the Composition name to export.")
-
     result = run_in_sandbox("export_mdf", {
         "file_path": file_path,
-        "composition_name": comp_name,
+        "composition_name": composition_name,  # None: the model's outermost (#765)
         "fmt": fmt,
     })
     if "error" in result:
@@ -2838,10 +2845,9 @@ def _try_mdf_mirror(file_path: str) -> tuple[str | None, str | None]:
 async def export_mdf(request: ExportMdfRequest):
     """Export a Composition as MDF (JSON or YAML).
 
-    Delegates to the sandbox worker, which calls
-    ``psyneulink.core.globals.mdf.get_mdf_serialized``. If
-    ``composition_name`` is omitted, picks the first top-level Composition
-    in the introspected model.
+    Delegates to the sandbox worker, which has PsyNeuLink build the MDF. If
+    ``composition_name`` is omitted, the model's outermost Composition is
+    written.
     """
     path = Path(request.file_path)
     if not path.exists():
@@ -2879,7 +2885,8 @@ class MdfGapsRequest(BaseModel):
 @router.post("/model/mdf-gaps")
 def mdf_gaps(request: MdfGapsRequest):
     """The known MDF round-trip gaps in a model, for the export dialog to warn
-    about before an MDF copy is written (#83, #84, #85, #87).
+    about before an MDF copy is written (#83, #84, #85, #87), and anything else
+    that comes back different when PsyNeuLink reads the file again (#765).
 
     Each gap: ``issue``, ``upstream`` (link or null), ``severity``
     ("warning" or "info"), ``title``, ``detail`` and the ``items`` it found.
@@ -2890,13 +2897,7 @@ def mdf_gaps(request: MdfGapsRequest):
         raise HTTPException(status_code=404, detail=f"File not found: {path}")
     from app.services.sandbox import run_in_sandbox
 
-    comp_name = request.composition_name
-    if not comp_name:
-        comps = load_and_introspect(str(path)).get("compositions", [])
-        if not comps:
-            return {"gaps": []}
-        comp_name = comps[0].get("varName") or comps[0].get("name")
-    result = run_in_sandbox("mdf_gaps", {"file_path": str(path), "composition_name": comp_name})
+    result = run_in_sandbox("mdf_gaps", {"file_path": str(path), "composition_name": request.composition_name})
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
     return {"gaps": result.get("gaps", [])}
@@ -3262,20 +3263,24 @@ async def import_mdf(
         tf.write(content)
 
     try:
-        from psyneulink.core.globals.mdf import generate_script_from_mdf
-
-        # generate_script_from_mdf accepts a path, JSON string, or YAML string
+        # script_from_mdf: PsyNeuLink's generate_script_from_mdf, with two
+        # things in its script put right (#765). It accepts a path, JSON string, or YAML string
         # (see PsyNeuLink source: it tries load_mdf(path) first, then JSON, then
         # writes to temp and loads as YAML). The Model-object signature in its
         # docstring is misleading. Pass the path we just wrote.
         try:
-            script_source = generate_script_from_mdf(str(tmp_path))
+            script_source = mdf_script.script_from_mdf(str(tmp_path))
         except Exception as e:
             if nested_comp_nodes:
                 raise _nested_unsupported(
                     f"the importer crashed while reading them "
                     f"(underlying error: {e})"
                 )
+            if isinstance(e, ModuleNotFoundError) and e.name == "user_model":
+                raise HTTPException(status_code=400, detail=(  # #765
+                    "This MDF file can't be imported: the model it was exported from uses a Python function "
+                    "of its own, and MDF has no way to hold one. Open the model's Python file instead."
+                ))
             raise HTTPException(status_code=400, detail=f"Failed to generate PsyNeuLink script from MDF: {e}")
         if not script_source or not script_source.strip():
             raise HTTPException(
@@ -3333,22 +3338,10 @@ async def import_mdf(
         counter += 1
     write_model_source(target, script_source)
 
-    # Auto-apply Standard format on MDF import (#94 task 1). The Python that
-    # ``generate_script_from_mdf`` produces is functionally correct but
-    # noisy (every kwarg spelled out at default, generated Function names,
-    # etc.). Running it through ``convert_to_standard_format`` rewrites the
-    # file from the live introspected objects, producing a much cleaner
-    # source. Falls back to FREE-FORM with a warning on failure.
-    auto_standardized = False
-    try:
-        script_source = convert_to_standard_format(str(target), backup=False)
-        auto_standardized = True
-    except Exception as e:
-        classification.warnings.append(
-            f"MDF import: auto-conversion to Standard format failed "
-            f"({e!s}); loaded as FREE-FORM. Use Convert to Standard "
-            f"Format manually if needed."
-        )
+    # Kept as PsyNeuLink wrote it (#765). It used to be put straight through
+    # ``convert_to_standard_format`` (#94), which reads better but writes out
+    # only names, sizes and a few numbers: every weight matrix, scheduling
+    # condition and composition setting went back to its default, without a word.
 
     # If the uploaded MDF carries a PsyNeuView-origin metadata block (#86),
     # extract it now; we'll persist a sidecar after introspection so we can
@@ -3399,7 +3392,7 @@ async def import_mdf(
         "projectName": model_name,
         "warnings": classification.warnings,
         "sourceFormat": classification.file_type.value,
-        "isStandardized": auto_standardized,
+        "isStandardized": False,
     }
 
 
@@ -3547,7 +3540,7 @@ def convert_model(request: ConvertRequest):
     guard_edit(path)
 
     try:
-        new_source = convert_to_standard_format(request.file_path, request.backup)
+        new_source, compared = convert_to_standard_format(request.file_path, request.backup)
     except UnreviewedAssistantCode:
         # The review 409 naming the file, so the page offers the review,
         # not a "conversion failed" (#187).
@@ -3555,6 +3548,9 @@ def convert_model(request: ConvertRequest):
     except run_limits.RunStopped:
         # The run limits' 422 with its plain-English reason (#179, B3).
         raise
+    except model_compare.NotTheSame as e:
+        # Nothing was written (#806). The dialog lists what would be lost.
+        raise HTTPException(status_code=422, detail={"message": str(e), "loses": e.lines})
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
@@ -3566,6 +3562,7 @@ def convert_model(request: ConvertRequest):
         layout=layout,
         isStandardized=True,
         formatIssues=[],
+        compared=compared,
     )
 
 
@@ -4772,7 +4769,7 @@ class PnlSourceProtectRequest(BaseModel):
 
 @router.post("/model/pnl-source")
 def pnl_source_status(request: PnlSourceStatusRequest):
-    """Whether ``file_path`` is a file of the active PsyNeuLink, and if it is,
+    """Whether ``file_path`` is a file of a PsyNeuLink, in use or not (#815), and if it is,
     whether PsyNeuView may edit it (#1225). ``owned`` false: an ordinary file."""
     owned = pnl_source_guard.ownership(request.file_path)
     return {"owned": owned is not None, **(owned or {})}
