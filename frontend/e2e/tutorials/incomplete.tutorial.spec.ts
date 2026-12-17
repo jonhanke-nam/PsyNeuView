@@ -8,7 +8,7 @@
  * piece, and surfaces the problem, instead of failing. Before the save, the
  * live preview holds the last graph that built and says so.
  */
-import { readOnlyTest as test, expect } from "../test-base";
+import { readOnlyTest as test, expect, saveModel } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/incomplete");
@@ -51,7 +51,7 @@ test.describe("Tutorial: Incomplete / broken state handling", () => {
     // keyboard: Playwright's "ControlOrMeta+s" sends ⌘S on a Mac, but the
     // emulated Desktop Chrome reports Windows, where the app saves on Ctrl+S,
     // so on a Mac the keypress never saved and only the preview ran (#394).
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveModel(page);
 
     // Graceful degradation: the defined node renders, the missing endpoint is a
     // phantom dangling node, and the problem is surfaced — app stays usable.

@@ -291,3 +291,104 @@ def test_a_git_install_is_called_github_not_pypi(git_install_model):
     assert owned["editable"] is False
     assert "GitHub" in owned["message"]
     assert "PyPI" not in owned["message"]
+
+
+# ── A PsyNeuLink that isn't in use (#815) ─────────────────────────────
+
+
+@pytest.fixture
+def switch_to_mine(tmp_path, monkeypatch):
+    """Select another PsyNeuLink, a checkout of the user's own."""
+    return lambda: _install(monkeypatch, tmp_path / "another-psyneulink", editable=True)
+
+
+def _refused(model):
+    with pytest.raises(pnl_source_guard.PsyNeuLinkFileIsProtected) as err:
+        file_writer.write_model_source(model, "# changed\n")
+    assert model.read_text() == MODEL
+    return err.value.ownership
+
+
+def test_a_downloaded_copy_stays_read_only_when_another_is_in_use(github_model, switch_to_mine):
+    assert "isn't using now" not in _refused(github_model)["message"]
+    switch_to_mine()
+    owned = _refused(github_model)
+    assert owned["kind"] == "github" and owned["root"].endswith("PrincetonUniversity__PsyNeuLink")
+    # Says where it is from, and the way out, as for the one in use.
+    for words in ("PsyNeuLink from GitHub", "isn't using now", "PrincetonUniversity__PsyNeuLink", "Settings ▸ Developer"):
+        assert words in owned["message"]
+    status = client.post("/api/model/pnl-source", json={"file_path": str(github_model)}).json()
+    assert status["owned"] and status["kind"] == "github" and not status["editable"]
+    assert client.post(
+        "/api/model/pnl-source/protect", json={"file_path": str(github_model), "protect": False},
+    ).status_code == 400
+
+
+def test_a_downloaded_copy_is_read_only_with_no_psyneulink_installed(github_model, monkeypatch):
+    monkeypatch.setattr(settings_info, "active_psyneulink_package_dir", lambda: None)
+    _refused(github_model)
+
+
+def test_a_model_open_while_the_source_is_switched_is_not_saved(github_model, switch_to_mine):
+    """It was read only when opened; the save the editor makes is still refused."""
+    assert client.post("/api/model/load", json={"file_path": str(github_model)}).status_code == 200
+    switch_to_mine()
+    resp = client.post("/api/model/save-source", json={
+        "file_path": str(github_model), "source": MODEL + "# edited\n", "base_source": MODEL,
+    })
+    assert resp.status_code == 409 and resp.json()["reason"] == "psyneulink_source_protected"
+    assert github_model.read_text() == MODEL
+
+
+def test_opening_a_star_import_file_of_a_copy_not_in_use_leaves_it_alone(github_model, switch_to_mine):
+    star = "from psyneulink import *\nA = TransferMechanism(name='A')\n"
+    github_model.write_text(star)
+    switch_to_mine()
+    client.post("/api/model/load", json={"file_path": str(github_model)})
+    assert github_model.read_text() == star
+
+
+def test_a_read_only_copy_the_harness_names_is_never_written(tmp_path, monkeypatch, local_model):
+    """The second folder of managed copies (#738)."""
+    other = tmp_path / "real-sources"
+    monkeypatch.setenv("PSYNEUVIEW_READONLY_CLONE_ROOT", str(other))
+    model = other / "PsyNeuLink-Someone" / "Model.py"
+    model.parent.mkdir(parents=True)
+    model.write_text(MODEL)
+    assert _refused(model)["kind"] == "github"
+
+
+def test_the_releases_psyneuview_keeps_are_read_only(tmp_path, monkeypatch, local_model):
+    monkeypatch.setenv("PSYNEUVIEW_RELEASES_DIR", str(tmp_path / "releases"))
+    model = tmp_path / "releases" / "psyneulink-0.21" / "Model.py"
+    model.parent.mkdir(parents=True)
+    model.write_text(MODEL)
+    owned = _refused(model)
+    assert owned["kind"] == "pypi" and "PsyNeuLink from PyPI" in owned["message"]
+
+
+def test_a_protected_checkout_stays_protected_when_another_is_in_use(local_model, switch_to_mine):
+    protect = lambda on: client.post("/api/model/pnl-source/protect", json={"file_path": str(local_model), "protect": on})
+    assert protect(True).json()["editable"] is False
+    switch_to_mine()
+    assert _refused(local_model)["kind"] == "local"
+    # It can be allowed edits, and protected again, without selecting it.
+    allowed = protect(False)
+    assert allowed.status_code == 200 and allowed.json()["editable"] is True
+    file_writer.write_model_source(local_model, MODEL)
+    assert protect(True).json()["editable"] is False
+    _refused(local_model)
+
+
+def test_your_own_checkout_stays_editable_when_another_is_in_use(local_model, switch_to_mine):
+    switch_to_mine()
+    assert pnl_source_guard.ownership(local_model) is None
+    file_writer.write_model_source(local_model, "# changed\n")
+    assert local_model.read_text() == "# changed\n"
+
+
+def test_psyneuviews_own_files_among_the_copies_are_not_a_copys(clone_root, local_model):
+    for part in (".state", ""):
+        own = clone_root / part / "note.py"
+        own.parent.mkdir(parents=True, exist_ok=True)
+        assert pnl_source_guard.ownership(own) is None

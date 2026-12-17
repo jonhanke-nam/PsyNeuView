@@ -9,10 +9,13 @@
  * Does NOT confirm "Save a copy as…" (that would write a new file / trigger a
  * download); it only verifies the formats are offered, then cancels.
  */
-import { readOnlyTest as test, expect } from "../test-base";
+import { readOnlyTest as test, expect, showSaveButton } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/saving");
+
+// The toolbar's Save button is hidden by default (#772); this spec uses it.
+test.beforeEach(async ({ page }) => showSaveButton(page));
 
 test.use({ viewport: { width: 1500, height: 1000 } });
 
