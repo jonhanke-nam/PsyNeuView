@@ -5,7 +5,7 @@
  * (Ctrl/Cmd+S) re-parses the source and rebuilds the canvas. This spec edits the
  * source and verifies the graph updates to match.
  */
-import { readOnlyTest as test, expect } from "../test-base";
+import { readOnlyTest as test, expect, saveModel } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/code");
@@ -39,7 +39,7 @@ test.describe("Tutorial: Editing via the code editor", () => {
     await page.keyboard.insertText(EDITED_SOURCE);
     // The toolbar button, not "ControlOrMeta+s": on a Mac that sends ⌘S to a
     // browser that reports Windows, so it never saved (#394).
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await saveModel(page);
 
     // Guarantee: the canvas rebuilds to match the edited source.
     await expect(page.locator('.react-flow__node[data-id^="alpha"]')).toBeVisible({ timeout: 30000 });
