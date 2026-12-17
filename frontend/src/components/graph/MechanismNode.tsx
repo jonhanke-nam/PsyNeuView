@@ -34,6 +34,8 @@ import {
 } from "@/utils/labels";
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
 import { NodeShapeOutline } from "./NodeShapeOutline";
+import { PortNameOnNode } from "./PortNameOnNode";
+import { useModelAccess } from "@/hooks/useModelAccess";
 import { optionKeyName } from "@/shortcuts/keyLabels";
 import {
   EXPAND_INSET,
@@ -383,8 +385,18 @@ export const MechanismNode = memo(function MechanismNode({
 
   const isCollapsedComposition = d.type === "Composition";
 
+  // #828: the port name being renamed in the expanded node's list, as "kind:name".
+  const [renamingPort, setRenamingPort] = useState<string | null>(null);
+
   const onDoubleClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    // #828: a double-click on a port's name renames it; one in its field
+    // selects a word there. Neither folds the node.
+    const portName = (e.target as HTMLElement).closest?.("[data-port-rename]");
+    if (portName) {
+      if ((e.target as HTMLElement).tagName !== "INPUT") setRenamingPort(portName.getAttribute("data-port-rename"));
+      return;
+    }
     if (isCollapsedComposition) {
       void toggleCompositionCollapse(d.label || "", "open");
     } else {
@@ -431,6 +443,11 @@ export const MechanismNode = memo(function MechanismNode({
   // Check if this node is view-only (not in lineMap, so params can't be edited)
   const lineMap = useModelStore((s) => s.lineMap);
   const isViewOnly = d.varName ? !(d.varName in lineMap) : false;
+  // #828: a port is renamed in the code, so not on a read-only model, nor on a
+  // node the code doesn't declare where it can be edited.
+  const access = useModelAccess();
+  const filePath = useModelStore((s) => s.filePath);
+  const canRenamePorts = !!filePath && !!d.varName && !isViewOnly && !access.readOnly;
   // #211: its "view only" tag is hidden by default, as show_graph draws no
   // such tag (Settings ▸ Appearance ▸ Node tags); the hover text below and
   // the Inspector's notice say it either way.
@@ -1148,9 +1165,18 @@ export const MechanismNode = memo(function MechanismNode({
           {(d.inputPorts || []).length > 0 && (
             <div style={{ marginBottom: 4 }}>
               <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 2 }}>Input Ports</div>
-              {(d.inputPorts || []).map((p) => (
+              {(d.inputPorts || []).map((p, _i, all) => (
                 <div key={p.name} style={{ paddingLeft: 6, fontFamily: "monospace", fontSize: 9 }}>
-                  {p.name} <span style={{ color: "var(--pnv-node-text-dim)" }}>[{p.shape.join(",")}]</span>
+                  <PortNameOnNode
+                    varName={d.varName || ""}
+                    kind="input"
+                    name={p.name}
+                    names={all.map((q) => q.name)}
+                    canRename={canRenamePorts}
+                    editing={renamingPort === `input:${p.name}`}
+                    onDone={() => setRenamingPort(null)}
+                  />{" "}
+                  <span style={{ color: "var(--pnv-node-text-dim)" }}>[{p.shape.join(",")}]</span>
                 </div>
               ))}
             </div>
@@ -1159,9 +1185,18 @@ export const MechanismNode = memo(function MechanismNode({
           {(d.outputPorts || []).length > 0 && (
             <div style={{ marginBottom: 4 }}>
               <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 2 }}>Output Ports</div>
-              {(d.outputPorts || []).map((p) => (
+              {(d.outputPorts || []).map((p, _i, all) => (
                 <div key={p.name} style={{ paddingLeft: 6, fontFamily: "monospace", fontSize: 9 }}>
-                  {p.name} <span style={{ color: "var(--pnv-node-text-dim)" }}>[{p.shape.join(",")}]</span>
+                  <PortNameOnNode
+                    varName={d.varName || ""}
+                    kind="output"
+                    name={p.name}
+                    names={all.map((q) => q.name)}
+                    canRename={canRenamePorts}
+                    editing={renamingPort === `output:${p.name}`}
+                    onDone={() => setRenamingPort(null)}
+                  />{" "}
+                  <span style={{ color: "var(--pnv-node-text-dim)" }}>[{p.shape.join(",")}]</span>
                 </div>
               ))}
             </div>
