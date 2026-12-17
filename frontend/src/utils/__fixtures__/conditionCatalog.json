@@ -17,6 +17,10 @@
    "label": "Always or never"
   },
   {
+   "id": "function",
+   "label": "By a function in the code"
+  },
+  {
    "id": "combine",
    "label": "Combine"
   },
@@ -795,6 +799,94 @@
    "sentence": "when {dependency}'s {parameter}{indices} is {comparator} {threshold}{atol}"
   },
   {
+   "type": "While",
+   "kind": "condition",
+   "known": true,
+   "group": "function",
+   "label": "When a function says yes",
+   "args": [
+    {
+     "name": "func",
+     "kind": "function"
+    },
+    {
+     "name": "args",
+     "kind": "passed",
+     "variadic": true
+    }
+   ],
+   "node": true,
+   "stop": true,
+   "sentence": "whenever {func}({args}), a function in the code, says yes",
+   "note": "PsyNeuLink asks the function each time it could run. True is yes; so is any number but 0."
+  },
+  {
+   "type": "WhileNot",
+   "kind": "condition",
+   "known": true,
+   "group": "function",
+   "label": "When a function says no",
+   "args": [
+    {
+     "name": "func",
+     "kind": "function"
+    },
+    {
+     "name": "args",
+     "kind": "passed",
+     "variadic": true
+    }
+   ],
+   "node": true,
+   "stop": true,
+   "sentence": "whenever {func}({args}), a function in the code, says no",
+   "note": "PsyNeuLink asks the function each time it could run. True is yes; so is any number but 0."
+  },
+  {
+   "type": "Condition",
+   "kind": "condition",
+   "known": true,
+   "group": "function",
+   "label": "When a function says yes",
+   "args": [
+    {
+     "name": "func",
+     "kind": "function"
+    },
+    {
+     "name": "args",
+     "kind": "passed",
+     "variadic": true
+    }
+   ],
+   "node": false,
+   "stop": false,
+   "sentence": "whenever {func}({args}), a function in the code, says yes",
+   "note": "PsyNeuLink asks the function each time it could run. True is yes; so is any number but 0."
+  },
+  {
+   "type": "When",
+   "kind": "condition",
+   "known": true,
+   "group": "function",
+   "label": "When a function says yes",
+   "args": [
+    {
+     "name": "func",
+     "kind": "function"
+    },
+    {
+     "name": "args",
+     "kind": "passed",
+     "variadic": true
+    }
+   ],
+   "node": false,
+   "stop": false,
+   "sentence": "whenever {func}({args}), a function in the code, says yes",
+   "note": "PsyNeuLink asks the function each time it could run. True is yes; so is any number but 0."
+  },
+  {
    "type": "Always",
    "kind": "condition",
    "known": true,
@@ -1312,26 +1404,6 @@
    "sentence": "without waiting for {nodes}, even if they are connected"
   },
   {
-   "type": "Condition",
-   "kind": "condition",
-   "known": false,
-   "group": "other",
-   "label": "Condition",
-   "args": [
-    {
-     "name": "func",
-     "kind": "other"
-    },
-    {
-     "name": "args",
-     "kind": "other",
-     "variadic": true
-    }
-   ],
-   "node": false,
-   "stop": false
-  },
-  {
    "type": "CustomGraphStructureCondition",
    "kind": "ordering",
    "known": false,
@@ -1341,66 +1413,6 @@
     {
      "name": "process_graph_function",
      "kind": "other"
-    }
-   ],
-   "node": false,
-   "stop": false
-  },
-  {
-   "type": "When",
-   "kind": "condition",
-   "known": false,
-   "group": "other",
-   "label": "When",
-   "args": [
-    {
-     "name": "func",
-     "kind": "other"
-    },
-    {
-     "name": "args",
-     "kind": "other",
-     "variadic": true
-    }
-   ],
-   "node": false,
-   "stop": false
-  },
-  {
-   "type": "While",
-   "kind": "condition",
-   "known": false,
-   "group": "other",
-   "label": "While",
-   "args": [
-    {
-     "name": "func",
-     "kind": "other"
-    },
-    {
-     "name": "args",
-     "kind": "other",
-     "variadic": true
-    }
-   ],
-   "node": false,
-   "stop": false
-  },
-  {
-   "type": "WhileNot",
-   "kind": "condition",
-   "known": false,
-   "group": "other",
-   "label": "WhileNot",
-   "args": [
-    {
-     "name": "func",
-     "kind": "other"
-    },
-    {
-     "name": "args",
-     "kind": "other",
-     "variadic": true
     }
    ],
    "node": false,
