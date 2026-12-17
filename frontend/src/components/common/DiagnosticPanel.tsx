@@ -21,6 +21,7 @@ import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { editModel, replaceCode } from "@/utils/modelEdit";
+import { isStandardFormat } from "@/utils/modelFormat";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
 
 /** Format a load-time total (ms) as seconds: "2.3s" (1 decimal under 10s). */
@@ -292,10 +293,10 @@ export function DiagnosticPanel() {
       )}
 
       {/* Convert / Revert buttons */}
-      {!source.trimStart().startsWith("# PsyNeuLink Model File") && filePath && (
+      {!isStandardFormat(source) && filePath && (
         <ConvertButton filePath={filePath} />
       )}
-      {source.trimStart().startsWith("# PsyNeuLink Model File") && filePath && (
+      {isStandardFormat(source) && filePath && (
         <RevertButton key={filePath} filePath={filePath} />
       )}
       </div>
@@ -531,14 +532,12 @@ export function ConvertButton({
                 </>
               ) : (
                 <>
-                  This writes the model out again, in sections, from what PsyNeuLink built.
+                  This adds PsyNeuView's header at the top of your file, and section headings: Mechanisms, Projections
+                  and Compositions. Your code, comments and functions stay as they are.
                   <br /><br />
-                  <strong>Not kept:</strong> your comments, your own functions, and code that runs the model or prints
-                  its results.
-                  <br /><br />
-                  PsyNeuView first compares the new model with this one, and runs both briefly. If they differ, it
-                  changes nothing and says why. Your original is kept as <code>.original.py</code>, and Revert to
-                  Original brings it back.
+                  PsyNeuView first checks that the model is still the same, and runs both versions briefly. If they
+                  differ, it changes nothing and says why. Your original is kept as <code>.original.py</code>, and
+                  Revert to Original brings it back.
                   {unsaved && (
                     <div style={{ marginTop: 14 }}>Your changes that aren't saved yet are saved first.</div>
                   )}

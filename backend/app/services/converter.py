@@ -1,9 +1,9 @@
 """Convert free-form PsyNeuLink .py files to the standardized format.
 
-When a user opens an existing hand-written script, we:
-1. Execute it and introspect the live objects
-2. Generate a new file in the standardized format
-3. Back up the original as <filename>.original.py
+Convert to Standard Format adds the header and the section headings to the
+person's own file and keeps their code as it is, with the original beside it as
+<filename>.original.py (#806). It used to write the model out again from the
+objects it built, which lost whatever the writer didn't know.
 
 Also provides star-import conversion: rewrites `from psyneulink import *`
 to `import psyneulink as pnl` with all bare PNL class references prefixed.
@@ -18,16 +18,13 @@ from pathlib import Path
 from app.services.assistant import review as assistant_review
 from app.services.assistant.review import require_runnable
 from app.services.clone_manager import artifact_path
-from app.services import model_compare
-from app.services.file_writer import write_model_source
-
-
-FORMAT_HEADER_MARKER = "# PsyNeuLink Model File"
+from app.services import model_compare, model_sections
+from app.services.file_writer import file_edit_lock, write_model_source
 
 
 def is_standardized_format(source: str) -> bool:
     """Check if a source file is in the standardized PsyNeuLink format."""
-    return source.strip().startswith(FORMAT_HEADER_MARKER)
+    return model_sections.is_standard(source)
 
 
 def detect_format_issues(source: str) -> list[str]:
@@ -38,7 +35,7 @@ def detect_format_issues(source: str) -> list[str]:
     """
     issues = []
 
-    if not source.strip().startswith(FORMAT_HEADER_MARKER):
+    if not is_standardized_format(source):
         issues.append("Missing standardized format header")
 
     # Check for 'from psyneulink import *' (non-standard import)
@@ -174,31 +171,13 @@ def convert_star_imports(source: str) -> tuple[str, bool]:
     return "\n".join(lines), True
 
 
-def _protection_header(path) -> list[str]:
-    """Keep a "# PsyNeuView: protected" line through a conversion (#1346).
+def convert_to_standard_format(file_path: str, backup: bool = True) -> tuple[str, str]:
+    """Put the model at ``file_path`` in the standard format, keeping the
+    person's code as they wrote it: only the header, the section headings and,
+    where missing, the ``pnl`` import are added (``model_sections``).
 
-    Converting writes a fresh header, so the line would be lost. A model that
-    reaches this point with the line was unlocked on this computer (a
-    protected one that isn't, and a permanently protected one, are refused
-    before conversion), and unlocking leaves the line in the file.
-    """
-    from app.services import protection_line
-
-    if protection_line.level(path) == protection_line.PROTECTED:
-        return ["# PsyNeuView: protected"]
-    return []
-
-
-def convert_to_standard_format(
-    file_path: str,
-    backup: bool = True,
-) -> tuple[str, str]:
-    """Convert a free-form .py file to standardized format.
-
-    Executes the file, introspects the PsyNeuLink objects, and generates
-    a new file in the standard format. The two are compared before anything
-    is written (#806): a conversion that would change the model raises
-    ``model_compare.NotTheSame``. Backs up the original.
+    Both are built and compared before anything is written (#806): a
+    conversion that would change the model raises ``model_compare.NotTheSame``.
 
     Returns the new source code, and what was compared in words.
     """
@@ -210,443 +189,35 @@ def convert_to_standard_format(
             "the AI assistant wrote this file, and changed code has to be reviewed before it may run, so the "
             "converted model can't be compared with this one. Nothing was changed."
         )
-    original_source = path.read_text()
-
-    new_source = standard_source(file_path)
+    original_source = _as_written(path)
+    new_source = standard_source(original_source)
     compared = model_compare.require_same(file_path, new_source)
-    if path.read_text() != original_source:
-        raise ValueError("the file changed while it was being converted. Nothing was changed; try again.")
+    # From the last look at the file to the write, no save from the app can
+    # come in between and be written over: it waits, then finds the file
+    # changed and is refused as out of date (#806). Another editor isn't
+    # held by this; the check below is all there is for one.
+    with file_edit_lock(file_path):
+        if _as_written(path) != original_source:
+            raise ValueError("the file changed while it was being converted. Nothing was changed; try again.")
 
-    # Back up original (redirected out of tree for managed clones — #349)
-    if backup:
-        backup_path = artifact_path(path.with_suffix(".original.py"))
-        shutil.copy2(path, backup_path)
+        # Back up original (redirected out of tree for managed clones — #349)
+        if backup:
+            backup_path = artifact_path(path.with_suffix(".original.py"))
+            shutil.copy2(path, backup_path)
 
-    write_model_source(path, new_source, reason="convert", detail="convert to standard format")
+        write_model_source(path, new_source, reason="convert", detail="convert to standard format")
     return new_source, compared
 
 
-def standard_source(file_path: str) -> str:
-    """The model at ``file_path`` written out in the standard format. It is
-    built in the model worker, so under the operating system's sandbox and
-    the run limits, and without the runs its script starts. Writes nothing."""
-    from app.services.sandbox import run_in_sandbox
-
-    answer = run_in_sandbox("standard_source", {"file_path": file_path})
-    if "source" not in answer:
-        raise ValueError(answer.get("refused") or answer.get("error"))
-    return answer["source"]
+def _as_written(path: Path) -> str:
+    """The file's text with its own line endings."""
+    with path.open(encoding="utf-8", newline="") as f:
+        return f.read()
 
 
-def source_of(module, file_path: str) -> str:
-    """The worker's half: the source generated from ``module``'s live objects."""
+def standard_source(source: str) -> str:
+    """``source`` in the standard format. Runs nothing."""
     import psyneulink as pnl
 
-    path = Path(file_path)
-
-    # Collect all PsyNeuLink objects from the module namespace
-    mechanisms = {}
-    projections = {}
-    compositions = {}
-
-    for name, obj in vars(module).items():
-        if name.startswith("_"):
-            continue
-        if isinstance(obj, pnl.Composition):
-            compositions[name] = obj
-        elif isinstance(obj, pnl.Mechanism):
-            mechanisms[name] = obj
-        elif isinstance(obj, pnl.Projection):
-            projections[name] = obj
-
-    # Find top-level compositions
-    nested_ids = set()
-    for comp in compositions.values():
-        for node in comp.nodes:
-            if isinstance(node, pnl.Composition):
-                nested_ids.add(id(node))
-
-    # #94 task 3: drop ``_<N>`` session-counter suffixes that PsyNeuLink
-    # appended on re-instantiation, so MDF round-tripped scripts don't
-    # come back looking like ``stroop_model_2`` / ``color_input_2``.
-    # Rename across all dicts before we partition top-level vs nested,
-    # so ``_find_var_name`` later sees the canonical names too.
-    _drop_autoname_suffixes(mechanisms, projections, compositions)
-
-    top_level = {k: v for k, v in compositions.items() if id(v) not in nested_ids}
-
-    # Guard against lossy conversion (#421). The collection above only sees
-    # *module-scope* objects. Models that build their components inside a
-    # function (e.g. the EGO model's ``construct_model()``) expose only the
-    # outer composition as a global, so every mechanism and nested
-    # composition would be silently dropped — Convert would overwrite the
-    # file with an empty stub. Refuse before writing anything so the original
-    # is preserved and the user gets a clear explanation.
-    uncovered = _uncovered_graph_nodes(top_level, mechanisms, compositions)
-    if uncovered or not top_level:
-        if not top_level:
-            raise ValueError(
-                "no top-level Composition is exposed as a module-level "
-                "variable, so there is nothing to convert."
-            )
-        sample = ", ".join(getattr(n, "name", repr(n)) for n in uncovered[:4])
-        more = "" if len(uncovered) <= 4 else f", and {len(uncovered) - 4} more"
-        raise ValueError(
-            f"this model builds its components inside a function, so "
-            f"{len(uncovered)} object(s) ({sample}{more}) are not reachable "
-            f"as module-level variables and would be lost. The file was left "
-            f"unchanged. Convert to Standard Format only supports models whose "
-            f"mechanisms and compositions are assigned to top-level variables."
-        )
-
-    # MDF-imported scripts construct projections inline inside
-    # ``add_projection(...)`` calls, so ``vars(module)`` never sees them and
-    # the Projections section came out empty (#101). Walk the live
-    # compositions and synthesize module-scope names for those projections.
-    _synthesize_inline_projection_vars(compositions, mechanisms, projections)
-
-    # Sort every top-level declaration list alphabetically by var name so
-    # two textually equivalent scripts that declare components in different
-    # orders normalize to the same standardized output (#220). Composition
-    # member order is sorted at emission time below.
-    mechanisms = dict(sorted(mechanisms.items()))
-    projections = dict(sorted(projections.items()))
-    compositions = dict(sorted(compositions.items()))
-    top_level = dict(sorted(top_level.items()))
-
-    # Generate standardized source
-    current_version = getattr(pnl, "__version__", "unknown")
-    model_name = list(top_level.keys())[0] if top_level else "model"
-
-    lines = [
-        "# PsyNeuLink Model File",
-        "# Format Version: 1.0",
-        f"# PsyNeuLink: {current_version}",
-        f"# Model: {model_name}",
-        *_protection_header(path),
-        "",
-        "import psyneulink as pnl",
-        "",
-        "# ============================================================",
-        "# Mechanisms",
-        "# ============================================================",
-        "",
-    ]
-
-    # Generate mechanism declarations
-    for var_name, mech in mechanisms.items():
-        lines.extend(_generate_mechanism(var_name, mech))
-        lines.append("")
-
-    lines.extend([
-        "# ============================================================",
-        "# Projections",
-        "# ============================================================",
-        "",
-    ])
-
-    # Generate projection declarations
-    for var_name, proj in projections.items():
-        lines.extend(_generate_projection(var_name, proj, mechanisms))
-        lines.append("")
-
-    lines.extend([
-        "# ============================================================",
-        "# Compositions",
-        "# ============================================================",
-        "",
-    ])
-
-    # Generate composition declarations and structure, walking innermost
-    # first so each `add_node(<nested>)` reference resolves forward (#234).
-    for var_name, comp in _composition_emit_order(compositions):
-        comp_type = type(comp).__name__
-        lines.append(f"{var_name} = pnl.{comp_type}(name='{var_name}')")
-        lines.append("")
-        lines.append("# --- Structure ---")
-
-        # Add nodes — sorted alphabetically so the emission order is
-        # independent of the user's `add_node` call sequence (#220).
-        node_vars = []
-        for node in comp.nodes:
-            node_var = _find_var_name(node, mechanisms, compositions)
-            if node_var:
-                node_vars.append(node_var)
-        for node_var in sorted(node_vars):
-            lines.append(f"{var_name}.add_node({node_var})")
-
-        # Add projections — sorted alphabetically, same reasoning.
-        proj_vars = []
-        for proj in comp.projections:
-            # Skip CIM projections
-            if proj.sender.owner and "CIM" in proj.sender.owner.name:
-                continue
-            if proj.receiver.owner and "CIM" in proj.receiver.owner.name:
-                continue
-            proj_var = _find_var_name(proj, projections)
-            if proj_var:
-                proj_vars.append(proj_var)
-        for proj_var in sorted(proj_vars):
-            lines.append(f"{var_name}.add_projection({proj_var})")
-
-        lines.append("")
-
-    return "\n".join(lines)
-
-
-def _uncovered_graph_nodes(top_level: dict, mechanisms: dict, compositions: dict) -> list:
-    """Return graph nodes not represented by a collected module-scope variable.
-
-    Walks every top-level composition (recursing into nested compositions) and
-    collects each mechanism / nested composition whose identity is absent from
-    the module-scope ``mechanisms`` and ``compositions`` dicts. A non-empty
-    result means conversion would silently drop those objects (#421).
-    """
-    import psyneulink as pnl
-
-    known = {id(m) for m in mechanisms.values()} | {id(c) for c in compositions.values()}
-    uncovered: list = []
-    visited: set[int] = set()
-
-    def visit(comp) -> None:
-        for node in comp.nodes:
-            if id(node) not in known:
-                uncovered.append(node)
-            if isinstance(node, pnl.Composition) and id(node) not in visited:
-                visited.add(id(node))
-                visit(node)
-
-    for comp in top_level.values():
-        visited.add(id(comp))
-        visit(comp)
-    return uncovered
-
-
-def _composition_emit_order(compositions: dict) -> list[tuple[str, object]]:
-    """Order compositions innermost-first so emission resolves forward references.
-
-    Each composition is yielded only after all of its nested-composition
-    descendants — so when the outer composition's ``add_node(<inner>)``
-    line is written, ``<inner>`` has already been declared above.
-
-    Within an independent level the alphabetical order from
-    ``compositions`` (already sorted by caller) is preserved, keeping
-    canonicalization order-stable.
-    """
-    import psyneulink as pnl
-
-    id_to_var = {id(c): name for name, c in compositions.items()}
-    visited: set[int] = set()
-    ordered: list[tuple[str, object]] = []
-
-    def visit(var_name: str, comp) -> None:
-        if id(comp) in visited:
-            return
-        visited.add(id(comp))
-        for node in comp.nodes:
-            if isinstance(node, pnl.Composition):
-                child_var = id_to_var.get(id(node))
-                if child_var is not None:
-                    visit(child_var, node)
-        ordered.append((var_name, comp))
-
-    for var_name, comp in compositions.items():
-        visit(var_name, comp)
-    return ordered
-
-
-def _synthesize_inline_projection_vars(
-    compositions: dict, mechanisms: dict, projections: dict
-) -> None:
-    """Name projections that exist in a composition but not at module scope.
-
-    Synthesizes a stable ``proj_<sender>_<receiver>`` entry (suffixed ``_2``,
-    ``_3``… on collision, e.g. parallel projections between the same pair) so
-    they get emitted in the Projections section and the corresponding
-    ``add_projection`` call instead of being silently dropped (#101). CIM
-    projections are skipped, mirroring the emission loop.
-    """
-    known = {id(p) for p in projections.values()}
-    for comp in compositions.values():
-        for proj in comp.projections:
-            if id(proj) in known:
-                continue
-            sender = proj.sender.owner
-            receiver = proj.receiver.owner
-            if (sender and "CIM" in sender.name) or (
-                receiver and "CIM" in receiver.name
-            ):
-                continue
-            sender_var = _find_var_name(sender, mechanisms, compositions) or sender.name
-            receiver_var = (
-                _find_var_name(receiver, mechanisms, compositions) or receiver.name
-            )
-            base = "proj_{}_{}".format(
-                re.sub(r"\W+", "_", sender_var), re.sub(r"\W+", "_", receiver_var)
-            )
-            var_name = base
-            n = 2
-            while var_name in projections:
-                var_name = f"{base}_{n}"
-                n += 1
-            projections[var_name] = proj
-            known.add(id(proj))
-
-
-def _find_var_name(obj, *dicts) -> str | None:
-    """Find the variable name for a PsyNeuLink object in the module namespace."""
-    for d in dicts:
-        for name, val in d.items():
-            if val is obj:
-                return name
-    return None
-
-
-def _generate_mechanism(var_name: str, mech) -> list[str]:
-    """Generate a mechanism declaration in standard format."""
-    mech_type = type(mech).__name__
-    params = []
-
-    # input_shapes from input ports
-    if mech.input_ports:
-        shape = list(mech.input_ports[0].defaults.value.shape)
-        params.append(f"    input_shapes={shape}")
-
-    # Function
-    if hasattr(mech, "function") and mech.function is not None:
-        func = mech.function
-        func_type = type(func).__name__
-        func_params = _get_non_default_params(func)
-        if func_params:
-            func_str = f"pnl.{func_type}({', '.join(f'{k}={v!r}' for k, v in func_params.items())})"
-        else:
-            func_str = f"pnl.{func_type}()"
-        params.append(f"    function={func_str}")
-
-    params.append(f"    name='{var_name}'")
-
-    return [
-        f"{var_name} = pnl.{mech_type}(",
-        ",\n".join(params),
-        ")",
-    ]
-
-
-def _generate_projection(var_name: str, proj, mechanisms: dict) -> list[str]:
-    """Generate a projection declaration in standard format."""
-    proj_type = type(proj).__name__
-    sender_var = _find_var_name(proj.sender.owner, mechanisms) or proj.sender.owner.name
-    receiver_var = _find_var_name(proj.receiver.owner, mechanisms) or proj.receiver.owner.name
-
-    return [
-        f"{var_name} = pnl.{proj_type}(",
-        f"    sender={sender_var},",
-        f"    receiver={receiver_var},",
-        f"    name='{var_name}'",
-        ")",
-    ]
-
-
-def _get_non_default_params(func) -> dict:
-    """Get function parameters that differ from class defaults.
-
-    Strips kwargs whose value matches the class-level default so the
-    generated Standard format source only spells out what the user
-    actually customized (#94 task 2).
-
-    Note: PsyNeuLink stores the constructor argument as the *instance's*
-    ``Parameter.default_value`` — so comparing against
-    ``param.default_value`` would always look default. We compare against
-    the *class*-level default instead (``type(func).parameters.<name>``).
-    """
-    # Common params that are always default / not user-facing kwargs.
-    skip = {
-        "variable", "value", "execution_count", "num_executions",
-        "is_finished_flag", "has_initializers", "changes_shape",
-        "enable_output_type_conversion", "max_executions_before_finished",
-        "output_type", "multiplicative_param", "additive_param",
-        "num_executions_before_finished",
-    }
-
-    result = {}
-    if not hasattr(func, "parameters"):
-        return result
-
-    cls_params = getattr(type(func), "parameters", None)
-
-    for param_name in func.parameters.names():
-        if param_name in skip:
-            continue
-        try:
-            param = getattr(func.parameters, param_name)
-            current = param.get()
-
-            cls_default = None
-            if cls_params is not None:
-                cls_param = getattr(cls_params, param_name, None)
-                if cls_param is not None:
-                    cls_default = getattr(cls_param, "default_value", None)
-
-            if _values_equal(current, cls_default):
-                continue
-
-            if isinstance(current, (int, float, str, bool)):
-                result[param_name] = current
-        except Exception:
-            pass
-
-    return result
-
-
-def _values_equal(a, b) -> bool:
-    """Compare two parameter values, tolerating numpy scalars/arrays.
-
-    PsyNeuLink frequently stores scalar values as 0-d numpy arrays, which
-    breaks naive ``==`` comparison when one side is a Python scalar.
-    """
-    try:
-        import numpy as np
-        if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
-            return bool(np.array_equal(np.asarray(a), np.asarray(b)))
-    except ImportError:
-        pass
-    try:
-        return bool(a == b)
-    except Exception:
-        return False
-
-
-_AUTONAME_SUFFIX_RE = re.compile(r"_\d+$")
-
-
-def _canonical_name(name: str) -> str:
-    """Strip a trailing ``_<digits>`` session-counter suffix from a name."""
-    return _AUTONAME_SUFFIX_RE.sub("", name)
-
-
-def _drop_autoname_suffixes(*dicts: dict) -> None:
-    """Rename var keys with auto-counter suffixes back to canonical form (#94 task 3).
-
-    PsyNeuLink appends ``_1``, ``_2``, ... to component names when a name
-    already exists in the global registry — so MDF round-tripped scripts
-    can land in the converter with vars like ``color_input_1``,
-    ``stroop_model_2``. When the canonical (suffix-stripped) name is not
-    already taken across *all* tracked dicts, rename in-place.
-
-    Mutates each dict directly. Object identity is preserved.
-    """
-    taken = set()
-    for d in dicts:
-        taken.update(d.keys())
-
-    for d in dicts:
-        for old_name in list(d.keys()):
-            new_name = _canonical_name(old_name)
-            if new_name == old_name:
-                continue
-            # Only rename if canonical form is free across all dicts.
-            if new_name in taken:
-                continue
-            d[new_name] = d.pop(old_name)
-            taken.discard(old_name)
-            taken.add(new_name)
+    source, _ = convert_star_imports(source)
+    return model_sections.add_standard_format(source, version=getattr(pnl, "__version__", "unknown"))

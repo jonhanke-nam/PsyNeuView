@@ -11,11 +11,13 @@ from __future__ import annotations
 import math
 import re
 
+from app.services import open_limits
 from app.services.model_facts import MAX_PASSES, TRIALS
 
 #: A run that isn't over by then is left out of the comparison.
 RUN_SECONDS = 60
 _EXAMPLES = 3
+_NOT_THERE = object()
 
 
 class NotTheSame(ValueError):
@@ -64,9 +66,12 @@ def differences(before: dict, after: dict) -> list[str]:
         if part not in after:
             missing.setdefault(kind, []).append(name)
             continue
-        for setting, value in settings.items():
-            if _same(value, after[part].get(setting)):
+        for setting in [*settings, *(s for s in after[part] if s not in settings)]:
+            value = settings.get(setting, _NOT_THERE)
+            if _same(value, after[part].get(setting, _NOT_THERE)):
                 continue
+            if value is _NOT_THERE and setting.startswith("role of "):
+                continue  # a part it would add, or one by another name: said below
             if setting.startswith(("condition of ", "role of ")) and f"component {setting.split(' of ', 1)[1]}" in gone:
                 continue  # said already: it isn't there by that name
             if setting.startswith("condition of "):
@@ -76,7 +81,16 @@ def differences(before: dict, after: dict) -> list[str]:
             elif setting.startswith("role of "):
                 note("the roles of", setting.removeprefix("role of "))
             elif setting == "components":
-                pass  # said below, by name
+                # A new or renamed component is said below, by name. One the
+                # model already has, put into or taken out of this
+                # Composition, is said here.
+                was = set(value) if isinstance(value, list) else set()
+                now = after[part].get(setting)
+                now = set(now) if isinstance(now, list) else set()
+                moved = sorted(n for n in now - was if f"component {n}" in before)
+                moved += sorted(n for n in was - now if f"component {n}" in after)
+                if moved:
+                    note("the components in", f"{name} ({', '.join(moved)})")
             elif kind == "projection" and setting in ("matrix", "function: matrix"):
                 note("the weights of", name)
             elif setting == "type":
@@ -127,11 +141,13 @@ def require_same(file_path: str, text: str) -> str:
     if lines:
         raise NotTheSame(lines)
 
-    runs = facts(new=False, run=True).get("runs")
-    if runs is None:
-        return "Its settings were compared. Its results weren't: a short run didn't finish in time."
-    again = facts(new=True, run=True).get("runs")
-    if not _same(runs, again):
+    first, second = facts(new=False, run=True), facts(new=True, run=True)
+    for reply in (first, second):
+        if "runs" not in reply:
+            why = "a short run didn't finish in time" if reply.get("open_stopped") == open_limits.TIME else "the short run couldn't be made"
+            return f"Its settings were compared. Its results weren't: {why}."
+    runs = first["runs"]
+    if not _same(runs, second["runs"]):
         # Noise that no seed reaches differs between two runs of the same file too.
         if _same(runs, facts(new=False, run=True).get("runs")):
             raise NotTheSame(["the results of a short run"])

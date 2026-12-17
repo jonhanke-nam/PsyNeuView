@@ -2123,10 +2123,14 @@ def save_source_endpoint(request: SaveSourceRequest):
     # Compared as text rather than by hash because writes here are verbatim —
     # `write_model_source` does not normalise — so equality is exact and there
     # is no digest to agree on across two languages.
-    _refuse_stale(path, request)
+    #
+    # Held from that check to the write, as every other change to the file
+    # is, so a Convert can't write between the two and be written over (#806).
+    with file_edit_lock(request.file_path):
+        _refuse_stale(path, request)
 
-    old_source = path.read_text()
-    save_source(request.file_path, request.source)
+        old_source = path.read_text()
+        save_source(request.file_path, request.source)
     assistant_review.refuse_unreviewed_text(request.file_path, request.source)
     # A name changed in the code: settings keyed by the old name follow it (#632).
     name_carryover.carry_over_edit(request.file_path, old_source, request.source)
