@@ -132,14 +132,14 @@ test("a condition that can never be met asks first @ci", async ({ page }) => {
   await select(page, "B");
   await add(page, "AtPass");
   const warning = question(page).getByTestId("schedule-question-warning");
-  await expect(warning).toHaveText("B could never run, and the model might not stop.");
+  await expect(warning).toContainText("It has to run on pass 1 and on pass 0 of each trial at once, and no pass is both.");
   await question(page).getByTestId("schedule-choice-Any").check();
   await expect(warning).toHaveCount(0);
   await question(page).getByTestId("schedule-choice-All").check();
   await expect(question(page).getByTestId("schedule-question-go")).toHaveText("Add anyway");
   await question(page).getByTestId("schedule-question-go").click();
   await onDisk(file).toContain("pnl.All(pnl.AtPass(1), pnl.AtPass(0))");
-  await expect(section(page).getByTestId("condition-never")).toHaveText("B could never run, and the model might not stop.");
+  await expect(section(page).getByTestId("condition-never")).toContainText("A trial ends only when every node has run, so this model can never finish.");
 });
 
 test("orders that contradict ask which to keep; one against an arrow says so @ci", async ({ page }) => {

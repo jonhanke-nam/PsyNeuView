@@ -6,6 +6,7 @@
  */
 import { create } from "zustand";
 import type { Condition } from "@/utils/schedule";
+import type { Trouble } from "@/utils/scheduleWhy";
 
 export interface Choice {
   id: string;
@@ -13,7 +14,7 @@ export interface Choice {
   /** PsyNeuLink's own way of writing it, smaller. */
   code?: string;
   /** What is certain to go wrong with this choice. */
-  warning?: string | null;
+  warning?: Trouble | null;
   /** Why it can't be chosen. */
   blocked?: string;
 }
@@ -21,7 +22,7 @@ export interface Choice {
 export interface Question {
   title: string;
   /** "Now" and "New", each a condition on a node. */
-  cards: { label: string; owner: string; condition: Condition }[];
+  cards: { label: string; owner: string; condition: Condition; /** In place of "RESPONSE runs". */ lead?: string }[];
   text?: string;
   lead?: string;
   choices: Choice[];

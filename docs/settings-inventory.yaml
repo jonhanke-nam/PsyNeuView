@@ -1091,7 +1091,8 @@ settings:
       Shown (default, the owner's decision on #770) or Hidden. A small clock
       by each node whose schedule has a condition on it, placed clear of the
       nodes, lines and names; hovering reads the condition, a click opens the
-      node's Scheduling section in the Inspector.
+      node's Scheduling section in the Inspector. The red and yellow signs
+      that take its place (#799) always show.
 
   - id: graph-scheduling-arrows
     label: Appearance ▸ Scheduling ▸ Scheduling-condition arrows

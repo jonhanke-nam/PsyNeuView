@@ -6,15 +6,29 @@
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { againstArrows, contradictions, mightNotStop, neverRuns, neverWarning, overruled, withCondition, withoutContradiction } from "./scheduleChecks";
-import { type Condition, type OrderingCondition, type Schedule } from "./schedule";
+import { againstArrows, contradictions, neverFinishes, neverRuns, overruled, withCondition, withoutContradiction, withStop } from "./scheduleChecks";
+import { type Catalog, type Condition, type OrderingCondition, type Schedule } from "./schedule";
+import { explainNever, newTrouble, scheduleTrouble } from "./scheduleWhy";
 
+interface Refused { composition: string; nodes: string[]; rule: boolean; trial: number }
 interface Case {
   schedule: Schedule;
   neverRan?: string[];
   stillGoing?: boolean;
   fails?: string;
+  /** Every schedule, where one composition is inside another. */
+  schedules?: Schedule[];
+  /** What the server says of it (never_finishes.py). */
+  refused: Refused | null;
+  /** The same, of a run of three trials. */
+  refusedOf3: Refused | null;
+  /** The trial still going after 60 passes, the later of the two orders; null if either got through three. */
+  endless: number | null;
+  /** Its first trial was still going after 60 passes, in both orders. */
+  firstNeverEnds: boolean;
 }
+const CATALOG = JSON.parse(readFileSync(path.join(__dirname, "__fixtures__", "conditionCatalog.json"), "utf8")) as Catalog;
+const about = (c: Case, owner?: string) => scheduleTrouble(c.schedules ?? [c.schedule], c.schedule, CATALOG, owner);
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Record<string, Case>;
 const CASES = read(path.join(__dirname, "__fixtures__", "scheduleCases.json"));
 
@@ -29,10 +43,60 @@ function held(cases: Record<string, Case>) {
     warned += never.length;
     missed += c.neverRan!.filter((n) => !never.includes(n)).length;
     if (never.some((n) => !c.neverRan!.includes(n))) wrong.push(`${name}: said ${never} could never run; only ${c.neverRan} didn't`);
-    if (mightNotStop(c.schedule) && !c.stillGoing) wrong.push(`${name}: said it might not stop; it did`);
   }
   return { wrong, warned, missed };
 }
+
+/** #799: what isn't run, held against the run, and against the server's own check. */
+function refused(cases: Record<string, Case>) {
+  const wrong: string[] = [];
+  let refusals = 0;
+  let missed = 0;
+  for (const [name, c] of Object.entries(cases)) {
+    const why = neverFinishes(c.schedules ?? [c.schedule], c.schedule);
+    if (why && !c.firstNeverEnds) wrong.push(`${name}: refused, and its first trial ends`);
+    const three = neverFinishes(c.schedules ?? [c.schedule], c.schedule, 3);
+    if (three && (c.endless === null || c.endless > three.trial)) wrong.push(`${name}: refused for three trials, and they finish`);
+    for (const [mine, server] of [[why, c.refused], [three, c.refusedOf3]]) {
+      const said = mine && { composition: mine.composition, nodes: mine.nodes, rule: mine.rule, trial: mine.trial };
+      if (JSON.stringify(said) !== JSON.stringify(server)) wrong.push(`${name}: the page says ${JSON.stringify(said)}, the server ${JSON.stringify(server)}`);
+    }
+    if (why) refusals++;
+    else if (c.firstNeverEnds) missed++;
+  }
+  return { wrong, refusals, missed };
+}
+
+describe("a model that can never finish (#799)", () => {
+  it("is never said of one that finishes, and the server says the same", () => {
+    const { wrong, refusals } = refused(CASES);
+    expect(wrong).toEqual([]);
+    expect(refusals).toBeGreaterThan(20);
+  });
+
+  it.each(["never", "from the third trial", "stopping on a node from the third trial", "a stopping rule never met", "inside, never"])(
+    "sees it in %s", (name) => expect(about(CASES[name])?.level).toBe("error"));
+
+  it("leaves alone a node that never runs in a model that finishes", () => {
+    expect(about(CASES["never, with a stopping rule"], "B")).toBeNull(); // switched off on purpose
+    expect(about(CASES["two trials at once"], "B")).toMatchObject({ level: "warning", head: "B never runs." });
+    expect(about(CASES["in the first trial only"])).toBeNull();
+  });
+
+  it("knows how many trials a run can have", () => {
+    const { schedule } = CASES["in the first two trials only"];
+    expect(neverFinishes([schedule], schedule, 2)).toBeNull();
+    expect(neverFinishes([schedule], schedule, 3)).toMatchObject({ trial: 2, nodes: ["B"] });
+  });
+
+  it("tells of a stopping rule before it is written", () => {
+    const { schedule } = CASES["no conditions"];
+    const never: Condition = { type: "Never", args: {}, code: "" };
+    expect(newTrouble([schedule], schedule, withStop(schedule, "TRIAL", never), CATALOG)).toMatchObject({
+      level: "error", words: "This model can never finish. The rule for when a trial ends is set to Never, so no trial ever ends.",
+    });
+  });
+});
 
 describe("nodes that can never run", () => {
   it("is never said of a node that ran, or of a model that stopped", () => {
@@ -45,6 +109,9 @@ describe("nodes that can never run", () => {
   const more = process.env.PNV_CASES_FILE;
   it.skipIf(!more || !existsSync(more))("holds for many more put together by chance", () => {
     const { wrong, warned, missed } = held(read(more!));
+    const runs = refused(read(more!));
+    console.log(`refused ${runs.refusals} models; ${runs.missed} more never finished their first trial`);
+    expect(runs.wrong).toEqual([]);
     console.log(`warned of ${warned} nodes; ${missed} more never ran without a warning`);
     expect(wrong).toEqual([]);
   });
@@ -66,21 +133,13 @@ describe("nodes that can never run", () => {
 
   it.each(["no conditions", "two passes, either", "every second and every third", "passes of a trial and of a run",
     "counts of two nodes", "one may start without the other", "a node runs until it has run", "first of two trials", "finished"])(
-    "says nothing of %s", (name) => expect(neverWarning(CASES[name].schedule)).toBeNull());
-
-  it("says it plainly", () => {
-    expect(neverWarning(CASES["two different passes"].schedule, "B")).toBe("B could never run, and the model might not stop.");
-    expect(neverWarning(CASES["each waits for the other"].schedule, "A")).toBe("A and D each wait for the other, so neither could run, and the model might not stop.");
-    // With a stopping rule of its own, Never only switches the node off.
-    expect(neverWarning(CASES["never, with a stopping rule"].schedule, "B")).toBeNull();
-    expect(neverWarning(CASES["never, stopping on it"].schedule, "B")).toBe("B could never run, and the model might not stop.");
-  });
+    "says nothing of %s", (name) => expect(about(CASES[name])).toBeNull());
 
   it("tells before it is written", () => {
     const never: Condition = { type: "Never", args: {}, code: "" };
     const { schedule } = CASES["no conditions"];
-    expect(neverWarning(withCondition(schedule, "B", never), "B")).toMatch(/B could never run/);
-    expect(neverWarning(schedule, "B")).toBeNull();
+    expect(newTrouble([schedule], schedule, withCondition(schedule, "B", never), CATALOG, "B")?.words).toMatch(/^B is set never to run\./);
+    expect(scheduleTrouble([schedule], schedule, CATALOG, "B")).toBeNull();
   });
 });
 
@@ -139,5 +198,69 @@ describe("the order", () => {
     const added = { owner: "A", condition: { type: "AfterNode", args: { nodes: [ref("D")] }, code: "" } };
     expect(withoutContradiction(present, added)).toMatchObject({ type: "BeforeNode", args: { nodes: [ref("B")] } });
     expect(withoutContradiction({ ...present, condition: { ...added.condition, type: "BeforeNode" } }, added)).toBeNull();
+  });
+});
+
+/**
+ * What happens, why, and what would fix it. The same words, and each fix, are
+ * tried on real runs in e2e/never-finishes-why.spec.ts.
+ */
+describe("the reason, in words (#799)", () => {
+  const END = "A trial ends only when every node has run, so this model can never finish.";
+  const BOTH = "It has to run on pass 1 and on pass 3 of each trial at once, and no pass is both.";
+  it.each([
+    ["two different passes", "B", `B never runs. ${BOTH} ${END}`],
+    ["two different passes", "C", `C never runs. It waits for B, and B never runs because ${BOTH.replace("It", "it")} ${END}`],
+    ["two counts of one node", "B", `B never runs. It has to run when A has run exactly 1 time and when A has run exactly 3 times at once, and it can't be both. ${END}`],
+    ["each waits for the other", "A", `A never runs. A waits for D, and D waits for A, so neither can start. ${END}`],
+    ["a node waits for itself", "D", `D never runs. D waits for itself to run, so it can't start. ${END}`],
+    ["every node has run", "B", `B never runs. B waits for every node to run, itself included, so it can't start. ${END}`],
+    ["never", "B", `B is set never to run. ${END}`],
+    ["never", "C", `C never runs. It waits for B, and B is set never to run. ${END}`],
+    ["never, stopping on it", "B", "B is set never to run. A trial ends only after C has run 1 time, and that waits for B, so this model can never finish."],
+    ["after the first trial", "B", "This model can never finish. A trial ends only when every node has run. B waits for the first trial to end, and the first trial waits for B."],
+    ["two trials at once", "B", "B never runs. It has to run on trial 0 and on trial 1 of each run at once, and no trial is both."],
+    ["never, with a stopping rule", "C", "C never runs. It waits for B, and B is set never to run."],
+  ])("%s: %s", (name, node, words) => expect(about(CASES[name], node)?.words).toBe(words));
+
+  it("about the whole model", () => {
+    expect(about(CASES["two different passes"])?.words).toBe(`This model can never finish. A trial ends only when every node has run. ${BOTH.replace("It", "B")}`);
+    expect(about(CASES["a stopping rule on two passes"])?.words).toBe("This model can never finish. A trial has to end on pass 1 and on pass 3 of each trial at once, and no pass is both.");
+    expect(about(CASES["inside, never"])?.words).toBe("This model can never finish. INNER, inside it, can never finish. A trial of INNER ends only when every node has run. D is set never to run.");
+    expect(about(CASES["two trials at once"])?.head).toBe("B and C never run.");
+  });
+
+  it("about a run with more trials than it can get through", () => {
+    const of = (name: string) => {
+      const { schedule } = CASES[name];
+      return explainNever([schedule], schedule, neverFinishes([schedule], schedule, 3)!, CATALOG, 3).words;
+    };
+    expect(of("in the first trial only")).toBe("This run can't get past trial 1. B runs only in the first trial, and the second waits for it.");
+    expect(of("in the first two trials only")).toBe("This run can't get past trial 2. B runs only in the first 2 trials, and the third waits for it.");
+    expect(of("not in the second trial")).toBe("This run can't get past trial 1. B can't run in the second trial, and that trial waits for it.");
+  });
+
+  it("offers only what would fix it", () => {
+    const fixes = (name: string, node: string) => about(CASES[name], node)!.causes[0].fixes.map((f) => f.words);
+    const STOP = "Change when a trial ends…";
+    expect(fixes("two different passes", "B")).toEqual(["Change “all” to “any”", "Remove “on pass 1 of each trial”", "Remove “on pass 3 of each trial”", STOP]);
+    expect(fixes("each waits for the other", "A")).toEqual(["Remove the condition on A", "Remove the condition on D", STOP]);
+    expect(fixes("never", "C")).toEqual(["Show B", STOP]);
+    expect(fixes("two trials at once", "C")).toEqual(["Show B"]);
+    expect(about(CASES["a stopping rule never met"])!.causes[0].fixes.map((f) => f.words)).toEqual(["Use the default rule", STOP]);
+  });
+
+  it("a fix it offers leaves nothing wrong that wasn't there", () => {
+    for (const [name, c] of Object.entries(CASES)) {
+      if (c.schedules) continue;
+      for (const n of c.schedule.nodes) {
+        const t = about(c, n.name);
+        for (const f of t?.causes[0].fixes ?? []) {
+          if (f.kind !== "remove") continue;
+          const after = { ...c.schedule, conditions: c.schedule.conditions.filter((x) => x.owner !== f.owner) };
+          expect(neverRuns(after), `${name}: ${f.words}`).not.toContain(n.name);
+        }
+      }
+    }
   });
 });

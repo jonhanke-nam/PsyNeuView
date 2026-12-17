@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MARK_GAP, MARK_SIZE, meetsSolid, placeScheduleMarks, toLine, type Drawn } from "./scheduleMarkPlacement";
+import { LEAST_PX, MARK_GAP, MARK_SIZE, meetsSolid, placeScheduleMarks, toLine, type Drawn } from "./scheduleMarkPlacement";
 
 const R = MARK_SIZE / 2;
 const box = { x0: 0, y0: 0, x1: 100, y1: 60 };
@@ -41,5 +41,31 @@ describe("where a node's clock goes (#770)", () => {
     const p = run();
     expect(Math.hypot(p.A.x - (p.B.x + 104), p.A.y - p.B.y)).toBeGreaterThanOrEqual(MARK_SIZE);
     expect(run()).toEqual(p);
+  });
+});
+
+describe("a red or yellow sign, zoomed out (#799)", () => {
+  const at = (zoom: number, drawn: Partial<Drawn> = {}, urgent = true) =>
+    placeScheduleMarks([{ ...node, urgent }], { solids: [own], lines: [], ...drawn }, zoom).A;
+
+  it("keeps its smallest size on the screen; the clock shrinks with its node", () => {
+    expect(at(1).size).toBe(MARK_SIZE);
+    expect(at(0.25).size * 0.25).toBeCloseTo(LEAST_PX);
+    expect(at(0.25, {}, false).size).toBe(MARK_SIZE);
+  });
+
+  it("moves before it shrinks, and shrinks before it covers anything", () => {
+    const first = at(0.25);
+    const there = { x: first.x, y: first.y };
+    const badge = { x0: there.x - 5, y0: there.y - 5, x1: there.x + 5, y1: there.y + 5 };
+    const moved = at(0.25, { solids: [own, { box: badge, oval: false }] });
+    expect(moved.size).toBe(first.size);
+    expect(meetsSolid(moved, moved.size / 2, badge, false)).toBe(false);
+    // Boxed in: no room for the full size anywhere near.
+    const walls = [[-400, -400, -22, 460], [122, -400, 500, 460], [-400, -400, 500, -22], [-400, 82, 500, 460]]
+      .map(([x0, y0, x1, y1]) => ({ box: { x0, y0, x1, y1 }, oval: false }));
+    const tight = at(0.25, { solids: [own, ...walls] });
+    expect(tight.size).toBeLessThan(first.size);
+    for (const w of walls) expect(meetsSolid(tight, tight.size / 2, w.box, false)).toBe(false);
   });
 });
