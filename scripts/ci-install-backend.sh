@@ -3,33 +3,29 @@
 #
 #   scripts/ci-install-backend.sh [uv sync options, e.g. --extra dev]
 #
-# Everything comes from backend/uv.lock, exactly as before (#247), except:
-#   - torch comes from PyTorch's CPU index, at the lock's version, instead of
-#     PyPI's build, which on Linux pulls ~2 GB of CUDA wheels (nvidia-*,
-#     cuda-*, triton) that a runner without a GPU never uses and that timed
-#     out downloading (#686);
-#   - PsyNeuLink goes in on top from PSYNEULINK_GIT_REF, the way the Mac app
-#     puts a user's chosen source on top.
+# Everything comes from backend/uv.lock (#247), PsyNeuLink included: the lock
+# is the one place that says which PsyNeuLink CI tests (#790). Except torch,
+# which comes from PyTorch's CPU index, at the lock's version, instead of
+# PyPI's build, which on Linux pulls ~2 GB of CUDA wheels (nvidia-*, cuda-*,
+# triton) that a runner without a GPU never uses and that timed out
+# downloading (#686).
 # The lock is unchanged, so users and the macOS app (which has no CUDA)
 # install what they did before. Then it fails if any nvidia-* package got in.
 #
-# Run from anywhere; needs uv, python (the interpreter to use) and
-# PSYNEULINK_GIT_REF in the environment.
+# Run from anywhere; needs uv and python (the interpreter to use).
 set -euo pipefail
 
-: "${PSYNEULINK_GIT_REF:?PSYNEULINK_GIT_REF must be set}"
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here/../backend"
 
 start=$SECONDS
 # shellcheck disable=SC2046  # the flags are meant to split
-uv sync --frozen "$@" --no-install-package psyneulink \
+uv sync --frozen "$@" \
   $(python3 "$here/ci_cpu_torch.py" skip-flags) --python "$(command -v python)"
 # --no-deps: torch's own dependencies are already in, from the lock.
 uv pip install --python .venv/bin/python --no-deps \
   --index-url https://download.pytorch.org/whl/cpu "$(python3 "$here/ci_cpu_torch.py" torch-spec)"
-uv pip install --python .venv/bin/python \
-  "git+https://github.com/PrincetonUniversity/PsyNeuLink.git@${PSYNEULINK_GIT_REF}"
+echo "PsyNeuLink $(python3 "$here/locked_psyneulink.py"), from the lock."
 echo "Installed in $((SECONDS - start)) s; the environment is $(du -sh .venv | cut -f1)."
 
 # No CUDA in CI (#687): a later lock or PsyNeuLink that brings it back fails here.
