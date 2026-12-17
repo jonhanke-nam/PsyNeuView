@@ -78,7 +78,7 @@ def _stub(tmp_path, monkeypatch, first_line):
 def test_a_restart_replaces_what_was_said_before(tmp_path, monkeypatch):
     """A restart is how another PsyNeuLink takes effect."""
     said = _stub(tmp_path, monkeypatch, sandbox.READY_MARKER + json.dumps(FACTS))
-    worker = sandbox.WarmWorker()
+    worker = sandbox.WarmWorker(reports=True)
     try:
         assert runner_report.facts() == FACTS
         said.write_text(sandbox.FAILED_MARKER + json.dumps("ImportError: No module named 'numpy'"))
@@ -109,7 +109,7 @@ def test_a_ready_line_that_comes_with_what_was_printed_before_it_is_read(tmp_pat
     """))
     monkeypatch.setattr(sandbox, "WORKER_PATH", str(stub))
     monkeypatch.setattr(sandbox, "WORKER_READY_TIMEOUT", 20)
-    worker = sandbox.WarmWorker()
+    worker = sandbox.WarmWorker(reports=True)
     try:
         assert worker.is_alive()
         assert runner_report.facts() == FACTS
@@ -166,6 +166,20 @@ def test_a_star_import_starts_a_runner_that_was_stopped(tmp_path, monkeypatch):
     assert was and "pnl.TransferMechanism" in converted
     assert time.time() - t0 < 30
     assert worker.is_alive()
+
+
+def test_a_runner_that_is_not_the_servers_says_nothing_about_psyneulink(tmp_path, monkeypatch):
+    """Other tests start stand-in runners that fail on purpose. Each one told
+    the report PsyNeuLink couldn't be loaded, and a later star import, in the
+    same test process, was left unconverted (#821's CI)."""
+    runner_report.ready(FACTS)
+    _stub(tmp_path, monkeypatch, sandbox.FAILED_MARKER + json.dumps("ImportError: on purpose"))
+    worker = sandbox.WarmWorker()
+    try:
+        worker.restart()
+        assert runner_report.facts() == FACTS
+    finally:
+        worker._kill(worker._proc)
 
 
 def test_a_pool_workers_end_says_nothing_about_psyneulink():

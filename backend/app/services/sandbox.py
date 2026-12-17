@@ -72,11 +72,17 @@ FAILED_MARKER = "###FAILED###"
 class WarmWorker:
     """Persistent subprocess with PsyNeuLink pre-imported."""
 
-    def __init__(self, on_ready: Optional[Callable[[bool, float], None]] = None):
+    #: Whether what it says as it starts is what the server knows about
+    #: PsyNeuLink (#816): only the server's own runner (``_get_warm_worker``).
+    #: Any other, such as a test's stand-in, would overwrite that.
+    _reports = False
+
+    def __init__(self, on_ready: Optional[Callable[[bool, float], None]] = None, reports: bool = False):
         """``on_ready(ok, elapsed)`` is called once, from the first ``_start()``,
         the moment the child signals it has imported PsyNeuLink (or has failed
         to): the start-up phase report hangs on it (PsyNeuView-MacApp#232).
-        Restarts never call it."""
+        Restarts never call it. ``reports``: it is the server's runner."""
+        self._reports = reports
         self._proc: subprocess.Popen | None = None
         self._stderr_thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -137,7 +143,7 @@ class WarmWorker:
         ready. Returns it, or None if it couldn't be started."""
         t0 = time.time()
         # Only the latest start's word about PsyNeuLink is kept (#816).
-        ticket = runner_report.starting() if type(self) is WarmWorker else None
+        ticket = runner_report.starting() if self._reports else None
         try:
             proc = subprocess.Popen(
                 [sys.executable, WORKER_PATH, self.MODE],
@@ -244,9 +250,10 @@ class WarmWorker:
     def _report_start(self, why_not: str | None, said: str | None,
                       ticket: "runner_report.Ticket | None" = None) -> None:
         """Keep what the runner said about PsyNeuLink as it started (#816).
-        Only the warm worker's word counts: a pool worker can be ended while
-        it starts, which says nothing about PsyNeuLink."""
-        if type(self) is not WarmWorker:
+        Only the server's runner's word counts: a pool worker can be ended
+        while it starts, which says nothing about PsyNeuLink, and a test's
+        stand-in says what it was told to."""
+        if not self._reports:
             return
         if why_not is not None:
             runner_report.failed(why_not, ticket)
@@ -281,7 +288,7 @@ class WarmWorker:
         a running task is talking to, or overlap another restart and leave
         an orphaned worker running untracked (#1208).
         """
-        if type(self) is WarmWorker:
+        if self._reports:
             runner_report.forget()  # this is how another PsyNeuLink takes effect (#816)
         with self._lock:
             self._restart()
@@ -334,7 +341,7 @@ class WarmWorker:
                     self._restart()
                 if not self.is_alive():
                     # Why, in the answer: PsyNeuLink may not import (#816).
-                    why = runner_report.current()["error"] if type(self) is WarmWorker else None
+                    why = runner_report.current()["error"] if self._reports else None
                     return {"error": f"The model runner couldn't start: {why}" if why else f"{self.NAME} failed to start"}
                 return self._send(task, params, timeout, on_progress)
         finally:
@@ -1281,7 +1288,7 @@ def _get_warm_worker(on_ready: Optional[Callable[[bool, float], None]] = None) -
     global _warm_worker
     with _warm_worker_lock:
         if _warm_worker is None:
-            _warm_worker = WarmWorker(on_ready=on_ready)
+            _warm_worker = WarmWorker(on_ready=on_ready, reports=True)
         return _warm_worker
 
 
