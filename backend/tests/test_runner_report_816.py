@@ -178,3 +178,19 @@ def test_a_star_import_starts_a_runner_that_was_stopped():
     converted, was = converter.convert_star_imports(source)
     assert was and "pnl.TransferMechanism" in converted
     assert time.time() - t0 < sandbox.WORKER_READY_TIMEOUT / 2
+
+
+def test_a_star_import_asks_a_running_runner_again_when_its_report_never_came():
+    """A runner already started, and the report still says nothing: what it
+    said went to another copy of the report. It is started again, which says
+    it again, instead of waiting two minutes (#840)."""
+    import time
+
+    sandbox._get_warm_worker().restart()
+    assert runner_report.facts() is not None
+    runner_report.forget()  # what it said is lost; it is still running
+    source = "from psyneulink import *\na = TransferMechanism()\n"
+    t0 = time.time()
+    converted, was = converter.convert_star_imports(source)
+    assert was and "pnl.TransferMechanism" in converted
+    assert time.time() - t0 < sandbox.WORKER_READY_TIMEOUT / 2

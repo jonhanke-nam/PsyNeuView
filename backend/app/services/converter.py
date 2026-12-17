@@ -49,6 +49,10 @@ def detect_format_issues(source: str) -> list[str]:
     return issues
 
 
+# How long a running runner may leave the report unknown before it is asked again.
+STALE_REPORT_SECONDS = 10
+
+
 def _get_pnl_public_names() -> set[str]:
     """The classes and constants PsyNeuLink exports, to know which bare names
     in a star-import file need ``pnl.`` before them.
@@ -64,6 +68,11 @@ def _get_pnl_public_names() -> set[str]:
         # timeout for nothing (the rc4 batch's assistant-on run, #840).
         worker = sandbox._get_warm_worker()
         if worker is not None and not worker.is_alive():
+            worker.restart()
+        report = runner_report.wait(min(STALE_REPORT_SECONDS, sandbox.WORKER_READY_TIMEOUT))
+        if report["status"] == "unknown" and worker is not None and worker.is_alive():
+            # Running, and still nothing: what it said went somewhere else
+            # (#840). Started again, it says it again.
             worker.restart()
     facts = runner_report.wait(sandbox.WORKER_READY_TIMEOUT)["facts"]
     return set(facts["public_names"]) if facts else set()
