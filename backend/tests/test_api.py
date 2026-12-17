@@ -479,6 +479,32 @@ def test_export_mdf_when_var_name_differs_from_composition_name(tmp_path):
     assert any(g.id.startswith("different_model") for g in model.graphs), [g.id for g in model.graphs]
 
 
+@pytest.mark.parametrize("before", ["leaf", "_scratch"])
+def test_mdf_export_names_none_writes_the_outermost_public_composition(before, tmp_path):
+    """#765: with no composition named, the export writes the whole model.
+    Not one two levels down, reached through a Composition the file never
+    names, and not a ``_name`` one the model keeps for its own use. Each is
+    defined first here, where the first one found used to be taken."""
+    src = tmp_path / "three_levels.py"
+    src.write_text(
+        "import psyneulink as pnl\n"
+        "_scratch = pnl.Composition(name='scratch', nodes=[pnl.ProcessingMechanism(name='s')])\n"
+        "leaf = pnl.Composition(name='leaf', nodes=[pnl.ProcessingMechanism(name='x')])\n"
+        "def middle():\n"
+        "    return pnl.Composition(name='middle', nodes=[leaf])\n"
+        "root = pnl.Composition(name='root', nodes=[middle()])\n"
+        if before == "leaf" else
+        "import psyneulink as pnl\n"
+        "_scratch = pnl.Composition(name='scratch', nodes=[pnl.ProcessingMechanism(name='s')])\n"
+        "root = pnl.Composition(name='root', nodes=[pnl.ProcessingMechanism(name='x')])\n"
+    )
+    resp = client.post("/api/model/export-mdf", json={"file_path": str(src), "fmt": "json"})
+    assert resp.status_code == 200, resp.text
+    (model,) = json.loads(resp.text).values()
+    graphs = list(model["graphs"])
+    assert len(graphs) == 1 and graphs[0].startswith("root"), graphs
+
+
 # --- MDF roundtrip (export ↔ import contract) ----------------------------
 
 

@@ -3718,8 +3718,12 @@ def _mdf_composition(module, comp_name):
 
     if comp_name:
         return _resolve_composition(module, comp_name)
-    comps = list({id(v): v for v in vars(module).values() if isinstance(v, pnl.Composition)}.values())
-    inner = {id(n) for c in comps for n in c.nodes if isinstance(n, pnl.Composition)}
+    # Public ones only, as the page lists them: a ``_name`` is the model's own
+    # scratch work. Inside another at any depth, through a Composition the
+    # file never names, is inner too.
+    comps = list({id(v): v for k, v in vars(module).items()
+                  if isinstance(v, pnl.Composition) and not k.startswith("_")}.values())
+    inner = {id(n) for c in comps for n in _mdf_nodes(c) if isinstance(n, pnl.Composition)}
     return next((c for c in comps if id(c) not in inner), None)
 
 
