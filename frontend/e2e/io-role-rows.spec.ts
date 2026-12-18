@@ -518,17 +518,17 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
     }
   });
 
-  // Off is no constraint: Layered's own ranking breaks the rule on the
-  // scheduling demo (its inputs on different rows), so the setting is what
-  // puts it right above. (It broke the rule on EGO, inside EM, and on
-  // Botvinick too, as measured on #219, until #860 put their loops on rows
-  // of their own: Layered now keeps the rule there by itself.)
+  // Off is no constraint: Layered's own ranking breaks the rule on EGO
+  // (inside EM), as measured on #219, and on the scheduling demo (its inputs
+  // on different rows), so the setting is what puts them right above.
+  // (Botvinick was the other, until #860 stopped holding a loop's nodes to
+  // the outputs' row.)
   test("Off leaves Layered's own rows", { tag: "@ci" }, async ({ page }) => {
     test.setTimeout(3 * 60_000);
     await choose(page, "off", "layered");
-    const results = await measureAll(page, [SCHEDULING_DEMO], { auto: "layered", autoOnly: true });
+    const results = await measureAll(page, [EGO, SCHEDULING_DEMO], { auto: "layered", autoOnly: true });
     for (const m of results) console.log(report(m));
-    expect(results.map((m) => m.model)).toEqual([SCHEDULING_DEMO].map((f) => f.replace(/\.py$/, "")));
+    expect(results.map((m) => m.model)).toEqual([EGO, SCHEDULING_DEMO].map((f) => f.replace(/\.py$/, "")));
     for (const m of results) expect(m.canvas.rule.length, `${m.model}: Layered's own rows`).toBeGreaterThan(0);
   });
 
