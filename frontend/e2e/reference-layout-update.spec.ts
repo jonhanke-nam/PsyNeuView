@@ -2,8 +2,10 @@
  * A reference model's older saved layout is pointed out, and nothing changes
  * without an answer (#524).
  *
- * The working copy's layout is made stale by hand: different positions, saved
- * on Oct 6 2026, before the bundled layout's date. Opening the model then
+ * The working copy's layout is made stale by hand: an earlier shipped
+ * reference layout (backend/reference_models/previous-layouts.json), saved
+ * on Oct 6 2026. It goes by contents, not dates (#861); the date is only
+ * what the strip says. Opening the model then
  * says "This model's layout was saved on Oct 6; the reference layout has
  * since been updated." Keep mine changes nothing and stops the question; Use
  * the updated layout shows the bundled layout and keeps the user's as the
@@ -20,19 +22,33 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BUNDLED = path.resolve(HERE, "../../backend/reference_models");
 const OCT_6 = new Date("2026-10-06T15:13:00Z");
 
-/** Make the working copy, then give it an older, different layout. */
+/**
+ * Make the working copy, then give it an earlier shipped layout, untouched,
+ * with no record of having been given the current one.
+ */
 async function staleWorkingCopy(page: Page, name: string): Promise<string> {
   const resp = await page.request.post("/api/reference-models/load", { data: { name } });
   expect(resp.ok()).toBe(true);
   const working: string = (await resp.json()).file_path;
   const layoutFile = working.replace(/\.py$/, ".pnlview.json");
-  const bundled = JSON.parse(readFileSync(path.join(BUNDLED, `${name}.pnlview.json`), "utf8"));
-  const old = { version: 1, positions: Object.fromEntries(
-    Object.entries(bundled.positions as Record<string, { x: number; y: number }>).map(([k, p], i) => [k, { x: p.x + 40 * i, y: p.y - 100 }]),
-  ) };
-  writeFileSync(layoutFile, JSON.stringify(old, null, 2));
+  const previous = JSON.parse(readFileSync(path.join(BUNDLED, "previous-layouts.json"), "utf8"))[name];
+  expect(previous?.length, `${name}: an earlier shipped layout`).toBeGreaterThan(0);
+  writeFileSync(layoutFile, JSON.stringify({ version: 1, ...previous[0] }, null, 2));
+  forgetAnswers(working, layoutFile);
   utimesSync(layoutFile, OCT_6, OCT_6);
   return layoutFile;
+}
+
+/**
+ * Opening the model first recorded that its working copy was given the
+ * current reference layout (#861); forget that, as for a copy made before.
+ */
+function forgetAnswers(working: string, layoutFile: string) {
+  const answersFile = path.join(path.dirname(path.dirname(working)), ".reference-layouts.json");
+  if (!existsSync(answersFile)) return;
+  const answers = JSON.parse(readFileSync(answersFile, "utf8"));
+  delete answers[layoutFile];
+  writeFileSync(answersFile, JSON.stringify(answers, null, 2));
 }
 
 async function openReference(page: Page, title: string) {

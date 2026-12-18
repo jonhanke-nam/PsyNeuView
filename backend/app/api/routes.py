@@ -3876,6 +3876,9 @@ def load_reference_model(request: LoadReferenceRequest):
         if dest.exists() or _has_other_named_settings(dest):
             continue
         shutil.copy2(sidecar, dest)
+        if sidecar.name == f"{request.name}{LAYOUT_SUFFIX}":
+            # #861: the working copy now has this reference layout; keep its fingerprint.
+            reference_layout.record(str(working), sidecar, working_copies.working_copies_dir())
 
     source = working.read_text()
     t0 = time.time()
@@ -4207,8 +4210,9 @@ def _seed_library_layout(path: Path) -> None:
         if model_identity(path).source != "library":
             return
         bundled = _bundled_layout_for(path)
-        if bundled is not None:
-            reference_layout.seed(str(path), bundled)
+        if bundled is not None and reference_layout.seed(str(path), bundled):
+            # #861: it now has this reference layout; keep its fingerprint.
+            reference_layout.record(str(path), bundled, working_copies.working_copies_dir())
     except Exception:  # noqa: BLE001 — seeding must never fail an open
         return
 
@@ -4227,6 +4231,8 @@ def _layout_update(file_path: str | Path) -> dict | None:
 class ReferenceLayoutAnswer(BaseModel):
     file_path: str
     choice: Literal["keep", "use"]
+    #: The offer's fingerprint of the reference layout the user was shown (#861).
+    reference: Optional[str] = None
 
 
 @router.post("/model/reference-layout")
@@ -4239,10 +4245,17 @@ def answer_reference_layout(request: ReferenceLayoutAnswer):
     The page reloads the model to show it.
     """
     bundled = _bundled_layout_for(request.file_path)
-    if bundled is None or _layout_update(request.file_path) is None:
+    # #861: the answer is for the offer the user saw, so a layout save since
+    # (a drag, Reset Custom Layout) doesn't refuse it. Without the offer's
+    # fingerprint (an older page), the offer must still stand.
+    if bundled is None or not bundled.is_file() or (request.reference is None and _layout_update(request.file_path) is None):
         raise HTTPException(status_code=409, detail="There is no updated reference layout to answer for.")
     try:
-        return reference_layout.answer(request.file_path, bundled, working_copies.working_copies_dir(), request.choice)
+        return reference_layout.answer(
+            request.file_path, bundled, working_copies.working_copies_dir(), request.choice, request.reference,
+        )
+    except reference_layout.StaleOffer as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except (OSError, ValueError) as e:
         raise HTTPException(status_code=500, detail=f"Couldn't change the layout: {e}")
 

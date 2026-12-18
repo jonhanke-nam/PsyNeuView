@@ -7,13 +7,27 @@ Model) keeps its layout beside the Library file. Either way the user's saved
 layout is kept, which is right, but when PsyNeuView later ships an updated
 curated layout nobody could tell that what they see is an older arrangement.
 
+It goes by contents, never by file dates (#861): a copy in the app is dated
+when it was built, so a date says nothing about whether the layout changed.
+Each reference layout has a *fingerprint*, a digest of the parts that place
+things. One is kept for each saved layout (in the answers file) when the
+reference layout is given to it, or the user answers for it.
+
 :func:`check` answers whether to say so: the model's saved default layout
-places things differently from the bundled one, the bundled one is newer than
-the saved one, and the user hasn't already answered for this bundled layout.
-:func:`answer` records the answer: ``keep`` (nothing changes, and the question
-isn't asked again until the bundled layout changes) or ``use`` (the user's
-layout is kept as a named layout, ``Mine-<date>``, and the bundled one becomes
-the default). Nothing changes without the user's say.
+places things differently from the bundled one, and either
+
+- the fingerprint kept for it is of another reference layout than the one
+  shipped now (the reference changed since the user had or answered for it), or
+- none is kept, and the saved layout is an earlier shipped reference layout,
+  untouched (``previous-layouts.json``; a layout of the user's own is their
+  choice, and is not questioned).
+
+:func:`answer` records the answer for the reference layout the user was shown
+(its fingerprint comes back with the answer, so a layout save in between
+doesn't matter): ``keep`` (nothing changes, and the question isn't asked again
+until the bundled layout changes) or ``use`` (the user's layout is kept as a
+named layout, ``Mine-<date>``, and the bundled one becomes the default).
+Nothing changes without the user's say.
 """
 
 from __future__ import annotations
@@ -32,6 +46,13 @@ PLACEMENT_KEYS = ("positions", "flatPositions", "portPositions", "edgeRoutes", "
 CARRIED_KEYS = ("editLock", "valueViews")
 
 ANSWERS_FILE = ".reference-layouts.json"
+#: Earlier shipped reference layouts, by model, beside the bundled ones: when
+#: a bundled layout changes, add the one it replaces here.
+PREVIOUS_FILE = "previous-layouts.json"
+
+
+class StaleOffer(Exception):
+    """The reference layout changed since the user was asked about it."""
 
 
 def _read(path: Path) -> dict | None:
@@ -46,7 +67,29 @@ def _placement(layout: dict) -> dict:
 
 
 def _digest(path: Path) -> str:
+    """The file's bytes: how answers were recorded before #861."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def fingerprint(layout: dict) -> str:
+    """A digest of what places things in ``layout``: its contents, not its file."""
+    return hashlib.sha256(json.dumps(_placement(layout), sort_keys=True).encode()).hexdigest()
+
+
+def _model_name(bundled: Path) -> str:
+    return bundled.name.split(".", 1)[0]
+
+
+def _previous(bundled: Path) -> list[dict]:
+    data = _read(bundled.parent / PREVIOUS_FILE)
+    found = data.get(_model_name(bundled)) if isinstance(data, dict) else None
+    return [p for p in found if isinstance(p, dict)] if isinstance(found, list) else []
+
+
+def _seen(recorded: str | None, bundled: Path, theirs: dict) -> bool:
+    """Whether the recorded fingerprint is of the bundled layout as it is now
+    (or, recorded before #861, of its file's bytes)."""
+    return recorded is not None and recorded in (fingerprint(theirs), _digest(bundled))
 
 
 def _answers(answers_dir: Path) -> dict:
@@ -62,9 +105,10 @@ def _record(answers_dir: Path, key: str, digest: str) -> None:
 
 
 def check(model_path: str, bundled: Path, answers_dir: Path) -> dict | None:
-    """``{"savedAt": ISO time, "savedFile": path}`` when the model's saved
-    layout is older than, and differs from, the bundled ``bundled`` layout and
-    the user hasn't answered for it; otherwise None. Never raises."""
+    """``{"savedAt": ISO time, "savedFile": path, "reference": fingerprint}``
+    when the bundled ``bundled`` layout should be offered in place of the
+    model's saved one (see the module's docstring); otherwise None. Never
+    raises."""
     try:
         if not bundled.is_file():
             return None
@@ -77,16 +121,13 @@ def check(model_path: str, bundled: Path, answers_dir: Path) -> dict | None:
         mine, theirs = _read(saved), _read(bundled)
         if mine is None or theirs is None or _placement(mine) == _placement(theirs):
             return None
-        answered = _answers(answers_dir).get(str(saved))
-        digest = _digest(bundled)
-        if answered == digest:
+        recorded = _answers(answers_dir).get(str(saved))
+        if _seen(recorded, bundled, theirs):
             return None
-        # Never answered: ask only when the bundled layout is the newer one.
-        # A layout the user saved after it shipped is their own choice.
-        if answered is None and bundled.stat().st_mtime <= saved.stat().st_mtime:
-            return None
+        if recorded is None and not any(_placement(mine) == _placement(p) for p in _previous(bundled)):
+            return None  # a layout of the user's own
         saved_at = datetime.fromtimestamp(saved.stat().st_mtime, tz=timezone.utc)
-        return {"savedAt": saved_at.isoformat(), "savedFile": str(saved)}
+        return {"savedAt": saved_at.isoformat(), "savedFile": str(saved), "reference": fingerprint(theirs)}
     except Exception:  # noqa: BLE001 — a notice must never fail an open
         return None
 
@@ -116,6 +157,17 @@ def seed(model_path: str, bundled: Path) -> bool:
         return False
 
 
+def record(model_path: str, bundled: Path, answers_dir: Path) -> None:
+    """Keep the bundled layout's fingerprint for the model's saved layout: it
+    was just given the bundled one (#861). Never raises."""
+    try:
+        theirs = _read(bundled)
+        if theirs is not None:
+            _record(answers_dir, str(sidecar_path(model_path)), fingerprint(theirs))
+    except Exception:  # noqa: BLE001 — bookkeeping must never fail an open
+        return
+
+
 def _backup_name(model_path: str, saved: Path) -> str:
     day = datetime.fromtimestamp(saved.stat().st_mtime).strftime("%Y-%m-%d")
     base = f"Mine-{day}"
@@ -125,28 +177,37 @@ def _backup_name(model_path: str, saved: Path) -> str:
     return name if is_valid_variant_name(name) else "Mine"
 
 
-def answer(model_path: str, bundled: Path, answers_dir: Path, choice: str) -> dict:
+def answer(model_path: str, bundled: Path, answers_dir: Path, choice: str, reference: str | None = None) -> dict:
     """Record ``keep`` or apply ``use``; returns ``{"kept": name}`` for ``use``
-    (the named layout that now holds the user's arrangement)."""
+    (the named layout that now holds the user's arrangement).
+
+    ``reference`` is the fingerprint the offer carried: the answer is for that
+    reference layout, whatever was saved since. :class:`StaleOffer` if the
+    bundled layout is no longer that one."""
     saved = sidecar_path(model_path)
     if choice not in ("keep", "use"):
         raise ValueError(f"unknown choice: {choice}")
-    if not bundled.is_file() or not saved.is_file():
-        raise FileNotFoundError("no saved or bundled layout")
-    digest = _digest(bundled)
+    if not bundled.is_file():
+        raise FileNotFoundError("no reference layout")
+    theirs = _read(bundled) or {}
+    if reference is not None and reference != fingerprint(theirs):
+        raise StaleOffer("The reference layout has changed again since you were asked. Open the model again to see it.")
+    digest = fingerprint(theirs)
     if choice == "keep":
         _record(answers_dir, str(saved), digest)
         return {}
-    mine = _read(saved) or {}
-    kept = _backup_name(model_path, saved)
-    backup = sidecar_path(model_path, kept)
-    backup.parent.mkdir(parents=True, exist_ok=True)
-    backup.write_text(json.dumps({**mine, "name": kept}, indent=2) + "\n")
-    theirs = _read(bundled) or {}
+    mine = (_read(saved) or {}) if saved.is_file() else {}
+    kept = None
+    if saved.is_file():
+        kept = _backup_name(model_path, saved)
+        backup = sidecar_path(model_path, kept)
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_text(json.dumps({**mine, "name": kept}, indent=2) + "\n")
     theirs.pop("name", None)
     for k in CARRIED_KEYS:
         if k in mine:
             theirs[k] = mine[k]
+    saved.parent.mkdir(parents=True, exist_ok=True)
     saved.write_text(json.dumps(theirs, indent=2) + "\n")
     _record(answers_dir, str(saved), digest)
     return {"kept": kept}
