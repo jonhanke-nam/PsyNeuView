@@ -802,7 +802,8 @@ settings:
       show_graph's 3 to 1; replacing the Style tab's Border width slider,
       which set them alone), a
       selected or running node + 2 px more. /rendering-defaults.json can retune the
-      default; a width chosen here wins. The Style tab links here.
+      default; a width chosen here wins. The graph's Graph Style ▾ menu (the
+      Style tab until #863) links here.
 
   - id: graph-view-only-tags
     label: Appearance ▸ Node tags ▸ Read-only tags
@@ -833,7 +834,8 @@ settings:
       before). Other projection
       types keep their weight relative to it, arrowheads scale with it, and a
       hovered line stays 1 px heavier (0.5 px under the stepping cursor).
-      Replaces the Style tab's Line thickness slider, which now links here.
+      Replaces the Style tab's Line thickness slider; the Graph Style ▾ menu
+      (that tab until #863) links here.
       /rendering-defaults.json (arrowLineThickness) can retune the default;
       a width chosen here wins. Scheduling arrows are drawn separately.
 
@@ -854,8 +856,8 @@ settings:
       smooth bend (within the gap plus the #389 separation's 12 px), or
       rerouted around the node when a bend can't clear it; changing the
       gap lays an automatic Like show_graph layout out again. Replaces the
-      Style tab's Edge ↔ node clearance slider (20 px), which now links
-      here.
+      Style tab's Edge ↔ node clearance slider (20 px); the Graph Style ▾
+      menu (that tab until #863) links here.
 
   - id: self-loop-direction
     label: Appearance ▸ Lines between nodes ▸ Self-loop direction
