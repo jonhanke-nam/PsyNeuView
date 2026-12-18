@@ -64,6 +64,7 @@ import { useRunTimingStore } from "@/stores/runTimingStore";
 import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
 import { ResultsChart } from "./ResultsChart";
+import { runModeFor, useExecutionMode } from "@/stores/executionModeStore";
 import {
   resolveInputLabels,
   resolveOutputLabels,
@@ -373,8 +374,11 @@ export function RunPanel() {
   // selector, but gates on `available` only — every available backend can
   // execute a forward pass; `learnable` is a training-only constraint.
   const [installModes, setInstallModes] = useState<ExecutionModeInfo[]>([]);
-  const [executionMode, setExecutionMode] = useState("Python");
-  const modeChosen = useRef(false);
+  // #868: one execution mode for Run and Learn (executionModeStore); until
+  // one is picked, a run uses the install's default for running.
+  const [runDefault, setRunDefault] = useState("Python");
+  const chosenMode = useExecutionMode((s) => s.chosen);
+  const executionMode = runModeFor(chosenMode, runDefault);
   const [error, setError] = useState<string | null>(null);
   // #633: the id of the failed run's full traceback, for Show details.
   const [errorId, setErrorId] = useState<string | null>(null);
@@ -419,7 +423,7 @@ export function RunPanel() {
       askInstallModes((data) => {
         setInstallModes(data.modes ?? []);
         // Not over a choice made while the answer was awaited (#816).
-        if (data.defaultRun && !modeChosen.current) setExecutionMode(data.defaultRun);
+        if (data.defaultRun) setRunDefault(data.defaultRun);
       }),
     [],
   );
@@ -1276,8 +1280,7 @@ export function RunPanel() {
                     <select
                       value={executionMode}
                       onChange={(e) => {
-                        modeChosen.current = true;
-                        setExecutionMode(e.target.value);
+                        useExecutionMode.getState().choose(e.target.value);
                       }}
                       disabled={running}
                       style={RUN_ROW_SELECT}
