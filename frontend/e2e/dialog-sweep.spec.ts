@@ -317,9 +317,8 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     test.setTimeout(180_000);
     await page.addInitScript(() => {
       localStorage.setItem("psyneuview.components.start", "strip");
-      // Folded to the icon strip, whose items open the compact flyout. "true"
-      // would now open the full panel, since an open panel is remembered (#582).
-      localStorage.setItem("psyneuview_palette_open", "false");
+      // Folded to the icon strip, whose items open the compact flyout. The
+      // panel starts as the setting says at every launch (#858).
     });
     await openFromPath(page, scratchModel());
     const palette = page.getByTestId("palette-sidebar");
