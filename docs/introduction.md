@@ -68,7 +68,7 @@ you can look at a working model before building one.
 | **Canvas** | The network. Nodes and projections, laid out top-down or bottom-up. |
 | **Code editor** | The model's Python source, alongside the picture. |
 | **Run panel** | Enter inputs, run, and read per-trial results. |
-| **Inspector** | Parameters of whatever you have selected, editable in place. |
+| **Inspector** | Parameters of whatever you have selected, editable in place. With nothing selected, the model: its Components (compositions, mechanisms, projections), Scheduling, Learning and Controller, each a section that folds. |
 | **Trace bar** | Step through a completed run one execution step at a time. |
 | **Run State** | What every node held at the step you are looking at. |
 
