@@ -21,6 +21,8 @@ export type CommandId =
   | "graph.actualSize"
   /** Stop the assistant's turn (#179). */
   | "assistant.stop"
+  /** Show the Execution tab (#868); App owns the tab, so App registers it. */
+  | "execution.show"
   /** Stop the model run in flight (#681). */
   | "run.stop"
   /** Start or stop dictating into the focused box (#617); registered while a DictateButton can listen. */

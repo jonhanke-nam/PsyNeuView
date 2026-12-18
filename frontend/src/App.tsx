@@ -116,6 +116,15 @@ export default function App() {
       }),
     []
   );
+  // #868: the Learn shortcut shows the Execution tab, where training shows.
+  useEffect(
+    () =>
+      registerCommand("execution.show", () => {
+        useLayoutStore.getState().setPanelVisible("bottom", true);
+        setBottomTab("execution");
+      }),
+    []
+  );
 
   // #1287: once the app has loaded, `window.__pnvDiagnostics` answers with a
   // snapshot of the page's state and the activity log, for Report a Problem
