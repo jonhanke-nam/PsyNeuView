@@ -241,8 +241,9 @@ test("the Execution tab keeps its row heights", { tag: "@ci" }, async ({ page })
   await expectHeight(runModel, BASELINE.runModel, "Run");
   expect(Math.abs((await height(reset)) - (await height(runModel))), "Reset beside Run").toBeLessThanOrEqual(1);
   // #109: the Execution mode select stands as tall as Reset and Run, level
-  // with them; #868: so does Learn, in the same row. The Arrange inputs
-  // segments, now beside For trial set under Inputs, keep that height too.
+  // with them; #868: so does Learn, in the same row. (The Arrange inputs
+  // segments moved under Inputs, beside For trial set, and take that row's
+  // height.)
   for (const [el, what] of [
     [panel.getByTestId("run-backend").locator("select"), "the Execution mode select"],
     [panel.getByTestId("execution-learn"), "Learn"],
@@ -251,7 +252,6 @@ test("the Execution tab keeps its row heights", { tag: "@ci" }, async ({ page })
     const top = (await el.boundingBox())!.y;
     expect(Math.abs(top - (await runModel.boundingBox())!.y), `${what} level with Run`).toBeLessThanOrEqual(1);
   }
-  await expectHeight(panel.getByTestId("run-grouping"), BASELINE.runModel, "Arrange inputs By trial / By node");
 
   const addTrial = panel.getByRole("button", { name: "+ Add trial" });
   await expectHeight(addTrial, BASELINE.runAddTrial, "+ Add trial");

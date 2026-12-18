@@ -105,7 +105,8 @@ test("Learn is refused in the same words @ci", async ({ page }) => {
   await openExecution(page, "learning");
   await expect(page.getByTestId("learn-sign")).toHaveText("Can never finish");
   await expect(page.getByTestId("execution-learn")).toBeDisabled();
-  await expect(box(page)).toContainText("This model can never finish");
+  // #868: Run's box shows in the same tab; this is the Learning section's own.
+  await expect(page.getByTestId("execution-learning").getByTestId("never-finishes")).toContainText("This model can never finish");
   expect(asked).toEqual([]);
 });
 
