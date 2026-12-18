@@ -7,9 +7,12 @@
  * with nothing above them except the learning and control apparatus (targets,
  * learning mechanisms, controllers and their objective mechanisms), which
  * show_graph draws beyond the outputs it hangs off. A node that is both an
- * input and an output (a single-node model, a node in a cycle) is left where
- * it is and is not in anyone's way. Composition frames are not judged, and
- * are only kept clear of.
+ * input and an output (a single-node model) is left where it is and is not in
+ * anyone's way. A node in a loop (role CYCLE) is not held to the outputs' row
+ * either: PsyNeuLink marks every node of a model's final loop as an output,
+ * and the loop's own structure places them (#860, loopRows.ts); it still
+ * keeps above the inputs. Composition frames are not judged, and are only
+ * kept clear of.
  *
  * "Below" and "above" are by position, as the #217 test measures them: two
  * boxes are on the same row when their centres are within a quarter of their
@@ -46,7 +49,8 @@ export function ioKind(n: Node): IoKind | null {
   if (n.type !== "mechanismNode") return null;
   const roles = rolesOf(n);
   const input = roles.includes("INPUT");
-  const output = roles.includes("OUTPUT");
+  // #860: an output in a loop is placed by the loop, not on the outputs' row.
+  const output = roles.includes("OUTPUT") && (input || !roles.includes("CYCLE"));
   if (input && output) return "both";
   if (input) return "input";
   if (output) return "output";

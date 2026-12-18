@@ -11,6 +11,7 @@ import Dagre from "@dagrejs/dagre";
 import type { Node, Edge } from "@xyflow/react";
 import type { LayoutStyle } from "@/stores/graphSettingsStore";
 import { acyclicEdges } from "./roleRanks";
+import { loopLevels, runsBack } from "./loopRows";
 import { applyShowGraphPlacementWithCurves, knownSize } from "./showGraphLayout";
 import { useShowGraphCurves } from "@/stores/showGraphCurvesStore";
 import { placeCims } from "./cimPlacement";
@@ -221,15 +222,25 @@ export function applyDagreLayout(
     while (shared < s.length - 1 && shared < t.length - 1 && s[shared] === t[shared]) shared++;
     return { source: s[shared], target: t[shared] };
   };
+  const rankEdges = edges
+    .filter((e) => e.type !== "gscEdge")
+    .map((e) => ({
+      ...rankEnds(e.source, e.target),
+      feedback: Boolean((e.data as { feedback?: boolean } | undefined)?.feedback),
+      control: (e.data as { type?: string } | undefined)?.type === "ControlProjection",
+    }));
+  // #860: a loop's nodes go on rows by the fewest arrows from an input, as in
+  // Like show_graph (loopRows.ts): the arrows running back down the loop, or
+  // across one of its rows, don't rank it.
+  const nodeRoles = (n: Node) => ((n.data as { roles?: string[] } | undefined)?.roles) || [];
+  const loopRows = loopLevels(
+    nodes.filter((n) => g.hasNode(n.id)).map((n) => n.id),
+    nodes.filter((n) => g.hasNode(n.id) && nodeRoles(n).includes("INPUT")).map((n) => n.id),
+    rankEdges,
+  );
   const rankable = acyclicEdges(
     nodes.filter((n) => g.hasNode(n.id)).map((n) => ({ id: n.id })),
-    edges
-      .filter((e) => e.type !== "gscEdge")
-      .map((e) => ({
-        ...rankEnds(e.source, e.target),
-        feedback: Boolean((e.data as { feedback?: boolean } | undefined)?.feedback),
-        control: (e.data as { type?: string } | undefined)?.type === "ControlProjection",
-      })),
+    rankEdges.map((e) => (runsBack(loopRows, e) ? { ...e, feedback: true } : e)),
   );
   // #25: an open (nested) composition is a cluster in Dagre's compound graph,
   // and Dagre can't rank an edge that ends on a cluster with members — it
@@ -282,8 +293,13 @@ export function applyDagreLayout(
       const inputs = members.filter(
         (n) => rolesOf(n).includes("INPUT") && !rolesOf(n).includes("OUTPUT"),
       );
+      // #860: of a loop's outputs, only its furthest go to the top.
+      const topLoop = Math.max(-1, ...members.map((n) => loopRows.get(n.id) ?? -1));
       const outputs = members.filter(
-        (n) => rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT"),
+        (n) =>
+          rolesOf(n).includes("OUTPUT") &&
+          !rolesOf(n).includes("INPUT") &&
+          (loopRows.get(n.id) ?? topLoop) >= topLoop,
       );
       if (inputs.length > 0) {
         const src = `__role_src_${anchorSeq++}`;
