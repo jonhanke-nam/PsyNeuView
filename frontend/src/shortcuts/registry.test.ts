@@ -135,3 +135,24 @@ describe("Learn's key (#868)", () => {
     expect(MAC_APP_MENU_KEYS.map((k) => k.keys)).not.toContain("⇧⌘Enter");
   });
 });
+
+describe("Run's key (#885)", () => {
+  it("is ⌘Enter (Ctrl+Enter elsewhere), beside Learn, kept out of ordinary fields", () => {
+    const run = SHORTCUTS.find((s) => s.id === "execution.run");
+    expect(run?.defaultBinding).toBe("Mod+Enter");
+    expect(run?.group).toBe("Edit");
+    expect(run?.scope).toBe("codeEditorToo");
+    // Fires in the code editor and on the graph, not in a note box.
+    expect(allowedInTarget(run!.scope, "codeEditor")).toBe(true);
+    expect(allowedInTarget(run!.scope, "other")).toBe(true);
+    expect(allowedInTarget(run!.scope, "textField")).toBe(false);
+  });
+
+  it("reads ⌘Enter and Ctrl+Enter, and is none of the Mac app's menu keys", () => {
+    const { resolved } = resolveShortcuts();
+    const run = resolved.find((s) => s.id === "execution.run")!;
+    expect(displayBinding(run.binding, true)).toBe("⌘Enter");
+    expect(displayBinding(run.binding, false)).toBe("Ctrl+Enter");
+    expect(MAC_APP_MENU_KEYS.map((k) => k.keys)).not.toContain("⌘Enter");
+  });
+});

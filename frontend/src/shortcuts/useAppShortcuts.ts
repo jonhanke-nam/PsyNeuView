@@ -73,6 +73,14 @@ function buildActions(): Record<string, () => boolean | void> {
     "app.stop": () => runCommand("run.stop") || runCommand("assistant.stop"),
     "voice.dictate": () => runCommand("voice.dictate"),
 
+    // #885: Run, when the Run button could be pressed; the Execution tab
+    // registers it and declines while Run is grayed out. It shows that tab,
+    // where the run's progress and results are.
+    "execution.run": () => {
+      if (!runCommand("run.start")) return false;
+      runCommand("execution.show");
+    },
+
     // #868: Learn, when the Learn button could be pressed; it shows the
     // Execution tab, where the training's progress is. Declines otherwise.
     "execution.learn": () => {

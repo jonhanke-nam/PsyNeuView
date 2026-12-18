@@ -207,6 +207,18 @@ export const SHORTCUTS: Shortcut[] = [
     scope: "always",
   },
   {
+    // #885: Run, as the Execution tab's button does. ⌘Enter is the run key of
+    // RStudio, Jupyter and MATLAB, and Learn is its shifted form. Not in
+    // ordinary fields (the diary's note box sends on ⌘Enter). In the code
+    // editor it wins over CodeMirror's "insert blank line" (End then Enter
+    // still does that), as Undo wins over the editor's own undo.
+    id: "execution.run",
+    label: "Run the model",
+    group: "Edit",
+    defaultBinding: "Mod+Enter",
+    scope: "codeEditorToo",
+  },
+  {
     // #868: Learn, as the Execution tab's button does. ⇧⌘Enter is the shifted
     // form of the run key in RStudio (⌘Enter runs a line, ⇧⌘Enter the whole
     // script), Jupyter and MATLAB; nothing in a browser, macOS or the Mac
