@@ -13,7 +13,7 @@ import { InspectorPanel } from "./components/inspector/InspectorPanel";
 import { ExecutionPanel } from "./components/inspector/ExecutionPanel";
 import { sectionKey, useSectionFolds } from "./stores/sectionFoldsStore";
 import { useTrialSetRequest } from "./utils/trialSets";
-import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
+import { SHOW_GRAPH_RETIRING_NOTE, ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
 import { TraceControls } from "./components/graph/TraceControls";
 import { ScheduleQuestion } from "./components/inspector/scheduling/ScheduleQuestion";
 import { AssistantPanel } from "./components/assistant/AssistantPanel";
@@ -113,6 +113,15 @@ export default function App() {
       registerCommand("inspector.focus", () => {
         useLayoutStore.getState().setPanelVisible("bottom", true);
         setBottomTab("inspector");
+      }),
+    []
+  );
+  // #868: the Learn shortcut shows the Execution tab, where training shows.
+  useEffect(
+    () =>
+      registerCommand("execution.show", () => {
+        useLayoutStore.getState().setPanelVisible("bottom", true);
+        setBottomTab("execution");
       }),
     []
   );
@@ -344,14 +353,6 @@ export default function App() {
                               outOfDate={outOfDateTabs.has("execution")}
                               onClick={() => setBottomTab("execution")}
                             />
-                            {/* TODO (#856): show_graph tab is slated for future deprecation.
-                                Keeping for now as a comparison view against the main graph. */}
-                            <TabButton
-                              label="show_graph"
-                              active={bottomTab === "showgraph"}
-                              outOfDate={outOfDateTabs.has("showgraph")}
-                              onClick={() => setBottomTab("showgraph")}
-                            />
                             {/* Style is the Graph Style ▾ menu above the graph now (#863). */}
                             {/* The AI assistant (#179): only while it is turned on in Settings. */}
                             {assistantOn && (
@@ -361,6 +362,20 @@ export default function App() {
                                 onClick={() => setBottomTab("assistant")}
                               />
                             )}
+                            {/* TODO (#864, deciding #856): the show_graph tab is on its way
+                                out. It stays, working as before, only to compare
+                                PsyNeuLink's own drawing with the graph: last, muted,
+                                tagged "(to be removed)", and it says why on hover and
+                                at its top. Remove it in a later version. */}
+                            <TabButton
+                              label="show_graph"
+                              tag="(to be removed)"
+                              tip={SHOW_GRAPH_RETIRING_NOTE}
+                              secondary
+                              active={bottomTab === "showgraph"}
+                              outOfDate={outOfDateTabs.has("showgraph")}
+                              onClick={() => setBottomTab("showgraph")}
+                            />
                             {/* #533: the empty part of the tab bar is a grip: drag it to
                                 the right or bottom edge to dock the panel there. */}
                             <PanelDockGrip dock={bottomDock} onDock={setBottomDock} areaTestId="split-inner" />
@@ -483,29 +498,44 @@ function TabButton({
   active,
   onClick,
   outOfDate = false,
+  tag,
+  tip,
+  secondary = false,
 }: {
   label: string;
   active: boolean;
   onClick: () => void;
   /** #724: something on this tab is out of date: a small dot, no movement. */
   outOfDate?: boolean;
+  /** #864: a small muted tag after the label, such as "(to be removed)". */
+  tag?: string;
+  /** #864: a tooltip saying what the tab is for. */
+  tip?: string;
+  /** #864: a tab on its way out: its label stays muted even when chosen. */
+  secondary?: boolean;
 }) {
+  const testId = `tab-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <button
       onClick={onClick}
       // A description, not the name: the tab is still called "Run".
       aria-description={outOfDate ? "Out of date" : undefined}
       data-out-of-date={outOfDate ? "true" : undefined}
-      data-tip={outOfDate ? `${label}: out of date. The status bar lists what changed.` : undefined}
+      data-tip={
+        outOfDate ? `${label}: out of date. The status bar lists what changed.${tip ? ` ${tip}` : ""}` : tip
+      }
+      data-secondary={secondary ? "true" : undefined}
+      // The tag is part of the name, spaced, as read aloud and in the activity log.
+      aria-label={tag ? `${label} ${tag}` : undefined}
       // Stable handle for the tabs: "Run State" -> tab-run-state. Tests and
       // guided walkthroughs both need to point at a tab without matching on
       // its visible label, which is free to be reworded.
-      data-testid={`tab-${label.toLowerCase().replace(/\s+/g, "-")}`}
+      data-testid={testId}
       style={{
         padding: "6px 16px",
         fontSize: "var(--pnv-fs-12)",
         fontWeight: active ? 600 : 400,
-        color: active ? "var(--pnv-primary-text)" : "var(--pnv-text-muted)",
+        color: active && !secondary ? "var(--pnv-primary-text)" : "var(--pnv-text-muted)",
         background: "none",
         border: "none",
         borderBottom: active ? "2px solid var(--pnv-primary)" : "2px solid transparent",
@@ -515,9 +545,14 @@ function TabButton({
       }}
     >
       {label}
+      {tag && (
+        <span data-testid={`${testId}-tag`} style={{ marginLeft: 4, fontWeight: 400, color: "var(--pnv-text-muted)" }}>
+          {tag}
+        </span>
+      )}
       <span
         aria-hidden
-        data-testid={outOfDate ? `tab-${label.toLowerCase().replace(/\s+/g, "-")}-out-of-date` : undefined}
+        data-testid={outOfDate ? `${testId}-out-of-date` : undefined}
         style={{
           position: "absolute",
           top: 5,

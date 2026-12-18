@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { SHORTCUTS, findConflicts, resolveShortcuts } from "./registry";
 import { allowedInTarget } from "./target";
+import { displayBinding } from "./binding";
+import { MAC_APP_MENU_KEYS } from "./reference";
 
 describe("the declared set", () => {
   it("every default parses", () => {
@@ -115,5 +117,21 @@ describe("scopes", () => {
     for (const t of ["other", "textField", "codeEditor"] as const) {
       expect(allowedInTarget("always", t)).toBe(true);
     }
+  });
+});
+
+describe("Learn's key (#868)", () => {
+  it("is ⇧⌘Enter, under Edit beside Stop, kept out of ordinary fields", () => {
+    const learn = SHORTCUTS.find((s) => s.id === "execution.learn");
+    expect(learn?.defaultBinding).toBe("Mod+Shift+Enter");
+    expect(learn?.group).toBe("Edit");
+    expect(learn?.scope).toBe("codeEditorToo");
+  });
+
+  it("is none of the Mac app's menu keys", () => {
+    const { resolved } = resolveShortcuts();
+    const learn = resolved.find((s) => s.id === "execution.learn")!;
+    expect(displayBinding(learn.binding, true)).toBe("⇧⌘Enter");
+    expect(MAC_APP_MENU_KEYS.map((k) => k.keys)).not.toContain("⇧⌘Enter");
   });
 });

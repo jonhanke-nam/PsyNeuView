@@ -44,6 +44,11 @@ test("Components lists, folds and selects; empty Learning and Controller start f
   await expect(components.getByTestId("components-composition").nth(1)).toContainText("Attention");
   await expect(components.getByTestId("components-projection").first()).toContainText("CUE → SETTLE");
 
+  // Each group has something in it, so each starts open.
+  for (const g of ["compositions", "mechanisms", "projections"]) {
+    await expect(inspector(page).getByTestId(`fold-components.${g}`)).toHaveAttribute("aria-expanded", "true");
+  }
+
   // A group folds and unfolds, by click and from the keyboard.
   const mechs = inspector(page).getByTestId("fold-components.mechanisms");
   const firstMech = components.getByTestId("components-mechanism").first();
@@ -68,4 +73,24 @@ test("Components lists, folds and selects; empty Learning and Controller start f
   await components.getByTestId("components-mechanism").filter({ hasText: /^SETTLE/ }).getByTestId("components-part").click();
   await expect(inspector(page).getByTestId("inspector-name")).toHaveText("SETTLE");
   await expect(components).toBeHidden();
+});
+
+test("an empty Components group starts folded; the others open @ci", async ({ page }) => {
+  test.setTimeout(180_000);
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "components-865-")), "model.py");
+  writeFileSync(file, "import psyneulink as pnl\n\nlone = pnl.TransferMechanism(name='LONE')\ncomp = pnl.Composition(name='Solo', pathways=[[lone]])\n");
+  await page.goto("/");
+  await openModel(page, file);
+  await page.getByRole("button", { name: /^Skip$/ }).click({ timeout: 2000 }).catch(() => {});
+  await closePalette(page);
+  await page.getByTestId("tab-inspector").click();
+
+  const projections = inspector(page).getByTestId("fold-components.projections");
+  await expect(projections).toHaveText("Projections (0)", { timeout: 60_000 });
+  await expect(projections).toHaveAttribute("aria-expanded", "false");
+  await expect(inspector(page).getByTestId("fold-components.mechanisms")).toHaveAttribute("aria-expanded", "true");
+  await expect(inspector(page).getByTestId("fold-components.compositions")).toHaveAttribute("aria-expanded", "true");
+  // The user's own choice wins: unfolded, it stays open.
+  await projections.click();
+  await expect(projections).toHaveAttribute("aria-expanded", "true");
 });

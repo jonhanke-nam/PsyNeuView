@@ -35,6 +35,8 @@ import { useFitGraph } from "@/hooks/useFitGraph";
 import { useRefitOnSpaceChange } from "@/hooks/useRefitOnSpaceChange";
 import { clearViewUndo } from "@/utils/viewUndo";
 import { computeShiftTable, shiftPosition, unshiftPosition } from "@/utils/viewTransform";
+import { useExpandRoom } from "@/hooks/useExpandRoom";
+import { layoutSizeOverride, withRoom, withoutRoom } from "@/utils/expandRoom";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT, selectExecPath } from "@/stores/modelStore";
 import { clearDroppedNodes, dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
@@ -363,16 +365,34 @@ export function GraphCanvas() {
     [nodes, showFullTypes, direction],
   );
 
-  // Rendered nodes: canonical positions mapped through the shift. This
-  // is what React Flow draws; the local `nodes` array stays canonical.
+  // #866: an expanded node gets room, drawn only: its neighbours move aside
+  // as it is drawn, and back as it folds (hooks/useExpandRoom.ts).
+  const shiftedNodes = useMemo(
+    () => nodes.map((n) => (shiftTable.shifts.get(n.id) ? { ...n, position: shiftPosition(n.id, n.position, shiftTable) } : n)),
+    [nodes, shiftTable],
+  );
+  const { room, setDragging } = useExpandRoom(shiftedNodes);
+  /** From where a node is drawn back to where the layout has it. */
+  const toLayout = useCallback(
+    (id: string, p: { x: number; y: number }) => unshiftPosition(id, withoutRoom(id, p, room), shiftTable),
+    [room, shiftTable],
+  );
+
+  // Rendered nodes: canonical positions mapped through the shift and the
+  // room. This is what React Flow draws; the local `nodes` array stays
+  // canonical.
   const displayNodes = useMemo(
     () =>
       // #250: every node above every arrow (canvasLayers explains why).
-      nodes.map((n) => inNodeLayer({
-        ...n,
-        position: shiftPosition(n.id, n.position, shiftTable),
-      })),
-    [nodes, shiftTable],
+      shiftedNodes.map((n) => {
+        const frame = room.frames.get(n.id);
+        return inNodeLayer({
+          ...n,
+          position: withRoom(n.id, n.position, room),
+          ...(frame ? { style: { ...n.style, width: frame.w, height: frame.h } } : {}),
+        });
+      }),
+    [shiftedNodes, room],
   );
 
   // #219: Settings ▸ Appearance ▸ Keep inputs on the bottom and outputs on
@@ -389,7 +409,7 @@ export function GraphCanvas() {
     (changes: NodeChange[]) => {
       const remapped = changes.map((c) => {
         if (c.type === "position" && c.position) {
-          let position = unshiftPosition(c.id, c.position, shiftTable);
+          let position = toLayout(c.id, c.position);
           const node = keepIoRowsWhileDragging ? nodesRef.current.find((n) => n.id === c.id) : undefined;
           if (node) position = clampIoDrag(node, position, nodesRef.current);
           return { ...c, position };
@@ -398,7 +418,7 @@ export function GraphCanvas() {
       });
       onNodesChangeRaw(remapped);
     },
-    [onNodesChangeRaw, shiftTable, keepIoRowsWhileDragging],
+    [onNodesChangeRaw, toLayout, keepIoRowsWhileDragging],
   );
 
   // #53: Settings ▸ Appearance can hide scheduling-condition arrows, as
@@ -449,6 +469,9 @@ export function GraphCanvas() {
   /** A node's size as drawn, else the size a node is assumed to be. */
   const drawnSize = useCallback(
     (n: Node) => {
+      // #866: an expanded node at its folded size: its room is drawn, not laid out.
+      const folded = layoutSizeOverride(n.id);
+      if (folded) return { ...folded };
       const m = getInternalNode(n.id)?.measured;
       return m?.width && m?.height ? { w: m.width, h: m.height } : { w: NODE_WIDTH, h: NODE_HEIGHT };
     },
@@ -1082,9 +1105,18 @@ export function GraphCanvas() {
   // Resize group nodes after drag completes (not during — that blocks dragging).
   // Counted while it moves, not only when dropped: a layout reload landing
   // mid-drag would otherwise snap the node back under the pointer (#444).
-  const onNodeDrag: OnNodeDrag = useCallback((_, __, dragged) => noteLayoutMove(dragged), []);
+  // #866: where the layout has them, not where they are drawn with an expanded node's room.
+  const laidOut = useCallback(
+    (dragged: Node[]) => dragged.map((n) => ({ ...n, position: toLayout(n.id, n.position) })),
+    [toLayout],
+  );
+  const onNodeDrag: OnNodeDrag = useCallback((_, __, dragged) => noteLayoutMove(laidOut(dragged)), [laidOut]);
   // #501: a redraw from show_graph's answer waits for the drag to end.
-  const onNodeDragStart: OnNodeDrag = useCallback(() => noteDragStart(), []);
+  // #866: the room round an expanded node holds still while dragging.
+  const onNodeDragStart: OnNodeDrag = useCallback(() => {
+    setDragging(true);
+    noteDragStart();
+  }, [setDragging]);
 
   const onNodeDragStop: OnNodeDrag = useCallback(
     (_, node, dragged) => {
@@ -1130,9 +1162,10 @@ export function GraphCanvas() {
       } finally {
         // The drag is in the store now: what waited for it can redraw (#501).
         noteDragEnd();
+        setDragging(false);
       }
     },
-    [filePath, setNodes, dropSize, keepIoRowsWhileDragging]
+    [filePath, setNodes, dropSize, keepIoRowsWhileDragging, setDragging]
   );
 
   // #164: an arrow bent, an end moved, a route reset. One History step, and

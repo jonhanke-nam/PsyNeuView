@@ -50,6 +50,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   // chip styled by layout/badgeChip.ts, like the other badges there (#522).
   "components/inspector/InspectorPanel.tsx": { count: 1, what: "the node's name at the top, a field drawn as the title (#699)" },
   "components/inspector/scheduling/ScheduleWords.tsx": { count: 1, what: "a node's name within a schedule's sentence, which selects it (#770)" },
+  "components/inspector/OutputChart.tsx": { count: 1, what: "the Trials / Time steps segments above the outputs chart (#868)" },
   "components/inspector/RunPanel.tsx": {
     count: 8,
     what:
