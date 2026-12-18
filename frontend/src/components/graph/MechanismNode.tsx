@@ -13,7 +13,7 @@ import type { MechanismData } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { findInSchedule, stepOf } from "@/utils/schedule";
 import { useModelStore, NODE_HEIGHT, NODE_WIDTH } from "@/stores/modelStore";
-import { expandedBoxFor, outlineThickness, shapedBoxFor, ROUNDED_BOX_RADIUS } from "@/utils/nodeBox";
+import { expandedBoxFor, outlineThickness, settledFit, shapedBoxFor, ROUNDED_BOX_RADIUS } from "@/utils/nodeBox";
 import { useExpandedLookStore } from "@/stores/expandedLookStore";
 import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor, isFunctionType } from "@/constants/pnlTypes";
 import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
@@ -215,6 +215,9 @@ const BOLD_ROLES = ["INPUT", "OUTPUT", "PROBE", "CONTROL", "CONTROLLER", "CONTRO
 function hasBoldRole(roles: string[] | undefined): boolean {
   return !!roles && roles.some((r) => BOLD_ROLES.includes(r));
 }
+
+/** How many times a node refits its box to its text in one frame, at most (#862). */
+const MAX_REFITS_PER_FRAME = 8;
 
 /** A child of the node laid out with its text, not pinned at an edge (badges, ports, outline). */
 function inFlow(child: Element): boolean {
@@ -679,16 +682,26 @@ export const MechanismNode = memo(function MechanismNode({
     if (!el) return;
     const content = textExtent(el);
     const box = content ? expandedBoxFor(content, roundedBox ? "roundedbox" : shape, outline) : null;
-    setExpandedFit((was) =>
-      was && box && Math.abs(was.width - box.width) < 1 && Math.abs(was.height - box.height) < 1 ? was : box,
-    );
+    // #862: settledFit lets rounding in the measurement change nothing, so
+    // the size and the measurement can't feed each other for ever.
+    setExpandedFit((was) => settledFit(was, box));
   }, [shape, outline, roundedBox]);
   // #385: a circle is fitted to its text this way too, collapsed or not, so
   // the tags (or a long function name) never stretch it into an oval.
   const fitted = expanded || circle;
+  // #862: and, should anything else ever make the fit chase itself, at most
+  // a few refits before the next frame, so it can never become React's
+  // endless update loop (error #185). The resize watcher refits after that.
+  const refits = useRef({ frame: -1, count: 0 });
   useLayoutEffect(() => {
-    if (fitted) fitExpanded();
-    else if (expandedFit) setExpandedFit(null);
+    if (!fitted) {
+      if (expandedFit) setExpandedFit(null);
+      return;
+    }
+    const now = Math.floor(performance.now() / 16);
+    if (refits.current.frame !== now) refits.current = { frame: now, count: 0 };
+    if (++refits.current.count > MAX_REFITS_PER_FRAME) return;
+    fitExpanded();
   });
   useEffect(() => {
     const el = bodyRef.current;
@@ -896,7 +909,7 @@ export const MechanismNode = memo(function MechanismNode({
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
           }}
-          data-tip={`Execution phase ${executionPhase} — nodes sharing a phase run concurrently`}
+          data-tip={`Time step ${executionPhase}: nodes with the same time step run together`}
         >
           {executionPhase}
         </div>
@@ -1181,6 +1194,7 @@ export const MechanismNode = memo(function MechanismNode({
                     name={p.name}
                     names={all.map((q) => q.name)}
                     canRename={canRenamePorts}
+                    readOnly={!!filePath && access.readOnly}
                     editing={renamingPort === `input:${p.name}`}
                     onDone={() => setRenamingPort(null)}
                   />{" "}
@@ -1201,6 +1215,7 @@ export const MechanismNode = memo(function MechanismNode({
                     name={p.name}
                     names={all.map((q) => q.name)}
                     canRename={canRenamePorts}
+                    readOnly={!!filePath && access.readOnly}
                     editing={renamingPort === `output:${p.name}`}
                     onDone={() => setRenamingPort(null)}
                   />{" "}

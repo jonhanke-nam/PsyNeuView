@@ -122,7 +122,7 @@ to 0.5.
 ### Perceptron — AND, and why not XOR (Module 0)
 
 Open the **Logic Gate Network** demo (three inputs, one of them a constant bias,
-into one Logistic unit) and train it in the **Learn** tab, which opens with the
+into one Logistic unit) and train it in the **Learning** section of the **Execution** tab, which opens with the
 demo's `and_gate` training set; `xor_gate` is in the same menu. On **AND** the loss
 falls from about 0.32 to under 0.001. On **XOR** it stalls near 0.25, the loss
 of answering 0.5 to everything: one layer of weights draws one straight line,
@@ -140,7 +140,7 @@ large, red, yellow, blue, circle, rectangle, triangle), each connected to every
 other by connections that start at 0, and the learning mechanism PsyNeuLink adds
 for `enable_learning=True`, whose function is **Hebbian**: after each trial, two
 units' connection grows by the learning rate (0.05) times their activities. Run
-a triangle alone first: only the triangle comes on. Then, in the **Learn** tab,
+a triangle alone first: only the triangle comes on. Then, in the **Learning** section of the **Execution** tab,
 add a fourth trial to `three_objects` (a small red circle, a medium yellow
 rectangle, a large blue triangle): the triangle alone. Train it for 20 epochs.
 There is no loss, since there's nothing to get right; the chart shows the
@@ -180,8 +180,7 @@ memories, too alike, interfere.
 ### Dynamics — a two-node attractor (Module 1)
 
 Open the **Bistable Attractor** demo: two integrating Logistic units that
-inhibit each other. The demo declares the course's two experiments, so the Run
-tab opens with `kick` already filled in (2 and 6 on the first of ten trials,
+inhibit each other. The demo declares the course's two experiments, so the Execution tab opens with `kick` already filled in (2 and 6 on the first of ten trials,
 then zeros). Run it and watch the pair pull together to about 0.40, an
 attractor. Then pick `steady_difference` (0 and 1 on every trial) and watch them
 pull apart.
@@ -205,7 +204,7 @@ Sejnowski (1996) scaled down to ten timesteps: `cue` (one unit per timestep),
 `value_estimate` (the predicted reward at each timestep, learned through
 `cue_to_value`) and `PredictionError`, which `add_td_learning_pathway` adds: the
 reward now, plus the prediction now, minus the prediction a moment ago. Train
-`conditioning` in the **Learn** tab (five trials, the cue on throughout, the
+`conditioning` in the **Learning** section of the **Execution** tab (five trials, the cue on throughout, the
 reward at timestep 7): the prediction error falls from about 0.06 to 0. Inside
 the trial it moved earlier a timestep at a time, reached the start and vanished.
 The model keeps what it learned, as PsyNeuLink does, so click **Reset to the
@@ -224,7 +223,7 @@ Open the **Rumelhart Semantic Network** demo (Rumelhart, Hinton & Williams,
 1986): a noun and a relation go in, and what the noun is, has and can do come
 out, through a nine-unit representation layer (`hidden_nouns`) and a sixteen-unit
 mixing layer (`hidden_mixed`). Ask it `robin_is` before training: every output
-is about 1.0. Then train `all_relations` in the **Learn** tab, all 24
+is about 1.0. Then train `all_relations` in the **Learning** section of the **Execution** tab, all 24
 noun-relation pairs for 100 epochs: the loss falls from about 3.5 to about 0.04,
 and on the last pass robin + is gives living 0.97, animal 0.88, bird 0.80 and
 yellow 0.82, with fish at 0.14 and every has and can output quiet. Finally train
@@ -256,7 +255,7 @@ each shop has its own paths through states 1 to 8. Look at `STATE`, `CONTEXT`
 (a fading trace of recent states), `EM` (the episodic memory: given the state
 just before and the context, what came next last time?), `CONTEXT [NORMALIZED]`
 (the one connection EGO learns) and `PREDICTION`. Then pick `blocked` in the
-Run tab (six visits to one shop, then six to the other, 60 trials) and run it:
+Execution tab (six visits to one shop, then six to the other, 60 trials) and run it:
 EGO learns as it runs, and on trial 60 `PREDICTION` puts **0.93** on the right
 state. Run `interleaved`, the same visits with the shops taking turns: on trial
 60 it splits **0.48 / 0.47** between the two shops' next states, and across the
@@ -280,7 +279,7 @@ Open the **Conflict Monitoring** demo, PsyNeuLink's model of Botvinick et al.
 second output port, `DECISION ENERGY`, the energy of its two response units,
 highest when both are active. Look at `TASK DEMAND` (one unit per task, each
 inhibiting the other), `WORD HIDDEN` (the stronger pathway) and `RESPONSE`. Pick
-`incongruent` in the Run tab (50 trials of the task cue to settle, then 100 of
+`incongruent` in the Execution tab (50 trials of the task cue to settle, then 100 of
 red ink under the word GREEN) and run it; step the trace to see both responses
 half active at the start; by trial 150 the energy is about 1.87 and the word has
 won. Run `congruent` (red ink, the word RED): red reaches 0.96 and the energy ends
@@ -301,7 +300,7 @@ into an inferred `context`, which `context_label` names (one unit per feature)
 and through which a third object, the query, is judged (`context_dependent`,
 then `response`: yes or no). Run the notebook's test, `owl_falcon_test` (an owl
 and a falcon, then a cat or a penguin): untrained, every context is 0.1 and
-every answer 0.5. Train `episodes` in the Learn tab, 24 episodes made by the
+every answer 0.5. Train `episodes` in the Learning section, 24 episodes made by the
 notebook's recipe, for 30 epochs: the loss falls from about 0.34 to about 0.08,
 and on the last pass all 24 answers are right at 0.94 or better, but
 `context_label` never goes above 0.42. It memorized the answers; it didn't
@@ -346,7 +345,7 @@ notebooks:
 - **Conflict monitoring's model.** The notebook builds its own Stroop model and
   computes the decision energy afterwards in numpy; the walkthrough opens
   PsyNeuLink's Botvinick et al. (2001) model instead, which computes the energy
-  inside the model. To fit a run in the Run tab the demo integrates at 0.1
+  inside the model. To fit a run in the Execution tab the demo integrates at 0.1
   rather than the library model's 0.01 and keeps the response weights during
   the settle period; the energies come out within about 0.2 of the library
   model's. The notebook's task-demand sweep and reaction-time plots are numpy
@@ -365,11 +364,11 @@ notebooks:
 - **ISC-CI's data.** The notebook downloads the Leuven Concepts Database (293
   objects, 385 features, a 64-number embedding each) and makes 20,000 training
   episodes from it in Python. A model file opened in PsyNeuView can't count on a
-  download, and the Learn tab shows a training set as one box per number (204
+  download, and the Learning section shows a training set as one box per number (204
   per episode), so the demo carries a slice (24 objects, 10 features) and 24
   episodes by the notebook's recipe, at a learning rate of 0.1 rather than 0.01.
   And as with the semantic network, the trained network can't be run from the
-  Run tab, so the notebook's after-training test isn't in the walkthrough.
+  Execution tab, so the notebook's after-training test isn't in the walkthrough.
 - **Hebbian learning's model.** The notebook's Models #1 and #2 are numpy
   arithmetic with no PsyNeuLink model, and its plots of the weights and
   activations are matplotlib; the app shows neither the learned weights nor
@@ -382,14 +381,13 @@ notebooks:
   last pass, since a run doesn't use learned weights.
 - **TD learning's scale.** The notebook's experiments are 60 timesteps and 120
   trials, with the reward withheld on some, and its results are plots of the
-  error at every timestep (Figure 5). The demo is 10 timesteps, and the Learn
-  tab charts only the total error per epoch, so the walkthrough says where in
+  error at every timestep (Figure 5). The demo is 10 timesteps, and the Learning section charts only the total error per epoch, so the walkthrough says where in
   the trial the error is; a backend test checks those claims.
 - **Training the semantic network.** The notebook trains one noun at a time and
-  repeats; the Learn tab trains one set, so the demo trains all 24 pairs at
+  repeats; the Learning section trains one set, so the demo trains all 24 pairs at
   once with a learning rate of 4 for 100 epochs. And PsyNeuView does not yet
   write learned weights back into the model, so the trained network can't be
-  run from the Run tab: the answers the walkthrough quotes are the outputs of
+  run from the Execution tab: the answers the walkthrough quotes are the outputs of
   the training's last pass, which its test reads.
 
 ---
@@ -425,7 +423,7 @@ notebooks:
 - The course notebooks: `docs/source/tutorials/cognitive_neuroscience_course/`
   on PsyNeuLink's `docs/refactor-documentation` branch; the course's landing page
   is [`index.rst`](https://github.com/PrincetonUniversity/PsyNeuLink/blob/docs/refactor-documentation/docs/source/tutorials/cognitive_neuroscience_course/index.rst).
-- [Training a learning model](12-training-a-model.md) covers the Learn tab the
+- [Training a learning model](12-training-a-model.md) covers the Learning section the
   Perceptron walkthrough uses.
 - [Writing a guided walkthrough](../guided-walkthroughs.md), for adding one.
 - PsyNeuLink: [`EMComposition`](https://princetonuniversity.github.io/PsyNeuLink/EMComposition.html),

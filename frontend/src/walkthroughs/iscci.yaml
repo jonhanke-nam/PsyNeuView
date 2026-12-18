@@ -127,9 +127,9 @@ steps:
 
   - id: run-test
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Open the Run tab, pick owl_falcon_test and run it: the notebook's test.
+      Open the Execution tab, pick owl_falcon_test and run it: the notebook's test.
       The supports are an owl and a falcon; the query is a cat, then a
       penguin. Untrained, context_label gives every feature 0.1 and response
       says 0.5 and 0.5 both times. It knows nothing yet.
@@ -145,9 +145,9 @@ steps:
 
   - id: train
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
-      Open the Learn tab. episodes is filled in: 24 episodes made by the
+      Go to Learning, in the Execution tab. episodes is filled in: 24 episodes made by the
       notebook's recipe. Pick a feature, two objects that have it, and a
       query that does or doesn't, with the answer as the target. Start
       learning. In 30 epochs the loss falls from about 0.34 to about 0.08.
@@ -189,7 +189,7 @@ steps:
 
   - id: what-it-learned
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     pointer: true
     instruct: >-
       On its last pass it answers all 24 episodes right, at 0.94 or better.
@@ -205,11 +205,11 @@ steps:
 
   - id: what-is-not-here
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
       What the app can't do here: make the training data. The notebook builds
-      its episodes in Python from the downloaded Leuven data, and the Learn
-      tab shows a training set as one box per number, 204 per episode. And
+      its episodes in Python from the downloaded Leuven data, and the Learning
+      section shows a training set as one box per number, 204 per episode. And
       PsyNeuView doesn't yet carry learned weights into a run, so the trained
       network can't be asked about the owl and the falcon.
     say: >-

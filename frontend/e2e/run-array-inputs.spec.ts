@@ -9,7 +9,7 @@
  *
  * ARRAY330_SHOTS=<dir> also saves the numbered review screenshots there.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -56,9 +56,9 @@ async function loadStroop(page: Page) {
 
 test("trial inputs are typed as arrays and sent as typed", { tag: "@ci" }, async ({ page }) => {
   await loadStroop(page);
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  await expect(panel.getByRole("button", { name: /Run Model/ })).toBeVisible();
+  await expect(panel.getByTestId("execution-run")).toBeVisible();
 
   // #331: arranged by trial, the first choice in the switch.
   const grouping = panel.getByTestId("run-grouping");
@@ -73,7 +73,7 @@ test("trial inputs are typed as arrays and sent as typed", { tag: "@ci" }, async
   await shot(page, "01-bracket-default-by-trial", panel.getByTestId("run-trial-group-1"));
 
   // A wrong length is named beside the field and blocks the run.
-  const runButton = panel.getByRole("button", { name: /Run Model/ });
+  const runButton = panel.getByTestId("execution-run");
   await field.fill("[0, 1, 1]");
   const error = panel.getByTestId("run-trial-input-error-color_input-1");
   await expect(error).toHaveText("Needs 2 numbers, got 3");

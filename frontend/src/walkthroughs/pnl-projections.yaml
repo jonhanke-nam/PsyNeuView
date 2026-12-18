@@ -135,11 +135,11 @@ steps:
 
   - id: run-the-sweep
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       The notebook sweeps the composition from -3 to 3 and plots the curve.
-      In the Run tab, give input_node five trials, -3, -1.5, 0, 1.5 and 3,
-      and press Run Model. output_node gives about 0.018, 0.269, 0.881,
+      In the Execution tab, give input_node five trials, -3, -1.5, 0, 1.5 and 3,
+      and press Run. output_node gives about 0.018, 0.269, 0.881,
       0.993 and 1.000: the Logistic curve, but with its midpoint at -1,
       where 2 times the input plus 2 is 0, and twice as steep, since the
       slope doubles every input before the curve sees it.
@@ -180,7 +180,7 @@ steps:
 
   - id: run-it-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the same five trials again. output_node now gives about 0.119,
       0.378, 0.731, 0.924 and 0.982: the midpoint is still at -1, since half

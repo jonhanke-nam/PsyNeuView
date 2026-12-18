@@ -802,7 +802,8 @@ settings:
       show_graph's 3 to 1; replacing the Style tab's Border width slider,
       which set them alone), a
       selected or running node + 2 px more. /rendering-defaults.json can retune the
-      default; a width chosen here wins. The Style tab links here.
+      default; a width chosen here wins. The graph's Graph Style ▾ menu (the
+      Style tab until #863) links here.
 
   - id: graph-expanded-look
     label: Appearance ▸ Node outlines ▸ Expanded nodes
@@ -849,7 +850,8 @@ settings:
       before). Other projection
       types keep their weight relative to it, arrowheads scale with it, and a
       hovered line stays 1 px heavier (0.5 px under the stepping cursor).
-      Replaces the Style tab's Line thickness slider, which now links here.
+      Replaces the Style tab's Line thickness slider; the Graph Style ▾ menu
+      (that tab until #863) links here.
       /rendering-defaults.json (arrowLineThickness) can retune the default;
       a width chosen here wins. Scheduling arrows are drawn separately.
 
@@ -870,8 +872,8 @@ settings:
       smooth bend (within the gap plus the #389 separation's 12 px), or
       rerouted around the node when a bend can't clear it; changing the
       gap lays an automatic Like show_graph layout out again. Replaces the
-      Style tab's Edge ↔ node clearance slider (20 px), which now links
-      here.
+      Style tab's Edge ↔ node clearance slider (20 px); the Graph Style ▾
+      menu (that tab until #863) links here.
 
   - id: self-loop-direction
     label: Appearance ▸ Lines between nodes ▸ Self-loop direction
@@ -1149,14 +1151,14 @@ settings:
     storage: browser localStorage (psyneuview.components.start); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-components-start
     notes: >-
-      Starts as the icon strip (default since #345, listed first) or Starts
-      open, as the word list (#113). A stored choice is kept. Decides how the
-      Components panel starts on a new install, and after Reset panel layout
-      (panel-layout-reset); choosing it also shows it at once. Otherwise the
-      panel opens however it was left, open or folded, like the code editor
-      and the bottom panel (psyneuview_palette_open remembers both ways; the
-      owner's follow-up to #553). The arrow tab on the panel's right edge (‹
-      on the full panel, › on the strip, #418) folds or opens it without
+      Closed (icon strip) (default since #345, listed first) or Open (word
+      list) (#113). A stored choice is kept. Decides how the Components panel
+      starts at every launch (#858), and after Reset panel layout
+      (panel-layout-reset); choosing it also shows it at once. Opening or
+      folding the panel during a session holds for that session only; the
+      key that used to remember it (psyneuview_palette_open, #553/#582) is no
+      longer read, and is cleared at load. The arrow tab on the panel's right
+      edge (‹ on the full panel, › on the strip, #418) folds or opens it without
       changing this setting, and so do ⌘4 and View ▸ Components panel
       (open), #553 (the graph toolbar's ◧ went, #608 decision 2). The panel is never hidden: the strip is
       its folded state, and its tab is always on its edge. The old remembered
@@ -1801,7 +1803,7 @@ elsewhere:
   - id: panel-layout
     label: Which panels show (graph, code editor, Inspector panel, Components panel)
     home: toolbar ▸ View menu ▸ Panels (data-testid layout-menu-panel-<graph|code|bottom|palette>), and the keyboard (Mod+1 to Mod+4, listed under Settings ▸ Keyboard shortcuts, #191)
-    storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible, psyneuview_palette_open; the Mac app keeps psyneuview_ keys)
+    storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible; the Mac app keeps psyneuview_ keys). The Components panel is not remembered; it starts as components-start says at every launch (#858)
     notes: >-
       The graph alone by default (#189): the code editor and the Inspector
       panel start hidden, and come back from the View menu, View ▸ Layouts, or

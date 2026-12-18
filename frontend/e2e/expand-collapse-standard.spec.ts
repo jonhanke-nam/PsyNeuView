@@ -11,7 +11,7 @@
  * The shared setup turns the code editor and the bottom panel on and opens
  * the Components panel in full.
  */
-import { readOnlyTest as test, mutatingTest, expect, closePalette, openTutorials, closeTutorials } from "./test-base";
+import { readOnlyTest as test, mutatingTest, expect, closePalette, openTutorials, closeTutorials, openExecution } from "./test-base";
 import type { Locator, Page } from "@playwright/test";
 
 async function openStroop(page: Page) {
@@ -315,7 +315,7 @@ test.describe("rows and sections share the arrow (#418)", { tag: "@ci" }, () => 
     for (const b of await page.getByTestId("composition-expand").all()) await expect(b).toHaveAttribute("aria-expanded", "false");
 
     // The Run panel: Paste CSV, a <details> with our arrow and aria-expanded on its summary.
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     const byNode = page.getByTestId("run-grouping").getByRole("button", { name: "By node" });
     if ((await byNode.getAttribute("aria-pressed")) !== "true") await byNode.click();
     const paste = page.getByTestId("run-panel").locator("summary").filter({ hasText: "Paste CSV" }).first();

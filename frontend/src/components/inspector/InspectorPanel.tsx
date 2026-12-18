@@ -28,6 +28,7 @@ import { OrderingArrow } from "./scheduling/OrderingArrow";
 import { ScheduleOverview } from "./scheduling/ScheduleOverview";
 import { useScrollToSchedule } from "./scheduling/useScrollToSchedule";
 import { portRenameProblem, renamePort, renameProjection, renameNode, setNodeSize } from "@/utils/nodeActions";
+import { READ_ONLY_ELEMENT_NAMES_TIP, READ_ONLY_PORT_RENAME_TIP, sayReadOnlyRename } from "@/utils/readOnlyRename";
 import { nodeNameProblem, sizeProblem, sizeText } from "@/utils/nodeNameSize";
 import { formatTraceValue } from "@/utils/traceValues";
 import {
@@ -47,6 +48,7 @@ import { edgeOrigin, nodeOrigin, originHint, originLabel, type LayoutOrigin } fr
 import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
 import { LearningSection } from "./LearningSection";
+import { aboutThisFile, ComponentsSection } from "./ComponentsSection";
 import { compositionOf } from "@/utils/learningPathway";
 import { declaredKind, removePort, useAddPortDialog, useDeclaredPorts, type AddPortKind } from "@/utils/addPort";
 import { LabelsDictsSection } from "./LabelsDictsSection";
@@ -513,10 +515,8 @@ export function InspectorPanel() {
     if (diagnostics && filePath) {
         return (
           <div style={{ padding: "12px 16px", overflow: "auto", height: "100%", fontSize: s(13) }}>
+            {/* #865: no heading naming the composition by its variable; Components names it. */}
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-              <span style={{ fontSize: s(17), fontWeight: 600 }}>
-                {activeComp || compNames[0] || "Model Overview"}
-              </span>
               {diagnostics.pnlVersion && (
                 <span style={{ fontSize: s(11), color: "var(--pnv-text-faint)" }}>PsyNeuLink {diagnostics.pnlVersion}</span>
               )}
@@ -525,29 +525,12 @@ export function InspectorPanel() {
                 <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
               </span>
             </div>
-            <div style={{ fontSize: s(12), color: "var(--pnv-text-secondary)", lineHeight: 2 }}>
-              <div><strong>Compositions:</strong> {diagnostics.compositionCount}</div>
-              <div><strong>Mechanisms:</strong> {diagnostics.mechanismCount}</div>
-              <div><strong>Projections:</strong> {diagnostics.projectionCount}</div>
-              <div><strong>Edges:</strong> {edges.length}</div>
-              {diagnostics.editableVars?.length > 0 && (
-                <div><strong>Editable:</strong> {diagnostics.editableVars.length} variables</div>
-              )}
-              {diagnostics.readOnlyVars?.length > 0 && (
-                <div style={{ color: "var(--pnv-warning)" }}><strong>View-only:</strong> {diagnostics.readOnlyVars.length} variables</div>
-              )}
-              {diagnostics.importStyle && (
-                <div><strong>Import style:</strong> {diagnostics.importStyle}</div>
-              )}
-              {diagnostics.isStandardized !== undefined && (
-                <div><strong>Format:</strong> {diagnostics.isStandardized ? "Standard format" : "Python script"}</div>
-              )}
-            </div>
+            <ComponentsSection fontPx={s} about={aboutThisFile(diagnostics)} />
             {schedule && <ScheduleOverview schedule={schedule} fontPx={s} />}
+            {/* #657: the composition's learning, and Add learning… */}
+            <LearningSection composition={activeComp || compNames[0] || null} scale={s} fold="learning" />
             {/* #658: the shown composition's controller, or a way to add one */}
-            <div style={{ marginTop: 10 }}>
-              <ControllerSection composition={canvasComposition()} fontPx={s} />
-            </div>
+            <ControllerSection composition={canvasComposition()} fontPx={s} fold="controller" />
             {diagnostics.lineage && (
               <div style={{ marginTop: 10, fontSize: s(11), color: "var(--pnv-text-faint)", borderTop: "1px solid var(--pnv-border-faint)", paddingTop: 8 }}>
                 <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 4 }} data-tip="Which upstream source this model was vendored from — the exact code being run">
@@ -598,10 +581,6 @@ export function InspectorPanel() {
                 )}
               </div>
             )}
-            {/* #657: the composition's learning, and Add learning… */}
-            <div style={{ marginTop: 12 }}>
-              <LearningSection composition={activeComp || compNames[0] || null} scale={s} />
-            </div>
             <div style={{ marginTop: 12, fontSize: s(11), color: "var(--pnv-text-faint)" }}>
               Select a node or connection to inspect its properties.
             </div>
@@ -1794,6 +1773,8 @@ function PortsSection({
           // #656: only a port the code writes can be taken out of it.
           canRemove={kindInCode(kind, p.name) !== null}
           readOnly={readOnly}
+          // #867: a read-only model's port names say why they can't be renamed.
+          renameBlocked={modelReadOnly}
           shapeTitle={
             kind === "output"
               ? "Output port shape is fixed by the mechanism's function (it indexes into owner.value) — not editable independently."
@@ -1882,6 +1863,7 @@ function PortRow({
   attachedProjections,
   canRemove,
   readOnly,
+  renameBlocked = false,
   shapeTitle,
   fontScale,
   onRename,
@@ -1903,6 +1885,8 @@ function PortRow({
   attachedProjections: number;
   canRemove: boolean;
   readOnly: boolean;
+  /** #867: the model is read only: the name is text that says why it can't be renamed. */
+  renameBlocked?: boolean;
   shapeTitle: string;
   fontScale: number;
   onRename: (newName: string) => void;
@@ -1977,6 +1961,18 @@ function PortRow({
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
       {readOnly ? (
         <span style={{ fontSize: s(13) }}>{name}</span>
+      ) : renameBlocked ? (
+        // #867: where the rename would be, the same box and place, saying why
+        // on hover, and briefly with Save a copy as… on a double-click.
+        <span
+          data-testid={`port-name-${name}`}
+          data-rename-blocked="read-only"
+          data-tip={READ_ONLY_PORT_RENAME_TIP}
+          onDoubleClick={() => sayReadOnlyRename(READ_ONLY_PORT_RENAME_TIP)}
+          style={{ fontSize: s(13), padding: "1px 4px", border: "1px solid transparent", cursor: "default" }}
+        >
+          {name}
+        </span>
       ) : (
         <input
           type="text"
@@ -2048,7 +2044,17 @@ function PortRow({
       size={shape.length > 0 ? shape[shape.length - 1] : 0}
       names={elementNames}
       editable={!!onSetElementNames && !namesReadOnly && !namesFromCode}
-      why={namesFromCode ? "Named in the model's code, so they are changed there." : namesReadOnly ? "The model is read only." : null}
+      why={
+        namesFromCode
+          ? "Named in the model's code, so they are changed there."
+          : namesReadOnly
+            ? readOnly
+              ? "This node is view only."
+              : READ_ONLY_ELEMENT_NAMES_TIP
+            : null
+      }
+      // #867: a double-click on a read-only model's names says why, with Save a copy as….
+      onBlockedDoubleClick={namesReadOnly && !readOnly && !namesFromCode ? () => sayReadOnlyRename(READ_ONLY_ELEMENT_NAMES_TIP) : undefined}
       fontScale={fontScale}
       onSave={(names) => onSetElementNames?.(names)}
     />
@@ -2106,6 +2112,7 @@ function ElementNamesRow({
   why,
   fontScale,
   onSave,
+  onBlockedDoubleClick,
 }: {
   portName: string;
   size: number;
@@ -2114,6 +2121,8 @@ function ElementNamesRow({
   why: string | null;
   fontScale: number;
   onSave: (names: string[]) => void;
+  /** #867: the names can't be changed here because the model is read only. */
+  onBlockedDoubleClick?: () => void;
 }) {
   const s = (base: number) => Math.round(base * fontScale);
   const count = Math.max(size, names?.length ?? 0);
@@ -2155,6 +2164,7 @@ function ElementNamesRow({
           : `Element names. ${why ?? ""}`.trim()
       }
       data-testid="port-element-names"
+      onDoubleClick={editable ? undefined : onBlockedDoubleClick}
       onBlur={(e) => {
         // Saved once focus leaves the row, not between its fields.
         if (editable && !e.currentTarget.contains(e.relatedTarget as Node | null)) commit();

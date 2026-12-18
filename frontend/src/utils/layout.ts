@@ -780,7 +780,8 @@ function keepIoRows(style: LayoutStyle, nodes: Node[], options: LayoutOptions): 
   // Layered's own default is top-down (applyDagreLayout); show_graph's is bottom-to-top.
   const direction = style === "showgraph" ? "BT" : options.direction ?? "TB";
   if (setting === "off" || ioRowsNotApplying(style, direction)) return nodes;
-  return tidyIoRows(nodes, { closeUp: true }).nodes;
+  // #860: Like show_graph gives a loop rows of its own (loopRows.ts); Layered doesn't yet.
+  return tidyIoRows(nodes, { closeUp: true, loopsAreOutputs: style !== "showgraph" }).nodes;
 }
 
 function layOut(

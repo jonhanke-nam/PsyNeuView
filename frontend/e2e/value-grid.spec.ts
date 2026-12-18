@@ -10,7 +10,7 @@
  */
 import path from "path";
 import type { Locator, Page } from "@playwright/test";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 const SHOTS = process.env.VALUE_GRID_SHOTS;
 async function shot(page: Page, name: string, target?: Locator) {
@@ -30,8 +30,8 @@ async function cellValues(grid: Locator): Promise<number[]> {
 }
 
 async function runModel(page: Page) {
-  await page.getByTestId("tab-run").click();
-  await page.getByRole("button", { name: /Run Model/ }).click();
+  await openExecution(page);
+  await page.getByTestId("execution-run").click();
   await expect(page.getByTestId("run-panel").getByText(/^Trial 6( · \d+\.\d\d s)?$/)).toBeVisible({ timeout: 60_000 });
 }
 
@@ -95,13 +95,13 @@ test.describe("a layer's values as a grid (#1387)", { tag: "@ci" }, () => {
     expect(Math.abs(gridNodeBox.width - listNodeBox.width)).toBeLessThan(0.5);
 
     // Run State: the same choice, and stepping redraws the grid.
-    await page.getByTestId("tab-run-state").click();
+    await openExecution(page, "run-state");
     const stateGrid = page.getByTestId("runstate-value-grid-hopfield");
     await expect(stateGrid).toBeVisible();
     await expect(page.getByTestId("runstate-value-view-hopfield-grid")).toHaveAttribute("aria-pressed", "true");
     expect(await cellValues(stateGrid), "step 1: the cue").toEqual(CUE);
     await stateGrid.scrollIntoViewIfNeeded();
-    await shot(page, "03-after-grid-in-run-state-step-1.png", page.getByTestId("panel-run-state"));
+    await shot(page, "03-after-grid-in-run-state-step-1.png", page.getByTestId("execution-run-state"));
     await page.getByTestId("trace-next-step").click();
     await expect.poll(() => cellValues(stateGrid), { message: "step 2: Z" }).toEqual(Z);
     await stateGrid.scrollIntoViewIfNeeded();

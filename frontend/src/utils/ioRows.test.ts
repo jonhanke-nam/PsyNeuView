@@ -49,6 +49,25 @@ describe("ioRowViolations", () => {
     expect(ioRowViolations(nodes)).toEqual([]);
   });
 
+  it("doesn't hold the nodes of a loop to the outputs' row (#860, the horse race)", () => {
+    const loop = ["CYCLE", "OUTPUT", "TERMINAL"];
+    const nodes = [
+      mech("response", 100, 0, loop),
+      mech("words", 0, 100, loop),
+      mech("colors", 200, 100, loop),
+      mech("wordsIn", 0, 200, ["INPUT"]),
+      mech("colorsIn", 200, 200, ["INPUT"]),
+    ];
+    expect(ioRowViolations(nodes)).toEqual([]);
+    expect(tidyIoRows(nodes, { closeUp: true }).moved).toEqual([]);
+    // Layered, which doesn't give a loop rows of its own, still puts them on the outputs' row.
+    const layered = tidyIoRows(nodes, { closeUp: true, loopsAreOutputs: true }).nodes;
+    expect(at(layered, "response").y).toBe(at(layered, "words").y);
+    // A loop node still keeps above the inputs.
+    const low = nodes.map((n) => (n.id === "words" ? { ...n, position: { x: 0, y: 300 } } : n));
+    expect(ioRowViolations(low)).toContain("input wordsIn above words");
+  });
+
   it("judges each composition on its own", () => {
     // Inside F the input is at the bottom; outside, the outer input is below F's members' coordinates, which doesn't matter.
     const nodes = [

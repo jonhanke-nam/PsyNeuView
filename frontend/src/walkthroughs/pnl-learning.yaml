@@ -69,9 +69,9 @@ steps:
 
   - id: train-slowly
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
-      In the Learn tab, the demo opens with xor_training: the four XOR cases
+      Under Learning, in the Execution tab, the demo opens with xor_training: the four XOR cases
       and their targets, for 250 epochs. Train it. At the default learning
       rate, 0.05, the outputs hardly move: all four end near 0.5, and the
       error at target is about 0.255. The network hasn't learned XOR yet.
@@ -110,7 +110,7 @@ steps:
 
   - id: train-again
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
       Train again, for 300 epochs. Now the error falls to about 0.0015, and
       the outputs are 0.035, 0.96, 0.963 and 0.044: near 0, 1, 1 and 0. The
@@ -132,7 +132,7 @@ steps:
 
   - id: what-is-not-here
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
       What this isn't: the Primer also builds the Rumelhart semantic network
       from several learning pathways (the app has it as the Rumelhart

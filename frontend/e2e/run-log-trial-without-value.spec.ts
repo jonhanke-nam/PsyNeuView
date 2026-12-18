@@ -9,7 +9,7 @@
  * among real ones. The page must show the run, draw no made-up values, and
  * say the first node was not exercised.
  */
-import { mutatingTest as test, expect, clickCanvasNode } from "./test-base";
+import { mutatingTest as test, expect, clickCanvasNode, openExecution } from "./test-base";
 
 test.describe("a run's log with a trial that has no value (#514)", { tag: "@ci" }, () => {
   test("the results, chart and trajectory show it without crashing", async ({ page }) => {
@@ -38,9 +38,9 @@ test.describe("a run's log with a trial that has no value (#514)", { tag: "@ci" 
     await page.getByRole("button", { name: "Simple Stroop", exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
 
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     const ran = page.waitForResponse((r) => r.url().endsWith("/api/model/run"), { timeout: 60_000 });
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await page.getByTestId("execution-run").click();
     await ran;
 
     const panel = page.getByTestId("run-panel");

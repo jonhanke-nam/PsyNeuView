@@ -15,7 +15,7 @@
  *
  * `PNV_724_SHOTS=<dir>` also saves screenshots for review.
  */
-import { mutatingTest as test, expect, closePalette, saveModel } from "./test-base";
+import { mutatingTest as test, expect, closePalette, saveModel, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -64,17 +64,17 @@ async function openPath(page: Page, file: string, { goto = true } = {}) {
 const runPanel = (page: Page) => page.getByTestId("run-panel");
 
 async function run(page: Page) {
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST" && r.ok(), { timeout: 90_000 }),
-    runPanel(page).getByRole("button", { name: /Run Model/ }).click(),
+    runPanel(page).getByTestId("execution-run").click(),
   ]);
   await expect(runPanel(page).getByTestId("run-results-body")).toBeVisible({ timeout: 30_000 });
 }
 
 async function learn(page: Page) {
-  await page.getByTestId("tab-learn").click();
-  const start = page.getByRole("button", { name: /Start Learning/i });
+  await openExecution(page, "learning");
+  const start = page.getByTestId("execution-learn");
   await expect(start).toBeEnabled({ timeout: 10_000 });
   await start.click();
   await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
@@ -117,13 +117,11 @@ test.describe("Everything out of date, in one place (#724)", { tag: "@ci" }, () 
     await expect(page.getByTestId("show-graph-viewport")).toBeVisible({ timeout: 90_000 });
     await learn(page);
 
-    // The Learn changed the weights the run used: the run is out of date,
-    // though its tab isn't showing.
+    // The Learn changed the weights the run used: the run is out of date.
+    // #868: Run and Learn share the Execution tab, so it is showing.
     await expect(summary(page)).toHaveAttribute("data-count", "1");
-    await expect(link(page, "run")).toHaveAttribute("data-hidden", "true");
-    await expect(page.getByTestId("tab-run-out-of-date")).toBeVisible();
-    await expect(page.getByTestId("tab-run-state-out-of-date")).toBeVisible();
-    await expect(page.getByTestId("tab-learn-out-of-date")).toHaveCount(0);
+    await expect(link(page, "run")).toHaveAttribute("data-hidden", "false");
+    await expect(page.getByTestId("tab-execution-out-of-date")).toBeVisible();
 
     // An edit, with the Inspector showing: all three, every one hidden.
     await page.getByTestId("tab-inspector").click();
@@ -133,7 +131,7 @@ test.describe("Everything out of date, in one place (#724)", { tag: "@ci" }, () 
       "Run results (hidden) · Learn (hidden) · show_graph (hidden)",
     );
     for (const id of ["run", "learn", "showgraph"]) await expect(link(page, id)).toHaveAttribute("data-hidden", "true");
-    for (const tab of ["run", "run-state", "learn", "show_graph"]) {
+    for (const tab of ["execution", "show_graph"]) {
       await expect(page.getByTestId(`tab-${tab}-out-of-date`)).toBeVisible();
     }
     await expect(page.getByTestId("tab-inspector-out-of-date")).toHaveCount(0);
@@ -146,13 +144,13 @@ test.describe("Everything out of date, in one place (#724)", { tag: "@ci" }, () 
 
     // Folded away, a view is still listed, hidden; its link unfolds the panel.
     await page.getByTestId("bottom-panel-collapse").click();
-    await expect(page.getByTestId("panel-learn")).toBeHidden();
+    await expect(page.getByTestId("execution-learning")).toBeHidden();
     await link(page, "learn").click();
-    await expect(page.getByTestId("panel-learn")).toBeVisible();
+    await expect(page.getByTestId("execution-learning")).toBeVisible();
     await expect(page.getByTestId("learn-out-of-date")).toBeInViewport();
     await expect(link(page, "learn")).toHaveAttribute("data-hidden", "false");
     await link(page, "run").click();
-    await expect(page.getByTestId("panel-run")).toBeVisible();
+    await expect(page.getByTestId("panel-execution")).toBeVisible();
     await expect(link(page, "run")).toHaveAttribute("data-hidden", "false");
 
     // The count opens the list, with each reason; Escape closes it.
@@ -190,7 +188,7 @@ test.describe("Everything out of date, in one place (#724)", { tag: "@ci" }, () 
     if (await confirm.isVisible({ timeout: 1000 }).catch(() => false)) await confirm.click();
     await expect(summary(page)).toHaveCount(0, { timeout: 300_000 });
     expect(order.filter((o, i) => order.indexOf(o) === i)).toEqual(["learn", "run", "showgraph"]);
-    for (const tab of ["run", "run-state", "learn", "show_graph"]) {
+    for (const tab of ["execution", "show_graph"]) {
       await expect(page.getByTestId(`tab-${tab}-out-of-date`)).toHaveCount(0);
     }
     await expectRun(page, false);
@@ -347,15 +345,15 @@ test.describe("The audit: newer features on the one check (#724)", { tag: "@ci" 
 
     // A Learn changes the weights the run used.
     await learn(page);
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await expectRun(page, true, "weights");
     await expect(runPanel(page).getByTestId("stale-results-warning")).toContainText(
       "Out of date: the trained weights changed since this run.",
     );
     // Back to the code's weights, which the run used: current again.
-    await page.getByTestId("tab-learn").click();
+    await openExecution(page, "learning");
     await page.getByTestId("learn-weights-reset").click();
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await expectRun(page, false);
 
     // A Run after a Learn, in the same worker (#693), records what it ran
@@ -368,9 +366,9 @@ test.describe("The audit: newer features on the one check (#724)", { tag: "@ci" 
     expect(ran.weights).not.toBe("code");
 
     // Resetting the weights a run used marks it too.
-    await page.getByTestId("tab-learn").click();
+    await openExecution(page, "learning");
     await page.getByTestId("learn-weights-reset").click();
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await expectRun(page, true, "weights");
   });
 
@@ -406,7 +404,7 @@ test.describe("The audit: newer features on the one check (#724)", { tag: "@ci" 
     const renamed = page.waitForResponse((r) => r.url().endsWith("/api/model/rename-node") && r.ok(), { timeout: 60_000 });
     await input.press("Enter");
     await renamed;
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await expectRun(page, true, "code");
     // The results stay, dimmed, not cleared.
     await expect(runPanel(page).getByTestId("run-results-body")).toContainText("Per-trial values");
@@ -420,7 +418,7 @@ test.describe("The audit: newer features on the one check (#724)", { tag: "@ci" 
     const sized = page.waitForResponse((r) => r.url().endsWith("/api/model/structural-change") && r.ok(), { timeout: 60_000 });
     await size.press("Enter");
     await sized;
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await expectRun(page, true, "code");
     await undo(page);
     await expectRun(page, false);

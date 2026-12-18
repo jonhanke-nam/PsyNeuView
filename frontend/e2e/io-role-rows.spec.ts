@@ -11,7 +11,7 @@
  *
  * The rule, per level:
  *   - the INPUT nodes share one row, and nothing of the level sits below it;
- *   - the OUTPUT nodes share one row, and nothing of the level sits above it
+ *   - the OUTPUT nodes not in a loop (#860) share one row, and nothing of the level sits above it
  *     except the learning and control apparatus (targets, losses, learning
  *     mechanisms, controllers and their objective mechanisms), which hangs
  *     off the outputs rather than feeding them, and which show_graph draws
@@ -33,6 +33,7 @@ import path from "path";
 import { copyFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { placementFromGraphviz } from "../src/utils/showGraphLayout";
+import { releaseLoopOutputs } from "../src/utils/loopRows";
 import type { Box } from "../src/utils/layoutAgreement";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,7 +73,10 @@ interface NodeInfo {
 const APPARATUS = ["LEARNING", "LEARNING_OBJECTIVE", "TARGET", "CONTROLLER", "CONTROLLER_OBJECTIVE", "CONTROL_OBJECTIVE"];
 const isApparatus = (n: NodeInfo) => n.roles.some((r) => APPARATUS.includes(r) || r.startsWith("TARGET"));
 const isInput = (n: NodeInfo) => n.roles.includes("INPUT");
-const isOutput = (n: NodeInfo) => n.roles.includes("OUTPUT");
+// #860: an output in a loop (role CYCLE) is placed by the loop's structure,
+// not held to the outputs' row: PsyNeuLink marks every node of a model's
+// final loop as an output. It still keeps above the inputs.
+const isOutput = (n: NodeInfo) => n.roles.includes("OUTPUT") && (isInput(n) || !n.roles.includes("CYCLE"));
 
 const centerY = (b: Box) => b.y + b.h / 2;
 /** Two boxes share a row when their centres are within their half-heights. */
@@ -176,7 +180,7 @@ async function openModel(page: Page, file: string) {
   await prompt.fill(path.join(BACKEND_DIR, "reference_models", file));
   await Promise.all([
     page.waitForResponse(
-      (r) => r.url().includes("/api/model/load") && (r.request().postData() ?? "").includes(file),
+      (r) => r.url().includes("/api/model/load") && (r.request().postData() ?? "").includes(path.basename(file)),
       { timeout: 60000 },
     ),
     prompt.press("Enter"),
@@ -224,7 +228,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function showGraphBoxes(gv: Graphviz, dots: string[], nodes: NodeInfo[]): Map<string, Box> {
   let best = new Map<string, Box>();
   for (const dot of dots) {
-    const placement = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
+    const placement = placementFromGraphviz(JSON.parse(gv.layout(releaseLoopOutputs(dot), "json", "dot")), "");
     const boxes = new Map<string, Box>();
     for (const n of nodes) {
       const p = placement.nodes.get(n.name);
@@ -425,7 +429,8 @@ async function choose(page: Page, ioRows: "off" | "layouts" | "drag", layout?: "
 }
 
 const EGO = "Giallanza2024_ego_study2.py";
-const BOTVINICK = "Botvinick_conflict_monitoring_model.py";
+/** A demo, opened beside the reference models' folder. */
+const SCHEDULING_DEMO = "../demos/scheduling_demo.py";
 
 /** A copy of a reference model, so dragging and tidying save their layout beside the copy. */
 function copyOf(file: string): string {
@@ -514,14 +519,16 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
   });
 
   // Off is no constraint: Layered's own ranking breaks the rule on EGO
-  // (inside EM) and Botvinick, as measured on #219, so the setting is what
-  // puts them right above.
+  // (inside EM), as measured on #219, and on the scheduling demo (its inputs
+  // on different rows), so the setting is what puts them right above.
+  // (Botvinick was the other, until #860 stopped holding a loop's nodes to
+  // the outputs' row.)
   test("Off leaves Layered's own rows", { tag: "@ci" }, async ({ page }) => {
     test.setTimeout(3 * 60_000);
     await choose(page, "off", "layered");
-    const results = await measureAll(page, [EGO, BOTVINICK], { auto: "layered", autoOnly: true });
+    const results = await measureAll(page, [EGO, SCHEDULING_DEMO], { auto: "layered", autoOnly: true });
     for (const m of results) console.log(report(m));
-    expect(results.map((m) => m.model)).toEqual([EGO, BOTVINICK].map((f) => f.replace(/\.py$/, "")));
+    expect(results.map((m) => m.model)).toEqual([EGO, SCHEDULING_DEMO].map((f) => f.replace(/\.py$/, "")));
     for (const m of results) expect(m.canvas.rule.length, `${m.model}: Layered's own rows`).toBeGreaterThan(0);
   });
 

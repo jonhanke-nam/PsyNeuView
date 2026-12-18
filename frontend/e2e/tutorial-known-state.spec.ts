@@ -3,7 +3,7 @@
  * another model during one, and starting one with something in progress.
  */
 import { mutatingTest as test, expect, canvasNode, LAYOUT_BOTTOM_VISIBLE_KEY, LAYOUT_CODE_VISIBLE_KEY, showCourse, openTutorials, saveModel } from "./test-base";
-import { BEFORE_WALKTHROUGH_KEY, GRAPH_ONLY, EVERYTHING, PALETTE_OPEN_KEY, expectPanels } from "./panels";
+import { BEFORE_WALKTHROUGH_KEY, GRAPH_ONLY, EVERYTHING, COMPONENTS_START_KEY, expectPanels } from "./panels";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -211,9 +211,9 @@ test.describe("A second window", { tag: "@ci" }, () => {
         sessionStorage.setItem("seeded", "1");
         localStorage.setItem(code, "false");
         localStorage.setItem(bottom, "false");
-        localStorage.setItem(palette, "false");
+        localStorage.setItem(palette, "strip");
       },
-      [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY, PALETTE_OPEN_KEY, BEFORE_WALKTHROUGH_KEY] as const,
+      [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY, COMPONENTS_START_KEY, BEFORE_WALKTHROUGH_KEY] as const,
     );
     await inStroopTutorial(page);
     await expectPanels(page, EVERYTHING);

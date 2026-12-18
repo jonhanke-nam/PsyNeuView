@@ -68,9 +68,9 @@ steps:
 
   - id: run-the-wave
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      In the Run tab, the demo opens with quarter_cycles: FREQUENCY 1, at
+      In the Execution tab, the demo opens with quarter_cycles: FREQUENCY 1, at
       TIME 0.25, 0.5 and 0.75, a quarter, a half and three quarters of a
       cycle. Run it: 1, about 0, and -1, the peak, the crossing and the
       trough of the wave.
@@ -106,7 +106,7 @@ steps:
 
   - id: run-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run quarter_cycles again: 2, about 0, and -2. The wave is twice as
       tall; the crossing hasn't moved.

@@ -10,7 +10,7 @@
  *
  * With PNV_REVIEW_SHOTS=<folder>, it also saves the review screenshots there.
  */
-import { mutatingTest as test, expect, closePalette, clickCanvasNode } from "./test-base";
+import { mutatingTest as test, expect, closePalette, clickCanvasNode, openExecution } from "./test-base";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -63,7 +63,7 @@ test.describe("add a controller to a composition (#658)", { tag: "@ci" }, () => 
     await expect(page.locator('.react-flow__node[data-id^="DECISION"]').first()).toBeVisible({ timeout: 60_000 });
     // The Run tab, open from the start.
     const panel = page.getByTestId("run-panel");
-    if (!(await panel.isVisible())) await page.getByRole("button", { name: "Run", exact: true }).click();
+    if (!(await panel.isVisible())) await openExecution(page);
     await expect(panel).toBeVisible();
     await review(page, "model-without-controller");
 
@@ -109,7 +109,7 @@ test.describe("add a controller to a composition (#658)", { tag: "@ci" }, () => 
     // Run: each trial says what the controller chose.
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
-      panel.getByRole("button", { name: "Run Model" }).click(),
+      panel.getByTestId("execution-run").click(),
     ]);
     const allocation = panel.getByTestId("run-trial-1-control");
     await expect(allocation).toBeVisible({ timeout: 30_000 });

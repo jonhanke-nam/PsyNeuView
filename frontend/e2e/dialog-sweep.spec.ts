@@ -99,6 +99,10 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await page.getByTestId("graph-view-options-button").click();
     await escapeClosesDialog(page, page.getByTestId("graph-view-options-menu"));
 
+    // Graph Style (#863), the Style tab until then: the same kind of panel.
+    await page.getByTestId("graph-style-button").click();
+    await escapeClosesDialog(page, page.getByTestId("graph-style-menu"));
+
     await page.getByTestId("snippet-menu-button").click();
     await escapeClosesMenu(page, page.getByTestId("snippet-menu"));
 
@@ -317,9 +321,8 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     test.setTimeout(180_000);
     await page.addInitScript(() => {
       localStorage.setItem("psyneuview.components.start", "strip");
-      // Folded to the icon strip, whose items open the compact flyout. "true"
-      // would now open the full panel, since an open panel is remembered (#582).
-      localStorage.setItem("psyneuview_palette_open", "false");
+      // Folded to the icon strip, whose items open the compact flyout. The
+      // panel starts as the setting says at every launch (#858).
     });
     await openFromPath(page, scratchModel());
     const palette = page.getByTestId("palette-sidebar");

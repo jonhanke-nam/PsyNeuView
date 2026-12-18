@@ -16,7 +16,7 @@
  * The notices and the status strip count as overlays too: they never cover a
  * node (and never move the graph, e2e/notices-dont-move-graph.spec.ts).
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -101,9 +101,9 @@ test.describe("nothing covers the model while running (#533)", { tag: "@ci" }, (
     await openBotvinick(page);
     await closePalette(page);
 
-    await page.getByTestId("tab-run").click();
-    const runTabBefore = (await page.getByTestId("panel-run").boundingBox())!.height;
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    const runTabBefore = (await page.getByTestId("panel-execution").boundingBox())!.height;
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
 
     // Docked to the top of the panel's frame.
@@ -112,7 +112,7 @@ test.describe("nothing covers the model while running (#533)", { tag: "@ci" }, (
     // The panel grows by the bar's height: its own content keeps its room
     // (a walkthrough's small panel had none left to click in).
     await expect
-      .poll(async () => Math.abs((await page.getByTestId("panel-run").boundingBox())!.height - runTabBefore))
+      .poll(async () => Math.abs((await page.getByTestId("panel-execution").boundingBox())!.height - runTabBefore))
       .toBeLessThanOrEqual(2);
     await expect(bar).toHaveAttribute("data-dock", "panel");
     const panelTop = (await page.locator("#pnv-pane-bottom").boundingBox())!.y;

@@ -524,7 +524,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
 
       {/* #336 gap 3: the active-nodes list used to live here as
           `word_hidden, color_hi…` — but the canvas green highlight already
-          shows which nodes fired, and the Run State tab carries the same
+          shows which nodes fired, and the Run state section carries the same
           info in text form. Two sources of truth for the same thing made
           the bar wider without adding information, so dropped. */}
 

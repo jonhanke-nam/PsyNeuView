@@ -7,7 +7,7 @@
  * the TD demo its prediction error. The autodiff demo still reports a loss
  * under PyTorch, as before.
  */
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, openExecution } from "./test-base";
 
 async function openDemoLearn(page: any, label: string) {
   await page.goto("/");
@@ -15,8 +15,8 @@ async function openDemoLearn(page: any, label: string) {
   await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText(label, { exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
-  await page.getByText("Learn", { exact: true }).first().click();
-  await expect(page.getByRole("button", { name: /Start Learning/i })).toBeVisible({ timeout: 10000 });
+  await openExecution(page, "learning");
+  await expect(page.getByTestId("execution-learn")).toBeVisible({ timeout: 10000 });
 }
 
 /** The y values the chart drew, read from the job the panel just finished. */
@@ -25,7 +25,7 @@ async function trainAndReadValues(page: any): Promise<number[]> {
     (r: any) => /\/api\/jobs\/[^/]+$/.test(r.url()) && r.request().method() === "GET",
     { timeout: 120000 },
   );
-  await page.getByRole("button", { name: /Start Learning/i }).click();
+  await page.getByTestId("execution-learn").click();
   await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120000 });
   const snap = await (await done).json();
   return snap.result.epochLosses as number[];
@@ -65,8 +65,12 @@ test.describe("Learn: non-autodiff learning", { tag: "@ci" }, () => {
   test("the autodiff demo still trains under PyTorch and reports a loss", async ({ page }) => {
     test.setTimeout(150_000);
     await openDemoLearn(page, "Autodiff Feedforward");
-    await expect(page.locator("select").filter({ hasText: "PyTorch" }).last()).toHaveValue("PyTorch");
+    // #868: one Execution mode control, showing the mode for running; with
+    // none picked, training uses PyTorch and the Learning section says so.
+    await expect(page.getByTestId("learn-mode-note")).toHaveText(/^Learns in PyTorch/);
+    const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     await trainAndReadValues(page);
+    expect((await submitted).postDataJSON().execution_mode).toBe("PyTorch");
     await expect(page.getByText(/final loss/i)).toBeVisible();
     await expect(page.getByTestId("learn-metric-title")).toHaveText("Loss by Epoch");
     await expect(page.getByTestId("learn-metric-note")).toHaveCount(0);

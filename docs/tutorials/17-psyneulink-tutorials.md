@@ -44,7 +44,7 @@ rows with a `?tour=` are built.
 | 9 | Dynamics of execution — time scales and conditions | Primer: *Dynamics of Execution* | `pnl-dynamics-of-execution` | **Open** the Dynamics of Execution demo, the Stroop model with a step-by-step decision; see in the Inspector's **Scheduling** section that a trial ends when the decision is finished; **run** with noise (a different step count each time), then without (59 incongruent, 25 congruent); make the task an **LCAMechanism** the hidden layers **wait** 10 executions for, and watch the word win (−20 in 57) |
 | 10 | Control — a model that monitors its own conflict | Primer: *Control* | `pnl-control` | **Open** the Stroop With Control demo; see the **task** layer and the **Conflict Monitor** CONTROL listens to; **run** four incongruent trials (the chance of red creeps from 0.024 to 0.088), then **double** the conflict weight and run again (0.024, 0.136, 0.462, 0.682) |
 | 11 | Parameters — a mechanism's, its function's, and modulated ones | Primer: *Parameters* (accessing, setting, function and modulable parameters) | `pnl-parameters` | **Open** Stroop With Control again; see a mechanism's parameters and its **function's**; **run** and read every trial; set OUTPUT's **gain** to 2 in the Inspector and run again (conflict 0.26, control does less); see TASK's **base** gain |
-| 12 | Displaying and logging values — every execution, step by step | Primer: *Displaying and Logging Values* | `pnl-displaying-and-logging` | **Open** Stroop With Control; **run** the four trials and read each trial's values; **step** the trace through every execution (TASK ten times a trial); open **Run State**; see the run record's **JSON/YAML** export |
+| 12 | Displaying and logging values — every execution, step by step | Primer: *Displaying and Logging Values* | `pnl-displaying-and-logging` | **Open** Stroop With Control; **run** the four trials and read each trial's values; **step** the trace through every execution (TASK ten times a trial); open **Run state**; see the run record's **JSON/YAML** export |
 | 13 | Learning — a network learns XOR by backpropagation | Primer: *Learning*, *LearningMechanisms* | `pnl-learning` | **Open** the XOR Learning demo; see the **learning components** one call made; **train** 250 epochs at the default rate (outputs stay near 0.5), raise the **learning rate** to 3 and train 300 (0.035, 0.96, 0.963, 0.044) |
 | 14 | Customization — a Python function as a mechanism's function | Primer: *Customization* | `pnl-customization` | **Open** the Customization demo; see the Primer's `my_sinusoidal_fct` wrapped as a **UserDefinedFunction**; **run** three points of the wave (1, 0, −1); set **amplitude=2** in the code and run again (2, 0, −2) |
 
@@ -68,7 +68,7 @@ unchanged, and `output_node` plays the notebook's mechanism. Select
 passes the result on; the Inspector shows Linear, slope 1, intercept 0, the
 notebook's y = ax + b.
 
-Then the notebook's executions, each in the **Run** tab: an input of **2**
+Then the notebook's executions, each in the **Execution** tab: an input of **2**
 gives **2**. Set slope to **3** in the Inspector (the code changes to match)
 and run **4**: **12**. The second exercise, slope **4** and intercept **5**
 with an input of **3**: **17**, since 4 × 3 + 5. Last, change the function
@@ -104,7 +104,7 @@ them. Click the arrow: the Inspector shows the projection, and in the code
 the pathway is `add_node` twice and `add_projection` once; the canvas is the
 notebook's `show_graph`, redrawn on every edit.
 
-Then the notebook's runs, in the **Run** tab. An input of **4** gives **4**:
+Then the notebook's runs, in the **Execution** tab. An input of **4** gives **4**:
 two Linear nodes pass it straight through. The notebook's 51-point sweep
 from −3 to 3 becomes one run of five trials, **−3, −1.5, 0, 1.5, 3**, whose
 outputs equal their inputs, five points of the straight line it plots. Next
@@ -123,10 +123,10 @@ below the step and just above it. The tutorial spec asserts all four runs.
 ![The two-unit model after the sweep, with input_node's shape set to [2]](assets/tour/pnl-composition-step-6.png)
 
 **What stays in the notebook.** `show_graph()`, which the canvas does all
-the time; `reportOutputPref`, whose printout is the Run tab's results table;
+the time; `reportOutputPref`, whose printout is the Execution tab's results table;
 the 51-point loops and their plots, which here are trials in one run with no
 curve drawn; and `default_variable` as the input used when none is given,
-which has no counterpart because the Run tab always sends inputs. The step
+which has no counterpart because the Execution tab always sends inputs. The step
 mechanism's `Logistic(gain=100, offset=100)` was written for the older
 Logistic that added `offset` inside the exponent; PsyNeuLink now adds it to
 the output, so the step at an input of 1 is `x_0=1` today, as the walkthrough
@@ -152,7 +152,7 @@ projection is already the notebook's explicit form, a `MappingProjection`
 with its sender and receiver; the identity is its default, so no matrix is
 written.
 
-Then the sweep, in the **Run** tab: five trials, **−3, −1.5, 0, 1.5, 3**,
+Then the sweep, in the **Execution** tab: five trials, **−3, −1.5, 0, 1.5, 3**,
 give **0.018, 0.269, 0.881, 0.993, 1.000**, the Logistic curve with its
 midpoint at −1 (where 2x + 2 = 0) and twice as steep. The notebook keeps the
 matrix at 1, so its two compositions draw the same curve; to see the matrix
@@ -201,7 +201,7 @@ it is picked up, a click on the graph adds another), and the second
 projection is put down before the layout step. **Reset Custom Layout** then draws the model the standard way,
 `colors` and `words` at the bottom and `response` on top.
 
-Then the notebook's two trials, in the **Run** tab. Congruent, blue ink and
+Then the notebook's two trials, in the **Execution** tab. Congruent, blue ink and
 the word "blue" (`colors` **[0, 1]**, `words` **[0, 1]**): **0.5** and
 **0.924**. The red unit gets nothing and sits at the Logistic's midpoint; the
 blue unit gets 1 from the ink and 1.5 from the word. Incongruent, red ink and
@@ -245,7 +245,7 @@ gets in the way of the ink, not the reverse. The tutorial spec and
 ![All eight combinations, run](assets/tour/pnl-pretrained-stroop-step-6.png)
 
 **What stays in the notebook.** `show_graph` (the canvas) and
-`reportOutputPref` (the Run tab's results and trace).
+`reportOutputPref` (the Execution tab's results and trace).
 
 ### 6. Constructing compositions — lines, a loop, and parallel layers
 
@@ -294,7 +294,7 @@ five rows of **[1, 1]**, one row per input unit and one column per hidden
 unit, the Primer's `FULL_CONNECTIVITY_MATRIX`. The arrow on to `output` is
 two rows of five 1s.
 
-Then the runs, in the **Run** tab. The demo opens with the Primer's input,
+Then the runs, in the **Execution** tab. The demo opens with the Primer's input,
 `primer_input`, **[1, 4.7, 3.2, 6, 2]**: each hidden unit gets the sum,
 16.9, so both are about **1**, and every output is **0.881**, as the Primer
 prints. Five **zeros** give **0.5** on both hidden units and **0.731** on
@@ -444,7 +444,7 @@ follows, does not.) The tutorial spec and
 ![The Conflict Monitor, selected](assets/tour/pnl-control-step-4.png)
 
 **What stays in the Primer.** The `call_after_trial` printout and the
-animation, which the Run tab's results and trace stand in for, and control
+animation, which the Execution tab's results and trace stand in for, and control
 that simulates to choose its allocation (the expected value of control).
 
 ### 11. Parameters — a mechanism's, its function's, and modulated ones
@@ -456,7 +456,7 @@ With Control** again. Select `OUTPUT`: its own parameters are under
 **Mechanism Parameters**, and its function's, the `Logistic`'s **gain** 1 and
 **bias** 0, sit by the Function menu; the Primer reaches the second kind as
 `output.function.gain.base`. A parameter's value is its latest, but the
-**Run** tab keeps every trial: `OUTPUT` is [0.267, 0.733] on the first of the
+**Execution** tab keeps every trial: `OUTPUT` is [0.267, 0.733] on the first of the
 four and [0.354, 0.646] on the last, what the Primer reaches with
 `get_previous` and `history_max_length`.
 
@@ -485,16 +485,16 @@ The Primer prints values after each trial with a `call_after_trial`
 function, and logs `TASK` and `CONTROL` with `log.set_log_conditions(VALUE)`,
 printing the log as `run:trial:pass:time_step` and value. The app keeps that
 record with no code: every run logs every node. The walkthrough opens **Stroop
-With Control** and runs the four trials; the **Run** tab lists each trial's
+With Control** and runs the four trials; the **Execution** tab lists each trial's
 values for every node. The **trace bar** under the canvas steps through every
 execution, counting steps and trials: `TASK` runs ten times a trial before
 the hidden layers run once, `CONTROL` once at the end, as in the Primer's log.
-**Run State** shows the current step in detail. Each run is kept as a record
+**Run state** shows the current step in detail. Each run is kept as a record
 under the results, with Re-run and export as **JSON** or **YAML**, the
 Primer's `nparray`, `nparray_dictionary` and `csv`. The tutorial spec asserts
 the log: every node, `TASK` 40 times, `OUTPUT` and the Conflict Monitor four.
 
-![Run State, partway through the run](assets/tour/pnl-displaying-and-logging-step-5.png)
+![Run state, partway through the run](assets/tour/pnl-displaying-and-logging-step-5.png)
 
 **What stays in the Primer.** `run()`'s other hooks, functions called before
 or after each run, trial or pass for custom operations.
@@ -513,10 +513,10 @@ projection that changes its matrix. Three things are brought up to
 0.20.2.0: `Composition(name='XOR Composition')`, since the Primer's
 `Composition('XOR Composition')` is now refused (the first positional
 argument is `pathways`); the call returns a `Pathway`, not a dict, and the
-Learn tab finds the target for you; and the starting weights come from a
+Learning section finds the target for you; and the starting weights come from a
 seeded generator, where the Primer's are random.
 
-In the **Learn** tab, `xor_training` holds the four XOR cases and targets for
+In the **Learning** section of the **Execution** tab, `xor_training` holds the four XOR cases and targets for
 250 epochs. At the default learning rate, 0.05, every output stays near 0.5
 (error at target **0.255**). Add `learning_rate=3` to the call and train 300
 epochs: the error falls to about **0.0015** and the outputs are **0.035**,
@@ -541,11 +541,11 @@ the function of `my_wave_mech`, a `ProcessingMechanism` with
 **UserDefinedFunction**: its first argument is the mechanism's input, two
 input ports for frequency and time, and its other arguments, `phase` and
 `amplitude`, become the function's parameters, listed in the Inspector. The
-Primer gives the mechanism its two values directly; the Run tab sets only a
+Primer gives the mechanism its two values directly; the Execution tab sets only a
 node's first input port, so two input nodes, `FREQUENCY` and `TIME`, feed one
 port each.
 
-The Run tab opens with `quarter_cycles`: frequency 1 at times 0.25, 0.5 and
+The Execution tab opens with `quarter_cycles`: frequency 1 at times 0.25, 0.5 and
 0.75, giving **1**, about **0** and **−1**: the peak, the crossing and the
 trough. The Inspector lists a user-defined function's parameters but doesn't
 edit them, so the amplitude is changed in the code, `amplitude=2`; the run
@@ -611,11 +611,11 @@ here) and the User's Guide.
       runs (OUTPUT 0.267/0.733 and conflict 0.49 …; with gain 2, 0.118/0.882,
       conflict 0.26 …, chance of red 0.002).
 - [x] Lesson 12 reuses it again (`pnl-displaying-and-logging.tutorial.spec.ts`):
-      it steps the trace and opens Run State, and asserts the run's log
+      it steps the trace and opens Run state, and asserts the run's log
       holds every node, TASK 40 times (ten a trial) and OUTPUT and the
       Conflict Monitor four.
 - [x] Lesson 13 opens a bundled demo, the Primer's XOR network
-      (`pnl-learning.tutorial.spec.ts`): it trains twice through the Learn tab
+      (`pnl-learning.tutorial.spec.ts`): it trains twice through the Learning section
       and asserts both trainings' error and outputs (0.255, all near 0.5; with
       the rate at 3, under 0.002 and 0.035, 0.96, 0.963, 0.044).
 - [x] Lesson 14 opens a bundled demo, the Primer's sine function

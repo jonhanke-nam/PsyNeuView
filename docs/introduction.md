@@ -67,14 +67,14 @@ you can look at a working model before building one.
 |---|---|
 | **Canvas** | The network. Nodes and projections, laid out top-down or bottom-up. |
 | **Code editor** | The model's Python source, alongside the picture. |
-| **Run panel** | Enter inputs, run, and read per-trial results. |
-| **Inspector** | Parameters of whatever you have selected, editable in place. |
+| **Execution tab** | Run, Learn, the execution mode and Reset in one row; Inputs, Learning and Run state below, each a section that folds; after a run, the results and a chart of the outputs beside them. |
+| **Inspector** | Parameters of whatever you have selected, editable in place. With nothing selected, the model: its Components (compositions, mechanisms, projections), Scheduling, Learning and Controller, each a section that folds. |
 | **Trace bar** | Step through a completed run one execution step at a time. |
-| **Run State** | What every node held at the step you are looking at. |
+| **Run state** | In the Execution tab: what every node held at the step you are looking at. |
 
 The window opens with the canvas alone. The **View** menu brings the others
 in, and so does a key each: ⌘2 for the code editor, ⌘3 for the Inspector and
-the other bottom tabs (Run, Learn, Run State), ⌘4 for the
+the other bottom tabs (Execution), ⌘4 for the
 Components panel, and ⌘1 for the canvas itself while another panel is showing
 (Ctrl in place of ⌘ outside a Mac). The keys are listed under Settings ▸
 Keyboard shortcuts, where they can be changed; a browser keeps ⌘1 to ⌘9 for

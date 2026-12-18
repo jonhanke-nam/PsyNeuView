@@ -14,7 +14,7 @@
  *
  * `PNV_674_SHOTS=<dir>` also saves screenshots for review.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Locator, Page } from "@playwright/test";
 import path from "path";
 
@@ -33,10 +33,10 @@ async function openAndRun(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: STROOP, exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   const panel = page.getByTestId("run-panel");
-  if (!(await panel.isVisible())) await page.getByRole("button", { name: "Run", exact: true }).click();
+  if (!(await panel.isVisible())) await openExecution(page);
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
-    panel.getByRole("button", { name: "Run Model" }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   await expect(panel.getByTestId("run-results-body")).toBeVisible({ timeout: 30_000 });
   // Step once, so the value pills and Run State have something to show.
@@ -93,8 +93,8 @@ test.describe("Nothing left out of sync (#674)", { tag: "@ci" }, () => {
     await expect(panel.getByTestId("stale-results-warning")).toContainText(INPUTS_TEXT);
 
     // Run State says so too.
-    await page.getByTestId("tab-run-state").click();
-    const state = page.getByTestId("panel-run-state");
+    await openExecution(page, "run-state");
+    const state = page.getByTestId("execution-run-state");
     await expect(state.getByTestId("run-state-out-of-date")).toContainText(INPUTS_TEXT);
     await expect(state.getByTestId("run-state-body")).toHaveAttribute("data-stale", "true");
     if (SHOTS) {
@@ -104,7 +104,7 @@ test.describe("Nothing left out of sync (#674)", { tag: "@ci" }, () => {
     }
 
     // Back to the inputs that ran: everything is current again.
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await first.fill(original);
     await expectRunViews(page, panel, false);
     await expect(state.getByTestId("run-state-out-of-date")).toHaveCount(0);

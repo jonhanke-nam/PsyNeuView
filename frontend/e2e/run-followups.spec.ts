@@ -6,7 +6,7 @@
  * 3. Each saved run says whether it matches the open file.
  * 4. Arranged by node, the sticky Run row never covers a node's header.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 
 const STROOP = "Stroop — Basic";
@@ -19,7 +19,7 @@ async function openStroop(page: Page) {
   await page.getByTestId("file-menu-open").click();
   await page.getByRole("button", { name: STROOP, exact: true }).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   return page.getByTestId("run-panel");
 }
 
@@ -44,7 +44,7 @@ test.describe("Run and Learn follow-ups (#357)", { tag: "@ci" }, () => {
     });
 
     const sent = page.waitForRequest((r) => r.url().endsWith("/api/model/run"));
-    await panel.getByRole("button", { name: "Run Model" }).click();
+    await panel.getByTestId("execution-run").click();
     const body = (await sent).postDataJSON();
     expect(body.progress_id).toBeTruthy();
 
@@ -65,8 +65,8 @@ test.describe("Run and Learn follow-ups (#357)", { tag: "@ci" }, () => {
     await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
     await page.getByText("TD Learning", { exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-    await page.getByText("Learn", { exact: true }).first().click();
-    await page.getByRole("button", { name: /Start Learning/i }).click();
+    await openExecution(page, "learning");
+    await page.getByTestId("execution-learn").click();
     await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
 
     const times = page.getByTestId("learn-trial-time");
@@ -85,7 +85,7 @@ test.describe("Run and Learn follow-ups (#357)", { tag: "@ci" }, () => {
     const panel = await openStroop(page);
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
-      panel.getByRole("button", { name: "Run Model" }).click(),
+      panel.getByTestId("execution-run").click(),
     ]);
     const note = panel.getByTestId("run-record-version").first();
     await expect(note).toHaveAttribute("data-version", "matches", { timeout: 10_000 });

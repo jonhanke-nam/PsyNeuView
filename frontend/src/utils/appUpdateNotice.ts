@@ -165,6 +165,10 @@ export function macAppLine(app: MacAppInfo | null | undefined, now: Date = new D
 /**
  * The PsyNeuView version, with when it was released (#15) when what runs is
  * the copy included with the Mac app and the app knows that copy's date.
+ *
+ * A release candidate's package version has no candidate number: the server
+ * says 0.6.29 while the Mac app includes 0.6.29-rc5 (#853). The app's name
+ * for that copy is the more exact one, so it's shown instead.
  */
 export function psyneuviewVersionLine(
   version: string,
@@ -172,9 +176,11 @@ export function psyneuviewVersionLine(
   now: Date = new Date(),
 ): string {
   const install = mac?.install;
-  if (install?.choice !== "bundled" || install.includedVersion !== version) return version;
+  const included = install?.includedVersion;
+  if (install?.choice !== "bundled" || !included) return version;
+  if (included !== version && !included.startsWith(`${version}-`)) return version;
   const released = releasedPhrase(install.includedReleasedAt, now);
-  return released ? `${version}, ${released}` : version;
+  return released ? `${included}, ${released}` : included;
 }
 
 // ── A download under way (PsyNeuView-MacApp#130) ────────────────────────────

@@ -10,13 +10,11 @@ import { loadRuntimeRenderingDefaults } from "./config/renderingDefaults";
 import { GraphCanvas } from "./components/graph/GraphCanvas";
 import { CodeEditor } from "./components/editor/CodeEditor";
 import { InspectorPanel } from "./components/inspector/InspectorPanel";
-import { RunPanel } from "./components/inspector/RunPanel";
-import { LearnPanel } from "./components/inspector/LearnPanel";
+import { ExecutionPanel } from "./components/inspector/ExecutionPanel";
+import { sectionKey, useSectionFolds } from "./stores/sectionFoldsStore";
 import { useTrialSetRequest } from "./utils/trialSets";
 import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
-import { RunStatePanel } from "./components/inspector/RunStatePanel";
 import { TraceControls } from "./components/graph/TraceControls";
-import { GraphStylePanel } from "./components/graph/GraphStylePanel";
 import { ScheduleQuestion } from "./components/inspector/scheduling/ScheduleQuestion";
 import { AssistantPanel } from "./components/assistant/AssistantPanel";
 import { useAssistantStore } from "./stores/assistantStore";
@@ -70,7 +68,7 @@ import { installDiagnostics, noteUiFact } from "./utils/diagnostics";
 import "./stores/textSizeStore";
 import "./stores/reduceMotionStore";
 
-type BottomTab = "inspector" | "run" | "learn" | "runstate" | "showgraph" | "style" | "assistant";
+type BottomTab = "inspector" | "execution" | "showgraph" | "assistant";
 
 export default function App() {
   const [bottomTab, setBottomTab] = useState<BottomTab>("inspector");
@@ -152,7 +150,11 @@ export default function App() {
   useEffect(() => {
     if (!trialSetRequest) return;
     useLayoutStore.getState().setPanelVisible("bottom", true);
-    setBottomTab(trialSetRequest.kind);
+    setBottomTab("execution");
+    // #868: the set is chosen in the Inputs fold (Run) or under Learning: unfold it.
+    const { filePath } = useModelStore.getState();
+    const fold = trialSetRequest.kind === "run" ? "execution.inputs" : "execution.learning";
+    useSectionFolds.getState().setOpen(sectionKey(filePath, fold), true);
   }, [trialSetRequest]);
 
   const handleFileDrop = useCallback(async (e: React.DragEvent) => {
@@ -335,31 +337,12 @@ export default function App() {
                               active={bottomTab === "inspector"}
                               onClick={() => setBottomTab("inspector")}
                             />
+                            {/* #868: Run, Learn and Run State, in one tab. */}
                             <TabButton
-                              label="Run"
-                              active={bottomTab === "run"}
-                              outOfDate={outOfDateTabs.has("run")}
-                              onClick={() => setBottomTab("run")}
-                            />
-                            {/* Async training jobs (#534/#536): kept as its own tab
-                                until the Run|Learn mode merge into RunPanel (#534
-                                follow-up) can land without colliding with in-flight
-                                RunPanel work. */}
-                            <TabButton
-                              label="Learn"
-                              active={bottomTab === "learn"}
-                              outOfDate={outOfDateTabs.has("learn")}
-                              onClick={() => setBottomTab("learn")}
-                            />
-                            {/* Run State tab — the unified "what's happening at
-                                the active step" view (#355). Picks up traceStep
-                                + snapshot data + per-node values so the user has
-                                one place to look during stepping. */}
-                            <TabButton
-                              label="Run State"
-                              active={bottomTab === "runstate"}
-                              outOfDate={outOfDateTabs.has("runstate")}
-                              onClick={() => setBottomTab("runstate")}
+                              label="Execution"
+                              active={bottomTab === "execution"}
+                              outOfDate={outOfDateTabs.has("execution")}
+                              onClick={() => setBottomTab("execution")}
                             />
                             {/* TODO (#856): show_graph tab is slated for future deprecation.
                                 Keeping for now as a comparison view against the main graph. */}
@@ -369,11 +352,7 @@ export default function App() {
                               outOfDate={outOfDateTabs.has("showgraph")}
                               onClick={() => setBottomTab("showgraph")}
                             />
-                            <TabButton
-                              label="Style"
-                              active={bottomTab === "style"}
-                              onClick={() => setBottomTab("style")}
-                            />
+                            {/* Style is the Graph Style ▾ menu above the graph now (#863). */}
                             {/* The AI assistant (#179): only while it is turned on in Settings. */}
                             {assistantOn && (
                               <TabButton
@@ -392,20 +371,11 @@ export default function App() {
                             <div data-testid="panel-inspector" style={{ display: bottomTab === "inspector" ? "block" : "none", height: "100%" }}>
                               <InspectorPanel />
                             </div>
-                            <div data-testid="panel-run" style={{ display: bottomTab === "run" ? "block" : "none", height: "100%" }}>
-                              <RunPanel />
-                            </div>
-                            <div data-testid="panel-learn" style={{ display: bottomTab === "learn" ? "block" : "none", height: "100%" }}>
-                              <LearnPanel />
-                            </div>
-                            <div data-testid="panel-run-state" style={{ display: bottomTab === "runstate" ? "block" : "none", height: "100%" }}>
-                              <RunStatePanel />
+                            <div data-testid="panel-execution" style={{ display: bottomTab === "execution" ? "block" : "none", height: "100%" }}>
+                              <ExecutionPanel />
                             </div>
                             <div style={{ display: bottomTab === "showgraph" ? "block" : "none", height: "100%" }}>
                               <ShowGraphPanel active={bottomTab === "showgraph"} />
-                            </div>
-                            <div style={{ display: bottomTab === "style" ? "block" : "none", height: "100%" }}>
-                              <GraphStylePanel />
                             </div>
                             {assistantOn && (
                               <div data-testid="panel-assistant" style={{ display: bottomTab === "assistant" ? "block" : "none", height: "100%" }}>

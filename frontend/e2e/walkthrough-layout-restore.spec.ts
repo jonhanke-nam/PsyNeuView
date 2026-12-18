@@ -11,7 +11,7 @@
  * layout alone.
  */
 import { readOnlyTest as test, expect, LAYOUT_BOTTOM_VISIBLE_KEY, LAYOUT_CODE_VISIBLE_KEY, openTutorials } from "./test-base";
-import { BEFORE_WALKTHROUGH_KEY, EVERYTHING, GRAPH_ONLY, PALETTE_OPEN_KEY, expectPanels } from "./panels";
+import { BEFORE_WALKTHROUGH_KEY, EVERYTHING, GRAPH_ONLY, COMPONENTS_START_KEY, expectPanels } from "./panels";
 
 type Page = import("@playwright/test").Page;
 
@@ -24,9 +24,9 @@ async function startGraphOnly(page: Page) {
       // Set outright: the shared setup only fills these in when they are unset.
       localStorage.setItem(code, "false");
       localStorage.setItem(bottom, "false");
-      localStorage.setItem(palette, "false");
+      localStorage.setItem(palette, "strip");
     },
-    [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY, PALETTE_OPEN_KEY] as const,
+    [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY, COMPONENTS_START_KEY] as const,
   );
 }
 

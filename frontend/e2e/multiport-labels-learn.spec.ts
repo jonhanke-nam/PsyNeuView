@@ -8,7 +8,7 @@
  *    boxes per port, headed by the port's name, and sends a trial as one
  *    array per port.
  */
-import { mutatingTest as test, expect, type Page } from "./test-base";
+import { mutatingTest as test, expect, type Page, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -45,7 +45,7 @@ test("the grid names a multi-port node's elements per port", { tag: "@ci" }, asy
   await page.getByTestId("setting-run-input-cell-grid").check();
   await page.keyboard.press("Escape");
 
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const trial1 = page.getByTestId("run-panel").getByTestId("run-trial-group-1");
   for (const name of ["red", "green", "word"]) {
     await expect(trial1.getByText(name, { exact: true })).toBeVisible();
@@ -56,7 +56,7 @@ test("the grid names a multi-port node's elements per port", { tag: "@ci" }, asy
 
 test("the Learn panel edits each input port and sends one array per port", { tag: "@ci" }, async ({ page }) => {
   await openModel(page, "two_port_learn");
-  await page.getByTestId("tab-learn").click();
+  await openExecution(page, "learning");
 
   // One group per port, headed by its name, its boxes by element name.
   await expect(page.getByTestId("learn-input-task_demand-port-RED_task")).toBeVisible({ timeout: 30_000 });
@@ -76,7 +76,7 @@ test("the Learn panel edits each input port and sends one array per port", { tag
     body = route.request().postDataJSON();
     await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "Held for the test." }) });
   });
-  await page.getByRole("button", { name: "Start Learning" }).click();
+  await page.getByTestId("execution-learn").click();
   await expect.poll(() => body).not.toBeNull();
   expect(body!.inputs.task_demand).toEqual([[[0, 1], [1]]]);
   expect(Object.values(body!.targets)[0]).toEqual([[1, 0]]);

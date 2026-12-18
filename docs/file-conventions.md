@@ -169,27 +169,36 @@ the ignored files too, which git would otherwise replace without saying so.
 
 For a bundled reference model the layout resolves user → curated → auto (#1008):
 a user's layout is never overwritten by the shipped one, the shipped one seeds
-only when absent, and with neither the auto-layout runs.
+only when absent, and with neither the auto-layout runs. The same goes for the
+Library model declared as that Reference Model (#860).
 
-**When the shipped layout is newer** (#524). A user's layout kept this way
-can be an older arrangement than the one PsyNeuView now ships. When the
-saved default layout of a Reference Model's working copy, or of the Library
-model declared as that Reference Model, places things differently from the
-shipped one, and the shipped one is the newer file, opening the model shows a
+**When the shipped layout has changed** (#524, #861). A user's layout kept
+this way can be an older arrangement than the one PsyNeuView now ships. It
+goes by contents, never file dates (a copy in the app is dated when it was
+built). A *fingerprint* of the shipped layout (a digest of what places things)
+is kept in `.reference-layouts.json` in the working-copies folder, keyed by
+the layout file, when the shipped layout seeds it and when the user answers.
+When the saved default layout places things differently from the shipped one,
+and either its fingerprint is of an earlier shipped layout, or it has none and
+the saved layout *is* an earlier shipped layout, untouched (listed in
+`backend/reference_models/previous-layouts.json`), opening the model shows a
 strip above the canvas: "This model's layout was saved on Oct 6; the
 reference layout has since been updated", with **Use the updated layout**,
-**Keep mine** and ×. Nothing changes without an answer:
+**Keep mine** and ×. A layout of the user's own, with no fingerprint, is
+never questioned. Nothing changes without an answer:
 
-- *Keep mine* records the answer in `.reference-layouts.json` in the
-  working-copies folder (keyed by the layout file, holding the shipped
-  layout's hash), so it isn't asked again until the shipped layout changes;
+- *Keep mine* keeps the shipped layout's fingerprint, so it isn't asked again
+  until the shipped layout changes;
 - *Use the updated layout* saves the user's layout as the named layout
   `Mine-<date>` (in the code editor's Layout list) and puts the shipped one in
   its place, keeping the lock and value-display settings;
 - × hides it until the model is next opened.
 
-It isn't asked while a named layout is the active one, or when the user's
-layout was saved after the shipped one (`backend/app/services/reference_layout.py`).
+The answer is for the offer the user saw (its fingerprint comes back with it),
+so a drag or Reset Custom Layout in between doesn't refuse it; if the shipped
+layout changed since, the app says so. It isn't asked while a named layout is
+the active one (`backend/app/services/reference_layout.py`). **When you change
+a shipped layout**, add the one it replaces to `previous-layouts.json`.
 
 ## Which model is open: the title and the file name (#422)
 

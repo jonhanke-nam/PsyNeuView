@@ -21,7 +21,10 @@ export const EVERYTHING: Panels = { code: true, graph: true, bottom: true, palet
 
 /** Storage keys, kept literal: the suite drives the built app from outside. */
 export const GRAPH_VISIBLE_KEY = "psyneuview_layout_graph_visible";
+/** #858: no longer read; the panel starts as COMPONENTS_START_KEY says at every launch. */
 export const PALETTE_OPEN_KEY = "psyneuview_palette_open";
+/** How the Components panel starts: "open" or "strip" (closed). */
+export const COMPONENTS_START_KEY = "psyneuview.components.start";
 export const BEFORE_WALKTHROUGH_KEY = "psyneuview_layout_before_walkthrough";
 
 const ANCHORS: Record<keyof Panels, string> = {

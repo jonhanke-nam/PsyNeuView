@@ -21,7 +21,7 @@ import type { InputKey } from "./computedFrom";
 export type ViewId = "learn" | "run" | "showgraph";
 
 /** A bottom-panel tab, by the id App uses. */
-export type ViewTab = "run" | "learn" | "runstate" | "showgraph";
+export type ViewTab = "execution" | "showgraph";
 
 export interface ViewInfo {
   id: ViewId;
@@ -29,7 +29,7 @@ export interface ViewInfo {
   label: string;
   /** The tab that shows it. */
   tab: ViewTab;
-  /** Other tabs whose content comes from it (Run State shows the run). */
+  /** Other tabs whose content comes from it. */
   alsoTabs: ViewTab[];
   /** May the automatic setting redo it? Learn never: training is slow and changes weights. */
   automatic: boolean;
@@ -41,8 +41,9 @@ export interface ViewInfo {
 }
 
 export const VIEWS: Record<ViewId, ViewInfo> = {
-  run: { id: "run", label: "Run results", tab: "run", alsoTabs: ["runstate"], automatic: true, after: ["learn"] },
-  learn: { id: "learn", label: "Learn", tab: "learn", alsoTabs: [], automatic: false, after: [] },
+  // #868: Run, Learn and Run State share the Execution tab.
+  run: { id: "run", label: "Run results", tab: "execution", alsoTabs: [], automatic: true, after: ["learn"] },
+  learn: { id: "learn", label: "Learn", tab: "execution", alsoTabs: [], automatic: false, after: [] },
   // show_graph redraws itself while its tab shows, and on opening; redrawing
   // a hidden one by itself would keep the model runner busy for nothing (#22).
   showgraph: { id: "showgraph", label: "show_graph", tab: "showgraph", alsoTabs: [], automatic: false, after: [] },

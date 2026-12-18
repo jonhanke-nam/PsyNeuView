@@ -22,7 +22,7 @@ Edit the model in place — here, the Logistic **gain** on a node, via the
 
 ## 3. Run again
 
-Switch back to the **Run** tab and **Run Model** again. The model runs with your
+Switch back to the **Execution** tab and **Run** again. The model runs with your
 edit applied, and your **inputs and layout persist** across the change — so you
 can tighten the edit-run loop while exploring a model's behavior.
 

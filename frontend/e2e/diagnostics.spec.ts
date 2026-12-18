@@ -8,7 +8,7 @@
  * open model and its path (the home folder as ~), the changed setting, the
  * run's start and finish with its outcome, and times in order.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { fixturePath } from "./fixtures";
 import { readFileSync, writeFileSync } from "fs";
 import path from "path";
@@ -57,8 +57,8 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     await expect(page.getByTestId("settings-panel")).toHaveCount(0);
 
     // A run.
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByText(/single_transfer\b.*trial/).first()).toBeVisible({ timeout: 30_000 });
     // Live progress (#357) shows trial text while the run is still going: wait
     // until the run has finished and been recorded before taking the snapshot.
@@ -80,7 +80,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
       expect.objectContaining({ open: true, path: expect.stringMatching(/single_transfer\.py$/), unsavedChanges: false, viewOnlyLock: false }),
     );
     expect(snap.state.ui.graph.pointer).toBe("hand");
-    expect(snap.state.ui.layout.activeBottomTab).toBe("run");
+    expect(snap.state.ui.layout.activeBottomTab).toBe("execution");
     expect(snap.state.ui.layout.settingsOpen).toBe(false);
     expect(snap.state.ui.layout.visiblePanes).toContain("graph");
     expect(snap.state.psyneulink.version).toBeTruthy();
@@ -146,7 +146,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     await prompt.fill(fixturePath("single_transfer"));
     await prompt.press("Enter");
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await page.locator(".react-flow__node").first().click();
 
     let snap = await snapshot(page);
@@ -155,7 +155,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     // The menu, from the one click listener, with the menu's name.
     expect(texts).toContain("menu: File › Open from path…");
     // A bottom tab, and a node selected on the canvas.
-    expect(texts).toContain("click: Bottom tabs › Run");
+    expect(texts).toContain("click: Bottom tabs › Execution");
     expect(texts.some((t) => /^canvas: Selected node /.test(t))).toBe(true);
     // Where this page load began, for the saved copy.
     expect(texts).toContain("logging: Page loaded");
@@ -168,7 +168,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     expect(snap.timeline.map((l) => line(l))).toEqual(
       expect.arrayContaining([
         "action: File › Open from path…",
-        "action: Bottom tabs › Run",
+        "action: Bottom tabs › Execution",
         expect.stringMatching(/^wait: start · POST \/api\/model\/load · (likely )?from: File › Open from path/),
         expect.stringMatching(/^wait: stop · POST \/api\/model\/load · [\d.]+ s · ok$/),
         expect.stringMatching(/^event: Opened .*single_transfer\.py$/),
@@ -188,7 +188,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     expect(snap.savedActivityError).toBeNull();
     await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     const savedTexts = async () => ((await (await page.request.get("/api/activity-log")).json()).current as any[]).map((e) => e.text);
-    await expect.poll(savedTexts, { timeout: 10_000 }).toEqual(expect.arrayContaining(["Page loaded", "File › Open from path…", "Bottom tabs › Run"]));
+    await expect.poll(savedTexts, { timeout: 10_000 }).toEqual(expect.arrayContaining(["Page loaded", "File › Open from path…", "Bottom tabs › Execution"]));
     const saved = await (await page.request.get("/api/activity-log")).json();
     expect(saved.current.every((e: any) => typeof e.page === "string" && e.page.length > 0)).toBe(true);
 

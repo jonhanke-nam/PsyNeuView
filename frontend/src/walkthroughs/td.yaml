@@ -91,9 +91,9 @@ steps:
 
   - id: train-conditioning
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
-      Open the Learn tab. conditioning is filled in: five trials, the cue on
+      Go to Learning, in the Execution tab. conditioning is filled in: five trials, the cue on
       throughout, and a reward of 1 in box [7]. Start learning. Over 20
       epochs the prediction error falls from about 0.06 to 0.
     say: >-
@@ -146,7 +146,7 @@ steps:
 
   - id: train-late-cue
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
       Now make the cue come on part-way through, as the light does in the
       notebook. Set Trials to 1, set the cue's boxes [0], [1] and [2] to 0,
@@ -197,7 +197,7 @@ steps:
       What the app can't do here: show the error at each timestep, as the
       notebook's Figure 5 does, so this walkthrough has told you where it is.
       The notebook's experiments are also bigger: 60 timesteps, 120 trials,
-      the reward withheld on some. The Learn tab draws one box per number,
+      the reward withheld on some. The Learning section draws one box per number,
       so the demo is scaled down.
     say: >-
       The notebook's plots and long experiments stay in the notebook.

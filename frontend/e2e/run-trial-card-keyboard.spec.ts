@@ -11,7 +11,7 @@
  * too, and Home and End go to the first and last cards.
  */
 import type { Page } from "@playwright/test";
-import { readOnlyTest as test, expect, closePalette } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, openExecution } from "./test-base";
 
 const focused = (page: Page) => page.locator(":focus");
 
@@ -33,10 +33,10 @@ test.describe("trial cards from the keyboard (#413)", { tag: "@ci" }, () => {
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     await closePalette(page);
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
 
     // Run from the keyboard.
-    await page.getByRole("button", { name: /Run Model/ }).focus();
+    await page.getByTestId("execution-run").focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("run-trial-card-3")).toBeVisible({ timeout: 60_000 });
     const cards = page.locator('[data-testid^="run-trial-card-"]');

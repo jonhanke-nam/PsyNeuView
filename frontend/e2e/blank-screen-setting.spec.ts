@@ -19,7 +19,7 @@ import { tmpdir } from "os";
 import path from "path";
 import { mutatingTest, readOnlyTest as test, expect, LAYOUT_BOTTOM_VISIBLE_KEY, LAYOUT_CODE_VISIBLE_KEY, openTutorials } from "./test-base";
 import { fixturePath, type FixtureName } from "./fixtures";
-import { EVERYTHING, GRAPH_ONLY, GRAPH_VISIBLE_KEY, PALETTE_OPEN_KEY, expectPanels, type Panels } from "./panels";
+import { EVERYTHING, GRAPH_ONLY, COMPONENTS_START_KEY, GRAPH_VISIBLE_KEY, expectPanels, type Panels } from "./panels";
 import { modLabel } from "./hostPlatform";
 import { tip } from "./tip";
 
@@ -49,12 +49,13 @@ async function startWith(
       localStorage.setItem(keys.code, String(p.code));
       localStorage.setItem(keys.graph, String(p.graph));
       localStorage.setItem(keys.bottom, String(p.bottom));
-      localStorage.setItem(keys.palette, String(p.palette));
+      // #858: the Components panel starts as its setting says at every launch.
+      localStorage.setItem(keys.palette, p.palette ? "open" : "strip");
       if (allow !== undefined) localStorage.setItem(allowKey, allow);
       if (load !== undefined) localStorage.setItem(loadKey, load);
     },
     [
-      { code: LAYOUT_CODE_VISIBLE_KEY, graph: GRAPH_VISIBLE_KEY, bottom: LAYOUT_BOTTOM_VISIBLE_KEY, palette: PALETTE_OPEN_KEY },
+      { code: LAYOUT_CODE_VISIBLE_KEY, graph: GRAPH_VISIBLE_KEY, bottom: LAYOUT_BOTTOM_VISIBLE_KEY, palette: COMPONENTS_START_KEY },
       layout,
       opts.allowBlank,
       ALLOW_BLANK_KEY,

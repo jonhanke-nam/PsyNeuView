@@ -5,7 +5,7 @@
  * Three booleans control which panes render in the App layout:
  *   - codeVisible   — the Python source editor (left)
  *   - graphVisible  — the graph canvas (top-right)
- *   - bottomVisible — the inspector / run / show_graph / style tabs (bottom-right)
+ *   - bottomVisible — the inspector / run / show_graph tabs (bottom-right)
  *
  * Invariant: at least one of these three is always visible, so the user can
  * never reach a fully-empty workspace. The Components panel (the palette) is a

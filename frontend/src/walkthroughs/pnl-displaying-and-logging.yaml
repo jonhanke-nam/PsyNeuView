@@ -50,7 +50,7 @@ steps:
 
   - id: run-it
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the four trials, stimuli. The Run tab's results list each trial's
       values for every node: what the Primer prints after each trial with its
@@ -100,23 +100,23 @@ steps:
 
   - id: run-state
     anchor:
-      testid: tab-run-state
+      testid: fold-execution.run-state
     instruct: >-
-      Click Run State. It shows the step you are on in detail: which nodes
+      Run state, below Inputs, shows the step you are on in detail: which nodes
       ran, and the value each one holds. This is the Primer's log entry for
       that time.
     say: >-
       Run State shows the current step in detail.
     done:
-      visible: panel-run-state
+      next: true
     act:
-      click: tab-run-state
+      next: true
 
   - id: export
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Back in the Run tab, each run is kept as a record under the results,
+      Back in the Execution tab, each run is kept as a record under the results,
       with Re-run, and export as JSON or YAML: every node's value on every
       trial, in a file. The Primer gets the same from its log as a numpy
       array, a dictionary, or CSV.
@@ -125,7 +125,7 @@ steps:
     done:
       visible: run-panel
     act:
-      click: tab-run
+      click: tab-execution
 
   - id: what-is-not-here
     anchor:

@@ -8,7 +8,7 @@
  * menu and opened with, each label shown as its text with its value beside it,
  * and running it sends the labels and reads the response by label.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -30,7 +30,7 @@ test("a declared input set written with labels opens in the Run tab as labels", 
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "sets-run-tab-on-open.png") });
   await expect(page.getByTestId("run-input-set")).toHaveValue("congruent_and_incongruent", { timeout: 10_000 });
@@ -43,7 +43,7 @@ test("a declared input set written with labels opens in the Run tab as labels", 
   const [request, response] = await Promise.all([
     page.waitForRequest((r) => r.url().endsWith("/api/model/run") && r.method() === "POST"),
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-    panel.getByRole("button", { name: /Run Model/ }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   expect(response.ok()).toBe(true);
   const sent = (request.postDataJSON() as { inputs: Record<string, unknown[]> }).inputs;

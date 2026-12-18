@@ -69,10 +69,10 @@ steps:
 
   - id: every-trial
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the four trials, stimuli. A parameter's value is its latest one,
-      but the Run tab keeps every trial: OUTPUT is [0.267, 0.733] on the
+      but the Execution tab keeps every trial: OUTPUT is [0.267, 0.733] on the
       first and [0.354, 0.646] on the last. The Primer reaches earlier values
       with get_previous, and keeps more of them with history_max_length.
     say: >-
@@ -111,7 +111,7 @@ steps:
 
   - id: run-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the four trials again. OUTPUT is more decisive, and the wrong way:
       [0.118, 0.882] on the first trial. With one unit near 0, the Conflict

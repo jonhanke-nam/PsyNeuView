@@ -11,7 +11,7 @@
  *  - the choice is remembered over a reload, and Settings ▸ Appearance shows
  *    and changes the same setting.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -123,10 +123,10 @@ test.describe("the Run panel docks on the right (#533)", { tag: "@ci" }, () => {
     expect(Math.abs(tab.y + tab.height / 2 - (panel.y + panel.height / 2))).toBeLessThanOrEqual(2);
 
     // Run: the inputs and results stack in one column; stepping works.
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await expect(page.getByTestId("run-columns")).toHaveAttribute("data-stacked", "true");
     await watchRunRowAndCard(page);
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
     await runPanelSettled(page);
     // The results come below the inputs, and the pinned Run row never covers

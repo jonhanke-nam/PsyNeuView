@@ -431,3 +431,59 @@ def test_settings_info_reports_whether_psyneulink_works():
     health = data["health"]
     assert health["status"] in {"ok", "not_installed", "source_missing", "import_failed", "unknown"}
     assert health["detail"]
+
+
+# ── The commit a copy without git history was built from (#854) ─────────
+
+
+def _no_git(*a, **kw):
+    raise FileNotFoundError("no git here")
+
+
+def test_included_copy_names_the_commit_its_release_build_recorded(monkeypatch, tmp_path):
+    (tmp_path / "BUNDLED_VERSION").write_text(
+        "version=0.6.29-rc5\nref=v0.6.29-rc5\nrepo=x/y\nreleased=2026-12-17T18:02:00Z\n"
+        "commit=12dc3c1e0123456789abcdef0123456789abcdef\n"
+    )
+    monkeypatch.setattr(si, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(si.subprocess, "check_output", _no_git)
+    assert si.get_psyneuview_info()["commit"] == "12dc3c1e"
+
+
+def test_page_build_info_names_the_commit_when_there_is_no_stamp(monkeypatch, tmp_path):
+    (tmp_path / "frontend" / "dist").mkdir(parents=True)
+    (tmp_path / "frontend" / "dist" / "build-info.json").write_text('{"commit": "12dc3c1e"}')
+    monkeypatch.setattr(si, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(si.subprocess, "check_output", _no_git)
+    assert si.get_psyneuview_info()["commit"] == "12dc3c1e"
+
+
+def test_a_copy_that_recorded_nothing_still_says_unknown(monkeypatch, tmp_path):
+    # A copy from before #854: no commit= line, a page built without git.
+    (tmp_path / "BUNDLED_VERSION").write_text("version=0.6.29\nref=v0.6.29\n")
+    (tmp_path / "frontend" / "dist").mkdir(parents=True)
+    (tmp_path / "frontend" / "dist" / "build-info.json").write_text('{"commit": null}')
+    monkeypatch.setattr(si, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(si.subprocess, "check_output", _no_git)
+    assert si.get_psyneuview_info()["commit"] == "unknown"
+
+
+def test_a_recorded_commit_must_look_like_one(tmp_path):
+    (tmp_path / "BUNDLED_VERSION").write_text("commit=--upload-pack=evil\n")
+    assert si.recorded_commit(tmp_path) is None
+
+
+def test_a_checkout_ignores_a_stale_page_build_and_asks_git(monkeypatch, tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "frontend" / "dist").mkdir(parents=True)
+    (tmp_path / "frontend" / "dist" / "build-info.json").write_text('{"commit": "aaaaaaaa"}')
+    monkeypatch.setattr(si, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(si.subprocess, "check_output", lambda *a, **kw: b"bbbbbbbb\n")
+    assert si.get_psyneuview_info()["commit"] == "bbbbbbbb"
+
+
+def test_an_unreadable_stamp_falls_back_to_the_page_build(monkeypatch, tmp_path):
+    (tmp_path / "BUNDLED_VERSION").write_bytes(b"version=0.6.29\ncommit=\xff\xfe\n")
+    (tmp_path / "frontend" / "dist").mkdir(parents=True)
+    (tmp_path / "frontend" / "dist" / "build-info.json").write_text('{"commit": "12dc3c1e"}')
+    assert si.recorded_commit(tmp_path) == "12dc3c1e"

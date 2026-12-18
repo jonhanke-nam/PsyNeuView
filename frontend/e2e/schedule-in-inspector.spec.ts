@@ -9,7 +9,7 @@ import type { Page } from "@playwright/test";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect, closePalette, clickCanvasNode, canvasNode } from "./test-base";
+import { mutatingTest as test, expect, closePalette, clickCanvasNode, canvasNode, openExecution } from "./test-base";
 import { openModel } from "./showGraphViews";
 
 const MODEL = `import psyneulink as pnl
@@ -237,8 +237,8 @@ comp.scheduler.add_condition(link, pnl.AtPass(2))
 
 test("the last run's counts are PsyNeuLink's, and say when they are out of date @ci", async ({ page }) => {
   await open(page, MODEL + "comp.scheduler.add_condition(B, pnl.AfterNCalls(A, 3))\n");
-  await page.getByTestId("tab-run").click();
-  await page.getByRole("button", { name: /Run Model/ }).click();
+  await openExecution(page);
+  await page.getByTestId("execution-run").click();
   await page.getByTestId("tab-inspector").click();
   await select(page, "B");
   const last = section(page).getByTestId("node-schedule-last-run");
