@@ -100,7 +100,7 @@ steps:
 
   - id: run-state
     anchor:
-      testid: execution-run-state
+      testid: fold-execution.run-state
     instruct: >-
       Run state, below Inputs, shows the step you are on in detail: which nodes
       ran, and the value each one holds. This is the Primer's log entry for

@@ -135,7 +135,7 @@ steps:
 
   - id: run-zeros
     anchor:
-      testid: tab-execution
+      testid: fold-execution.inputs
     instruct: >-
       Now give Input five zeros, 0, 0, 0, 0, 0, and run it. Both hidden units
       get 0, and Logistic of 0 is 0.5; each output unit gets 0.5 plus 0.5,
@@ -180,7 +180,7 @@ steps:
 
   - id: run-it-again
     anchor:
-      testid: tab-execution
+      testid: fold-execution.inputs
     instruct: >-
       Run the Primer's input again: 1, 4.7, 3.2, 6 and 2. The hidden units
       now differ: 1 minus 4.7 is -3.7, which gives about 0.024, and 3.2 minus

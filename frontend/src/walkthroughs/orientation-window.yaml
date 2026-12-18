@@ -109,7 +109,7 @@ steps:
 
   - id: the-learn-tab
     anchor:
-      testid: execution-learning
+      testid: fold-execution.learning
     instruct: >-
       Learn, beside Run, trains models that learn. Its training data and the
       loss as it falls are here, under Learning.
@@ -122,7 +122,7 @@ steps:
 
   - id: the-run-state-tab
     anchor:
-      testid: execution-run-state
+      testid: fold-execution.run-state
     instruct: >-
       Further down is Run state. After a run, it shows what every node holds at the step
       you are looking at, as you step through the run.

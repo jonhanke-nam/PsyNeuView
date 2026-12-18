@@ -99,6 +99,26 @@ export function coveredByDialog(el: Element, doc: Document = document): boolean 
   return !modals.some((m) => m.contains(el));
 }
 
+/** An anchor whose top is scrolled above its scrolling container: bring the top into view. */
+function topIntoView(el: Element) {
+  // A panel that scrolls itself: from its top too.
+  const own = getComputedStyle(el).overflowY;
+  if ((own === "auto" || own === "scroll") && el.scrollTop > 0) el.scrollTo?.({ top: 0 });
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o !== "auto" && o !== "scroll") continue;
+    if (el.getBoundingClientRect().top < p.getBoundingClientRect().top - 1) el.scrollIntoView?.({ block: "start", inline: "nearest" });
+    return;
+  }
+}
+
+/** A bottom tab that is open: its panel back to the top (#868). */
+function scrollOpenTabToTop(testid: string) {
+  if (!testid.startsWith("tab-")) return;
+  const panel = document.querySelector<HTMLElement>(`[data-testid="panel-${cssEscape(testid.slice(4))}"]`);
+  if (panel && panel.offsetParent !== null) panel.parentElement?.scrollTo({ top: 0 });
+}
+
 /** Unfold every folded section (FoldSection) an anchor sits in (#868). */
 function unfoldAround(el: Element) {
   const model = useModelStore.getState().filePath;
@@ -240,7 +260,14 @@ export function TourOverlay() {
         // An anchor inside a folded section (the Execution tab's Inputs,
         // #868) is in the page but not shown: unfold the sections around it.
         unfoldAround(el);
+        // A step that points at the bottom tab already open ("run it again")
+        // shows that tab's panel from the top, where its controls are, not
+        // scrolled to wherever an earlier step left it (#868).
+        scrollOpenTabToTop(step.anchor.testid);
         el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        // A tall anchor (a whole panel) that "nearest" left with its top
+        // scrolled away: show it from its top, where its ring goes (#868).
+        topIntoView(el);
       }
       const box = el && !coveredByDialog(el) ? el.getBoundingClientRect() : undefined;
       const next = box && (box.width > 0 || box.height > 0) ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
