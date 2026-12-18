@@ -36,6 +36,8 @@ test("the show_graph tab is last, muted, tagged (to be removed), and still draws
   expect(ids[ids.length - 1]).toBe("tab-show_graph");
   // #863: Style is the Graph Style ▾ menu now, not a tab.
   expect(ids).not.toContain("tab-style");
+  // #868: Run, Learn and Run State are the one Execution tab now.
+  for (const old of ["tab-run", "tab-learn", "tab-run-state"]) expect(ids).not.toContain(old);
 
   // Tagged, with the reason as its tooltip and in its name.
   await expect(tab).toHaveText("show_graph(to be removed)");
@@ -50,7 +52,7 @@ test("the show_graph tab is last, muted, tagged (to be removed), and still draws
       return { color: s.color, fontSize: s.fontSize };
     });
   const inspector = await look("tab-inspector");
-  await page.getByTestId("tab-run").click();
+  await page.getByTestId("tab-execution").click();
   const unchosen = await look("tab-inspector");
   expect(await look("tab-show_graph")).toEqual(unchosen);
   expect(inspector.fontSize).toBe(unchosen.fontSize);
