@@ -9,7 +9,8 @@
  * the parts that rebuild the graph (Controller, Learning, CIMs, Inactive),
  * which were the More menu (#338) — is in one persistent pop-up, Advanced
  * Graph View Options ▾ (GraphViewOptionsMenu, #123), so the bar stays short
- * (the clean look, #109).
+ * (the clean look, #109). Beside it, Graph Style ▾ (GraphStyleMenu, #863):
+ * the role and line colors, arrowheads and spacing, once the Style tab.
  */
 
 import { useCallback } from "react";
@@ -22,6 +23,7 @@ import { LAYOUT_STYLES } from "@/stores/graphLayoutDefaultStore";
 import { toggleColours } from "@/components/common/toolbarStyles";
 import { rebuildGraph } from "@/utils/graphView";
 import { GraphViewOptionsMenu } from "./GraphViewOptionsMenu";
+import { GraphStyleMenu } from "./GraphStyleMenu";
 
 export function GraphToolbar() {
   const filePath = useModelStore((s) => s.filePath);
@@ -224,6 +226,7 @@ export function GraphToolbar() {
         expandAll={expandAll}
         collapseAll={collapseAll}
       />
+      <GraphStyleMenu />
     </div>
   );
 }

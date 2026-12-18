@@ -200,6 +200,7 @@ test("the Inspector and the toolbars keep their row heights", { tag: "@ci" }, as
   // The view toggles moved into Advanced Graph View Options (#123); its
   // button and Layout: Auto/Custom keep the toggles' height.
   await expectHeight(page.getByTestId("graph-view-options-button"), BASELINE.graphToolbarButton, "Advanced Graph View Options ▾");
+  await expectHeight(page.getByTestId("graph-style-button"), BASELINE.graphToolbarButton, "Graph Style ▾ (#863)");
   await expectHeight(page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ }), BASELINE.graphToolbarButton, "Layout: Auto/Custom");
 
   await clickCanvasNode(page, "B");
