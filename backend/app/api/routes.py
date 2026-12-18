@@ -4210,8 +4210,9 @@ def _seed_library_layout(path: Path) -> None:
         if model_identity(path).source != "library":
             return
         bundled = _bundled_layout_for(path)
-        if bundled is not None:
-            reference_layout.seed(str(path), bundled)
+        if bundled is not None and reference_layout.seed(str(path), bundled):
+            # #861: it now has this reference layout; keep its fingerprint.
+            reference_layout.record(str(path), bundled, working_copies.working_copies_dir())
     except Exception:  # noqa: BLE001 — seeding must never fail an open
         return
 
