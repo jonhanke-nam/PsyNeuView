@@ -77,9 +77,9 @@ steps:
 
   - id: run-b
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Open the Run tab. b_is_7_8_9 is filled in: the notebook's b, 7, 8 and 9.
+      Open the Execution tab. b_is_7_8_9 is filled in: the notebook's b, 7, 8 and 9.
       Run it. vector_c comes out as 50 and 122.
     say: >-
       Run the notebook's vector, 7, 8, 9.
@@ -110,7 +110,7 @@ steps:
 
   - id: times-a-matrix
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Pick columns_of_B from the Trial set menu and run it: two trials, 7, 8, 9
       and then 10, 11, 12, the two columns of the notebook's B. The outputs,
@@ -131,7 +131,7 @@ steps:
 
   - id: identity
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Now pick identity and run it: three trials, 1, 0, 0, then 0, 1, 0, then
       0, 0, 1, the rows of the identity matrix. Each picks out one row of
@@ -174,7 +174,7 @@ steps:
 
   - id: which-output
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Pick b_is_7_8_9 again and run it. vector_c is now 113 and 122. Only the
       first output moved, by 9 × 7 = 63, since only its weight from the first
@@ -214,7 +214,7 @@ steps:
 
   - id: scaled
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Pick identity and run it again. vector_b passes on 2, 0, 0, then 0, 2,
       0, then 0, 0, 2, and every output doubles: 20 and 8, then 4 and 10,

@@ -81,9 +81,9 @@ steps:
 
   - id: run-noisy
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Open the Run tab. noisy_Z is filled in: the notebook's own noisy Z, with
+      Open the Execution tab. noisy_Z is filled in: the notebook's own noisy Z, with
       four pixels wrong, units 6, 11, 14 and 18. There are six trials. The
       first puts the cue in. The other five have no input, so each one is an
       update driven only by the network's own weights. Run it.
@@ -126,7 +126,7 @@ steps:
       Press ▶ on the trace bar to step from trial 1 to trial 2, one update.
       The trial 2 card is now the one stepping, and its grid is a clean Z:
       the four wrong pixels flipped together. hopfield's value on the canvas
-      draws the same letter, small, and the Run State tab draws it large as
+      draws the same letter, small, and the Run state section draws it large as
       you step.
     say: >-
       Step one update forward, and watch the letter clean up.
@@ -154,7 +154,7 @@ steps:
 
   - id: in-between
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Pick A_over_Z from the Trial set menu and run it: A's top two rows over Z's
       bottom three, as trial 1's grid shows. It looks like a bit of both, but
@@ -228,7 +228,7 @@ steps:
     instruct: >-
       What this isn't: the notebook does this in numpy. Its add_noise makes
       a new random cue each run; here the cues are fixed, but you can type
-      your own in the Run tab. The grid view is kept with the model, so
+      your own in the Execution tab. The grid view is kept with the model, so
       hopfield opens as a grid next time; switch it back to list for the
       numbers. For the exercise, see the notebook, 2_hopfield_networks, in
       the course's 1_dynamics_in_perception.

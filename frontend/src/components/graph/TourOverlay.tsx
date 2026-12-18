@@ -31,6 +31,7 @@ import { useTourProgress } from "@/hooks/useTourProgress";
 import { useCatalogOpener } from "@/stores/catalogOpenerStore";
 import { useModelStore } from "@/stores/modelStore";
 import { usePaletteStore } from "@/stores/paletteStore";
+import { sectionKey, useSectionFolds } from "@/stores/sectionFoldsStore";
 import { ringColor, ringWidth, useTourHighlightStore } from "@/stores/tourHighlightStore";
 import { tourIdFromUrl, useTourStore } from "@/stores/tourStore";
 import { isOnScreen, toScreenRect, type NodeBox } from "@/utils/offscreenNodes";
@@ -96,6 +97,14 @@ export function coveredByDialog(el: Element, doc: Document = document): boolean 
   const modals = Array.from(doc.querySelectorAll('[role="dialog"][aria-modal="true"]'));
   if (modals.length === 0) return false;
   return !modals.some((m) => m.contains(el));
+}
+
+/** Unfold every folded section (FoldSection) an anchor sits in (#868). */
+function unfoldAround(el: Element) {
+  const model = useModelStore.getState().filePath;
+  for (let fold = el.closest('[data-section][data-open="false"]'); fold; fold = fold.parentElement?.closest('[data-section][data-open="false"]') ?? null) {
+    useSectionFolds.getState().setOpen(sectionKey(model, fold.getAttribute("data-section")!), true);
+  }
 }
 
 /** How long a menu step's anchor may be missing before its menu is reopened. */
@@ -228,6 +237,9 @@ export function TourOverlay() {
       const stepKey = `${startCount}:${stepIndex}:${inMenu ? (inMenu.getAttribute("data-catalog-label") ?? "section") : "anchor"}`;
       if (el && scrolledFor.current !== stepKey) {
         scrolledFor.current = stepKey;
+        // An anchor inside a folded section (the Execution tab's Inputs,
+        // #868) is in the page but not shown: unfold the sections around it.
+        unfoldAround(el);
         el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }
       const box = el && !coveredByDialog(el) ? el.getBoundingClientRect() : undefined;

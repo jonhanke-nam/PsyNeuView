@@ -116,10 +116,10 @@ steps:
 
   - id: run-the-primer
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      In the Run tab, the demo opens with the Primer's input, primer_input:
-      1, 4.7, 3.2, 6 and 2. Press Run Model. Each hidden unit gets the sum of
+      In the Execution tab, the demo opens with the Primer's input, primer_input:
+      1, 4.7, 3.2, 6 and 2. Press Run. Each hidden unit gets the sum of
       all five, 16.9, so both are about 1, and each output unit gets 1 plus
       1: every output is about 0.881, as the Primer prints.
     say: >-
@@ -135,7 +135,7 @@ steps:
 
   - id: run-zeros
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Now give Input five zeros, 0, 0, 0, 0, 0, and run it. Both hidden units
       get 0, and Logistic of 0 is 0.5; each output unit gets 0.5 plus 0.5,
@@ -180,7 +180,7 @@ steps:
 
   - id: run-it-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the Primer's input again: 1, 4.7, 3.2, 6 and 2. The hidden units
       now differ: 1 minus 4.7 is -3.7, which gives about 0.024, and 3.2 minus

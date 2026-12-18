@@ -96,42 +96,42 @@ steps:
 
   - id: the-run-tab
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      The bottom panel has tabs. Click Run: it is where you give the model its
-      inputs and run it.
+      The bottom panel has tabs. Click Execution: it is where you give the model its
+      inputs under Inputs, and run it with Run.
     say: >-
       Run is where the model runs.
     done:
-      visible: panel-run
+      visible: panel-execution
     act:
-      click: tab-run
+      click: tab-execution
 
   - id: the-learn-tab
     anchor:
-      testid: tab-learn
+      testid: execution-learning
     instruct: >-
-      Click Learn. For models that learn, this is where you give them training
-      data and watch the loss fall.
+      Learn, beside Run, trains models that learn. Its training data and the
+      loss as it falls are here, under Learning.
     say: >-
       Learn is for models that learn.
     done:
-      visible: panel-learn
+      next: true
     act:
-      click: tab-learn
+      next: true
 
   - id: the-run-state-tab
     anchor:
-      testid: tab-run-state
+      testid: execution-run-state
     instruct: >-
-      Click Run State. After a run, it shows what every node holds at the step
+      Further down is Run state. After a run, it shows what every node holds at the step
       you are looking at, as you step through the run.
     say: >-
       Run State is for looking inside a run, one step at a time.
     done:
-      visible: panel-run-state
+      next: true
     act:
-      click: tab-run-state
+      next: true
 
   - id: back-to-inspector
     anchor:

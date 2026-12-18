@@ -46,9 +46,9 @@ steps:
 
   - id: learn-and
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
-      Teach it AND. Open the Learn tab: the demo declares the course's training
+      Teach it AND. Go to Learning, in the Execution tab: the demo declares the course's training
       sets, and and_gate is already filled in (the four patterns, targets 0, 0,
       0, 1, 50 epochs). Start learning. The loss falls from about 0.32 to under
       0.001: it has learned AND.
@@ -66,7 +66,7 @@ steps:
 
   - id: try-xor
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
       Now XOR: pick xor_gate in the Trial set menu (targets 0, 1, 1, 0) and train
       again. The loss

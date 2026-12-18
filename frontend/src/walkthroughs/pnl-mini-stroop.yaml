@@ -315,10 +315,10 @@ steps:
 
   - id: congruent-trial
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      A congruent trial: blue ink, and the word "blue". In the Run tab, set
-      colors to [0, 1] and words to [0, 1], and press Run Model. response
+      A congruent trial: blue ink, and the word "blue". In the Execution tab, set
+      colors to [0, 1] and words to [0, 1], and press Run. response
       gives about 0.5 and 0.924: the red unit gets nothing, so it sits at
       the Logistic's midpoint, and the blue unit gets 1 from the ink and 1.5
       from the word, 2.5 in all.
@@ -336,7 +336,7 @@ steps:
 
   - id: incongruent-trial
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       An incongruent trial: red ink, and the word "blue". Set colors to
       [1, 0], keep words at [0, 1], and run again. response gives about

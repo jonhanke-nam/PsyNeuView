@@ -23,16 +23,16 @@ view: nested                    # the view it was written for (#428)
 steps:
   - id: the-run-tab
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       This is the Bistable Attractor demo: two units that inhibit each other.
-      Click the Run tab.
+      Click the Execution tab.
     say: >-
-      Two units that inhibit each other. Open the Run tab.
+      Two units that inhibit each other. Open the Execution tab.
     done:
-      visible: panel-run
+      visible: panel-execution
     act:
-      click: tab-run
+      click: tab-execution
 
   - id: declared-inputs
     anchor:
@@ -54,7 +54,7 @@ steps:
   - id: run
     anchor:
       testid: run-panel
-    instruct: Press Run Model.
+    instruct: Press Run.
     say: >-
       Run the model.
     done:
@@ -94,23 +94,23 @@ steps:
 
   - id: run-state
     anchor:
-      testid: tab-run-state
+      testid: execution-run-state
     instruct: >-
-      Click Run State. It shows the step you are on in detail: which nodes ran,
+      Run state, below Inputs, shows the step you are on in detail: which nodes ran,
       and what each one holds.
     say: >-
       Run State shows the current step in detail.
     done:
-      visible: panel-run-state
+      next: true
     act:
-      click: tab-run-state
+      next: true
 
   - id: another-set
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Back in the Run tab, pick steady_difference from the Trial set menu and press
-      Run Model again. The inputs now differ on every trial, and the two units
+      Back under Inputs, pick steady_difference from the Trial set menu and press
+      Run again. The inputs now differ on every trial, and the two units
       pull apart instead of settling together.
     say: >-
       Pick the other input set and run again: this time the units pull apart.
@@ -124,7 +124,7 @@ steps:
 
   - id: learn
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     pointer: true
     instruct: >-
       Briefly: the Learn tab is for models that learn. It takes inputs and

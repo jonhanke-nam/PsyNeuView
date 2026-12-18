@@ -73,10 +73,10 @@ steps:
 
   - id: execute-2
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      The notebook executes the mechanism with 2. In the Run tab, set
-      input_node's one trial to 2 and press Run Model. output_node gives 2:
+      The notebook executes the mechanism with 2. In the Execution tab, set
+      input_node's one trial to 2 and press Run. output_node gives 2:
       slope 1 times 2, plus intercept 0.
     say: >-
       Run it with an input of 2. The output is 2.
@@ -109,7 +109,7 @@ steps:
 
   - id: execute-4
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run it with an input of 4. output_node gives 12: 3 times 4. The slope
       scales the input.
@@ -164,7 +164,7 @@ steps:
 
   - id: execute-3
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run it with an input of 3. output_node gives 17: 4 times 3 is 12, plus
       5. That is the whole of a Linear mechanism.
@@ -199,7 +199,7 @@ steps:
 
   - id: execute-minus-2
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       The notebook executes it with -2. Run it with an input of -2.
       output_node gives about 0.119: the input is a point on the x axis, and

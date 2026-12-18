@@ -91,11 +91,11 @@ steps:
 
   - id: run-four-trials
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      In the Run tab, the demo opens with the script's run, stimuli: four
+      In the Execution tab, the demo opens with the script's run, stimuli: four
       incongruent trials, red ink and the word green, naming the color. Press
-      Run Model. CONTROL runs at the end of each trial, so each trial's gain
+      Run. CONTROL runs at the end of each trial, so each trial's gain
       is the conflict of the one before: 0.49, then 0.52, 0.55 and 0.57. The
       instruction strengthens, and the chance of answering red rises: 0.024,
       0.038, 0.061, 0.088. Control helps, but too slowly; the word still
@@ -136,7 +136,7 @@ steps:
 
   - id: control-wins
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Now the first trial goes as before, a chance of red of 0.024, but its
       conflict, 0.98, sets a gain twice as high for the next. The chance of
@@ -155,7 +155,7 @@ steps:
       testid: run-panel
     instruct: >-
       What this isn't: the Primer prints each trial with a call_after_trial
-      function and animates the run, which the Run tab's results and trace
+      function and animates the run, which the Execution tab's results and trace
       stand in for. Its printout shows the model recovering by its third
       trial; PsyNeuLink 0.20.2.0 needs the doubled weight for that. Control
       that runs simulations to choose its allocation, the expected value of

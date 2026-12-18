@@ -20,7 +20,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import yaml from "js-yaml";
 
-import { canvasNode, clickCanvasNode, fitGraph } from "./test-base";
+import { canvasNode, clickCanvasNode, fitGraph, openExecution } from "./test-base";
 import { tip } from "./tip";
 
 export interface TourStep {
@@ -347,12 +347,13 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
   }
   if (step.act?.pickSet) {
     const { tab, name } = step.act.pickSet;
-    await page.getByTestId(`tab-${tab}`).click();
+    // #868: both in the Execution tab, under Inputs or Learning.
+    await openExecution(page, tab === "run" ? "inputs" : "learning");
     const menu = page.getByTestId(tab === "run" ? "run-input-set" : "learn-training-set");
     await expect(menu, `no "From" menu in the ${tab} tab`).toBeVisible({ timeout: 10_000 });
     await menu.selectOption(name);
     if (tab === "learn") {
-      await page.getByRole("button", { name: "Start Learning" }).click();
+      await page.getByTestId("execution-learn").click();
       // As with train: wait on the step's own check, not the final-loss line.
       await untilDone(120_000);
       return;
@@ -361,7 +362,7 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
   }
   if (step.act?.train) {
     const { inputs, targets = {}, epochs } = step.act.train;
-    await page.getByTestId("tab-learn").click();
+    await openExecution(page, "learning");
     // The trial count first: it reshapes every grid. Every node's list has the
     // same length, since a training set is one list of trials. A model with no
     // targets (Hebbian) takes it from its inputs.
@@ -382,7 +383,7 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
       }
     }
     await page.getByTestId("learn-epochs").fill(String(epochs));
-    await page.getByRole("button", { name: "Start Learning" }).click();
+    await page.getByTestId("execution-learn").click();
     // Wait on the step's own check, not the "final loss … after N epochs"
     // line: on a second training that line is still showing from the first.
     // The check passes only once *these* targets have finished training.
@@ -410,7 +411,7 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     // would do for ten trials rather than editing twenty cells. Pasting one
     // node's rows sets the shared trial count and zero-pads the others, so
     // filling the nodes in turn gives the right grid.
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     // Paste CSV is on each node's card, which the by-node arrangement shows
     // (#331 made by trial the default).
     const byNode = page.getByTestId("run-grouping").getByRole("button", { name: "By node" });
@@ -439,7 +440,7 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
     if (!step.act.runModel) return;
   }
   if (step.act?.runModel) {
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     // The step's own `done` is what decides completion; this only keeps the
     // driver from racing ahead while the backend is still executing. Wait
     // for this run's answer, then its results: a second run's click found
@@ -449,7 +450,7 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
       (r) => r.url().includes("/api/model/run") && r.request().method() === "POST",
       { timeout: 300_000 },
     );
-    await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
+    await page.getByTestId("run-panel").getByTestId("execution-run").click();
     await ran;
     await expect(
       page.getByTestId("run-panel").getByText(/Results \(\d+ trials?\)/),
