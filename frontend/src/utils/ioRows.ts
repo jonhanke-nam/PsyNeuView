@@ -11,8 +11,9 @@
  * anyone's way. A node in a loop (role CYCLE) is not held to the outputs' row
  * either: PsyNeuLink marks every node of a model's final loop as an output,
  * and the loop's own structure places them (#860, loopRows.ts); it still
- * keeps above the inputs. Composition frames are not judged, and are only
- * kept clear of.
+ * keeps above the inputs. (Layered, which doesn't place loops that way yet,
+ * still puts them on the outputs' row: `loopsAreOutputs`.) Composition frames
+ * are not judged, and are only kept clear of.
  *
  * "Below" and "above" are by position, as the #217 test measures them: two
  * boxes are on the same row when their centres are within a quarter of their
@@ -45,12 +46,12 @@ const rolesOf = (n: Node): string[] =>
   (((n.data as { roles?: string[] } | undefined)?.roles) ?? []).map((r) => r.toUpperCase());
 
 /** What a node is for the rule; null for anything that is not a mechanism node. */
-export function ioKind(n: Node): IoKind | null {
+export function ioKind(n: Node, loopsAreOutputs = false): IoKind | null {
   if (n.type !== "mechanismNode") return null;
   const roles = rolesOf(n);
   const input = roles.includes("INPUT");
   // #860: an output in a loop is placed by the loop, not on the outputs' row.
-  const output = roles.includes("OUTPUT") && (input || !roles.includes("CYCLE"));
+  const output = roles.includes("OUTPUT") && (input || loopsAreOutputs || !roles.includes("CYCLE"));
   if (input && output) return "both";
   if (input) return "input";
   if (output) return "output";
@@ -102,8 +103,8 @@ interface Level {
   aboveOutputs: Node[];
 }
 
-function sort(members: Node[]): Level {
-  const kind = new Map(members.map((n) => [n.id, ioKind(n)]));
+function sort(members: Node[], loopsAreOutputs = false): Level {
+  const kind = new Map(members.map((n) => [n.id, ioKind(n, loopsAreOutputs)]));
   const is = (n: Node, ...k: IoKind[]) => k.includes(kind.get(n.id) as IoKind);
   return {
     inputs: members.filter((n) => is(n, "input")),
@@ -113,8 +114,8 @@ function sort(members: Node[]): Level {
   };
 }
 
-function levelViolations(members: Node[], at: string): string[] {
-  const { inputs, outputs, belowInputs, aboveOutputs } = sort(members);
+function levelViolations(members: Node[], at: string, loopsAreOutputs = false): string[] {
+  const { inputs, outputs, belowInputs, aboveOutputs } = sort(members, loopsAreOutputs);
   const out: string[] = [];
   const name = (n: Node) => ((n.data as { label?: string } | undefined)?.label ?? n.id);
   for (let a = 1; a < inputs.length; a++) {
@@ -184,15 +185,15 @@ function setRow(row: Node[], centre: number): void {
 }
 
 /** Tidy one composition's nodes, in place; true if anything moved. */
-function tidyLevel(members: Node[]): boolean {
-  const { inputs, outputs, belowInputs, aboveOutputs } = sort(members);
+function tidyLevel(members: Node[], loopsAreOutputs = false): boolean {
+  const { inputs, outputs, belowInputs, aboveOutputs } = sort(members, loopsAreOutputs);
   const at = (n: Node) => `${n.position.x},${n.position.y}`;
   const before = new Map(members.map((n) => [n.id, at(n)]));
   const gap = rowGap(members);
 
   // Inputs: the lowest input's row if everything else is on it or above it;
   // otherwise a new row below everything.
-  const inputsOk = levelViolations([...inputs, ...belowInputs], "").filter((v) => v.startsWith("input")).length === 0;
+  const inputsOk = levelViolations([...inputs, ...belowInputs], "", loopsAreOutputs).filter((v) => v.startsWith("input")).length === 0;
   if (inputs.length && !inputsOk) {
     const lowest = Math.max(...inputs.map((n) => cy(boxOf(n))));
     const clear = (c: number) => belowInputs.every((n) => !above({ ...boxOf(inputs[0]), y: c - sizeOf(inputs[0]).h / 2 }, boxOf(n)));
@@ -205,7 +206,7 @@ function tidyLevel(members: Node[]): boolean {
 
   // Outputs: likewise, the highest output's row, or a new row above
   // everything but the apparatus.
-  const outputsOk = levelViolations([...outputs, ...aboveOutputs], "").filter((v) => v.startsWith("output")).length === 0;
+  const outputsOk = levelViolations([...outputs, ...aboveOutputs], "", loopsAreOutputs).filter((v) => v.startsWith("output")).length === 0;
   if (outputs.length && !outputsOk) {
     const highest = Math.min(...outputs.map((n) => cy(boxOf(n))));
     const clear = (c: number) => aboveOutputs.every((n) => !above(boxOf(n), { ...boxOf(outputs[0]), y: c - sizeOf(outputs[0]).h / 2 }));
@@ -304,6 +305,12 @@ function makeRoom(frame: Node, siblings: Node[], old: Box, by: { dw: number; dh:
 
 export interface TidyOptions {
   /**
+   * Put a loop's nodes on the outputs' row too, as PsyNeuLink marks them
+   * (#860): for Layered, which doesn't give a loop rows of its own. Like
+   * show_graph does (loopRows.ts), so there they are left where it puts them.
+   */
+  loopsAreOutputs?: boolean;
+  /**
    * Close up the empty rows tidying leaves, and let frames shrink to fit:
    * for an automatic layout, which is being made anew. Off for Tidy on a
    * layout of your own, which moves only what it has to.
@@ -334,7 +341,7 @@ export function tidyIoRows(nodes: Node[], options: TidyOptions = {}): { nodes: N
   const was = new Map([...byLevel].map(([parent, members]) => [parent, extentOf(members)]));
   for (const [parent, members] of order) {
     const widest = Math.max(widestGap(members), rowGap(members));
-    if (tidyLevel(members) && options.closeUp) closeUp(members, widest);
+    if (tidyLevel(members, !!options.loopsAreOutputs) && options.closeUp) closeUp(members, widest);
     const frame = parent ? byId.get(parent) : undefined;
     if (!frame || !members.some((n) => before.get(n.id) !== at(n))) continue;
     const old = boxOf(frame);

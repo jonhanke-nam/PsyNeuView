@@ -15,8 +15,8 @@
  * holds for every node that isn't in a loop.
  *
  * `loopLevels` is the rule; `releaseLoopOutputs` applies it to show_graph's
- * description, for the automatic layout Like show_graph, and layout.ts applies
- * it to Layered.
+ * description, for the automatic layout Like show_graph, the default. Layered
+ * doesn't use it yet: there a loop's nodes stay on the outputs' row.
  */
 
 export interface LoopEdge {
@@ -196,7 +196,8 @@ export function releaseLoopOutputs(dot: string): string {
   const drop = new Set<number>();
   for (const b of blocks) {
     if (b.rank !== "sink" && b.rank !== "max") continue;
-    const inLoop = b.members.filter((m) => levels.has(m.name));
+    // A node that is an input too is left where it is, as ioRows.ts leaves it.
+    const inLoop = b.members.filter((m) => levels.has(m.name) && !inputs.includes(m.name));
     if (inLoop.length === 0) continue;
     const top = Math.max(...inLoop.map((m) => levels.get(m.name)!));
     const rows = new Map<number, string[]>();

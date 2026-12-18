@@ -43,6 +43,12 @@ describe("releaseLoopOutputs", () => {
     expect(releaseLoopOutputs(dot)).toBe(dot);
   });
 
+  it("leaves a loop node that is an input too where it is (a two-node attractor)", () => {
+    const dot =
+      'digraph g {\n\ta -> b\n\tb -> a\n\t{\n\t\trank=source\n\t\ta\n\t}\n\t{\n\t\trank=sink\n\t\ta\n\t\tb\n\t}\n}';
+    expect(releaseLoopOutputs(dot)).toBe(dot);
+  });
+
   it("keeps only the loop's furthest node on the top row", () => {
     const out = releaseLoopOutputs(HORSE_RACE);
     const sink = /\{\s*rank=sink([^}]*)\}/.exec(out)![1].trim().split(/\s+/);
