@@ -14,8 +14,8 @@
  * (stores/nodeOutlineStore.ts), that the heavier outlines follow. And
  * whether scheduling-condition arrows are drawn (#53): hidden by default (#123).
  * And how the Components panel starts (#113): the icon strip by default, or
- * the word list. Only on a new install or after Reset panel layout; after
- * that it opens however it was left (#553). The Panels group has the Reset
+ * the word list, at every launch and after Reset panel layout (#858); an
+ * open or fold during a session isn't carried over. The Panels group has the Reset
  * panel layout button, the same action as View ▸ Reset panel layout.
  * And the app's text size (#111): Small, Default or Large, remembered per
  * browser (stores/textSizeStore.ts). And whether a node shows its "view
@@ -410,9 +410,9 @@ function ComponentsStartRow() {
         search box and the list of sections; as the icon strip, it is a narrow
         column of icons. The arrow tab on the panel's right edge (‹ when open,
         › in the strip) switches it, as do ⌘4 and View ▸
-        Components panel. After that it opens however you left it. This is how
-        it starts the first time, and after Reset panel layout (under Panels
-        below, or in the View menu).
+        Components panel, for the rest of the session. Every time PsyNeuView
+        opens, and after Reset panel layout (under Panels below, or in the
+        View menu), the panel starts as chosen here.
       </SettingLabel>
       <select
         id="setting-components-start"

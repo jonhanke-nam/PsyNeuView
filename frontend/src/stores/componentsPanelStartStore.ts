@@ -1,12 +1,12 @@
 /**
  * How the Components panel starts: Settings ▸ Appearance. (#113)
  *
- * Open as the narrow icon strip by default (#345), or as the word list (the
- * search box and the sections, folded closed). A stored choice is kept. This
- * setting decides how the panel starts on a new install, and after Reset
- * panel layout (#582); otherwise it opens however it was left, open or folded
- * (paletteStore.ts). The panel's own ◀/› tab (and ⌘4) opens or folds it
- * without changing the setting (one control per setting). Remembered per
+ * Closed, as the narrow icon strip, by default (#345), or open, as the word
+ * list (the search box and the sections, folded closed). A stored choice is
+ * kept. This setting decides how the panel starts at every launch (#858), and
+ * after Reset panel layout (#582); opening or folding it during a session
+ * isn't carried over (paletteStore.ts). The panel's own ◀/› tab (and ⌘4)
+ * opens or folds it without changing the setting (one control per setting). Remembered per
  * browser; inside the Mac app the app keeps `psyneuview.` keys across
  * launches. Storage can be blocked, so every access is wrapped and the
  * default stands in.
@@ -21,8 +21,8 @@ export const COMPONENTS_START_KEY = "psyneuview.components.start";
 export const DEFAULT_COMPONENTS_START: ComponentsStart = "strip";
 
 export const COMPONENTS_STARTS: { id: ComponentsStart; label: string }[] = [
-  { id: "strip", label: "Starts as the icon strip" },
-  { id: "open", label: "Starts open, as the word list" },
+  { id: "strip", label: "Closed (icon strip)" },
+  { id: "open", label: "Open (word list)" },
 ];
 
 export function isComponentsStart(v: unknown): v is ComponentsStart {
