@@ -99,6 +99,10 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await page.getByTestId("graph-view-options-button").click();
     await escapeClosesDialog(page, page.getByTestId("graph-view-options-menu"));
 
+    // Graph Style (#863), the Style tab until then: the same kind of panel.
+    await page.getByTestId("graph-style-button").click();
+    await escapeClosesDialog(page, page.getByTestId("graph-style-menu"));
+
     await page.getByTestId("snippet-menu-button").click();
     await escapeClosesMenu(page, page.getByTestId("snippet-menu"));
 

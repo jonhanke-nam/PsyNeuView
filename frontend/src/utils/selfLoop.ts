@@ -50,7 +50,7 @@ const LOOP_HEAD_LENGTH = 20;
 
 /**
  * How far out the loops reach for an arrowhead `headLength` units long (it
- * follows the line width and the Style tab): a longer one would otherwise
+ * follows the line width and the Graph Style ▾ menu): a longer one would otherwise
  * cover the loop it ends. Only the reach grows; the opening stays, so the
  * loop still fits between the node's other lines.
  */

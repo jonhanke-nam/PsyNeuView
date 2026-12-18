@@ -16,7 +16,6 @@ import { useTrialSetRequest } from "./utils/trialSets";
 import { SHOW_GRAPH_RETIRING_NOTE, ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
 import { RunStatePanel } from "./components/inspector/RunStatePanel";
 import { TraceControls } from "./components/graph/TraceControls";
-import { GraphStylePanel } from "./components/graph/GraphStylePanel";
 import { ScheduleQuestion } from "./components/inspector/scheduling/ScheduleQuestion";
 import { AssistantPanel } from "./components/assistant/AssistantPanel";
 import { useAssistantStore } from "./stores/assistantStore";
@@ -70,7 +69,7 @@ import { installDiagnostics, noteUiFact } from "./utils/diagnostics";
 import "./stores/textSizeStore";
 import "./stores/reduceMotionStore";
 
-type BottomTab = "inspector" | "run" | "learn" | "runstate" | "showgraph" | "style" | "assistant";
+type BottomTab = "inspector" | "run" | "learn" | "runstate" | "showgraph" | "assistant";
 
 export default function App() {
   const [bottomTab, setBottomTab] = useState<BottomTab>("inspector");
@@ -361,11 +360,7 @@ export default function App() {
                               outOfDate={outOfDateTabs.has("runstate")}
                               onClick={() => setBottomTab("runstate")}
                             />
-                            <TabButton
-                              label="Style"
-                              active={bottomTab === "style"}
-                              onClick={() => setBottomTab("style")}
-                            />
+                            {/* Style is the Graph Style ▾ menu above the graph now (#863). */}
                             {/* The AI assistant (#179): only while it is turned on in Settings. */}
                             {assistantOn && (
                               <TabButton
@@ -409,9 +404,6 @@ export default function App() {
                             </div>
                             <div style={{ display: bottomTab === "showgraph" ? "block" : "none", height: "100%" }}>
                               <ShowGraphPanel active={bottomTab === "showgraph"} />
-                            </div>
-                            <div style={{ display: bottomTab === "style" ? "block" : "none", height: "100%" }}>
-                              <GraphStylePanel />
                             </div>
                             {assistantOn && (
                               <div data-testid="panel-assistant" style={{ display: bottomTab === "assistant" ? "block" : "none", height: "100%" }}>

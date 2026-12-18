@@ -1,7 +1,8 @@
 /**
  * #864: the show_graph tab is on its way out. It is the last tab, its label
  * stays muted, it is tagged "(to be removed)", and it says why on hover and
- * in a line at its top. It still opens and draws, as before.
+ * in a line at its top. It still opens and draws, as before. There is no
+ * Style tab (#863 made it a menu).
  */
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -33,6 +34,8 @@ test("the show_graph tab is last, muted, tagged (to be removed), and still draws
     els.map((el) => el.getAttribute("data-testid")),
   );
   expect(ids[ids.length - 1]).toBe("tab-show_graph");
+  // #863: Style is the Graph Style ▾ menu now, not a tab.
+  expect(ids).not.toContain("tab-style");
 
   // Tagged, with the reason as its tooltip and in its name.
   await expect(tab).toHaveText("show_graph(to be removed)");

@@ -14,7 +14,7 @@
  *    (utils/separateCourses.ts, `clearCourses`).
  *
  * Remembered per browser, like the line width (edgeLineStore). Replaces the
- * Style tab's "Edge ↔ node clearance" slider, which now links here.
+ * Style tab's "Edge ↔ node clearance" slider; the Graph Style ▾ menu links here.
  */
 
 import { create } from "zustand";

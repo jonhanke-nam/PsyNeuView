@@ -27,6 +27,13 @@ The graph toolbar controls how the model is drawn:
   By default a node shows just its name, as `show_graph()` draws it, with its
   role in the outline colour; **Type and role tags** adds each node's tags and
   its function (for example `f: Logistic`), and is remembered once you choose.
+- **Graph Style ▾** — beside it, the graph's colors and sizes (the Style tab
+  until #863): **Node Role Colors** and **Edge Colors** (pick, then **Apply**;
+  **Reset** goes back to show_graph's colors), **Arrows** (arrowhead size and
+  placement) and **Edge Spacing**, which change the graph as you move them.
+  The line width, the gap between lines and nodes, and the node outlines are
+  in Settings ▸ Appearance; the panel links to each. It closes like Advanced
+  Graph View Options.
 - The **view selector** (the composition dropdown) — switch between one
   composition's own view (the outermost shows the whole model, with nested
   compositions folded) and the **Nested (all compositions)** view (below).
