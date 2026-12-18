@@ -45,7 +45,9 @@ import { cachedSourceHash } from "@/utils/sourceHash";
 import { askInstallModes } from "@/utils/installModes";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { learnModeFor, useExecutionMode } from "@/stores/executionModeStore";
-import { learnBlocked, NO_LEARN, useLearnControl } from "@/stores/learnControlStore";
+import { learnBlocked, NO_LEARN, runBlocksLearn, useLearnControl } from "@/stores/learnControlStore";
+import { useRunActivity } from "@/stores/runActivityStore";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 
 interface PortInfo {
@@ -655,6 +657,8 @@ export function LearnPanel() {
   const neverFinishes = useNeverFinishes(compositionName, learnTrials);
   const handleStart = useCallback(async () => {
     if (!filePath || !compositionName) return;
+    // #880: Run and Learn lock each other; while a run is going, Learn waits.
+    if (useRunActivity.getState().running) return;
     // #799: as for a run, in every execution mode: training waits for its trials too.
     const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, learnTrials);
     if (why) {
@@ -759,8 +763,14 @@ export function LearnPanel() {
     }
   }, [filePath, compositionName, inputCells, targetCells, inputNodes, targetNodes, epochs, learningRate, executionMode, subscribe, learnSettings]);
 
+  // #882: Stop learning has been asked for; the training is ending.
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    if (phase !== "running" && phase !== "submitting") setStopping(false);
+  }, [phase]);
   const handleCancel = useCallback(async () => {
     if (!jobId) return;
+    setStopping(true);
     try {
       await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
       // Terminal "canceled" arrives over the SSE stream.
@@ -791,9 +801,13 @@ export function LearnPanel() {
   const cancelRef = useRef(handleCancel);
   cancelRef.current = handleCancel;
   const learnable = !!filePath && !emptyModel && learnableComps.length > 0;
+  // #880: Run and Learn lock each other; while a run is going, Learn waits.
+  const runGoing = useRunActivity((s) => s.running);
+  const stopKeys = useShortcutKeys("app.stop");
   const learnWhy = learnBlocked({
     learnable,
     composition: compositionName,
+    runInProgress: runGoing ? runBlocksLearn(stopKeys) : null,
     neverFinishes: neverFinishes ? cantFinish(neverFinishes) : null,
     cellsValid: allCellsValid,
     rateValid: lrValid,
@@ -808,9 +822,10 @@ export function LearnPanel() {
       progress: learnProgress,
       start: () => void startRef.current(),
       cancel: () => void cancelRef.current(),
+      stopping,
       neverFinishes: neverFinishes ? { why: neverFinishes, trials: learnTrials } : null,
     });
-  }, [learnable, learnWhy, learnBusy, learnProgress, neverFinishes, learnTrials]);
+  }, [learnable, learnWhy, learnBusy, learnProgress, neverFinishes, learnTrials, stopping]);
   useEffect(() => () => useLearnControl.getState().publish(NO_LEARN), []);
 
   // ---- Render -------------------------------------------------------------
@@ -1022,7 +1037,7 @@ export function LearnPanel() {
           {phase === "done" && (
             <PnlCallLine call={result?.pnlCall} reason={result?.executionModeReason} />
           )}
-          {phase === "canceled" && <span style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>Training canceled.</span>}
+          {phase === "canceled" && <span style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>Learning stopped.</span>}
           {phase === "error" && (
             <span style={{ color: "var(--pnv-danger)", whiteSpace: "pre-wrap" }}>{error}</span>
           )}

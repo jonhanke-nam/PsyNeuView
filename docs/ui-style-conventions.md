@@ -106,7 +106,7 @@ padding, font size or colour of its own.
 | Kind | Looks | Size | Use it for |
 |---|---|---|---|
 | `primary` | filled `--pnv-primary`, white text | 13px, 8×20 padding, radius 6 | the one action a dialog or a step is for: Save, Move, Apply & restart, Open, OK, Start part 1; in a panel, Run. **One per dialog.** |
-| `secondary` | outlined `--pnv-border` on `--pnv-surface` | the same | Cancel, the other answer (Maybe later, Keep my changes), Choose… beside a path field in a form; Reset and Learn beside Run, Cancel while training |
+| `secondary` | outlined `--pnv-border` on `--pnv-surface` | the same | Cancel, the other answer (Maybe later, Keep my changes), Choose… beside a path field in a form; Reset and Learn beside Run (Stop learning while training, #882) |
 | `small` | outlined `--pnv-border-light` on `--pnv-surface-muted` | 11px, 1×8 padding, radius 3 | an action in a row: Rename, Show in Finder, Copy path, Check now, Choose…, Reset…, Download diagnostics, Not now; + Add trial, Undo, Apply to cells, Import, Clear, Re-run |
 | `link` | text only, `--pnv-primary`, no border | inherits | a cross-reference that acts: Change in Developer, Keep your checkouts current; a fold toggle written as a sentence |
 | `danger` | outlined `--pnv-danger`, red text | as `small` | any button labelled Remove or Delete: Remove in Settings (a catalog, a known source, a managed copy, a kept release, and the confirming press), Remove Condition in the Inspector |
@@ -118,8 +118,8 @@ changes only the box; the colours, border and radius stay the kind's:
 | `size` | Text, padding | Height | Where |
 |---|---|---|---|
 | (none) | the kind's | 34px (primary, secondary), 17px (small, danger) | a dialog that always had 34px buttons (New model, Save a copy as…, Convert, the file-changed dialog); every row action |
-| `compact` | 13px, 6×14 | 30px | Settings' Close and every Settings button that was 30px (Apply & restart, Choose…), Move…, the orientation offer, the file browser's Open and Cancel; Reset, Run, Learn and its Cancel; Remove Condition; the error page's Reload |
-| `slim` | 13px, 3×14 | 24px | (none since #868: Learn and its Cancel are compact, in the Execution tab's row) |
+| `compact` | 13px, 6×14 | 30px | Settings' Close and every Settings button that was 30px (Apply & restart, Choose…), Move…, the orientation offer, the file browser's Open and Cancel; Reset, Run (Stop run while running), Learn (Stop learning while training); Remove Condition; the error page's Reload |
+| `slim` | 13px, 3×14 | 24px | (none since #868: Learn is compact, in the Execution tab's row) |
 | `tall` | 11px, 3×10 | 21px | a row of actions under a list: + Add trial, Import, Clear, Re-run, + Add Execution / Graph / Termination Condition; the Inspector's inline Save and Cancel (primary and secondary at row size); the Mac app's Browse… and Apply & restart, beside a 22px field; Convert to Standard Format and Revert to Original in Model Diagnostics |
 | `line` | 11px, line 18px, 0×6 | 20px | a button inside a condition's line (its ✕, Edit, a child's ✕) |
 | `icon` | 11px, line-height 1, 0×5 | 13px | the row × or + on a line of 11–13px text: a port header's + and ×, a trial's ✕, a recent run's ✕, a termination condition's ✕ |
@@ -156,8 +156,9 @@ gives the warning when it counts.
 
 A danger button at the regular size has no home yet; when it does, it is
 the same kind. (The Learn panel's filled red button turned out to be
-Cancel, shown while a job trains: not a Remove, so it is `secondary`, the
-other answer to Learn.)
+Cancel, shown while a job trains: not a Remove, so it was `secondary`. Since
+#882 Learn itself turns into Stop learning while it trains, and Run into Stop
+run, each keeping its own kind.)
 
 **Not a kind.** A control that happens to be a `<button>` but is not one of
 these — a sidebar item, a fold heading, a listbox row, a chip, a key

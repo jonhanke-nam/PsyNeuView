@@ -4,9 +4,9 @@
  * On Stroop — Basic, an all-zero trial never ends: the decision DDM gets no
  * drift, so it never reaches its threshold. "+ Add trial" now copies the last
  * trial instead of appending zeros; the zeros are typed in here. Run, then:
- * the Stop button ends the run, and the Run tab says it was stopped during
+ * Stop run (the Run button, turned into Stop while it runs, #882) ends the run, and the Run tab says it was stopped during
  * the added trial, with the finished trials' outputs kept; ⌘. (Ctrl+. elsewhere) stops the next
- * one; after 10 seconds the status bar says "Still running" with Cancel, which
+ * one; after 10 seconds the status bar says "Still running" with Stop, which
  * stops it too; and a 5-second time limit stops it, saying which trial and
  * why. Then, with the added trial fixed, a run finishes: a fresh engine, not
  * one left waiting behind the stuck run. Last, a reload during a stuck run
@@ -51,12 +51,13 @@ async function loadStroop(page: Page) {
   await expect(page.locator(".react-flow__edge").first()).toBeVisible({ timeout: 60_000 });
 }
 
-/** Start a run and wait until it is stuck on its last trial, with Stop shown. */
+/** Start a run and wait until it is stuck on its last trial, with Run turned into Stop run (#882). */
 async function startRun(panel: Locator, trials: number) {
-  await panel.getByTestId("execution-run").click();
-  await expect(panel.getByTestId("run-stop")).toBeVisible({ timeout: 30_000 });
+  const run = panel.getByTestId("execution-run");
+  await run.click();
+  await expect(run).toHaveText("Stop run", { timeout: 30_000 });
   // Its tooltip names this machine's Stop key: ⌘. on a Mac, Ctrl+. on Linux CI.
-  await expect(panel.getByTestId("run-stop")).toHaveAttribute("data-tip", `Stop the run (${modLabel(".")})`);
+  await expect(run).toHaveAttribute("data-tip", `Stop the run (${modLabel(".")})`);
   await expect(panel.getByTestId("run-trial-progress-live")).toHaveText(
     `Trial ${trials - 1} of ${trials} finished`, { timeout: 30_000 });
 }
@@ -68,10 +69,10 @@ async function expectStopped(panel: Locator, trials: number) {
   const kept = alert.getByTestId("run-partial-results");
   await expect(kept).toContainText(`${trials - 1 === 1 ? "1 trial" : `${trials - 1} trials`} finished before it stopped`);
   await expect(kept).toContainText(`Trial ${trials - 1}:`);
-  await expect(panel.getByTestId("run-stop")).toHaveCount(0);
+  await expect(panel.getByTestId("execution-run")).toHaveText("Run");
 }
 
-test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and the time limit end a run that never finishes, and the next run works", { tag: "@ci" }, async ({ page }) => {
+test("Add trial copies the last trial; Stop run, ⌘. and Still running's Stop and the time limit end a run that never finishes, and the next run works", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   await loadStroop(page);
   await openExecution(page);
@@ -93,10 +94,11 @@ test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and
   // An all-zero last trial: the decision never reaches its threshold.
   for (const n of NODES) await panel.getByTestId(`run-trial-input-${n}-${added}`).fill("[0, 0]");
 
-  // 1. The Stop button.
+  // 1. Stop run: the Run button itself, while it runs (#882).
   await startRun(panel, added);
+  await expect(panel.getByTestId("run-stop")).toHaveCount(0); // no separate Stop any more
   await shot(page, "02-running-with-stop", panel);
-  await panel.getByTestId("run-stop").click();
+  await panel.getByTestId("execution-run").click();
   await expectStopped(panel, added);
   await shot(page, "03-stopped-finished-trials-kept", panel);
 
@@ -105,11 +107,12 @@ test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and
   await page.keyboard.press("ControlOrMeta+.");
   await expectStopped(panel, added);
 
-  // 3. After 10 seconds the status bar says it is still running, with Cancel.
+  // 3. After 10 seconds the status bar says it is still running, with Stop.
   await startRun(panel, added);
   const cancel = page.getByTestId("status-cancel-run");
   await expect(cancel).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("status-message")).toHaveText("Still running the model…");
+  await expect(cancel).toHaveText("Stop");
   await shot(page, "04-still-running-with-cancel");
   await cancel.click();
   await expectStopped(panel, added);

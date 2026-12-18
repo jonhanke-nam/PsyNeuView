@@ -197,7 +197,7 @@ export const SHORTCUTS: Shortcut[] = [
     // experimental assistant on, its answer (#179). Two shortcuts on one key
     // would conflict, so it is one; the run is stopped first.
     id: "app.stop",
-    label: "Stop the run or the assistant",
+    label: "Stop the run, the learning or the assistant",
     // There is no Run menu among the areas (#292); Edit is where Stop sits in
     // most editors' menus beside Undo and Redo.
     group: "Edit",
