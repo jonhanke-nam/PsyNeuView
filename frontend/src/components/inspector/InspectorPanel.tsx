@@ -28,6 +28,7 @@ import { OrderingArrow } from "./scheduling/OrderingArrow";
 import { ScheduleOverview } from "./scheduling/ScheduleOverview";
 import { useScrollToSchedule } from "./scheduling/useScrollToSchedule";
 import { portRenameProblem, renamePort, renameProjection, renameNode, setNodeSize } from "@/utils/nodeActions";
+import { READ_ONLY_ELEMENT_NAMES_TIP, READ_ONLY_PORT_RENAME_TIP, sayReadOnlyRename } from "@/utils/readOnlyRename";
 import { nodeNameProblem, sizeProblem, sizeText } from "@/utils/nodeNameSize";
 import { formatTraceValue } from "@/utils/traceValues";
 import {
@@ -1794,6 +1795,8 @@ function PortsSection({
           // #656: only a port the code writes can be taken out of it.
           canRemove={kindInCode(kind, p.name) !== null}
           readOnly={readOnly}
+          // #867: a read-only model's port names say why they can't be renamed.
+          renameBlocked={modelReadOnly}
           shapeTitle={
             kind === "output"
               ? "Output port shape is fixed by the mechanism's function (it indexes into owner.value) — not editable independently."
@@ -1882,6 +1885,7 @@ function PortRow({
   attachedProjections,
   canRemove,
   readOnly,
+  renameBlocked = false,
   shapeTitle,
   fontScale,
   onRename,
@@ -1903,6 +1907,8 @@ function PortRow({
   attachedProjections: number;
   canRemove: boolean;
   readOnly: boolean;
+  /** #867: the model is read only: the name is text that says why it can't be renamed. */
+  renameBlocked?: boolean;
   shapeTitle: string;
   fontScale: number;
   onRename: (newName: string) => void;
@@ -1977,6 +1983,18 @@ function PortRow({
     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
       {readOnly ? (
         <span style={{ fontSize: s(13) }}>{name}</span>
+      ) : renameBlocked ? (
+        // #867: where the rename would be, the same box and place, saying why
+        // on hover, and briefly with Save a copy as… on a double-click.
+        <span
+          data-testid={`port-name-${name}`}
+          data-rename-blocked="read-only"
+          data-tip={READ_ONLY_PORT_RENAME_TIP}
+          onDoubleClick={() => sayReadOnlyRename(READ_ONLY_PORT_RENAME_TIP)}
+          style={{ fontSize: s(13), padding: "1px 4px", border: "1px solid transparent", cursor: "default" }}
+        >
+          {name}
+        </span>
       ) : (
         <input
           type="text"
@@ -2048,7 +2066,17 @@ function PortRow({
       size={shape.length > 0 ? shape[shape.length - 1] : 0}
       names={elementNames}
       editable={!!onSetElementNames && !namesReadOnly && !namesFromCode}
-      why={namesFromCode ? "Named in the model's code, so they are changed there." : namesReadOnly ? "The model is read only." : null}
+      why={
+        namesFromCode
+          ? "Named in the model's code, so they are changed there."
+          : namesReadOnly
+            ? readOnly
+              ? "This node is view only."
+              : READ_ONLY_ELEMENT_NAMES_TIP
+            : null
+      }
+      // #867: a double-click on a read-only model's names says why, with Save a copy as….
+      onBlockedDoubleClick={namesReadOnly && !readOnly && !namesFromCode ? () => sayReadOnlyRename(READ_ONLY_ELEMENT_NAMES_TIP) : undefined}
       fontScale={fontScale}
       onSave={(names) => onSetElementNames?.(names)}
     />
@@ -2106,6 +2134,7 @@ function ElementNamesRow({
   why,
   fontScale,
   onSave,
+  onBlockedDoubleClick,
 }: {
   portName: string;
   size: number;
@@ -2114,6 +2143,8 @@ function ElementNamesRow({
   why: string | null;
   fontScale: number;
   onSave: (names: string[]) => void;
+  /** #867: the names can't be changed here because the model is read only. */
+  onBlockedDoubleClick?: () => void;
 }) {
   const s = (base: number) => Math.round(base * fontScale);
   const count = Math.max(size, names?.length ?? 0);
@@ -2155,6 +2186,7 @@ function ElementNamesRow({
           : `Element names. ${why ?? ""}`.trim()
       }
       data-testid="port-element-names"
+      onDoubleClick={editable ? undefined : onBlockedDoubleClick}
       onBlur={(e) => {
         // Saved once focus leaves the row, not between its fields.
         if (editable && !e.currentTarget.contains(e.relatedTarget as Node | null)) commit();
