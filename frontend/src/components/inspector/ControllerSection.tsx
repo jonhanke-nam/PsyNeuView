@@ -5,21 +5,34 @@
  */
 
 import { Button } from "@/components/common/Button";
+import { FoldSection } from "@/components/common/FoldSection";
 import { controllerItemsFor } from "@/components/graph/controllerMenuItems";
 import { useModelStore } from "@/stores/modelStore";
+import type { CompositionControlInfo } from "@/utils/controllerSpec";
 
-export function ControllerSection({ composition, fontPx }: { composition: string | undefined; fontPx: (n: number) => number }) {
+/** The model view's Controller header (#865): folded, saying "none", with no controller. */
+export function controllerFold(info: CompositionControlInfo | undefined): { defaultOpen: boolean; note?: string } {
+  return info?.controller ? { defaultOpen: true } : { defaultOpen: false, note: "none" };
+}
+
+export function ControllerSection({
+  composition,
+  fontPx,
+  fold,
+}: {
+  composition: string | undefined;
+  fontPx: (n: number) => number;
+  /** A foldable section (#865) remembered under this name: folded, and "none" in its header, when there is no controller. */
+  fold?: string;
+}) {
   const info = useModelStore((s) => (composition ? s.compositionControl[composition] : undefined));
   if (!composition || !info) return null;
   const items = controllerItemsFor(composition)!;
   const ctrl = info.controller;
   const settings = ctrl?.settings;
   const line = { fontSize: fontPx(12), color: "var(--pnv-text-secondary)", marginBottom: 3, paddingLeft: 4 };
-  return (
-    <div data-testid="inspector-controller" style={{ marginBottom: 16 }}>
-      <div style={{ fontSize: fontPx(12), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}>
-        Controller
-      </div>
+  const body = (
+    <>
       {ctrl ? (
         <>
           <div style={line}>
@@ -48,6 +61,21 @@ export function ControllerSection({ composition, fontPx }: { composition: string
           <Button kind="secondary" data-testid="inspector-controller-remove" onClick={items.onRemove}>Remove controller</Button>
         )}
       </div>
+    </>
+  );
+  if (fold) {
+    return (
+      <FoldSection section={fold} title="Controller" {...controllerFold(info)} fontPx={fontPx} testId="inspector-controller">
+        {body}
+      </FoldSection>
+    );
+  }
+  return (
+    <div data-testid="inspector-controller" style={{ marginBottom: 16 }}>
+      <div style={{ fontSize: fontPx(12), fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 6, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}>
+        Controller
+      </div>
+      {body}
     </div>
   );
 }

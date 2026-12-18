@@ -48,6 +48,7 @@ import { paletteColor } from "@/utils/paletteColor";
 import { addHidden, hiddenPartsOf, isHidden, NOTHING_HIDDEN, type HiddenCounts } from "@/utils/viewParts";
 import { LEARNED_PROJECTION_NODE, learnedProjectionsFor, placeLearnedProjections, splitLearnedProjections, type ShowGraphLearning } from "@/utils/learnedProjections";
 import { LINE_DASH, lookFromShowGraph, projectionLookFor, showGraphEdgesByPair, type ShowGraphEdge } from "@/utils/projectionLook";
+import { modelParts, NO_PARTS, type ModelParts } from "@/utils/modelParts";
 
 // #407: shape of an entry in the model's sidecar bundle list. Kind is a
 // well-known identifier the backend understands for /api/model/sidecar
@@ -411,6 +412,8 @@ interface ModelState {
   compositionNames: string[];
   /** The compositions as the last build lists them, with their nodes' names: an edit finds its composition here. */
   compositionList: { varName?: string; name?: string; nodes: { name?: string; varName?: string }[] }[];
+  /** The model's compositions, mechanisms and projections, each once (#865): the Inspector's Components section. */
+  modelParts: ModelParts;
   activeComposition: string | null;
   // #763: executionModes is the per-composition capability matrix from the
   // backend (structure x install availability). Absent on models loaded by an
@@ -818,6 +821,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   lineMap: {},
   compositionNames: [],
   compositionList: [],
+  modelParts: NO_PARTS,
   activeComposition: null,
   compositionMeta: {},
   compositionControl: {},
@@ -2297,6 +2301,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
         name: c.name,
         nodes: (c.nodes || []).map((n: any) => ({ name: n.name, varName: n.varName })),
       })),
+      modelParts: modelParts(allComps),
       compositionNames: compNames, activeComposition: activeComp, compositionMeta, compositionControl,
       compositionDisplayNames,
       compositionOptions,

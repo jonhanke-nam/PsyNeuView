@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { Button } from "@/components/common/Button";
-import { DisclosureDetails } from "@/components/common/Disclosure";
+import { FoldSection } from "@/components/common/FoldSection";
 import { useConditionCatalog } from "@/stores/conditionCatalogStore";
 import { useModelStore } from "@/stores/modelStore";
 import { everyOtherNode, stopSentence, stopStart, partsText, type Schedule, type StopRule } from "@/utils/schedule";
@@ -35,12 +35,11 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
   if (nodes.length === 0) return <div data-testid="schedule-empty" style={faint(s)}>With no nodes yet, there is nothing to schedule.</div>;
   return (
     <div data-testid="schedule-overview" data-schedule="overview" style={{ marginTop: 10 }}>
-      <DisclosureDetails
-        defaultOpen
-        remember="schedule.overview"
-        summary={<span style={{ fontSize: s(13), fontWeight: 600, color: "var(--pnv-text-body)" }}>{title}<TitleSign kind={never?.level ?? endless?.level ?? (schedule.conditions.length + schedule.ordering.length > 0 ? "condition" : null)} /></span>}
-        summaryTestId="schedule-overview-fold"
-        summaryStyle={{ borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3, marginBottom: 6, cursor: "pointer" }}
+      <FoldSection
+        section={`schedule:${[...schedule.path, schedule.name].join("/")}`}
+        fontPx={s}
+        style={{ marginTop: 0 }}
+        title={<>{title}<TitleSign kind={never?.level ?? endless?.level ?? (schedule.conditions.length + schedule.ordering.length > 0 ? "condition" : null)} /></>}
       >
         <div style={{ fontSize: s(12), color: "var(--pnv-text-body)", lineHeight: 1.5 }}>
           <NeverFinishesBox schedule={schedule} fontPx={s} />
@@ -111,7 +110,7 @@ export function ScheduleOverview({ schedule, fontPx: s, title = "Scheduling" }: 
           {endless && <TroubleNote testId="schedule-no-limit" trouble={endless} fontPx={s} />}
           {schedule.stops.map((rule) => <Stop key={rule.scale} schedule={schedule} rule={rule} nested={nested} fontPx={s} />)}
         </div>
-      </DisclosureDetails>
+      </FoldSection>
     </div>
   );
 }
