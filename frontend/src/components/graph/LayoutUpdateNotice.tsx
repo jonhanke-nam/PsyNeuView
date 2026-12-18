@@ -49,7 +49,8 @@ export function LayoutUpdateNotice() {
       const resp = await fetch("/api/model/reference-layout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file_path: offer.path, choice }),
+        // #861: the answer is for this offer, whatever was saved since.
+        body: JSON.stringify({ file_path: offer.path, choice, reference: offer.reference ?? null }),
       });
       if (!resp.ok) throw new Error((await resp.json().catch(() => null))?.detail ?? resp.statusText);
       const out = await resp.json();
@@ -62,10 +63,15 @@ export function LayoutUpdateNotice() {
       if (why) throw new Error(why);
       addNotification(
         "success",
-        `Now showing the updated reference layout. Yours is kept as the layout "${out.kept}" (code editor ▸ Layout).`,
+        out.kept
+          ? `Now showing the updated reference layout. Yours is kept as the layout "${out.kept}" (code editor ▸ Layout).`
+          : "Now showing the updated reference layout.",
         8000,
       );
     } catch (e) {
+      // Never silently: say what happened, and take the question down, since
+      // it can't be answered as it stands (#861).
+      clear();
       addNotification("error", `Couldn't change the layout: ${e instanceof Error ? e.message : e}`);
     } finally {
       setBusy(false);
