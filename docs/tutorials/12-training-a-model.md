@@ -96,8 +96,8 @@ they settle into their final pattern.
 - [x] An **AutodiffComposition** trains under PyTorch; a **Composition** with a
       learning pathway or learning mechanism trains under Python. A model with
       neither says so in the Learning section.
-- [x] **Learn** runs training as a job with **live per-epoch progress**
-      and a **Cancel** button.
+- [x] **Learn** runs training as a job with **live per-epoch progress**;
+      while it trains, Learn becomes **Stop learning** (or press ⌘.).
 - [x] A stopped training **keeps the weights of the epochs that finished**,
       and the Learning section offers **Go back to the weights before this
       learning**. Learn has its own time limit (Settings ▸ General ▸ Running
