@@ -50,7 +50,8 @@ comp.add_projection(sender=A, receiver=B)
 #: answer it for the two-node model.
 PEC_ANSWERS = {
     # PsyNeuLink up to 0.21.1 takes a bare list of values; its devel now
-    # requires an explicit dictionary and rejects the list (see below).
+    # requires an explicit dictionary, and a range for a continuous solver
+    # (see below; #893).
     "parameters": '{("slope", A): [1, 2]}',
     "outcome_variables": "[B]",
     "optimization_function": "pnl.PECOptimizationFunction(method='differential_evolution')",
@@ -127,8 +128,9 @@ def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailabl
     loaded = _add_and_load(tmp_path, type_name, params)
     if (type_name == "ParameterEstimationComposition"
             and "must be explicit dictionaries" in str(loaded.get("error") or "")):
-        # Newer PsyNeuLink: the same search space, written as a dictionary.
-        params = {**PEC_ANSWERS, "parameters": '{("slope", A): {"values": [1, 2]}}'}
+        # Newer PsyNeuLink: a dictionary, and for this continuous solver
+        # (differential evolution) a range, not a list of values.
+        params = {**PEC_ANSWERS, "parameters": '{("slope", A): {"bounds": (1, 2)}}'}
         loaded = _add_and_load(tmp_path, type_name, params)
     assert not loaded.get("error"), f"{type_name}: {loaded.get('error')}"
 
