@@ -365,3 +365,22 @@ export async function clickCanvasNode(page: import("@playwright/test").Page, nam
 }
 
 export { expect };
+
+/**
+ * Open the Execution tab (#868), which took the place of the Run, Learn and
+ * Run State tabs, and unfold the sections asked for: Inputs unless told
+ * otherwise. A section a model doesn't show (no model loaded yet) is skipped.
+ */
+export async function openExecution(
+  page: import("@playwright/test").Page,
+  ...sections: ("inputs" | "learning" | "run-state")[]
+) {
+  await page.getByTestId("tab-execution").click();
+  for (const s of sections.length ? sections : (["inputs"] as const)) {
+    const fold = page.getByTestId(`fold-execution.${s}`);
+    await fold.waitFor({ timeout: 5000 }).catch(() => {});
+    if ((await fold.count()) === 0) continue;
+    if ((await fold.getAttribute("aria-expanded")) !== "true") await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+  }
+}
