@@ -1,6 +1,9 @@
 /**
  * Graph Style Panel — customize role colors, edge colors, and border widths.
  * Matches show_graph's show_graph_attributes customization.
+ *
+ * The body of the Graph Style ▾ menu in the bar above the graph
+ * (GraphStyleMenu, #863); it was the lower panel's Style tab.
  */
 
 import { useState } from "react";
@@ -33,7 +36,12 @@ function defaultEdgeColors(): Record<string, string> {
   return Object.fromEntries(Object.entries(STYLED_EDGES).map(([type, token]) => [type, paletteHex(token) ?? ""]));
 }
 
-export function GraphStylePanel() {
+export function GraphStylePanel({ onOpenSettings }: { onOpenSettings?: () => void } = {}) {
+  // A link to Settings: the menu closes first (#863), then Settings opens.
+  const toSettings = () => {
+    onOpenSettings?.();
+    openSettings("appearance");
+  };
   const [roleColors, setRoleColors] = useState<Record<string, string>>(
     () => useGraphSettings.getState().customRoleColors || defaultRoleColors()
   );
@@ -97,7 +105,7 @@ export function GraphStylePanel() {
       </div>
       {/* One control per setting (#107): the line width lives in Settings. */}
       <div style={{ marginBottom: 6 }}>
-        <Button kind="link" data-testid="style-edge-line-link" onClick={() => openSettings("appearance")}>
+        <Button kind="link" data-testid="style-edge-line-link" onClick={toSettings}>
           Line width: Settings ▸ Appearance ▸ Lines between nodes
         </Button>
       </div>
@@ -145,7 +153,7 @@ export function GraphStylePanel() {
       </div>
       {/* One control per setting (#42): the gap between lines and nodes lives in Settings (#525). */}
       <div style={{ marginBottom: 6 }}>
-        <Button kind="link" data-testid="style-line-node-gap-link" onClick={() => openSettings("appearance")}>
+        <Button kind="link" data-testid="style-line-node-gap-link" onClick={toSettings}>
           Edge ↔ node gap: Settings ▸ Appearance ▸ Lines between nodes
         </Button>
       </div>
@@ -155,7 +163,7 @@ export function GraphStylePanel() {
       </div>
       {/* One control per setting (#42): the outline widths live in Settings. */}
       <div style={{ marginBottom: 6 }}>
-        <Button kind="link" data-testid="style-node-outlines-link" onClick={() => openSettings("appearance")}>
+        <Button kind="link" data-testid="style-node-outlines-link" onClick={toSettings}>
           Outline width: Settings ▸ Appearance ▸ Node outlines
         </Button>
       </div>
