@@ -112,11 +112,20 @@ function topIntoView(el: Element) {
   }
 }
 
-/** A bottom tab that is open: its panel back to the top (#868). */
-function scrollOpenTabToTop(testid: string) {
+/**
+ * A step that points at a bottom tab: the panel showing below the tabs goes
+ * back to its top (#868). Its top is padding and its row of controls, so the
+ * tab's ring has clear room below it, and a step that says "run it again"
+ * shows the Run button, not wherever an earlier step left the panel.
+ */
+function scrollBottomPanelToTop(testid: string) {
   if (!testid.startsWith("tab-")) return;
-  const panel = document.querySelector<HTMLElement>(`[data-testid="panel-${cssEscape(testid.slice(4))}"]`);
-  if (panel && panel.offsetParent !== null) panel.parentElement?.scrollTo({ top: 0 });
+  const open = Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="panel-"]')).find((p) => p.offsetParent !== null);
+  if (!open) return;
+  open.parentElement?.scrollTo?.({ top: 0 });
+  // A panel that scrolls itself (the Execution tab's run-panel).
+  const inner = open.firstElementChild as HTMLElement | null;
+  if (inner && inner.scrollTop > 0) inner.scrollTo?.({ top: 0 });
 }
 
 /** Unfold every folded section (FoldSection) an anchor sits in (#868). */
@@ -260,10 +269,7 @@ export function TourOverlay() {
         // An anchor inside a folded section (the Execution tab's Inputs,
         // #868) is in the page but not shown: unfold the sections around it.
         unfoldAround(el);
-        // A step that points at the bottom tab already open ("run it again")
-        // shows that tab's panel from the top, where its controls are, not
-        // scrolled to wherever an earlier step left it (#868).
-        scrollOpenTabToTop(step.anchor.testid);
+        scrollBottomPanelToTop(step.anchor.testid);
         el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
         // A tall anchor (a whole panel) that "nearest" left with its top
         // scrolled away: show it from its top, where its ring goes (#868).
