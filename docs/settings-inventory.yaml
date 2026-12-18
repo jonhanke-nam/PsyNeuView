@@ -1785,7 +1785,7 @@ elsewhere:
   - id: panel-layout
     label: Which panels show (graph, code editor, Inspector panel, Components panel)
     home: toolbar ▸ View menu ▸ Panels (data-testid layout-menu-panel-<graph|code|bottom|palette>), and the keyboard (Mod+1 to Mod+4, listed under Settings ▸ Keyboard shortcuts, #191)
-    storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible; the Mac app keeps psyneuview_ keys). The Components panel is not remembered: it starts as components-start says at every launch (#858)
+    storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible; the Mac app keeps psyneuview_ keys). The Components panel is not remembered; it starts as components-start says at every launch (#858)
     notes: >-
       The graph alone by default (#189): the code editor and the Inspector
       panel start hidden, and come back from the View menu, View ▸ Layouts, or
