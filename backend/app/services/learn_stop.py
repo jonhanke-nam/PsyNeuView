@@ -9,9 +9,13 @@ answer within ``GRACE_SECONDS`` is ended as before, keeping nothing.
 
 In the worker (job mode only):
 
-* ``install()`` sets the handler. The signal raises ``LearnStopped`` (a
-  ``BaseException``, so no ``except Exception`` in a model or library
-  swallows it) wherever the training is, even mid-epoch.
+* ``install()`` sets the handler. The signal only marks the stop as asked
+  for: raising from a signal handler lands wherever the training is, inside
+  PyTorch or PsyNeuLink, and on Linux under load that once left a stopped
+  PyTorch training unable to answer. The training stops at the next safe
+  point instead: the end of a trial (``check()``, from the trial hook) or of
+  an epoch, raising ``LearnStopped`` (a ``BaseException``, so no ``except
+  Exception`` in a model or library swallows it).
 * ``epoch_done(epoch, value, comp)`` after each epoch keeps a copy of the
   weights and the epoch's value. A partly done epoch is never kept: its
   weights are half-updated.
@@ -32,34 +36,35 @@ class LearnStopped(BaseException):
     """Stop was asked for. Not an ``Exception``, so nothing swallows it."""
 
 
-_state: dict = {"epochs": [], "weights": None, "stopping": False}
+_state: dict = {"epochs": [], "weights": None, "stopping": False, "asked": False}
 
 
 def _on_signal(signum, frame):
-    if _state["stopping"]:
-        return  # once is enough; the answer is on its way
-    _state["stopping"] = True
-    raise LearnStopped()
+    _state["asked"] = True
 
 
 def install() -> None:
     """Listen for Stop. Only in a job's own worker, in its main thread."""
-    _state.update(epochs=[], weights=None, stopping=False)
+    _state.update(epochs=[], weights=None, stopping=False, asked=False)
     signal.signal(STOP_SIGNAL, _on_signal)
 
 
+def check() -> None:
+    """At a safe point (a trial or an epoch ended): stop if Stop was asked for."""
+    if _state["asked"] and not _state["stopping"]:
+        _state["stopping"] = True
+        raise LearnStopped()
+
+
 def epoch_done(epoch: int, value, comp) -> None:
-    """Keep the weights and the value of an epoch that finished. Stop waits
-    while they are copied, so the two always belong to the same epoch."""
+    """Keep the weights and the value of an epoch that finished, then stop
+    here if Stop was asked for."""
     from app.services import trained_weights
 
-    blocked = _block()
-    try:
-        weights = trained_weights.extract(comp)
-        _state["epochs"].append(value)
-        _state["weights"] = weights
-    finally:
-        _unblock(blocked)
+    weights = trained_weights.extract(comp)
+    _state["epochs"].append(value)
+    _state["weights"] = weights
+    check()
 
 
 def finish() -> None:
@@ -69,19 +74,6 @@ def finish() -> None:
         signal.signal(STOP_SIGNAL, signal.SIG_IGN)
     except (ValueError, OSError):
         pass
-
-
-def _block() -> bool:
-    try:
-        signal.pthread_sigmask(signal.SIG_BLOCK, {STOP_SIGNAL})
-        return True
-    except (AttributeError, OSError, ValueError):
-        return False
-
-
-def _unblock(blocked: bool) -> None:
-    if blocked:
-        signal.pthread_sigmask(signal.SIG_UNBLOCK, {STOP_SIGNAL})
 
 
 def finished_epochs() -> int:
