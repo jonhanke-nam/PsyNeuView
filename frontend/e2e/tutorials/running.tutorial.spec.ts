@@ -37,7 +37,7 @@ async function loadAndOpenRun(page: import("@playwright/test").Page, label: stri
 }
 
 test.describe("Tutorial: Running a model", () => {
-  test("the Run tab shows the inputs grid and a Run Model button", async ({ page }) => {
+  test("the Execution tab shows the inputs grid and a Run button", async ({ page }) => {
     await loadAndOpenRun(page, MODELS[0].label);
     const panel = page.getByTestId("run-panel");
     await expect(panel.getByText(/Arrange inputs/)).toBeVisible();

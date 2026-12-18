@@ -6,7 +6,7 @@
  */
 import { useMemo, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
-import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosure";
+import { DisclosureDetails } from "@/components/common/Disclosure";
 import { FoldSection } from "@/components/common/FoldSection";
 import { useModelStore } from "@/stores/modelStore";
 import { compositionCount, type CompositionPart } from "@/utils/modelParts";
@@ -61,7 +61,7 @@ function CompositionRow({ c, depth, s }: { c: CompositionPart; depth: number; s:
   if (c.children.length === 0) {
     return (
       <div data-testid="components-composition" style={row(s, depth)}>
-        <DisclosureArrow open={false} hidden />
+        <ArrowSpace />
         {name}
       </div>
     );
@@ -79,6 +79,12 @@ function CompositionRow({ c, depth, s }: { c: CompositionPart; depth: number; s:
   );
 }
 
+/** The arrow's width, empty: a row that does not fold lines up with those
+ *  that do. Not a DisclosureArrow, which every fold check reads as one. */
+function ArrowSpace() {
+  return <span aria-hidden="true" className="pnv-disclosure-arrow" style={{ visibility: "hidden" }} />;
+}
+
 export function ComponentsSection({ fontPx: s, about }: { fontPx: Px; about?: ReactNode }) {
   const parts = useModelStore((st) => st.modelParts);
   const comps = compositionCount(parts);
@@ -90,7 +96,7 @@ export function ComponentsSection({ fontPx: s, about }: { fontPx: Px; about?: Re
       <FoldSection section="components.mechanisms" level="group" title={`Mechanisms (${parts.mechanisms.length})`} fontPx={s} testId="components-mechanisms">
         {parts.mechanisms.map((m) => (
           <div key={m.graphName} data-testid="components-mechanism" style={row(s)}>
-            <DisclosureArrow open={false} hidden />
+            <ArrowSpace />
             <PartName name={m.name} graphName={m.graphName} varName={m.varName} />
             <span style={typeNote}>{m.type}</span>
           </div>
@@ -99,7 +105,7 @@ export function ComponentsSection({ fontPx: s, about }: { fontPx: Px; about?: Re
       <FoldSection section="components.projections" level="group" title={`Projections (${parts.projections.length})`} fontPx={s} testId="components-projections">
         {parts.projections.map((p) => (
           <div key={p.name} data-testid="components-projection" style={row(s)}>
-            <DisclosureArrow open={false} hidden />
+            <ArrowSpace />
             <PartName name={`${p.from} → ${p.to}`} graphName={p.name} varName={null} edge />
             <span style={typeNote}>{p.type}</span>
           </div>

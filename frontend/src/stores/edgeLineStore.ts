@@ -36,7 +36,7 @@ export const EDGE_LINE_HOVER_EXTRA = 1;
 /** How much heavier a line under the stepping cursor is. */
 export const EDGE_LINE_HIGHLIGHT_EXTRA = 0.5;
 /**
- * The line width the Style tab's arrowhead size is drawn at unscaled: the
+ * The line width the Graph Style ▾ menu's arrowhead size is drawn at unscaled: the
  * default width, so the default arrowhead keeps its size (#278) now lines
  * default to 2 px (#425).
  */

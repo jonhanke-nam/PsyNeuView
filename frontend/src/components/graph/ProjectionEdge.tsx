@@ -896,7 +896,7 @@ export function ProjectionEdge({
   const baseStrokeWidth = typeof style?.strokeWidth === "number" ? style.strokeWidth : 2;
   const scaledStrokeWidth = baseStrokeWidth * (lineWidth / 2);
   // The arrowhead grows and shrinks with the line (#107); at the default
-  // width it is the size chosen in the Style tab.
+  // width it is the size chosen in the Graph Style ▾ menu.
   const headSize = arrowheadSize * edgeArrowheadScale(lineWidth);
   // #425: what the line ends in, as show_graph draws it: an arrow, or a
   // small box for a control projection.

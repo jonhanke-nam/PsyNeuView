@@ -88,6 +88,10 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
     count: 1,
     what: "Advanced Graph View Options ▾, a toolbar menu trigger (its rows are checkboxes, selects and Button kinds; #123)",
   },
+  "components/graph/GraphStyleMenu.tsx": {
+    count: 1,
+    what: "Graph Style ▾, a toolbar menu trigger beside Advanced Graph View Options ▾ (#863; its body is GraphStylePanel)",
+  },
   "components/editor/CodeEditor.tsx": {
     count: 6,
     what:
