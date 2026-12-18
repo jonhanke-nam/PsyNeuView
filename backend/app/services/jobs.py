@@ -34,8 +34,25 @@ logger = logging.getLogger(__name__)
 
 PROGRESS_MARKER = "###PSYNEUVIEW_PROGRESS###"
 
-# Hard cap so a hung job can't block the one-at-a-time slot forever.
-JOB_TIMEOUT = 3600
+# A training's time limit (#882): Settings ▸ General ▸ Running models, "Stop
+# learning after", ten minutes by default. Near it the page asks whether to
+# keep going; each Keep going adds time (``extend``). At it the training is
+# asked to stop, as Stop learning does, and keeps the weights of the epochs
+# that finished. PSYNEUVIEW_LEARN_SECONDS overrides the setting (for tests).
+LEARN_ENV = "PSYNEUVIEW_LEARN_SECONDS"
+
+
+def learn_seconds() -> int:
+    """The time limit for a training, in seconds, as configured now."""
+    from app.services import app_settings
+
+    raw = os.environ.get(LEARN_ENV, "").strip()
+    if raw:
+        try:
+            return max(1, min(int(raw), app_settings.LEARN_LIMIT_MAX_SECONDS))
+        except ValueError:
+            logger.warning(f"{LEARN_ENV}={raw!r} isn't a whole number; using the setting")
+    return app_settings.get_learn_time_limit()
 
 # Finished jobs kept for inspection before pruning.
 _MAX_FINISHED_JOBS = 20
@@ -62,6 +79,12 @@ class Job:
         self.diverged: dict | None = None
         self._proc: subprocess.Popen | None = None
         self._cancel_requested = False
+        # #882: why it was asked to stop ("stopped": Stop learning; "time":
+        # its limit), its limit in seconds (Keep going adds to it) and when
+        # the clock started.
+        self.stop_reason: str | None = None
+        self.limit = learn_seconds()
+        self.started_at: float | None = None
         self._lock = threading.Lock()
         self._subscribers: list[queue.Queue] = []
 
@@ -79,6 +102,8 @@ class Job:
                 "createdAt": self.created_at,
                 "finishedAt": self.finished_at,
                 "diverged": self.diverged,
+                "limit": self.limit,
+                "startedAt": self.started_at,
             }
 
     def add_progress(self, ev: dict):
@@ -184,17 +209,31 @@ class JobManager:
         thread.start()
         return job, None
 
-    def cancel(self, job_id: str) -> Job | None:
+    def cancel(self, job_id: str, reason: str = "stopped") -> Job | None:
+        """Stop a job (#882): ask its training to stop, so it answers with the
+        weights of the epochs that finished, and end it if it hasn't within
+        ``learn_stop.GRACE_SECONDS``. A job not yet started just ends."""
         job = self._jobs.get(job_id)
         if job is None:
             return None
+        if job.status in TERMINAL_STATUSES:
+            return job
+        if job.stop_reason is None:
+            job.stop_reason = reason
         job._cancel_requested = True
         proc = job._proc
         if proc is not None and proc.poll() is None:
-            proc.kill()
-        elif job.status == "queued":
-            # Worker not spawned yet; the run thread honors the flag.
-            pass
+            _ask_to_stop(proc)
+        # Not started yet: the run thread honors the flag.
+        return job
+
+    def extend(self, job_id: str, seconds: int) -> Job | None:
+        """Keep going (#882): more time for a training before its limit."""
+        job = self._jobs.get(job_id)
+        if job is None:
+            return None
+        if job.status not in TERMINAL_STATUSES:
+            job.limit = int(job.limit + max(0, seconds))
         return job
 
     def _prune_finished(self):
@@ -266,8 +305,9 @@ class JobManager:
             job.finish("canceled")
             return
         job.status = "running"
-        watchdog = threading.Timer(JOB_TIMEOUT, lambda: proc.poll() is None and proc.kill())
-        watchdog.daemon = True
+        job.started_at = time.time()
+        # #882: the time limit, which Keep going moves while it runs.
+        watchdog = _LimitWatch(job, proc)
         watchdog.start()
         # The run's memory, processor-time and process limits (#179, B3).
         limit_watch = run_limits.Watch(lambda: proc.pid, lambda pid: proc.kill())
@@ -307,7 +347,8 @@ class JobManager:
             watchdog.cancel()
             limit_reason = limit_watch.stop()
 
-        if job._cancel_requested:
+        if job._cancel_requested and not _stopped_answer(result_str):
+            # Ended before it could answer, or before any epoch finished.
             job.finish("canceled")
             return
         limit_reason = limit_watch.reason or limit_reason or run_limits.exit_reason(returncode)
@@ -346,6 +387,16 @@ class JobManager:
             recent_errors.note_result(result, job.kind, job.config)
             job.finish("error", result={"errorId": result["errorId"]} if result.get("errorId") else None,
                        error=run_limits.explain(result)["error"])
+        elif isinstance(result, dict) and result.get("stopped"):
+            # #882: stopped by Stop learning or its time limit; the weights of
+            # the epochs that finished are kept, as a stopped run keeps its
+            # finished trials. With no epoch finished, nothing is kept.
+            result["stopped"]["reason"] = job.stop_reason or "stopped"
+            result["stopped"]["limit"] = job.limit
+            if not result["stopped"].get("epochsFinished"):
+                job.finish("canceled")
+                return
+            job.finish("done", result=safe_learn_result(result, job.diverged))
         else:
             # The request's mode is what was asked for; record what actually
             # trained too, since a plain Composition resolves to Python (#997).
@@ -353,6 +404,54 @@ class JobManager:
                 job.provenance["effectiveExecutionMode"] = result["executionMode"]
             # JSON-safe, and a diverged training marked without its weights (#683).
             job.finish("done", result=safe_learn_result(result, job.diverged))
+
+
+def _stopped_answer(result_str: str | None) -> bool:
+    """Whether a stopped training answered with what it learned (#882)."""
+    return bool(result_str) and '"stopped"' in result_str
+
+
+def _ask_to_stop(proc: subprocess.Popen) -> None:
+    """Ask a training to stop (#882) and end it if it doesn't answer in time."""
+    from app.services import learn_stop
+
+    try:
+        proc.send_signal(learn_stop.STOP_SIGNAL)
+    except (OSError, ValueError):
+        pass
+
+    def _end():
+        if proc.poll() is None:
+            logger.info("A stopped training didn't answer in %ss; ending it", learn_stop.GRACE_SECONDS)
+            proc.kill()
+
+    timer = threading.Timer(learn_stop.GRACE_SECONDS, _end)
+    timer.daemon = True
+    timer.start()
+
+
+class _LimitWatch:
+    """Stops a training at its time limit (#882), which Keep going moves."""
+
+    def __init__(self, job: "Job", proc: subprocess.Popen):
+        self.job, self.proc = job, proc
+        self._done = threading.Event()
+
+    def start(self) -> None:
+        threading.Thread(target=self._watch, daemon=True, name="learn-limit").start()
+
+    def cancel(self) -> None:
+        self._done.set()
+
+    def _watch(self) -> None:
+        while not self._done.wait(0.25):
+            if self.proc.poll() is not None:
+                return
+            started = self.job.started_at or time.time()
+            if time.time() >= started + self.job.limit:
+                logger.info("Training reached its %ss limit; stopping it", self.job.limit)
+                job_manager.cancel(self.job.id, reason="time")
+                return
 
 
 def _available(stream) -> str:
