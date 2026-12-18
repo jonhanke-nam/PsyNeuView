@@ -302,6 +302,41 @@ def _repo_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
+_COMMIT_ID = re.compile(r"^[0-9a-f]{7,40}$")
+
+#: Characters of a commit id About shows, as ``git rev-parse --short`` does here.
+SHORT_COMMIT_LEN = 8
+
+
+def recorded_commit(root: Optional[Path] = None) -> Optional[str]:
+    """The commit a copy without git history was built from (#854), short.
+
+    The Mac app's release build writes ``commit=<sha>`` into the included
+    copy's ``BUNDLED_VERSION``; that is read first, as git can't say. Then the
+    page build's ``frontend/dist/build-info.json``, which records the commit
+    the build was given. None when neither names one (a git checkout, or a
+    copy from before #854).
+    """
+    root = root or _repo_root()
+    candidates: list[Optional[str]] = []
+    try:
+        for line in (root / "BUNDLED_VERSION").read_text().splitlines():
+            if line.startswith("commit="):
+                candidates.append(line.split("=", 1)[1].strip())
+    except OSError:
+        pass
+    try:
+        data = json.loads((root / "frontend" / "dist" / "build-info.json").read_text())
+        if isinstance(data, dict) and isinstance(data.get("commit"), str) and not (root / ".git").exists():
+            candidates.append(data["commit"].strip())
+    except (OSError, ValueError):
+        pass
+    for c in candidates:
+        if c and _COMMIT_ID.match(c.lower()):
+            return c.lower()[:SHORT_COMMIT_LEN]
+    return None
+
+
 def get_psyneuview_info() -> PsyNeuViewInfo:
     # Prefer dist metadata so the wheel/editable-install version is authoritative;
     # fall back to the package __version__ when the backend is run straight from
@@ -311,6 +346,9 @@ def get_psyneuview_info() -> PsyNeuViewInfo:
     version = _safe_version("psyneuview") or _safe_version("psynewview")
     if version is None:
         from app import __version__ as version
+    recorded = recorded_commit()
+    if recorded:
+        return {"version": version, "commit": recorded}
     try:
         commit = subprocess.check_output(
             ["git", "rev-parse", "--short", "HEAD"],
