@@ -114,7 +114,8 @@ const runExport = (button: string, name: RegExp, check: Export["check"]): Export
   what: `run ${button}`,
   press: async (page) => {
     await openExecution(page);
-    await page.getByTestId("run-panel").getByRole("button", { name: button, exact: true }).first().click();
+    // Recent runs' own buttons (#868: Learning's weights export sits in the same tab).
+    await page.getByTestId("run-recent").getByRole("button", { name: button, exact: true }).first().click();
   },
   name,
   check,

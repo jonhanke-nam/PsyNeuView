@@ -93,6 +93,9 @@ async function textBelowAA(scope: Locator): Promise<string[]> {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (!Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+      // WCAG 1.4.3 asks nothing of an inactive control's text (#868: Learn,
+      // grayed out on a model that can't learn, sits in the Run row).
+      if (el.closest("button:disabled, [aria-disabled='true']")) continue;
       // Opacity on the way up dims the text; the first opaque background is behind it.
       let opacity = 1;
       const layers: number[][] = [];

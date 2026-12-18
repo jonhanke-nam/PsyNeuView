@@ -227,6 +227,8 @@ export function LearnPanel() {
   // that default is PyTorch, which can't train a learning-pathway
   // Composition, so training moves to a mode that can (learnModeFor).
   const [learnDefault, setLearnDefault] = useState("PyTorch");
+  // What the one Execution mode control shows until a mode is picked (#868).
+  const [runDefault, setRunDefault] = useState("Python");
   const chosenMode = useExecutionMode((s) => s.chosen);
   const executionMode = learnModeFor(chosenMode, learnDefault, executionModes);
   const learningProfile = compositionName ? compositionMeta[compositionName]?.learningProfile ?? null : null;
@@ -291,6 +293,7 @@ export function LearnPanel() {
         setInstallModes(data.modes ?? []);
         // Not over a choice made while the answer was awaited (#816).
         if (data.defaultLearn) setLearnDefault(data.defaultLearn);
+        if (data.defaultRun) setRunDefault(data.defaultRun);
       }),
     [],
   );
@@ -856,10 +859,14 @@ export function LearnPanel() {
   const metricWord = metric.label.toLowerCase();
   // #868: the mode picked can't train: say which one training uses instead.
   const modeLabel = (id: string) => executionModes.find((m) => m.id === id)?.label ?? id;
+  // Nothing picked yet: the control shows the mode for running, and training
+  // uses the install's default for training; say so when they differ.
   const modeNote =
     chosenMode && chosenMode !== executionMode
       ? `Learns in ${modeLabel(executionMode)}: ${modeLabel(chosenMode)} can't train this composition.`
-      : null;
+      : !chosenMode && executionMode !== runDefault
+        ? `Learns in ${modeLabel(executionMode)}, the default for training.`
+        : null;
 
   return (
     <div style={{ padding: "4px 0", fontSize: "var(--pnv-fs-13)" }}>

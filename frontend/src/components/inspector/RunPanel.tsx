@@ -2008,7 +2008,7 @@ function RecentRunsList({
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div style={{ marginTop: 16, paddingTop: 8, borderTop: "1px solid var(--pnv-border-faint)" }}>
+    <div data-testid="run-recent" style={{ marginTop: 16, paddingTop: 8, borderTop: "1px solid var(--pnv-border-faint)" }}>
       <div
         style={{
           display: "flex",

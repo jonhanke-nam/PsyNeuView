@@ -65,8 +65,12 @@ test.describe("Learn: non-autodiff learning", { tag: "@ci" }, () => {
   test("the autodiff demo still trains under PyTorch and reports a loss", async ({ page }) => {
     test.setTimeout(150_000);
     await openDemoLearn(page, "Autodiff Feedforward");
-    await expect(page.locator("select").filter({ hasText: "PyTorch" }).last()).toHaveValue("PyTorch");
+    // #868: one Execution mode control, showing the mode for running; with
+    // none picked, training uses PyTorch and the Learning section says so.
+    await expect(page.getByTestId("learn-mode-note")).toHaveText(/^Learns in PyTorch/);
+    const submitted = page.waitForRequest((r) => r.url().endsWith("/api/jobs") && r.method() === "POST");
     await trainAndReadValues(page);
+    expect((await submitted).postDataJSON().execution_mode).toBe("PyTorch");
     await expect(page.getByText(/final loss/i)).toBeVisible();
     await expect(page.getByTestId("learn-metric-title")).toHaveText("Loss by Epoch");
     await expect(page.getByTestId("learn-metric-note")).toHaveCount(0);
