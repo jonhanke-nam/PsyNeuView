@@ -267,6 +267,11 @@ export function noteFoldedSize(id: string, size: Size): void {
   if (size.w > 0 && size.h > 0) foldedSizes.set(id, { w: size.w, h: size.h });
 }
 
+/** A node's size as last drawn folded, if it has been. */
+export function foldedSize(id: string): Size | null {
+  return foldedSizes.get(id) ?? null;
+}
+
 /** Whether the node is expanded now. */
 export function isExpandedId(id: string): boolean {
   return expandedIds.has(id);
