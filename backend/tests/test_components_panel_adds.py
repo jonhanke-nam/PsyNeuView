@@ -49,6 +49,8 @@ comp.add_projection(sender=A, receiver=B)
 #: What the Parameter Estimation dialog asks for (#620), as a user would
 #: answer it for the two-node model.
 PEC_ANSWERS = {
+    # PsyNeuLink up to 0.21.1 takes a bare list of values; its devel now
+    # requires an explicit dictionary and rejects the list (see below).
     "parameters": '{("slope", A): [1, 2]}',
     "outcome_variables": "[B]",
     "optimization_function": "pnl.PECOptimizationFunction(method='differential_evolution')",
@@ -94,15 +96,7 @@ def test_unavailable_items_say_why(unavailable):
         assert reason.startswith("Not available: ") and len(reason) > 40, reason
 
 
-@pytest.mark.parametrize("type_name,defaults,advanced", NODE_ITEMS, ids=[t for t, _, _ in NODE_ITEMS])
-def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailable, type_name, defaults, advanced):
-    if advanced:
-        # Hidden unless Show advanced components is on, its tooltip saying
-        # what usually creates it.
-        pytest.skip(f"{type_name} is advanced: {advanced}")
-    if type_name in unavailable:
-        pytest.skip(f"hidden: {unavailable[type_name]}")
-    params = PEC_ANSWERS if type_name == "ParameterEstimationComposition" else defaults
+def _add_and_load(tmp_path, type_name, params):
     model = tmp_path / "two_nodes.py"
     model.write_text(TWO_NODES)
     resp = client.post("/api/model/structural-change", json={
@@ -118,7 +112,24 @@ def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailabl
     assert resp.status_code == 200, resp.text
     resp = client.post("/api/model/load", json={"file_path": str(model)})
     assert resp.status_code == 200, f"{type_name}: {resp.text[:600]}"
-    loaded = resp.json()["model"]
+    return resp.json()["model"]
+
+
+@pytest.mark.parametrize("type_name,defaults,advanced", NODE_ITEMS, ids=[t for t, _, _ in NODE_ITEMS])
+def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailable, type_name, defaults, advanced):
+    if advanced:
+        # Hidden unless Show advanced components is on, its tooltip saying
+        # what usually creates it.
+        pytest.skip(f"{type_name} is advanced: {advanced}")
+    if type_name in unavailable:
+        pytest.skip(f"hidden: {unavailable[type_name]}")
+    params = PEC_ANSWERS if type_name == "ParameterEstimationComposition" else defaults
+    loaded = _add_and_load(tmp_path, type_name, params)
+    if (type_name == "ParameterEstimationComposition"
+            and "must be explicit dictionaries" in str(loaded.get("error") or "")):
+        # Newer PsyNeuLink: the same search space, written as a dictionary.
+        params = {**PEC_ANSWERS, "parameters": '{("slope", A): {"values": [1, 2]}}'}
+        loaded = _add_and_load(tmp_path, type_name, params)
     assert not loaded.get("error"), f"{type_name}: {loaded.get('error')}"
 
 
