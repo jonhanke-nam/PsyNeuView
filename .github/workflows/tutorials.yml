@@ -117,8 +117,11 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.run != 'false' }}
     runs-on: ubuntu-latest
     # The suite grows a minute or two with each walkthrough: 15 min of tests
-    # plus ~6 of setup ran into 30 on a slow runner (#1344).
-    timeout-minutes: 45
+    # plus ~6 of setup ran into 30 on a slow runner (#1344). With the Execution
+    # tab (#868) the 108 tests took 33-41 min on PRs and passed the 45-min mark
+    # on devel with 104 passed and none failed, so the limit is 60 until the
+    # suite is split or sped up.
+    timeout-minutes: 60
     permissions:
       contents: read
 
