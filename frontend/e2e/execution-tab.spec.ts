@@ -85,6 +85,23 @@ test.describe("the Execution tab", { tag: "@ci" }, () => {
     await expect(panel.getByTestId("run-state-body")).toContainText("Trial 2");
     await shot(page, "03-after-run");
 
+    // The chart's switch: Trials by default; Time steps plots every step,
+    // still following the trace bar, and keeps the chart's size.
+    await expect(chart).toHaveAttribute("data-scale", "trials");
+    await expect(chart.getByTestId("run-output-chart-trials")).toHaveAttribute("aria-pressed", "true");
+    const plotHeight = (await chart.locator(".js-plotly-plot").boundingBox())!.height;
+    await chart.getByTestId("run-output-chart-steps").click();
+    await expect(chart).toHaveAttribute("data-scale", "steps");
+    await expect(chart).toContainText("Outputs by time step");
+    const step = Number(await chart.getAttribute("data-step"));
+    expect(step).toBeGreaterThan(1);
+    await page.getByRole("button", { name: "Next step", exact: true }).click();
+    await expect(chart).toHaveAttribute("data-step", String(step + 1));
+    expect(Math.abs((await chart.locator(".js-plotly-plot").boundingBox())!.height - plotHeight)).toBeLessThanOrEqual(1);
+    await shot(page, "03b-time-steps");
+    await chart.getByTestId("run-output-chart-trials").click();
+    await expect(chart).toHaveAttribute("data-scale", "trials");
+
     // Plain words only: no "phase", no PsyNeuLink scheduler terms.
     const text = (await panel.innerText()).toLowerCase();
     expect(text).not.toContain("phase");
