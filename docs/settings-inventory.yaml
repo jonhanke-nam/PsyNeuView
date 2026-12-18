@@ -538,8 +538,9 @@ settings:
     storage: backend (~/.psyneuview.json, "run_time_limit")
     control: setting-run-time-limit
     notes: >-
-      Whole seconds, 5 to 3600, default 120 (#681). A run that takes longer
-      is stopped, its worker process ended and a fresh one started, and the
+      Whole seconds, 5 to 3600, default 120 (#681). Close to it the
+      running-status notice asks whether to keep going (#882); a run nobody
+      answers for is stopped, its worker process ended and a fresh one started, and the
       Run tab says which trial was running and the likely cause.
       PSYNEUVIEW_RUN_SECONDS overrides it (tests, launchers).
 
@@ -552,8 +553,9 @@ settings:
     control: setting-learn-time-limit
     notes: >-
       Whole minutes, 1 to 1440, default 10 (#882); Learn's own limit, beside
-      Run's. Learning that takes longer is stopped and keeps the weights of
-      the epochs that finished. PSYNEUVIEW_LEARN_SECONDS overrides it (tests).
+      Run's. Close to it the running-status notice asks whether to keep
+      going; learning nobody answers for is stopped at it and keeps the
+      weights of the epochs that finished. PSYNEUVIEW_LEARN_SECONDS overrides it (tests).
 
   - id: pass-limit
     label: General ▸ Running models ▸ Stop a trial after N passes
