@@ -77,6 +77,7 @@ export function GraphStylePanel({ onOpenSettings }: { onOpenSettings?: () => voi
         <div key={role} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
           <input
             type="color"
+            data-testid={`style-role-color-${role}`}
             value={color}
             onChange={(e) => setRoleColors((prev) => ({ ...prev, [role]: e.target.value }))}
             style={{ width: 24, height: 20, border: "1px solid var(--pnv-border-light)", borderRadius: 3, cursor: "pointer" }}
@@ -92,6 +93,7 @@ export function GraphStylePanel({ onOpenSettings }: { onOpenSettings?: () => voi
         <div key={type} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
           <input
             type="color"
+            data-testid={`style-edge-color-${type}`}
             value={color}
             onChange={(e) => setEdgeColors((prev) => ({ ...prev, [type]: e.target.value }))}
             style={{ width: 24, height: 20, border: "1px solid var(--pnv-border-light)", borderRadius: 3, cursor: "pointer" }}
@@ -113,6 +115,7 @@ export function GraphStylePanel({ onOpenSettings }: { onOpenSettings?: () => voi
         <span style={{ minWidth: 110 }}>Arrowhead size</span>
         <input
           type="range"
+          data-testid="style-arrowhead-size"
           min={3}
           max={12}
           step={1}
@@ -170,8 +173,8 @@ export function GraphStylePanel({ onOpenSettings }: { onOpenSettings?: () => voi
 
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
         {/* Not Button kinds: 12px text on 4×14 padding, a size no kind has. */}
-        <button onClick={apply} style={btnStyle}>Apply</button>
-        <button onClick={reset} style={{ ...btnStyle, background: "var(--pnv-surface-sunken)", color: "var(--pnv-text-secondary)" }}>Reset</button>
+        <button onClick={apply} style={btnStyle} data-testid="style-apply">Apply</button>
+        <button onClick={reset} data-testid="style-reset" style={{ ...btnStyle, background: "var(--pnv-surface-sunken)", color: "var(--pnv-text-secondary)" }}>Reset</button>
       </div>
     </div>
   );
