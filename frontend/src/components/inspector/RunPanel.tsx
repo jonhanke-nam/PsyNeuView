@@ -1214,7 +1214,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
           // #533: stacked, each column takes the panel's width and no more.
           style={{ minWidth: dockedRight ? 0 : 250, ...(dockedRight ? { width: "100%" } : {}), ["--run-sticky-row-h" as string]: `${runRowOffset}px` }}
         >
-          {/* Header + Run Model button live in a sticky strip at the top of
+          {/* Header + Run button live in a sticky strip at the top of
               the Run panel so the button is always reachable without scrolling
               past a tall list of input textareas. */}
           <div
