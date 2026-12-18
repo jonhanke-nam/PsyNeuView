@@ -4,7 +4,8 @@
  * controls, the results and a chart of the outputs side by side, all following
  * the trace bar; Per-trial values folds with time-step subheadings; no
  * "phase" and no "consideration" anywhere in the tab; Learn trains a model
- * with learning and is grayed out on one without.
+ * with learning and is grayed out on one without; ⇧⌘Enter (Ctrl+Shift+Enter)
+ * does what Learn does.
  */
 import type { Page } from "@playwright/test";
 import { readOnlyTest as test, expect } from "./test-base";
@@ -117,7 +118,14 @@ test.describe("the Execution tab", { tag: "@ci" }, () => {
     await expect(panel.getByTestId("fold-execution.learning")).toHaveAttribute("aria-expanded", "true");
     // One execution mode control, in the row; the Learning section has none of its own.
     await expect(panel.getByTestId("run-backend")).toHaveCount(1);
-    await learn.click();
+    // Its tooltip names its key; the key starts it from another tab, and
+    // shows the Execution tab.
+    await expect(learn).toHaveAttribute("data-tip", /\((⇧⌘Enter|Ctrl\+Shift\+Enter)\)$/);
+    await page.getByTestId("tab-inspector").click();
+    await expect(panel).toBeHidden();
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("ControlOrMeta+Shift+Enter");
+    await expect(panel).toBeVisible();
     await expect(panel.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
     await expect(learn).toHaveText("Learn");
     await shot(page, "04-learned");

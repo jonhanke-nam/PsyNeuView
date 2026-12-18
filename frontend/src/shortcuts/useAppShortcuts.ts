@@ -12,6 +12,7 @@ import { applyHistoryStep } from "@/hooks/useUndoRedo";
 import { usePaletteStore } from "@/stores/paletteStore";
 import type { AnyPanel } from "@/stores/layoutStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useLearnControl } from "@/stores/learnControlStore";
 import { displayBinding } from "./binding";
 import { runCommand } from "./commands";
 import { openShortcutsReference } from "./reference";
@@ -71,6 +72,15 @@ function buildActions(): Record<string, () => boolean | void> {
     // when neither is running, so the chord still reaches whatever else wants it.
     "app.stop": () => runCommand("run.stop") || runCommand("assistant.stop"),
     "voice.dictate": () => runCommand("voice.dictate"),
+
+    // #868: Learn, when the Learn button could be pressed; it shows the
+    // Execution tab, where the training's progress is. Declines otherwise.
+    "execution.learn": () => {
+      const c = useLearnControl.getState().control;
+      if (c.busy || c.why || !c.start) return false;
+      runCommand("execution.show");
+      c.start();
+    },
 
     "gesture.cancel": () => {
       const store = useModelStore.getState();
