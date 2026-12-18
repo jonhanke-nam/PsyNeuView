@@ -180,7 +180,7 @@ async function openModel(page: Page, file: string) {
   await prompt.fill(path.join(BACKEND_DIR, "reference_models", file));
   await Promise.all([
     page.waitForResponse(
-      (r) => r.url().includes("/api/model/load") && (r.request().postData() ?? "").includes(file),
+      (r) => r.url().includes("/api/model/load") && (r.request().postData() ?? "").includes(path.basename(file)),
       { timeout: 60000 },
     ),
     prompt.press("Enter"),
@@ -429,7 +429,8 @@ async function choose(page: Page, ioRows: "off" | "layouts" | "drag", layout?: "
 }
 
 const EGO = "Giallanza2024_ego_study2.py";
-const BOTVINICK = "Botvinick_conflict_monitoring_model.py";
+/** A demo, opened beside the reference models' folder. */
+const SCHEDULING_DEMO = "../demos/scheduling_demo.py";
 
 /** A copy of a reference model, so dragging and tidying save their layout beside the copy. */
 function copyOf(file: string): string {
@@ -517,15 +518,17 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
     }
   });
 
-  // Off is no constraint: Layered's own ranking breaks the rule on EGO
-  // (inside EM) and Botvinick, as measured on #219, so the setting is what
-  // puts them right above.
+  // Off is no constraint: Layered's own ranking breaks the rule on the
+  // scheduling demo (its inputs on different rows), so the setting is what
+  // puts it right above. (It broke the rule on EGO, inside EM, and on
+  // Botvinick too, as measured on #219, until #860 put their loops on rows
+  // of their own: Layered now keeps the rule there by itself.)
   test("Off leaves Layered's own rows", { tag: "@ci" }, async ({ page }) => {
     test.setTimeout(3 * 60_000);
     await choose(page, "off", "layered");
-    const results = await measureAll(page, [EGO, BOTVINICK], { auto: "layered", autoOnly: true });
+    const results = await measureAll(page, [SCHEDULING_DEMO], { auto: "layered", autoOnly: true });
     for (const m of results) console.log(report(m));
-    expect(results.map((m) => m.model)).toEqual([EGO, BOTVINICK].map((f) => f.replace(/\.py$/, "")));
+    expect(results.map((m) => m.model)).toEqual([SCHEDULING_DEMO].map((f) => f.replace(/\.py$/, "")));
     for (const m of results) expect(m.canvas.rule.length, `${m.model}: Layered's own rows`).toBeGreaterThan(0);
   });
 
