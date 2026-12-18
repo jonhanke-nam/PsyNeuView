@@ -76,6 +76,7 @@ import {
   useGraphLayoutDefaultStore,
 } from "@/stores/graphLayoutDefaultStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { DEFAULT_EXPANDED_LOOK, EXPANDED_LOOKS, isExpandedLook, useExpandedLookStore } from "@/stores/expandedLookStore";
 import { DEFAULT_IO_ROWS, IO_ROWS, isIoRows, ioRowsNotApplying, useIoRowsStore } from "@/stores/ioRowsStore";
 import { DEFAULT_LAYOUT_SPACING, LAYOUT_SPACINGS, isLayoutSpacing, useLayoutSpacingStore } from "@/stores/layoutSpacingStore";
 import { useModelStore } from "@/stores/modelStore";
@@ -153,6 +154,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="node-outlines" title="Node outlines">
         <NodeOutlineRow />
+        <div style={{ marginTop: 14 }}>
+          <ExpandedLookRow />
+        </div>
       </Group>
       <Group id="node-tags" title="Node tags">
         <ViewOnlyTagsRow />
@@ -1253,6 +1257,40 @@ function NodeOutlineRow() {
         {NODE_OUTLINE_WIDTHS.map((w) => (
           <option key={w} value={String(w)}>
             {w} px{w === defaultWidth ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// #866: how a node looks expanded. Either way it holds all its text and the
+// graph makes room for it.
+function ExpandedLookRow() {
+  const look = useExpandedLookStore((s) => s.look);
+  const setLook = useExpandedLookStore((s) => s.setLook);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Expanded nodes" htmlFor="setting-graph-expanded-look">
+        How a node looks when you double-click it to show its ports, function
+        and roles. Keep the shape keeps show_graph's shape, so a circle stays a
+        circle, as big as it needs to be. Rounded box holds the same text in
+        less width, with the node's own outline. Either way nothing is cut
+        short, and the nodes around it move aside until it is folded again.
+      </SettingLabel>
+      <select
+        id="setting-graph-expanded-look"
+        data-testid="setting-graph-expanded-look"
+        value={look}
+        onChange={(e) => {
+          if (isExpandedLook(e.target.value)) setLook(e.target.value);
+        }}
+        style={selectStyle}
+      >
+        {EXPANDED_LOOKS.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_EXPANDED_LOOK ? " (default)" : ""}
           </option>
         ))}
       </select>
