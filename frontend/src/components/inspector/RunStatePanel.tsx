@@ -193,11 +193,6 @@ export function RunStatePanel() {
     );
   }
 
-  const setSnap = snapshotsAtStep.find((s) => s.category === "EXECUTION_SET");
-  const nodeExecSnaps = snapshotsAtStep.filter(
-    (s) => s.category === "NODE_EXECUTION",
-  );
-
   return (
     <div
       data-testid="run-state-body"
@@ -218,7 +213,7 @@ export function RunStatePanel() {
           letterSpacing: 0.3,
         }}
       >
-        RUN STATE — CURRENT STEP
+        Run state — current step
       </div>
 
       {/* Step + trial position */}
@@ -232,16 +227,6 @@ export function RunStatePanel() {
             {" · "}step {stepInTrial + 1} of {stepsThisTrial}
           </div>
         )}
-      </div>
-
-      {/* Category */}
-      <div style={{ marginBottom: 12 }}>
-        <span style={{ color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-11)", textTransform: "uppercase", letterSpacing: 0.3 }}>
-          Category
-        </span>
-        <div style={{ fontFamily: "var(--pnv-font-mono)", color: "var(--pnv-primary)", fontWeight: 600 }}>
-          {setSnap ? setSnap.category : nodeExecSnaps.length > 0 ? "NODE_EXECUTION" : "—"}
-        </div>
       </div>
 
       {/* Active nodes */}

@@ -16,7 +16,7 @@
  * merge into RunPanel is follow-up work on #534.
  */
 
-import { cantFinish, notStarted, RunRefusal, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
+import { cantFinish, notStarted, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
 import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { canAddLearningToComposition, openAddLearningForComposition } from "@/utils/learningPathway";
@@ -805,8 +805,9 @@ export function LearnPanel() {
       progress: learnProgress,
       start: () => void startRef.current(),
       cancel: () => void cancelRef.current(),
+      neverFinishes: neverFinishes ? { why: neverFinishes, trials: learnTrials } : null,
     });
-  }, [learnable, learnWhy, learnBusy, learnProgress]);
+  }, [learnable, learnWhy, learnBusy, learnProgress, neverFinishes, learnTrials]);
   useEffect(() => () => useLearnControl.getState().publish(NO_LEARN), []);
 
   // ---- Render -------------------------------------------------------------
@@ -946,7 +947,6 @@ export function LearnPanel() {
 
       {/* #672: which weights the next Learn starts from. */}
       <TrainedWeightsLine tab="learn" />
-      <RunRefusal composition={compositionName} why={neverFinishes} trials={learnTrials} />
 
       {/* #674: the training's inputs changed since: its results and loss
           chart stay, dimmed, with one action to train again. */}

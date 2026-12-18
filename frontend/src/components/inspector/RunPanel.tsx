@@ -65,6 +65,7 @@ import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
 import { ResultsChart } from "./ResultsChart";
 import { runModeFor, useExecutionMode } from "@/stores/executionModeStore";
+import { useLearnControl } from "@/stores/learnControlStore";
 import { FoldSection } from "@/components/common/FoldSection";
 import { LearnButton } from "./LearnButton";
 import { OutputChart } from "./OutputChart";
@@ -897,6 +898,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
 
   const sentTrials = trialsOf(sentInputs);
   const neverFinishes = useNeverFinishes(compositionName, sentTrials);
+  const learnNever = useLearnControl((s) => s.control.neverFinishes ?? null);
   const handleRun = useCallback(() => {
     void executeRun(sentInputs);
   }, [sentInputs, executeRun]);
@@ -1345,7 +1347,12 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
             </div>
             {/* #672: which weights this Run uses, for a model that can learn. */}
             <TrainedWeightsLine tab="run" />
-            <RunRefusal composition={compositionName} why={neverFinishes} trials={sentTrials} onFirst={keepFirst} />
+            {/* #868: the one warning box for the tab: Run's, or else Learn's. */}
+            {neverFinishes || !learnNever ? (
+              <RunRefusal composition={compositionName} why={neverFinishes} trials={sentTrials} onFirst={keepFirst} />
+            ) : (
+              <RunRefusal composition={compositionName} why={learnNever.why} trials={learnNever.trials} />
+            )}
             {error && (
               <div
                 role="alert"

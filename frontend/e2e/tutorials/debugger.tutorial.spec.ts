@@ -39,7 +39,7 @@ test.describe("Tutorial: Stepping with the debugger", () => {
 
     // Run State shows the current step's execution detail (hook-backed).
     await openExecution(page, "run-state");
-    await expect(page.getByText(/RUN STATE — CURRENT STEP/)).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Run state — current step")).toBeVisible({ timeout: 30000 });
     // On a hook-capable build there is no "missing hook" notice.
     await expect(page.getByText(/doesn't (include|ship).*_debugger hook/i)).toHaveCount(0);
     await page.waitForTimeout(500);

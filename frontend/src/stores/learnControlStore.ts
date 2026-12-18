@@ -5,6 +5,7 @@
  * the section publishes here whether Learn can start, why not, and how.
  */
 import { create } from "zustand";
+import type { NeverFinishes } from "@/utils/scheduleChecks";
 
 export interface LearnControl {
   /** The model has a composition that can learn. */
@@ -17,6 +18,9 @@ export interface LearnControl {
   progress: string | null;
   start: (() => void) | null;
   cancel: (() => void) | null;
+  /** Why training could never finish, with its trial count: the row of
+   *  controls shows it in the one warning box, when Run's has none. */
+  neverFinishes?: { why: NeverFinishes; trials: number | null } | null;
 }
 
 export const NO_LEARN: LearnControl = { learnable: false, why: "This model has no learning", busy: false, progress: null, start: null, cancel: null };
@@ -36,7 +40,7 @@ export function learnBlocked(p: {
 }): string | null {
   if (!p.learnable) return "This model has no learning";
   if (!p.composition) return "Choose a composition to train";
-  if (p.neverFinishes) return `${p.neverFinishes}. See why under Learning`;
+  if (p.neverFinishes) return `${p.neverFinishes}. See why below the buttons`;
   if (!p.cellsValid) return "Fix the highlighted training cells first";
   if (!p.rateValid) return "Fix the learning rate first";
   return null;
