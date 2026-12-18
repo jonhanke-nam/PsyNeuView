@@ -1186,6 +1186,7 @@ export const MechanismNode = memo(function MechanismNode({
                     name={p.name}
                     names={all.map((q) => q.name)}
                     canRename={canRenamePorts}
+                    readOnly={!!filePath && access.readOnly}
                     editing={renamingPort === `input:${p.name}`}
                     onDone={() => setRenamingPort(null)}
                   />{" "}
@@ -1206,6 +1207,7 @@ export const MechanismNode = memo(function MechanismNode({
                     name={p.name}
                     names={all.map((q) => q.name)}
                     canRename={canRenamePorts}
+                    readOnly={!!filePath && access.readOnly}
                     editing={renamingPort === `output:${p.name}`}
                     onDone={() => setRenamingPort(null)}
                   />{" "}

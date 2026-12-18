@@ -5,8 +5,9 @@
  * renamed; a double-click opens it in place, and Enter writes the new name to
  * the mechanism's code through the Inspector's route (/api/model/rename-port),
  * as one Undo step. A name the Inspector refuses is refused here too, with the
- * reason, and nothing is written. On a read-only model the name is plain text,
- * and a double-click folds the node as it does anywhere else on it.
+ * reason, and nothing is written. On a read-only model the name says why it
+ * can't be renamed, on hover, and a double-click says so briefly with Save a
+ * copy as… (#867), on the graph and in the Inspector.
  * The route is unchanged; its code side is in backend/tests/test_file_writer.py
  * and test_api.py.
  */
@@ -109,22 +110,43 @@ test.describe("Rename a port on the graph (#828)", { tag: "@ci" }, () => {
     await expect(portName(page, "stim", "output", "copy")).toBeVisible({ timeout: 30_000 });
   });
 
-  test("on a read-only model a port's name is plain text, and a double-click folds the node", async ({ page }) => {
+  test("on a read-only model a port's name says why it can't be renamed, on the graph and in the Inspector (#867)", async ({ page }) => {
     test.setTimeout(120_000);
     const file = await openModel(page, `# PsyNeuView: protected\n${MODEL}`);
     await expand(page, "stim");
+    const why = "Read only: save a copy to rename ports";
+    const notice = page.getByTestId("notification-message").filter({ hasText: why });
 
+    // Hovering says why; no rename is offered.
     const copy = portName(page, "stim", "output", "copy");
     await expect(copy).toBeVisible({ timeout: 30_000 });
-    await expect(copy).not.toHaveAttribute("data-tip", /.*/);
-    await expect(copy).not.toHaveAttribute("data-port-rename", /.*/);
+    await expect(copy).toHaveAttribute("data-tip", why);
+    await expect(copy).toHaveAttribute("data-rename-blocked", "read-only");
     await copy.hover();
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "5-read-only.png") });
 
+    // A double-click says it again briefly, with Save a copy as…, and neither
+    // opens a field nor folds the node.
     const before = readFileSync(file, "utf8");
     await copy.dblclick();
+    await expect(notice).toBeVisible();
+    await expect(page.getByTestId("read-only-rename-save-copy")).toHaveText("Save a copy as…");
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "6-read-only-double-click.png") });
     await expect(page.getByTestId("node-port-name-input")).toHaveCount(0);
-    await expect(copy).toHaveCount(0); // folded
+    await expect(copy).toBeVisible();
+    expect(readFileSync(file, "utf8")).toBe(before);
+
+    // The Inspector's name is the same: text that says why, not a field.
+    await page.getByTestId("read-only-rename-save-copy").click();
+    await expect(notice).toHaveCount(0);
+    await page.keyboard.press("Escape"); // the Save a copy dialog it opened
+    await canvasNode(page, "stim").first().click();
+    const inInspector = page.getByTestId("panel-inspector").getByTestId("port-name-copy");
+    await expect(inInspector).toBeVisible({ timeout: 30_000 });
+    await expect(inInspector).toHaveAttribute("data-tip", why);
+    await expect(page.getByTestId("panel-inspector").locator("input[data-testid^='port-name-']")).toHaveCount(0);
+    await inInspector.dblclick();
+    await expect(notice).toBeVisible();
     expect(readFileSync(file, "utf8")).toBe(before);
   });
 });
