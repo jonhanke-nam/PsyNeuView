@@ -361,7 +361,7 @@ export default function App() {
                               outOfDate={outOfDateTabs.has("runstate")}
                               onClick={() => setBottomTab("runstate")}
                             />
-                            {/* TODO: show_graph tab is slated for future deprecation.
+                            {/* TODO (#856): show_graph tab is slated for future deprecation.
                                 Keeping for now as a comparison view against the main graph. */}
                             <TabButton
                               label="show_graph"

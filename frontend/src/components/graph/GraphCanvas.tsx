@@ -1626,7 +1626,7 @@ export function GraphCanvas() {
                   )}
                 </ControlButton>
               </Controls>
-              {/* TODO: Re-add MiniMap as a toggleable overlay with repositioning support */}
+              {/* TODO (#855): Re-add MiniMap as a toggleable overlay with repositioning support */}
             </ReactFlow>
           )}
           {graphMenu?.kind === "edge" && (
