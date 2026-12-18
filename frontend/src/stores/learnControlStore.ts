@@ -17,7 +17,10 @@ export interface LearnControl {
   /** "Learning… epoch 3/20" while busy. */
   progress: string | null;
   start: (() => void) | null;
+  /** Stop the training (#882): Stop learning, or ⌘. */
   cancel: (() => void) | null;
+  /** Stop has been asked for and the training is ending. */
+  stopping?: boolean;
   /** Why training could never finish, with its trial count: the row of
    *  controls shows it in the one warning box, when Run's has none. */
   neverFinishes?: { why: NeverFinishes; trials: number | null } | null;
@@ -30,14 +33,20 @@ export const useLearnControl = create<{ control: LearnControl; publish: (c: Lear
   publish: (control) => set({ control }),
 }));
 
-/** Run's tooltip while Learn is training (#880): Run waits for it. */
-export const LEARNING_BLOCKS_RUN =
-  "Learning in progress. Run will use the new weights when it finishes. Cancel it beside Learn.";
+/** How to stop, naming Stop's key when there is one ("⌘."). */
+function orWith(stopKeys: string): string {
+  return stopKeys ? `, or with ${stopKeys}${stopKeys.endsWith(".") ? "" : "."}` : ".";
+}
 
-/** Learn's tooltip while a run is going (#880), naming Stop's key ("⌘."). */
+/** Run's tooltip while Learn is training (#880): Run waits for it, and
+ *  Learn's own button is now Stop learning (#882). */
+export function learningBlocksRun(stopKeys: string): string {
+  return `Learning in progress. Run will use the new weights when it finishes. Stop it with Stop learning${orWith(stopKeys)}`;
+}
+
+/** Learn's tooltip while a run is going (#880): Run's button is now Stop run (#882). */
 export function runBlocksLearn(stopKeys: string): string {
-  if (!stopKeys) return "A run is in progress. Stop it beside Reset.";
-  return `A run is in progress. Stop it beside Reset, or with ${stopKeys}${stopKeys.endsWith(".") ? "" : "."}`;
+  return `A run is in progress. Stop it with Stop run${orWith(stopKeys)}`;
 }
 
 /** Why Learn is grayed out, in the order a learner would fix things; null when it can start. */

@@ -3,27 +3,47 @@
  * mode and Reset. The Learning section below keeps the training settings
  * and results and publishes what the button needs (learnControlStore).
  * Grayed out, with the reason as its tooltip, when the model can't learn.
+ *
+ * While training it becomes Stop learning (#882): the button you clicked
+ * stops what it started, and ⌘. does the same. The progress
+ * ("Learning… epoch 3/20") stands beside it.
  */
+import { useEffect } from "react";
 import { Button } from "@/components/common/Button";
 import { useLearnControl } from "@/stores/learnControlStore";
+import { registerCommand } from "@/shortcuts/commands";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 
 export function LearnButton() {
   const c = useLearnControl((s) => s.control);
+  const stopKeys = useShortcutKeys("app.stop");
+  // ⌘. stops the training (#882), as it stops a run; it declines when no
+  // training is going, so the key goes on.
+  useEffect(
+    () =>
+      registerCommand("learn.stop", () => {
+        const now = useLearnControl.getState().control;
+        if (!now.busy || !now.cancel) return false;
+        now.cancel();
+      }),
+    [],
+  );
   if (c.busy) {
     return (
       <>
-        <Button kind="secondary" size="compact" data-testid="execution-learn" disabled style={{ whiteSpace: "nowrap" }}>
-          {c.progress ?? "Learning…"}
-        </Button>
         <Button
           kind="secondary" size="compact"
-          data-testid="learn-cancel"
+          data-testid="execution-learn"
           onClick={() => c.cancel?.()}
-          data-tip="Stop the training"
+          disabled={!c.cancel || !!c.stopping}
+          data-tip={`Stop the training${stopKeys ? ` (${stopKeys})` : ""}`}
           style={{ whiteSpace: "nowrap" }}
         >
-          Cancel
+          {c.stopping ? "Stopping…" : "Stop learning"}
         </Button>
+        <span data-testid="learn-progress" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap" }}>
+          {c.progress ?? "Learning…"}
+        </span>
       </>
     );
   }

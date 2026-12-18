@@ -65,7 +65,7 @@ import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
 import { ResultsChart } from "./ResultsChart";
 import { runModeFor, useExecutionMode } from "@/stores/executionModeStore";
-import { LEARNING_BLOCKS_RUN, useLearnControl } from "@/stores/learnControlStore";
+import { learningBlocksRun, useLearnControl } from "@/stores/learnControlStore";
 import { useRunActivity } from "@/stores/runActivityStore";
 import { FoldSection } from "@/components/common/FoldSection";
 import { LearnButton } from "./LearnButton";
@@ -1256,28 +1256,47 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                   compact size): each group stretches to the row, the text
                   keeping its size. */}
               <RunSign composition={compositionName} why={neverFinishes} testId="run-sign" />
-              <Button
-                kind="primary" size="compact"
-                data-testid="execution-run"
-                onClick={handleRun}
-                disabled={running || learnBusy || hasInvalid || !!neverFinishes}
-                data-tip={
-                  learnBusy && !running
-                    ? LEARNING_BLOCKS_RUN
-                    : neverFinishes
-                    ? `${cantFinish(neverFinishes)}. See why below`
-                    : hasFlagged
-                    ? "Fix the highlighted inputs first"
-                    : hasInvalid
-                      ? "Finish typing the label first"
-                      : "Run the model on the inputs below"
-                }
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {running
-                  ? `Running… ${runElapsedS.toFixed(1)}s`
-                  : "Run"}
-              </Button>
+              {/* #882: the button you clicked stops what it started: while a
+                  run is going, Run is Stop run (also ⌘.), and the time so
+                  far stands beside it. */}
+              {running ? (
+                <>
+                  <Button
+                    kind="primary" size="compact"
+                    data-testid="execution-run"
+                    onClick={() => void stopRun()}
+                    disabled={stopping}
+                    data-tip={`Stop the run${stopKeys ? ` (${stopKeys})` : ""}`}
+                    style={{ whiteSpace: "nowrap" }}
+                  >
+                    {stopping ? "Stopping…" : "Stop run"}
+                  </Button>
+                  <span data-testid="run-elapsed" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                    {`Running… ${runElapsedS.toFixed(1)}s`}
+                  </span>
+                </>
+              ) : (
+                <Button
+                  kind="primary" size="compact"
+                  data-testid="execution-run"
+                  onClick={handleRun}
+                  disabled={learnBusy || hasInvalid || !!neverFinishes}
+                  data-tip={
+                    learnBusy
+                      ? learningBlocksRun(stopKeys)
+                      : neverFinishes
+                      ? `${cantFinish(neverFinishes)}. See why below`
+                      : hasFlagged
+                      ? "Fix the highlighted inputs first"
+                      : hasInvalid
+                        ? "Finish typing the label first"
+                        : "Run the model on the inputs below"
+                  }
+                  style={{ whiteSpace: "nowrap" }}
+                >
+                  Run
+                </Button>
+              )}
               <LearnButton />
               {executionModes.length > 0 && (
                 <label
@@ -1321,19 +1340,6 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
               >
                 Reset
               </Button>
-              {/* #681: a run that never ends can be stopped (also ⌘.). */}
-              {running && (
-                <Button
-                  kind="secondary" size="compact"
-                  data-testid="run-stop"
-                  onClick={() => void stopRun()}
-                  disabled={stopping}
-                  data-tip={`Stop the run (${stopKeys})`}
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  {stopping ? "Stopping…" : "Stop"}
-                </Button>
-              )}
               {/* #357: live trial progress beside the running counter. */}
               {running && runProgress && runProgress.trial > 0 && (
                 <span
@@ -1755,7 +1761,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
         )}
       </div>
 
-      <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} learnBlocks={learnBusy ? LEARNING_BLOCKS_RUN : null} />
+      <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} learnBlocks={learnBusy ? learningBlocksRun(stopKeys) : null} />
     </div>
     </LabelTypingContext.Provider>
   );

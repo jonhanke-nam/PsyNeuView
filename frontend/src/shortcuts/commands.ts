@@ -23,6 +23,8 @@ export type CommandId =
   | "assistant.stop"
   /** Stop the model run in flight (#681). */
   | "run.stop"
+  /** Stop the training in flight (#882); registered by the Learn button. */
+  | "learn.stop"
   /** Start or stop dictating into the focused box (#617); registered while a DictateButton can listen. */
   | "voice.dictate";
 
