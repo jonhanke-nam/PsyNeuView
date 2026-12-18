@@ -8,7 +8,7 @@
  * gives the trained answers again, exactly; Start from the code's weights
  * gives the untrained ones.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 
 // Screenshots for review go to PNV_SCREENSHOT_DIR when it is set.
@@ -26,11 +26,11 @@ async function openXor(page: Page) {
 }
 
 async function runOutputs(page: Page): Promise<{ outputs: number[]; inUse: string }> {
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-    panel.getByRole("button", { name: /Run Model/ }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   expect(response.ok()).toBe(true);
   const data = (await response.json()) as { results: { output: number[][] }[]; weights: { inUse: string } };
@@ -48,11 +48,11 @@ test("Learn, Run, save the weights, reopen and use them", { tag: "@ci" }, async 
   // Every output starts near 1 (the demo's seeded weights).
   for (const o of untrained.outputs) expect(o).toBeGreaterThan(0.9);
 
-  await page.getByText("Learn", { exact: true }).first().click();
+  await openExecution(page, "learning");
   await expect(page.getByTestId("learn-weights-status")).toHaveText("Weights: as written in the code");
   await page.getByTestId("learn-epochs").fill("60");
   await page.locator("label", { hasText: /^Learning rate/ }).locator("input").fill("3");
-  await page.getByRole("button", { name: /Start Learning/i }).click();
+  await page.getByTestId("execution-learn").click();
   await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId("learn-weights-status")).toHaveText("Weights: learned (60 epochs)");
   await shot(page, "1-learn-tab-weights-learned");
@@ -73,7 +73,7 @@ test("Learn, Run, save the weights, reopen and use them", { tag: "@ci" }, async 
   expect(Math.max(...trained.outputs.map((o, i) => Math.abs(o - untrained.outputs[i])))).toBeGreaterThan(0.05);
   await shot(page, "2-run-tab-weights-learned");
 
-  await page.getByText("Learn", { exact: true }).first().click();
+  await openExecution(page, "learning");
   await page.getByTestId("learn-weights-save").click();
   await expect(page.getByText(/Saved the trained weights to xor_learning\.weights\.yaml/)).toBeVisible();
 

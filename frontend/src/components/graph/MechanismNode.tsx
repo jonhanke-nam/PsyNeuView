@@ -888,7 +888,7 @@ export const MechanismNode = memo(function MechanismNode({
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
           }}
-          data-tip={`Execution phase ${executionPhase} — nodes sharing a phase run concurrently`}
+          data-tip={`Time step ${executionPhase}: nodes with the same time step run together`}
         >
           {executionPhase}
         </div>

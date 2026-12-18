@@ -4,7 +4,7 @@ How to see — and change — which PsyNeuLink build PsyNeuView runs against.
 
 > **Why it matters:** PsyNeuView runs your models against a specific PsyNeuLink
 > install. Which one you use determines what works. For example, the **debugger
-> stepping** features (value pills, within-trial Run State) require a build that
+> stepping** features (value pills, within-trial Run state) require a build that
 > ships the `_debugger` hook — see [Stepping with the debugger](04-debugger-stepping.md).
 
 ---

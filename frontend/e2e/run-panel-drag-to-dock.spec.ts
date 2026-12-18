@@ -13,7 +13,7 @@
  * PW_DOCK_SHOTS, if set to a folder, saves pictures of the drop strips
  * mid-drag there.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -117,10 +117,10 @@ test.describe("drag the bottom panel to dock it (#533)", { tag: "@ci" }, () => {
     expect(await dockOf(page)).toBe("bottom");
 
     // A plain click on a tab still switches tabs.
-    await page.getByTestId("tab-run").click();
-    await expect(page.getByTestId("panel-run")).toBeVisible();
-    await page.getByTestId("tab-learn").click();
-    await expect(page.getByTestId("panel-learn")).toBeVisible();
+    await openExecution(page);
+    await expect(page.getByTestId("panel-execution")).toBeVisible();
+    await openExecution(page, "learning");
+    await expect(page.getByTestId("execution-learning")).toBeVisible();
     expect(await dockOf(page)).toBe("bottom");
 
     // Right again: its widened size is kept; and over a reload.

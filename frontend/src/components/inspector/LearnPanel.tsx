@@ -16,7 +16,7 @@
  * merge into RunPanel is follow-up work on #534.
  */
 
-import { cantFinish, notStarted, RunRefusal, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
+import { cantFinish, notStarted, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
 import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
 import { ErrorDetailsToggle } from "@/components/common/ErrorDetailsToggle";
 import { canAddLearningToComposition, openAddLearningForComposition } from "@/utils/learningPathway";
@@ -33,7 +33,7 @@ import { record as recordActivity } from "@/utils/activityLog";
 import type { ExecutionModeInfo, LabelsDicts, LearnMetric } from "@/types/model";
 import { checkLabel, nodePortLabels, portLabels, type PortLabel } from "@/utils/pnlLabels";
 import { useT } from "@/i18n/language";
-import { formatMetricValue, isLearnable, learnGridNodes, learnMetric, pickLearnMode } from "@/utils/learnPlan";
+import { formatMetricValue, isLearnable, learnGridNodes, learnMetric } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
 import { TrainedWeightsLine } from "./TrainedWeightsLine";
 import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
@@ -44,6 +44,8 @@ import { CHECK_DELAY_MS } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
 import { askInstallModes } from "@/utils/installModes";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
+import { learnModeFor, useExecutionMode } from "@/stores/executionModeStore";
+import { learnBlocked, NO_LEARN, useLearnControl } from "@/stores/learnControlStore";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 
 interface PortInfo {
@@ -220,18 +222,16 @@ export function LearnPanel() {
     const perComp = compositionName ? compositionMeta[compositionName]?.executionModes : undefined;
     return perComp ?? installModes;
   }, [compositionName, compositionMeta, installModes]);
-  const [executionMode, setExecutionMode] = useState("PyTorch");
-  const modeChosen = useRef(false);
+  // #868: the Execution tab's one execution mode (executionModeStore). Until
+  // one is picked, training uses the install's default for training. #997:
+  // that default is PyTorch, which can't train a learning-pathway
+  // Composition, so training moves to a mode that can (learnModeFor).
+  const [learnDefault, setLearnDefault] = useState("PyTorch");
+  // What the one Execution mode control shows until a mode is picked (#868).
+  const [runDefault, setRunDefault] = useState("Python");
+  const chosenMode = useExecutionMode((s) => s.chosen);
+  const executionMode = learnModeFor(chosenMode, learnDefault, executionModes);
   const learningProfile = compositionName ? compositionMeta[compositionName]?.learningProfile ?? null : null;
-  // #997: the install default is PyTorch, which can't train a learning-pathway
-  // Composition — move to a backend that can whenever the composition changes.
-  // Also re-checked whenever the selection changes, so the install default
-  // arriving late from /api/execution-modes can't put PyTorch back.
-  useEffect(() => {
-    if (executionModes.length === 0) return;
-    const next = pickLearnMode(executionModes, executionMode);
-    if (next !== executionMode) setExecutionMode(next);
-  }, [executionModes, executionMode]);
 
   const [phase, setPhase] = useState<JobPhase>("idle");
   const [jobId, setJobId] = useState<string | null>(null);
@@ -292,7 +292,8 @@ export function LearnPanel() {
       askInstallModes((data) => {
         setInstallModes(data.modes ?? []);
         // Not over a choice made while the answer was awaited (#816).
-        if (data.defaultLearn && !modeChosen.current) setExecutionMode(data.defaultLearn);
+        if (data.defaultLearn) setLearnDefault(data.defaultLearn);
+        if (data.defaultRun) setRunDefault(data.defaultRun);
       }),
     [],
   );
@@ -785,23 +786,50 @@ export function LearnPanel() {
     });
   }, [phase, learnStale, refreshLearn, learnBusy, allCellsValid, lrValid, compositionName, lastLearnMs]);
 
+  // #868: the Learn button is in the Execution tab's row of controls; tell it
+  // whether training can start, why not, and how to start and cancel it.
+  const cancelRef = useRef(handleCancel);
+  cancelRef.current = handleCancel;
+  const learnable = !!filePath && !emptyModel && learnableComps.length > 0;
+  const learnWhy = learnBlocked({
+    learnable,
+    composition: compositionName,
+    neverFinishes: neverFinishes ? cantFinish(neverFinishes) : null,
+    cellsValid: allCellsValid,
+    rateValid: lrValid,
+  });
+  const learnProgress =
+    phase === "submitting" ? "Learning…" : phase === "running" ? `Learning… epoch ${progress.length}/${epochs}` : null;
+  useEffect(() => {
+    useLearnControl.getState().publish({
+      learnable,
+      why: learnWhy,
+      busy: learnBusy,
+      progress: learnProgress,
+      start: () => void startRef.current(),
+      cancel: () => void cancelRef.current(),
+      neverFinishes: neverFinishes ? { why: neverFinishes, trials: learnTrials } : null,
+    });
+  }, [learnable, learnWhy, learnBusy, learnProgress, neverFinishes, learnTrials]);
+  useEffect(() => () => useLearnControl.getState().publish(NO_LEARN), []);
+
   // ---- Render -------------------------------------------------------------
 
   if (!filePath) {
-    return <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>Load a model to configure learning.</div>;
+    return <div style={{ padding: "4px 0", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>Load a model to configure learning.</div>;
   }
 
   if (emptyModel) return <EmptyModelNotice to="train" />; // #704
 
   if (learnableComps.length === 0) {
     return (
-      <div data-testid="learn-not-learnable" style={{ padding: 16, color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-13)", lineHeight: 1.6 }}>
+      <div data-testid="learn-not-learnable" style={{ padding: "4px 0", color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-13)", lineHeight: 1.6 }}>
         <strong>No learning-capable composition in this model.</strong>
         <br />
         Training needs an <code>AutodiffComposition</code> (trains under PyTorch) or a{" "}
         <code>Composition</code> with a learning pathway or a learning mechanism (trains under
         Python, through PsyNeuLink&apos;s own learning mechanisms). This model has neither, so it
-        can be run from the Run tab but not trained. The bundled <code>autodiff_feedforward</code>,{" "}
+        can be run but not trained. The bundled <code>autodiff_feedforward</code>,{" "}
         <code>hebbian_learning</code> and <code>td_learning</code> demos are trainable examples.
         {/* #657: or add PsyNeuLink's learning to a pathway of this model. */}
         {canAddLearningToComposition(activeComposition ?? compositionNames[0] ?? null) && (
@@ -829,10 +857,19 @@ export function LearnPanel() {
     progress[progress.length - 1]?.metric,
   );
   const metricWord = metric.label.toLowerCase();
-  const selectedModeReason = executionModes.find((m) => m.id === executionMode)?.reason ?? null;
+  // #868: the mode picked can't train: say which one training uses instead.
+  const modeLabel = (id: string) => executionModes.find((m) => m.id === id)?.label ?? id;
+  // Nothing picked yet: the control shows the mode for running, and training
+  // uses the install's default for training; say so when they differ.
+  const modeNote =
+    chosenMode && chosenMode !== executionMode
+      ? `Learns in ${modeLabel(executionMode)}: ${modeLabel(chosenMode)} can't train this composition.`
+      : !chosenMode && executionMode !== runDefault
+        ? `Learns in ${modeLabel(executionMode)}, the default for training.`
+        : null;
 
   return (
-    <div style={{ padding: 12, fontSize: "var(--pnv-fs-13)", height: "100%", overflow: "auto" }}>
+    <div style={{ padding: "4px 0", fontSize: "var(--pnv-fs-13)" }}>
       {/* Config row */}
       <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
         {learnableComps.length > 1 && (
@@ -904,71 +941,19 @@ export function LearnPanel() {
             style={{ width: 80, borderColor: lrValid ? undefined : "var(--pnv-danger)" }}
           />
         </label>
-        {executionModes.length > 0 && (
-          <label data-tip={selectedModeReason ?? "Execution mode used for training"}>
-            Execution mode{" "}
-            {/* #329: capped so the longer label keeps Start Learning on this
-                row at the Mac app's 1200px window. Closed, the select only
-                shows a usable mode (no "— can't train" suffix); the open list
-                still shows every option in full. */}
-            <select
-              value={executionMode}
-              onChange={(e) => {
-                modeChosen.current = true;
-                setExecutionMode(e.target.value);
-              }}
-              disabled={busy}
-              style={{ maxWidth: 160 }}
-            >
-              {executionModes.map((m) => {
-                const usable = m.available && m.learnable;
-                // #765: "unavailable" was wrong for Python — it is installed
-                // and runs fine, it just can't drive autodiff. Say which of the
-                // two reasons applies so the disabled option is honest.
-                // #763: a mode can also be structurally invalid for this
-                // composition (PyTorch on a plain Composition), which is a
-                // different thing from missing or non-training.
-                const supported = (m as { supported?: boolean }).supported ?? true;
-                const why = !m.available
-                  ? " — unavailable"
-                  : !supported
-                  ? " — not supported"
-                  : !m.learnable
-                  ? " — can't train"
-                  : "";
-                return (
-                  <option key={m.id} value={m.id} disabled={!usable} title={m.reason ?? undefined}>
-                    {m.label}
-                    {why}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-        )}
         <RunSign composition={compositionName} why={neverFinishes} testId="learn-sign" />
-        {!busy ? (
-          <Button
-            kind="primary" size="slim"
-            onClick={handleStart}
-            disabled={!allCellsValid || !lrValid || !compositionName || !!neverFinishes}
-            data-tip={neverFinishes ? `${cantFinish(neverFinishes)}. See why below` : !allCellsValid ? "Fix the highlighted cells first" : undefined}
-          >
-            Start Learning
-          </Button>
-        ) : (
-          <Button kind="secondary" size="slim" onClick={handleCancel}>
-            Cancel
-          </Button>
-        )}
       </div>
       <div style={{ marginTop: -6, marginBottom: 8 }}>
         <TrialSetHint kind="learn" />
       </div>
+      {modeNote && (
+        <div data-testid="learn-mode-note" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-muted)", marginBottom: 6 }}>
+          {modeNote}
+        </div>
+      )}
 
       {/* #672: which weights the next Learn starts from. */}
       <TrainedWeightsLine tab="learn" />
-      <RunRefusal composition={compositionName} why={neverFinishes} trials={learnTrials} />
 
       {/* #674: the training's inputs changed since: its results and loss
           chart stay, dimmed, with one action to train again. */}

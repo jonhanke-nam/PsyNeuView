@@ -43,6 +43,40 @@ export function classifyStepRow(
   return "pending";
 }
 
+/**
+ * The last time step of a trial at which a node ran (#868), counted from 0
+ * within the trial (`trialStart` up to, not including, `trialEnd`); -1 when it
+ * didn't run in it. A trial card puts the node's value under that time step:
+ * the value it shows is the one the trial ended with.
+ */
+export function lastTimeStepIn(
+  trace: readonly (readonly string[])[],
+  trialStart: number,
+  trialEnd: number,
+  names: readonly (string | null | undefined)[],
+): number {
+  const all = expandNames(names);
+  for (let i = Math.min(trialEnd, trace.length) - 1; i >= Math.max(0, trialStart); i--) {
+    if (ranAtStep(trace, i, all)) return i - trialStart;
+  }
+  return -1;
+}
+
+/**
+ * Rows grouped under their time step (#868), in time-step order; the rows
+ * with none (-1) come last, as one group.
+ */
+export function byTimeStep<T>(rows: readonly T[], stepOf: (row: T) => number): { step: number; rows: T[] }[] {
+  const groups = new Map<number, T[]>();
+  for (const row of rows) {
+    const step = stepOf(row);
+    groups.set(step, [...(groups.get(step) ?? []), row]);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === -1 ? 1 : b === -1 ? -1 : a - b))
+    .map(([step, grouped]) => ({ step, rows: grouped }));
+}
+
 function expandNames(names: readonly (string | null | undefined)[]): string[] {
   const out: string[] = [];
   for (const n of names) {

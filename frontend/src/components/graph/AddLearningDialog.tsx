@@ -133,7 +133,7 @@ function AddLearning({ request }: { request: AddLearningRequest }) {
         <div style={{ padding: "12px 16px", overflow: "auto", display: "flex", flexDirection: "column", gap: 12, fontSize: "var(--pnv-fs-13)" }}>
           {autodiff &&
             note(
-              `${displayName} is an AutodiffComposition: learning is built in, so there is nothing to add. Train it from the Learn tab.`,
+              `${displayName} is an AutodiffComposition: learning is built in, so there is nothing to add. Train it with Learn, in the Execution tab.`,
               "add-learning-autodiff",
               "info",
             )}

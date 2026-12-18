@@ -6,20 +6,20 @@ How to step through a run and inspect each node's state as execution unfolds.
 > This walkthrough uses [**Stroop — Basic**](../reference-models/stroop-basic.md).
 >
 > ⚠️ **Source dependency.** The fine-grained stepping features below — value
-> pills, the within-trial **Run State**, and the `trial` step mode — are driven
+> pills, the within-trial **Run state**, and the `trial` step mode — are driven
 > by PsyNeuLink's `_debugger` hook. That hook shipped in **PsyNeuLink 0.19.1.0**,
 > so the default PyPI install and current Princeton `devel`/`master` all include
 > it (the `jonhanke-dev` fork may carry newer additions). Only builds predating
 > 0.19.1.0 lack it. Check **⚙ Settings ▸ About** (or `/api/settings/info`) to see
 > your active source and version. On a build *without* the hook, the trace bar
 > still steps **trial-to-trial**, but within-trial values and value pills are
-> unavailable and the Run State panel says so.
+> unavailable and the Run state panel says so.
 
 ---
 
 ## 1. Run the model
 
-Run the model as usual (Run tab → **Run Model**). Once it completes, a **TRACE**
+Run the model as usual (Execution tab → **Run**). Once it completes, a **TRACE**
 stepper appears beneath the canvas, docked to the top of the bottom panel
 (or at the foot of the graph when the panel is folded away), so it never
 covers a node.
@@ -31,29 +31,29 @@ covers a node.
 Use the TRACE controls to move through the run. Two step modes:
 
 - **run** — step across the whole run (trial to trial).
-- **trial** — step *within* a trial, across the scheduler's consideration sets
+- **trial** — step *within* a trial, across the scheduler's time steps
   (PASS / TIME_STEP). _(hook-backed)_
 
 As you step, each node shows a **value pill** with its current output, so you can
 watch values propagate through the graph. The nodes that run at the current step
 are highlighted in the selection blue: on the graph they keep their role
-outline and get a pale-blue fill with a blue ring, and in the Run tab the
+outline and get a pale-blue fill with a blue ring, and in the Execution tab the
 current trial's card marks their rows in the same blue and dims the rows not
 reached yet. A collapsed composition shows the highlight when a node inside it
 runs.
 
 ![Node value pills on the canvas while stepping](assets/debugger/02-graph-values.png)
 
-## 3. Inspect the current step in Run State
+## 3. Inspect the current step in Run state
 
-Open the **Run State** tab to see the **current step** in detail — which nodes
+Open the **Run state** section of the **Execution** tab to see the **current step** in detail — which nodes
 are in the active execution set and their values at this point in the run.
 
-![The Run State panel showing the current step](assets/debugger/03-run-state.png)
+![The Run state panel showing the current step](assets/debugger/03-run-state.png)
 
 A node shown as a **grid** in the Run results ([A layer as a grid](02-running-a-model.md#a-layer-as-a-grid))
 is a grid here too, and in its value pill on the canvas: each press of ▶
-redraws the cells, so you can watch a pattern settle. Run State has the same
+redraws the cells, so you can watch a pattern settle. Run state has the same
 **list | grid** toggle under the node's name, and the grid's **width**.
 
 ---
@@ -62,7 +62,7 @@ redraws the cells, so you can watch a pattern settle. Run State has the same
 
 - [x] After a run, the **TRACE** stepper lets you move through execution.
 - [x] **With the `_debugger` hook:** value pills on nodes, within-trial `trial`
-      stepping, and a live **Run State** of the current step.
+      stepping, and a live **Run state** of the current step.
 - [x] **Without the hook:** trial-to-trial stepping still works; within-trial
       detail is unavailable and the UI says so (no silent wrong data).
 

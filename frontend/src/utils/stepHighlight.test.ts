@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyStepRow, compositionMemberNames, ranAtStep } from "./stepHighlight";
+import { byTimeStep, classifyStepRow, compositionMemberNames, lastTimeStepIn, ranAtStep } from "./stepHighlight";
 
 // Two trials of a small Stroop-like run: inputs, then hidden, then output.
 const trace = [
@@ -70,5 +70,25 @@ describe("compositionMemberNames (#365)", () => {
     const names = compositionMemberNames({ nodes: [{ name: "color_hidden" }] });
     expect(ranAtStep(trace, 1, ["EM", ...names])).toBe(true);
     expect(ranAtStep(trace, 2, ["EM", ...names])).toBe(false);
+  });
+});
+
+describe("time steps within a trial (#868)", () => {
+  // Two trials: steps 0-2 and 3-5.
+  const steps6 = [["A"], ["B", "C"], ["D"], ["A"], ["B-1"], ["D"]];
+
+  it("finds the last time step a node ran at, counted within its trial", () => {
+    expect(lastTimeStepIn(steps6, 0, 3, ["C"])).toBe(1);
+    expect(lastTimeStepIn(steps6, 3, 6, ["B-1"])).toBe(1);
+    expect(lastTimeStepIn(steps6, 3, 6, ["C"])).toBe(-1);
+  });
+
+  it("groups rows by time step, those with none last", () => {
+    const steps: Record<string, number> = { a: 2, b: -1, c: 0, d: 2 };
+    expect(byTimeStep(["a", "b", "c", "d"], (r) => steps[r])).toEqual([
+      { step: 0, rows: ["c"] },
+      { step: 2, rows: ["a", "d"] },
+      { step: -1, rows: ["b"] },
+    ]);
   });
 });

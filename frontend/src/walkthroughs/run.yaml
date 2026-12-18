@@ -20,10 +20,10 @@ steps:
     # The Run tab, by test id rather than by its visible label, which is free
     # to be reworded.
     anchor:
-      testid: tab-run
-    instruct: Open the Run tab and press Run Model to execute the model.
+      testid: tab-execution
+    instruct: Open the Execution tab and press Run to execute the model.
     say: >-
-      Open the Run tab, and run the model.
+      Open the Execution tab, and run the model.
     done:
       trialsAtLeast: 1
     act:

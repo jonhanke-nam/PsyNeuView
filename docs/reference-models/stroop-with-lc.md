@@ -41,7 +41,7 @@ The graph above draws immediately.
 
 ![Running the model — per-trial results in the Run panel](assets/stroop-with-lc/run.png)
 
-Open the **Run** tab and click **Run Model**. The Run panel shows per-trial output
+Open the **Execution** tab and click **Run**. The Run panel shows per-trial output
 — this is where the LC gain modulation shapes processing under conflict.
 
 ## Guarantees

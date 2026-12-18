@@ -6,7 +6,7 @@
  * YAML carrying the psyneuview-run/v1 payload and that importing it restores
  * the recorded inputs into the form.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { fixturePath } from "./fixtures";
 import { readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -25,14 +25,14 @@ test.describe("run record YAML round-trip", { tag: "@ci" }, () => {
     await expect(page.getByText("single_transfer.py").first()).toBeVisible({ timeout: 30000 });
 
     // Open the Run tab and give the first input cell a distinctive value.
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Run Model/ })).toBeVisible();
+    await openExecution(page);
+    await expect(page.getByTestId("execution-run")).toBeVisible();
     // Each trial's input is one field in bracket notation (#330).
     const firstCell = page.locator('[data-testid^="run-trial-input-"]').first();
     await firstCell.fill("[5, 0]");
 
     // Run — this pins a record into "Recent runs".
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await page.getByTestId("execution-run").click();
     await expect(page.getByText(/single_transfer\b.*trial/).first()).toBeVisible({ timeout: 30000 });
 
     // Export the pinned record as YAML and capture the download.

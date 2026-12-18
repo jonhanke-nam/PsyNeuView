@@ -40,7 +40,7 @@ monitors the decision layer to modulate gain. It's a single flat composition.
 
 ![Running the model — per-trial results in the Run panel](assets/gilzenrat/run.png)
 
-Open the **Run** tab and click **Run Model**. The Run panel shows per-trial
+Open the **Execution** tab and click **Run**. The Run panel shows per-trial
 output as the stimulus drives the decision and response layers.
 
 ## Guarantees

@@ -14,7 +14,7 @@
  * Learn (backend/tests/fixtures/value_labels_learning.py): an input label
  * goes as its text, a target label as its numbers.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -45,7 +45,7 @@ async function run(page: Page) {
   const [request, response] = await Promise.all([
     page.waitForRequest((r) => r.url().endsWith("/api/model/run") && r.method() === "POST"),
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-    panel.getByRole("button", { name: /Run Model/ }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   expect(response.ok()).toBe(true);
   const body = request.postDataJSON() as { inputs: Record<string, unknown[]> };
@@ -55,9 +55,9 @@ async function run(page: Page) {
 
 test("Run takes PsyNeuLink labels, and they run as their numbers", { tag: "@ci" }, async ({ page }) => {
   await openModel(page, "value_labels");
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  const runButton = panel.getByRole("button", { name: /Run Model/ });
+  const runButton = panel.getByTestId("execution-run");
   await expect(runButton).toBeVisible();
 
   const color1 = panel.getByTestId("run-trial-input-color_input-1");
@@ -160,7 +160,7 @@ test("Run takes PsyNeuLink labels, and they run as their numbers", { tag: "@ci" 
 
 test("Learn sends an input label as text and a target label as numbers", { tag: "@ci" }, async ({ page }) => {
   await openModel(page, "value_labels_learning");
-  await page.getByTestId("tab-learn").click();
+  await openExecution(page, "learning");
   await page.getByTestId("learn-trials").fill("2");
   await page.getByTestId("learn-input-colour-0-label-0").selectOption("blue");
   await expect(page.getByTestId("learn-input-colour-0-2")).toHaveValue("1");
@@ -181,7 +181,7 @@ test("Learn sends an input label as text and a target label as numbers", { tag: 
     body = route.request().postDataJSON();
     await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "Held for the test." }) });
   });
-  await page.getByRole("button", { name: "Start Learning" }).click();
+  await page.getByTestId("execution-learn").click();
   await expect.poll(() => body).not.toBeNull();
   expect(body!.inputs.colour).toEqual(["blue", [1, 0, 0]]);
   expect(body!.targets.answer).toEqual([[0, 1], [1, 0]]);

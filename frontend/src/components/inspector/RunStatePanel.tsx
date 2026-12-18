@@ -178,7 +178,7 @@ export function RunStatePanel() {
 
   if (totalSteps === 0) {
     return (
-      <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
+      <div style={{ padding: "4px 0", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
         Run a model and step through the trace to see what's happening at
         each scheduler step.
       </div>
@@ -187,23 +187,18 @@ export function RunStatePanel() {
 
   if (traceStep === null) {
     return (
-      <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
+      <div style={{ padding: "4px 0", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
         No active trace step. Use the trace bar's ▶ to step forward.
       </div>
     );
   }
-
-  const setSnap = snapshotsAtStep.find((s) => s.category === "EXECUTION_SET");
-  const nodeExecSnaps = snapshotsAtStep.filter(
-    (s) => s.category === "NODE_EXECUTION",
-  );
 
   return (
     <div
       data-testid="run-state-body"
       data-stale={outOfDate ? "true" : "false"}
       className={outOfDate ? "pnv-out-of-date" : undefined}
-      style={{ padding: "12px 16px", fontSize: "var(--pnv-fs-13)", lineHeight: 1.5 }}
+      style={{ padding: "4px 0", fontSize: "var(--pnv-fs-13)", lineHeight: 1.5 }}
     >
       {outOfDate && (
         <OutOfDateNote because={staleBecause} onRefresh={runAgain} testId="run-state-out-of-date" />
@@ -218,7 +213,7 @@ export function RunStatePanel() {
           letterSpacing: 0.3,
         }}
       >
-        RUN STATE — CURRENT STEP
+        Run state — current step
       </div>
 
       {/* Step + trial position */}
@@ -232,16 +227,6 @@ export function RunStatePanel() {
             {" · "}step {stepInTrial + 1} of {stepsThisTrial}
           </div>
         )}
-      </div>
-
-      {/* Category */}
-      <div style={{ marginBottom: 12 }}>
-        <span style={{ color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-11)", textTransform: "uppercase", letterSpacing: 0.3 }}>
-          Category
-        </span>
-        <div style={{ fontFamily: "var(--pnv-font-mono)", color: "var(--pnv-primary)", fontWeight: 600 }}>
-          {setSnap ? setSnap.category : nodeExecSnaps.length > 0 ? "NODE_EXECUTION" : "—"}
-        </div>
       </div>
 
       {/* Active nodes */}
@@ -370,8 +355,9 @@ export function RunStatePanel() {
           summaryStyle={{ cursor: "pointer", color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-11)", textTransform: "uppercase", letterSpacing: 0.3 }}
           summary={
             <>
-              Consideration queue ({queue.length} phase{queue.length === 1 ? "" : "s"}
-              {activePhaseIdx !== -1 ? ` — phase ${activePhaseIdx + 1} firing now` : ""})
+              {/* #868: in plain words, never PsyNeuLink's scheduler terms. */}
+              Runs in this order ({queue.length} time step{queue.length === 1 ? "" : "s"}
+              {activePhaseIdx !== -1 ? ` — time step ${activePhaseIdx + 1} running now` : ""})
             </>
           }
         >
@@ -384,10 +370,10 @@ export function RunStatePanel() {
                     fontSize: "var(--pnv-fs-11)",
                     color: "var(--pnv-text-faint)",
                     flexShrink: 0,
-                    minWidth: 28,
+                    minWidth: 76,
                   }}
                 >
-                  #{phaseIdx + 1}
+                  Time step {phaseIdx + 1}:
                 </span>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                   {schedules.length > 1 && i === 0 && (
@@ -441,8 +427,8 @@ export function RunStatePanel() {
             ))}
           </div>
           <div style={{ marginTop: 6, display: "flex", gap: 12, fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-hint)" }}>
-            <span><span style={{ display: "inline-block", width: 8, height: 8, background: "var(--pnv-step-active-fill)", boxShadow: "inset 0 0 0 1px var(--pnv-step-active-ring)", borderRadius: 2, marginRight: 4 }} />firing now</span>
-            <span><span style={{ display: "inline-block", width: 8, height: 8, background: "var(--pnv-surface-sunken)", border: "1px solid var(--pnv-border-light)", borderRadius: 2, marginRight: 4 }} />fired</span>
+            <span><span style={{ display: "inline-block", width: 8, height: 8, background: "var(--pnv-step-active-fill)", boxShadow: "inset 0 0 0 1px var(--pnv-step-active-ring)", borderRadius: 2, marginRight: 4 }} />running now</span>
+            <span><span style={{ display: "inline-block", width: 8, height: 8, background: "var(--pnv-surface-sunken)", border: "1px solid var(--pnv-border-light)", borderRadius: 2, marginRight: 4 }} />ran</span>
             <span><span style={{ display: "inline-block", width: 8, height: 8, border: "1px solid var(--pnv-border)", borderRadius: 2, marginRight: 4 }} />pending</span>
           </div>
         </DisclosureDetails>

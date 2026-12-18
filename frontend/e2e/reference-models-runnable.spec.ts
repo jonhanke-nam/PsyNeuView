@@ -13,7 +13,7 @@
  * The `coverage` test fails if this list drifts from the backend's
  * `/api/reference-models`, so a newly bundled model can't silently skip the gate.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 // Mirrors backend REFERENCE_MODELS (backend/app/api/routes.py), by label.
 const MODELS = [
@@ -66,11 +66,11 @@ test.describe("reference models: load + run without crashing", { tag: "@ci" }, (
       expect(await page.getByTestId("error-boundary-fallback").count(), `ErrorBoundary tripped loading ${label}`).toBe(0);
 
       // Run a trial. Allow a graceful backend error; forbid a frontend crash.
-      await page.getByRole("button", { name: "Run", exact: true }).click();
+      await openExecution(page);
       const runDone = page
         .waitForResponse((r) => r.url().endsWith("/api/model/run"), { timeout: 120000 })
         .catch(() => null);
-      await page.getByRole("button", { name: /Run Model/ }).click();
+      await page.getByTestId("execution-run").click();
       await runDone;
       await page.waitForTimeout(2500); // let results / error render
 

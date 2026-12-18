@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect, fitGraph } from "./test-base";
+import { mutatingTest as test, expect, fitGraph, openExecution } from "./test-base";
 import { openModel } from "./showGraphViews";
 
 const SHOTS = process.env.WHY799_SHOTS;
@@ -103,8 +103,8 @@ for (const [name, reason] of Object.entries(REASONS)) {
         await page.locator(`.react-flow__node[data-id="${reason.node}"]`).click();
         return tab(page, "Inspector");
       }
-      await tab(page, "Run");
-      await expect(page.getByRole("button", { name: "Run Model" })).toBeVisible();
+      await openExecution(page);
+      await expect(page.getByTestId("execution-run")).toBeVisible();
     };
     const onDisk = () => readFileSync(file, "utf8");
     await look();
@@ -133,10 +133,10 @@ for (const [name, reason] of Object.entries(REASONS)) {
         await expect(page.getByTestId("never-finishes")).toHaveCount(0);
         await expect(page.getByTestId("condition-never")).toHaveCount(0);
 
-        await tab(page, "Run");
+        await openExecution(page);
         const [answer] = await Promise.all([
           page.waitForResponse((r) => r.url().endsWith("/api/model/run"), { timeout: 60_000 }),
-          page.getByRole("button", { name: "Run Model" }).click(),
+          page.getByTestId("execution-run").click(),
         ]);
         expect(answer.status()).toBe(200);
         const ran = new Set(((await answer.json()).executionTrace as string[][]).flat());

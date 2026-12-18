@@ -18,7 +18,7 @@
  * 2px: Run Model, for one, was 28px beside a 30px Reset and is 30px now, so
  * the two match.
  */
-import { mutatingTest as test, expect, clickCanvasNode, ORIENTATION_OFFER_KEY, showSaveButton, showTutorialsButton } from "./test-base";
+import { mutatingTest as test, expect, clickCanvasNode, ORIENTATION_OFFER_KEY, showSaveButton, showTutorialsButton, openExecution } from "./test-base";
 import { writeFileSync, mkdtempSync, mkdirSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -55,10 +55,10 @@ const BASELINE = {
   conditionFormButtons: 21, // the Inspector's inline Save / Cancel: was 23, now the tall size like + Add … Condition
   runReset: 30,
   runModel: 30, // was 28; now matches Reset beside it
+  runGrouping: 21, // #868: under Inputs, beside For trial set (was 30 in the Run row)
   runTrialX: 13, // was an 11px bare glyph; now a 13px box, the row unchanged
   runAddTrial: 21,
   runTrialHeaderRow: 13, // "Trial 1 ✕" in the by-trial view
-  learnStart: 24,
 };
 
 const height = async (el: Locator) => (await el.boundingBox())!.height;
@@ -232,26 +232,30 @@ test("the Inspector and the toolbars keep their row heights", { tag: "@ci" }, as
   );
 });
 
-test("the Run and Learn panels keep their row heights", { tag: "@ci" }, async ({ page }) => {
+test("the Execution tab keeps its row heights", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   await openFromPath(page, fixturePath("two_input_nodes"));
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  const runModel = page.getByRole("button", { name: /Run Model/ });
+  const runModel = page.getByTestId("execution-run");
   const reset = panel.getByRole("button", { name: "Reset", exact: true });
   await expectHeight(reset, BASELINE.runReset, "Reset");
-  await expectHeight(runModel, BASELINE.runModel, "Run Model");
-  expect(Math.abs((await height(reset)) - (await height(runModel))), "Reset beside Run Model").toBeLessThanOrEqual(1);
-  // #109: the Arrange inputs segments and the Execution mode select stand as tall as
-  // Reset and Run Model (they were 21 and 19px), the row unchanged.
+  await expectHeight(runModel, BASELINE.runModel, "Run");
+  expect(Math.abs((await height(reset)) - (await height(runModel))), "Reset beside Run").toBeLessThanOrEqual(1);
+  // #109: the Execution mode select stands as tall as Reset and Run, level
+  // with them; #868: so does Learn, in the same row. The Arrange inputs
+  // segments moved under Inputs, beside For trial set, and take that row's
+  // height (checked below).
   for (const [el, what] of [
-    [panel.getByTestId("run-grouping"), "Arrange inputs By trial / By node"],
     [panel.getByTestId("run-backend").locator("select"), "the Execution mode select"],
+    [panel.getByTestId("execution-learn"), "Learn"],
   ] as const) {
     await expectHeight(el, BASELINE.runModel, what);
     const top = (await el.boundingBox())!.y;
-    expect(Math.abs(top - (await runModel.boundingBox())!.y), `${what} level with Run Model`).toBeLessThanOrEqual(1);
+    expect(Math.abs(top - (await runModel.boundingBox())!.y), `${what} level with Run`).toBeLessThanOrEqual(1);
   }
+
+  await expectHeight(panel.getByTestId("run-grouping"), BASELINE.runGrouping, "Arrange inputs By trial / By node");
 
   const addTrial = panel.getByRole("button", { name: "+ Add trial" });
   await expectHeight(addTrial, BASELINE.runAddTrial, "+ Add trial");
@@ -261,14 +265,5 @@ test("the Run and Learn panels keep their row heights", { tag: "@ci" }, async ({
   await page.getByRole("button", { name: "By trial", exact: true }).click();
   const trialX = panel.locator('button[data-tip="Remove this trial"]').first();
   await expectHeight(trialX.locator("xpath=.."), BASELINE.runTrialHeaderRow, "the Trial 1 ✕ line");
-
-  // Learn: Start Learning, on the autodiff demo.
-  await page.getByTestId("open-menu").click();
-  // The catalogs are in File ▸ Open (#712).
-  await page.getByTestId("file-menu-open").click();
-  await page.getByText("Autodiff Feedforward", { exact: true }).click();
-  await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId("tab-learn").click();
-  await expectHeight(page.getByRole("button", { name: /Start Learning/i }), BASELINE.learnStart, "Start Learning");
 });
 

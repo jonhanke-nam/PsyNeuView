@@ -9,7 +9,7 @@
 import { mkdtempSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 const MODEL = `import psyneulink as pnl
 from helpers_494 import SLOPE
@@ -37,12 +37,12 @@ test.describe("helper files next to a model (#494)", { tag: "@ci" }, () => {
     await expect(page.locator(".react-flow__node").filter({ hasText: "doubler" }).first())
       .toBeVisible({ timeout: 30_000 });
 
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await page.getByTestId("run-trial-input-doubler-1").fill("[3]");
     const runResp = page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), {
       timeout: 60_000,
     });
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await page.getByTestId("execution-run").click();
     const data = await (await runResp).json();
     expect(data.error ?? null).toBeNull();
     const first = data.results[0];

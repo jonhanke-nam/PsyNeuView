@@ -25,7 +25,7 @@ Under the name, **Start from** picks what the model begins as:
   model* rather than showing an error.
 - **Simple pathway (input → output)**: two `TransferMechanism`s,
   **input_node → output_node**, wired by a `MappingProjection`. Runnable at
-  once — switch to the **Run** tab and run it (see
+  once — switch to the **Execution** tab and run it (see
   [Running a model](02-running-a-model.md)).
 
 The canvas shows the graph and the **Code Editor** shows the generated

@@ -56,7 +56,7 @@ the "shorthand". A node with several ports can give labels per port,
   each port's labels, under the port's name and place (`COLOR first port`),
   as `red = [1, 0]`. Labels given to the node itself, not to a named port, go
   to its first port, as PsyNeuLink applies them; the tooltip says so.
-- **Run tab.** A node with one input port that the model names is shown with
+- **Execution tab.** A node with one input port that the model names is shown with
   its port's name too (`color_input · COLOR`). Each input field takes a label
   as well as numbers. It suggests
   the port's labels as you type and shows the value beside the field,
@@ -71,7 +71,7 @@ the "shorthand". A node with several ports can give labels per port,
   them (see the [design note](design/naming-layers.md)), and, as the trial
   cards do, a value that matches an output label has the label beside it
   (`response [[1,0]]  red`). An input node shows the label its trial was
-  given in the Run tab (`task_input [[1,0]]  color naming`).
+  given in the Execution tab (`task_input [[1,0]]  color naming`).
 - **The value pills on the graph**, while you step through a run, show the
   same labels before the numbers: `red [[1,0]]` on `response`,
   `color naming [[1,0]]` on `task_input`. Hovering the pill says which kind
@@ -114,9 +114,9 @@ targets are turned into numbers before they are sent, since PsyNeuLink requires
 numeric targets.
 
 A model may also declare its own inputs in labels, as the example's
-`congruent_and_incongruent` does. The Run tab offers it in its **From** menu
+`congruent_and_incongruent` does. The Execution tab offers it in its **From** menu
 and opens with it, each label shown as its text with its value beside it
-(#539). A Learn tab training set must be written in numbers.
+(#539). A Learning section training set must be written in numbers.
 
 ## How this stays accurate
 

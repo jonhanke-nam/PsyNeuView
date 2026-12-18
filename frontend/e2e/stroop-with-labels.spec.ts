@@ -8,7 +8,7 @@
  * trial's response reads as a label: colour naming says the colour, word
  * reading says the word, even when the other one disagrees.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -42,7 +42,7 @@ test("the labels Stroop runs by label and shows its response as a label", { tag:
 
   // Type the four trials as labels: name the colour of a congruent and an
   // incongruent word, then read a congruent and an incongruent word.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   const trials = [
     ["red", "red", "color naming"],
@@ -66,7 +66,7 @@ test("the labels Stroop runs by label and shows its response as a label", { tag:
   const [request, response] = await Promise.all([
     page.waitForRequest((r) => r.url().endsWith("/api/model/run") && r.method() === "POST"),
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-    panel.getByRole("button", { name: /Run Model/ }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   expect(response.ok()).toBe(true);
   const sent = (request.postDataJSON() as { inputs: Record<string, unknown[]> }).inputs;

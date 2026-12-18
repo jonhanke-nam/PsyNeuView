@@ -150,12 +150,12 @@ steps:
 
   - id: run-the-primer
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      In the Run tab, the demo opens with the Primer's run, primer_trials:
+      In the Execution tab, the demo opens with the Primer's run, primer_trials:
       two trials of naming the ink color. In the first the ink is red and the
       word is red, congruent; in the second the ink is red and the word is
-      green, incongruent. Press Run Model. Both should answer red, but the
+      green, incongruent. Press Run. Both should answer red, but the
       second is slower: a decision time of about 1.41, then 2.75. The word
       green pulls the other way, so the chance of answering red falls from
       0.999 to 0.940. That is the Stroop effect.
@@ -175,7 +175,7 @@ steps:
 
   - id: read-the-word
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Now the other task. Give TASK INPUT [0, 1], read the word, with the
       same incongruent stimulus: COLOR INPUT [1, 0], red ink, and WORD INPUT

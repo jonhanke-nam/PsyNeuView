@@ -81,9 +81,9 @@ steps:
 
   - id: cue-before
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Before it learns anything, give it part of an object. Open the Run tab
+      Before it learns anything, give it part of an object. Open the Execution tab
       and run a triangle alone: 1 in box [8], 0 everywhere else. Only the
       triangle comes on. Nothing is wired to it yet.
     say: >-
@@ -100,9 +100,9 @@ steps:
 
   - id: train
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
-      Open the Learn tab. three_objects is filled in: a small red circle, a
+      Go to Learning, in the Execution tab. three_objects is filled in: a small red circle, a
       medium yellow rectangle and a large blue triangle. Set Trials to 4, and
       make the new fourth row a triangle alone: [3] to 0 and [8] to 1. Then
       start learning, 20 epochs.

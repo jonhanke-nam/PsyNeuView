@@ -126,9 +126,9 @@ steps:
 
   - id: run-blocked
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Open the Run tab, pick blocked from the Trial set menu, and run it: twelve
+      Open the Execution tab, pick blocked from the Trial set menu, and run it: twelve
       visits, 60 trials. Six visits to the cue-9 shop come first, then six to
       the cue-10 shop. EGO learns as it runs, one trial at a time.
     say: >-
@@ -159,7 +159,7 @@ steps:
 
   - id: run-interleaved
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Now pick interleaved and run again: the same twelve visits, but the two
       shops take turns.

@@ -691,7 +691,7 @@ function BottomDockRow() {
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Inspector panel position" htmlFor="setting-bottom-panel-dock">
-        Where the panel with the Inspector, Run and Run State tabs sits. On
+        Where the panel with the Inspector and Execution tabs sits. On
         the right, the graph keeps the window's full height and Run's inputs
         and results stack in one column, which suits a wide screen and
         stepping through a run. Drag the line between them to resize. The dock

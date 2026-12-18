@@ -46,7 +46,7 @@ steps:
 
   - id: run-it
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the model. In a trial, stimulus runs twice, then evidence, then
       response. The trial ends once every node has run.
@@ -155,7 +155,7 @@ steps:
 
   - id: run-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run it again. With no condition, evidence runs as soon as stimulus has,
       and each node runs once in a trial.

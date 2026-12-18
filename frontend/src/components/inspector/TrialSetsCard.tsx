@@ -32,7 +32,7 @@ export function TrialSetsCard({ label, roles, sFn }: { label: string; roles: str
       </div>
       {found.length === 0 ? (
         <div style={{ color: "var(--pnv-text-faint)" }}>
-          No trial set in the code gives this node values. Save one from the Run tab's Set ▾ menu.
+          No trial set in the code gives this node values. Save one from the Set ▾ menu under Inputs, in the Execution tab.
         </div>
       ) : (
         <ul style={{ margin: 0, paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 3 }}>
@@ -47,10 +47,10 @@ export function TrialSetsCard({ label, roles, sFn }: { label: string; roles: str
                 kind="link"
                 data-testid={`inspector-open-set-${set.name}`}
                 onClick={() => useTrialSetRequest.getState().open(set.kind, set.name)}
-                data-tip={`Choose ${set.name} in the ${set.kind === "learn" ? "Learn" : "Run"} tab`}
+                data-tip={`Choose ${set.name} in the Execution tab, ${set.kind === "learn" ? "under Learning" : "under Inputs"}`}
                 style={{ marginLeft: "auto", fontSize: sFn(11) }}
               >
-                Open in the {set.kind === "learn" ? "Learn" : "Run"} tab
+                Open in the Execution tab
               </Button>
             </li>
           ))}

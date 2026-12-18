@@ -7,7 +7,7 @@
  * node's output label beside its value (`red` when naming the colour, `green`
  * when reading the word), matching the Run tab's trial cards.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
@@ -22,7 +22,7 @@ const MODEL = path.resolve(
 
 /** Step the trace forward until `testId` shows in Run State. */
 async function stepUntil(page: Page, testId: string) {
-  const target = page.getByTestId("panel-run-state").getByTestId(testId);
+  const target = page.getByTestId("execution-run-state").getByTestId(testId);
   for (let i = 0; i < 40 && !(await target.isVisible()); i++) {
     await page.getByTestId("trace-next-step").click();
   }
@@ -47,7 +47,7 @@ test("Run State shows the typed input labels and the response's output label", {
 
   // Two trials, both with a red colour and a green word: name the colour,
   // then read the word.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   for (const [i, task] of ["color naming", "word reading"].entries()) {
     await panel.getByTestId(`run-trial-input-color_input-${i + 1}`).fill("red");
@@ -57,12 +57,12 @@ test("Run State shows the typed input labels and the response's output label", {
   while ((await panel.getByRole("button", { name: /^Remove trial / }).count()) > 2) {
     await panel.getByRole("button", { name: /^Remove trial / }).last().click();
   }
-  await panel.getByRole("button", { name: /Run Model/ }).click();
+  await panel.getByTestId("execution-run").click();
   await expect(panel.getByTestId("run-trial-2-label-response")).toHaveText("green", { timeout: 60_000 });
 
   // Trial 1, at its first step: the inputs, with the labels they were given.
-  await page.getByTestId("tab-run-state").click();
-  const state = page.getByTestId("panel-run-state");
+  await openExecution(page, "run-state");
+  const state = page.getByTestId("execution-run-state");
   await expect(state.getByTestId("runstate-input-label-color_input")).toHaveText("red");
   await expect(state.getByTestId("runstate-input-label-word_input")).toHaveText("green");
   await expect(state.getByTestId("runstate-input-label-task_input")).toHaveText("color naming");

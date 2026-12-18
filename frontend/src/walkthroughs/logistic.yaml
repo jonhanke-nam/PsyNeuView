@@ -66,7 +66,7 @@ steps:
 
   - id: run-it
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run it with the default inputs (1 on every trial). The Logistic turns an
       input of 1 into about 0.73: past the curve's midpoint of 0.5, but short
@@ -121,7 +121,7 @@ steps:
 
   - id: run-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run it again. The output is now exactly 1.
     say: >-
