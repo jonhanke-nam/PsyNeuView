@@ -1032,7 +1032,7 @@ export function LearnPanel() {
           )}
           {phase === "canceled" && (
             <span data-testid="learn-stopped" style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>
-              Learning stopped before its first epoch finished, so nothing was learned.
+              Learning stopped. No epoch had finished, so nothing was learned.
             </span>
           )}
           {phase === "error" && (
