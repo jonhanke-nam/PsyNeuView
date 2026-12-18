@@ -805,6 +805,22 @@ settings:
       default; a width chosen here wins. The graph's Graph Style ▾ menu (the
       Style tab until #863) links here.
 
+  - id: graph-expanded-look
+    label: Appearance ▸ Node outlines ▸ Expanded nodes
+    keywords: ["expand", "double-click", "circle", "rounded", "box", "shape"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.expandedLook)
+    control: setting-graph-expanded-look
+    notes: >-
+      Keep the shape (default) or Rounded box (#866): how a node looks when
+      double-clicked to show its ports, function and roles. Keep the shape
+      keeps show_graph's shape (a circle stays a circle, sized to its text,
+      #333/#385); Rounded box holds the same text in less width, in the
+      node's own outline (a double line stays double). Either way nothing is
+      cut short, and the nodes around it are drawn aside until it folds;
+      the layout and its saved file don't change.
+
   - id: graph-view-only-tags
     label: Appearance ▸ Node tags ▸ Read-only tags
     home: settings

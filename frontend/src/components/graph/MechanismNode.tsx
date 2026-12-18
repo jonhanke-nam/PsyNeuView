@@ -13,7 +13,8 @@ import type { MechanismData } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { findInSchedule, stepOf } from "@/utils/schedule";
 import { useModelStore, NODE_HEIGHT, NODE_WIDTH } from "@/stores/modelStore";
-import { expandedBoxFor, outlineThickness, settledFit, shapedBoxFor } from "@/utils/nodeBox";
+import { expandedBoxFor, outlineThickness, settledFit, shapedBoxFor, ROUNDED_BOX_RADIUS } from "@/utils/nodeBox";
+import { useExpandedLookStore } from "@/stores/expandedLookStore";
 import { TYPE_COLORS, ROLE_COLORS, ROLE_TEXT_COLORS, ROLE_PRIORITY, roleColorFor, isFunctionType } from "@/constants/pnlTypes";
 import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions";
 import { useConditionDrop } from "@/utils/dropCondition";
@@ -316,6 +317,9 @@ export const MechanismNode = memo(function MechanismNode({
     : armedFunction ? (functionReason ? "invalid" : "valid") : conditionDrop?.status ?? null;
   const nodeBorderWidthEmphasis = nodeBorderWidth + NODE_OUTLINE_EMPHASIS_EXTRA;
   const expanded = useGraphSettings((s) => s.expandedNodes.has(d.label || ""));
+  // #866: Settings ▸ Appearance ▸ Expanded nodes: Rounded box draws an
+  // expanded node as a box with rounded corners, in its own outline.
+  const roundedBox = useExpandedLookStore((s) => s.look === "box") && expanded;
 
   // #282: draggable ports. `portOverrides` holds this node's per-port angular
   // placements around the oval; Alt-dragging a port dot updates it, and we ask
@@ -379,11 +383,13 @@ export const MechanismNode = memo(function MechanismNode({
   const shape = nodeShapeFor(d);
   const drawnOutline = isDrawnOutline(shape);
   // #385: show_graph's circles are circles, as wide as they are tall.
-  const circle = isCircle(shape);
+  const circle = isCircle(shape) && !roundedBox;
 
   const portStyle = (arc: EllipseArc, pct: number, portKey: string): React.CSSProperties => {
     const ov = portOverrides?.[portKey];
-    return ov != null ? anglePortStyle(shape, ov) : ellipseBoundaryStyle(shape, arc, pct);
+    // #866: on a rounded box, the ports sit on the box.
+    const on = roundedBox ? "rectangle" : shape;
+    return ov != null ? anglePortStyle(on, ov) : ellipseBoundaryStyle(on, arc, pct);
   };
 
   const isCollapsedComposition = d.type === "Composition";
@@ -653,7 +659,7 @@ export const MechanismNode = memo(function MechanismNode({
   // Just the name: the box already rings it with room. Otherwise an octagon's
   // cut corners, and a heavy or double line, need room round the text.
   const [padY, padX] =
-    circle || (!showNodeElements && !expanded)
+    circle || roundedBox || (!showNodeElements && !expanded)
       ? [0, 0]
       : shape === "doubleoctagon"
       ? [Math.max(16, outline + 4), 37 + outline]
@@ -675,11 +681,11 @@ export const MechanismNode = memo(function MechanismNode({
     const el = bodyRef.current;
     if (!el) return;
     const content = textExtent(el);
-    const box = content ? expandedBoxFor(content, shape, outline) : null;
+    const box = content ? expandedBoxFor(content, roundedBox ? "roundedbox" : shape, outline) : null;
     // #862: settledFit lets rounding in the measurement change nothing, so
     // the size and the measurement can't feed each other for ever.
     setExpandedFit((was) => settledFit(was, box));
-  }, [shape, outline]);
+  }, [shape, outline, roundedBox]);
   // #385: a circle is fitted to its text this way too, collapsed or not, so
   // the tags (or a long function name) never stretch it into an oval.
   const fitted = expanded || circle;
@@ -745,6 +751,7 @@ export const MechanismNode = memo(function MechanismNode({
       // the node zoomed the canvas instead of expanding.
       onDoubleClickCapture={onDoubleClick}
       data-node-shape={shape}
+      data-expanded-look={expanded ? (roundedBox ? "box" : "shape") : undefined}
       data-connect-target={dropStatus ?? undefined}
       data-function-target={armedFunction ? (functionReason ? "invalid" : "valid") : conditionDrop?.status}
       // #253: a valid drop target pulses a teal halo (index.css), held steady
@@ -763,7 +770,7 @@ export const MechanismNode = memo(function MechanismNode({
       style={{
         opacity: dropStatus === "invalid" ? 0.4 : undefined,
         padding,
-        borderRadius: shape === "rectangle" ? 0 : "50%",
+        borderRadius: shape === "rectangle" ? 0 : roundedBox ? ROUNDED_BOX_RADIUS : "50%",
         border: drawnOutline ? "none" : `${ovalBorderWidth}px ${ovalBorderStyle} ${ovalBorderColor}`,
         background: drawnOutline ? "transparent" : background,
         boxShadow: drawnOutline
@@ -790,6 +797,7 @@ export const MechanismNode = memo(function MechanismNode({
       {drawnOutline && (
         <NodeShapeOutline
           shape={shape}
+          rounded={roundedBox ? ROUNDED_BOX_RADIUS : undefined}
           stroke={ovalBorderColor}
           strokeWidth={ovalBorderWidth}
           fill={background}
@@ -1397,7 +1405,7 @@ export const MechanismNode = memo(function MechanismNode({
           transform: "none",
           left: 0,
           top: 0,
-          borderRadius: shape === "rectangle" ? 0 : "50%",
+          borderRadius: shape === "rectangle" ? 0 : roundedBox ? ROUNDED_BOX_RADIUS : "50%",
           border: "none",
           background: "transparent",
           opacity: 0,
