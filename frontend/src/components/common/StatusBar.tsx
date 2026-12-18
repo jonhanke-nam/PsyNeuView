@@ -11,8 +11,8 @@
  * A model being opened that is still building after STILL_BUILDING_AFTER_S
  * says so, and offers Cancel, which stops the build (#509): on a slow or busy
  * computer an open can take a while, and the person can wait or give up.
- * A model run does the same after STILL_RUNNING_AFTER_S (#681): Cancel stops
- * the run, like the Run tab's Stop.
+ * A model run does the same after STILL_RUNNING_AFTER_S (#681): Stop stops
+ * the run, like Stop run in the Execution tab (one word for it, #882).
  */
 
 import { useEffect, useState } from "react";
@@ -93,7 +93,7 @@ export function StatusBar() {
           data-testid="status-cancel-run"
           style={{ textDecoration: "underline" }}
           onClick={() => void stopRun()}>
-          Cancel
+          Stop
         </Button>
       )}
       {elapsedS >= 0.8 && (

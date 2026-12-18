@@ -1,7 +1,7 @@
 /**
  * Stop a model run in flight (#681), and the trial "+ Add trial" appends.
  *
- * Stop (the Run tab's button, ⌘., or Cancel on "Still running") asks the
+ * Stop (Stop run in the Execution tab, ⌘., or Stop on "Still running") asks the
  * backend to end the run's worker process; a fresh one serves the next
  * request. The run's own request then answers 409 (stopped) with the trials
  * that finished, which the Run tab shows.
@@ -9,7 +9,7 @@
 
 import { useStatusStore } from "@/stores/statusStore";
 
-/** After this long, a run that is still going says so and offers Cancel (#681). */
+/** After this long, a run that is still going says so and offers Stop (#681). */
 export const STILL_RUNNING_AFTER_S = 10;
 export const STILL_RUNNING_MESSAGE = "Still running the model…";
 
