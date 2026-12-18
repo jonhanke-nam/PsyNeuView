@@ -171,15 +171,16 @@ test.describe("the Components panel has one control, like the other panels (#553
     }
   });
 
-  test("a hide remembered from before opens as the strip, with its tab", async ({ page }) => {
-    // What ✕, ◧ or ⌘4 used to store; it hid the panel at the next launch.
+  test("a hide or fold remembered from before is ignored: it starts as the setting says (#858)", async ({ page }) => {
+    // What ✕, ◧ or ⌘4 used to store; it hid the panel, then folded it, at the next launch.
     await page.addInitScript(() => localStorage.setItem("psyneuview_palette_open", "false"));
     await openStroop(page);
     const palette = page.getByTestId("palette-sidebar");
     await expect(palette).toBeVisible();
-    const tab = palette.getByTestId("palette-strip-expand");
-    await expectOnScreen(tab);
-    await tab.click();
-    await expectOnScreen(palette.getByTestId("palette-fold"));
+    // The suite's setting is Open (word list).
+    const fold = palette.getByTestId("palette-fold");
+    await expectOnScreen(fold);
+    await fold.click();
+    await expectOnScreen(palette.getByTestId("palette-strip-expand"));
   });
 });

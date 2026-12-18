@@ -11,7 +11,7 @@
  * defaults (the walkthrough's lesson, that more control resolves the
  * conflict, then failed its check).
  */
-import { mutatingTest as test, expect, clickCanvasNode } from "./test-base";
+import { mutatingTest as test, expect, clickCanvasNode, openExecution } from "./test-base";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -24,7 +24,7 @@ test("a parameter edit keeps the run set the learner chose", { tag: "@ci" }, asy
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
   // The demo opens with its first set, kick; choose the second.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const from = page.getByTestId("run-input-set");
   await expect(from).toHaveValue("kick", { timeout: 10_000 });
   await from.selectOption("steady_difference");
@@ -44,12 +44,12 @@ test("a parameter edit keeps the run set the learner chose", { tag: "@ci" }, asy
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
   // Still the chosen set, and its inputs are what a run sends.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   await expect(from).toHaveValue("steady_difference");
   const sent = page.waitForRequest(
     (r) => r.url().includes("/api/model/run") && r.method() === "POST",
   );
-  await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
+  await page.getByTestId("run-panel").getByTestId("execution-run").click();
   const inputs = (await sent).postDataJSON().inputs as Record<string, number[][]>;
   // steady_difference: 0 and 1 on every one of its ten trials.
   const rows = Object.values(inputs);

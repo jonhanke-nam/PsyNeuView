@@ -54,9 +54,9 @@ steps:
 
   - id: run-the-line
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      In the Run tab, the demo opens with one_two_three_four, a different
+      In the Execution tab, the demo opens with one_two_three_four, a different
       number on each unit. Run it: output_layer is [1, 2, 3, 4], the input
       unchanged. Between two layers of the same size, PsyNeuLink's default
       projection is the identity matrix: each unit to its own partner.
@@ -113,7 +113,7 @@ steps:
 
   - id: run-the-loop
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run three trials of [1, 2, 3, 4]. In a loop, hidden_layer_a and
       hidden_layer_b each work on the other's value from the trial before.
@@ -151,7 +151,7 @@ steps:
 
   - id: run-in-parallel
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run one_two_three_four once more. Each hidden layer passes [1, 2, 3, 4]
       on, and output_layer adds what arrives: [3, 6, 9, 12].

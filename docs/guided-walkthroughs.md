@@ -263,9 +263,9 @@ feeds it inputs that stay different).
 | `setInputShape: { node, shape }` | selects the node and types the shape into the Inspector's **Inputs** row (`port-shape-<port>`), which rewrites `input_shapes=` in the code |
 | `connect: { sender, receiver }` | fits the graph, opens the Components palette if it is folded to the icon strip, drags **MappingProjection** onto the receiver and clicks the sender (#311), which writes a new `MappingProjection` into the code. The app's default floating ports hide the port dots, so this, not a port-to-port drag, is the gesture a learner has |
 | `renameNode: { node, name }` | selects the node, double-clicks its name in the Inspector's header, types the new one and presses Enter. That changes the node's `name=`, not the Python variable that holds it |
-| `runModel: true` | clicks **Run Model** and waits for the results |
+| `runModel: true` | clicks **Run** and waits for the results |
 | `setTrialInputs: { <node>: [trials…] }` | fills each node's Run-panel **Paste CSV** box. Combine with `runModel: true` in the same step |
-| `train: { inputs, targets?, epochs }` | sets the Learn tab's trial count, fills every cell, sets epochs, starts learning, and waits for the step's own `done`. Leave `targets` out for a model with none |
+| `train: { inputs, targets?, epochs }` | sets the Learning section's trial count, fills every cell, sets epochs, starts learning, and waits for the step's own `done`. Leave `targets` out for a model with none |
 | `pickSet: { tab: run \| learn, name }` | chooses a set the model declares from that tab's **Trial set** selector. For `learn` it then starts learning and waits for the step's own `done`; for `run`, add `runModel: true` |
 | `click: <testid>` | clicks the element with that `data-testid` |
 | `next: true` | presses the bar's **Next** |
@@ -452,7 +452,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   projections is a demo to open.
 - **Let the demo carry its data.** A module-level dict in the shape
   `Composition.run` or `AutodiffComposition.learn` takes is offered in the Run
-  or Learn tab's **From** menu, and the first opens preloaded. So a step says
+  or Learning section's **From** menu, and the first opens preloaded. So a step says
   "pick `xor_gate`" (`pickSet`) instead of making the learner type a table. Keep
   `setTrialInputs` and `train` for when typing the values *is* the lesson.
 - **A demo gets a backend test that pins its lesson.** It goes in
@@ -465,7 +465,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
 - **Mind load time.** The app gives a model load 30 seconds, and CI runners
   are 1.5–3× slower than a laptop. The notebook's `EMComposition(memory_capacity=1000)`
   took 9s locally and more than 30s in CI, so the demo uses capacity 100.
-- **Check the Learn tab's defaults.** Its learning rate field is empty, meaning
+- **Check the Learning section's defaults.** Its learning rate field is empty, meaning
   the model's own rate. Until #1220 it started at 0.05 and silently overrode
   every model.
 - **Anchors must be on screen.** The ring is only drawn for a visible node. A
@@ -474,7 +474,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
 - **Instructions may name the model.** `openModel` clicks the menu *button*
   with that exact label. It used to match any text, so an instruction reading
   "Open the Bistable Attractor demo" matched itself.
-- **A set over 100 trials isn't preloaded.** The Run tab fills in a model's
+- **A set over 100 trials isn't preloaded.** The Execution tab fills in a model's
   first declared set only up to `MAX_PRELOAD_TRIALS`; a longer one is in the
   Trial set selector but has to be picked (`pickSet`). The Conflict Monitoring sets are
   150 trials, so that walkthrough picks them.
@@ -484,7 +484,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   from the file's weights, so walkthroughs read the training's last pass, the
   job's `results`; that still works.) A walkthrough that trains twice and
   expects the same numbers both times must reset in between.
-- **Mind the Learn tab's per-epoch cost.** It trains one epoch at a time to
+- **Mind the Learning section's per-epoch cost.** It trains one epoch at a time to
   stream progress, so a training's time is about epochs × a fixed overhead
   (about 0.16 s per epoch for the 24-trial semantic network, 16 s for 100
   epochs locally). Fewer epochs at a higher learning rate are cheaper than the
@@ -500,7 +500,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   module-level name, it opened EM instead of EGO. Building the model inside a
   function (as the library does) and assigning only the outer composition fixes
   it.
-- **Wide inputs make small training sets.** The Learn tab draws one box per
+- **Wide inputs make small training sets.** The Learning section draws one box per
   number. A semantic-network episode is 51 numbers; an ISC-CI episode is 204
   (three 64-number embeddings and 12 targets), so its demo declares 24 episodes,
   not the notebook's 20,000. When a lesson needs more data than that, the
@@ -509,7 +509,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   step that names what the notebook does in Python (making the data, long
   experiments, plots, running a trained network) and the app doesn't, so a
   learner coming from the notebook isn't left looking for it.
-- **A total can hide the lesson.** The Learn tab charts one number per epoch.
+- **A total can hide the lesson.** The Learning section charts one number per epoch.
   TD's lesson is *where* in the trial the error is, and with the notebook's
   mid-trial cue the total doesn't fall at all. The TD walkthrough trains twice
   (cue from the start, then a late cue) so the chart's two shapes carry the
@@ -525,7 +525,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   layer) and say in their last step what stays in the notebook. Two things
   made the Hopfield demo work. Each trial is one update: the cue goes in on the
   first, zeros after, and the recurrent projection carries each output into
-  the next trial, so the Run tab's trials are the notebook's loop. And a
+  the next trial, so the Execution tab's trials are the notebook's loop. And a
   recurrent layer's first trial adds in its *starting* output, which is its
   function at 0: a Logistic with a bias starts every unit at +1, not 0, and
   the cue came back wrong. A steep `Tanh` would be the obvious step function,
@@ -536,7 +536,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   first comma, so editing a projection's matrix broke the file (#45). List,
   tuple and dict values now skip it. A walkthrough that edits a matrix types
   it as the Inspector shows it, `[[10,4],[2,5],[3,6]]`.
-- **An input node can be the answer.** The Run tab hides an input node's
+- **An input node can be the answer.** The Execution tab hides an input node's
   logged value as a repeat of its input. A Hopfield layer is both input and
   output, and its result was hidden; now the row is hidden only when it
   really repeats the input (#49).

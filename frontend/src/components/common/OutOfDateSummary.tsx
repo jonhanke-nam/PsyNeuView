@@ -37,6 +37,8 @@ import {
 } from "@/stores/outOfDateStore";
 import { useOutOfDateSummary } from "@/utils/autoRerun";
 import { Z_MENU } from "@/constants/zLayers";
+import { useModelStore } from "@/stores/modelStore";
+import { sectionKey, useSectionFolds } from "@/stores/sectionFoldsStore";
 
 /** Where each view's note is, to bring it into view after opening its tab. */
 const NOTE_IDS: Record<string, string> = {
@@ -50,6 +52,10 @@ const BAR_TARGET = { padding: "6px 3px", margin: "-6px 0", whiteSpace: "nowrap" 
 
 function openView(item: SummaryItem, openTab: ((tab: ViewTab) => void) | null) {
   openTab?.(item.tab);
+  // #868: Learn's note is in the Execution tab's Learning section: unfold it.
+  if (item.id === "learn") {
+    useSectionFolds.getState().setOpen(sectionKey(useModelStore.getState().filePath, "execution.learning"), true);
+  }
   // After the tab shows: bring its note into view (no smooth scrolling).
   requestAnimationFrame(() => {
     document.querySelector(`[data-testid="${NOTE_IDS[item.id]}"]`)?.scrollIntoView({ block: "nearest" });

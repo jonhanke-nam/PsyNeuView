@@ -217,7 +217,7 @@ export interface TourAction {
   selectNode?: string;
   /** Click this PsyNeuLink type in the Components palette. */
   addFromPalette?: string;
-  /** Open the Run tab and run the model. */
+  /** Open the Execution tab and run the model. */
   runModel?: boolean;
   /** Start a new model with this name, via Open ▾ → + New Model…. */
   newModel?: string;
@@ -232,7 +232,7 @@ export interface TourAction {
   setTrialInputs?: TrialInputs;
   /** Select a node and switch its function class in the Inspector. */
   setFunction?: { node: string; type: string };
-  /** Fill the Learn tab's inputs and targets, set epochs, and train. */
+  /** Fill the Learning section's inputs and targets, set epochs, and train. */
   train?: { inputs: TrialInputs; targets: TrialInputs; epochs: number };
   /**
    * Choose a set the model declares (#1216) from the Run or Learn tab's

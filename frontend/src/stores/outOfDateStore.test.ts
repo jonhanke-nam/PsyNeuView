@@ -20,32 +20,33 @@ describe("the out-of-date summary (#724)", () => {
   };
 
   it("lists every view out of date, in a fixed order, with its reason", () => {
-    const items = summarize(views, "run", true);
+    const items = summarize(views, "execution", true);
     expect(items.map((i) => i.label)).toEqual(["Run results", "Learn", "show_graph"]);
     expect(items[0].because).toEqual(["inputs"]);
     expect(summaryText(items)).toBe("3 out of date: Run results · Learn · show_graph");
   });
 
   it("leaves out what is current", () => {
-    const items = summarize({ ...views, learn: { because: [] } }, "run", true);
+    const items = summarize({ ...views, learn: { because: [] } }, "execution", true);
     expect(items.map((i) => i.id)).toEqual(["run", "showgraph"]);
-    expect(summarize({}, "run", true)).toEqual([]);
+    expect(summarize({}, "execution", true)).toEqual([]);
     expect(summaryText([])).toBe("Everything is up to date");
   });
 
   it("counts hidden views: another tab showing, or the panel folded", () => {
-    const shown = summarize(views, "learn", true);
+    // #868: Run and Learn share the Execution tab.
+    const shown = summarize(views, "execution", true);
     expect(shown.find((i) => i.id === "learn")!.hidden).toBe(false);
-    expect(shown.find((i) => i.id === "run")!.hidden).toBe(true);
+    expect(shown.find((i) => i.id === "run")!.hidden).toBe(false);
     expect(shown.find((i) => i.id === "showgraph")!.hidden).toBe(true);
     // Folded: every one is hidden, even on the tab that was showing.
-    expect(summarize(views, "learn", false).every((i) => i.hidden)).toBe(true);
+    expect(summarize(views, "execution", false).every((i) => i.hidden)).toBe(true);
   });
 
-  it("badges each view's tab, and Run State with the run", () => {
-    const tabs = badgedTabs(summarize({ run: views.run }, "run", true));
-    expect([...tabs].sort()).toEqual(["run", "runstate"]);
-    expect([...badgedTabs(summarize(views, null, true))].sort()).toEqual(["learn", "run", "runstate", "showgraph"]);
+  it("badges each view's tab: Run and Learn both on Execution", () => {
+    const tabs = badgedTabs(summarize({ run: views.run }, "execution", true));
+    expect([...tabs].sort()).toEqual(["execution"]);
+    expect([...badgedTabs(summarize(views, null, true))].sort()).toEqual(["execution", "showgraph"]);
   });
 
   it("says the count in words", () => {

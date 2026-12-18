@@ -41,7 +41,7 @@ et al. 2005)"**. The graph above draws immediately.
 
 ![Running the model — per-trial results in the Run panel](assets/nieuwenhuis-2005/run.png)
 
-Open the **Run** tab and click **Run Model**. The Run panel shows per-trial
+Open the **Execution** tab and click **Run**. The Run panel shows per-trial
 output across the target and distractor conditions.
 
 ## Guarantees

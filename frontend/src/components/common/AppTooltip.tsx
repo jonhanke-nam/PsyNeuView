@@ -152,13 +152,14 @@ export function AppTooltip() {
   useEffect(() => {
     if (!tip) return;
     const t = tip.target;
-    const before = t.getAttribute("aria-describedby");
-    const ids = new Set((before ?? "").split(/\s+/).filter(Boolean));
-    ids.add(TOOLTIP_ID);
-    t.setAttribute("aria-describedby", [...ids].join(" "));
+    t.setAttribute("aria-describedby", describedWithTip(t.getAttribute("aria-describedby"), TOOLTIP_ID));
     return () => {
-      if (before === null) t.removeAttribute("aria-describedby");
-      else t.setAttribute("aria-describedby", before);
+      // Take only the tooltip's id away, from what the control says now: a
+      // field that turned invalid while the tip showed has its message's id
+      // there too, and restoring the earlier value dropped it (#868).
+      const left = describedWithoutTip(t.getAttribute("aria-describedby"), TOOLTIP_ID);
+      if (left === null) t.removeAttribute("aria-describedby");
+      else t.setAttribute("aria-describedby", left);
     };
   }, [tip]);
 
@@ -214,4 +215,18 @@ export function AppTooltip() {
         document.body,
       )
     : null;
+}
+
+const describedIds = (value: string | null) => (value ?? "").split(/\s+/).filter(Boolean);
+
+/** A control's aria-describedby with the tooltip's id added. */
+export function describedWithTip(value: string | null, tipId: string): string {
+  const ids = describedIds(value);
+  return ids.includes(tipId) ? ids.join(" ") : [...ids, tipId].join(" ");
+}
+
+/** A control's aria-describedby with only the tooltip's id taken away; null when nothing is left. */
+export function describedWithoutTip(value: string | null, tipId: string): string | null {
+  const ids = describedIds(value).filter((id) => id !== tipId);
+  return ids.length > 0 ? ids.join(" ") : null;
 }

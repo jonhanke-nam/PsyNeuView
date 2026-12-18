@@ -14,7 +14,7 @@
  */
 import path from "path";
 import type { Locator, Page } from "@playwright/test";
-import { readOnlyTest as test, mutatingTest, expect, closePalette, fitGraph, openTutorials, closeTutorials } from "./test-base";
+import { readOnlyTest as test, mutatingTest, expect, closePalette, fitGraph, openTutorials, closeTutorials, openExecution } from "./test-base";
 
 const SHOTS = process.env.FOLD_ARROW_SHOTS;
 const LABEL = process.env.FOLD_ARROW_LABEL === "after" ? "after" : "before";
@@ -29,8 +29,8 @@ async function openStroop(page: Page) {
 
 /** Run the model and wait for its five trials, so Run State has a trace to show. */
 async function runStroop(page: Page) {
-  await page.getByTestId("tab-run").click();
-  const run = page.getByRole("button", { name: /Run Model/ });
+  await openExecution(page);
+  const run = page.getByTestId("execution-run");
   await expect(run).toBeEnabled({ timeout: 30_000 });
   await run.click();
   await expect(page.getByTestId("run-panel").getByText(/^Trial 5( · \d+\.\d\d s)?$/)).toBeVisible({ timeout: 60_000 });
@@ -143,7 +143,7 @@ test.describe("fold arrows turn with the fold (#463)", { tag: "@ci" }, () => {
     await expectEveryArrowMatches(page);
 
     // The Run panel: Paste CSV, a <details>.
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     const byNode = page.getByTestId("run-grouping").getByRole("button", { name: "By node" });
     if ((await byNode.getAttribute("aria-pressed")) !== "true") await byNode.click();
     const paste = page.getByTestId("run-panel").locator("summary").filter({ hasText: "Paste CSV" }).first();
@@ -213,8 +213,8 @@ test.describe("fold arrows turn with the fold (#463)", { tag: "@ci" }, () => {
     test.setTimeout(120_000);
     await openStroop(page);
     await runStroop(page);
-    await page.getByTestId("tab-run-state").click();
-    const state = page.getByTestId("panel-run-state");
+    await openExecution(page, "run-state");
+    const state = page.getByTestId("execution-run-state");
     const fold = state.locator("summary").first();
     await expect(fold).toBeVisible({ timeout: 60_000 });
     await expectFoldTurns(fold);
@@ -252,8 +252,8 @@ test.describe("fold arrow screenshots (#463)", () => {
 
     // 2. Run State, after a run.
     await runStroop(page);
-    await page.getByTestId("tab-run-state").click();
-    const state = page.getByTestId("panel-run-state");
+    await openExecution(page, "run-state");
+    const state = page.getByTestId("execution-run-state");
     const fold = state.locator("summary").first();
     await expect(fold).toBeVisible({ timeout: 60_000 });
     if ((await fold.getAttribute("aria-expanded")) === "true") await fold.click();

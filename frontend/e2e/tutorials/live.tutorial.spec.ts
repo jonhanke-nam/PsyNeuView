@@ -11,7 +11,7 @@
 // time, so this spec's isolation was being supplied by a product bug; now that
 // reopening preserves edits, it has to reset for itself. The fixture resets
 // *before* each test, so it belongs on the spec that needs the clean slate.
-import { mutatingTest as test, expect, clickCanvasNode } from "../test-base";
+import { mutatingTest as test, expect, clickCanvasNode, openExecution } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/live");
@@ -36,8 +36,8 @@ test.describe("Tutorial: Live editing", () => {
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 
     // First run.
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("run-panel").getByTestId("execution-run").click();
     await expect(page.getByTestId("run-panel").getByText(/Results \(\d+ trials?\)/)).toBeVisible({ timeout: 30000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: shot("01-first-run.png") });
@@ -58,12 +58,12 @@ test.describe("Tutorial: Live editing", () => {
     await expect(page.locator(".cm-content")).toContainText(/gain\s*=\s*2\.5/, { timeout: 10000 });
 
     // Re-run with the edit applied — the model still runs, inputs persisted.
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await openExecution(page);
     // The first run's results are still on screen (marked out of date, #674),
     // so wait for the new run itself, then for the results to be current.
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60000 }),
-      page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click(),
+      page.getByTestId("run-panel").getByTestId("execution-run").click(),
     ]);
     await expect(page.getByTestId("run-panel").getByText(/Results \(\d+ trials?\)/)).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId("stale-results-warning")).toHaveCount(0, { timeout: 10000 });

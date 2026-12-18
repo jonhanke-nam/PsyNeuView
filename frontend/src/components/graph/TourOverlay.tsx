@@ -31,6 +31,7 @@ import { useTourProgress } from "@/hooks/useTourProgress";
 import { useCatalogOpener } from "@/stores/catalogOpenerStore";
 import { useModelStore } from "@/stores/modelStore";
 import { usePaletteStore } from "@/stores/paletteStore";
+import { sectionKey, useSectionFolds } from "@/stores/sectionFoldsStore";
 import { ringColor, ringWidth, useTourHighlightStore } from "@/stores/tourHighlightStore";
 import { tourIdFromUrl, useTourStore } from "@/stores/tourStore";
 import { isOnScreen, toScreenRect, type NodeBox } from "@/utils/offscreenNodes";
@@ -96,6 +97,43 @@ export function coveredByDialog(el: Element, doc: Document = document): boolean 
   const modals = Array.from(doc.querySelectorAll('[role="dialog"][aria-modal="true"]'));
   if (modals.length === 0) return false;
   return !modals.some((m) => m.contains(el));
+}
+
+/** An anchor whose top is scrolled above its scrolling container: bring the top into view. */
+function topIntoView(el: Element) {
+  // A panel that scrolls itself: from its top too.
+  const own = getComputedStyle(el).overflowY;
+  if ((own === "auto" || own === "scroll") && el.scrollTop > 0) el.scrollTo?.({ top: 0 });
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if (o !== "auto" && o !== "scroll") continue;
+    if (el.getBoundingClientRect().top < p.getBoundingClientRect().top - 1) el.scrollIntoView?.({ block: "start", inline: "nearest" });
+    return;
+  }
+}
+
+/**
+ * A step that points at a bottom tab: the panel showing below the tabs goes
+ * back to its top (#868). Its top is padding and its row of controls, so the
+ * tab's ring has clear room below it, and a step that says "run it again"
+ * shows the Run button, not wherever an earlier step left the panel.
+ */
+function scrollBottomPanelToTop(testid: string) {
+  if (!testid.startsWith("tab-")) return;
+  const open = Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="panel-"]')).find((p) => p.offsetParent !== null);
+  if (!open) return;
+  open.parentElement?.scrollTo?.({ top: 0 });
+  // A panel that scrolls itself (the Execution tab's run-panel).
+  const inner = open.firstElementChild as HTMLElement | null;
+  if (inner && inner.scrollTop > 0) inner.scrollTo?.({ top: 0 });
+}
+
+/** Unfold every folded section (FoldSection) an anchor sits in (#868). */
+function unfoldAround(el: Element) {
+  const model = useModelStore.getState().filePath;
+  for (let fold = el.closest('[data-section][data-open="false"]'); fold; fold = fold.parentElement?.closest('[data-section][data-open="false"]') ?? null) {
+    useSectionFolds.getState().setOpen(sectionKey(model, fold.getAttribute("data-section")!), true);
+  }
 }
 
 /** How long a menu step's anchor may be missing before its menu is reopened. */
@@ -228,7 +266,14 @@ export function TourOverlay() {
       const stepKey = `${startCount}:${stepIndex}:${inMenu ? (inMenu.getAttribute("data-catalog-label") ?? "section") : "anchor"}`;
       if (el && scrolledFor.current !== stepKey) {
         scrolledFor.current = stepKey;
+        // An anchor inside a folded section (the Execution tab's Inputs,
+        // #868) is in the page but not shown: unfold the sections around it.
+        unfoldAround(el);
+        scrollBottomPanelToTop(step.anchor.testid);
         el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        // A tall anchor (a whole panel) that "nearest" left with its top
+        // scrolled away: show it from its top, where its ring goes (#868).
+        topIntoView(el);
       }
       const box = el && !coveredByDialog(el) ? el.getBoundingClientRect() : undefined;
       const next = box && (box.width > 0 || box.height > 0) ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;

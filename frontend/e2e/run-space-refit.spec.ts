@@ -12,7 +12,7 @@
  *    could see nudges it back into view at the same zoom;
  *  - Fit hands the view back, and the next resize re-fits again.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -114,8 +114,8 @@ test.describe("the canvas re-fits when its space changes (#533)", { tag: "@ci" }
     expect(taller.view[2], "zoomed out to fit the smaller canvas").toBeLessThan(start.view[2]);
 
     // A trace started with the panel folded: its strip takes the graph's foot.
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
     await page.getByTestId("bottom-panel-collapse").click();
     await expect(page.getByTestId("trace-bar")).toHaveAttribute("data-dock", "canvas");
@@ -140,12 +140,15 @@ test.describe("the canvas re-fits when its space changes (#533)", { tag: "@ci" }
     expect(grown.view).toEqual(zoomed.view);
 
     // A much taller panel covers some of what they saw: nudged back into
-    // view, at the same zoom.
+    // view, at the same zoom. What they saw is what was wholly on the canvas
+    // just before, with the shorter panel, as the app reckons it: the bigger
+    // canvas may have shown more (as it does with Botvinick's three rows, #860).
+    const seenBefore = grown.nodes.filter((n) => within(n, grown.canvas, 0)).map((n) => n.id);
     await dragPanelEdge(page, -330);
     const nudged = await settledView(page);
     expect(nudged.view[2], "the user's zoom is kept").toBeCloseTo(zoomed.view[2], 5);
     const room = nudged.canvas.y1 - nudged.canvas.y0;
-    const seenBoxes = nudged.nodes.filter((n) => seen.includes(n.id));
+    const seenBoxes = nudged.nodes.filter((n) => seenBefore.includes(n.id));
     const span = Math.max(...seenBoxes.map((n) => n.y1)) - Math.min(...seenBoxes.map((n) => n.y0));
     if (span <= room - 10) {
       for (const n of seenBoxes) expect(within(n, nudged.canvas), `${n.id} nudged back into view`).toBe(true);

@@ -94,10 +94,10 @@ steps:
 
   - id: run-with-noise
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      In the Run tab, the demo opens with the Primer's trial, primer_trial:
-      red ink, the word green, and the color task. Press Run Model. DECISION
+      In the Execution tab, the demo opens with the Primer's trial, primer_trial:
+      red ink, the word green, and the color task. Press Run. DECISION
       stops at 20, red, after some tens of steps. Because of the noise, the
       count changes each time you run it; the Primer notes the same.
     say: >-
@@ -134,7 +134,7 @@ steps:
 
   - id: run-incongruent
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the same trial again. Now it takes 59 steps to reach 20, every
       time.
@@ -150,7 +150,7 @@ steps:
 
   - id: run-congruent
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Now the congruent trial: give WORD INPUT [1, 0], the word red, and run
       it. 25 steps. The word that agrees with the ink speeds the decision up;
@@ -222,7 +222,7 @@ steps:
 
   - id: the-word-wins
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       The answer is now -20, green, after 57 steps. After its 10 executions,
       the task unit's competition has left it at 0.61 for color and 0.39 for

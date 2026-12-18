@@ -13,7 +13,7 @@
  * shows and only forbid a frontend crash — same tolerance as
  * reference-models-runnable.spec.ts.
  */
-import { readOnlyTest as test, expect } from "../../test-base";
+import { readOnlyTest as test, expect, openExecution } from "../../test-base";
 import { docsShot } from "../../docsShots";
 import { fileURLToPath } from "url";
 import path from "path";
@@ -106,10 +106,10 @@ test.describe("Reference model walkthroughs", () => {
       // Run. A non-blocked model MUST produce per-trial results — the walkthrough's
       // "Run ✅" guarantee, self-enforced. Blocked ones are best-effort (capture
       // whatever shows; only forbid a crash).
-      await page.getByRole("button", { name: "Run", exact: true }).click();
+      await openExecution(page);
       const panel = page.getByTestId("run-panel");
-      await expect(panel.getByRole("button", { name: /Run Model/ })).toBeVisible();
-      await panel.getByRole("button", { name: /Run Model/ }).click();
+      await expect(panel.getByTestId("execution-run")).toBeVisible();
+      await panel.getByTestId("execution-run").click();
       if (RUN_BLOCKED.has(key)) {
         await page
           .waitForResponse((r) => r.url().includes("/api/model/run"), { timeout: 60000 })

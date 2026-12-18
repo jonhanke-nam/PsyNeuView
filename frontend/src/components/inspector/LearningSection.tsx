@@ -7,6 +7,7 @@
 import { useEffect } from "react";
 
 import { Button } from "@/components/common/Button";
+import { FoldSection } from "@/components/common/FoldSection";
 import { useModelStore } from "@/stores/modelStore";
 import {
   canAddLearningToComposition,
@@ -19,12 +20,28 @@ import {
   useLearningCalls,
 } from "@/utils/learningPathway";
 
+/**
+ * Whether there is no learning to show (#865): not an AutodiffComposition, no
+ * learning PsyNeuLink reports for the composition, and none in the code.
+ * The model view starts the section folded then, with "none" in its header.
+ */
+export function noLearning(
+  meta: { isAutodiff?: boolean; hasLearning?: boolean } | undefined,
+  inCode: number,
+  forSelection = false,
+): boolean {
+  return !meta?.isAutodiff && !(meta?.hasLearning && !forSelection) && inCode === 0;
+}
+
 export function LearningSection({
   composition,
   selectionIds,
   scale,
+  fold,
 }: {
   composition: string | null;
+  /** A foldable section (#865) remembered under this name: folded, and "none" in its header, when there is no learning. */
+  fold?: string;
   /** The selected nodes; empty for a whole composition. */
   selectionIds?: string[];
   scale: (px: number) => number;
@@ -57,12 +74,12 @@ export function LearningSection({
     borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3,
   } as const;
 
-  return (
-    <div data-testid="inspector-learning" style={{ marginBottom: 16, fontSize: scale(12) }}>
-      <div style={heading}>Learning</div>
+  const none = noLearning(meta, shown.calls.length + shown.nodes.length, forSelection);
+  const body = (
+    <>
       {meta?.isAutodiff ? (
         <div style={{ color: "var(--pnv-text-muted)" }}>
-          An AutodiffComposition: learning is built in. Train it from the Learn tab.
+          An AutodiffComposition: learning is built in. Train it with Learn, in the Execution tab.
         </div>
       ) : (
         <>
@@ -106,6 +123,19 @@ export function LearningSection({
           )}
         </>
       )}
+    </>
+  );
+  if (fold) {
+    return (
+      <FoldSection section={fold} title="Learning" note={none ? "none" : undefined} defaultOpen={!none} fontPx={scale} testId="inspector-learning">
+        <div style={{ fontSize: scale(12) }}>{body}</div>
+      </FoldSection>
+    );
+  }
+  return (
+    <div data-testid="inspector-learning" style={{ marginBottom: 16, fontSize: scale(12) }}>
+      <div style={heading}>Learning</div>
+      {body}
     </div>
   );
 }

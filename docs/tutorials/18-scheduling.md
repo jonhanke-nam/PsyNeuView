@@ -27,7 +27,7 @@ more times*, with PsyNeuLink's own `pnl.EveryNCalls(stimulus, 2)` beneath.
 
 ## 2. See it in a run
 
-Run the model (the **Run** tab, **Run Model**). In each trial `stimulus` runs
+Run the model (the **Execution** tab, **Run**). In each trial `stimulus` runs
 twice, then `evidence`, then `response`: the counts on the nodes say so. A trial ends once every node
 has run.
 

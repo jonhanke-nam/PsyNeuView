@@ -13,7 +13,7 @@
  * Screenshots land in `$SHOTS_DIR` when it is set (the review sheet).
  */
 import type { Page } from "@playwright/test";
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, openExecution } from "./test-base";
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -82,10 +82,10 @@ async function saveAndWait(page: Page) {
 
 async function runModel(page: Page) {
   const panel = page.getByTestId("run-panel");
-  if (!(await panel.isVisible())) await page.getByRole("button", { name: "Run", exact: true }).click();
+  if (!(await panel.isVisible())) await openExecution(page);
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
-    panel.getByRole("button", { name: "Run Model" }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   await expect(panel.getByTestId("run-results-body")).toBeVisible({ timeout: 30_000 });
 }

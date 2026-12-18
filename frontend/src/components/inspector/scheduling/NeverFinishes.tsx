@@ -17,7 +17,7 @@ import { TroubleNote } from "./TroubleNote";
 
 export const CANT_FINISH = "This model can never finish";
 
-/** The composition as the Run and Learn tabs name it. */
+/** The composition as the Execution tab names it. */
 const scheduleNamed = (schedules: Schedule[], name: string | null | undefined) =>
   schedules.find((s) => s.name === name) ?? schedules.find((s) => s.varName === name);
 
@@ -71,7 +71,7 @@ function signOf(schedules: Schedule[], schedule: Schedule, why: NeverFinishes | 
   return null; // a condition is nothing to attend to
 }
 
-/** The sign beside Run and Start Learning, with its words; a click opens the model's schedule. */
+/** The sign beside Run and Learn, with its words; a click opens the model's schedule. */
 export function RunSign({ composition, why, testId }: { composition: string | null | undefined; why: NeverFinishes | null; testId: string }) {
   const schedules = useModelStore((s) => s.schedules);
   const schedule = scheduleNamed(schedules, composition);

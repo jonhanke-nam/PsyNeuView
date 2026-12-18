@@ -1,10 +1,10 @@
 /**
  * How the Components panel opens is a setting: Settings ▸ Appearance (#113).
  *
- * "Starts as the icon strip" is the default (#345); "Starts open, as the word
- * list" opens the search box and sections. The panel's own ◀/› tab
- * switches it without changing the setting; open or folded is remembered
- * (#553, #582), so the setting is how it starts on a new install.
+ * "Closed (icon strip)" is the default (#345); "Open (word list)" opens the
+ * search box and sections. The panel's own ◀/› tab switches it without
+ * changing the setting, for the session only: every launch starts as the
+ * setting says (#858).
  * The harness seeds the word list for the rest of the suite.
  */
 import { readOnlyTest as test, expect } from "./test-base";
@@ -32,7 +32,7 @@ test.describe("Components panel opening setting (#113)", { tag: "@ci" }, () => {
     await expect(palette.getByPlaceholder("Search components…")).toHaveCount(0);
   });
 
-  test("Starts as the icon strip opens the strip after a reload", async ({ page }) => {
+  test("Closed (icon strip) opens the strip after a reload", async ({ page }) => {
     await page.goto("/");
     const palette = page.getByTestId("palette-sidebar");
     await expect(palette.getByPlaceholder("Search components…")).toBeVisible();
@@ -48,7 +48,7 @@ test.describe("Components panel opening setting (#113)", { tag: "@ci" }, () => {
     await expect(palette.getByPlaceholder("Search components…")).toHaveCount(0);
   });
 
-  test("◀ folds it to the strip, and a reload remembers the fold (#553)", async ({ page }) => {
+  test("◀ folds it to the strip for the session; a reload starts as the setting says (#858)", async ({ page }) => {
     await page.goto("/");
     const palette = page.getByTestId("palette-sidebar");
     await expect(palette.getByPlaceholder("Search components…")).toBeVisible();
@@ -70,15 +70,8 @@ test.describe("Components panel opening setting (#113)", { tag: "@ci" }, () => {
     await expect(expand).toHaveAttribute("aria-expanded", "false");
     await expect(expand.locator("svg")).toHaveAttribute("data-direction", "right");
 
-    // Remembered, as the other panels remember theirs (#553); the setting is unchanged.
-    await page.reload();
-    await expect(palette).toBeVisible();
-    await expect(palette.getByTestId("palette-strip-expand")).toBeVisible();
-    await expect(palette.getByPlaceholder("Search components…")).toHaveCount(0);
+    // Not carried over (#858): the setting, unchanged, still says open.
     expect(await page.evaluate(() => localStorage.getItem("psyneuview.components.start"))).toBe("open");
-
-    // Opened again, it opens next time too.
-    await palette.getByTestId("palette-strip-expand").click();
     await page.reload();
     await expect(palette.getByPlaceholder("Search components…")).toBeVisible();
     await expect(palette.getByTestId("palette-fold")).toBeVisible();

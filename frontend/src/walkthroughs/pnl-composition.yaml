@@ -78,10 +78,10 @@ steps:
 
   - id: run-4
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      The notebook runs the composition with 4. In the Run tab, set
-      input_node's one trial to 4 and press Run Model. output_node gives 4:
+      The notebook runs the composition with 4. In the Execution tab, set
+      input_node's one trial to 4 and press Run. output_node gives 4:
       both nodes are Linear with slope 1, so the number goes in, along the
       projection, and out unchanged. The notebook's reporting printout is
       the results table here.
@@ -173,7 +173,7 @@ steps:
 
   - id: run-x-and-3x
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       The notebook feeds the units x and 3x, from -3 to 3. Run two trials:
       -1 and -3, then 1 and 3. output_node gives about 0.269 and 0.047,
@@ -233,7 +233,7 @@ steps:
 
   - id: run-the-step
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       The notebook executes it with [0.9, 1.1]. Run one trial of 0.9 and
       1.1. output_node gives 0.00005 and 0.99995, the notebook's own two
@@ -257,7 +257,7 @@ steps:
       the time; its reportOutputPref printout is the results table; its
       51-point loops are trials in one run, with no curve drawn; and
       default_variable as the input used when none is given has no
-      counterpart, since the Run tab always sends inputs. Its step
+      counterpart, since the Execution tab always sends inputs. Its step
       mechanism's offset=100 was written for an older Logistic; today the
       step's position is x_0.
     say: >-

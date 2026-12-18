@@ -12,7 +12,7 @@
  * models/custom/stroop_with_labels.py declares `congruent_and_incongruent`,
  * four trials written with labels.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readFileSync, realpathSync } from "fs";
 import { tmpdir } from "os";
@@ -33,7 +33,7 @@ async function openModel(page: Page, file: string) {
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
 }
 
 async function run(page: Page) {
@@ -41,7 +41,7 @@ async function run(page: Page) {
   const [request, response] = await Promise.all([
     page.waitForRequest((r) => r.url().endsWith("/api/model/run") && r.method() === "POST"),
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-    panel.getByRole("button", { name: /Run Model/ }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   expect(response.ok()).toBe(true);
   const body = (await response.json()) as { results: { output: number[][] }[] };
@@ -125,7 +125,7 @@ test("typed trials saved as a set are written into the code, and a CSV imports a
   await expect(card).toContainText("green_first4 trials");
   await shot(page, "06-inspector-trial-sets.png");
   await card.getByTestId(`inspector-open-set-${DECLARED}`).click();
-  await expect(page.getByTestId("panel-run")).toBeVisible();
+  await expect(page.getByTestId("panel-execution")).toBeVisible();
   await expect(selector).toHaveValue(DECLARED);
 
   // Import the declared set's trials from a CSV: labels, a vector, and a
@@ -175,7 +175,7 @@ test("the Learn tab saves its trials as a set in the shape Composition.learn tak
   const model = path.join(dir, "logic_gate_network.py");
   copyFileSync(LOGIC_GATES, model);
   await openModel(page, model);
-  await page.getByTestId("tab-learn").click();
+  await openExecution(page, "learning");
   const selector = page.getByTestId("learn-training-set");
   await expect(selector).toHaveValue("and_gate", { timeout: 10_000 });
   await expect(selector.locator("option")).toHaveText(["and_gate", "or_gate", "xor_gate", "Typed trials (not saved)"]);

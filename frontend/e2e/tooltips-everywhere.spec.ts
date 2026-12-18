@@ -15,7 +15,7 @@
  *   on keyboard focus, a plain oval one too; an arrow's tooltip goes by the
  *   pointer.
  */
-import { readOnlyTest as test, expect, showSchedulingArrows } from "./test-base";
+import { readOnlyTest as test, expect, showSchedulingArrows, openExecution } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -116,11 +116,10 @@ test.describe("the app's own tooltip everywhere (#662)", { tag: "@ci" }, () => {
     expect(await browserTooltips(page), "toolbar, graph, canvas controls").toEqual([]);
     await selectNode(page);
     expect(await browserTooltips(page), "Inspector").toEqual([]);
-    for (const tab of ["run", "learn", "run-state"]) {
-      await page.getByTestId(`tab-${tab}`).click();
-      await expect(page.getByTestId(`panel-${tab}`)).toBeVisible();
-      expect(await browserTooltips(page), tab).toEqual([]);
-    }
+    // #868: the Execution tab, with Inputs, Learning and Run state unfolded.
+    await openExecution(page, "inputs", "learning", "run-state");
+    await expect(page.getByTestId("panel-execution")).toBeVisible();
+    expect(await browserTooltips(page), "Execution").toEqual([]);
     await page.getByTestId("settings-button").click();
     await expect(page.getByTestId("settings-panel")).toBeVisible();
     expect(await browserTooltips(page), "Settings").toEqual([]);
@@ -147,13 +146,13 @@ test.describe("the app's own tooltip everywhere (#662)", { tag: "@ci" }, () => {
     // Inspector.
     await selectNode(page);
     await expectTipOnFocus(page, firstTipControl(page.getByTestId("panel-inspector")), "Inspector");
-    // Run; Learn and Run State (this model doesn't learn, and hasn't run:
+    // Execution: Run; Learning and Run state (this model doesn't learn, and hasn't run:
     // whatever they show with a tooltip, on hover).
-    await page.getByTestId("tab-run").click();
-    await expectTipOnFocus(page, firstTipControl(page.getByTestId("panel-run")), "Run");
-    for (const tab of ["learn", "run-state"]) {
-      await page.getByTestId(`tab-${tab}`).click();
-      const tipped = page.getByTestId(`panel-${tab}`).locator("[data-tip]").filter({ visible: true }).first();
+    await openExecution(page);
+    await expectTipOnFocus(page, firstTipControl(page.getByTestId("panel-execution")), "Run");
+    for (const tab of ["learning", "run-state"] as const) {
+      await openExecution(page, tab);
+      const tipped = page.getByTestId(`execution-${tab}`).locator("[data-tip]").filter({ visible: true }).first();
       if ((await tipped.count()) === 0) continue;
       await page.mouse.move(1, 1);
       await tipped.hover();

@@ -10,7 +10,7 @@
  * from the constructor, so the Hebbian demo's feature_layer (which learns)
  * showed enable_learning = false. The Inspector now shows it as built.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -27,7 +27,7 @@ async function openDemo(page: any, label: string) {
 test.describe("learning models: Run inputs and the Inspector", { tag: "@ci" }, () => {
   test("the TD demo's Run tab lists only the cue, and runs", async ({ page }) => {
     await openDemo(page, "TD Learning");
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     const panel = page.getByTestId("run-panel");
     // Inputs are arranged by trial by default (#331): trial 1 has one field,
     // the cue's, in bracket notation (#330).
@@ -36,7 +36,7 @@ test.describe("learning models: Run inputs and the Inspector", { tag: "@ci" }, (
     await expect(panel.getByText(/TARGET for value_estimate/)).toHaveCount(0);
 
     const sent = page.waitForRequest((r: any) => r.url().includes("/api/model/run") && r.method() === "POST");
-    await panel.getByRole("button", { name: /Run Model/ }).click();
+    await panel.getByTestId("execution-run").click();
     const inputs = (await sent).postDataJSON().inputs as Record<string, number[][]>;
     expect(Object.keys(inputs)).toEqual(["cue"]);
     await expect(panel.getByText(/Results \(\d+ trials\)/)).toBeVisible({ timeout: 60_000 });

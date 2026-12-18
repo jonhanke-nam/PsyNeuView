@@ -30,7 +30,7 @@
  *
  * Not in CI: measurement: takes 10–15 minutes and only records timings; the CI check is perf-smoke.spec.ts.
  */
-import { mutatingTest as test, expect, closePalette, fitGraph } from "./test-base";
+import { mutatingTest as test, expect, closePalette, fitGraph, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import { execFileSync } from "child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
@@ -173,8 +173,8 @@ async function measureOnce(page: Page, label: string): Promise<Sample> {
   }
 
   // Run the default inputs.
-  await page.getByTestId("tab-run").click();
-  const runButton = page.getByRole("button", { name: /Run Model/ });
+  await openExecution(page);
+  const runButton = page.getByTestId("execution-run");
   await expect(runButton).toBeEnabled({ timeout: 30_000 });
   const runResp = page.waitForResponse((r) => r.url().endsWith("/api/model/run"), { timeout: 180_000 });
   await clickTimed(runButton);

@@ -56,11 +56,11 @@ function declared(file: string): string[] {
   return [...readFileSync(file, "utf8").matchAll(/^(\w+)\s*=\s*pnl\.TransferMechanism\(/gm)].map((m) => m[1]);
 }
 
-/** The Inspector's model summary: how many mechanisms. */
+/** The Inspector's Components section: how many mechanisms, from "Mechanisms (7)". */
 async function mechanismCount(page: Page): Promise<number> {
-  const row = page.locator("div", { has: page.locator("strong", { hasText: /^Mechanisms:$/ }) }).last();
-  if (!(await row.count())) return -1;
-  return Number(((await row.textContent()) ?? "").replace(/\D+/g, ""));
+  const header = page.getByTestId("fold-components.mechanisms").last();
+  if (!(await header.count())) return -1;
+  return Number(((await header.textContent()) ?? "").replace(/\D+/g, ""));
 }
 
 test.describe("placing components quickly writes each once (#698)", { tag: "@ci" }, () => {

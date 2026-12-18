@@ -11,7 +11,7 @@
  * Also checks the status line's warning badge on this example (#588): the
  * example loads with no warnings, so there is no badge.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 
@@ -49,9 +49,9 @@ test("value pills show the typed input label and the response's output label", {
   await expect(page.getByTestId("diagnostics-warning-count")).toHaveCount(0);
 
   // Run the four trials the example comes with.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  await panel.getByRole("button", { name: /Run Model/ }).click();
+  await panel.getByTestId("execution-run").click();
   await expect(panel.getByTestId("run-trial-1-label-response")).toHaveText("red", { timeout: 60_000 });
 
   // Step 1 runs the inputs: the task input's pill shows its typed label.

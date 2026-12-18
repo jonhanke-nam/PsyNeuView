@@ -20,7 +20,7 @@
  */
 import path from "path";
 import type { Locator, Page } from "@playwright/test";
-import { readOnlyTest as test, expect, closePalette, fitGraph } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, fitGraph, openExecution } from "./test-base";
 
 const SHOTS = process.env.STEP_HIGHLIGHT_SHOTS;
 
@@ -80,8 +80,8 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     await closePalette(page);
     await fitGraph(page);
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
 
     const fill = await tokenColour(page, "--pnv-selection-fill");
@@ -184,8 +184,8 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
       timeout: 60_000,
     });
     await closePalette(page);
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 120_000 });
     const border = await tokenColour(page, "--pnv-selection-border");
 

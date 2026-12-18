@@ -7,7 +7,7 @@
  * drawn broken with PsyNeuLink's reason, the validation panel names it, and Run
  * says which line stopped the model and why.
  */
-import { mutatingTest as test, expect, canvasNode } from "./test-base";
+import { mutatingTest as test, expect, canvasNode, openExecution } from "./test-base";
 
 const LABEL = "Stroop — Basic";
 
@@ -41,9 +41,9 @@ test.describe("A shape mismatch is explained", { tag: "@ci" }, () => {
     await expect(page.getByTestId("validation-summary")).toContainText("broken connection");
 
     // On Run: which line stopped it, and PsyNeuLink's reason.
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await openExecution(page);
     const panel = page.getByTestId("run-panel");
-    await panel.getByRole("button", { name: "Run Model" }).click();
+    await panel.getByTestId("execution-run").click();
     await expect(panel).toContainText("stopped at line", { timeout: 30000 });
     await expect(panel).toContainText("color_input_to_hidden");
     await expect(panel).not.toContainText("not found");

@@ -87,9 +87,9 @@ steps:
 
   - id: ask-untrained
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Open the Run tab. The demo declares questions as input sets, and
+      Open the Execution tab. The demo declares questions as input sets, and
       robin_is is filled in: the robin unit and the is unit, each with its
       bias. Run it. Untrained, every output is about 1.0: the network says
       yes to everything.
@@ -104,9 +104,9 @@ steps:
 
   - id: train
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
-      Open the Learn tab. all_relations is filled in: all 24 noun-relation
+      Go to Learning, in the Execution tab. all_relations is filled in: all 24 noun-relation
       pairs, the asked-about relation's true answers as targets and zeros for
       the other two, 100 epochs. Start learning. The loss falls from about
       3.5 to about 0.04.
@@ -148,14 +148,14 @@ steps:
 
   - id: what-it-learned
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     pointer: true
     instruct: >-
       On its last pass, robin + is gave living 0.97, animal 0.88, bird 0.80
       and yellow 0.82, with fish at 0.14, and every has and can output below
       0.13: it answers the question asked. PsyNeuView doesn't yet write
       learned weights back into the model, so Run still uses the starting
-      weights; the loss is what the Learn tab shows.
+      weights; the loss is what the Learning section shows.
     say: >-
       Now a robin is living, an animal, a bird, and yellow. Not a fish.
     done:
@@ -165,7 +165,7 @@ steps:
 
   - id: train-discounted
     anchor:
-      testid: tab-learn
+      testid: tab-execution
     instruct: >-
       The notebook's Exercise 3: pick all_relations_discounted. Same pairs,
       but the two relations not asked about get their true answers halved

@@ -14,7 +14,7 @@
  * backend equivalence tests (#580/#653); here we assert the workflow completes
  * and produces per-trial results.
  */
-import { readOnlyTest as test, expect } from "../test-base";
+import { readOnlyTest as test, expect, openExecution } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/running");
@@ -32,12 +32,12 @@ async function loadAndOpenRun(page: import("@playwright/test").Page, label: stri
   await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText(label).click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect(page.getByRole("button", { name: /Run Model/ })).toBeVisible();
+  await openExecution(page);
+  await expect(page.getByTestId("execution-run")).toBeVisible();
 }
 
 test.describe("Tutorial: Running a model", () => {
-  test("the Run tab shows the inputs grid and a Run Model button", async ({ page }) => {
+  test("the Execution tab shows the inputs grid and a Run button", async ({ page }) => {
     await loadAndOpenRun(page, MODELS[0].label);
     const panel = page.getByTestId("run-panel");
     await expect(panel.getByText(/Arrange inputs/)).toBeVisible();
@@ -49,7 +49,7 @@ test.describe("Tutorial: Running a model", () => {
       await loadAndOpenRun(page, m.label);
       const panel = page.getByTestId("run-panel");
 
-      await panel.getByRole("button", { name: /Run Model/ }).click();
+      await panel.getByTestId("execution-run").click();
 
       // Guarantee: a results section with per-trial output appears, no error.
       await expect(panel.getByText(/Results \(\d+ trials?\)/)).toBeVisible({ timeout: 30000 });

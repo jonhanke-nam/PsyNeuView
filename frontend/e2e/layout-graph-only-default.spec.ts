@@ -19,7 +19,7 @@ import {
   LAYOUT_CODE_VISIBLE_KEY,
   ORIENTATION_OFFER_KEY,
 } from "./test-base";
-import { EVERYTHING, GRAPH_ONLY, GRAPH_VISIBLE_KEY, PALETTE_OPEN_KEY, expectPanels } from "./panels";
+import { COMPONENTS_START_KEY, EVERYTHING, GRAPH_ONLY, GRAPH_VISIBLE_KEY, expectPanels } from "./panels";
 import { modLabel } from "./hostPlatform";
 
 type Page = import("@playwright/test").Page;
@@ -123,9 +123,13 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await page.keyboard.press("ControlOrMeta+4");
     await expectPanels(page, GRAPH_ONLY);
 
-    // Each is remembered like a Layout-menu change.
+    // Each is remembered like a Layout-menu change, except the Components
+    // panel, which starts as its setting says at every launch (#858): open,
+    // as the shared setup chose it.
     await page.reload();
     await expect(page.getByTestId("graph-canvas")).toBeVisible();
+    await expectPanels(page, { ...GRAPH_ONLY, palette: true });
+    await page.keyboard.press("ControlOrMeta+4");
     await expectPanels(page, GRAPH_ONLY);
 
     // And each comes back with the same key.
@@ -150,9 +154,9 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
         localStorage.setItem(code, "false");
         localStorage.setItem(bottom, "false");
         localStorage.setItem(graph, "true");
-        localStorage.setItem(palette, "false");
+        localStorage.setItem(palette, "strip");
       },
-      [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY, GRAPH_VISIBLE_KEY, PALETTE_OPEN_KEY] as const,
+      [LAYOUT_CODE_VISIBLE_KEY, LAYOUT_BOTTOM_VISIBLE_KEY, GRAPH_VISIBLE_KEY, COMPONENTS_START_KEY] as const,
     );
     await openApp(page);
     await expectPanels(page, GRAPH_ONLY);

@@ -10,7 +10,7 @@
  * Set TRACE_AUTOPLAY_SHOTS to a folder to also save screenshots.
  */
 import path from "path";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 const SHOTS = process.env.TRACE_AUTOPLAY_SHOTS;
 
@@ -24,8 +24,8 @@ test.describe("the trace bar's auto-play button (#338)", { tag: "@ci" }, () => {
     await page.getByTestId("file-menu-open").click();
     await page.getByRole("button", { name: "Hopfield Network", exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-panel").getByText(/^Trial 6$/)).toBeVisible({ timeout: 60_000 });
 
     const play = page.getByTestId("trace-autoplay");

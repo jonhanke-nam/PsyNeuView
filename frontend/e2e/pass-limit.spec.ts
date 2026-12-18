@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect, canvasNode, fitGraph } from "./test-base";
+import { mutatingTest as test, expect, canvasNode, fitGraph, openExecution } from "./test-base";
 import { openModel } from "./showGraphViews";
 
 // DECISION adds up its input, so the page's inputs of 1 only take it further from -5.
@@ -39,10 +39,10 @@ test("a trial that waits for a value says so in yellow, and Add a limit writes o
   const words = /This trial has no limit\. It ends only .*DECISION/;
   await expect(yellow(page)).toHaveCount(1);
   await expect(yellow(page)).toHaveAccessibleName(words);
-  await tab(page, "Run");
+  await openExecution(page);
   await expect(page.getByTestId("run-sign")).toHaveText("No limit on a trial");
   // It is a note, not a refusal.
-  await expect(page.getByRole("button", { name: "Run Model" })).toBeEnabled();
+  await expect(page.getByTestId("execution-run")).toBeEnabled();
 
   await yellow(page).click();
   const note = page.getByTestId("node-schedule").getByTestId("condition-never");
@@ -64,8 +64,8 @@ test("a trial that never ends is stopped, says so everywhere, and can be stepped
   try {
     await open(page);
     expect((await setLimit(page, 20)).ok()).toBe(true);
-    await tab(page, "Run");
-    await page.getByRole("button", { name: "Run Model" }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     const said = /Stopped at 20 passes in trial 1, waiting for RESPONSE to run\./;
     const note = page.getByTestId("run-stopped-at-limit");
     await expect(note).toContainText(said, { timeout: 60_000 });
@@ -82,7 +82,7 @@ test("a trial that never ends is stopped, says so everywhere, and can be stepped
     await expect(bar).toContainText(/\/\s*40/);
     await page.getByTestId("trace-next-step").click();
     await expect(bar).toContainText(/2\s*\/\s*40/);
-    await tab(page, "Run State");
+    await openExecution(page, "run-state");
     await expect(page.getByTestId("run-state-stopped")).toContainText(said);
     await canvasNode(page, "DECISION").first().click();
     await tab(page, "Inspector");
@@ -96,8 +96,8 @@ test("the limit can be raised or turned off in Settings @ci", async ({ page }) =
   try {
     await open(page);
     expect((await setLimit(page, 20)).ok()).toBe(true);
-    await tab(page, "Run");
-    await page.getByRole("button", { name: "Run Model" }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await page.getByTestId("run-stopped-at-limit-limit").click({ timeout: 60_000 });
     const passes = page.getByTestId("setting-pass-limit");
     await expect(passes).toHaveValue("20");
@@ -111,7 +111,7 @@ test("the limit can be raised or turned off in Settings @ci", async ({ page }) =
     await page.getByTestId("pass-limit-on").click();
     await expect.poll(now).toBe(1000);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Run Model" }).click();
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-stopped-at-limit")).toContainText("Stopped at 1,000 passes", { timeout: 60_000 });
     // A count this long stands clear of the node's name.
     for (const name of ["STIM", "DECISION"]) {

@@ -13,14 +13,14 @@ How to run a loaded model and read its per-trial output.
 
 ---
 
-## 1. Open the Run tab
+## 1. Open the Execution tab
 
-With a model loaded, click the **Run** tab in the bottom panel. PsyNeuView shows
+With a model loaded, click the **Execution** tab in the bottom panel. PsyNeuView shows
 the **Inputs**, pre-filled with default trials you can edit, an **Execution
 mode** menu (how PsyNeuLink runs it, for example Python or PyTorch), and a
-**Run Model** button.
+**Run** button.
 
-![The Run tab with the inputs grid and Run Model button](assets/running/01-run-tab.png)
+![The Execution tab with the inputs grid and Run button](assets/running/01-run-tab.png)
 
 ## 2. (Optional) edit the inputs
 
@@ -48,10 +48,10 @@ to try them on: **Stroop With Labels**, under **File ▸ Open ▸ Demo Models �
 
 ### Trial sets
 
-The **Trial set** selector at the top of the Run tab lists the trial sets in
+The **Trial set** selector at the top of the Execution tab lists the trial sets in
 the model's code, and **Typed trials (not saved)**. A trial set is any
 module-level dict in the shape `Composition.run` takes, `{input_node: [trial,
-…]}`, named by its variable, and the Run tab opens with the first one. The
+…]}`, named by its variable, and the Execution tab opens with the first one. The
 Bistable Attractor demo, for example, declares the course's `kick` and
 `steady_difference`:
 
@@ -65,7 +65,7 @@ renames and deletes sets (each one Undo), and imports trials from a CSV, YAML
 or JSON file or exports a set to one. [Trials and trial
 sets](../trials-and-trial-sets.md) has the details and examples.
 
-## 3. Click **Run Model**
+## 3. Click **Run**
 
 While it runs, the button counts the seconds and, beside it, says which trial
 has finished (for example "Trial 3 of 10"). PsyNeuView then shows **Results (N
@@ -113,7 +113,7 @@ that node's input and output as a small picture. It is how the Hopfield demo's
   0 or more run from 0 (light) to the largest (dark). Values that go negative
   are centred on 0: −1 is light, +1 dark, as a Hopfield letter's pixels are.
 - **Hover** a cell for its unit, row, column and value.
-- The same choice applies in **Run State** and on the node's value pill while
+- The same choice applies in **Run state** and on the node's value pill while
   you step the trace ([Stepping through a model](04-debugger-stepping.md)), and
   it is saved in the model's layout file, so the node opens as a grid next time.
 

@@ -90,9 +90,9 @@ steps:
   # 100 (MAX_PRELOAD_TRIALS), so they are in the Trial set menu but not filled in.
   - id: run-incongruent
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
-      Open the Run tab. The demo declares the three trial types of the
+      Open the Execution tab. The demo declares the three trial types of the
       color-naming task; pick incongruent from the Trial set menu. It is 50
       trials of the task cue alone to settle, then 100 trials of red ink
       under the word GREEN. Run it.
@@ -139,7 +139,7 @@ steps:
 
   - id: run-congruent
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Pick congruent from the Trial set menu (red ink, the word RED) and run again.
       Same settle, same task; this time red reaches 0.96 and the energy ends
@@ -178,7 +178,7 @@ steps:
 
   - id: run-incongruent-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Pick incongruent again and run it. The word-reading unit of TASK DEMAND
       now drops to about 0.12 instead of staying near 0.96, red wins (0.66

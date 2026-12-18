@@ -8,7 +8,7 @@
  * Composition, trained under Python — and verifies it reports weight change,
  * not a loss (#997).
  */
-import { readOnlyTest as test, expect } from "../test-base";
+import { readOnlyTest as test, expect, openExecution } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/training");
@@ -30,8 +30,8 @@ test.describe("Tutorial: Training a learning model", () => {
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 
     // Open the Learn tab — targets, epochs, learning rate, Start Learning.
-    await page.getByText("Learn", { exact: true }).first().click();
-    const startBtn = page.getByRole("button", { name: /Start Learning/i });
+    await openExecution(page, "learning");
+    const startBtn = page.getByTestId("execution-learn");
     await expect(startBtn).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: shot("01-learn-config.png") });
@@ -57,8 +57,8 @@ test.describe("Tutorial: Training a learning model", () => {
     await page.getByText("Hebbian Learning", { exact: true }).click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 
-    await page.getByText("Learn", { exact: true }).first().click();
-    const startBtn = page.getByRole("button", { name: /Start Learning/i });
+    await openExecution(page, "learning");
+    const startBtn = page.getByTestId("execution-learn");
     await expect(startBtn).toBeVisible({ timeout: 10000 });
     // No targets: the model learns without a teacher, and says so.
     await expect(page.getByTestId("learn-no-targets")).toBeVisible();

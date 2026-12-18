@@ -25,12 +25,16 @@ test.describe("Walkthrough ring clear of text", { tag: "@ci" }, () => {
         });
       await runWalkthrough(page, part, async (step) => {
         if (step.anchor?.testid === "run-panel") {
-          // Room above the panel is only the tab bar's padding: the ring goes
-          // outside it, not through the Inputs row.
-          await expect(page.getByTestId("tour-highlight")).toHaveAttribute(
-            "data-sides",
-            /^out /,
-          );
+          // The ring's top goes above the panel's first row (#868: the row of
+          // controls, Run first), outside the panel or in its top padding,
+          // never through the row.
+          await expect(async () => {
+            const ring = page.getByTestId("tour-highlight");
+            const box = (await ring.boundingBox())!;
+            const border = await ring.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth));
+            const run = (await page.getByTestId("execution-run").boundingBox())!;
+            expect(box.y + border).toBeLessThanOrEqual(run.y);
+          }).toPass({ timeout: 5_000 });
         }
         await page.waitForTimeout(300);
         const crossings = await page.evaluate((testid) => {

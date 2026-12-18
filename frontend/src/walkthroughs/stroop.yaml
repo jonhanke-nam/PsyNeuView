@@ -69,7 +69,7 @@ steps:
 
   - id: run-stroop
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run the model and watch both pathways feed one decision.
     say: >-
@@ -116,7 +116,7 @@ steps:
 
   - id: run-again
     anchor:
-      testid: tab-run
+      testid: tab-execution
     instruct: >-
       Run it again and compare the decision. Same model, one parameter changed
       — this is the experiment, not the interface.
