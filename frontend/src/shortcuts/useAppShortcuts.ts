@@ -68,9 +68,10 @@ function buildActions(): Record<string, () => boolean | void> {
     // The bottom panel is App's own state, so App registers this one.
     "inspector.focus": () => void runCommand("inspector.focus"),
 
-    // Stop a model run (#681), or else the assistant's turn (#179). Declines
-    // when neither is running, so the chord still reaches whatever else wants it.
-    "app.stop": () => runCommand("run.stop") || runCommand("assistant.stop"),
+    // Stop a model run (#681) or a training (#882), or else the assistant's
+    // turn (#179). Declines when none is going, so the chord still reaches
+    // whatever else wants it.
+    "app.stop": () => runCommand("run.stop") || runCommand("learn.stop") || runCommand("assistant.stop"),
     "voice.dictate": () => runCommand("voice.dictate"),
 
     // #868: Learn, when the Learn button could be pressed; it shows the
