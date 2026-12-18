@@ -23,8 +23,8 @@ import { toggleColours } from "@/components/common/toolbarStyles";
 import { Z_MENU } from "@/constants/zLayers";
 import { GraphStylePanel } from "./GraphStylePanel";
 
-/** About the width the Style tab had in the lower panel. */
-const WIDTH = 340;
+/** Wide enough that each Settings link stays on one line, as in the Style tab. */
+const WIDTH = 460;
 const MARGIN = 8;
 
 interface Placement {
