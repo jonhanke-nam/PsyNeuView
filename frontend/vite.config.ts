@@ -11,7 +11,9 @@ import path from "path";
  * was built. The page reads it as `__PNV_BUILD__`; the same goes into
  * `dist/build-info.json`, so the server can say what the page files it
  * serves came from. Without git (an archive, a container build), the commit
- * is null and the rest still stands.
+ * comes from PSYNEUVIEW_BUILD_COMMIT when the build was given one (the Mac
+ * app's release build does, #854); otherwise it is null and the rest still
+ * stands.
  */
 function buildInfo() {
   const git = (...args: string[]): string | null => {
@@ -28,13 +30,15 @@ function buildInfo() {
   } catch {
     version = null;
   }
-  const commit = git("rev-parse", "--short", "HEAD");
-  const status = commit ? git("status", "--porcelain", "--untracked-files=no") : null;
+  const fromGit = git("rev-parse", "--short", "HEAD");
+  const given = (process.env.PSYNEUVIEW_BUILD_COMMIT ?? "").trim().toLowerCase();
+  const commit = fromGit ?? (/^[0-9a-f]{7,40}$/.test(given) ? given.slice(0, 8) : null);
+  const status = fromGit ? git("status", "--porcelain", "--untracked-files=no") : null;
   return {
     version,
     commit,
-    commitDate: commit ? git("log", "-1", "--format=%cI", "HEAD") : null,
-    dirty: commit ? !!status : null,
+    commitDate: fromGit ? git("log", "-1", "--format=%cI", "HEAD") : null,
+    dirty: fromGit ? !!status : null,
     builtAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
   };
 }
