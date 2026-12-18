@@ -65,7 +65,8 @@ import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
 import { ResultsChart } from "./ResultsChart";
 import { runModeFor, useExecutionMode } from "@/stores/executionModeStore";
-import { useLearnControl } from "@/stores/learnControlStore";
+import { LEARNING_BLOCKS_RUN, useLearnControl } from "@/stores/learnControlStore";
+import { useRunActivity } from "@/stores/runActivityStore";
 import { FoldSection } from "@/components/common/FoldSection";
 import { LearnButton } from "./LearnButton";
 import { OutputChart } from "./OutputChart";
@@ -650,6 +651,8 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   const executeRun = useCallback(
     async (inputs: Record<string, TrialInput[]>) => {
       if (!filePath || !compositionName) return;
+      // #880: Run and Learn lock each other; while Learn trains, Run waits.
+      if (useLearnControl.getState().control.busy) return;
       // #799: certain never to finish, so it isn't started, whatever asked for
       // it. The tab says why; the server refuses it too.
       const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, trialsOf(inputs));
@@ -899,6 +902,11 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   const sentTrials = trialsOf(sentInputs);
   const neverFinishes = useNeverFinishes(compositionName, sentTrials);
   const learnNever = useLearnControl((s) => s.control.neverFinishes ?? null);
+  // #880: Run and Learn lock each other both ways. Learn reads `running` from
+  // the run-activity store; Run reads whether Learn is training.
+  const learnBusy = useLearnControl((s) => s.control.busy);
+  useEffect(() => useRunActivity.getState().setRunning(running), [running]);
+  useEffect(() => () => useRunActivity.getState().setRunning(false), []);
   const handleRun = useCallback(() => {
     void executeRun(sentInputs);
   }, [sentInputs, executeRun]);
@@ -1252,9 +1260,11 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                 kind="primary" size="compact"
                 data-testid="execution-run"
                 onClick={handleRun}
-                disabled={running || hasInvalid || !!neverFinishes}
+                disabled={running || learnBusy || hasInvalid || !!neverFinishes}
                 data-tip={
-                  neverFinishes
+                  learnBusy && !running
+                    ? LEARNING_BLOCKS_RUN
+                    : neverFinishes
                     ? `${cantFinish(neverFinishes)}. See why below`
                     : hasFlagged
                     ? "Fix the highlighted inputs first"
@@ -1745,7 +1755,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
         )}
       </div>
 
-      <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} />
+      <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} learnBlocks={learnBusy ? LEARNING_BLOCKS_RUN : null} />
     </div>
     </LabelTypingContext.Provider>
   );
@@ -1995,10 +2005,13 @@ function RecentRunsList({
   onRerun,
   onImport,
   running,
+  learnBlocks = null,
 }: {
   onRerun: (record: RunRecord) => void;
   onImport: (file: File) => void;
   running: boolean;
+  /** #880: while Learn trains, why Re-run waits. */
+  learnBlocks?: string | null;
 }) {
   const records = useRunRecords((s) => s.records);
   const removeRecord = useRunRecords((s) => s.removeRecord);
@@ -2118,8 +2131,8 @@ function RecentRunsList({
                 <Button
                   kind="small" size="tall"
                   onClick={() => onRerun(r)}
-                  disabled={running}
-                  data-tip="Re-run this saved input set"
+                  disabled={running || !!learnBlocks}
+                  data-tip={learnBlocks ?? "Re-run this saved input set"}
                   style={{ whiteSpace: "nowrap" }}
                 >
                   Re-run

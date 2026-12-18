@@ -30,16 +30,29 @@ export const useLearnControl = create<{ control: LearnControl; publish: (c: Lear
   publish: (control) => set({ control }),
 }));
 
+/** Run's tooltip while Learn is training (#880): Run waits for it. */
+export const LEARNING_BLOCKS_RUN =
+  "Learning in progress. Run will use the new weights when it finishes. Cancel it beside Learn.";
+
+/** Learn's tooltip while a run is going (#880), naming Stop's key ("⌘."). */
+export function runBlocksLearn(stopKeys: string): string {
+  if (!stopKeys) return "A run is in progress. Stop it beside Reset.";
+  return `A run is in progress. Stop it beside Reset, or with ${stopKeys}${stopKeys.endsWith(".") ? "" : "."}`;
+}
+
 /** Why Learn is grayed out, in the order a learner would fix things; null when it can start. */
 export function learnBlocked(p: {
   learnable: boolean;
   composition: string | null;
+  /** Learn's tooltip while a run is going (runBlocksLearn), or null. */
+  runInProgress?: string | null;
   neverFinishes: string | null;
   cellsValid: boolean;
   rateValid: boolean;
 }): string | null {
   if (!p.learnable) return "This model has no learning";
   if (!p.composition) return "Choose a composition to train";
+  if (p.runInProgress) return p.runInProgress;
   if (p.neverFinishes) return `${p.neverFinishes}. See why below the buttons`;
   if (!p.cellsValid) return "Fix the highlighted training cells first";
   if (!p.rateValid) return "Fix the learning rate first";

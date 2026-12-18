@@ -45,7 +45,9 @@ import { cachedSourceHash } from "@/utils/sourceHash";
 import { askInstallModes } from "@/utils/installModes";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { learnModeFor, useExecutionMode } from "@/stores/executionModeStore";
-import { learnBlocked, NO_LEARN, useLearnControl } from "@/stores/learnControlStore";
+import { learnBlocked, NO_LEARN, runBlocksLearn, useLearnControl } from "@/stores/learnControlStore";
+import { useRunActivity } from "@/stores/runActivityStore";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 
 interface PortInfo {
@@ -791,9 +793,13 @@ export function LearnPanel() {
   const cancelRef = useRef(handleCancel);
   cancelRef.current = handleCancel;
   const learnable = !!filePath && !emptyModel && learnableComps.length > 0;
+  // #880: Run and Learn lock each other; while a run is going, Learn waits.
+  const runGoing = useRunActivity((s) => s.running);
+  const stopKeys = useShortcutKeys("app.stop");
   const learnWhy = learnBlocked({
     learnable,
     composition: compositionName,
+    runInProgress: runGoing ? runBlocksLearn(stopKeys) : null,
     neverFinishes: neverFinishes ? cantFinish(neverFinishes) : null,
     cellsValid: allCellsValid,
     rateValid: lrValid,
