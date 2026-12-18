@@ -11,13 +11,14 @@
  * its key (⌘4), the layout presets and the walkthroughs. `isCompact` is
  * always `!isOpen`; both names are kept for their callers.
  *
- * How it opens: however it was left, open or folded, like the code editor
- * and the bottom panel (psyneuview_palette_open, the key that used to
- * remember it hidden). Settings ▸ Appearance ▸ Components panel ▸ "How the
- * panel starts" (#113) only decides how it starts when nothing is
- * remembered: on a new install, or after View ▸ Reset panel layout, which
- * forgets the remembered state (`resetOpen`). The old remembered strip
- * (psyneuview_palette_compact) is no longer read.
+ * How it opens (#858): every launch, as Settings ▸ Appearance ▸ Components
+ * panel ▸ "How the panel starts" (#113) says: closed, folded to the icon
+ * strip, by default. Opening or folding it during a session holds for that
+ * session only; it isn't carried over to the next launch. The key that used
+ * to remember it (psyneuview_palette_open, #553/#582) is no longer read, and
+ * is cleared at load. View ▸ Reset panel layout (`resetOpen`) puts it back as
+ * the setting says. The old remembered strip (psyneuview_palette_compact) is
+ * no longer read either.
  */
 
 import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
@@ -192,7 +193,7 @@ function initialRecents(): { recentRule: RecentRule; recentLog: RecentEntry[]; r
   const recentLog = parseLog(loadJson<unknown>(LS_RECENTS, []), now);
   return { recentRule, recentLog, recentlyUsed: selectRecent(recentLog, recentRule, now, SESSION_START) };
 }
-/** Whether the panel was left open (true) or folded (false); absent on a new install. */
+/** #858: what used to remember the fold (#553); no longer read or written, cleared at load. */
 export const LS_OPEN = "psyneuview_palette_open";
 
 /**
@@ -253,26 +254,21 @@ function openState(open: boolean): { isOpen: boolean; isCompact: boolean } {
   return { isOpen: open, isCompact: !open };
 }
 
-/** Remember the fold (#553), as the other panels remember theirs. */
-function storeOpen(open: boolean) {
+/** #858: forget a fold remembered by an older version; it is no longer read. */
+function forgetStoredOpen() {
   try {
-    localStorage.setItem(LS_OPEN, String(open));
+    localStorage.removeItem(LS_OPEN);
   } catch {
-    // Storage blocked: the panel holds its state for this page.
+    // Storage blocked: nothing was remembered beyond this page.
   }
 }
 
 /**
- * How the panel opens: as it was left, or as the starting setting says when
- * nothing is remembered (a new install, or after a reset).
+ * How the panel opens at launch (#858): always as the starting setting says,
+ * whatever it was left as last time.
  */
 function initialOpen(): boolean {
-  try {
-    const raw = localStorage.getItem(LS_OPEN);
-    if (raw === "true" || raw === "false") return raw === "true";
-  } catch {
-    // Storage blocked: the starting setting stands in.
-  }
+  forgetStoredOpen();
   return loadComponentsStart() === "open";
 }
 
@@ -358,10 +354,7 @@ interface PaletteState {
 
   setOpen: (open: boolean) => void;
   toggleOpen: () => void;
-  /**
-   * Forget how the panel was left and open it as the starting setting says,
-   * as on a new install (View ▸ Reset panel layout).
-   */
+  /** Open or fold it as the starting setting says, as at launch (View ▸ Reset panel layout). */
   resetOpen: () => void;
   setCompact: (compact: boolean) => void;
   toggleCompact: () => void;
@@ -510,17 +503,11 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   },
 
   // #553: one state, open or folded to the strip, whichever control asks.
-  setOpen: (open) => {
-    storeOpen(open);
-    set(openState(open));
-  },
+  // #858: for this session only; the next launch starts as the setting says.
+  setOpen: (open) => set(openState(open)),
   toggleOpen: () => get().setOpen(!get().isOpen),
   resetOpen: () => {
-    try {
-      localStorage.removeItem(LS_OPEN);
-    } catch {
-      // Storage blocked: nothing was remembered beyond this page.
-    }
+    forgetStoredOpen();
     set(openState(loadComponentsStart() === "open"));
   },
   setCompact: (compact) => get().setOpen(!compact),

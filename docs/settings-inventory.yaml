@@ -1135,14 +1135,14 @@ settings:
     storage: browser localStorage (psyneuview.components.start); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-components-start
     notes: >-
-      Starts as the icon strip (default since #345, listed first) or Starts
-      open, as the word list (#113). A stored choice is kept. Decides how the
-      Components panel starts on a new install, and after Reset panel layout
-      (panel-layout-reset); choosing it also shows it at once. Otherwise the
-      panel opens however it was left, open or folded, like the code editor
-      and the bottom panel (psyneuview_palette_open remembers both ways; the
-      owner's follow-up to #553). The arrow tab on the panel's right edge (‹
-      on the full panel, › on the strip, #418) folds or opens it without
+      Closed (icon strip) (default since #345, listed first) or Open (word
+      list) (#113). A stored choice is kept. Decides how the Components panel
+      starts at every launch (#858), and after Reset panel layout
+      (panel-layout-reset); choosing it also shows it at once. Opening or
+      folding the panel during a session holds for that session only; the
+      key that used to remember it (psyneuview_palette_open, #553/#582) is no
+      longer read, and is cleared at load. The arrow tab on the panel's right
+      edge (‹ on the full panel, › on the strip, #418) folds or opens it without
       changing this setting, and so do ⌘4 and View ▸ Components panel
       (open), #553 (the graph toolbar's ◧ went, #608 decision 2). The panel is never hidden: the strip is
       its folded state, and its tab is always on its edge. The old remembered
@@ -1787,7 +1787,7 @@ elsewhere:
   - id: panel-layout
     label: Which panels show (graph, code editor, Inspector panel, Components panel)
     home: toolbar ▸ View menu ▸ Panels (data-testid layout-menu-panel-<graph|code|bottom|palette>), and the keyboard (Mod+1 to Mod+4, listed under Settings ▸ Keyboard shortcuts, #191)
-    storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible, psyneuview_palette_open; the Mac app keeps psyneuview_ keys)
+    storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible; the Mac app keeps psyneuview_ keys). The Components panel is not remembered; it starts as components-start says at every launch (#858)
     notes: >-
       The graph alone by default (#189): the code editor and the Inspector
       panel start hidden, and come back from the View menu, View ▸ Layouts, or

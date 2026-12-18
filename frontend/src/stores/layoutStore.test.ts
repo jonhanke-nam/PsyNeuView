@@ -496,7 +496,8 @@ describe("Reset panel layout (#582)", () => {
     expect(usePaletteStore.getState().isOpen).toBe(true);
     // Put back as a choice, so it is remembered again.
     expect(localStorage.getItem("psyneuview_layout_code_visible")).toBe("true");
-    expect(localStorage.getItem("psyneuview_palette_open")).toBe("true");
+    // #858: the Components panel's open or fold holds for the session only.
+    expect(localStorage.getItem("psyneuview_palette_open")).toBeNull();
     expect(localStorage.getItem("psyneuview.layout.bottomDock")).toBe("right");
     const { useLegendAnchorStore } = await import("./legendAnchorStore");
     expect(useLegendAnchorStore.getState().anchor).toEqual({ corner: "br", dx: 30, dy: 40 });

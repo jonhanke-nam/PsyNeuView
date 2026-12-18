@@ -59,32 +59,44 @@ describe("Components panel opening state (#113)", () => {
     usePaletteStore.getState().setCompact(false);
     expect(localStorage.getItem(COMPONENTS_START_KEY)).toBeNull();
     expect(localStorage.getItem("psyneuview_palette_compact")).toBeNull();
-    // Opened while the setting says the strip: remembered, so it opens open
-    // next time (the setting is only how it starts, #582).
+    // #858: opened for this session only; the next launch starts closed.
     const again = await load();
-    expect(again.usePaletteStore.getState().isCompact).toBe(false);
+    expect(again.usePaletteStore.getState().isCompact).toBe(true);
   });
 
-  it("remembers it open, too, whatever the starting setting says", async () => {
+  it("a remembered open no longer opens it at the next launch (#858)", async () => {
+    // What an older version left behind when the panel was last open.
+    localStorage.setItem("psyneuview_palette_open", "true");
     const { usePaletteStore } = await load();
     expect(usePaletteStore.getState().isOpen).toBe(false);
+    // The old key is cleared, and opening it doesn't store it again.
+    expect(localStorage.getItem("psyneuview_palette_open")).toBeNull();
     usePaletteStore.getState().setOpen(true);
-    expect(localStorage.getItem("psyneuview_palette_open")).toBe("true");
+    expect(localStorage.getItem("psyneuview_palette_open")).toBeNull();
+    const again = await load();
+    expect(again.usePaletteStore.getState().isOpen).toBe(false);
+  });
+
+  it("the Open choice opens it at every launch, even if it was folded (#858)", async () => {
+    localStorage.setItem("psyneuview.components.start", "open");
+    localStorage.setItem("psyneuview_palette_open", "false");
+    const { usePaletteStore } = await load();
+    expect(usePaletteStore.getState().isOpen).toBe(true);
+    usePaletteStore.getState().toggleOpen();
+    expect(usePaletteStore.getState().isOpen).toBe(false);
     const again = await load();
     expect(again.usePaletteStore.getState().isOpen).toBe(true);
   });
 
-  it("resetOpen forgets how it was left and starts as the setting says", async () => {
+  it("resetOpen starts it as the setting says", async () => {
     const { usePaletteStore, useComponentsStartStore } = await load();
     usePaletteStore.getState().setOpen(true);
     usePaletteStore.getState().resetOpen();
     expect(usePaletteStore.getState().isOpen).toBe(false);
-    expect(localStorage.getItem("psyneuview_palette_open")).toBeNull();
     useComponentsStartStore.getState().setStart("open");
     usePaletteStore.getState().setOpen(false);
     usePaletteStore.getState().resetOpen();
     expect(usePaletteStore.getState().isOpen).toBe(true);
-    // Nothing remembered after a reset: a reload starts as the setting says.
     const again = await load();
     expect(again.usePaletteStore.getState().isOpen).toBe(true);
   });
@@ -99,28 +111,6 @@ describe("Components panel opening state (#113)", () => {
       // The strip is the folded panel: one state, two names.
       expect(s().isCompact).toBe(!s().isOpen);
     }
-  });
-
-  it("remembers a fold, as the other panels remember theirs (#553)", async () => {
-    localStorage.setItem("psyneuview.components.start", "open");
-    const { usePaletteStore } = await load();
-    expect(usePaletteStore.getState().isOpen).toBe(true);
-    usePaletteStore.getState().toggleOpen();
-    expect(localStorage.getItem("psyneuview_palette_open")).toBe("false");
-    // Folded last time: it opens folded, whatever the setting says.
-    const again = await load();
-    expect(again.usePaletteStore.getState().isOpen).toBe(false);
-    expect(again.usePaletteStore.getState().isCompact).toBe(true);
-    again.usePaletteStore.getState().toggleOpen();
-    const third = await load();
-    expect(third.usePaletteStore.getState().isOpen).toBe(true);
-  });
-
-  it("an old remembered hide opens the panel as the strip, never hidden (#553)", async () => {
-    localStorage.setItem("psyneuview.components.start", "open");
-    localStorage.setItem("psyneuview_palette_open", "false");
-    const { usePaletteStore } = await load();
-    expect(usePaletteStore.getState().isCompact).toBe(true);
   });
 
   it("setStart remembers the choice", async () => {

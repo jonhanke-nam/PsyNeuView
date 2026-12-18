@@ -1,11 +1,10 @@
 /**
- * The Components panel opens however it was left, and Reset panel layout
- * (#582, the owner's follow-up to #553).
+ * The Components panel starts as its setting says at every launch, and
+ * Reset panel layout (#582, #858).
  *
- * Open or folded, the panel opens next time as it was left, like the code
- * editor and the bottom panel. Settings ▸ Appearance ▸ Components panel ▸
- * "How the panel starts" only decides how it starts on a new install, or
- * after Reset panel layout. That reset (View ▸ Reset panel layout, or the
+ * Open or folded during a session, the panel starts next time as Settings ▸
+ * Appearance ▸ Components panel ▸ "How the panel starts" says: closed, as
+ * the icon strip, by default (#858). Reset panel layout (View ▸ Reset panel layout, or the
  * button in Settings ▸ Appearance ▸ Panels: one action) puts every panel back
  * as on a new install, says so in a notice, and the notice's Undo puts the
  * layout back.
@@ -60,28 +59,24 @@ async function closeSettings(page: Page) {
 const opened = (page: Page) => page.getByTestId("palette-sidebar").getByTestId("palette-fold");
 const folded = (page: Page) => page.getByTestId("palette-sidebar").getByTestId("palette-strip-expand");
 
-test.describe("the Components panel remembers how it was left, and Reset panel layout (#582)", { tag: "@ci" }, () => {
-  test("opened fully it opens open next time, and folded it opens folded", async ({ page }) => {
+test.describe("the Components panel starts as its setting says, and Reset panel layout (#582, #858)", { tag: "@ci" }, () => {
+  test("opened during a session, it starts closed again at the next launch (#858)", async ({ page }) => {
     await openApp(page);
-    // A new install starts as the icon strip (the default starting setting).
+    // A fresh launch starts as the icon strip (the default starting setting).
     await expect(folded(page)).toBeVisible();
 
     await folded(page).click();
     await expect(opened(page)).toBeVisible();
-    await reload(page);
-    await expect(opened(page)).toBeVisible();
     await expect(page.getByPlaceholder("Search components…")).toBeVisible();
-
-    await opened(page).click();
-    await expect(folded(page)).toBeVisible();
     await reload(page);
     await expect(folded(page)).toBeVisible();
     await expect(page.getByPlaceholder("Search components…")).toHaveCount(0);
 
-    // The setting is reworded as how the panel starts, and was never changed.
+    // The setting says it decides every launch, and was never changed.
     await openAppearance(page);
     await expect(page.locator('label[for="setting-components-start"]')).toContainText("How the panel starts");
-    await expect(page.locator('label[for="setting-components-start"]')).toContainText("After that it opens however you left it.");
+    await expect(page.locator('label[for="setting-components-start"]')).toContainText("Every time PsyNeuView");
+    await expect(page.getByTestId("setting-components-start").locator("option:checked")).toHaveText("Closed (icon strip) (default)");
     await closeSettings(page);
     expect(await page.evaluate((k) => localStorage.getItem(k), START_KEY)).toBeNull();
   });
@@ -132,13 +127,17 @@ test.describe("the Components panel remembers how it was left, and Reset panel l
 
   test("after a reset the panel starts as its starting setting says", async ({ page }) => {
     await openApp(page);
-    // Starts open: chosen in Settings (which shows it at once), then folded and remembered folded.
+    // Starts open: chosen in Settings (which shows it at once); folded, it
+    // still starts open at the next launch (#858).
     await openAppearance(page);
     await page.getByTestId("setting-components-start").selectOption("open");
     await closeSettings(page);
     await expect(opened(page)).toBeVisible();
     await opened(page).click();
+    await expect(folded(page)).toBeVisible();
     await reload(page);
+    await expect(opened(page)).toBeVisible();
+    await opened(page).click();
     await expect(folded(page)).toBeVisible();
 
     // The button in Settings ▸ Appearance ▸ Panels is the same action.
