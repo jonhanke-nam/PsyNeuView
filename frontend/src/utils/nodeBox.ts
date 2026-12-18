@@ -263,3 +263,36 @@ export function expandedBoxFor(
   const side = (text: number) => Math.ceil((text + 2 * EXPANDED_CLEARANCE) * grow + 2 * outline);
   return { width: side(content.width), height: side(content.height) };
 }
+
+/**
+ * How far an expanded or circle node's fitted box may shrink without being
+ * redrawn (#862). The text's box is measured in whole pixels (offsetTop,
+ * offsetHeight), so a line box of 11.1px measures a pixel more or less
+ * depending on where the node puts it, and where it puts it depends on the
+ * node's size. A box that followed every pixel could flip between two sizes
+ * forever: React stops that with error #185, and the app fell to "Something
+ * went wrong". Rounding moves the text's box by at most a pixel each way, and
+ * so the fitted box by at most 2.
+ */
+export const FIT_SHRINK_SLACK = 2;
+
+/**
+ * The fitted box to keep, given the one it had and the one just measured
+ * (#862). It grows as soon as the text needs a pixel more, so text never
+ * spills past the outline; it shrinks only by more than FIT_SHRINK_SLACK, so
+ * rounding can't make it flip. Returns `was` itself when nothing changes, so
+ * React skips the update.
+ */
+export function settledFit(
+  was: { width: number; height: number } | null,
+  box: { width: number; height: number } | null,
+): { width: number; height: number } | null {
+  if (!was || !box) return box;
+  const grows = box.width - was.width >= 1 || box.height - was.height >= 1;
+  const shrinks = was.width - box.width > FIT_SHRINK_SLACK || was.height - box.height > FIT_SHRINK_SLACK;
+  if (!grows && !shrinks) return was;
+  // Each side keeps the larger unless it has really shrunk.
+  const side = (now: number, before: number) => (before - now > FIT_SHRINK_SLACK ? now : Math.max(now, before));
+  const next = { width: side(box.width, was.width), height: side(box.height, was.height) };
+  return next.width === was.width && next.height === was.height ? was : next;
+}

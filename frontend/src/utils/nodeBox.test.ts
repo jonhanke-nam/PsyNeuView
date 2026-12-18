@@ -3,11 +3,13 @@ import {
   EXPANDED_CLEARANCE,
   NODE_MIN_HEIGHT,
   NODE_MIN_WIDTH,
+  FIT_SHRINK_SLACK,
   expandedBoxFor,
   nameLineWidth,
   outlineThickness,
   ovalBoxFor,
   shapedBoxFor,
+  settledFit,
   showGraphAspect,
 } from "./nodeBox";
 
@@ -153,5 +155,50 @@ describe("an expanded circle (#385)", () => {
     const box = expandedBoxFor({ width: 240, height: 140 }, "doublecircle", 5);
     expect(box.width).toBe(box.height);
     expect(box.width).toBeGreaterThanOrEqual(Math.hypot(240 + 2 * EXPANDED_CLEARANCE, 140 + 2 * EXPANDED_CLEARANCE) + 10);
+  });
+});
+
+describe("an expanded circle's fit settles (#862)", () => {
+  // The text's box as measured in whole pixels: a column of 11.1px lines
+  // measures a pixel taller or shorter depending on where the node centres
+  // it, which depends on the node's side (seen in Chromium with fractional
+  // line heights; the app fell to React error #185).
+  const measured = (side: number) => ({ width: 130, height: side % 2 === 0 ? 158 : 157 });
+
+  /** Fit as MechanismNode's layout effect does, render after render, until nothing changes. */
+  const passes = (fit: (was: { width: number; height: number } | null, box: { width: number; height: number }) => { width: number; height: number } | null, outline: number) => {
+    let was: { width: number; height: number } | null = null;
+    for (let pass = 1; pass <= 50; pass++) {
+      const side = was?.width ?? 165;
+      const next = fit(was, expandedBoxFor(measured(side), "doublecircle", outline));
+      if (next === was) return pass;
+      was = next;
+    }
+    return Infinity;
+  };
+
+  it("following every pixel can flip forever (the crash)", () => {
+    // Some outline makes the side's parity and the measured height feed each other.
+    // The old rule: keep the box only when it is within a pixel.
+    const following = (was: { width: number; height: number } | null, box: { width: number; height: number }) =>
+      was && Math.abs(was.width - box.width) < 1 && Math.abs(was.height - box.height) < 1 ? was : box;
+    const outlines = Array.from({ length: 40 }, (_, i) => 15 + i / 4);
+    expect(outlines.some((o) => passes(following, o) === Infinity)).toBe(true);
+  });
+
+  it("settledFit stops within a few passes, for every outline", () => {
+    for (let i = 0; i < 40; i++) expect(passes(settledFit, 15 + i / 4)).toBeLessThan(5);
+  });
+
+  it("grows at once, keeps a box rounding shrinks, and shrinks when the text really does", () => {
+    const was = { width: 254, height: 254 };
+    expect(settledFit(null, was)).toBe(was);
+    expect(settledFit(was, null)).toBeNull();
+    expect(settledFit(was, { width: 255, height: 255 })).toEqual({ width: 255, height: 255 });
+    expect(settledFit(was, { width: 254 - FIT_SHRINK_SLACK, height: 254 - FIT_SHRINK_SLACK })).toBe(was);
+    expect(settledFit(was, { width: 254, height: 254 })).toBe(was);
+    expect(settledFit(was, { width: 200, height: 200 })).toEqual({ width: 200, height: 200 });
+    // A side that shrank by a pixel keeps its size while the other grows.
+    expect(settledFit(was, { width: 253, height: 260 })).toEqual({ width: 254, height: 260 });
   });
 });
