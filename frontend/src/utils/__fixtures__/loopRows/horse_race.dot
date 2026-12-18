@@ -1,0 +1,47 @@
+digraph FEEDFORWARD_STROOP_SYSTEM {
+	graph [label=FEEDFORWARD_STROOP_SYSTEM overlap=False rankdir=BT]
+	node [color=black fontname=arial fontsize=12 penwidth=1 shape=record]
+	edge [fontname=arial fontsize=10]
+	TASK_INPUT [color=green penwidth=3 rank=source shape=oval]
+	WORDS_INPUT [color=green penwidth=3 rank=source shape=oval]
+	COLORS_INPUT [color=green penwidth=3 rank=source shape=oval]
+	"COLORS HIDDEN" -> "COLORS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	COLORS_INPUT -> "COLORS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	RESPONSE -> "COLORS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	TASK -> "COLORS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	"COLORS HIDDEN" -> RESPONSE [label="" arrowhead=normal color=black penwidth=1]
+	RESPONSE -> RESPONSE [label="" arrowhead=normal color=black penwidth=1]
+	"WORDS HIDDEN" -> RESPONSE [label="" arrowhead=normal color=black penwidth=1]
+	RESPONSE -> "WORDS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	TASK -> "WORDS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	"WORDS HIDDEN" -> "WORDS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	WORDS_INPUT -> "WORDS HIDDEN" [label="" arrowhead=normal color=black penwidth=1]
+	"COLORS HIDDEN" -> TASK [label="" arrowhead=normal color=black penwidth=1]
+	TASK -> TASK [label="" arrowhead=normal color=black penwidth=1]
+	TASK_INPUT -> TASK [label="" arrowhead=normal color=black penwidth=1]
+	"WORDS HIDDEN" -> TASK [label="" arrowhead=normal color=black penwidth=1]
+	"COLORS HIDDEN" [color=red penwidth=3 rank=max shape=doublecircle]
+	RESPONSE [color=red penwidth=3 rank=max shape=doublecircle]
+	"WORDS HIDDEN" [color=red penwidth=3 rank=max shape=doublecircle]
+	TASK [color=red penwidth=3 rank=max shape=doublecircle]
+	{
+		rank=source
+		COLORS_INPUT
+		WORDS_INPUT
+		TASK_INPUT
+	}
+	{
+		rank=sink
+		"COLORS HIDDEN"
+		RESPONSE
+		"WORDS HIDDEN"
+		TASK
+	}
+	COLORS_INPUT -> "COLORS HIDDEN" [arrowhead=none constraint=true style=invis weight=100]
+	COLORS_INPUT -> RESPONSE [arrowhead=none constraint=true style=invis weight=100]
+	COLORS_INPUT -> "WORDS HIDDEN" [arrowhead=none constraint=true style=invis weight=100]
+	COLORS_INPUT -> TASK [arrowhead=none constraint=true style=invis weight=100]
+	COLORS_INPUT -> "COLORS HIDDEN" [arrowhead=none constraint=true style=invis weight=100]
+	WORDS_INPUT -> "COLORS HIDDEN" [arrowhead=none constraint=true style=invis weight=100]
+	TASK_INPUT -> "COLORS HIDDEN" [arrowhead=none constraint=true style=invis weight=100]
+}

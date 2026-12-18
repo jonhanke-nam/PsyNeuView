@@ -1,0 +1,254 @@
+{
+  "Botvinick_conflict_monitoring_model": [
+    {
+      "positions": {
+        "color_hidden_layer": {
+          "x": 598,
+          "y": 640
+        },
+        "color_input_layer": {
+          "x": 598,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 298,
+          "y": 640
+        },
+        "task_input_layer": {
+          "x": 898,
+          "y": 900
+        },
+        "task_layer": {
+          "x": 898,
+          "y": 640
+        },
+        "word_hidden_layer": {
+          "x": -2,
+          "y": 640
+        },
+        "word_input_layer": {
+          "x": -2,
+          "y": 900
+        }
+      }
+    }
+  ],
+  "Cohen_Huston1994": [
+    {
+      "positions": {
+        "color_hidden_layer": {
+          "x": 598,
+          "y": 640
+        },
+        "color_input_layer": {
+          "x": 598,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 298,
+          "y": 640
+        },
+        "task_input_layer": {
+          "x": 898,
+          "y": 900
+        },
+        "task_layer": {
+          "x": 898,
+          "y": 640
+        },
+        "word_hidden_layer": {
+          "x": -2,
+          "y": 640
+        },
+        "word_input_layer": {
+          "x": -2,
+          "y": 900
+        }
+      }
+    }
+  ],
+  "Cohen_Huston1994_horse_race": [
+    {
+      "positions": {
+        "colors_hidden_layer": {
+          "x": 598,
+          "y": 640
+        },
+        "colors_input_layer": {
+          "x": 598,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 298,
+          "y": 640
+        },
+        "task_input_layer": {
+          "x": 898,
+          "y": 900
+        },
+        "task_layer": {
+          "x": 898,
+          "y": 640
+        },
+        "words_hidden_layer": {
+          "x": -2,
+          "y": 640
+        },
+        "words_input_layer": {
+          "x": -2,
+          "y": 900
+        }
+      }
+    }
+  ],
+  "GilzenratModel": [
+    {
+      "positions": {
+        "LC": {
+          "x": 458,
+          "y": 540
+        },
+        "LC ObjectiveMechanism": {
+          "x": 420,
+          "y": 720
+        },
+        "decision_layer": {
+          "x": 58,
+          "y": 720
+        },
+        "input_layer": {
+          "x": 78,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 58,
+          "y": 540
+        }
+      }
+    }
+  ],
+  "Kalanthroff_PCTC_2018": [
+    {
+      "positions": {
+        "bias_input": {
+          "x": 188,
+          "y": 900
+        },
+        "color_feature_layer": {
+          "x": 338,
+          "y": 720
+        },
+        "colors_input_layer": {
+          "x": 366,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 168,
+          "y": 540
+        },
+        "task_demand_layer": {
+          "x": 698,
+          "y": 720
+        },
+        "task_input_layer": {
+          "x": 718,
+          "y": 900
+        },
+        "word_feature_layer": {
+          "x": -2,
+          "y": 720
+        },
+        "words_input_layer": {
+          "x": 10,
+          "y": 900
+        }
+      }
+    },
+    {
+      "positions": {
+        "bias_input": {
+          "x": 188,
+          "y": 900
+        },
+        "color_feature_layer": {
+          "x": 338,
+          "y": 720
+        },
+        "colors_input_layer": {
+          "x": 358,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 168,
+          "y": 540
+        },
+        "task_demand_layer": {
+          "x": 698,
+          "y": 720
+        },
+        "task_input_layer": {
+          "x": 718,
+          "y": 900
+        },
+        "word_feature_layer": {
+          "x": -2,
+          "y": 720
+        },
+        "words_input_layer": {
+          "x": 18,
+          "y": 900
+        }
+      }
+    }
+  ],
+  "Nieuwenhuis2005Model": [
+    {
+      "positions": {
+        "Combine values": {
+          "x": 420,
+          "y": 720
+        },
+        "LC": {
+          "x": 458,
+          "y": 540
+        },
+        "decision_layer": {
+          "x": 58,
+          "y": 668
+        },
+        "input_layer": {
+          "x": 78,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 58,
+          "y": 485
+        }
+      }
+    },
+    {
+      "positions": {
+        "Combine values": {
+          "x": 420,
+          "y": 720
+        },
+        "LC": {
+          "x": 458,
+          "y": 540
+        },
+        "decision_layer": {
+          "x": 58,
+          "y": 720
+        },
+        "input_layer": {
+          "x": 78,
+          "y": 900
+        },
+        "response_layer": {
+          "x": 58,
+          "y": 540
+        }
+      }
+    }
+  ]
+}

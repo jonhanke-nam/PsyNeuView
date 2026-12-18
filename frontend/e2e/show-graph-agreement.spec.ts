@@ -44,6 +44,7 @@ import { mkdirSync, writeFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { coursePieces, placementFromGraphviz, sampleCourse } from "../src/utils/showGraphLayout";
+import { releaseLoopOutputs } from "../src/utils/loopRows";
 import { asGraphvizDrawsIt } from "../src/utils/graphvizColours";
 import {
   measureAgreement,
@@ -312,7 +313,8 @@ async function measureCurrent(
   // stand-in, with a notice, so there is nothing of show_graph's to compare.
   const refusal = captured.refused.find((x) => x.at >= from);
   let best: { placement: ReturnType<typeof placementFromGraphviz>; dot: string } | null = null;
-  for (const { dot } of refusal ? [] : captured.all.slice(since).reverse()) {
+  // The canvas lays show_graph's description out with a loop's nodes on rows of their own (#860); so does this.
+  for (const { dot } of (refusal ? [] : captured.all.slice(since).reverse()).map((c) => ({ dot: releaseLoopOutputs(c.dot) }))) {
     const placement = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
     const hits = [...drawn.keys()].filter((n) => placement.nodes.has(n)).length;
     const bestHits = best ? [...drawn.keys()].filter((n) => best!.placement.nodes.has(n)).length : -1;
@@ -626,12 +628,9 @@ const KNOWN_OUTLINES: Record<string, string[]> = {
   "nested_compositions.py — outer_comp": ["inner_comp: #000000, show_graph #ffc0cb"],
 };
 
-// Self-loops on another side than show_graph's, on purpose (#771): on the
-// right, TASK's would cross the two lines between it and COLORS HIDDEN, as
-// show_graph's does.
-const LOOPS_ELSEWHERE: Record<string, string[]> = {
-  "Cohen_Huston1994_horse_race.py": ["TASK: left, show_graph right"],
-};
+// Self-loops on another side than show_graph's, on purpose (#771). The horse
+// race's TASK was one, while its loop shared one row (#860).
+const LOOPS_ELSEWHERE: Record<string, string[]> = {};
 
 test("representative models agree with show_graph in every view", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(8 * 60_000); // About 3 minutes locally, with the EGO fold steps (#323).

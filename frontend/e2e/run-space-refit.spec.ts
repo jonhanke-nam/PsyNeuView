@@ -140,12 +140,15 @@ test.describe("the canvas re-fits when its space changes (#533)", { tag: "@ci" }
     expect(grown.view).toEqual(zoomed.view);
 
     // A much taller panel covers some of what they saw: nudged back into
-    // view, at the same zoom.
+    // view, at the same zoom. What they saw is what was wholly on the canvas
+    // just before, with the shorter panel, as the app reckons it: the bigger
+    // canvas may have shown more (as it does with Botvinick's three rows, #860).
+    const seenBefore = grown.nodes.filter((n) => within(n, grown.canvas, 0)).map((n) => n.id);
     await dragPanelEdge(page, -330);
     const nudged = await settledView(page);
     expect(nudged.view[2], "the user's zoom is kept").toBeCloseTo(zoomed.view[2], 5);
     const room = nudged.canvas.y1 - nudged.canvas.y0;
-    const seenBoxes = nudged.nodes.filter((n) => seen.includes(n.id));
+    const seenBoxes = nudged.nodes.filter((n) => seenBefore.includes(n.id));
     const span = Math.max(...seenBoxes.map((n) => n.y1)) - Math.min(...seenBoxes.map((n) => n.y0));
     if (span <= room - 10) {
       for (const n of seenBoxes) expect(within(n, nudged.canvas), `${n.id} nudged back into view`).toBe(true);
