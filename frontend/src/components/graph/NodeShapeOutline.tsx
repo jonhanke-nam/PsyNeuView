@@ -22,9 +22,11 @@ interface Props {
   ring?: string;
   /** A `drop-shadow(...)` filter, following the shape where a box-shadow would not. */
   shadow?: string;
+  /** #866: drawn as a box with corners of this radius instead (an expanded node's Rounded box). */
+  rounded?: number;
 }
 
-export function NodeShapeOutline({ shape, stroke, strokeWidth, fill, ring, shadow }: Props) {
+export function NodeShapeOutline({ shape, stroke, strokeWidth, fill, ring, shadow, rounded }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -48,7 +50,17 @@ export function NodeShapeOutline({ shape, stroke, strokeWidth, fill, ring, shado
   const innerInset = outerInset + strokeWidth + DOUBLE_GAP;
 
   const outline = (inset: number, extra: React.SVGProps<SVGElement>, key: string) =>
-    round ? (
+    rounded !== undefined ? (
+      <rect
+        key={key}
+        x={inset}
+        y={inset}
+        width={Math.max(0, w - 2 * inset)}
+        height={Math.max(0, h - 2 * inset)}
+        rx={Math.max(0, rounded - inset)}
+        {...(extra as React.SVGProps<SVGRectElement>)}
+      />
+    ) : round ? (
       <ellipse
         key={key}
         cx={w / 2}
