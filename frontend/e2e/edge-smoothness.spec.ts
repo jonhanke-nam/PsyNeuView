@@ -19,6 +19,7 @@ import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import path from "path";
 import { fileURLToPath } from "url";
 import { placementFromGraphviz, sampleCourse } from "../src/utils/showGraphLayout";
+import { releaseLoopOutputs } from "../src/utils/loopRows";
 import { resample, smoothness } from "../src/utils/curveSmoothness";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -149,7 +150,8 @@ function showGraphChanges(gv: Graphviz, dots: string[], names: Set<string>): Map
   let best: ReturnType<typeof placementFromGraphviz> | null = null;
   let bestHits = -1;
   for (const dot of [...dots].reverse()) {
-    const pl = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
+    // As the canvas lays it out: a loop's nodes on rows of their own (#860).
+    const pl = placementFromGraphviz(JSON.parse(gv.layout(releaseLoopOutputs(dot), "json", "dot")), "");
     const hits = [...names].filter((n) => pl.nodes.has(n)).length;
     if (hits > bestHits) { best = pl; bestHits = hits; }
   }

@@ -44,6 +44,7 @@ import { mkdirSync, writeFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { coursePieces, placementFromGraphviz, sampleCourse } from "../src/utils/showGraphLayout";
+import { releaseLoopOutputs } from "../src/utils/loopRows";
 import { asGraphvizDrawsIt } from "../src/utils/graphvizColours";
 import {
   measureAgreement,
@@ -312,7 +313,8 @@ async function measureCurrent(
   // stand-in, with a notice, so there is nothing of show_graph's to compare.
   const refusal = captured.refused.find((x) => x.at >= from);
   let best: { placement: ReturnType<typeof placementFromGraphviz>; dot: string } | null = null;
-  for (const { dot } of refusal ? [] : captured.all.slice(since).reverse()) {
+  // The canvas lays show_graph's description out with a loop's nodes on rows of their own (#860); so does this.
+  for (const { dot } of (refusal ? [] : captured.all.slice(since).reverse()).map((c) => ({ dot: releaseLoopOutputs(c.dot) }))) {
     const placement = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
     const hits = [...drawn.keys()].filter((n) => placement.nodes.has(n)).length;
     const bestHits = best ? [...drawn.keys()].filter((n) => best!.placement.nodes.has(n)).length : -1;

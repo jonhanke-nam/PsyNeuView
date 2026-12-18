@@ -11,7 +11,7 @@
  *
  * The rule, per level:
  *   - the INPUT nodes share one row, and nothing of the level sits below it;
- *   - the OUTPUT nodes share one row, and nothing of the level sits above it
+ *   - the OUTPUT nodes not in a loop (#860) share one row, and nothing of the level sits above it
  *     except the learning and control apparatus (targets, losses, learning
  *     mechanisms, controllers and their objective mechanisms), which hangs
  *     off the outputs rather than feeding them, and which show_graph draws
@@ -33,6 +33,7 @@ import path from "path";
 import { copyFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { placementFromGraphviz } from "../src/utils/showGraphLayout";
+import { releaseLoopOutputs } from "../src/utils/loopRows";
 import type { Box } from "../src/utils/layoutAgreement";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -72,7 +73,10 @@ interface NodeInfo {
 const APPARATUS = ["LEARNING", "LEARNING_OBJECTIVE", "TARGET", "CONTROLLER", "CONTROLLER_OBJECTIVE", "CONTROL_OBJECTIVE"];
 const isApparatus = (n: NodeInfo) => n.roles.some((r) => APPARATUS.includes(r) || r.startsWith("TARGET"));
 const isInput = (n: NodeInfo) => n.roles.includes("INPUT");
-const isOutput = (n: NodeInfo) => n.roles.includes("OUTPUT");
+// #860: an output in a loop (role CYCLE) is placed by the loop's structure,
+// not held to the outputs' row: PsyNeuLink marks every node of a model's
+// final loop as an output. It still keeps above the inputs.
+const isOutput = (n: NodeInfo) => n.roles.includes("OUTPUT") && (isInput(n) || !n.roles.includes("CYCLE"));
 
 const centerY = (b: Box) => b.y + b.h / 2;
 /** Two boxes share a row when their centres are within their half-heights. */
@@ -224,7 +228,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function showGraphBoxes(gv: Graphviz, dots: string[], nodes: NodeInfo[]): Map<string, Box> {
   let best = new Map<string, Box>();
   for (const dot of dots) {
-    const placement = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
+    const placement = placementFromGraphviz(JSON.parse(gv.layout(releaseLoopOutputs(dot), "json", "dot")), "");
     const boxes = new Map<string, Box>();
     for (const n of nodes) {
       const p = placement.nodes.get(n.name);
