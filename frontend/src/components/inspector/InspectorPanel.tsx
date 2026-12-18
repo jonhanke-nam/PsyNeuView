@@ -47,6 +47,7 @@ import { edgeOrigin, nodeOrigin, originHint, originLabel, type LayoutOrigin } fr
 import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
 import { LearningSection } from "./LearningSection";
+import { aboutThisFile, ComponentsSection } from "./ComponentsSection";
 import { compositionOf } from "@/utils/learningPathway";
 import { declaredKind, removePort, useAddPortDialog, useDeclaredPorts, type AddPortKind } from "@/utils/addPort";
 import { LabelsDictsSection } from "./LabelsDictsSection";
@@ -513,10 +514,8 @@ export function InspectorPanel() {
     if (diagnostics && filePath) {
         return (
           <div style={{ padding: "12px 16px", overflow: "auto", height: "100%", fontSize: s(13) }}>
+            {/* #865: no heading naming the composition by its variable; Components names it. */}
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-              <span style={{ fontSize: s(17), fontWeight: 600 }}>
-                {activeComp || compNames[0] || "Model Overview"}
-              </span>
               {diagnostics.pnlVersion && (
                 <span style={{ fontSize: s(11), color: "var(--pnv-text-faint)" }}>PsyNeuLink {diagnostics.pnlVersion}</span>
               )}
@@ -525,29 +524,12 @@ export function InspectorPanel() {
                 <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
               </span>
             </div>
-            <div style={{ fontSize: s(12), color: "var(--pnv-text-secondary)", lineHeight: 2 }}>
-              <div><strong>Compositions:</strong> {diagnostics.compositionCount}</div>
-              <div><strong>Mechanisms:</strong> {diagnostics.mechanismCount}</div>
-              <div><strong>Projections:</strong> {diagnostics.projectionCount}</div>
-              <div><strong>Edges:</strong> {edges.length}</div>
-              {diagnostics.editableVars?.length > 0 && (
-                <div><strong>Editable:</strong> {diagnostics.editableVars.length} variables</div>
-              )}
-              {diagnostics.readOnlyVars?.length > 0 && (
-                <div style={{ color: "var(--pnv-warning)" }}><strong>View-only:</strong> {diagnostics.readOnlyVars.length} variables</div>
-              )}
-              {diagnostics.importStyle && (
-                <div><strong>Import style:</strong> {diagnostics.importStyle}</div>
-              )}
-              {diagnostics.isStandardized !== undefined && (
-                <div><strong>Format:</strong> {diagnostics.isStandardized ? "Standard format" : "Python script"}</div>
-              )}
-            </div>
+            <ComponentsSection fontPx={s} about={aboutThisFile(diagnostics)} />
             {schedule && <ScheduleOverview schedule={schedule} fontPx={s} />}
+            {/* #657: the composition's learning, and Add learning… */}
+            <LearningSection composition={activeComp || compNames[0] || null} scale={s} fold="learning" />
             {/* #658: the shown composition's controller, or a way to add one */}
-            <div style={{ marginTop: 10 }}>
-              <ControllerSection composition={canvasComposition()} fontPx={s} />
-            </div>
+            <ControllerSection composition={canvasComposition()} fontPx={s} fold="controller" />
             {diagnostics.lineage && (
               <div style={{ marginTop: 10, fontSize: s(11), color: "var(--pnv-text-faint)", borderTop: "1px solid var(--pnv-border-faint)", paddingTop: 8 }}>
                 <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 4 }} data-tip="Which upstream source this model was vendored from — the exact code being run">
@@ -598,10 +580,6 @@ export function InspectorPanel() {
                 )}
               </div>
             )}
-            {/* #657: the composition's learning, and Add learning… */}
-            <div style={{ marginTop: 12 }}>
-              <LearningSection composition={activeComp || compNames[0] || null} scale={s} />
-            </div>
             <div style={{ marginTop: 12, fontSize: s(11), color: "var(--pnv-text-faint)" }}>
               Select a node or connection to inspect its properties.
             </div>
