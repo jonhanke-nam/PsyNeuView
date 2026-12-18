@@ -91,6 +91,31 @@ def check(model_path: str, bundled: Path, answers_dir: Path) -> dict | None:
         return None
 
 
+def seed(model_path: str, bundled: Path) -> bool:
+    """Give the model the bundled layout when it has no layout of its own
+    (#860): no default layout and no named one. A Library model declared as a
+    Reference Model then opens as the Reference Model does (#1008) rather than
+    in the automatic layout. True if it was given one. Never raises."""
+    try:
+        if not bundled.is_file():
+            return False
+        saved = sidecar_path(model_path)
+        if saved.exists():
+            return False
+        sidecars = list_sidecars(model_path)
+        if any(not e.get("missing") for e in sidecars.get("layouts", []) if e.get("name") != DEFAULT_NAME):
+            return False  # the user has layouts of their own, by name
+        theirs = _read(bundled)
+        if theirs is None:
+            return False
+        theirs.pop("name", None)
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(theirs, indent=2) + "\n")
+        return True
+    except Exception:  # noqa: BLE001 — seeding must never fail an open
+        return False
+
+
 def _backup_name(model_path: str, saved: Path) -> str:
     day = datetime.fromtimestamp(saved.stat().st_mtime).strftime("%Y-%m-%d")
     base = f"Mine-{day}"

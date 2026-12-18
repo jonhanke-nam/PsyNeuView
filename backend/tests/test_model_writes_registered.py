@@ -90,6 +90,8 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     # sidecars it writes (the updated layout, and the user's kept as a variant).
     ("services/reference_layout.py", "_record", "write_text"): "layout-update answers file",
     ("services/reference_layout.py", "answer", "write_text"): "layout sidecar and its kept variant",
+    # #860: a Library model with no layout of its own is given the reference one.
+    ("services/reference_layout.py", "seed", "write_text"): "layout sidecar, only where none exists",
     ("services/working_copies.py", "adopt_renamed_working_copy", "write_text"): "sidecar index",
     # Renames a working copy kept under a reference model's old name to its
     # new name, only when nothing has the new name yet: a new path that no

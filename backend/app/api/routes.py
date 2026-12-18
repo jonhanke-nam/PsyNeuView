@@ -1411,6 +1411,7 @@ def load_model(request: LoadModelRequest):
     _keep_show_graph_answers(str(path), model.pop("showGraph", None))
     session_memory.note(model_opened=True)  # a count, never which model (#796)
     t2 = time.time()
+    _seed_library_layout(path)
     layout, labels, bundle, sidecars = _sidecar_payload(path)
     standardized = is_standardized_format(source)
     issues = detect_format_issues(source) if not standardized else []
@@ -4196,6 +4197,20 @@ def _bundled_layout_for(file_path: str | Path) -> Path | None:
     elif identity.source == "library":
         name = next((e["name"] for e in REFERENCE_MODELS if (e.get("library") or "").lower() == path.stem.lower()), None)
     return REFERENCE_DIR / f"{name}{LAYOUT_SUFFIX}" if name else None
+
+
+def _seed_library_layout(path: Path) -> None:
+    """A Library model declared as a Reference Model, opened with no layout of
+    its own, gets the Reference Model's layout, as the Reference Model does
+    (#1008, #860). Never raises."""
+    try:
+        if model_identity(path).source != "library":
+            return
+        bundled = _bundled_layout_for(path)
+        if bundled is not None:
+            reference_layout.seed(str(path), bundled)
+    except Exception:  # noqa: BLE001 — seeding must never fail an open
+        return
 
 
 def _layout_update(file_path: str | Path) -> dict | None:

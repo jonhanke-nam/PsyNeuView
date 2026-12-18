@@ -60,3 +60,32 @@ def test_use_keeps_mine_as_a_named_layout(tmp_path):
     assert now["positions"] == NEW["positions"]
     assert now["editLock"] == "viewOnly"  # not placement: carried over
     assert reference_layout.check(model, bundled, answers) is None
+
+
+def test_seed_gives_a_model_without_a_layout_the_bundled_one(tmp_path):
+    """#860: a Library model declared as a Reference Model opens on its layout."""
+    model = tmp_path / "lib" / "M.py"
+    model.parent.mkdir()
+    model.write_text("x = 1\n")
+    bundled = tmp_path / "M.pnlview.json"
+    bundled.write_text(json.dumps({**NEW, "name": "Default"}))
+    assert reference_layout.seed(str(model), bundled) is True
+    seeded = json.loads(sidecar_path(str(model)).read_text())
+    assert seeded["positions"] == NEW["positions"] and "name" not in seeded
+    # A layout of the user's own is never replaced.
+    sidecar_path(str(model)).write_text(json.dumps(OLD))
+    assert reference_layout.seed(str(model), bundled) is False
+    assert json.loads(sidecar_path(str(model)).read_text()) == OLD
+
+
+def test_seed_leaves_a_model_with_named_layouts_alone(tmp_path):
+    model = tmp_path / "lib" / "M.py"
+    model.parent.mkdir()
+    model.write_text("x = 1\n")
+    named = sidecar_path(str(model), "Mine")
+    named.parent.mkdir(parents=True, exist_ok=True)
+    named.write_text(json.dumps({**OLD, "name": "Mine"}))
+    bundled = tmp_path / "M.pnlview.json"
+    bundled.write_text(json.dumps(NEW))
+    assert reference_layout.seed(str(model), bundled) is False
+    assert not sidecar_path(str(model)).exists()

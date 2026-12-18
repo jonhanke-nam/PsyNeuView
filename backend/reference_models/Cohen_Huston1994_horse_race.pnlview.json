@@ -2,32 +2,32 @@
   "version": 1,
   "positions": {
     "words_input_layer": {
-      "x": -2,
+      "x": 18,
       "y": 900
     },
     "colors_input_layer": {
-      "x": 598,
+      "x": 358,
       "y": 900
     },
     "task_input_layer": {
-      "x": 898,
+      "x": 718,
       "y": 900
     },
     "words_hidden_layer": {
       "x": -2,
-      "y": 640
+      "y": 720
     },
     "colors_hidden_layer": {
-      "x": 598,
-      "y": 640
+      "x": 338,
+      "y": 720
     },
     "task_layer": {
-      "x": 898,
-      "y": 640
+      "x": 698,
+      "y": 720
     },
     "response_layer": {
-      "x": 298,
-      "y": 640
+      "x": 168,
+      "y": 540
     }
   }
 }
