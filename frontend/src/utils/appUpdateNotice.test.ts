@@ -116,6 +116,17 @@ describe("Settings ▸ About dates (#15)", () => {
     expect(psyneuviewVersionLine("0.6.2", install({ includedReleasedAt: null }), now)).toBe("0.6.2");
     expect(psyneuviewVersionLine("0.6.2", null, now)).toBe("0.6.2");
   });
+
+  it("names a release candidate the way the Mac app does (#853)", () => {
+    // The server's package version has no candidate number; the app's does.
+    expect(plain(psyneuviewVersionLine("0.6.2", install({ includedVersion: "0.6.2-rc5" }), now)))
+      .toBe("0.6.2-rc5, released Oct 15, 2:33 PM (2 hours ago)");
+    expect(psyneuviewVersionLine("0.6.2", install({ includedVersion: "0.6.2-rc5", includedReleasedAt: null }), now))
+      .toBe("0.6.2-rc5");
+    // Another version that merely starts the same is not this one.
+    expect(psyneuviewVersionLine("0.6.2", install({ includedVersion: "0.6.21" }), now)).toBe("0.6.2");
+    expect(psyneuviewVersionLine("0.6.2", install({ includedVersion: "0.6.2-rc5", choice: "checkout" }), now)).toBe("0.6.2");
+  });
 });
 
 describe("the notice's words", () => {
