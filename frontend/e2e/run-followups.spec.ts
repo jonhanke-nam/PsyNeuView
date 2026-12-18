@@ -1,7 +1,8 @@
 /**
  * Run and Learn follow-ups (#357).
  *
- * 1. While a run is going, "Trial 3 of 10 · 0.42 s" sits beside "Running… Xs".
+ * 1. While a run is going, "Trial 3 of 10 · 0.42 s" sits beside "Running… Xs"
+ *    (and Run is Stop run, #882).
  * 2. Learn shows each trial's time when training finishes.
  * 3. Each saved run says whether it matches the open file.
  * 4. Arranged by node, the sticky Run row never covers a node's header.
@@ -50,7 +51,8 @@ test.describe("Run and Learn follow-ups (#357)", { tag: "@ci" }, () => {
 
     const progress = panel.getByTestId("run-trial-progress");
     await expect(progress).toHaveText("Trial 3 of 10 · 0.42 s", { timeout: 10_000 });
-    await expect(panel.getByRole("button", { name: /^Running… / })).toBeVisible();
+    await expect(panel.getByTestId("run-elapsed")).toHaveText(/^Running… /);
+    await expect(panel.getByTestId("execution-run")).toHaveText("Stop run");
     expect(progressId).toBe(body.progress_id);
 
     release();
