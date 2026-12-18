@@ -45,6 +45,7 @@ import { cachedSourceHash } from "@/utils/sourceHash";
 import { askInstallModes } from "@/utils/installModes";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { learnModeFor, useExecutionMode } from "@/stores/executionModeStore";
+import { learnBlocked, NO_LEARN, useLearnControl } from "@/stores/learnControlStore";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 
 interface PortInfo {
@@ -782,23 +783,49 @@ export function LearnPanel() {
     });
   }, [phase, learnStale, refreshLearn, learnBusy, allCellsValid, lrValid, compositionName, lastLearnMs]);
 
+  // #868: the Learn button is in the Execution tab's row of controls; tell it
+  // whether training can start, why not, and how to start and cancel it.
+  const cancelRef = useRef(handleCancel);
+  cancelRef.current = handleCancel;
+  const learnable = !!filePath && !emptyModel && learnableComps.length > 0;
+  const learnWhy = learnBlocked({
+    learnable,
+    composition: compositionName,
+    neverFinishes: neverFinishes ? cantFinish(neverFinishes) : null,
+    cellsValid: allCellsValid,
+    rateValid: lrValid,
+  });
+  const learnProgress =
+    phase === "submitting" ? "Learning…" : phase === "running" ? `Learning… epoch ${progress.length}/${epochs}` : null;
+  useEffect(() => {
+    useLearnControl.getState().publish({
+      learnable,
+      why: learnWhy,
+      busy: learnBusy,
+      progress: learnProgress,
+      start: () => void startRef.current(),
+      cancel: () => void cancelRef.current(),
+    });
+  }, [learnable, learnWhy, learnBusy, learnProgress]);
+  useEffect(() => () => useLearnControl.getState().publish(NO_LEARN), []);
+
   // ---- Render -------------------------------------------------------------
 
   if (!filePath) {
-    return <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>Load a model to configure learning.</div>;
+    return <div style={{ padding: "4px 0", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>Load a model to configure learning.</div>;
   }
 
   if (emptyModel) return <EmptyModelNotice to="train" />; // #704
 
   if (learnableComps.length === 0) {
     return (
-      <div data-testid="learn-not-learnable" style={{ padding: 16, color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-13)", lineHeight: 1.6 }}>
+      <div data-testid="learn-not-learnable" style={{ padding: "4px 0", color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-13)", lineHeight: 1.6 }}>
         <strong>No learning-capable composition in this model.</strong>
         <br />
         Training needs an <code>AutodiffComposition</code> (trains under PyTorch) or a{" "}
         <code>Composition</code> with a learning pathway or a learning mechanism (trains under
         Python, through PsyNeuLink&apos;s own learning mechanisms). This model has neither, so it
-        can be run from the Run tab but not trained. The bundled <code>autodiff_feedforward</code>,{" "}
+        can be run but not trained. The bundled <code>autodiff_feedforward</code>,{" "}
         <code>hebbian_learning</code> and <code>td_learning</code> demos are trainable examples.
         {/* #657: or add PsyNeuLink's learning to a pathway of this model. */}
         {canAddLearningToComposition(activeComposition ?? compositionNames[0] ?? null) && (
@@ -834,7 +861,7 @@ export function LearnPanel() {
       : null;
 
   return (
-    <div style={{ padding: 12, fontSize: "var(--pnv-fs-13)", height: "100%", overflow: "auto" }}>
+    <div style={{ padding: "4px 0", fontSize: "var(--pnv-fs-13)" }}>
       {/* Config row */}
       <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
         {learnableComps.length > 1 && (
@@ -907,20 +934,6 @@ export function LearnPanel() {
           />
         </label>
         <RunSign composition={compositionName} why={neverFinishes} testId="learn-sign" />
-        {!busy ? (
-          <Button
-            kind="primary" size="slim"
-            onClick={handleStart}
-            disabled={!allCellsValid || !lrValid || !compositionName || !!neverFinishes}
-            data-tip={neverFinishes ? `${cantFinish(neverFinishes)}. See why below` : !allCellsValid ? "Fix the highlighted cells first" : undefined}
-          >
-            Start Learning
-          </Button>
-        ) : (
-          <Button kind="secondary" size="slim" onClick={handleCancel}>
-            Cancel
-          </Button>
-        )}
       </div>
       <div style={{ marginTop: -6, marginBottom: 8 }}>
         <TrialSetHint kind="learn" />
