@@ -9,7 +9,7 @@
  * Run then takes it as an input, with the results of the same run in numbers. Renaming and removing a label write back
  * too.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readFileSync, realpathSync } from "fs";
 import { tmpdir } from "os";
@@ -82,7 +82,7 @@ test("add a PsyNeuLink label in the Inspector, then use it in Run", { tag: "@ci"
   await expect(section.getByTestId("labels-input-row")).toHaveCount(3);
   await expect(page.getByTestId("unsaved-dot")).toBeVisible();
   expect(readFileSync(model, "utf8")).toContain("'cyan': [0, 1, 1],");
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const runPanel = page.getByTestId("run-panel");
   await runPanel.getByTestId("run-trial-input-color_input-1").fill("cyan");
   await expect(runPanel.getByTestId("run-trial-input-error-color_input-1")).toContainText("isn't a label of this port");
@@ -99,7 +99,7 @@ test("add a PsyNeuLink label in the Inspector, then use it in Run", { tag: "@ci"
   await expect(page.getByTestId("labels-input-section").getByTestId("labels-input-row").last()).toHaveText("cyan = [0, 1, 1]");
 
   // Run takes the new label as an input.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   await panel.getByTestId("run-trial-input-color_input-1").fill("cyan");
   await expect(panel.getByTestId("run-trial-label-value-color_input-1")).toHaveText("= [0, 1, 1]");
@@ -107,7 +107,7 @@ test("add a PsyNeuLink label in the Inspector, then use it in Run", { tag: "@ci"
     const [request, response] = await Promise.all([
       page.waitForRequest((r) => r.url().endsWith("/api/model/run") && r.method() === "POST"),
       page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-      panel.getByRole("button", { name: /Run Model/ }).click(),
+      panel.getByTestId("execution-run").click(),
     ]);
     expect(response.ok()).toBe(true);
     const sent = (request.postDataJSON() as { inputs: Record<string, unknown[]> }).inputs;

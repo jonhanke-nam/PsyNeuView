@@ -18,7 +18,7 @@ import { tmpdir } from "os";
 import path from "path";
 import { stubAssistantFeatureOn } from "./assistant-feature";
 import { fixturePath } from "./fixtures";
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, openExecution } from "./test-base";
 
 const BASE = readFileSync(fixturePath("two_mech_projection"), "utf8");
 const EDITED = `${BASE}\n# a <b>note</b> in the code\n`;
@@ -76,10 +76,10 @@ async function typeAndSave(page: Page, text: string) {
 
 async function runModel(page: Page) {
   const panel = page.getByTestId("run-panel");
-  if (!(await panel.isVisible())) await page.getByRole("button", { name: "Run", exact: true }).click();
+  if (!(await panel.isVisible())) await openExecution(page);
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
-    panel.getByRole("button", { name: "Run Model" }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   await expect(panel.getByTestId("run-results-body")).toBeVisible({ timeout: 30_000 });
 }

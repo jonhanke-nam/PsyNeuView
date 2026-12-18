@@ -15,7 +15,7 @@
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { clickEmptyCanvas } from "./tourDriver";
 
 type Page = import("@playwright/test").Page;
@@ -66,8 +66,8 @@ test.describe("New Model starts blank (#704)", { tag: "@ci" }, () => {
       expect(diag).toBeTruthy();
 
       // Run: a plain state, no error, nothing to press.
-      await page.getByTestId("tab-run").click();
-      const run = page.getByTestId("panel-run");
+      await openExecution(page);
+      const run = page.getByTestId("panel-execution");
       await expect(run.getByTestId("empty-model-state")).toHaveText(/Add a node to run this model\./);
       await expect(page.getByText("Model Error")).toHaveCount(0);
       // The Inspector's schedule alike.

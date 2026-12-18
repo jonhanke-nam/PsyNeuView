@@ -14,7 +14,7 @@
  * on it timed out with the header in the way). And in a panel too short
  * for both, the Run row stops pinning, so the inputs can still be reached.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { fixturePath } from "./fixtures";
 import type { Page } from "@playwright/test";
 
@@ -56,9 +56,9 @@ test.describe("Run panel sticky node headers (#363)", { tag: "@ci" }, () => {
     await prompt.press("Enter");
     await expect(page.getByText("two_input_nodes.py").first()).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await openExecution(page);
     const panel = page.getByTestId("run-panel");
-    await expect(panel.getByRole("button", { name: /Run Model/ })).toBeVisible();
+    await expect(panel.getByTestId("execution-run")).toBeVisible();
     await page.getByRole("button", { name: "By node", exact: true }).click();
 
     // Enough trials that each node's block is taller than the panel.
@@ -102,9 +102,9 @@ test.describe("Run panel sticky node headers (#363)", { tag: "@ci" }, () => {
     await prompt.fill(fixturePath("two_input_nodes"));
     await prompt.press("Enter");
     await expect(page.getByText("two_input_nodes.py").first()).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await openExecution(page);
     const panel = page.getByTestId("run-panel");
-    await expect(panel.getByRole("button", { name: /Run Model/ })).toBeVisible();
+    await expect(panel.getByTestId("execution-run")).toBeVisible();
     await page.getByRole("button", { name: "By node", exact: true }).click();
     const add = panel.getByRole("button", { name: "+ Add trial" });
     for (let i = 1; i < trials; i++) await add.click();

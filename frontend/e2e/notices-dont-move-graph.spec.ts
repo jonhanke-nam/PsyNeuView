@@ -12,7 +12,7 @@
  * canvas shrank for the length of a save or a run and the graph was fitted
  * again, twice.
  */
-import { mutatingTest as test, expect, closePalette, showSaveButton } from "./test-base";
+import { mutatingTest as test, expect, closePalette, showSaveButton, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -102,8 +102,8 @@ test.describe("notices never move the graph (#533)", { tag: "@ci" }, () => {
     // A first run brings in the trace bar, a real change of space (the panel
     // grows by it and the graph re-fits); the run watched below only shows
     // notices.
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("trace-bar")).toBeVisible({ timeout: 90_000 });
     await page.locator(".react-flow__controls-fitview").click();
     await page.waitForTimeout(1500);
@@ -124,7 +124,7 @@ test.describe("notices never move the graph (#533)", { tag: "@ci" }, () => {
     const running = await watch(
       page,
       async () => {
-        await page.getByRole("button", { name: /Run Model/ }).click();
+        await page.getByTestId("execution-run").click();
         await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
       },
       1500,

@@ -15,7 +15,7 @@
  * reference carries the same curated GUI state as the source model and the
  * variant picker appears.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { readFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -108,9 +108,9 @@ test.describe("stroop_with_lc reference model", { tag: "@ci" }, () => {
       page.locator('.react-flow__node[data-id="LC"]'),
     ).toBeVisible({ timeout: 30000 });
 
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Run Model/ })).toBeVisible();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await expect(page.getByTestId("execution-run")).toBeVisible();
+    await page.getByTestId("execution-run").click();
 
     // A trial result row appears, and no shape-mismatch error surfaces.
     await expect(

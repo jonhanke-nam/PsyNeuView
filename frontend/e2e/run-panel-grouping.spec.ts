@@ -7,7 +7,7 @@
  * render distinctly, that an edit survives a toggle, and that a by-node
  * choice is kept.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { fixturePath } from "./fixtures";
 
 test.describe("run panel input grouping", { tag: "@ci" }, () => {
@@ -23,8 +23,8 @@ test.describe("run panel input grouping", { tag: "@ci" }, () => {
     await expect(page.getByText("two_input_nodes.py").first()).toBeVisible({ timeout: 30000 });
 
     // Open the Run tab.
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Run Model/ })).toBeVisible();
+    await openExecution(page);
+    await expect(page.getByTestId("execution-run")).toBeVisible();
 
     const panel = page.getByTestId("run-panel");
 

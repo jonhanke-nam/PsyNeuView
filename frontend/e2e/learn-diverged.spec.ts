@@ -9,7 +9,7 @@
  * trains through its learning pathway, so the chart measures the error at
  * the target rather than a PyTorch loss, #997.)
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -31,7 +31,7 @@ test("a Learn that diverges shows the epoch and the chart up to it", { tag: "@ci
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
-  await page.getByTestId("tab-learn").click();
+  await openExecution(page, "learning");
   // The model's own training set: the four XOR conditions, 20 epochs.
   await expect(page.getByTestId("learn-training-set")).toHaveValue("xor_training");
   await page.getByPlaceholder("model default").fill("1e30");
@@ -40,7 +40,7 @@ test("a Learn that diverges shows the epoch and the chart up to it", { tag: "@ci
   page.on("response", (r) => {
     if (/\/api\/jobs\/[^/]+$/.test(r.url())) statuses.push(r.status());
   });
-  await page.getByRole("button", { name: /Start Learning/i }).click();
+  await page.getByTestId("execution-learn").click();
 
   const message = page.getByTestId("learn-diverged");
   await expect(message).toBeVisible({ timeout: 120_000 });
@@ -60,5 +60,5 @@ test("a Learn that diverges shows the epoch and the chart up to it", { tag: "@ci
   );
   expect(xs).toEqual(Array.from({ length: epoch }, (_, i) => i + 1));
   // Start Learning is free again: the tab isn't waiting.
-  await expect(page.getByRole("button", { name: /Start Learning/i })).toBeEnabled();
+  await expect(page.getByTestId("execution-learn")).toBeEnabled();
 });

@@ -30,7 +30,7 @@
  * update notice's Later reads at WCAG AA. (pnvSettings bridge stubbed.)
  */
 import type { Locator, Page } from "@playwright/test";
-import { readOnlyTest as test, expect, closePalette } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, openExecution } from "./test-base";
 
 /** The WCAG contrast ratio of an element's text against what is behind it. */
 async function contrast(el: Locator): Promise<number> {
@@ -225,7 +225,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.getByText("Stroop").first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
     await closePalette(page);
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
 
     await expect(page.getByRole("group", { name: "Arrange inputs" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Remove trial 2" }).first()).toBeVisible();
@@ -245,7 +245,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
 
     // The trial count is a live region, there before the run starts.
     await expect(page.getByTestId("run-trial-progress-live")).toHaveAttribute("role", "status");
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
 
     expect(await contrast(page.getByTestId("run-trial-deltas")), "Show Δ, off").toBeGreaterThanOrEqual(4.5);
@@ -272,7 +272,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     expect(await textBelowAA(page.getByTestId("run-panel")), "Run panel").toEqual([]);
     expect(await textBelowAA(next.locator("..")), "trace bar").toEqual([]);
     expect(await contrast(page.getByText("Trace truncated")), "Trace truncated").toBeGreaterThanOrEqual(4.5);
-    expect(await contrast(page.getByTestId("tab-run")), "the open Run tab").toBeGreaterThanOrEqual(4.5);
+    expect(await contrast(page.getByTestId("tab-execution")), "the open Run tab").toBeGreaterThanOrEqual(4.5);
     expect(await contrast(page.getByTestId("diagnostics-warning-count")), "white count on the amber badge").toBeGreaterThanOrEqual(4.5);
     const pendingName = card.locator('[data-testid="run-trial-node-band"][data-step="pending"] span').first();
     expect(await contrast(pendingName), "a row not reached yet").toBeGreaterThanOrEqual(4.5);

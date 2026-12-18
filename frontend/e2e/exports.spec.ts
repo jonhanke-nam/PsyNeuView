@@ -12,7 +12,7 @@
  */
 import { readFileSync } from "fs";
 import type { Page } from "@playwright/test";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 type Answer = "saved" | "canceled" | "failed" | "old-app";
 
@@ -90,12 +90,12 @@ async function openTrainedXor(page: Page) {
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
   // A run to export, then weights to export.
-  await page.getByTestId("tab-run").click();
-  await page.getByTestId("run-panel").getByRole("button", { name: /Run Model/ }).click();
+  await openExecution(page);
+  await page.getByTestId("run-panel").getByTestId("execution-run").click();
   await expect(page.getByTestId("run-panel").getByRole("button", { name: "CSV", exact: true }).first()).toBeVisible({ timeout: 60_000 });
-  await page.getByText("Learn", { exact: true }).first().click();
+  await openExecution(page, "learning");
   await page.getByTestId("learn-epochs").fill("2");
-  await page.getByRole("button", { name: /Start Learning/i }).click();
+  await page.getByTestId("execution-learn").click();
   await expect(page.getByTestId("learn-weights-status")).toContainText("Weights: learned", { timeout: 120_000 });
 }
 
@@ -113,7 +113,7 @@ const utf8 = (bytes: string) => Buffer.from(bytes, "latin1").toString("utf8");
 const runExport = (button: string, name: RegExp, check: Export["check"]): Export => ({
   what: `run ${button}`,
   press: async (page) => {
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await page.getByTestId("run-panel").getByRole("button", { name: button, exact: true }).first().click();
   },
   name,
@@ -123,7 +123,7 @@ const runExport = (button: string, name: RegExp, check: Export["check"]): Export
 const weights = (format: "csv" | "yaml"): Export => ({
   what: `weights ${format}`,
   press: async (page) => {
-    await page.getByText("Learn", { exact: true }).first().click();
+    await openExecution(page, "learning");
     await page.getByTestId(`learn-weights-export-${format}`).click();
   },
   name: new RegExp(`^xor_learning\\.weights\\.${format}$`),
@@ -133,7 +133,7 @@ const weights = (format: "csv" | "yaml"): Export => ({
 const trials = (format: "csv" | "yaml"): Export => ({
   what: `trials ${format}`,
   press: async (page) => {
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await page.getByTestId("run-trial-set-menu-button").click();
     await page.getByTestId(`trial-set-menu-export-${format}`).click();
   },

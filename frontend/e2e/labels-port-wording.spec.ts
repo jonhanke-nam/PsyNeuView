@@ -8,7 +8,7 @@
  * field by its port as well as its node (`color_input · COLOR`), in both
  * layouts, and the fields keep their test ids.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -44,7 +44,7 @@ test("labels name their port in plain words, and Run fields name their port", { 
   if (SHOTS) await page.getByTestId("labels-input-section").screenshot({ path: path.join(SHOTS, "labels-first-port.png") });
 
   // Run tab, by trial: each row names the node and its port.
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   await page.getByRole("button", { name: "By trial", exact: true }).click();
   for (const [node, port] of [["color_input", "COLOR"], ["word_input", "WORD"], ["task_input", "TASK"]]) {

@@ -7,7 +7,7 @@
  * that ran and the results are current again. A fold toggle rebuilds the graph
  * but leaves the source alone, so it never makes results stale.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page, TestInfo } from "@playwright/test";
 import { copyFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
@@ -19,10 +19,10 @@ const WARNING = "Out of date: the model changed since this run.";
 
 async function runModel(page: Page) {
   const panel = page.getByTestId("run-panel");
-  if (!(await panel.isVisible())) await page.getByRole("button", { name: "Run", exact: true }).click();
+  if (!(await panel.isVisible())) await openExecution(page);
   await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
-    panel.getByRole("button", { name: "Run Model" }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   await expect(panel.getByTestId("run-results-body")).toBeVisible({ timeout: 30_000 });
   return panel;

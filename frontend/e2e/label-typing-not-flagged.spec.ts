@@ -8,7 +8,7 @@
  * loses focus, and at once for text no label begins with. Run is on only
  * when every input is valid.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -33,9 +33,9 @@ test("a half-typed label shows a hint, and is flagged only on a pause, on leavin
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  const run = panel.getByRole("button", { name: /Run Model/ });
+  const run = panel.getByTestId("execution-run");
   const field = panel.getByTestId("run-trial-input-task_input-1");
   const error = panel.getByTestId("run-trial-input-error-task_input-1");
   const hint = panel.getByTestId("run-trial-input-hint-task_input-1");

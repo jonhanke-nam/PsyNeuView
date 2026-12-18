@@ -8,7 +8,7 @@
  * takes the call out again. Not a backend check of every type: that is
  * backend/tests/test_add_learning_pathway.py.
  */
-import { readOnlyTest as test, expect, closePalette, fitGraph } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, fitGraph, openExecution } from "./test-base";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -48,7 +48,7 @@ test.describe("Add learning to this pathway (#657)", { tag: "@ci" }, () => {
     const file = await openXorWithoutLearning(page);
 
     // Nothing to train yet; the Learn tab offers to add learning.
-    await page.getByText("Learn", { exact: true }).first().click();
+    await openExecution(page, "learning");
     await expect(page.getByTestId("learn-not-learnable")).toBeVisible();
     await expect(page.getByTestId("learn-add-learning")).toBeVisible();
 
@@ -92,14 +92,14 @@ test.describe("Add learning to this pathway (#657)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("hidden-parts-notice")).toContainText(/learning/i);
 
     // The Learn tab is ready, with the new target for Output.
-    await page.getByText("Learn", { exact: true }).first().click();
-    await expect(page.getByRole("button", { name: /Start Learning/i })).toBeVisible({ timeout: 30_000 });
+    await openExecution(page, "learning");
+    await expect(page.getByTestId("execution-learn")).toBeVisible({ timeout: 30_000 });
     await page.getByTestId("learn-epochs").fill("60");
     const done = page.waitForResponse(
       (r) => /\/api\/jobs\/[^/]+$/.test(r.url()) && r.request().method() === "GET",
       { timeout: 120_000 },
     );
-    await page.getByRole("button", { name: /Start Learning/i }).click();
+    await page.getByTestId("execution-learn").click();
     await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
     const losses = (await (await done).json()).result.epochLosses as number[];
     expect(losses.length).toBe(60);

@@ -12,7 +12,7 @@
  *    could see nudges it back into view at the same zoom;
  *  - Fit hands the view back, and the next resize re-fits again.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -114,8 +114,8 @@ test.describe("the canvas re-fits when its space changes (#533)", { tag: "@ci" }
     expect(taller.view[2], "zoomed out to fit the smaller canvas").toBeLessThan(start.view[2]);
 
     // A trace started with the panel folded: its strip takes the graph's foot.
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
     await page.getByTestId("bottom-panel-collapse").click();
     await expect(page.getByTestId("trace-bar")).toHaveAttribute("data-dock", "canvas");

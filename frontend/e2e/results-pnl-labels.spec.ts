@@ -8,7 +8,7 @@
  * "red / warm" for the shared value, "green", and nothing for blue, which
  * matches no label.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, readFileSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -33,7 +33,7 @@ test("Results show each value's PsyNeuLink output label", { tag: "@ci" }, async 
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
   // The first three of the default trials: red, green, blue.
   for (const [i, colour] of ["red", "green", "blue"].entries()) {
@@ -43,7 +43,7 @@ test("Results show each value's PsyNeuLink output label", { tag: "@ci" }, async 
   }
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.request().method() === "POST", { timeout: 60_000 }),
-    panel.getByRole("button", { name: /Run Model/ }).click(),
+    panel.getByTestId("execution-run").click(),
   ]);
   expect(response.ok()).toBe(true);
 

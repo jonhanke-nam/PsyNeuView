@@ -12,7 +12,7 @@
  *
  * `PNV_674_SHOTS=<dir>` also saves screenshots for review.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 
@@ -41,8 +41,8 @@ test.describe("Nothing left out of sync: Learn and show_graph (#674)", { tag: "@
   test("Learn results: a settings change or an edit marks them out of date; back makes them current", async ({ page }) => {
     test.setTimeout(240_000);
     await open(page, "Autodiff Feedforward");
-    await page.getByTestId("tab-learn").click();
-    const start = page.getByRole("button", { name: /Start Learning/i });
+    await openExecution(page, "learning");
+    const start = page.getByTestId("execution-learn");
     await expect(start).toBeVisible({ timeout: 10_000 });
     await start.click();
     await expect(page.getByText(/Training complete/i)).toBeVisible({ timeout: 120_000 });
@@ -116,7 +116,7 @@ test.describe("Nothing left out of sync: Learn and show_graph (#674)", { tag: "@
     let next = drawn();
     await page.getByTestId("tab-show_graph").click();
     await next;
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
 
     const source = await page.evaluate(() => (window as any).__pnvUndoTest.source() as string);
     await setCode(page, source.replace("gain=1.1", "gain=1.7"));

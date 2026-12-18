@@ -11,7 +11,7 @@
  * the hook-backed view AND that no missing-hook message is shown, so it only
  * passes on a hook-capable build — and the doc spells out the dependency.
  */
-import { readOnlyTest as test, expect } from "../test-base";
+import { readOnlyTest as test, expect, openExecution } from "../test-base";
 import { docsShot } from "../docsShots";
 
 const shot = docsShot("tutorials/assets/debugger");
@@ -26,8 +26,8 @@ test.describe("Tutorial: Stepping with the debugger", () => {
     await page.getByText("Stroop — Basic").click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 30000 });
 
-    await page.getByRole("button", { name: "Run", exact: true }).click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
 
     // The TRACE stepper appears once a run has produced steps.
     await expect(page.getByText(/TRACE/).first()).toBeVisible({ timeout: 30000 });
@@ -38,8 +38,7 @@ test.describe("Tutorial: Stepping with the debugger", () => {
     await page.getByTestId("graph-canvas").screenshot({ path: shot("02-graph-values.png") });
 
     // Run State shows the current step's execution detail (hook-backed).
-    const runStateTab = page.getByText("Run State", { exact: true });
-    await runStateTab.first().click();
+    await openExecution(page, "run-state");
     await expect(page.getByText(/RUN STATE — CURRENT STEP/)).toBeVisible({ timeout: 30000 });
     // On a hook-capable build there is no "missing hook" notice.
     await expect(page.getByText(/doesn't (include|ship).*_debugger hook/i)).toHaveCount(0);

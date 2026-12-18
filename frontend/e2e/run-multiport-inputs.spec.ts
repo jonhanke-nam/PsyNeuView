@@ -9,7 +9,7 @@
  * are one array per port per trial. The one-port node beside it keeps its
  * single field.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -32,9 +32,9 @@ test("a two-port input node takes one array per port", { tag: "@ci" }, async ({ 
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__edge").first()).toBeVisible({ timeout: 60_000 });
 
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  const runButton = panel.getByRole("button", { name: /Run Model/ });
+  const runButton = panel.getByTestId("execution-run");
   await expect(runButton).toBeVisible();
 
   // The one-port node is unchanged: a single field, no per-port label.

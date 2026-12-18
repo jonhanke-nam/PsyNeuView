@@ -8,7 +8,7 @@
  * open model and its path (the home folder as ~), the changed setting, the
  * run's start and finish with its outcome, and times in order.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { fixturePath } from "./fixtures";
 import { readFileSync, writeFileSync } from "fs";
 import path from "path";
@@ -57,8 +57,8 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     await expect(page.getByTestId("settings-panel")).toHaveCount(0);
 
     // A run.
-    await page.getByTestId("tab-run").click();
-    await page.getByRole("button", { name: /Run Model/ }).click();
+    await openExecution(page);
+    await page.getByTestId("execution-run").click();
     await expect(page.getByText(/single_transfer\b.*trial/).first()).toBeVisible({ timeout: 30_000 });
     // Live progress (#357) shows trial text while the run is still going: wait
     // until the run has finished and been recorded before taking the snapshot.
@@ -146,7 +146,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     await prompt.fill(fixturePath("single_transfer"));
     await prompt.press("Enter");
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId("tab-run").click();
+    await openExecution(page);
     await page.locator(".react-flow__node").first().click();
 
     let snap = await snapshot(page);

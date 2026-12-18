@@ -16,7 +16,7 @@
  * numbers to tighten the budgets against (aim for about twice CI's own
  * median). See docs/performance.md.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openExecution } from "./test-base";
 import { readFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -55,8 +55,8 @@ test.describe("performance smoke (#406)", { tag: "@ci" }, () => {
     seen.stroopOpenSettled = (await openTimed(page, "Stroop — Basic")).settled;
     await closePalette(page);
 
-    await page.getByTestId("tab-run").click();
-    const runButton = page.getByRole("button", { name: /Run Model/ });
+    await openExecution(page);
+    const runButton = page.getByTestId("execution-run");
     await expect(runButton).toBeEnabled({ timeout: 30_000 });
     await clickTimed(runButton);
     seen.stroopRunToResults = await waitSelector(page, '[data-testid="run-trial-card-1"]');

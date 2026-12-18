@@ -14,7 +14,7 @@
  *
  * STUCK681_SHOTS=<dir> also saves the numbered review screenshots there.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openExecution } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -53,7 +53,7 @@ async function loadStroop(page: Page) {
 
 /** Start a run and wait until it is stuck on its last trial, with Stop shown. */
 async function startRun(panel: Locator, trials: number) {
-  await panel.getByRole("button", { name: /Run Model/ }).click();
+  await panel.getByTestId("execution-run").click();
   await expect(panel.getByTestId("run-stop")).toBeVisible({ timeout: 30_000 });
   // Its tooltip names this machine's Stop key: ⌘. on a Mac, Ctrl+. on Linux CI.
   await expect(panel.getByTestId("run-stop")).toHaveAttribute("data-tip", `Stop the run (${modLabel(".")})`);
@@ -74,9 +74,9 @@ async function expectStopped(panel: Locator, trials: number) {
 test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and the time limit end a run that never finishes, and the next run works", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   await loadStroop(page);
-  await page.getByTestId("tab-run").click();
+  await openExecution(page);
   const panel = page.getByTestId("run-panel");
-  await expect(panel.getByRole("button", { name: /Run Model/ })).toBeVisible();
+  await expect(panel.getByTestId("execution-run")).toBeVisible();
   // The model's own trials; the one added is the next.
   const had = await panel.locator('[data-testid^="run-trial-input-color_input-"]').count();
   expect(had).toBeGreaterThan(0);
@@ -127,7 +127,7 @@ test("Add trial copies the last trial; Stop, ⌘. and Still running's Cancel and
 
   // The next run, with the added trial fixed, finishes: the engine isn't stuck.
   for (const [i, n] of NODES.entries()) await panel.getByTestId(`run-trial-input-${n}-${added}`).fill(last[i]);
-  await panel.getByRole("button", { name: /Run Model/ }).click();
+  await panel.getByTestId("execution-run").click();
   await expect(panel.getByText(`Results (${added} trials)`)).toBeVisible({ timeout: 60_000 });
   await expect(panel.getByRole("alert")).toHaveCount(0);
   await shot(page, "06-next-run-finishes", panel);
