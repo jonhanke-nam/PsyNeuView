@@ -228,6 +228,12 @@ export function circleSide(content: { width: number; height: number }, outline: 
   return Math.max(NODE_MIN_HEIGHT, Math.ceil(Math.hypot(content.width, content.height) + 2 * outline));
 }
 
+/**
+ * The corner radius of an expanded node drawn as a rounded box (#866,
+ * Settings ▸ Appearance ▸ Expanded nodes ▸ Rounded box).
+ */
+export const ROUNDED_BOX_RADIUS = 16;
+
 /** Clear space kept round an expanded node's text, inside its outline (#333). */
 export const EXPANDED_CLEARANCE = 4;
 
@@ -258,6 +264,13 @@ export function expandedBoxFor(
       outline,
     );
     return { width: d, height: d };
+  }
+  if (shape === "roundedbox") {
+    // #866: a box whose rounded corners cut in by at most r(1 - 1/√2) on the
+    // diagonal; that much more room each way keeps the text's corners clear.
+    const corner = Math.ceil(ROUNDED_BOX_RADIUS * (1 - Math.SQRT1_2));
+    const side = (text: number) => Math.ceil(text + 2 * (EXPANDED_CLEARANCE + corner) + 2 * outline);
+    return { width: side(content.width), height: side(content.height) };
   }
   const grow = shape === "rectangle" ? 1 : Math.SQRT2;
   const side = (text: number) => Math.ceil((text + 2 * EXPANDED_CLEARANCE) * grow + 2 * outline);
