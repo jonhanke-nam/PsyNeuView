@@ -2144,7 +2144,10 @@ def task_run(params):
         # #681: name the nodes that run until they reach something, so a run
         # stopped at its time limit can say why it may never have ended; and
         # carry each trial's output, so a stopped run keeps what finished.
-        _emit_progress({"waits": _waiting_nodes(comp)})
+        # #882: and the nodes whose state carries from one trial to the
+        # next, so a stopped run can say whether its remaining trials can be
+        # run on their own ("Run the rest") and give the same answers.
+        _emit_progress({"waits": _waiting_nodes(comp), "carries": _carried_state(comp)})
 
         def on_trial(count, seconds):
             _emit_trial_progress(count, seconds, _trial_output(comp, count))
@@ -2344,8 +2347,25 @@ def task_learn(params):
     from app.services import pass_limit
 
     before = len(comp.results)
-    with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
-        result = _task_learn_composition(comp, module, params, pnl)
+    # #882: in a job, Stop learning (or its time limit) asks the training to
+    # stop, and it answers with the weights of the epochs that finished.
+    from app.services import learn_stop
+
+    stoppable = bool(params.get("stream_progress"))
+    if stoppable:
+        learn_stop.install()
+    try:
+        with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
+            result = _task_learn_composition(comp, module, params, pnl)
+    except learn_stop.LearnStopped:
+        learn_stop.finish()
+        result = learn_stop.stopped_result(int(params.get("epochs", 10)))
+        result.update(compositionName=comp_name, build=build_info, weightsApplied=weights_report,
+                      learningRate=params.get("learning_rate"))
+        return result
+    finally:
+        if stoppable:
+            learn_stop.finish()
     if passes.stopped is not None:
         stopped = passes.report(
             len(comp.results) - before, max(map(len, params["inputs"].values()), default=1), int(params.get("epochs", 10)))
@@ -2392,6 +2412,7 @@ def _apply_session_weights(comp, params):
 
 
 def _task_learn_composition(comp, module, params, pnl):
+    from app.services import learn_stop
     from app.services.pathway_learning import METRICS, mean_trial_seconds
 
     inputs = params["inputs"]
@@ -2409,6 +2430,7 @@ def _task_learn_composition(comp, module, params, pnl):
         on_epoch = None
         if params.get("stream_progress"):
             def on_epoch(epoch, value, extra):
+                learn_stop.epoch_done(epoch, value, comp)  # #882: kept if stopped
                 # "loss" keeps its name for old clients; "metric" (in extra)
                 # says what it actually measures.
                 print(
@@ -2494,6 +2516,7 @@ def _task_learn_composition(comp, module, params, pnl):
             seen_losses = len(raw)
             loss = float(chunk.mean()) if len(chunk) else None
             epoch_losses.append(loss)
+            learn_stop.epoch_done(e + 1, loss, comp)  # #882: kept if stopped
             print(
                 PROGRESS_MARKER
                 + json.dumps({"epoch": e + 1, "epochs": epochs, "loss": loss, "metric": "loss"}),
@@ -2647,6 +2670,58 @@ def _waiting_nodes(comp) -> list:
         except Exception:
             continue
     return waits
+
+
+def _carried_state(comp, _depth: int = 0) -> list:
+    """The nodes whose state carries from one trial of a run to the next
+    (#882), each with why, in plain words; nested compositions' too.
+
+    PsyNeuLink's ``run()`` resets nothing between trials unless asked
+    (``reset_stateful_functions_when=Never()``), so a node that integrates,
+    remembers or feeds back starts each trial where the last one left it.
+    Running a stopped run's remaining trials in a fresh run would start them
+    from the beginning instead, and give different answers. Conservative:
+    anything unsure counts as carrying state."""
+    out: list = []
+    if _depth > 10:
+        return out
+    try:
+        import psyneulink as pnl
+    except Exception:
+        return [{"name": getattr(comp, "name", "the model"), "why": "it couldn't be checked"}]
+    stateful_cls = getattr(pnl, "StatefulFunction", None)
+    at_trial_start = getattr(pnl, "AtTrialStart", None)
+    try:
+        if getattr(comp, "controller", None) is not None:
+            out.append({"name": comp.controller.name, "why": "a controller, which adjusts the model from trial to trial"})
+    except Exception:
+        pass
+    try:
+        for proj in getattr(comp, "feedback_projections", None) or []:
+            receiver = getattr(getattr(proj, "receiver", None), "owner", None)
+            out.append({"name": getattr(receiver, "name", proj.name),
+                        "why": "it takes a value fed back from later in the model"})
+    except Exception:
+        pass
+    for node in getattr(comp, "nodes", []) or []:
+        try:
+            if isinstance(node, pnl.Composition):
+                out.extend(_carried_state(node, _depth + 1))
+                continue
+            reset = getattr(node, "reset_stateful_function_when", None)
+            if at_trial_start is not None and isinstance(reset, at_trial_start):
+                continue  # starts each trial afresh
+            fn = getattr(node, "function", None)
+            if stateful_cls is not None and isinstance(fn, stateful_cls):
+                out.append({"name": node.name, "why": "it accumulates from one trial to the next"})
+            elif getattr(node, "integrator_mode", False):
+                out.append({"name": node.name, "why": "it integrates its input over time"})
+            elif type(node).__name__ in ("RecurrentTransferMechanism", "LCAMechanism", "KWTAMechanism",
+                                         "ContrastiveHebbianMechanism"):
+                out.append({"name": node.name, "why": "it feeds its own output back into itself"})
+        except Exception:
+            out.append({"name": getattr(node, "name", "a node"), "why": "it couldn't be checked"})
+    return out
 
 
 def _plain_number(value):

@@ -108,20 +108,59 @@ def likely_cause(waits: list[dict], inputs: dict, trial_index: int) -> str | Non
     return " ".join(parts) if parts else None
 
 
-def time_limit_message(seconds: int, trial: int | None, total: int | None, cause: str | None) -> str:
-    """Why a run was stopped at the limit: which trial, the likely cause, and
-    what to do."""
+def limit_words(seconds: int) -> str:
+    """A limit as an adjective: "2-minute", "90-second", "1-hour" (#882)."""
+    seconds = int(seconds)
+    if seconds >= 3600 and seconds % 3600 == 0:
+        return f"{seconds // 3600}-hour"
+    if seconds >= 60 and seconds % 60 == 0:
+        return f"{seconds // 60}-minute"
+    return f"{seconds}-second"
+
+
+def _trials(n: int) -> str:
+    return "1 trial" if n == 1 else f"{n} trials"
+
+
+def time_limit_message(seconds: int, trial: int | None, total: int | None, cause: str | None,
+                       finished: int | None = None) -> str:
+    """Why a run was stopped at the limit: a stop, not a failure (#882). Which
+    trial, how many finished, the likely cause, and what to do."""
     where = ""
     if trial and total:
         where = f", during trial {trial} of {total}"
     elif trial:
         where = f", during trial {trial}"
-    text = f"The run was stopped after {seconds} seconds, the time limit for a run{where}."
+    text = f"Stopped at the {limit_words(seconds)} limit for a run{where}"
+    if finished is not None and total:
+        text += f"; {finished} of {total} trials finished"
+    text += "."
     if cause:
         text += f" {cause}"
-    text += (" Change that trial's inputs, or, if the model is only slow, raise the limit in "
-             "Settings ▸ General ▸ Running models.")
+    text += (" If a trial's inputs are the trouble, change them; if the model is only slow, "
+             "raise the limit in Settings ▸ General ▸ Running models.")
     return text
+
+
+def rest_of_run(carries: list[dict], finished: int, total: int) -> dict | None:
+    """Whether a stopped run's remaining trials can be run on their own
+    (Run the rest, #882), from the first unfinished one.
+
+    PsyNeuLink carries a node's state from one trial to the next unless told
+    to reset it, so the remaining trials, run afresh, give the same answers
+    only when no node carries state. Otherwise it says which and why, and
+    Run the rest isn't offered: the honest choice is to run them all again."""
+    if not total or finished >= total or finished <= 0:
+        return None
+    if not carries:
+        return {"from": finished + 1, "total": total, "safe": True, "why": None}
+    first = carries[0]
+    more = len(carries) - 1
+    others = f" (and {more} other node{'s' if more != 1 else ''})" if more else ""
+    why = (f"'{first.get('name', 'a node')}'{others} carries its state from one trial to the next: "
+           f"{first.get('why', 'it keeps state')}. Run on their own, trials {finished + 1} to {total} would start "
+           f"afresh and give different answers, so run all {total} again instead.")
+    return {"from": finished + 1, "total": total, "safe": False, "why": why}
 
 
 def stopped_message(trial: int | None, total: int | None) -> str:
