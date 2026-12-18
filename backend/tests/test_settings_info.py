@@ -480,3 +480,10 @@ def test_a_checkout_ignores_a_stale_page_build_and_asks_git(monkeypatch, tmp_pat
     monkeypatch.setattr(si, "_repo_root", lambda: tmp_path)
     monkeypatch.setattr(si.subprocess, "check_output", lambda *a, **kw: b"bbbbbbbb\n")
     assert si.get_psyneuview_info()["commit"] == "bbbbbbbb"
+
+
+def test_an_unreadable_stamp_falls_back_to_the_page_build(monkeypatch, tmp_path):
+    (tmp_path / "BUNDLED_VERSION").write_bytes(b"version=0.6.29\ncommit=\xff\xfe\n")
+    (tmp_path / "frontend" / "dist").mkdir(parents=True)
+    (tmp_path / "frontend" / "dist" / "build-info.json").write_text('{"commit": "12dc3c1e"}')
+    assert si.recorded_commit(tmp_path) == "12dc3c1e"

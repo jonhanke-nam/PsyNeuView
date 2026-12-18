@@ -320,13 +320,13 @@ def recorded_commit(root: Optional[Path] = None) -> Optional[str]:
     root = root or _repo_root()
     candidates: list[Optional[str]] = []
     try:
-        for line in (root / "BUNDLED_VERSION").read_text().splitlines():
+        for line in (root / "BUNDLED_VERSION").read_text(encoding="utf-8").splitlines():
             if line.startswith("commit="):
                 candidates.append(line.split("=", 1)[1].strip())
-    except OSError:
+    except (OSError, UnicodeError):
         pass
     try:
-        data = json.loads((root / "frontend" / "dist" / "build-info.json").read_text())
+        data = json.loads((root / "frontend" / "dist" / "build-info.json").read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("commit"), str) and not (root / ".git").exists():
             candidates.append(data["commit"].strip())
     except (OSError, ValueError):
