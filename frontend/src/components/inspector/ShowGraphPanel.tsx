@@ -7,6 +7,10 @@
  * Supports zoom/pan via scroll wheel and buttons. The picture is fitted to
  * the panel and centred when it arrives, and re-fitted as the panel changes
  * size, until the user zooms or pans it themselves (#526).
+ *
+ * #864: the tab is on its way out. It stays, working as before, only to
+ * compare PsyNeuLink's own picture with PsyNeuView's graph; a line at its top
+ * says so (SHOW_GRAPH_RETIRING_NOTE, also the tab's tooltip).
  */
 
 import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
@@ -30,6 +34,27 @@ import {
   MAX_ZOOM,
   type Size,
 } from "@/utils/showGraphFit";
+
+/** #864: why the show_graph tab is there, and that it is going. */
+export const SHOW_GRAPH_RETIRING_NOTE =
+  "PsyNeuLink's own drawing, kept for comparison with the graph. It will be removed in a later version.";
+
+function RetiringNote() {
+  return (
+    <div
+      data-testid="show-graph-retiring-note"
+      style={{
+        padding: "6px 12px",
+        fontSize: "var(--pnv-fs-12)",
+        color: "var(--pnv-text-muted)",
+        borderBottom: "1px solid var(--pnv-border-faint)",
+        flexShrink: 0,
+      }}
+    >
+      {SHOW_GRAPH_RETIRING_NOTE}
+    </div>
+  );
+}
 
 interface ShowGraphOptions {
   show_cim: boolean;
@@ -440,9 +465,12 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
 
   if (!filePath) {
     return (
-      <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
-        Load a model to see its show_graph output.
-      </div>
+      <>
+        <RetiringNote />
+        <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
+          Load a model to see its show_graph output.
+        </div>
+      </>
     );
   }
   if (emptyModel) return <EmptyModelNotice to="draw" />; // #704
@@ -456,6 +484,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
         fontSize: "var(--pnv-fs-13)",
       }}
     >
+      <RetiringNote />
       {/* Option toggles */}
       <div
         style={{
