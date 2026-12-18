@@ -207,6 +207,19 @@ export const SHORTCUTS: Shortcut[] = [
     scope: "always",
   },
   {
+    // #868: Learn, as the Execution tab's button does. ⇧⌘Enter is the shifted
+    // form of the run key in RStudio (⌘Enter runs a line, ⇧⌘Enter the whole
+    // script), Jupyter and MATLAB; nothing in a browser, macOS or the Mac
+    // app's menus takes it. Listed under Edit beside Stop, as there is no Run
+    // area. Not in ordinary fields (a note box sends on ⌘Enter); in the code
+    // editor it does, as nothing there uses it.
+    id: "execution.learn",
+    label: "Learn (train the model)",
+    group: "Edit",
+    defaultBinding: "Mod+Shift+Enter",
+    scope: "codeEditorToo",
+  },
+  {
     // #617: press-to-talk from the keyboard. macOS's own dictation key (the
     // microphone key, or Fn twice) is the system's, so this is ours: D for
     // dictate. It fires while typing, since the box being typed in is where

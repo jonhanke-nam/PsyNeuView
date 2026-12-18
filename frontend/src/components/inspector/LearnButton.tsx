@@ -3,12 +3,15 @@
  * mode and Reset. The Learning section below keeps the training settings
  * and results and publishes what the button needs (learnControlStore).
  * Grayed out, with the reason as its tooltip, when the model can't learn.
+ * Its shortcut (⇧⌘Enter on a Mac) is named in its tooltip.
  */
 import { Button } from "@/components/common/Button";
 import { useLearnControl } from "@/stores/learnControlStore";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 
 export function LearnButton() {
   const c = useLearnControl((s) => s.control);
+  const learnKeys = useShortcutKeys("execution.learn");
   if (c.busy) {
     return (
       <>
@@ -34,7 +37,7 @@ export function LearnButton() {
       data-testid="execution-learn"
       disabled={!!why || !c.start}
       onClick={() => c.start?.()}
-      data-tip={why ?? "Train the model with the settings under Learning"}
+      data-tip={why ?? `Train the model with the settings under Learning${learnKeys ? ` (${learnKeys})` : ""}`}
       style={{ whiteSpace: "nowrap" }}
     >
       Learn

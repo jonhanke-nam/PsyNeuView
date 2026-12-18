@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { foldIsOpen, sectionKey } from "@/stores/sectionFoldsStore";
+import { groupStartsOpen } from "./ComponentsSection";
 import { controllerFold } from "./ControllerSection";
 import { noLearning } from "./LearningSection";
 
@@ -30,5 +31,13 @@ describe("model view folds (#865)", () => {
     expect(foldIsOpen(open, "/m.py", "controller", false)).toBe(true);
     expect(foldIsOpen(open, "/other.py", "controller", false)).toBe(false);
     expect(foldIsOpen(open, "/m.py", "learning", true)).toBe(true);
+  });
+
+  it("Components' groups start open with something in them, folded when empty", () => {
+    expect(groupStartsOpen(3)).toBe(true);
+    expect(groupStartsOpen(0)).toBe(false);
+    // The user's own fold still wins over how the group starts.
+    const open = { [sectionKey("/m.py", "components.projections")]: true };
+    expect(foldIsOpen(open, "/m.py", "components.projections", groupStartsOpen(0))).toBe(true);
   });
 });

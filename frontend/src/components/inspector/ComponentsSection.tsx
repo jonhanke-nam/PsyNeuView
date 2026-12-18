@@ -1,7 +1,8 @@
 /**
  * The Inspector's Components section (#865), with nothing selected: the
  * model's compositions (nested ones inside their parent), mechanisms and
- * projections, each group folding, with its count. A part drawn on the graph
+ * projections, each group folding, with its count: open when it has
+ * something in it, folded when it is empty, until the user folds it. A part drawn on the graph
  * is a button that selects it there. "About this file" ends it.
  */
 import { useMemo, type ReactNode } from "react";
@@ -85,15 +86,18 @@ function ArrowSpace() {
   return <span aria-hidden="true" className="pnv-disclosure-arrow" style={{ visibility: "hidden" }} />;
 }
 
+/** A first-level group starts open when it has something in it, folded when empty (#865). */
+export const groupStartsOpen = (count: number) => count > 0;
+
 export function ComponentsSection({ fontPx: s, about }: { fontPx: Px; about?: ReactNode }) {
   const parts = useModelStore((st) => st.modelParts);
   const comps = compositionCount(parts);
   return (
     <FoldSection section="components" title="Components" fontPx={s} testId="inspector-components" style={{ marginTop: 0 }}>
-      <FoldSection section="components.compositions" level="group" title={`Compositions (${comps})`} fontPx={s} testId="components-compositions">
+      <FoldSection section="components.compositions" level="group" defaultOpen={groupStartsOpen(comps)} title={`Compositions (${comps})`} fontPx={s} testId="components-compositions">
         {parts.compositions.map((c) => <CompositionRow key={c.graphName} c={c} depth={0} s={s} />)}
       </FoldSection>
-      <FoldSection section="components.mechanisms" level="group" title={`Mechanisms (${parts.mechanisms.length})`} fontPx={s} testId="components-mechanisms">
+      <FoldSection section="components.mechanisms" level="group" defaultOpen={groupStartsOpen(parts.mechanisms.length)} title={`Mechanisms (${parts.mechanisms.length})`} fontPx={s} testId="components-mechanisms">
         {parts.mechanisms.map((m) => (
           <div key={m.graphName} data-testid="components-mechanism" style={row(s)}>
             <ArrowSpace />
@@ -102,7 +106,7 @@ export function ComponentsSection({ fontPx: s, about }: { fontPx: Px; about?: Re
           </div>
         ))}
       </FoldSection>
-      <FoldSection section="components.projections" level="group" title={`Projections (${parts.projections.length})`} fontPx={s} testId="components-projections">
+      <FoldSection section="components.projections" level="group" defaultOpen={groupStartsOpen(parts.projections.length)} title={`Projections (${parts.projections.length})`} fontPx={s} testId="components-projections">
         {parts.projections.map((p) => (
           <div key={p.name} data-testid="components-projection" style={row(s)}>
             <ArrowSpace />

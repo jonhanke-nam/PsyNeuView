@@ -38,6 +38,7 @@ import { loopReachFor, placeSelfLoop } from "@/utils/selfLoop";
 import { edgeArrowheadScale, useEdgeLineStore } from "@/stores/edgeLineStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { samplePath } from "@/utils/curveSmoothness";
+import { layoutSizeOverride } from "@/utils/expandRoom";
 
 // Never shrink show_graph's picture, and cap the enlargement so one node with
 // a very short name (a narrow oval) doesn't spread the whole graph out.
@@ -103,6 +104,10 @@ function drawnSize(id: string, type?: string): { w: number; h: number } | null {
 
 /** A node's size, where it is known: set, measured, or drawn on the page. */
 export function knownSize(n: Node): { w?: number; h?: number } {
+  // #866: an expanded node is laid out at its folded size; the canvas makes
+  // room for its expansion as it draws it, and takes it back as it folds.
+  const folded = layoutSizeOverride(n.id);
+  if (folded) return { ...folded };
   const w = n.measured?.width ?? (n.style?.width as number | undefined) ?? n.width;
   const h = n.measured?.height ?? (n.style?.height as number | undefined) ?? n.height;
   if (w !== undefined && h !== undefined) return { w, h };
