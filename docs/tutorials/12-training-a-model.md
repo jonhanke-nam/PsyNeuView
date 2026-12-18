@@ -98,6 +98,11 @@ they settle into their final pattern.
       neither says so in the Learning section.
 - [x] **Learn** runs training as a job with **live per-epoch progress**
       and a **Cancel** button.
+- [x] A stopped training **keeps the weights of the epochs that finished**,
+      and the Learning section offers **Go back to the weights before this
+      learning**. Learn has its own time limit (Settings ▸ General ▸ Running
+      models ▸ **Stop learning after**, 10 minutes unless you change it); the
+      running-status notice asks whether to keep going before it is reached.
 - [x] On completion you see the **final value** and a **by-epoch** chart,
       labelled for what it is: loss, prediction error, error at target, or
       weight change.
