@@ -40,7 +40,7 @@ Dayan & Sejnowski 1996)"**. The graph above draws immediately.
 
 ![Running the model — the Run panel](assets/montague-dayan-sejnowski/run.png)
 
-Open the **Run** tab and click **Run Model**.
+Open the **Execution** tab and click **Run**.
 
 ## Guarantees
 

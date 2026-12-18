@@ -14,9 +14,9 @@ How to *train* a model — distinct from running it — using the Learn panel.
 
 ---
 
-## 1. Open the Learn tab
+## 1. Open the Learning section
 
-With an autodiff model loaded, open the **Learn** tab. It lets you set the
+With an autodiff model loaded, open the **Learning** section of the **Execution** tab. It lets you set the
 training **inputs** and **targets**, the number of **epochs**, and the
 **learning rate**, and pick the **Execution mode** (PsyNeuLink's
 `ExecutionMode`). The list of modes is the model's own: an
@@ -33,7 +33,7 @@ A model can bring its own training sets, too: any module-level dict in the shape
 `Composition.learn` takes, `{"inputs": {…}, "targets": {…}, "epochs": n}`
 (leave out `"targets"` for a model that learns without them).
 They're offered in the **Trial set** selector, named by their variables, and
-the Learn tab opens with the first. Choosing one fills the inputs, targets and
+the Learning section opens with the first. Choosing one fills the inputs, targets and
 trial count, plus the epochs if the set gives them. The Logic Gate Network demo
 declares `and_gate`, `or_gate` and `xor_gate`. **Set ▾** beside it saves the
 trials in the tab as a set in the code, and imports and exports sets; see
@@ -52,7 +52,7 @@ numeric").
 
 ## 2. Start learning
 
-Click **Start Learning**. Training runs as a job and streams **per-epoch loss**
+Click **Learn**. Training runs as a job and streams **per-epoch loss**
 live. When it finishes you get **Training complete — final loss …** and a
 **Loss by Epoch** chart.
 
@@ -63,7 +63,7 @@ live. When it finishes you get **Training complete — final loss …** and a
 A plain `Composition` learns through **learning pathways**
 (`add_backpropagation_learning_pathway`, `add_td_learning_pathway`, …) or
 **learning mechanisms** (`RecurrentTransferMechanism(enable_learning=True)`).
-These train under **Python**, and the Learn tab trains them the same way: one
+These train under **Python**, and the Learning section trains them the same way: one
 job, streamed an epoch at a time, cancellable. What changes is what each epoch
 reports, because there is no PyTorch loss:
 
@@ -80,8 +80,8 @@ showing a grid. A learning pathway's generated `TARGET` node is not an input
 you type: the reward or target goes in the target grid, against the node being
 trained.
 
-Open the **Hebbian Learning** demo, open the Learn tab (it opens with the
-model's `three_objects` set) and click **Start Learning**:
+Open the **Hebbian Learning** demo, open the Learning section (it opens with the
+model's `three_objects` set) and click **Learn**:
 
 ![A Hebbian model: final weight change and the weight-change-by-epoch curve](assets/training/03-hebbian-weight-change.png)
 
@@ -95,8 +95,8 @@ they settle into their final pattern.
 
 - [x] An **AutodiffComposition** trains under PyTorch; a **Composition** with a
       learning pathway or learning mechanism trains under Python. A model with
-      neither says so in the Learn tab.
-- [x] **Start Learning** runs training as a job with **live per-epoch progress**
+      neither says so in the Learning section.
+- [x] **Learn** runs training as a job with **live per-epoch progress**
       and a **Cancel** button.
 - [x] On completion you see the **final value** and a **by-epoch** chart,
       labelled for what it is: loss, prediction error, error at target, or

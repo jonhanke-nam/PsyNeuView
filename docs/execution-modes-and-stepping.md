@@ -1,6 +1,6 @@
 # Execution modes and stepping
 
-What the debugger, trace bar and Run State can tell you depends on which
+What the debugger, trace bar and Run state can tell you depends on which
 execution mode a run used. This page records what each mode actually gives you,
 measured rather than assumed (#767).
 
@@ -116,7 +116,7 @@ comes back from introspection as each composition's `executionModes`
 | `Composition` with a TD learning pathway | Python | prediction error: the `PredictionErrorMechanism`'s δ, mean squared over the trial, averaged over the epoch |
 | `Composition` with another learning pathway | Python | error at target: the `ComparatorMechanism`'s error, mean squared, averaged over the epoch |
 | `Composition` with a learning mechanism and no target (Hebbian) | Python | weight change: ‖W_end − W_start‖_F / ‖W_end‖_F over the learned matrices |
-| `Composition` with neither | — | not learnable; the Learn tab says why |
+| `Composition` with neither | — | not learnable; the Learning section says why |
 
 An omitted or unusable mode resolves to the composition's own learnable backend
 (`_resolve_learn_execution_mode`), with a reason whenever the request was not

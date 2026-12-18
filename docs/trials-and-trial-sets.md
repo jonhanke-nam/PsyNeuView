@@ -11,7 +11,7 @@ file and no new format: the code stays the one place your model lives, and
 the same sets work when you run the file outside PsyNeuView.
 ([#673](https://github.com/jonhanke-nam/PsyNeuView/issues/673))
 
-## A trial set for the Run tab
+## A trial set for the Execution tab
 
 A Run set is a dictionary in the shape `Composition.run` takes: each input
 node, then its list of trials.
@@ -34,7 +34,7 @@ stroop.run(inputs=congruent)
 - A node with several input ports takes one entry per port in each trial:
   `[[1, 0], [0.5]]`.
 
-## A trial set for the Learn tab
+## A trial set for the Learning section
 
 A Learn set is a dictionary in the shape `Composition.learn` takes: the
 inputs, the targets, and, if you like, how many epochs to train.
@@ -59,7 +59,7 @@ learning, for example).
 
 ## Choosing a set
 
-The top of the Run and Learn tabs has a **Trial set** selector. It lists
+The top of the Run and Learning sections has a **Trial set** selector. It lists
 every set in the code for the composition you're using, and **Typed trials
 (not saved)**: the trials as they are in the tab.
 
@@ -82,7 +82,7 @@ change to the code, so **Undo** (⌘Z) takes it back.
 | Item | What it does |
 |---|---|
 | **New set…** | Writes a set of one trial, every input 0, to fill in. |
-| **Save these trials as a set…** | Writes the trials in the tab into the code under a name you choose. The Learn tab writes its inputs, targets and epochs. |
+| **Save these trials as a set…** | Writes the trials in the tab into the code under a name you choose. The Learning section writes its inputs, targets and epochs. |
 | **Duplicate…** | Copies the chosen set under a new name, just after it in the code. |
 | **Rename…** | Renames the chosen set, and every use of it in the code. |
 | **Delete** | Removes the chosen set from the code. Its trials stay in the tab as typed trials. A set the code still uses (say, in `comp.run(inputs=…)`) isn't deleted; you're told the line. |
@@ -106,7 +106,7 @@ app it opens the Mac's own file picker. Before anything changes you see a
 preview: the trials by node, or, when something is wrong, the file's rows
 with each problem marked by its row and column. Then you choose:
 
-- **Load into the Run tab** (or Learn tab): the trials become the tab's
+- **Load into the Execution tab** (or Learning section): the trials become the tab's
   typed trials. Nothing is written into the code.
 - **Save as a set in the code**: the trials are written as a set, named as
   you choose.
@@ -129,7 +129,7 @@ green,"[1, 0]",color naming
 - A node with several input ports has a column per port, named
   `node[port]` (the port's name, or its number counted from 0), or one per
   number, `node[port][0]`.
-- For the Learn tab, add a column for each target, named by its output node.
+- For the Learning section, add a column for each target, named by its output node.
   Learn takes numbers; a label is read as its numbers.
 
 Tab-separated files (`.tsv`) work the same way.
@@ -158,12 +158,12 @@ exported file imports again unchanged.
 ## In the Inspector
 
 Select an input node and the Inspector's **Trial sets** card lists the sets
-that give it values, with how many trials each. **Open in the Run tab** (or
-the Learn tab, for a training set) shows that tab with the set chosen.
+that give it values, with how many trials each. **Open in the Execution tab** (or
+the Learning section, for a training set) shows that tab with the set chosen.
 
 ## Results and changed trials
 
-The results in the Run tab are from the trials that ran. If you choose
+The results in the Execution tab are from the trials that ran. If you choose
 another set, or change a trial, after a run, the results are dimmed and
 marked out of date, as they are when you edit the model's code. **Run
 again** runs the trials shown; putting the same trials back makes the
