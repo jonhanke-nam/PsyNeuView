@@ -70,6 +70,8 @@ interface Props {
   testId: string;
   labelStyle?: CSSProperties;
   selectStyle?: CSSProperties;
+  /** The selector's label; "Trial set" unless given ("For trial set" in the Execution tab's Inputs, #868). */
+  label?: string;
 }
 
 type Dialog =
@@ -214,7 +216,7 @@ export function TrialSetBar(props: Props) {
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "stretch" }}>
         <label style={props.labelStyle} data-tip={`Trial sets are dictionaries in the model's code, in the shape ${SHAPE[kind]} takes`}>
-          Trial set
+          {props.label ?? "Trial set"}
           <select
             data-testid={testId}
             value={value}

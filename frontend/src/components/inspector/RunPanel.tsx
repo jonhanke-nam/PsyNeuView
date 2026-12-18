@@ -65,6 +65,9 @@ import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
 import { ResultsChart } from "./ResultsChart";
 import { runModeFor, useExecutionMode } from "@/stores/executionModeStore";
+import { FoldSection } from "@/components/common/FoldSection";
+import { LearnButton } from "./LearnButton";
+import { OutputChart } from "./OutputChart";
 import {
   resolveInputLabels,
   resolveOutputLabels,
@@ -84,7 +87,10 @@ import { Button } from "@/components/common/Button";
 import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
 import { roleColorFor, roleNameFor } from "@/constants/pnlTypes";
-import { classifyStepRow, type StepStatus } from "@/utils/stepHighlight";
+import { byTimeStep, classifyStepRow, lastTimeStepIn, type StepStatus } from "@/utils/stepHighlight";
+
+/** A trial's rows with no time steps to put them under. */
+const NO_STEPS = -2;
 import { exportAndTell } from "@/utils/exportAndTell";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { cantFinish, notStarted, RunRefusal, RunSign, trialsOf, useNeverFinishes, whyNeverFinishes } from "./scheduling/NeverFinishes";
@@ -264,7 +270,7 @@ function heldWhileTyping(parsed: LabeledParse | undefined, key: string, typingCe
   return typingCell === key && unfinishedLabel(parsed).length > 0;
 }
 
-export function RunPanel() {
+export function RunPanel({ learning, runState }: { learning?: ReactNode; runState?: ReactNode } = {}) {
   const dockedRight = useLayoutStore((s) => s.bottomDock === "right");
   const filePath = useModelStore((s) => s.filePath);
   const emptyModel = useEmptyModel(); // #704: a model with no nodes yet
@@ -1224,147 +1230,118 @@ export function RunPanel() {
               marginBottom: 8,
             }}
           >
+            {/* #868: one row of controls: Run, Learn, Execution mode, Reset. */}
             <div
+              data-testid="execution-controls"
               style={{
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between",
-                // #533: in the narrower right-hand dock the controls wrap;
-                // #673: and wherever the trial-set controls don't fit.
+                // #533: in the narrower right-hand dock the controls wrap.
                 flexWrap: "wrap",
-                gap: 8,
+                gap: 6,
                 marginBottom: 6,
               }}
             >
-              {/* #109: the row's controls stand as tall as Reset and Run Model
-                  (the compact size): each group stretches to the row, the
-                  text keeping its size. */}
-              <div style={{ display: "flex", alignItems: "center", gap: 8, alignSelf: "stretch" }}>
-                <span style={{ fontSize: "var(--pnv-fs-12)", fontWeight: 600, color: "var(--pnv-text-body)" }}>
-                  Inputs
-                </span>
-                {inputNodes.length > 0 && (
-                  <GroupingToggle value={inputGrouping} onChange={setInputGrouping} />
-                )}
-                {/* #673: always shown, with the sets in the code and the typed trials. */}
-                <TrialSetBar
-                  kind="run"
-                  testId="run-input-set"
-                  sets={runSets}
-                  value={inputSetName}
-                  onChoose={applyInputSet}
-                  onExpect={(name) => {
-                    pendingSetRef.current = name;
-                  }}
-                  composition={compositionName}
-                  nodes={trialSetNodes}
-                  typed={typedTrials}
-                  blank={blankTrials}
-                  onLoad={loadParsed}
-                  disabled={running}
-                  labelStyle={RUN_ROW_LABEL}
-                  selectStyle={{ ...RUN_ROW_SELECT, fontSize: "var(--pnv-fs-12)" }}
-                />
-              </div>
-              <div style={{ display: "flex", gap: 6, alignItems: "center", alignSelf: "stretch" }}>
-                {executionModes.length > 0 && (
-                  <label
-                    data-testid="run-backend"
-                    style={{ ...RUN_ROW_LABEL }}
-                    data-tip={
-                      executionModes.find((m) => m.id === executionMode)?.reason ??
-                      "Execution mode used for this run"
-                    }
+              {/* #109: the row's controls stand as tall as Reset and Run (the
+                  compact size): each group stretches to the row, the text
+                  keeping its size. */}
+              <RunSign composition={compositionName} why={neverFinishes} testId="run-sign" />
+              <Button
+                kind="primary" size="compact"
+                data-testid="execution-run"
+                onClick={handleRun}
+                disabled={running || hasInvalid || !!neverFinishes}
+                data-tip={
+                  neverFinishes
+                    ? `${cantFinish(neverFinishes)}. See why below`
+                    : hasFlagged
+                    ? "Fix the highlighted inputs first"
+                    : hasInvalid
+                      ? "Finish typing the label first"
+                      : "Run the model on the inputs below"
+                }
+                style={{ whiteSpace: "nowrap" }}
+              >
+                {running
+                  ? `Running… ${runElapsedS.toFixed(1)}s`
+                  : "Run"}
+              </Button>
+              <LearnButton />
+              {executionModes.length > 0 && (
+                <label
+                  data-testid="run-backend"
+                  style={{ ...RUN_ROW_LABEL }}
+                  data-tip={
+                    executionModes.find((m) => m.id === executionMode)?.reason ??
+                    "The execution mode Run and Learn use"
+                  }
+                >
+                  Execution mode
+                  <select
+                    value={executionMode}
+                    onChange={(e) => {
+                      useExecutionMode.getState().choose(e.target.value);
+                    }}
+                    disabled={running}
+                    style={RUN_ROW_SELECT}
                   >
-                    Execution mode
-                    <select
-                      value={executionMode}
-                      onChange={(e) => {
-                        useExecutionMode.getState().choose(e.target.value);
-                      }}
-                      disabled={running}
-                      style={RUN_ROW_SELECT}
-                    >
-                      {executionModes.map((m) => (
-                        <option
-                          key={m.id}
-                          value={m.id}
-                          disabled={!runnableOf(m)}
-                          title={m.reason ?? undefined}
-                        >
-                          {m.label}
-                          {runnableOf(m) ? "" : !m.available ? " — unavailable" : " — not supported"}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                    {executionModes.map((m) => (
+                      <option
+                        key={m.id}
+                        value={m.id}
+                        disabled={!runnableOf(m)}
+                        title={m.reason ?? undefined}
+                      >
+                        {m.label}
+                        {runnableOf(m) ? "" : !m.available ? " — unavailable" : " — not supported"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <Button
+                kind="secondary" size="compact"
+                onClick={resetRunState}
+                disabled={running || !results}
+                style={{ whiteSpace: "nowrap" }}
+                data-testid="execution-reset"
+                data-tip="Clear results, trace bar, and per-trial highlight"
+              >
+                Reset
+              </Button>
+              {/* #681: a run that never ends can be stopped (also ⌘.). */}
+              {running && (
                 <Button
                   kind="secondary" size="compact"
-                  onClick={resetRunState}
-                  disabled={running || !results}
-                  style={{ whiteSpace: "nowrap" }}
-                  data-tip="Clear results, trace bar, and per-trial highlight"
-                >
-                  Reset
-                </Button>
-                <RunSign composition={compositionName} why={neverFinishes} testId="run-sign" />
-                <Button
-                  kind="primary" size="compact"
-                  onClick={handleRun}
-                  disabled={running || hasInvalid || !!neverFinishes}
-                  data-tip={
-                    neverFinishes
-                      ? `${cantFinish(neverFinishes)}. See why below`
-                      : hasFlagged
-                      ? "Fix the highlighted inputs first"
-                      : hasInvalid
-                        ? "Finish typing the label first"
-                        : undefined
-                  }
+                  data-testid="run-stop"
+                  onClick={() => void stopRun()}
+                  disabled={stopping}
+                  data-tip={`Stop the run (${stopKeys})`}
                   style={{ whiteSpace: "nowrap" }}
                 >
-                  {running
-                    ? `Running… ${runElapsedS.toFixed(1)}s`
-                    : "Run Model"}
+                  {stopping ? "Stopping…" : "Stop"}
                 </Button>
-                {/* #681: a run that never ends can be stopped (also ⌘.). */}
-                {running && (
-                  <Button
-                    kind="secondary" size="compact"
-                    data-testid="run-stop"
-                    onClick={() => void stopRun()}
-                    disabled={stopping}
-                    data-tip={`Stop the run (${stopKeys})`}
-                    style={{ whiteSpace: "nowrap" }}
-                  >
-                    {stopping ? "Stopping…" : "Stop"}
-                  </Button>
-                )}
-                {/* #357: live trial progress beside the running counter. */}
-                {running && runProgress && runProgress.trial > 0 && (
-                  <span
-                    data-testid="run-trial-progress"
-                    data-tip={`Trial ${runProgress.trial} of ${runProgress.total} finished${
-                      runProgress.seconds != null ? ` in ${runProgress.seconds.toFixed(2)} s` : ""
-                    }`}
-                    style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap" }}
-                  >
-                    {formatRunProgress(runProgress)}
-                  </span>
-                )}
-                {/* Screen readers hear the trial count as it changes (the
-                    visible text above is not a live region: it comes and
-                    goes, and its seconds change too often to read out). */}
-                <span role="status" data-testid="run-trial-progress-live" className="pnv-sr-only">
-                  {running && runProgress && runProgress.trial > 0
-                    ? `Trial ${runProgress.trial} of ${runProgress.total} finished`
-                    : ""}
+              )}
+              {/* #357: live trial progress beside the running counter. */}
+              {running && runProgress && runProgress.trial > 0 && (
+                <span
+                  data-testid="run-trial-progress"
+                  data-tip={`Trial ${runProgress.trial} of ${runProgress.total} finished${
+                    runProgress.seconds != null ? ` in ${runProgress.seconds.toFixed(2)} s` : ""
+                  }`}
+                  style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap" }}
+                >
+                  {formatRunProgress(runProgress)}
                 </span>
-              </div>
-            </div>
-            <div style={{ marginTop: -4, marginBottom: 4 }}>
-              <TrialSetHint kind="run" />
+              )}
+              {/* Screen readers hear the trial count as it changes (the
+                  visible text above is not a live region: it comes and
+                  goes, and its seconds change too often to read out). */}
+              <span role="status" data-testid="run-trial-progress-live" className="pnv-sr-only">
+                {running && runProgress && runProgress.trial > 0
+                  ? `Trial ${runProgress.trial} of ${runProgress.total} finished`
+                  : ""}
+              </span>
             </div>
             {/* #672: which weights this Run uses, for a model that can learn. */}
             <TrainedWeightsLine tab="run" />
@@ -1512,6 +1489,43 @@ export function RunPanel() {
             )}
           </div>
 
+          {/* #868: the inputs fold, folded at first, saying how many trials. */}
+          <FoldSection
+            section="execution.inputs"
+            title="Inputs"
+            note={`${numTrials} trial${numTrials === 1 ? "" : "s"}`}
+            defaultOpen={false}
+            testId="execution-inputs"
+            style={{ marginTop: 0 }}
+          >
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+            {/* #673: always shown, with the sets in the code and the typed trials. */}
+            <TrialSetBar
+              kind="run"
+              testId="run-input-set"
+              label="For trial set"
+              sets={runSets}
+              value={inputSetName}
+              onChoose={applyInputSet}
+              onExpect={(name) => {
+                pendingSetRef.current = name;
+              }}
+              composition={compositionName}
+              nodes={trialSetNodes}
+              typed={typedTrials}
+              blank={blankTrials}
+              onLoad={loadParsed}
+              disabled={running}
+              labelStyle={RUN_ROW_LABEL}
+              selectStyle={{ ...RUN_ROW_SELECT, fontSize: "var(--pnv-fs-12)" }}
+            />
+            {inputNodes.length > 0 && (
+              <GroupingToggle value={inputGrouping} onChange={setInputGrouping} />
+            )}
+          </div>
+          <div style={{ marginBottom: 4 }}>
+            <TrialSetHint kind="run" />
+          </div>
           {inputGrouping === "byNode" ? (
             inputNodes.map((node) => (
               <InputNodeEditor
@@ -1550,11 +1564,14 @@ export function RunPanel() {
               + Add trial
             </Button>
           )}
+          </FoldSection>
+          {learning}
+          {runState}
         </div>
 
         {/* Results */}
         {results && (
-          <div style={dockedRight ? { width: "100%", minWidth: 0 } : { flex: 1, minWidth: 300 }}>
+          <div data-testid="run-results-column" style={dockedRight ? { width: "100%", minWidth: 0 } : { flex: 1, minWidth: 300 }}>
             <div
               style={{
                 fontSize: "var(--pnv-fs-12)",
@@ -1710,6 +1727,13 @@ export function RunPanel() {
               </table>
             </DisclosureDetails>
             </div>
+          </div>
+        )}
+
+        {/* #868: the third panel after a run, a chart of the outputs. */}
+        {results && (
+          <div data-testid="run-chart-column" style={dockedRight ? { width: "100%", minWidth: 0 } : { flex: 1, minWidth: 260 }}>
+            <OutputChart results={results} stale={resultsStale} />
           </div>
         )}
       </div>
@@ -3026,23 +3050,24 @@ function TrialOutputs({
     return out;
   }, [submitted, logEntries, nodeMeta, modelLabels]);
 
+  // #868: a trial's node rows, each under the last time step it ran at in
+  // that trial. Without a trace (a compiled mode), or when no row can be
+  // placed, one group with no heading, as before.
+  const timeStepGroups = (trialPos: number): { step: number; rows: typeof logEntries }[] => {
+    const start = boundaries[trialPos];
+    if (start === undefined || executionTrace.length === 0) return [{ step: NO_STEPS, rows: logEntries }];
+    const end = boundaries[trialPos + 1] ?? executionTrace.length;
+    const groups = byTimeStep(logEntries, ([name]) => {
+      const meta = nodeMeta.get(name);
+      return lastTimeStepIn(executionTrace, start, end, [name, meta?.label, meta?.varName]);
+    });
+    return groups.every((g) => g.step === -1) ? [{ step: NO_STEPS, rows: logEntries }] : groups;
+  };
+
   return (
-    <div style={{ marginTop: 12 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          fontSize: "var(--pnv-fs-12)",
-          fontWeight: 600,
-          color: "var(--pnv-text-body)",
-          marginBottom: 6,
-        }}
-      >
-        <span>Per-trial values</span>
-        {/* #786: trial-to-trial Δ diff (#466) is opt-in — only meaningful for
-            sequential/converging runs, so off by default to avoid noise on
-            unrelated trials. */}
+    // #868: Per-trial values folds, in the same style as the other sections.
+    <FoldSection section="execution.per-trial" title="Per-trial values" testId="run-per-trial" style={{ marginTop: 12 }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
         <button
           data-testid="run-trial-deltas"
           onClick={toggleTrialDeltas}
@@ -3226,8 +3251,19 @@ function TrialOutputs({
 
               <div style={{ borderTop: "1px dashed var(--pnv-border-light)", margin: "4px 0" }} />
 
-              {/* Every node's recorded value for this trial */}
-              {logEntries.map(([nodeName, log]) => {
+              {/* Every node's recorded value for this trial, under the time
+                  step it last ran at (#868). */}
+              {timeStepGroups(trialPos).map((group) => (
+                <div key={group.step} data-testid="run-trial-time-step" data-step={group.step}>
+                  {group.step !== NO_STEPS && (
+                    <div
+                      data-testid="run-trial-time-step-heading"
+                      style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-hint)", margin: "4px 0 2px" }}
+                    >
+                      {group.step >= 0 ? `Time step ${group.step + 1}` : "Other nodes"}
+                    </div>
+                  )}
+              {group.rows.map(([nodeName, log]) => {
                 const idx = log.trials.indexOf(r.trial);
                 if (idx < 0) return null;
                 const value = log.values[idx];
@@ -3300,11 +3336,13 @@ function TrialOutputs({
                   </NodeBand>
                 );
               })}
+                </div>
+              ))}
             </div>
           );
         })}
       </div>
-    </div>
+    </FoldSection>
   );
 }
 
