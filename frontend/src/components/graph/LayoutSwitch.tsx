@@ -1,0 +1,327 @@
+/**
+ * The graph toolbar's layout switch (#607): `[Automatic ▾ │ Custom ▾]`.
+ *
+ * "Layout" means the graph's node positions only. The switch says where they
+ * come from, and replaces Layout: Auto / Custom, Reset Custom Layout and the
+ * layout style picker with its "applies in Auto" note:
+ *
+ *   - Clicking a word switches. Clicking its ▾ opens that half's menu; a thin
+ *     divider before each ▾ shows the two click areas.
+ *   - Automatic ▾: the automatic style, for this model only (the default is
+ *     in Settings ▸ Appearance), and the Layered direction. The button reads
+ *     just "Automatic" in the default style, "Automatic: Layered" otherwise.
+ *     Radial and Force are listed only in Developer mode, in its purple.
+ *   - Custom ▾: this model's custom layouts (the button names the one in use
+ *     once there are two), New custom layout…, and the actions that move
+ *     every node: Rearrange from the automatic style…, Flip up–down, Flip
+ *     left–right, Tidy inputs and outputs. All ask first and can be undone.
+ *
+ * What each does is in utils/customLayouts.ts.
+ */
+
+import { useRef, useState } from "react";
+import { useModelStore } from "@/stores/modelStore";
+import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
+import { useUIStore } from "@/stores/uiStore";
+import {
+  automaticButtonText,
+  listedLayoutStyles,
+  useGraphLayoutDefaultStore,
+} from "@/stores/graphLayoutDefaultStore";
+import {
+  chooseAutomaticStyle,
+  chooseDirection,
+  customButtonText,
+  customLayouts,
+  deleteCustomLayout,
+  layoutName,
+  makeCustomLayout,
+  needsFirstName,
+  renameCustomLayout,
+  runCustomAction,
+  showCustomLayout,
+  switchLayoutMode,
+  tidyRefusal,
+} from "@/utils/customLayouts";
+import { Button } from "@/components/common/Button";
+import { useDismiss } from "@/components/common/dialog/useDismiss";
+import { openSettings } from "@/components/common/settings/sections";
+import { ActionRow, Choice, GraphMenuPanel, Group, PickRow, hintStyle, selectStyle, useGraphMenu, type GraphMenuState } from "./graphMenuParts";
+import { CustomLayoutNameDialog } from "./CustomLayoutNameDialog";
+
+const CUSTOM_TIP = "Your own node positions. Kept automatically as you move nodes; switch to Automatic and back without losing them.";
+
+export function LayoutSwitch() {
+  const auto = useModelStore((s) => s.autoLayout);
+  const sidecars = useModelStore((s) => s.sidecars);
+  const style = useGraphSettings((s) => s.layoutStyle);
+  const defaultStyle = useGraphLayoutDefaultStore((s) => s.style);
+  const autoMenu = useGraphMenu();
+  const customMenu = useGraphMenu();
+  useDismiss(autoMenu.open, autoMenu.close);
+  useDismiss(customMenu.open, customMenu.close);
+  const autoHalf = useRef<HTMLDivElement | null>(null);
+  const customHalf = useRef<HTMLDivElement | null>(null);
+  const autoText = automaticButtonText(style, defaultStyle);
+  const customText = customButtonText(sidecars);
+
+  return (
+    <div
+      role="group"
+      aria-label="Where the nodes' positions come from"
+      data-testid="layout-switch"
+      data-mode={auto ? "auto" : "custom"}
+      style={{ display: "inline-flex", border: "1px solid var(--pnv-border)", borderRadius: 4, overflow: "hidden" }}
+    >
+      <div ref={autoMenu.rootRef} style={{ display: "inline-flex" }}>
+        <Half
+          halfRef={autoHalf}
+          on={auto}
+          word={autoText}
+          wordTestId="layout-switch-automatic"
+          wordTip={auto ? "Arranged automatically, in the style its menu shows" : "Switch to the automatic arrangement"}
+          onWord={() => void switchLayoutMode(true)}
+          menu={autoMenu}
+          caretTestId="layout-automatic-menu-button"
+          caretLabel="Automatic style and direction"
+        />
+      </div>
+      <span aria-hidden="true" style={{ width: 1, background: "var(--pnv-border)" }} />
+      <div ref={customMenu.rootRef} style={{ display: "inline-flex" }}>
+        <Half
+          halfRef={customHalf}
+          on={!auto}
+          word={customText}
+          wordTestId="layout-switch-custom"
+          wordTip={CUSTOM_TIP}
+          onWord={() => void switchLayoutMode(false)}
+          menu={customMenu}
+          caretTestId="layout-custom-menu-button"
+          caretLabel="Custom layouts, and rearranging, flipping and tidying them"
+        />
+      </div>
+      <GraphMenuPanel menu={autoMenu} anchor={autoHalf} title="Automatic" role="dialog" data-testid="layout-automatic-menu" width={320}>
+        {(close) => <AutomaticMenuBody close={close} />}
+      </GraphMenuPanel>
+      <GraphMenuPanel menu={customMenu} anchor={customHalf} title="Custom" role="dialog" data-testid="layout-custom-menu" width={340}>
+        {(close) => <CustomMenuBody close={close} />}
+      </GraphMenuPanel>
+    </div>
+  );
+}
+
+/** One half of the switch: its word, which switches, and its ▾, which opens its menu. */
+function Half({
+  halfRef,
+  on,
+  word,
+  wordTestId,
+  wordTip,
+  onWord,
+  menu,
+  caretTestId,
+  caretLabel,
+}: {
+  halfRef: React.MutableRefObject<HTMLDivElement | null>;
+  on: boolean;
+  word: string;
+  wordTestId: string;
+  wordTip: string;
+  onWord: () => void;
+  menu: GraphMenuState;
+  caretTestId: string;
+  caretLabel: string;
+}) {
+  const colours = on
+    ? { background: "var(--pnv-primary-tint)", color: "var(--pnv-primary)" }
+    : { background: "var(--pnv-surface)", color: "var(--pnv-text-body)" };
+  const base = {
+    fontSize: "var(--pnv-fs-11)",
+    border: "none",
+    cursor: "pointer",
+    ...colours,
+  } as const;
+  return (
+    <div ref={halfRef} style={{ display: "inline-flex", alignItems: "stretch" }}>
+      <button
+        data-testid={wordTestId}
+        aria-pressed={on}
+        data-tip={wordTip}
+        onClick={onWord}
+        style={{ ...base, padding: "3px 6px 3px 10px", fontWeight: on ? 600 : 400, whiteSpace: "nowrap" }}
+      >
+        {word}
+      </button>
+      {/* The thin divider before each ▾: two click areas, the word and the menu. */}
+      <span aria-hidden="true" style={{ width: 1, margin: "4px 0", background: on ? "var(--pnv-primary)" : "var(--pnv-border-light)", opacity: 0.5 }} />
+      <button
+        ref={menu.buttonRef}
+        data-testid={caretTestId}
+        aria-haspopup="dialog"
+        aria-expanded={menu.open}
+        aria-label={caretLabel}
+        data-tip={caretLabel}
+        onClick={() => menu.setOpen((o) => !o)}
+        style={{ ...base, padding: "3px 7px", fontWeight: menu.open ? 600 : 400 }}
+      >
+        {"▾"}
+      </button>
+    </div>
+  );
+}
+
+function AutomaticMenuBody({ close }: { close: () => void }) {
+  const filePath = useModelStore((s) => s.filePath);
+  const style = useGraphSettings((s) => s.layoutStyle);
+  const direction = useGraphSettings((s) => s.direction);
+  const defaultStyle = useGraphLayoutDefaultStore((s) => s.style);
+  const developerMode = useUIStore((s) => s.developerMode);
+  const styles = listedLayoutStyles(developerMode, [style, defaultStyle]);
+  const layered = style === "layered";
+  return (
+    <>
+      <Group title="Style" note="This model only">
+        {styles.map((s) => (
+          <PickRow
+            key={s.id}
+            testId={`layout-style-option-${s.id}`}
+            label={s.label}
+            tag={s.id === defaultStyle ? "(default)" : undefined}
+            hint={s.hint}
+            developer={s.developer}
+            picked={s.id === style}
+            onPick={() => void chooseAutomaticStyle(s.id)}
+          />
+        ))}
+      </Group>
+      <Group>
+        <Choice
+          label="Direction"
+          hint={layered ? "Which way the Layered style runs" : "For the Layered style only"}
+          htmlFor="graph-view-option-direction"
+        >
+          <select
+            id="graph-view-option-direction"
+            data-testid="graph-view-option-direction"
+            value={direction}
+            disabled={!layered || !filePath}
+            onChange={(e) => void chooseDirection(e.target.value as GraphDirection)}
+            style={selectStyle(layered)}
+          >
+            <option value="TB">{"↓"} Top-down</option>
+            <option value="BT">{"↑"} Bottom-up</option>
+            <option value="LR">{"→"} Left-right</option>
+            <option value="RL">{"←"} Right-left</option>
+          </select>
+        </Choice>
+        <div style={{ padding: "4px 0" }}>
+          <Button
+            kind="link"
+            data-testid="layout-default-style-link"
+            onClick={() => {
+              close();
+              openSettings("appearance");
+            }}
+            style={{ fontSize: "var(--pnv-fs-12)" }}
+          >
+            Default style for every model…
+          </Button>
+          <div style={hintStyle}>In Settings ▸ Appearance ▸ How models are arranged</div>
+        </div>
+      </Group>
+    </>
+  );
+}
+
+type Naming = { mode: "new"; nameFirst: boolean } | { mode: "rename"; name: string; current: string };
+
+function CustomMenuBody({ close }: { close: () => void }) {
+  const auto = useModelStore((s) => s.autoLayout);
+  const sidecars = useModelStore((s) => s.sidecars);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const layouts = customLayouts(sidecars);
+  const names = layouts.map(layoutName);
+  // In Custom, Tidy can say now whether it has anything to do; in Automatic
+  // it switches to the custom layout first, and says then.
+  const tidyWhy = auto ? null : tidyRefusal();
+  const act = (action: Parameters<typeof runCustomAction>[0]) => {
+    close();
+    void runCustomAction(action);
+  };
+  return (
+    <>
+      {layouts.length >= 2 && (
+        <Group title="Your custom layouts">
+          {layouts.map((v) => (
+            <PickRow
+              key={v.name}
+              testId={`custom-layout-option-${v.name}`}
+              label={layoutName(v)}
+              picked={!auto && v.active}
+              onPick={() => void showCustomLayout(v.name)}
+              after={
+                <span style={{ display: "flex", gap: 2, flexShrink: 0, paddingTop: 2 }}>
+                  <Button
+                    kind="small"
+                    data-testid={`custom-layout-rename-${v.name}`}
+                    data-tip={`Rename "${layoutName(v)}"`}
+                    onClick={() => setNaming({ mode: "rename", name: v.name, current: layoutName(v) })}
+                  >
+                    Rename…
+                  </Button>
+                  {v.token !== "Default" && v.name !== "Default" && (
+                    <Button
+                      kind="small"
+                      data-testid={`custom-layout-delete-${v.name}`}
+                      data-tip={`Delete "${layoutName(v)}" (Undo brings it back)`}
+                      onClick={() => void deleteCustomLayout(v.name)}
+                    >
+                      Delete…
+                    </Button>
+                  )}
+                </span>
+              }
+            />
+          ))}
+        </Group>
+      )}
+      <Group>
+        <ActionRow
+          testId="custom-layout-new"
+          label="New custom layout…"
+          hint="Another layout of this model's nodes, starting where they are now"
+          onClick={() => setNaming({ mode: "new", nameFirst: needsFirstName(sidecars) })}
+        />
+      </Group>
+      <Group title="Change this layout" note="Each asks first; Undo puts it back">
+        <ActionRow
+          testId="layout-reset"
+          label="Rearrange from the automatic style…"
+          hint="Every node where the automatic style puts it"
+          onClick={() => act("rearrange")}
+        />
+        <ActionRow testId="graph-view-option-flip-y" label="↕ Flip up–down" hint="Mirror the graph top to bottom" onClick={() => act("flipY")} />
+        <ActionRow testId="graph-view-option-flip-x" label="↔ Flip left–right" hint="Mirror the graph side to side" onClick={() => act("flipX")} />
+        <ActionRow
+          testId="layout-menu-tidy-io-rows"
+          label="Tidy inputs and outputs"
+          hint="Each composition's inputs on its bottom row, its outputs on its top row"
+          disabledReason={tidyWhy}
+          onClick={() => act("tidy")}
+        />
+      </Group>
+      {naming && (
+        <CustomLayoutNameDialog
+          mode={naming.mode}
+          current={naming.mode === "rename" ? naming.current : undefined}
+          nameFirst={naming.mode === "new" && naming.nameFirst}
+          taken={names}
+          onCancel={() => setNaming(null)}
+          onSubmit={(name, first) =>
+            naming.mode === "new" ? makeCustomLayout(name, first) : renameCustomLayout(naming.name, name)
+          }
+        />
+      )}
+    </>
+  );
+}

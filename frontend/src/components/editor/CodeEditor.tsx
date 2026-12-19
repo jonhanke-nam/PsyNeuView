@@ -1116,7 +1116,6 @@ export function CodeEditor() {
               wrapping and the Files: picker drawing under the cursor text. */}
           {filePath && !headerCompact && (
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0, whiteSpace: "nowrap" }}>
-              <SidecarVariantPicker kind="layout" />
               <SidecarVariantPicker kind="settings" />
               {/* #933: where those sidecar files live on disk — a separate
                   model-level axis from the variant pickers above. */}
@@ -1183,7 +1182,6 @@ export function CodeEditor() {
             exists to avoid. */}
         {headerCompact && filePath && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 8px", alignItems: "center" }}>
-            <SidecarVariantPicker kind="layout" />
             <SidecarVariantPicker kind="settings" />
             <SidecarPlacementPicker />
           </div>
