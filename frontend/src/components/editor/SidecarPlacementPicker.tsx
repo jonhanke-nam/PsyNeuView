@@ -8,11 +8,13 @@
 // control so the two concepts don't read as one.
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { LOCATION_LABEL, defaultHint, willMoveFiles } from "@/utils/sidecarPlacement";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
+import { useDropdownInWindow } from "@/components/common/useMenuInWindow";
 
 export function SidecarPlacementPicker() {
   const filePath = useModelStore((s) => s.filePath);
@@ -22,11 +24,18 @@ export function SidecarPlacementPicker() {
 
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // #606 B9: the menu is drawn in document.body, kept inside the window, so a
+  // narrow editor pane no longer cuts it off.
+  const menuPos = useDropdownInWindow(open, buttonRef, menuRef);
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -88,6 +97,7 @@ export function SidecarPlacementPicker() {
     <div ref={rootRef} style={{ position: "relative", display: "inline-block", maxWidth: "100%", minWidth: 0 }}>
       <button
         data-testid="sidecar-placement-button"
+        ref={buttonRef}
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -117,15 +127,19 @@ export function SidecarPlacementPicker() {
         {inheriting && <span style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-9)" }}>(default)</span>}
         <span style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-9)" }}>▾</span>
       </button>
-      {open && (
+      {open && createPortal(
         <div
+          ref={menuRef}
           role="menu"
           data-testid="sidecar-placement-menu"
           style={{
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            marginTop: 2,
+            position: "fixed",
+            top: menuPos?.top ?? 0,
+            left: menuPos?.left ?? 0,
+            visibility: menuPos ? "visible" : "hidden",
+            // What it inherited from the editor header, before it moved to body.
+            fontSize: "var(--pnv-fs-11)",
+            color: "var(--pnv-text-hint)",
             background: "var(--pnv-surface)",
             border: "1px solid var(--pnv-border-light)",
             borderRadius: 6,
@@ -164,7 +178,8 @@ export function SidecarPlacementPicker() {
             label="Use default"
             hint={`follows the global default${defaultHint(placement)}`}
           />
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
