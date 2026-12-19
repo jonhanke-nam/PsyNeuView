@@ -58,6 +58,9 @@ def learn_seconds() -> int:
 _MAX_FINISHED_JOBS = 20
 
 TERMINAL_STATUSES = ("done", "error", "canceled")
+# Events that leave a job's stream open; any other event ends it. "training"
+# says the training itself has begun (#882).
+ONGOING_EVENTS = ("progress", "training")
 
 
 class Job:
