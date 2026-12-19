@@ -41,6 +41,7 @@ async function reload(page: Page) {
 
 async function layoutMenu(page: Page, testId: string) {
   await page.getByTestId("layout-menu-button").click();
+  await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
   await page.getByTestId(testId).click();
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
 }
@@ -92,7 +93,7 @@ test.describe("the Components panel starts as its setting says, and Reset panels
     }, [OUTER_SIZES_KEY, DOCK_KEY]);
     await openApp(page);
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-preset-everything").click();
     await expectPanels(page, EVERYTHING);
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "right");
@@ -120,7 +121,7 @@ test.describe("the Components panel starts as its setting says, and Reset panels
     await expectPanels(page, GRAPH_ONLY);
     // Shown again, the Inspector panel is at the bottom.
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-preset-everything").click();
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "bottom");
   });

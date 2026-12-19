@@ -161,6 +161,7 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     );
     // The Layout menu's rows are all available: nothing is locked.
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     const menu = page.getByTestId("layout-menu-list");
     for (const id of ["graph", "code", "bottom"]) {
       await expect(menu.getByTestId(`layout-menu-panel-${id}`)).not.toHaveAttribute("aria-disabled");
@@ -182,6 +183,7 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     await page.keyboard.press("ControlOrMeta+2");
     await expectPanels(page, NOTHING);
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-list").getByTestId("layout-menu-panel-graph").click();
     await expectPanels(page, GRAPH_ONLY);
     await expect(hint(page)).toHaveCount(0);

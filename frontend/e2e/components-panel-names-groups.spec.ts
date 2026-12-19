@@ -197,13 +197,14 @@ test.describe("Components panel: names, groups and the strip (#608)", { tag: "@c
     await expect(page.getByTestId("palette-toggle")).toHaveCount(0);
     await expect(page.getByText(/^[◧◨]$/)).toHaveCount(0);
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     const rowEl = page.getByTestId("layout-menu-panel-palette");
     await expect(rowEl).toContainText("Components panel (open)");
     await expect(rowEl).toContainText("✓");
     await rowEl.click();
     await expect(page.getByTestId("palette-strip-expand")).toBeVisible();
     // Folded: the strip is still there, but the row isn't ticked.
-    if (!(await rowEl.isVisible())) await page.getByTestId("layout-menu-button").click();
+    if (!(await rowEl.isVisible())) { await page.getByTestId("layout-menu-button").click(); await page.getByTestId("view-menu-panels").click(); }
     await expect(rowEl).toContainText("Components panel (open)");
     await expect(rowEl).not.toContainText("✓");
   });

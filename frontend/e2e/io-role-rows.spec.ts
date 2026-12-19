@@ -26,7 +26,7 @@
  * show_graph itself departs from the convention would be listed as an
  * exception here, not bent into shape.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom, answeringOk } from "./test-base";
 import type { Page, Response } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import path from "path";
@@ -170,8 +170,7 @@ function capture(page: Page) {
   return { loads, dots, settle: () => Promise.all(pending).then(() => {}) };
 }
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 
 async function openModel(page: Page, file: string) {
   await page.getByTestId("open-menu").click();
@@ -264,7 +263,7 @@ const loaded = (page: Page) =>
 
 /** Wait for show_graph's arrangement to land: it draws the edges on its courses. */
 async function showGraphLanded(page: Page) {
-  await expect(layoutSelect(page)).toHaveValue("showgraph");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
   // Attached, not visible: a straight up-and-down line has an empty box,
   // which Playwright counts as hidden (#694).
   await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 30000 });
@@ -272,7 +271,7 @@ async function showGraphLanded(page: Page) {
 
 /** Wait for Layered's arrangement to land. */
 async function layeredLanded(page: Page) {
-  await expect(layoutSelect(page)).toHaveValue("layered");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node-mechanismNode").first()).toBeVisible({ timeout: 30000 });
 }
 
@@ -323,7 +322,7 @@ async function measureAll(page: Page, models: string[], options: MeasureOptions 
     }
     // A model that ships a layout opens on it (Layout: Custom); otherwise on
     // the default, show_graph's arrangement.
-    const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+    const custom = layoutSwitchFrom(page, "custom");
     const saved = await custom.isVisible().catch(() => false);
     if (!saved) await landed(page);
     if (!saved || !autoOnly) {
@@ -353,8 +352,8 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
 
   test("the default layout is Like show_graph, bottom-to-top", { tag: "@ci" }, async ({ page }) => {
     await openModel(page, "stroop_reference_basic.py");
-    await expect(layoutSelect(page)).toHaveValue("showgraph");
-    await page.getByTestId("graph-view-options-button").click();
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
+    await page.getByTestId("layout-automatic-menu-button").click();
     const direction = page.getByTestId("graph-view-option-direction");
     await expect(direction).toHaveValue("BT");
     // Like show_graph always flows bottom-to-top: the direction is not a choice there.
@@ -386,7 +385,7 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
     const [m] = await measureAll(page, ["stroop_reference_basic.py"], {
       flip: async (page) => {
         await layoutSelect(page).selectOption("layered");
-        await page.getByTestId("graph-view-options-button").click();
+        await page.getByTestId("layout-automatic-menu-button").click();
         await page.getByTestId("graph-view-option-direction").selectOption("TB");
         await page.keyboard.press("Escape");
       },
@@ -455,9 +454,9 @@ async function openPath(page: Page, file: string): Promise<NodeInfo[]> {
 
 /** Switch the open model to a layout of its own, where nodes can be dragged. */
 async function toCustomLayout(page: Page) {
-  const auto = page.getByRole("button", { name: /^Layout: Auto$/ });
+  const auto = layoutSwitchFrom(page, "auto");
   if (await auto.isVisible().catch(() => false)) await Promise.all([loaded(page), auto.click()]);
-  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
 }
 
 /** The canvas id of a node, by its name (see byName). */
@@ -533,6 +532,9 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
   });
 
   test("Radial and Force: the setting says it doesn't apply", { tag: "@ci" }, async ({ page }) => {
+    // Radial and Force are developer styles (#607): listed in Developer mode.
+    await page.evaluate(() => localStorage.setItem("psyneuview_ui_prefs_developerMode", "true"));
+    await page.reload();
     await openAppearance(page);
     const note = page.getByTestId("io-rows-not-applying");
     await expect(note).toHaveCount(0);
@@ -621,15 +623,11 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
     test.setTimeout(2 * 60_000);
     const nodes = await openPath(page, copyOf("stroop_reference_basic.py"));
     const tidy = page.getByTestId("layout-menu-tidy-io-rows");
+    // In the graph toolbar's Custom ▾ (#607; the View menu until then).
     const openLayoutMenu = async () => {
-      await page.getByTestId("layout-menu-button").click();
-      await expect(page.getByTestId("layout-menu-list")).toBeVisible();
+      await page.getByTestId("layout-custom-menu-button").click();
+      await expect(page.getByTestId("layout-custom-menu")).toBeVisible();
     };
-    // Automatic: the setting looks after it.
-    await openLayoutMenu();
-    await expect(tidy).toHaveAttribute("aria-disabled", "true");
-    await expect(tidy).toHaveAttribute("data-tip", /automatic/);
-    await page.keyboard.press("Escape");
 
     await toCustomLayout(page);
     // Nothing to tidy yet.
@@ -646,7 +644,8 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
 
     await openLayoutMenu();
     await expect(tidy).not.toHaveAttribute("aria-disabled", "true");
-    await tidy.click();
+    // It asks first (#607).
+    await answeringOk(page, () => tidy.click());
     await expect.poll(async () => judge(await boxesOf(page, nodes), nodes).rule, { timeout: 15000 }).toEqual([]);
 
     await page.getByTestId("undo-button").click();

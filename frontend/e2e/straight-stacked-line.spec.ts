@@ -14,13 +14,12 @@
  * under the other). In each, the line's points all lie on its chord, and the
  * chord passes through both nodes' centres, within 1 px.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import type { Page } from "@playwright/test";
 
 test.use({ viewport: { width: 1400, height: 900 } });
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 
 /** Wait until two reads of the canvas a moment apart agree. */
 async function settled(page: Page) {
@@ -134,8 +133,8 @@ test("a new model's line is straight and centre to centre in every layout", { ta
 
   // Custom: the layout kept as it is, then input_node moved aside by hand
   // and back under output_node, so the router draws the line.
-  await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
-  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible({ timeout: 15_000 });
+  await layoutSwitchFrom(page, "auto").click();
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible({ timeout: 15_000 });
   await settled(page);
   await shot(page, "3-custom-as-laid-out");
   expectStraightAndCentred(await read(page), "Custom, as laid out");

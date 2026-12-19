@@ -12,7 +12,7 @@
  * clear of its members; selecting a node doesn't resize it; and the app's Text
  * size setting leaves the canvas alone.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import type { Page } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import path from "path";
@@ -44,10 +44,10 @@ async function open(page: Page, file: string): Promise<string> {
 
 /** Use the model's automatic Like show_graph layout, whatever it shipped with. */
 async function likeShowGraph(page: Page) {
-  const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+  const custom = layoutSwitchFrom(page, "custom");
   if (await custom.isVisible().catch(() => false)) await custom.click();
-  const layout = page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
-  await expect(layout).toHaveValue("showgraph");
+  const layout = layoutStyleControl(page);
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
 }
 
 /** Fit, then wait until the nodes stop moving. */

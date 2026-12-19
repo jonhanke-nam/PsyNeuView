@@ -10,7 +10,7 @@
  *
  * PW_FIT_SCREENSHOT_DIR, if set, saves a picture of the fitted canvas there.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutSwitchFrom, layoutStyleControl } from "./test-base";
 import path from "path";
 import { fileURLToPath } from "url";
 import { fixturePath } from "./fixtures";
@@ -36,14 +36,11 @@ test("Fit: a wide graph fills the canvas's width and is centred (#54)", { tag: "
   await prompt.press("Enter");
   const canvas = page.getByTestId("graph-canvas");
   await expect(canvas.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-  const layout = page
-    .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Like show_graph" }) })
-    .first();
+  const layout = layoutStyleControl(page);
   if ((await layout.inputValue()) !== "showgraph") {
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/model/show-graph") && r.ok(), { timeout: 60000 }),
-      layout.selectOption({ label: "Like show_graph" }),
+      layout.selectOption("showgraph"),
     ]);
   }
   await page.waitForTimeout(1500);
@@ -123,7 +120,7 @@ test("Fit pressed while the graph is being rebuilt centers the nodes, not their 
   const before = await middle();
 
   await page.evaluate(() => void ((window as unknown as { __holdSizes: boolean }).__holdSizes = true));
-  await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
+  await layoutSwitchFrom(page, "auto").click();
   // Drawn again, and not measured: React Flow keeps them out of sight.
   await expect(nodes.first()).toBeHidden();
   await fit.click();

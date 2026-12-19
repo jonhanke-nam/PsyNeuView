@@ -11,7 +11,7 @@
  * apart (#420). Now the dropped node moves just clear as it lands, the node
  * it landed on stays where it was, and the drop is saved as drawn.
  */
-import { mutatingTest as test, expect, closePalette, fitGraph } from "./test-base";
+import { mutatingTest as test, expect, closePalette, fitGraph, layoutToggle, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
@@ -36,8 +36,8 @@ function egoCopy(): { model: string; layout: string } {
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewMenu = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
-const layoutMenu = (page: Page) => page.locator('select:has(option[value="showgraph"])').first();
-const toggle = (page: Page) => page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
+const layoutMenu = (page: Page) => layoutStyleControl(page);
+const toggle = (page: Page) => layoutToggle(page);
 const prediction = (page: Page) => canvas(page).locator('.react-flow__node[data-id="PREDICTION"]');
 
 async function settle(page: Page) {
@@ -58,7 +58,7 @@ async function openEgo(page: Page, model: string) {
   await settle(page);
 }
 
-async function choose(page: Page, menu: ReturnType<typeof viewMenu>, value: string) {
+async function choose(page: Page, menu: { selectOption: (value: string) => Promise<unknown> }, value: string) {
   await startClock(page);
   await menu.selectOption(value);
   await settle(page);
@@ -101,7 +101,7 @@ test.describe("a Custom layout opens each node where it was saved (#503)", { tag
       await toggle(page).click();
       await settle(page);
     }
-    await expect(toggle(page)).toHaveText("Layout: Custom");
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
 
     // Drop PREDICTION partly onto CONTEXT [NORMALIZED]: its top left corner
     // a third of the way across that node and halfway down.
@@ -151,7 +151,7 @@ test.describe("a Custom layout opens each node where it was saved (#503)", { tag
     // It opens in the flattened view, which has no positions saved; the
     // nested view has, and is Custom.
     await nestedWithEmOpen(fresh);
-    await expect(toggle(fresh)).toHaveText("Layout: Custom");
+    await expect(fresh.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
     const reopened = await placeOf(fresh);
     expect(Math.abs(reopened.x - saved.x), `x: drawn ${reopened.x}, saved ${saved.x}`).toBeLessThanOrEqual(1);
     expect(Math.abs(reopened.y - saved.y), `y: drawn ${reopened.y}, saved ${saved.y}`).toBeLessThanOrEqual(1);

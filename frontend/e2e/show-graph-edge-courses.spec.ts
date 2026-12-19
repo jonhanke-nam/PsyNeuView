@@ -1,4 +1,4 @@
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutSwitchFrom, layoutStyleControl } from "./test-base";
 import path from "path";
 import { fileURLToPath } from "url";
 import type { Page } from "@playwright/test";
@@ -24,7 +24,7 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   const edges = page.locator(".react-flow__edge");
   await expect(curved).toHaveCount(0);
 
-  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await layoutStyleControl(page).selectOption("showgraph");
   // Every Stroop projection is one show_graph draws.
   const total = await edges.count();
   expect(total).toBeGreaterThan(0);
@@ -45,7 +45,7 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   await expect(curved).toHaveCount(total - 1);
 
   // Any other layout clears the courses.
-  await page.locator('select:has(option[value="showgraph"])').selectOption("layered");
+  await layoutStyleControl(page).selectOption("layered");
   await expect(curved).toHaveCount(0);
 });
 
@@ -94,7 +94,7 @@ test("show_graph's answer arriving mid-drag doesn't cancel the drag @ci", async 
   const total = await page.locator(".react-flow__edge").count();
   expect(total).toBeGreaterThan(1);
 
-  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await layoutStyleControl(page).selectOption("showgraph");
   await ready;
   const busy = page.getByTestId("busy-indicator");
   await expect(busy).toHaveAttribute("data-visible", "true", { timeout: 10000 });
@@ -151,7 +151,7 @@ test("a slow show_graph answer still shows the whole graph @ci", async ({ page }
   const curved = page.locator(".react-flow__edge path.pnv-edge-showgraph");
   const total = await page.locator(".react-flow__edge").count();
 
-  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await layoutStyleControl(page).selectOption("showgraph");
   await ready;
   // Longer than the view keeps fitting a newly picked layout (1.5 s).
   await page.waitForTimeout(2500);
@@ -199,8 +199,8 @@ async function openInAutoWithShowGraphHeld(page: Page) {
   await prompt.fill(DEMO);
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-  await expect(page.locator('select:has(option[value="showgraph"])')).toHaveValue("showgraph");
-  await expect(page.getByRole("button", { name: "Layout: Auto" })).toBeVisible();
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
+  await expect(layoutSwitchFrom(page, "auto")).toBeVisible();
   await ready;
   return release;
 }

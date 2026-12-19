@@ -94,14 +94,19 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await page.getByTestId("history-button").click();
     await escapeClosesDialog(page, page.getByTestId("history-panel"));
 
-    // Advanced Graph View Options (#123): a panel with the fixed header,
-    // anchored to its button, like History.
-    await page.getByTestId("graph-view-options-button").click();
-    await escapeClosesDialog(page, page.getByTestId("graph-view-options-menu"));
-
-    // Graph Style (#863), the Style tab until then: the same kind of panel.
-    await page.getByTestId("graph-style-button").click();
-    await escapeClosesDialog(page, page.getByTestId("graph-style-menu"));
+    // The graph toolbar's menus (#607): panels with the fixed header,
+    // anchored to their buttons, like History.
+    for (const [button, menu] of [
+      ["layout-automatic-menu-button", "layout-automatic-menu"],
+      ["layout-custom-menu-button", "layout-custom-menu"],
+      ["graph-show-button", "graph-show-menu"],
+      ["graph-nodes-button", "graph-nodes-menu"],
+      ["graph-lines-button", "graph-lines-menu"],
+      ["graph-colors-button", "graph-colors-menu"],
+    ]) {
+      await page.getByTestId(button).click();
+      await escapeClosesDialog(page, page.getByTestId(menu));
+    }
 
     await page.getByTestId("snippet-menu-button").click();
     await escapeClosesMenu(page, page.getByTestId("snippet-menu"));

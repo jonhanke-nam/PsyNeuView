@@ -78,6 +78,7 @@ async function expectFlips(page: Page, panel: PanelUnderTest, act: () => Promise
 
 async function layoutRow(page: Page, testid: string) {
   await page.getByTestId("layout-menu-button").click();
+  await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
   await page.getByTestId("layout-menu-list").getByTestId(testid).click();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
@@ -85,9 +86,9 @@ async function layoutRow(page: Page, testid: string) {
 
 async function preset(page: Page, label: string) {
   await page.getByTestId("layout-menu-button").click();
-  // The presets are in View ▸ Layouts (#712).
-  await page.getByTestId("view-menu-layouts").click();
-  await page.getByTestId("view-menu-layouts-list").getByRole("menuitem", { name: label, exact: true }).click();
+  await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
+  // The arrangements are in View ▸ Panels (#712, #607).
+  await page.getByTestId("view-menu-panels-list").getByRole("menuitem", { name: label, exact: true }).click();
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
 }
 

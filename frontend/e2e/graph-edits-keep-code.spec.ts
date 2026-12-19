@@ -77,7 +77,7 @@ async function dragConnect(page: Page, from: string, to: string) {
   await page.mouse.up();
 }
 async function dragPort(page: Page, from: string, to: string) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-nodes-button").click();
   const box = page.getByTestId("toolbar-show-ports");
   if (!(await box.isChecked())) await box.click();
   await page.keyboard.press("Escape");

@@ -43,7 +43,7 @@ const BASELINE = {
   orientationButtons: 30,
   fileBrowserOpen: 30, // was 28 at 12px text; now 30, level with the path field
   appToolbarButton: 26, // Open ▾, Save, Layout ▾, Tutorials ▾; since #109 also ⚙, ↩ ↪ and History (were 21 and 17)
-  graphToolbarButton: 21, // Layout: Auto/Custom, Advanced Graph View Options ▾ (were Roles, More ▾)
+  graphToolbarButton: 21, // the layout switch, Show ▾, Nodes ▾, Lines ▾, Colors ▾ (#607; were Roles, More ▾)
   portHeaderButton: 13, // the Inspector's Inputs + / Outputs +
   portHeaderRow: 13,
   addExecutionCondition: 21,
@@ -197,11 +197,18 @@ test("the Inspector and the toolbars keep their row heights", { tag: "@ci" }, as
   for (const t of firstRow) {
     expect.soft(Math.abs(t.top - firstRow[0].top), `${t.what} sits level with the rest of the toolbar`).toBeLessThanOrEqual(1);
   }
-  // The view toggles moved into Advanced Graph View Options (#123); its
-  // button and Layout: Auto/Custom keep the toggles' height.
-  await expectHeight(page.getByTestId("graph-view-options-button"), BASELINE.graphToolbarButton, "Advanced Graph View Options ▾");
-  await expectHeight(page.getByTestId("graph-style-button"), BASELINE.graphToolbarButton, "Graph Style ▾ (#863)");
-  await expectHeight(page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ }), BASELINE.graphToolbarButton, "Layout: Auto/Custom");
+  // The graph toolbar's menus (#607) and the layout switch keep the
+  // toggles' height (#123).
+  for (const [id, what] of [
+    ["graph-show-button", "Show ▾"],
+    ["graph-nodes-button", "Nodes ▾"],
+    ["graph-lines-button", "Lines ▾"],
+    ["graph-colors-button", "Colors ▾"],
+    ["layout-switch-automatic", "Automatic, in the layout switch"],
+    ["layout-switch-custom", "Custom, in the layout switch"],
+  ] as const) {
+    await expectHeight(page.getByTestId(id), BASELINE.graphToolbarButton, what);
+  }
 
   await clickCanvasNode(page, "B");
   await page.getByTestId("tab-inspector").click();

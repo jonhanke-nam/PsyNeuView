@@ -258,6 +258,7 @@ for (const model of MODELS) {
 
       // View ▸ Panels ▸ Reset panels: back to the top-left.
       await page.getByTestId("layout-menu-button").click();
+      await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
       await page.getByTestId("layout-menu-reset-panels").click();
       await expectInCorner(page, await shownLegend(page), "tl", "after Reset panels");
     });
@@ -297,6 +298,7 @@ test.describe("the corner the Legend starts in is a setting (#593)", { tag: "@ci
 
     // Reset panels: in the chosen corner, wholly on screen, and the notice says so.
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-reset-panels").click();
     await expect(page.getByTestId("notification-message").filter({ hasText: "Panels reset" })).toContainText(
       "the Legend in the top-right corner",

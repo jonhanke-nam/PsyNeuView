@@ -58,7 +58,7 @@ test("the Tutorials, File, Edit and View menus and their submenus open above the
     // The menu bar (#712): File, Edit and View, and their submenus.
     ["open-menu", "open-menu-list", ["file-menu-open", "file-menu-recent", "file-menu-import"]],
     ["edit-menu-button", "edit-menu-list", []],
-    ["layout-menu-button", "layout-menu-list", ["view-menu-layouts"]],
+    ["layout-menu-button", "layout-menu-list", ["view-menu-panels"]],
     // The tutorials list in the PsyNeuView and Help menus (#772).
     ["app-menu-button", "app-menu-list", ["app-menu-tutorials"]],
     ["help-menu-button", "help-menu-list", ["help-menu-tutorials"]],

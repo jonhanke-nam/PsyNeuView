@@ -6,7 +6,7 @@
  * New Model (#704): three TransferMechanisms placed from the palette and
  * named colors, response and words; all given two units, response made
  * Logistic, words given slope 1.5; and two MappingProjections drawn from the
- * palette, colors to response and words to response. Reset Custom Layout
+ * palette, colors to response and words to response. Custom ▾ ▸ Rearrange from the automatic style…
  * then draws the inputs below the response (#212). Then the notebook's
  * congruent and incongruent trials. Renamed in the Inspector, each node's
  * variable takes the new name too (#699). This asserts every output the

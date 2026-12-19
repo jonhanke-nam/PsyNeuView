@@ -375,17 +375,17 @@ test.describe("Every tutorial starts clean", { tag: "@ci" }, () => {
     await page.goto("/");
     await openFromMenu(page, OTHER);
     await expect(page.getByText("Loaded demo: Hopfield Network")).toBeVisible({ timeout: 60_000 });
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-nodes-button").click();
     await page.getByTestId("graph-view-option-names").uncheck();
     await page.keyboard.press("Escape");
 
     await startSelecting(page);
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-nodes-button").click();
     await expect(page.getByTestId("graph-view-option-names")).toBeChecked();
     await page.keyboard.press("Escape");
 
     await page.getByTestId("tour-dismiss").click();
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-nodes-button").click();
     await expect(page.getByTestId("graph-view-option-names")).not.toBeChecked();
   });
 });

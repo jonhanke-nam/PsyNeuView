@@ -26,7 +26,7 @@
  * `test-results/show-graph-agreement/` — run it before a release and look at
  * the sheets. The @ci test holds a few representative models to thresholds.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl } from "./test-base";
 import {
   REFERENCE_MODELS,
   drawnOutlines,
@@ -160,8 +160,7 @@ function captureShowGraph(page: Page): {
   return { all, refused, settle: () => Promise.all(pending).then(() => {}) };
 }
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 async function cutOffAfterFit(page: Page): Promise<string[]> {
   const canvas = page.getByTestId("graph-canvas");
   const pane = (await canvas.locator(".react-flow").boundingBox())!;

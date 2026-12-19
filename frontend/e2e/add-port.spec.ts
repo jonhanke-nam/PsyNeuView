@@ -48,7 +48,7 @@ test.describe("Add a port to a mechanism (#656)", { tag: "@ci" }, () => {
     const file = await openModel(page);
 
     // Show ports, so the new port's dot is drawn.
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-nodes-button").click();
     const showPorts = page.getByTestId("toolbar-show-ports");
     if (!(await showPorts.isChecked())) await showPorts.click();
     await page.keyboard.press("Escape");

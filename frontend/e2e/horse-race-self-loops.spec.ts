@@ -8,7 +8,7 @@
  * every loop was about three times show_graph's. TASK's stays off the right on
  * purpose: there it would cross the two lines between TASK and COLORS HIDDEN.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import { loaded, openModel, settledBoxes } from "./showGraphViews";
 import { readGeometry } from "./nothingHiddenRead";
 import { loopLook } from "../src/utils/layoutAgreement";
@@ -43,13 +43,13 @@ test("the horse race's self-loops sit on the right, as show_graph's do, travel d
   await page.goto("/");
   await closePalette(page);
   await openModel(page, "reference_models/Cohen_Huston1994_horse_race.py");
-  const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+  const custom = layoutSwitchFrom(page, "custom");
   if (await custom.isVisible().catch(() => false)) {
     await Promise.all([loaded(page), custom.click()]);
     await settledBoxes(page);
   }
   // The suite starts in Layered; the layout under test is chosen here.
-  const layout = page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+  const layout = layoutStyleControl(page);
   await layout.selectOption("showgraph");
   // Its lines are drawn on show_graph's own courses: the layout has landed.
   await expect(page.locator("path.pnv-edge-showgraph")).toHaveCount(11, { timeout: 30_000 });

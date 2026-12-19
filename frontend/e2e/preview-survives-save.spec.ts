@@ -11,7 +11,7 @@
  * Here the save's answer is held back, so the window is as wide as we like,
  * and the layout is asked for inside it.
  */
-import { readOnlyTest as test, expect, saveModel } from "./test-base";
+import { readOnlyTest as test, expect, saveModel, layoutStyleControl } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -69,7 +69,7 @@ test("the Like show_graph layout asked during a save still gets its answer (#160
   expect(readFileSync(model, "utf8")).toContain("extra_mech");
 
   const answer = page.waitForResponse((r) => r.url().includes("/api/model/show-graph"));
-  await page.locator("select").filter({ hasText: "Like show_graph" }).first().selectOption("showgraph");
+  await layoutStyleControl(page).selectOption("showgraph");
   const graph = await answer;
   release();
 
