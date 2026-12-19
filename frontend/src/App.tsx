@@ -18,7 +18,7 @@ import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
 import { ShowGraphTabNotice } from "./components/common/ShowGraphTabNotice";
 import { useShowGraphTabStore } from "./stores/showGraphTabStore";
 import { SHOW_GRAPH_TAB_NOTE } from "./utils/showGraphTabSetting";
-import { DEVELOPER_TAB_STYLE } from "./components/common/DeveloperBadge";
+import { DEVELOPER_LABEL_STYLE } from "./components/common/DeveloperBadge";
 import { TraceControls } from "./components/graph/TraceControls";
 import { ScheduleQuestion } from "./components/inspector/scheduling/ScheduleQuestion";
 import { AssistantPanel } from "./components/assistant/AssistantPanel";
@@ -530,7 +530,7 @@ function TabButton({
   tip?: string;
   /** #864: a tab on its way out: its label stays muted even when chosen. */
   secondary?: boolean;
-  /** #856: a tab there because of a developer's setting, drawn as DEVELOPER_TAB_STYLE says. */
+  /** #856: a tab there because of a developer's setting, drawn as DEVELOPER_LABEL_STYLE says. */
   developer?: boolean;
 }) {
   const testId = `tab-${label.toLowerCase().replace(/\s+/g, "-")}`;
@@ -557,7 +557,7 @@ function TabButton({
         fontSize: "var(--pnv-fs-12)",
         fontWeight: active ? 600 : 400,
         color: active && !secondary ? "var(--pnv-primary-text)" : "var(--pnv-text-muted)",
-        ...(developer ? DEVELOPER_TAB_STYLE : null),
+        ...(developer ? DEVELOPER_LABEL_STYLE : null),
         background: "none",
         border: "none",
         borderBottom: active ? "2px solid var(--pnv-primary)" : "2px solid transparent",

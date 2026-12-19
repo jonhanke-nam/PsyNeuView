@@ -28,8 +28,9 @@ steps:
     instruct: >-
       Developer mode is on for this walkthrough; it goes back to how it was
       when the walkthrough ends. While it is on, this Developer badge shows in
-      the toolbar, and everything the mode adds carries the same badge. Click
-      the badge for a menu: turn the mode off, or open its settings.
+      the toolbar, and everything the mode adds is marked in purple: purple
+      names in menus, the same badge in Settings. Click the badge for a menu:
+      turn the mode off, or open its settings.
     say: >-
       Developer mode is on. The badge in the toolbar says so, and marks
       everything it adds.

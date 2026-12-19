@@ -160,7 +160,8 @@ function DeveloperModeRow() {
           rather than the main ones.
         </p>
         <p style={{ margin: 0 }}>
-          Everything it adds carries the <DeveloperBadge style={{ marginLeft: 0 }} /> badge, and the toolbar
+          Everything it adds is marked in purple: a purple name in a menu, the{" "}
+          <DeveloperBadge style={{ marginLeft: 0 }} /> badge in Settings, and the toolbar
           shows "Developer" while it is on. Turning it off hides those parts again; nothing is deleted or
           changed. Off by default.
         </p>
