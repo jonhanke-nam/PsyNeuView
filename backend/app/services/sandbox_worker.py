@@ -3657,7 +3657,44 @@ def task_palette_check(params):
         )
     except Exception:
         pass
-    return {"unavailable": out, "pnl_version": version}
+    return {"unavailable": out, "pnl_version": version, "pec_parameter_spaces": pec_parameter_space_form()}
+
+
+#: Where PsyNeuLink keeps its reading of a ParameterEstimationComposition's
+#: search spaces, from its devel of December 2026 on (#893).
+_PEC_SPACE_MODULE = "psyneulink.core.components.functions.nonstateful.parameterspace"
+
+
+def pec_parameter_space_form():
+    """How this PsyNeuLink wants a ParameterEstimationComposition's search
+    spaces written (#893): ``"list"`` (``{(param, mech): [1, 2]}``, PsyNeuLink
+    0.20 and 0.21) or ``"dict"`` (``{(param, mech): {'bounds': (1, 2)}}``,
+    ``{'bounds': ..., 'step': ...}`` or ``{'values': [...]}``; its devel from
+    commit b41bfb142e on, which refuses a bare list).
+
+    A real check, not a version number (a source checkout reports versions
+    such as 0.21.1.0+33.gb41bfb1): hand PsyNeuLink's own reader a bare list
+    and see whether it refuses it, or accepts it only with a warning that it
+    is going away. If the reader is there but can't be called as expected,
+    its module being there is the answer.
+    """
+    try:
+        from psyneulink.core.components.functions.nonstateful.parameterspace import _parse_parameter_space
+    except ImportError:
+        try:
+            present = importlib.util.find_spec(_PEC_SPACE_MODULE) is not None
+        except (ImportError, ValueError):
+            present = False
+        return "dict" if present else "list"
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        try:
+            _parse_parameter_space([1, 2])
+        except Exception:
+            return "dict"
+    if any(issubclass(w.category, (DeprecationWarning, FutureWarning)) for w in caught):
+        return "dict"
+    return "list"
 
 
 def task_scheduling_conditions(params):
