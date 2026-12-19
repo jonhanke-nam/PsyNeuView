@@ -256,10 +256,10 @@ for (const model of MODELS) {
       expect(Math.abs(c3.x1 - resized.x1 - offset.x), "the offset kept after a resize").toBeLessThanOrEqual(2);
       expect(Math.abs(c3.y1 - resized.y1 - offset.y), "the offset kept after a resize").toBeLessThanOrEqual(2);
 
-      // View ▸ Reset panel layout: back to the top-left.
+      // View ▸ Panels ▸ Reset panels: back to the top-left.
       await page.getByTestId("layout-menu-button").click();
       await page.getByTestId("layout-menu-reset-panels").click();
-      await expectInCorner(page, await shownLegend(page), "tl", "after Reset panel layout");
+      await expectInCorner(page, await shownLegend(page), "tl", "after Reset panels");
     });
   });
 }
@@ -295,15 +295,15 @@ test.describe("the corner the Legend starts in is a setting (#593)", { tag: "@ci
     await chooseStartCorner(page, "tr");
     await expectInCorner(page, legendPanel(page), "br", "after the setting changed", 200);
 
-    // Reset panel layout: in the chosen corner, wholly on screen, and the notice says so.
+    // Reset panels: in the chosen corner, wholly on screen, and the notice says so.
     await page.getByTestId("layout-menu-button").click();
     await page.getByTestId("layout-menu-reset-panels").click();
-    await expect(page.getByTestId("notification-message").filter({ hasText: "Panel layout reset" })).toContainText(
+    await expect(page.getByTestId("notification-message").filter({ hasText: "Panels reset" })).toContainText(
       "the Legend in the top-right corner",
     );
     const shown = await shownLegend(page);
-    await expectInCorner(page, shown, "tr", "after Reset panel layout");
-    await expectOnScreen(page, shown, "after Reset panel layout");
+    await expectInCorner(page, shown, "tr", "after Reset panels");
+    await expectOnScreen(page, shown, "after Reset panels");
 
     // Not moved by hand now: a setting change moves it there at once.
     await chooseStartCorner(page, "bl");

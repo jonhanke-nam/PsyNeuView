@@ -49,7 +49,7 @@ code editor and the Inspector panel normally stays on screen; a notice says so
 if you try to hide the last one.
 
 Every panel opens next time as you left it, the Components panel included,
-open or folded. **View ▸ Reset panel layout** (also a button in Settings ▸
+open or folded. **View ▸ Panels ▸ Reset panels** (also a button in Settings ▸
 Appearance ▸ Panels) puts them all back as on a new install: the graph alone
 at the default sizes, and the Components panel as **How the panel starts**
 says. A notice says what was reset, with an Undo.

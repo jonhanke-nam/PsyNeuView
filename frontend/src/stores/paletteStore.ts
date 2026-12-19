@@ -16,7 +16,7 @@
  * strip, by default. Opening or folding it during a session holds for that
  * session only; it isn't carried over to the next launch. The key that used
  * to remember it (psyneuview_palette_open, #553/#582) is no longer read, and
- * is cleared at load. View ▸ Reset panel layout (`resetOpen`) puts it back as
+ * is cleared at load. View ▸ Panels ▸ Reset panels (`resetOpen`) puts it back as
  * the setting says. The old remembered strip (psyneuview_palette_compact) is
  * no longer read either.
  */
@@ -198,7 +198,7 @@ export const LS_OPEN = "psyneuview_palette_open";
 
 /**
  * #718: the open panel's width, dragged on its edge and remembered with its
- * other remembered state; Reset panel layout forgets it. 220 to 480 px, and
+ * other remembered state; Reset panels forgets it. 220 to 480 px, and
  * never more than 40% of the window (the smaller wins, the minimum above
  * all). The strip's width is its own and doesn't change.
  */
@@ -349,12 +349,12 @@ interface PaletteState {
   panelWidth: number;
   /** Set the width; `remember` false while a drag is under way, true when it ends. */
   setPanelWidth: (width: number, remember?: boolean) => void;
-  /** Back to the default width, forgotten (double-click or Home on the edge; Reset panel layout). */
+  /** Back to the default width, forgotten (double-click or Home on the edge; Reset panels). */
   resetPanelWidth: () => void;
 
   setOpen: (open: boolean) => void;
   toggleOpen: () => void;
-  /** Open or fold it as the starting setting says, as at launch (View ▸ Reset panel layout). */
+  /** Open or fold it as the starting setting says, as at launch (View ▸ Panels ▸ Reset panels). */
   resetOpen: () => void;
   setCompact: (compact: boolean) => void;
   toggleCompact: () => void;

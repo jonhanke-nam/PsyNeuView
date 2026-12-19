@@ -116,7 +116,7 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
       "Inspector / tabs",
       "Components panel (open)",
       "Layouts",
-      "Reset panel layout",
+      "Reset panels",
       "Fit the graph",
       "Actual size",
       "Tidy inputs and outputs",

@@ -5,7 +5,7 @@
  * Two things decide it:
  *  - **Legend starts in**, Settings ▸ Appearance ▸ Canvas controls: the
  *    default corner (top left unless chosen), used on first open and after
- *    View ▸ Reset panel layout. Changing it moves a Legend nobody has
+ *    View ▸ Panels ▸ Reset panels. Changing it moves a Legend nobody has
  *    moved there at once.
  *  - **Where the person put it**: dragged, or sent to a corner with the
  *    arrow keys. That place wins over the setting until a reset forgets it.
@@ -74,7 +74,7 @@ interface LegendAnchorState {
   restorePlaced: (placed: LegendAnchor | null) => void;
   /** The setting. A Legend nobody has moved goes there at once. */
   setStartCorner: (corner: Corner) => void;
-  /** Forget the person's place: back to the setting's corner (Reset panel layout). */
+  /** Forget the person's place: back to the setting's corner (Reset panels). */
   reset: () => void;
 }
 
