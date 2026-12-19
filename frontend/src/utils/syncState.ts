@@ -26,6 +26,8 @@ export interface SyncInputs {
   lastAppliedAt: number | null;
   /** The user paused watching from the indicator's popover (#103). */
   paused?: boolean;
+  /** Why the server last refused to watch the file, when it said (#605 B11). */
+  refusedReason?: string | null;
   now: number;
 }
 
@@ -33,6 +35,8 @@ export interface SyncState {
   kind: SyncKind;
   label: string;
   hint: string;
+  /** The watched file's name, shown after "Watching" (#605 decision 4). */
+  file?: string;
 }
 
 /** How long "reloaded" lingers before falling back to "watching". */
@@ -75,12 +79,32 @@ export function deriveSyncState(i: SyncInputs): SyncState {
     };
   }
   if (!i.watchedPath) {
+    // B11: the server's own reason, when it refused.
+    if (i.refusedReason) {
+      return {
+        kind: "off",
+        label: "Not watching",
+        hint:
+          `The server couldn't watch this file: ${i.refusedReason}. Edits made outside PsyNeuView ` +
+          "will not appear here.",
+      };
+    }
     return {
       kind: "off",
       label: "Not watching",
       hint:
         "Connected, but the server has not confirmed it is watching this file, so edits made outside " +
         "PsyNeuView will not appear here.",
+    };
+  }
+  // B10: right after opening another file, the confirmation is still the
+  // previous file's. Not this one's until the server says so.
+  if (i.watchedPath !== i.filePath) {
+    return {
+      kind: "off",
+      label: "Not watching yet",
+      hint:
+        `PsyNeuView has asked to watch ${basename(i.filePath)}, and the server hasn't confirmed it yet.`,
     };
   }
 
@@ -94,7 +118,8 @@ export function deriveSyncState(i: SyncInputs): SyncState {
 
   return {
     kind: "watching",
-    label: "Watching for changes",
+    label: `Watching ${basename(i.watchedPath)}`,
+    file: basename(i.watchedPath),
     hint:
       `PsyNeuView is watching this file (${basename(i.watchedPath)}). ` +
       "Edits made outside PsyNeuView appear here automatically.",

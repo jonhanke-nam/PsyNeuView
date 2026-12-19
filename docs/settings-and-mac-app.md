@@ -173,7 +173,7 @@ How the app looks and feels, remembered per browser:
 #### Open menu
 
 - only the sections' order and which catalogs under development show
-- the ones under development always stay below the everyday sections, and carry the Developer badge when developer mode is what shows them
+- the ones under development always stay below the everyday sections, and have purple names in File ▸ Open (with the Developer badge on their rows here) when developer mode is what shows them (#856)
 
 #### Folders (#1295)
 

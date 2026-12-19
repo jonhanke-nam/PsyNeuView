@@ -142,6 +142,7 @@ import { Group, SettingLabel, mutedStyle } from "./shared";
 import { DEFAULT_TOOLBAR_GROUPS, TOOLBAR_GROUP_CHOICES, isToolbarGroups, useToolbarGroupsStore } from "@/stores/toolbarGroupsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { modelHasOwnStyle } from "@/utils/modelLayoutChoice";
+import { StatusBarWarningsRow } from "./StatusBarWarningsSetting";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -164,6 +165,9 @@ export function AppearanceSection() {
         <div style={{ marginTop: 14 }}>
           <ToolbarGroupsRow />
         </div>
+      </Group>
+      <Group id="status-bar" title="Status bar">
+        <StatusBarWarningsRow />
       </Group>
       <Group id="pointer" title="Pointer">
         <GraphPointerRow />

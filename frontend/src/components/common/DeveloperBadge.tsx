@@ -1,27 +1,58 @@
 /**
- * The one mark for "developer mode only". (#1291)
+ * The marks for developer things. (#1291, #856)
  *
  * Developer mode shows extra things — catalogs under development in the Open
- * menu, the Developer / Tests entry, developer settings. Nothing used to say
- * they were there because of developer mode, so someone with it on saw more
- * than a regular user and couldn't tell why. This badge goes wherever
- * developer mode adds something, in one colour (the purple the Developer /
- * Tests entry already used), with a tooltip that explains itself.
+ * menu, the Developer / Tests entry, developer settings — and some developer
+ * settings add things of their own (the show_graph tab). Nothing used to say
+ * they were there for developers, so someone saw more than a regular user and
+ * couldn't tell why. Purple marks them all, in one colour (`--pnv-developer`),
+ * two ways:
  *
- * Two readings, chosen by `audience`:
- *  - "developer-mode" (default): shown because developer mode is on. For things
- *    that appear only while it is on.
- *  - "developers": a developer's setting. For the Developer section's own
- *    settings, which are listed whether or not the mode is on.
+ *  - **Tabs and menu items: a purple label** (#856), no badge, stripe or bar,
+ *    which would crowd a tab bar or a menu row. `DeveloperLabel` (or
+ *    `DEVELOPER_LABEL_STYLE` where the whole row is the label, such as a tab)
+ *    draws it; the tooltip starts "Developer:" (`developerTip`) and the
+ *    accessible name ends ", developer" (", developer tab" for a tab).
+ *  - **Settings rows and group headings: this badge**, with a tooltip that
+ *    explains itself. Two readings, chosen by `audience`:
+ *     - "developer-mode" (default): shown because developer mode is on. For
+ *       things that appear only while it is on.
+ *     - "developers": a developer's setting. For the Developer section's own
+ *       settings, which are listed whether or not the mode is on.
  *
- * The list of everything developer mode changes is in
- * docs/settings-etiquette.md; a new developer-only thing is added there and
- * gets this badge.
+ * Settings ▸ Developer says at its top what the purple means. The list of
+ * everything developer mode changes is in docs/settings-etiquette.md, and the
+ * rule in docs/ui-style-conventions.md; a new developer-only thing is added
+ * there and gets one of these marks.
  */
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export const DEVELOPER_BADGE_COLOR = "var(--pnv-developer)";
+
+/**
+ * The purple label of a developer tab or menu item (#856), defined once: to
+ * change how developer tabs and menu items look, change it here.
+ */
+export const DEVELOPER_LABEL_STYLE: CSSProperties = { color: DEVELOPER_BADGE_COLOR };
+
+/** A developer tab or menu item's tooltip: "Developer: …". */
+export function developerTip(text: string): string {
+  return `Developer: ${text}`;
+}
+
+/**
+ * A developer menu item's name, in purple, read aloud with ", developer" at
+ * its end (#856).
+ */
+export function DeveloperLabel({ children }: { children: ReactNode }) {
+  return (
+    <span data-developer="true" style={DEVELOPER_LABEL_STYLE}>
+      {children}
+      <span className="pnv-sr-only">, developer</span>
+    </span>
+  );
+}
 
 const TITLES = {
   "developer-mode": "Shown because developer mode is on; regular users don't see this",

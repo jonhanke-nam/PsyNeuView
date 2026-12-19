@@ -77,7 +77,7 @@ test("EGO flattened: an edit saved on disk leaves the view, EM and the graph as 
   await prompt.fill(file);
   await prompt.press("Enter");
   await expectFlattenedAndOpen(page);
-  await expect(page.getByText("Watching for changes")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="sync-indicator"][data-sync-kind="watching"]')).toBeVisible({ timeout: 30_000 });
   const before = await settled(page);
   expect(before.nodes).toContain("PREDICTION");
 

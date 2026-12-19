@@ -8,9 +8,10 @@
  * the panel and centred when it arrives, and re-fitted as the panel changes
  * size, until the user zooms or pans it themselves (#526).
  *
- * #864: the tab is on its way out. It stays, working as before, only to
- * compare PsyNeuLink's own picture with PsyNeuView's graph; a line at its top
- * says so (SHOW_GRAPH_RETIRING_NOTE, also the tab's tooltip).
+ * #856: the tab is a developer's setting (Settings ▸ Developer ▸ Show
+ * PsyNeuLink's show_graph tab), for checking PsyNeuView's graph against
+ * PsyNeuLink's own picture; a line at its top says so (SHOW_GRAPH_TAB_NOTE,
+ * also the tab's tooltip).
  */
 
 import { EmptyModelNotice, useEmptyModel } from "@/components/common/EmptyModel";
@@ -25,6 +26,7 @@ import { useOutOfDate } from "@/stores/outOfDateStore";
 import { rebuildGraph } from "@/utils/graphView";
 import { errorDetail } from "@/utils/errorDetail";
 import { Button } from "@/components/common/Button";
+import { SHOW_GRAPH_TAB_NOTE } from "@/utils/showGraphTabSetting";
 import {
   centredPan,
   fitPlacement,
@@ -35,14 +37,11 @@ import {
   type Size,
 } from "@/utils/showGraphFit";
 
-/** #864: why the show_graph tab is there, and that it is going. */
-export const SHOW_GRAPH_RETIRING_NOTE =
-  "PsyNeuLink's own drawing, kept for comparison with the graph. It will be removed in a later version.";
-
-function RetiringNote() {
+/** #856: what the show_graph tab is for, and where its setting is. */
+function TabNote() {
   return (
     <div
-      data-testid="show-graph-retiring-note"
+      data-testid="show-graph-tab-note"
       style={{
         padding: "6px 12px",
         fontSize: "var(--pnv-fs-12)",
@@ -51,7 +50,7 @@ function RetiringNote() {
         flexShrink: 0,
       }}
     >
-      {SHOW_GRAPH_RETIRING_NOTE}
+      {SHOW_GRAPH_TAB_NOTE}
     </div>
   );
 }
@@ -466,7 +465,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
   if (!filePath) {
     return (
       <>
-        <RetiringNote />
+        <TabNote />
         <div style={{ padding: 16, color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
           Load a model to see its show_graph output.
         </div>
@@ -484,7 +483,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
         fontSize: "var(--pnv-fs-13)",
       }}
     >
-      <RetiringNote />
+      <TabNote />
       {/* Option toggles */}
       <div
         style={{

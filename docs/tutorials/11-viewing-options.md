@@ -120,9 +120,10 @@ composition, the Inspector shows its
 
 ## Further reading
 
-The bottom panel's last tab, **show_graph (to be removed)**, shows
-PsyNeuLink's own drawing of the model, kept for comparison with the graph. It
-will be removed in a later version (#864), so don't come to rely on it.
+PsyNeuLink's own drawing of the model, for checking PsyNeuView's graph
+against it, is a developer's setting: with **Settings ▸ Developer ▸ Show
+PsyNeuLink's show_graph tab** on, it is the bottom panel's last tab,
+**show_graph** (#856). It is off by default.
 
 PsyNeuView visualizes the model; for the underlying concepts and full API, see the PsyNeuLink docs on [`Composition.show_graph`](https://princetonuniversity.github.io/PsyNeuLink/Composition.html) and [AutodiffComposition](https://princetonuniversity.github.io/PsyNeuLink/AutodiffComposition.html) (the PyTorch view).
 

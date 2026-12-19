@@ -45,6 +45,23 @@ describe("shouldShowUpdateNotice (PsyNeuView-MacApp#6)", () => {
     const later = { version: "0.6.0", at: NOW };
     expect(shouldShowUpdateNotice({ available: true, version: "0.6.1" }, later, NOW + 1)).toBe(true);
   });
+  it("Later on an available update doesn't hide the ready notice that follows (#605 B9)", () => {
+    const later = { version: "0.6.0", at: NOW };
+    const ready = { ...waiting, readyToInstall: true };
+    expect(shouldShowUpdateNotice(waiting, later, NOW + 60_000)).toBe(false);
+    expect(shouldShowUpdateNotice(ready, later, NOW + 60_000)).toBe(true);
+    // Later on the ready notice itself hides it for the day.
+    expect(shouldShowUpdateNotice(ready, { ...later, stage: "ready" }, NOW + 60_000)).toBe(false);
+  });
+
+  it("keeps what Later was pressed on across a reload (#605 B9)", () => {
+    const store: Record<string, string> = {};
+    const s = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) };
+    saveDismissal("0.6.0", NOW, s, "ready");
+    expect(loadDismissal(s)).toEqual({ version: "0.6.0", at: NOW, stage: "ready" });
+    saveDismissal("0.6.0", NOW, s);
+    expect(loadDismissal(s)).toEqual({ version: "0.6.0", at: NOW });
+  });
 });
 
 describe("dismissal storage", () => {
@@ -171,8 +188,10 @@ describe("ready, available and updated notices (PsyNeuView-MacApp#79)", () => {
     expect(restartLabel({ available: true, readyToInstall: true })).toBe("Restart to update");
   });
 
-  it("Later puts off the ready notice too", () => {
-    expect(noticeKind({ ...waiting, readyToInstall: true }, null, { version: "0.6.0", at: NOW - 1000 }, NOW)).toBeNull();
+  it("Later on the ready notice puts it off; Later on available doesn't (#605 B9)", () => {
+    const ready = { ...waiting, readyToInstall: true };
+    expect(noticeKind(ready, null, { version: "0.6.0", at: NOW - 1000, stage: "ready" }, NOW)).toBeNull();
+    expect(noticeKind(ready, null, { version: "0.6.0", at: NOW - 1000 }, NOW)).toBe("ready");
   });
 
   it("says when the app last checked, and nothing for an app that doesn't say", () => {

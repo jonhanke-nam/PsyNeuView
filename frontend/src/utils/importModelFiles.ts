@@ -142,6 +142,8 @@ async function importPython(file: File): Promise<void> {
       data.sidecars,
     );
     if (data.starImportConverted) {
+      // #605 B5: the Auto-converted line, with Undo, for a dropped file too.
+      useModelStore.setState({ starImportConverted: true });
       notify.addNotification(
         "info",
         "Auto-converted: from psyneulink import * → import psyneulink as pnl",

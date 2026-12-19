@@ -88,6 +88,7 @@ Escape, which every row has.
 | Switch to (the PsyNeuLink list) | menu | `common/settings/SwitchListbox.tsx` | `pnl-switch-listbox` | Settings ▸ Developer ▸ Which PsyNeuLink is installed ▸ Switch to | click outside, a pick (Settings stays open) | takes focus |
 | New to PsyNeuView? (the orientation offer) | dialog | `common/OrientationOffer.tsx` | `orientation-offer` | the first launch in a browser | ×, click outside, any of its three answers | trap |
 | Install updates automatically? (the one-time offer) | dialog | `common/AutoInstallOffer.tsx` | `auto-install-offer` | the first launch of the Mac app after PsyNeuView-MacApp#79, until answered | ×, click outside (both: asked again next launch), either answer | trap |
+| The show_graph tab moved (the one-time notice) | dialog | `common/ShowGraphTabNotice.tsx` | `show-graph-tab-notice` | the first launch after the show_graph tab became a developer's setting (#856), for an existing user only; never a new install | ×, click outside, OK, Open the setting (all end it for good) | trap |
 | File menu (the Open menu until #712) | menu | `layout/Toolbar.tsx` | `open-menu-list` | File ▾; hovering File ▾ while another menu of the bar is open | the File button, click outside, a pick, Escape (an open submenu, File ▸ Open, Open Recent or Import, first) | takes focus |
 | Edit menu | menu | `layout/Toolbar.tsx` | `edit-menu-list` | Edit ▾ (#712), or hovering it while another menu of the bar is open | the Edit button, click outside, a pick | takes focus |
 | New model | dialog | `common/PromptModal.tsx` | `prompt-modal` | Open ▾ New Model | ×, click outside, Cancel, OK | trap |
@@ -124,7 +125,7 @@ Escape, which every row has.
 | Arrow context menu | menu | `graph/GraphMenus.tsx` | `edge-context-menu` | a secondary click on an arrow (#261) | click outside, a pick | leaves focus |
 | Canvas context menu | menu | `graph/GraphMenus.tsx` | `canvas-context-menu` | a secondary click on empty canvas (#261) | click outside, a pick | leaves focus |
 | Palette's compact flyout | menu | `graph/PaletteSidebar.tsx` | `palette-compact-flyout` | a category in the compact palette | click outside, the category again, its ‹ | leaves focus |
-| Watching for changes (the file-watch status) | dialog | `common/SyncIndicator.tsx` | `sync-popover` | the ● status at the right end of the diagnostics bar (#103) | ×, click outside, the status again | no trap |
+| Watching <file name> (the file-watch status) | dialog | `common/SyncIndicator.tsx` | `sync-popover` | the ● status at the right end of the diagnostics bar (#103) | ×, click outside, the status again | no trap |
 | What is out of date | dialog | `common/OutOfDateSummary.tsx` | `out-of-date-popover` | "N out of date" in the diagnostics bar, shown while something is out of date; Bring up to date when it will take long asks here (#724) | ×, click outside, the count again, Cancel, Bring up to date, a view's name | no trap |
 | Changes since the last version that built | dialog | `graph/LastGoodDiff.tsx` | `last-good-diff` | Compare with that version, on the stale-graph banner | ×, click outside | trap |
 | Changes since save | dialog | `common/ChangesSinceSaveDialog.tsx` | `changes-since-save` | the orange unsaved dot beside the model name; History ▸ Changes since save… | ×, click outside, Close | trap |

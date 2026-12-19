@@ -14,7 +14,11 @@ import { InspectorPanel } from "./components/inspector/InspectorPanel";
 import { ExecutionPanel } from "./components/inspector/ExecutionPanel";
 import { sectionKey, useSectionFolds } from "./stores/sectionFoldsStore";
 import { useTrialSetRequest } from "./utils/trialSets";
-import { SHOW_GRAPH_RETIRING_NOTE, ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
+import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
+import { ShowGraphTabNotice } from "./components/common/ShowGraphTabNotice";
+import { useShowGraphTabStore } from "./stores/showGraphTabStore";
+import { SHOW_GRAPH_TAB_NOTE } from "./utils/showGraphTabSetting";
+import { DEVELOPER_LABEL_STYLE } from "./components/common/DeveloperBadge";
 import { TraceControls } from "./components/graph/TraceControls";
 import { ScheduleQuestion } from "./components/inspector/scheduling/ScheduleQuestion";
 import { AssistantPanel } from "./components/assistant/AssistantPanel";
@@ -29,6 +33,7 @@ import { StatusBar } from "./components/common/StatusBar";
 import { TourBar } from "./components/common/TourBar";
 import { OrientationOffer } from "./components/common/OrientationOffer";
 import { DiagnosticPanel } from "./components/common/DiagnosticPanel";
+import { UpdateNoticeRow } from "./components/common/UpdateNoticeRow";
 import { useFileWatcher } from "./hooks/useFileWatcher";
 import { useShowGraphLayout } from "./hooks/useShowGraphLayout";
 import { useLayeredLayoutFit } from "./hooks/useLayeredLayoutFit";
@@ -105,6 +110,12 @@ export default function App() {
   useEffect(() => {
     if (!assistantOn && bottomTab === "assistant") setBottomTab("inspector");
   }, [assistantOn, bottomTab]);
+  // #856: the show_graph tab exists only while its developer's setting is on;
+  // turned off while it was chosen, the panel goes back to the Inspector.
+  const showGraphTab = useShowGraphTabStore((s) => s.shown);
+  useEffect(() => {
+    if (!showGraphTab && bottomTab === "showgraph") setBottomTab("inspector");
+  }, [showGraphTab, bottomTab]);
 
   // #1112: Cmd+I shows the Inspector, the Mac convention for Show Inspector.
   // Registered here because App owns which bottom tab is selected. The bottom
@@ -245,6 +256,8 @@ export default function App() {
         <BusyStatus />
         <Toolbar />
         <DiagnosticPanel />
+        {/* #605: the app update notice's own row, with or without a model. */}
+        <UpdateNoticeRow />
         <NotificationBar />
         <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
           {/* #533: the status strip ("Saving…", "Running…") lies over the top
@@ -363,20 +376,19 @@ export default function App() {
                                 onClick={() => setBottomTab("assistant")}
                               />
                             )}
-                            {/* TODO (#864, deciding #856): the show_graph tab is on its way
-                                out. It stays, working as before, only to compare
-                                PsyNeuLink's own drawing with the graph: last, muted,
-                                tagged "(to be removed)", and it says why on hover and
-                                at its top. Remove it in a later version. */}
-                            <TabButton
-                              label="show_graph"
-                              tag="(to be removed)"
-                              tip={SHOW_GRAPH_RETIRING_NOTE}
-                              secondary
-                              active={bottomTab === "showgraph"}
-                              outOfDate={outOfDateTabs.has("showgraph")}
-                              onClick={() => setBottomTab("showgraph")}
-                            />
+                            {/* #856: the show_graph tab, PsyNeuLink's own drawing, only
+                                with Settings ▸ Developer ▸ Show PsyNeuLink's show_graph
+                                tab on; marked as a developer's tab, last. */}
+                            {showGraphTab && (
+                              <TabButton
+                                label="show_graph"
+                                tip={SHOW_GRAPH_TAB_NOTE}
+                                developer
+                                active={bottomTab === "showgraph"}
+                                outOfDate={outOfDateTabs.has("showgraph")}
+                                onClick={() => setBottomTab("showgraph")}
+                              />
+                            )}
                             {/* #533: the empty part of the tab bar is a grip: drag it to
                                 the right or bottom edge to dock the panel there. */}
                             <PanelDockGrip dock={bottomDock} onDock={setBottomDock} areaTestId="split-inner" />
@@ -390,9 +402,11 @@ export default function App() {
                             <div data-testid="panel-execution" style={{ display: bottomTab === "execution" ? "block" : "none", height: "100%" }}>
                               <ExecutionPanel />
                             </div>
-                            <div style={{ display: bottomTab === "showgraph" ? "block" : "none", height: "100%" }}>
-                              <ShowGraphPanel active={bottomTab === "showgraph"} />
-                            </div>
+                            {showGraphTab && (
+                              <div style={{ display: bottomTab === "showgraph" ? "block" : "none", height: "100%" }}>
+                                <ShowGraphPanel active={bottomTab === "showgraph"} />
+                              </div>
+                            )}
                             {assistantOn && (
                               <div data-testid="panel-assistant" style={{ display: bottomTab === "assistant" ? "block" : "none", height: "100%" }}>
                                 <AssistantPanel />
@@ -451,6 +465,8 @@ export default function App() {
         <TourBar />
         {/* The one-time offer of the orientation walkthroughs (#1310). */}
         <OrientationOffer />
+        {/* #856: once, for an existing user: where the show_graph tab went. */}
+        <ShowGraphTabNotice />
       </div>
     </ReactFlowProvider>
   );
@@ -504,18 +520,21 @@ function TabButton({
   tag,
   tip,
   secondary = false,
+  developer = false,
 }: {
   label: string;
   active: boolean;
   onClick: () => void;
   /** #724: something on this tab is out of date: a small dot, no movement. */
   outOfDate?: boolean;
-  /** #864: a small muted tag after the label, such as "(to be removed)". */
+  /** #864: a small muted tag after the label. */
   tag?: string;
   /** #864: a tooltip saying what the tab is for. */
   tip?: string;
   /** #864: a tab on its way out: its label stays muted even when chosen. */
   secondary?: boolean;
+  /** #856: a tab there because of a developer's setting, drawn as DEVELOPER_LABEL_STYLE says. */
+  developer?: boolean;
 }) {
   const testId = `tab-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
@@ -528,8 +547,10 @@ function TabButton({
         outOfDate ? `${label}: out of date. The status bar lists what changed.${tip ? ` ${tip}` : ""}` : tip
       }
       data-secondary={secondary ? "true" : undefined}
+      data-developer={developer ? "true" : undefined}
       // The tag is part of the name, spaced, as read aloud and in the activity log.
-      aria-label={tag ? `${label} ${tag}` : undefined}
+      // #856: a developer's tab says so in its name too, not only in purple.
+      aria-label={developer ? `${label}, developer tab` : tag ? `${label} ${tag}` : undefined}
       // Stable handle for the tabs: "Run State" -> tab-run-state. Tests and
       // guided walkthroughs both need to point at a tab without matching on
       // its visible label, which is free to be reworded.
@@ -539,6 +560,7 @@ function TabButton({
         fontSize: "var(--pnv-fs-12)",
         fontWeight: active ? 600 : 400,
         color: active && !secondary ? "var(--pnv-primary-text)" : "var(--pnv-text-muted)",
+        ...(developer ? DEVELOPER_LABEL_STYLE : null),
         background: "none",
         border: "none",
         borderBottom: active ? "2px solid var(--pnv-primary)" : "2px solid transparent",

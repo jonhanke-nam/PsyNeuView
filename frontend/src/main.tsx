@@ -1,6 +1,9 @@
 // First: carry settings saved under the old name over (#258), before any
 // store reads its saved value at import.
 import "./migrateStorageNames";
+// Second: new install or existing user, for the show_graph tab's notice
+// (#856), decided before this launch's stores save anything.
+import "./stores/showGraphTabStore";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";

@@ -27,7 +27,7 @@ names.
 | Borders | `--pnv-border` `#ccc`, `--pnv-border-light` `#ddd`, `--pnv-border-faint` `#e5e5e5`, `--pnv-disabled-bg` `#e0e0e0` | inputs and secondary buttons; small buttons and chips; dividers; a disabled filled button |
 | Primary | `--pnv-primary` `#1a73e8`, `--pnv-primary-deep` `#1565c0`, `--pnv-primary-tint` `#e8f0fe`, `--pnv-primary-tint-border`, `--pnv-primary-text-on-tint`, `--pnv-primary-ring` | links, the one filled button, the selected row; text on a tint; the tint behind a selected item, a note or a condition; the glow round a focused field. There is one blue: the Inspector's `#2563eb` became this one |
 | Status | `--pnv-success` `#2e7d32`, `--pnv-danger` `#c62828`, `--pnv-warning` `#b26a00`, each with a `-tint` (and `--pnv-success-border`, `--pnv-warning-border`, `--pnv-danger-border`); `--pnv-warning-text-on-tint` `#5a3e00`; `--pnv-warning-tag-text` `#8a6d00`, `--pnv-warning-tag-border` `#e0c060` | a status line, an error, a caution, and the box behind one; "placed by you" is success, the EXACT_TIME badge and the YAML-cursor row are warning; a note in an amber box (Save a copy's MDF warnings, the Tutorials reminder); an amber tag (view only, protected, read only beside the model name) |
-| Marks | `--pnv-developer` `#7b1fa2`; `--pnv-unsaved` `#e65100`; `--pnv-favorite` `#f9a825`; `--pnv-code-bg`, `--pnv-code-text` | the Developer badge (#1291); the unsaved-changes dot beside the model name (#1348); a favourite's star in the Components palette; a terminal's output |
+| Marks | `--pnv-developer` `#7b1fa2`; `--pnv-unsaved` `#e65100`; `--pnv-favorite` `#f9a825`; `--pnv-code-bg`, `--pnv-code-text` | developer things: the Developer badge, purple names of developer tabs and menu items (#1291, #856); the unsaved-changes dot beside the model name (#1348); a favourite's star in the Components palette; a terminal's output |
 | Values | `--pnv-customized` `#9333ea` (+ `-tint`, `-border`); `--pnv-trace-value` `#1b5e20` (+ `-tint`, `-border`); `--pnv-step-active-fill`, `-ring`, `-text`, `-glow`, `-row` (defined from the selection tokens) and `--pnv-step-pending-text` | a parameter changed from its default (the Inspector's purple bar and legend); a value at the current trace step (the value pill, Run State, "Value at this step"), the trial the trace is on in the Run panel (its card, its debugger-snapshot row, "● stepping"), and a node's output in a trial card; the nodes active at the current step (#365), in the selection blue and never a role colour: on the canvas their fill, ring outside the role outline, glow, count badge and value pill; in the current trial card their rows (rows not reached yet are all in the pending grey, a colour that still reads at AA on the card, never an opacity: #412); in Run State the "running now" chips; and the Inspector's "Value at this step" |
 | Value grid | `--pnv-grid-low` `#f4f6f9`, `--pnv-grid-high` `#1d3557`, `--pnv-grid-mid` `#a9b4c2`, `--pnv-grid-neg` `#fbe3c9` | a layer's values drawn as shaded cells (#1387: Run results, Run State, the value pill): low to high from light to dark; values that go negative are centred on 0 (`mid`), the negative side running to a pale warm tint. A cell's colour is a `color-mix` of two of these, from `utils/valueGrid.ts` |
 | Charts | `--pnv-chart-1` … `--pnv-chart-8` | a chart's series in order: each node's line in the Run panel's trial-by-trial charts, the Learn panel's loss line (the first). Plotly cannot read `var()`, so a chart takes these through `paletteColor()` in `frontend/src/utils/paletteColor.ts` |
@@ -88,6 +88,15 @@ character, as macOS writes it; never three dots (#109,
 graph's node, arrow and canvas menus) places itself with
 `useMenuInWindow`: upward from the pointer near the bottom edge, to its
 left near the right edge, as macOS menus do (#109).
+
+**Developer things are purple** (#1291, #856). `--pnv-developer` marks what
+is there for developers, and only that. A developer **tab or menu item** gets
+a purple label and nothing else: no badge, stripe or bar (`DeveloperLabel`,
+or `DEVELOPER_LABEL_STYLE` where the whole row is the label, both in
+`common/DeveloperBadge.tsx`, so the look changes in one place); its tooltip
+starts "Developer:" and its accessible name ends ", developer". A **Settings
+row or group heading** carries the `DeveloperBadge` instead. The rule and the
+list are in [settings-etiquette.md](settings-etiquette.md) §5.
 
 **Adding a colour.** First look for the token that means the same thing; a
 new grey between two existing greys is not a new meaning. If there is a

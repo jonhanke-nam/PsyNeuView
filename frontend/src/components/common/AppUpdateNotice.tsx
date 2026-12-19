@@ -3,10 +3,11 @@
  * or just installed (PsyNeuView-MacApp#79), and the one-time question whether
  * to install updates automatically (#79: consent first, default off).
  *
- * Inside the Mac app, a small notice says a newer version is ready: in the
- * bar under the toolbar while a model is open, so the toolbar's room goes to
- * the model's name (#522), and in the toolbar otherwise. Install… opens the app's own update window; Later hides it for that
- * version for a day. The app supplies the state through its settings bridge
+ * Inside the Mac app, a notice says a newer version is ready, in a row of its
+ * own under the status bar, in the same place whether or not a model is open
+ * (#605 decision 3; UpdateNoticeRow). Later, or its ×, hides it for that
+ * version for a day; Later on "available" doesn't hide the "ready" notice
+ * that follows (#605 decision 5). The app supplies the state through its settings bridge
  * (`appUpdate`), so this works only inside the app; in a browser, or with an
  * app from before #6, nothing shows.
  *
@@ -25,6 +26,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/common/Button";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
+import { DialogCloseButton } from "@/components/common/dialog/DialogHeader";
 import {
   answerAutoInstallOffer,
   dismissJustUpdated,
@@ -77,7 +79,7 @@ export function AppUpdateNotice() {
   const [offerClosed, setOfferClosed] = useState(false);
   const [dismissal, setDismissal] = useState<Dismissal | null>(() => loadDismissal());
   const addNotification = useNotificationStore((s) => s.addNotification);
-  // The bar under the toolbar, while a model is open (#522).
+  // The notice's own row under the status bar (#605).
   const slot = useStatusBarSlotStore((s) => s.el);
 
   useEffect(() => {
@@ -119,8 +121,16 @@ export function AppUpdateNotice() {
   const autoInstall = !!shown?.autoInstallUpdates;
   // A download says more than "Found X: downloading…"; "Checking…" still shows.
   const downloading = check?.state !== "checking" && showsProgress(progress, dismissal, Date.now());
-  const wrap = (node: React.ReactNode) => (slot ? createPortal(node, slot) : node);
+  // Only in its row: never in the toolbar, so it has one place (#605).
+  const wrap = (node: React.ReactNode) => (slot ? createPortal(node, slot) : null);
   const fail = (what: string) => (e: any) => addNotification("error", `${what}: ${e?.message || e}`);
+  // Later on "ready" puts off "ready"; on "available", only that (#605 B9).
+  const later = () =>
+    setDismissal(saveDismissal(update!.version!, Date.now(), undefined, kind === "ready" ? "ready" : undefined));
+  const dismissUpdated = () => {
+    setShown((prev) => (prev ? { ...prev, justUpdated: null } : prev));
+    void dismissJustUpdated();
+  };
 
   return (
     <>
@@ -138,7 +148,6 @@ export function AppUpdateNotice() {
         <ProgressNotice
           progress={progress!}
           autoInstall={autoInstall}
-          inBar={!!slot}
           onStep={(step) => {
             clearCheck();
             runUpdateStep(step, progress!.version ?? undefined, autoInstall);
@@ -153,15 +162,15 @@ export function AppUpdateNotice() {
         <CheckResultNotice
           result={check}
           autoInstall={autoInstall}
-          inBar={!!slot}
           onDone={clearCheck}
         />,
       )}
       {!downloading && !check && kind && wrap(
-        <div role="status" data-testid="app-update-notice" data-kind={kind} data-place={slot ? "bar" : "toolbar"} style={slot ? inBarStyle : noticeStyle}>
+        <div role="status" data-testid="app-update-notice" data-kind={kind} data-place="row" style={rowStyle}>
           <span
             data-testid="app-update-text"
             data-tip={kind !== "updated" && update?.releasedAt ? `Released ${new Date(update.releasedAt).toLocaleString()}` : undefined}
+            style={textStyle}
           >
             {kind === "ready"
               ? readyNoticeText(update!)
@@ -177,14 +186,13 @@ export function AppUpdateNotice() {
             </a>
           )}
           {kind === "ready" && (
-            <Button kind={slot ? "link" : "small"} style={slot ? ON_TINT : undefined} data-testid="app-update-restart" onClick={() => void restartToUpdate()}>
+            <Button kind="small" data-testid="app-update-restart" onClick={() => void restartToUpdate()}>
               {restartLabel(update!)}
             </Button>
           )}
           {kind === "available" && olderAppAsked !== update!.version && (
             <Button
-              kind={slot ? "link" : "small"}
-              style={slot ? ON_TINT : undefined}
+              kind="small"
               data-testid="app-update-install"
               onClick={() => void installUpdate(update!.version, autoInstall)}
             >
@@ -192,28 +200,15 @@ export function AppUpdateNotice() {
             </Button>
           )}
           {kind === "updated" ? (
-            <Button
-              kind="link"
-              data-testid="app-update-dismiss"
-              style={ON_TINT}
-              onClick={() => {
-                setShown((prev) => (prev ? { ...prev, justUpdated: null } : prev));
-                void dismissJustUpdated();
-              }}
-            >
+            <Button kind="small" data-testid="app-update-dismiss" onClick={dismissUpdated}>
               OK
             </Button>
           ) : (
-            <Button
-              kind="link"
-              data-testid="app-update-later"
-              style={ON_TINT}
-              data-tip="Hide this for a day"
-              onClick={() => setDismissal(saveDismissal(update!.version!, Date.now()))}
-            >
+            <Button kind="small" data-testid="app-update-later" data-tip="Hide this for a day" onClick={later}>
               Later
             </Button>
           )}
+          <RowClose onClick={kind === "updated" ? dismissUpdated : later} />
         </div>,
       )}
     </>
@@ -228,24 +223,22 @@ export function AppUpdateNotice() {
 function CheckResultNotice({
   result,
   autoInstall,
-  inBar,
   onDone,
 }: {
   result: UpdateCheckResult;
   autoInstall: boolean;
-  inBar: boolean;
   onDone: () => void;
 }) {
   const action = checkResultAction(result, autoInstall);
-  const kind = inBar ? "link" : "small";
-  const style = inBar ? ON_TINT : undefined;
+  const kind = "small";
+  const style = undefined;
   return (
     <div
       role="status"
       data-testid="app-update-notice"
       data-kind={`check-${result.state}`}
-      data-place={inBar ? "bar" : "toolbar"}
-      style={{ ...(inBar ? inBarStyle : noticeStyle), ...(result.state === "error" ? errorTint : null) }}
+      data-place="row"
+      style={{ ...rowStyle, ...(result.state === "error" ? errorTint : null) }}
     >
       {result.state === "checking" && <CheckingRing />}
       <span data-testid="app-update-text" data-tip={checkResultTip(result)} style={textStyle}>
@@ -278,11 +271,12 @@ function CheckResultNotice({
         </Button>
       )}
       {result.state !== "checking" && (
-        <Button kind="link" style={ON_TINT} className="pnv-hit-24" data-testid="app-update-check-ok"
+        <Button kind="small" className="pnv-hit-24" data-testid="app-update-check-ok"
           data-tip="Hide this" onClick={onDone}>
           OK
         </Button>
       )}
+      {result.state !== "checking" && <RowClose onClick={onDone} />}
     </div>
   );
 }
@@ -291,13 +285,11 @@ function CheckResultNotice({
 function ProgressNotice({
   progress,
   autoInstall,
-  inBar,
   onStep,
   onLater,
 }: {
   progress: UpdateProgress;
   autoInstall: boolean;
-  inBar: boolean;
   onStep: (step: UpdateStep) => void;
   onLater: () => void;
 }) {
@@ -308,8 +300,8 @@ function ProgressNotice({
       data-testid="app-update-notice"
       data-kind={`progress-${progress.state}`}
       data-restart={progress.restartWhenReady || undefined}
-      data-place={inBar ? "bar" : "toolbar"}
-      style={{ ...(inBar ? inBarStyle : noticeStyle), ...(failed ? errorTint : null) }}
+      data-place="row"
+      style={{ ...rowStyle, ...(failed ? errorTint : null) }}
     >
       {!failed && <CheckingRing />}
       <span data-testid="app-update-text" data-tip={progressTip(progress, autoInstall)} style={{ ...textStyle, maxWidth: 620, fontVariantNumeric: "tabular-nums" }}>
@@ -320,23 +312,24 @@ function ProgressNotice({
         {progressText({ ...progress, percent: null, minutesLeft: null })}
       </span>
       {main && (
-        <Button kind={inBar ? "link" : "small"} style={inBar ? ON_TINT : undefined} className="pnv-hit-24"
+        <Button kind="small" className="pnv-hit-24"
           data-testid={`app-update-${main.step}`} data-tip={main.tip} onClick={() => onStep(main.step)}>
           {main.label}
         </Button>
       )}
       {rest.map((s) => (
-        <Button key={s.step} kind="link" style={ON_TINT} className="pnv-hit-24"
+        <Button key={s.step} kind="small" className="pnv-hit-24"
           data-testid={`app-update-${s.step}`} data-tip={s.tip} onClick={() => onStep(s.step)}>
           {s.label}
         </Button>
       ))}
       {!failed && !progress.restartWhenReady && (
-        <Button kind="link" style={ON_TINT} className="pnv-hit-24" data-testid="app-update-later"
+        <Button kind="small" className="pnv-hit-24" data-testid="app-update-later"
           data-tip="Hide this for a day. The download goes on." onClick={onLater}>
           Later
         </Button>
       )}
+      {!failed && !progress.restartWhenReady && <RowClose onClick={onLater} />}
     </div>
   );
 }
@@ -352,29 +345,29 @@ function CheckingRing() {
   );
 }
 
-const noticeStyle: React.CSSProperties = {
+/** The × at the row's right end (#605): the same as Later, or OK. */
+function RowClose({ onClick }: { onClick: () => void }) {
+  return (
+    <span style={{ marginLeft: "auto", display: "inline-flex" }}>
+      <DialogCloseButton inline onClick={onClick} label="Hide this notice" title="Hide this notice" testId="app-update-close" />
+    </span>
+  );
+}
+
+// Its own row under the status bar (#605): the blue of a notice, edge to
+// edge, one line; a long message gives way with an ellipsis.
+const rowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: 6,
-  flexShrink: 0,
-  padding: "2px 4px 2px 10px",
+  gap: 8,
+  boxSizing: "border-box",
+  minHeight: 28,
+  padding: "2px 8px 2px 12px",
   fontSize: "var(--pnv-fs-12)",
-  color: "var(--pnv-text)",
+  color: "var(--pnv-primary-text-on-tint)",
   background: "var(--pnv-primary-tint)",
-  border: "1px solid var(--pnv-primary-tint-border)",
-  borderRadius: 4,
+  borderBottom: "1px solid var(--pnv-primary-tint-border)",
   whiteSpace: "nowrap",
-};
-
-// In the bar under the toolbar: that bar's text size, and no taller than its
-// line, so the bar keeps its height (#522).
-const inBarStyle: React.CSSProperties = {
-  ...noticeStyle,
-  fontSize: "var(--pnv-fs-11)",
-  padding: "0 2px 0 8px",
-  lineHeight: "14px",
-  maxHeight: 16,
-  marginRight: 10,
 };
 
 // On the notice's blue tint the primary blue reads below WCAG AA (3.9:1);
@@ -383,8 +376,9 @@ const ON_TINT: React.CSSProperties = { color: "var(--pnv-primary-deep)" };
 const linkStyle: React.CSSProperties = { ...ON_TINT, fontSize: "var(--pnv-fs-12)" };
 
 // A long message in plain words stays on one line; the tooltip has it all.
-const textStyle: React.CSSProperties = { maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis" };
+const textStyle: React.CSSProperties = { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" };
 const errorTint: React.CSSProperties = {
+  color: "var(--pnv-text)",
   background: "var(--pnv-danger-tint)",
-  borderColor: "var(--pnv-danger-border)",
+  borderBottomColor: "var(--pnv-danger-border)",
 };

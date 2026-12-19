@@ -432,11 +432,12 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .placement-row:hover {
   background: var(--pnv-primary-tint);
 }
-/* Not while the pointer is on the file-watch status or the out-of-date
-   summary (#724), which are controls of their own, nor while either's popover
-   is open (#103): a filter makes the bar a stacking context, which would draw
-   the popover underneath the panes below. */
-.diagnostics-collapsed-bar:hover:not(:has(.sync-indicator-zone:hover)):not(:has(.out-of-date-zone:hover)):not(:has([data-testid="sync-popover"])):not(:has([data-testid="out-of-date-popover"])) {
+/* The bar darkens only while the pointer is on its toggle, the part a click
+   unfolds (#605 B1, B2): not on the file-watch status or the out-of-date
+   summary (#724), which are controls of their own, and not while either's
+   popover is open (#103): a filter makes the bar a stacking context, which
+   would draw the popover underneath the panes below. */
+.diagnostics-collapsed-bar:has(.diagnostics-toggle:hover):not(:has([data-testid="sync-popover"])):not(:has([data-testid="out-of-date-popover"])) {
   filter: brightness(0.97);
 }
 
@@ -450,6 +451,9 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
   gap: 8px;
   flex: 1;
   min-width: 0;
+  /* The bar has no padding of its own (#605 B2): the toggle runs from its
+     left edge, the whole height of the bar. */
+  padding-left: 12px;
   cursor: pointer;
 }
 /* #724: the bar stays one line, whatever shares it: its words give way with
