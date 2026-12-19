@@ -12,8 +12,16 @@ export function paletteColor(token: `--pnv-${string}`): string | undefined {
   return value || undefined;
 }
 
-/** The chart series colours, --pnv-chart-1 … --pnv-chart-8, in order. */
-export const CHART_SERIES = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `--pnv-chart-${i}` as const);
+/**
+ * The chart series colours, in the order a chart gives them out (#615): blue,
+ * orange, purple, green, pink. Neighbours in this order stay apart for red-
+ * and green-blind viewers (chartColors.test.ts); the old order put green next
+ * to orange. A chart draws every series after these five in CHART_OTHER.
+ */
+export const CHART_SERIES = [1, 2, 5, 3, 6].map((i) => `--pnv-chart-${i}` as const);
+
+/** The grey of every series after the first five (#615). */
+export const CHART_OTHER = "--pnv-chart-other" as const;
 
 /**
  * A palette token as a six-digit hex, for an <input type="color">, which
