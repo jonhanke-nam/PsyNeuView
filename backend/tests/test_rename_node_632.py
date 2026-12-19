@@ -121,6 +121,7 @@ def _sidecars(work: Path) -> tuple[Path, Path, Path]:
         "positions": {"COLOR INPUT": {"x": 10, "y": 20}, "b": {"x": 1, "y": 2}},
         "edgeRoutes": {"COLOR INPUT||RESPONSE|": {"waypoints": [{"x": 5, "y": 5}]}},
         "valueViews": {"COLOR INPUT": {"as": "grid", "width": 2}},
+        "nearLabels": {"COLOR INPUT": True},
     }))
     elements = work / "carry.elements.yaml"
     elements.write_text("# element names\n\nCOLOR INPUT:\n  element_names: [red, green]\n")
@@ -132,6 +133,7 @@ def _assert_carried(layout: Path, elements: Path, new: str):
     assert data["positions"] == {new: {"x": 10, "y": 20}, "b": {"x": 1, "y": 2}}
     assert list(data["edgeRoutes"]) == [f"{new}||RESPONSE|"]
     assert data["valueViews"] == {new: {"as": "grid", "width": 2}}
+    assert data["nearLabels"] == {new: True}
     text = elements.read_text()
     assert text.startswith("# element names")
     assert yaml.safe_load(text) == {new: {"element_names": ["red", "green"]}}

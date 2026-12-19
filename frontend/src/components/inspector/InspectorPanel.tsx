@@ -1321,6 +1321,7 @@ export function InspectorPanel() {
         <LabelsDictsSection
           labelsDicts={data.labelsDicts}
           fontScale={fontScale}
+          nearNode={data.label || data.varName}
           edit={
             isViewOnly || !data.varName
               ? null

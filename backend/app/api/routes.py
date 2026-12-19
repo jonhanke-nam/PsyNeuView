@@ -2810,6 +2810,8 @@ class SaveLayoutRequest(BaseModel):
     flatEdgeRoutes: dict | None = None
     # #1387: per-node value display, keyed by node name → {as, width}.
     valueViews: dict | None = None
+    # #541: nodes that show the nearest output label, keyed by node name → true.
+    nearLabels: dict | None = None
 
 
 @router.post("/model/save-layout")
@@ -2825,6 +2827,7 @@ async def save_layout_endpoint(request: SaveLayoutRequest):
         edge_routes=request.edgeRoutes,
         flat_edge_routes=request.flatEdgeRoutes,
         value_views=request.valueViews,
+        near_labels=request.nearLabels,
     )
     return {"status": "ok"}
 
