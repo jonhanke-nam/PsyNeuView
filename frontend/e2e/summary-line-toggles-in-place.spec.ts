@@ -35,7 +35,7 @@ const boxes = (page: Page) =>
     return {
       toggle: box('[data-testid="diagnostics-toggle"]'),
       watching: box('[data-testid="sync-indicator"]'),
-      notices: box('[data-testid="status-bar-notices"]'),
+      bar: box('[data-testid="status-bar"]'),
     };
   });
 
@@ -69,7 +69,7 @@ test("one click on the summary line opens it, a second at the same point closes 
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(arrow).toHaveAttribute("data-open", "true");
   await expect(details).toBeVisible();
-  await expect(details).toContainText("Model Diagnostics");
+  await expect(details).toContainText("Whole file:");
   // The only control that closes it is the toggle itself.
   await expect(page.getByRole("button", { name: /^collapse$/i })).toHaveCount(0);
   expect(await boxes(page), "open: the toggle and the right-hand items have not moved").toEqual(closed);
