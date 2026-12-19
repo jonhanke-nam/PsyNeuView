@@ -172,3 +172,13 @@ def test_value_views_preserved_across_other_saves(tmp_model):
     assert loaded["valueViews"] == {"n": {"as": "grid", "width": 3}}
     assert loaded["positions"] == {"n": {"x": 1, "y": 2}}
     assert loaded["portPositions"] == {"n": {"p": 0.5}}
+
+
+def test_near_labels_round_trip_and_preserved(tmp_model):
+    """#541: the nodes showing the nearest output label persist; only true entries are kept."""
+    save_layout(tmp_model, near_labels={"output": True, "hidden": False, "junk": "yes"})
+    save_layout(tmp_model, positions={"n": {"x": 1, "y": 2}})
+    save_layout(tmp_model, value_views={"n": {"as": "list"}})
+    assert load_layout(tmp_model)["nearLabels"] == {"output": True}
+    save_layout(tmp_model, near_labels={})
+    assert load_layout(tmp_model)["nearLabels"] == {}

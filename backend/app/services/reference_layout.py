@@ -43,7 +43,7 @@ from app.services.sidecar_index import DEFAULT_NAME, is_valid_variant_name, list
 #: The parts of a layout that place things; the viewport and settings aren't compared.
 PLACEMENT_KEYS = ("positions", "flatPositions", "portPositions", "edgeRoutes", "flatEdgeRoutes")
 #: Carried from the user's layout into the bundled one on ``use``: not placement.
-CARRIED_KEYS = ("editLock", "valueViews")
+CARRIED_KEYS = ("editLock", "valueViews", "nearLabels")
 
 ANSWERS_FILE = ".reference-layouts.json"
 #: Earlier shipped reference layouts, by model, beside the bundled ones: when

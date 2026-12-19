@@ -151,11 +151,11 @@ def _rewrite_layout(path: Path, by_old: dict[str, tuple[str, str]]) -> bool:
     for key in ("positions", "flatPositions"):
         if isinstance(data.get(key), dict):
             hit = _rekey(data[key], by_old) or hit
-    if isinstance(data.get("valueViews"), dict):
-        # Keyed by shown name only, so the variable rule doesn't apply.
-        views = data["valueViews"]
-        plain = {old: (new, None) for old, (new, _var) in by_old.items()}
-        hit = _rekey(views, plain) or hit
+    for key in ("valueViews", "nearLabels"):
+        if isinstance(data.get(key), dict):
+            # Keyed by shown name only, so the variable rule doesn't apply.
+            plain = {old: (new, None) for old, (new, _var) in by_old.items()}
+            hit = _rekey(data[key], plain) or hit
     for key in ("edgeRoutes", "flatEdgeRoutes"):
         if isinstance(data.get(key), dict):
             hit = _rekey_routes(data[key], by_old) or hit
