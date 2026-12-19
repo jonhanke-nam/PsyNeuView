@@ -10,6 +10,7 @@
  */
 
 import { useAssistantStore } from "@/stores/assistantStore";
+import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import { useUIStore } from "@/stores/uiStore";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
 import type { PsyNeuLinkInfo } from "@/utils/pnlSources";
@@ -93,12 +94,40 @@ export function DeveloperSection({
         </Group>
       )}
 
+      {/* The bottom panel's show_graph tab, a developer's setting (#856). */}
+      <Group id="show-graph-tab" title="PsyNeuLink's show_graph tab" badge={<DeveloperBadge audience="developers" />}>
+        <ShowGraphTabRow />
+      </Group>
+
       {/* Developer mode, named for what it shows (#95), and last: it is the
           least used thing here. The group id stays, so links keep working. */}
       <Group id="developer-mode" title="Under development">
         <DeveloperModeRow />
       </Group>
     </>
+  );
+}
+
+function ShowGraphTabRow() {
+  const shown = useShowGraphTabStore((s) => s.shown);
+  const setShown = useShowGraphTabStore((s) => s.setShown);
+  return (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+      <input
+        id="show-graph-tab-toggle"
+        data-testid="setting-show-graph-tab"
+        type="checkbox"
+        checked={shown}
+        onChange={(e) => setShown(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <SettingLabel title="Show PsyNeuLink's show_graph tab" htmlFor="show-graph-tab-toggle">
+        <p style={{ margin: 0 }}>
+          Adds a show_graph tab to the bottom panel: PsyNeuLink's own drawing of the model, for checking
+          PsyNeuView's graph against it. Separate from developer mode. Off by default.
+        </p>
+      </SettingLabel>
+    </div>
   );
 }
 

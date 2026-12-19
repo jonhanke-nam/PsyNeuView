@@ -23,6 +23,15 @@ import type { CSSProperties } from "react";
 
 export const DEVELOPER_BADGE_COLOR = "var(--pnv-developer)";
 
+/**
+ * How a tab that is there because of a developer's setting looks (#856): the
+ * badge takes too much room in a tab bar, so the tab's label is drawn in the
+ * developer purple instead, at no extra width; its tooltip says it is a
+ * developer's setting. Provisional, pending the owner's choice on #856:
+ * change the look here, in this one place.
+ */
+export const DEVELOPER_TAB_STYLE: CSSProperties = { color: DEVELOPER_BADGE_COLOR };
+
 const TITLES = {
   "developer-mode": "Shown because developer mode is on; regular users don't see this",
   developers: "A developer's setting; regular users don't need it",
