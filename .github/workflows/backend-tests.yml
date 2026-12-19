@@ -47,7 +47,10 @@ jobs:
         env:
           # palette.css: tests/test_show_graph_palette.py checks the role
           # colours against PsyNeuLink's show_graph (#190).
-          PATTERN: '^(backend/|scripts/|frontend/src/styles/palette\.css|\.github/workflows/backend-tests\.yml)'
+          # Any workflow file: several tests read them (test_ci_*.py,
+          # test_nightly_alert.py, test_psyneulink_pin.py), and #898 broke two
+          # unseen when only tutorials.yml changed (#891).
+          PATTERN: '^(backend/|scripts/|frontend/src/styles/palette\.css|\.github/workflows/)'
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             # `github.sha` is the auto-generated merge commit, and its FIRST
