@@ -604,6 +604,15 @@ export function LearnPanel() {
           }
           return;
         }
+        if (ev.type === "training") {
+          // #882: the training itself has begun, after PsyNeuLink loaded and
+          // the model was built; Learn's limit counts from here.
+          const g = useExecutionNotice.getState().going;
+          if (g?.kind === "learn" && g.limitFromS == null) {
+            useExecutionNotice.getState().update("learn", { limitFromS: Math.max(0, (Date.now() - g.startedAt) / 1000) });
+          }
+          return;
+        }
         // Terminal: close the stream and pull the final snapshot for the
         // result payload (the SSE terminal event only carries status/error).
         es.close();

@@ -85,6 +85,10 @@ class Job:
         self.stop_reason: str | None = None
         self.limit = learn_seconds()
         self.started_at: float | None = None
+        # When the training itself began, after PsyNeuLink loaded and the
+        # model was built: the limit counts from here, so it measures the
+        # training only. None until the worker says so.
+        self.training_started_at: float | None = None
         self._lock = threading.Lock()
         self._subscribers: list[queue.Queue] = []
 
@@ -104,6 +108,7 @@ class Job:
                 "diverged": self.diverged,
                 "limit": self.limit,
                 "startedAt": self.started_at,
+                "trainingStartedAt": self.training_started_at,
             }
 
     def add_progress(self, ev: dict):
@@ -122,6 +127,15 @@ class Job:
             subs = list(self._subscribers)
         for q in subs:
             q.put(event)
+
+    def training_started(self) -> None:
+        """The worker has loaded the model and begun training (#882): the
+        time limit counts from now. Sent to the page as a "training" event."""
+        with self._lock:
+            self.training_started_at = time.time()
+            subs = list(self._subscribers)
+        for q in subs:
+            q.put({"type": "training"})
 
     def finish(self, status: str, result: dict | None = None, error: str | None = None):
         terminal = {"type": status}
@@ -165,6 +179,10 @@ class Job:
                     terminal["errorId"] = self.result["errorId"]
                 replay.append(terminal)
                 return None, replay
+            if self.training_started_at is not None:
+                # #882: a page that subscribes mid-training still learns when
+                # the training began (a finished job has no use for it).
+                replay.insert(0, {"type": "training"})
             q: queue.Queue = queue.Queue()
             self._subscribers.append(q)
             return q, replay
@@ -325,6 +343,9 @@ class JobManager:
                         ev = json.loads(stripped[len(PROGRESS_MARKER):])
                     except json.JSONDecodeError:
                         continue
+                    if ev.get("trainingStarted"):
+                        job.training_started()
+                        continue
                     job.add_progress(ev)
                 elif stripped.strip() == RESULT_MARKER:
                     # The rest from the same reader (it may hold the answer
@@ -447,7 +468,10 @@ class _LimitWatch:
         while not self._done.wait(0.25):
             if self.proc.poll() is not None:
                 return
-            started = self.job.started_at or time.time()
+            # From the training's start, not the worker's: loading PsyNeuLink
+            # and building the model don't count. A worker that never gets
+            # as far as training is held to the limit from its own start.
+            started = self.job.training_started_at or self.job.started_at or time.time()
             if time.time() >= started + self.job.limit:
                 logger.info("Training reached its %ss limit; stopping it", self.job.limit)
                 job_manager.cancel(self.job.id, reason="time")

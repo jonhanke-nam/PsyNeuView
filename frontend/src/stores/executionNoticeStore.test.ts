@@ -1,6 +1,6 @@
 /** The running-status notice's words and its near-limit question (#882). */
 import { beforeEach, describe, expect, it } from "vitest";
-import { duration, nearLimit, progressWords, summary, useExecutionNotice, type Going } from "./executionNoticeStore";
+import { duration, nearLimit, progressWords, stopsAtS, summary, useExecutionNotice, type Going } from "./executionNoticeStore";
 
 const going = (p: Partial<Going> = {}): Going => ({
   kind: "run",
@@ -10,6 +10,7 @@ const going = (p: Partial<Going> = {}): Going => ({
   limitS: 120,
   baseS: 120,
   estimateS: null,
+  limitFromS: null,
   ...p,
 });
 
@@ -31,6 +32,13 @@ describe("the running-status notice (#882)", () => {
     expect(nearLimit(going({ limitS: 240 }), 200)).toBe(false); // kept going
     expect(nearLimit(going({ limitS: 240 }), 216)).toBe(true);
     expect(nearLimit(going({ limitS: null }), 1e6)).toBe(false); // no limit
+    // A Learn's limit counts the training, not its 5 s start-up (#882).
+    const learn = going({ kind: "learn", limitFromS: 5 });
+    expect(nearLimit(learn, 100)).toBe(false);
+    expect(nearLimit(learn, 101)).toBe(true);
+    expect(stopsAtS(learn)).toBe(125);
+    expect(stopsAtS(going())).toBe(120);
+    expect(stopsAtS(going({ limitS: null }))).toBe(null);
   });
 
   it("says how it ended: a stop is a stop", () => {

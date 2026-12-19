@@ -179,13 +179,47 @@ def test_a_training_stops_at_its_limit_keeping_what_it_learned_and_keep_going_mo
     snap = _until(job_id, lambda s: s["status"] == "running" and len(s["progress"]) >= 1)
     assert snap["limit"] == 60
     assert client.post(f"/api/jobs/{job_id}/extend", json={"seconds": 30}).json()["limit"] == 90
-    # Bring the limit to two seconds from now (the clock includes starting
-    # the worker, which takes longer than a test should wait on its own).
+    # The limit counts from the training's start, after the worker loaded
+    # PsyNeuLink and built the model, not from the worker's start.
+    assert snap["trainingStartedAt"] is not None and snap["trainingStartedAt"] >= snap["startedAt"]
+    # Bring the limit to two seconds from now.
     job = jobs.job_manager.get(job_id)
-    job.limit = int(time.time() - job.started_at) + 2
+    job.limit = int(time.time() - job.training_started_at) + 2
     snap = _terminal(job_id)
     assert snap["status"] == "done", snap.get("error")
     assert snap["result"]["stopped"]["reason"] == "time"
     assert snap["result"]["stopped"]["limit"] == job.limit
     assert snap["result"]["stopped"]["epochsFinished"] >= 1
     assert snap["result"]["weights"]["inUse"] == "learned"
+
+
+def _limit_watch_stops(monkeypatch, *, started_ago, training_started_ago, limit):
+    """Whether Learn's limit watch stops a training that is still going."""
+    stopped = []
+    monkeypatch.setattr(jobs.job_manager, "cancel", lambda job_id, reason=None: stopped.append(reason))
+
+    class Proc:
+        def poll(self):
+            return None
+
+    now = time.time()
+    job = jobs.Job.__new__(jobs.Job)
+    job.id, job.limit = "watch", limit
+    job.started_at = now - started_ago
+    job.training_started_at = None if training_started_ago is None else now - training_started_ago
+    watch = jobs._LimitWatch(job, Proc())
+    watch.start()
+    time.sleep(0.6)
+    watch.cancel()
+    return stopped
+
+
+def test_learns_limit_counts_the_training_not_the_start_up(monkeypatch):
+    # 100 s since the worker started, but training began a moment ago: a
+    # 50 s limit has not been reached, since start-up doesn't count.
+    assert _limit_watch_stops(monkeypatch, started_ago=100, training_started_ago=0.1, limit=50) == []
+    # Past the limit counted from the training's start, it stops.
+    assert _limit_watch_stops(monkeypatch, started_ago=100, training_started_ago=60, limit=50) == ["time"]
+    # A worker that never got as far as training is held to the limit from
+    # its own start, so a stuck start-up still ends.
+    assert _limit_watch_stops(monkeypatch, started_ago=100, training_started_ago=None, limit=50) == ["time"]

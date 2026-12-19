@@ -2354,6 +2354,10 @@ def task_learn(params):
     stoppable = bool(params.get("stream_progress"))
     if stoppable:
         learn_stop.install()
+        # #882: the training starts now. Loading PsyNeuLink and building the
+        # model don't count against Learn's time limit; the job layer starts
+        # its clock here.
+        _emit_progress({"trainingStarted": True})
     try:
         with pass_limit.watch(params.get("pass_limit")) as passes, passes.ends_here():  # #799
             result = _task_learn_composition(comp, module, params, pnl)
