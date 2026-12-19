@@ -29,8 +29,8 @@ ALLOWED = {
     # still reads and moves (#738), and the testing doc says so.
     "frontend/playwright.config.ts",
     "docs/testing.md",
-    # The show_graph tab setting counts the app's own browser settings,
-    # old spelling included (#856).
+    # The show_graph tab setting counts the old storage-key prefixes when it
+    # decides who is an existing user (#856), and its tests write them.
     "frontend/src/utils/showGraphTabSetting.ts",
     "frontend/src/utils/showGraphTabSetting.test.ts",
 }

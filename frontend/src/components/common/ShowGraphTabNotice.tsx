@@ -1,7 +1,7 @@
 /**
- * "The show_graph tab moved" (#856): shown once, after updating, to someone
- * who had the bottom panel's show_graph tab before it became a developer's
- * setting. Nothing changes silently (docs/design-principles.md).
+ * "The show_graph tab is now a developer setting" (#856): shown once, after
+ * updating, to someone who had the bottom panel's show_graph tab before it
+ * became a developer's setting; it is kept on for them. Nothing changes silently (docs/design-principles.md).
  *
  * Two answers: Open the setting (Settings ▸ Developer, scrolled to it) and
  * OK. Either, the ×, Escape or a click outside ends it for good; a new
@@ -98,11 +98,11 @@ export function ShowGraphTabNotice() {
         <DialogHeader title={SHOW_GRAPH_NOTICE_TITLE} titleId="show-graph-tab-notice-title" onClose={close} />
         <div style={{ padding: "20px 28px", fontSize: "var(--pnv-fs-14)", color: "var(--pnv-text-body)", lineHeight: 1.55 }}>
           <p style={{ margin: "0 0 10px" }}>
-            The bottom panel's show_graph tab, PsyNeuLink's own drawing of the model, is now a developer's
-            setting, and it is off.
+            The bottom panel's show_graph tab, PsyNeuLink's own drawing of the model, is now a developer
+            setting. It is kept on for you, with its name in purple, the color of developer things.
           </p>
           <p style={{ margin: 0 }}>
-            To have it back, turn on <strong data-testid="show-graph-tab-notice-setting">{SHOW_GRAPH_SETTING_PATH}</strong>.
+            To hide it, turn off <strong data-testid="show-graph-tab-notice-setting">{SHOW_GRAPH_SETTING_PATH}</strong>.
             Nothing else has changed.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>

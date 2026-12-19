@@ -3,11 +3,12 @@
  *
  * The bottom panel's show_graph tab, PsyNeuLink's own drawing of the model,
  * is shown only when Settings ▸ Developer ▸ "Show PsyNeuLink's show_graph
- * tab" is on. Off by default.
+ * tab" is on. Off for a new install; on for an existing user, who had the
+ * tab before (owner's decision, 2026-12-19); a choice already made is kept.
  *
- * Nothing changes silently (docs/design-principles.md): someone who had the
- * tab before this version gets a one-time notice saying where it went, with
- * a button to the setting. A new install never sees it. Which kind of start
+ * Nothing changes silently (docs/design-principles.md): an existing user
+ * gets a one-time notice that the tab is now a developer's setting, kept on
+ * for them, with a button to the setting. A new install never sees it. Which kind of start
  * this is, is decided once, the first time this version loads, by whether
  * PsyNeuView has saved anything in this browser before (any of its storage
  * keys), and remembered under `SHOW_GRAPH_NOTICE_KEY`.
@@ -19,10 +20,8 @@
  * the check sees them there too. Both keys are `psyneuview.` keys, so the
  * Mac app keeps them across launches.
  *
- * Whether someone had opened the tab before is not known: PsyNeuView never
- * saved which bottom tab was chosen, and the activity log on disk holds only
- * the last two launches and can be turned off. So the setting starts off for
- * everyone, and every existing user gets the notice.
+ * Whether someone had opened the tab before is not known (the chosen bottom
+ * tab was never saved), so every existing user keeps the tab, as they had it.
  *
  * Pure functions plus the one start-up step; the store is
  * stores/showGraphTabStore.ts and the notice components/common/ShowGraphTabNotice.tsx.
@@ -102,20 +101,29 @@ export function saveShowGraphTab(on: boolean, storage: Pick<Storage, "setItem"> 
 
 /**
  * The once-only start (#856): for a browser where it has not been decided,
- * an existing user gets the notice ("pending") and a new install none. The
- * setting itself is left unset, which is off. Returns the notice state.
+ * an existing user keeps the tab (the setting starts on, unless a choice was
+ * already saved) and gets the notice ("pending"); a new install starts off,
+ * with no notice. Returns the notice state.
  */
 export function decideShowGraphTabStart(storage: (Reader & Pick<Storage, "setItem">) | null = safeStorage()): NoticeState {
   if (!storage) return "none";
   const known = readNoticeState(storage);
   if (known) return known;
-  const state: NoticeState = hasEarlierPsyNeuViewKeys(storage) ? "pending" : "none";
+  const existing = hasEarlierPsyNeuViewKeys(storage);
+  if (existing) {
+    try {
+      if (storage.getItem(SHOW_GRAPH_TAB_KEY) === null) saveShowGraphTab(true, storage);
+    } catch {
+      // Unreadable storage: the default (off) holds.
+    }
+  }
+  const state: NoticeState = existing ? "pending" : "none";
   writeNoticeState(state, storage);
   return state;
 }
 
 /** What the notice says (#856). */
-export const SHOW_GRAPH_NOTICE_TITLE = "The show_graph tab moved";
+export const SHOW_GRAPH_NOTICE_TITLE = "The show_graph tab is now a developer setting";
 export const SHOW_GRAPH_SETTING_PATH = "Settings ▸ Developer ▸ Show PsyNeuLink's show_graph tab";
 
 /** The tab's tooltip, and the line at the top of its panel. */

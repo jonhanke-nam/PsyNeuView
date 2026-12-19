@@ -130,7 +130,7 @@ function ShowGraphTabRow() {
       <SettingLabel title="Show PsyNeuLink's show_graph tab" htmlFor="show-graph-tab-toggle">
         <p style={{ margin: 0 }}>
           Adds a show_graph tab to the bottom panel: PsyNeuLink's own drawing of the model, for checking
-          PsyNeuView's graph against it. Separate from developer mode. Off by default.
+          PsyNeuView's graph against it. Separate from developer mode. Off for a new install; kept on for people who had the tab before.
         </p>
       </SettingLabel>
     </div>

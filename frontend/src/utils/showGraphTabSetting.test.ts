@@ -38,17 +38,21 @@ describe("where the setting starts (#856)", () => {
     expect(decideShowGraphTabStart(s)).toBe("none");
   });
 
-  it("an existing user who didn't use the tab: off, and the notice once", () => {
-    const s = fakeStorage({ "psyneuview.orientation.offer": "never" });
+  it("an existing user: the tab stays on, and the notice once", () => {
+    // Whether they had opened the tab was never recorded, so every existing
+    // user keeps it (owner's decision, 2026-12-19).
+    const s = fakeStorage({ psyneuview_ui_prefs_fontScale: "1.1", "psyneuview.orientation.offer": "never" });
+    expect(decideShowGraphTabStart(s)).toBe("pending");
+    expect(loadShowGraphTab(s)).toBe(true);
+    expect(s.getItem(SHOW_GRAPH_NOTICE_KEY)).toBe("pending");
+    // Decided once: turned off later, it stays off at the next start.
+    s.setItem(SHOW_GRAPH_TAB_KEY, "false");
     expect(decideShowGraphTabStart(s)).toBe("pending");
     expect(loadShowGraphTab(s)).toBe(false);
-    expect(s.getItem(SHOW_GRAPH_NOTICE_KEY)).toBe("pending");
   });
 
-  it("an existing user who had opened the tab: also off with the notice, since nothing ever recorded that", () => {
-    // The chosen bottom tab was never saved, so there is no "opened it"
-    // signal to read; everyone starts off and every existing user is told.
-    const s = fakeStorage({ psyneuview_ui_prefs_fontScale: "1.1", "psyneuview.graph.layoutDefault": "showgraph" });
+  it("an existing user's earlier explicit choice is kept, even off", () => {
+    const s = fakeStorage({ "psyneuview.orientation.offer": "never", [SHOW_GRAPH_TAB_KEY]: "false" });
     expect(decideShowGraphTabStart(s)).toBe("pending");
     expect(loadShowGraphTab(s)).toBe(false);
   });
@@ -113,6 +117,12 @@ describe("the store (#856)", () => {
     vi.resetModules();
     const again = (await import("@/stores/showGraphTabStore")).useShowGraphTabStore;
     expect(again.getState().notice).toBe("seen");
+  });
+
+  it("an existing user's store starts with the tab on", async () => {
+    const { store } = await storeWith({ "psyneuview.orientation.offer": "never" });
+    expect(store.getState().shown).toBe(true);
+    expect(store.getState().notice).toBe("pending");
   });
 
   it("a new install never gets the notice", async () => {

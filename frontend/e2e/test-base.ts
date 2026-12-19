@@ -39,7 +39,7 @@ const ORIENTATION_OFFER_KEY = "psyneuview.orientation.offer";
  */
 const SHOW_GRAPH_TAB_KEY = "psyneuview.bottomTabs.showGraph";
 /**
- * The one-time "The show_graph tab moved" notice (#856): the harness's seeded
+ * The one-time "The show_graph tab is now a developer setting" notice (#856): the harness's seeded
  * keys make every test look like an existing user, so the harness marks it
  * seen; a spec about the notice sets the key to "pending" itself.
  */
@@ -122,7 +122,7 @@ async function expandOpenMenuSections(page: import("@playwright/test").Page) {
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "never");
   }, ORIENTATION_OFFER_KEY);
-  // #856: the show_graph tab on, and its moved notice already seen (see above).
+  // #856: the show_graph tab on, and its one-time notice already seen (see above).
   await page.addInitScript(
     ([tabKey, noticeKey]) => {
       if (localStorage.getItem(tabKey) === null) localStorage.setItem(tabKey, "true");

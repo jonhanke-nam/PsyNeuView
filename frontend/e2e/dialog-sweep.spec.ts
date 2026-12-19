@@ -342,7 +342,7 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await escapeClosesDialog(page, page.getByTestId("orientation-offer"));
   });
 
-  test("the show_graph tab moved notice (#856)", async ({ page }) => {
+  test("the show_graph tab notice (#856)", async ({ page }) => {
     await page.addInitScript((key) => localStorage.setItem(key, "pending"), SHOW_GRAPH_NOTICE_KEY);
     await page.goto("/");
     await escapeClosesDialog(page, page.getByTestId("show-graph-tab-notice"));
