@@ -78,6 +78,22 @@ same numbers as a table.
 If you edit the model after a run, a note above the results says they
 are from an earlier version of the model, with a **Run again** button.
 
+### Stopping a run, and its time limit
+
+While it runs, **Run** becomes **Stop run** (or press ⌘.), and beside it the
+time so far and the limit: "Running… 42.3s of 2 min". A run that goes on for a
+couple of seconds also shows a small notice at the bottom right, whichever tab
+you are on: what is running, for how long, how far it has got, its limit, and
+Stop. Close to the limit it asks whether to **Keep going**; a run nobody answers
+for is stopped at the limit (Settings ▸ General ▸ Running models ▸ **Stop a run
+after**, 2 minutes unless you change it).
+
+A stopped run keeps the trials that finished. When no node carries anything
+from one trial to the next, it offers **Run the rest**, from the first trial
+that didn't finish. When one does (an integrator, a memory, a controller), the
+rest run on their own would start afresh and give different answers, so it says
+why and leaves you to run them all again.
+
 ![Per-trial results for the Stroop — Basic model](assets/running/results-stroop-basic-panel.png)
 
 The same flow runs Stroop — with LC:

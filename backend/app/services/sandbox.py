@@ -431,13 +431,16 @@ class WarmWorker:
             lines = self._raw_lines()
             output_lines = []
             kept = 0
-            deadline = time.time() + timeout
+            limit = _RunLimit(task, timeout)
+            deadline = limit.deadline()
             while True:
+                # Keep going (#882) moves a run's deadline while it runs.
+                deadline = limit.deadline()
                 remaining = deadline - time.time()
                 if remaining <= 0:
-                    logger.warning(f"{self.NAME} timed out after {timeout}s")
+                    logger.warning(f"{self.NAME} timed out after {limit.seconds()}s")
                     self._on_timeout()
-                    return _timed_out(task, timeout)
+                    return _timed_out(task, limit.seconds())
                 try:
                     line = lines.next(min(deadline, time.time() + 0.5))
                 except EOFError:
@@ -615,6 +618,59 @@ def stop_run() -> bool:
 def run_in_progress() -> bool:
     with _run_lock:
         return bool(_run_workers)
+
+
+# ── Keep going: a run's time limit, moved while it runs (#882) ─────────
+# Near its limit a run asks whether to keep going; each Keep going adds time
+# to the run in flight (``extend_run``). A run nobody answers for stops at
+# its limit, as before. The extension belongs to the run in flight only: the
+# next run starts from the setting again.
+
+_extra_lock = threading.Lock()
+_run_extra = {"seconds": 0.0, "base": None}
+
+
+class _RunLimit:
+    """A task's deadline; a run's moves when Keep going adds time."""
+
+    def __init__(self, task: str, timeout: int):
+        self.run = task == "run"
+        self.base = timeout
+        self.started = time.time()
+        if self.run:
+            with _extra_lock:
+                _run_extra["seconds"] = 0.0
+                _run_extra["base"] = timeout
+
+    def seconds(self) -> int:
+        if not self.run:
+            return self.base
+        with _extra_lock:
+            return int(self.base + _run_extra["seconds"])
+
+    def deadline(self) -> float:
+        return self.started + self.seconds()
+
+
+def extend_run(seconds: float) -> int | None:
+    """Add ``seconds`` to the limit of the run in flight (Keep going, #882).
+    Returns the run's limit now, in seconds, or None when no run is going."""
+    if not run_in_progress():
+        return None
+    with _extra_lock:
+        if _run_extra["base"] is None:
+            return None
+        _run_extra["seconds"] += max(0.0, float(seconds))
+        return int(_run_extra["base"] + _run_extra["seconds"])
+
+
+def run_limit_now() -> int | None:
+    """The limit of the run in flight, Keep going included; None when none is going."""
+    if not run_in_progress():
+        return None
+    with _extra_lock:
+        base = _run_extra["base"]
+        return None if base is None else int(base + _run_extra["seconds"])
 
 
 #: The longest line read from a worker; an answer is one line of JSON.
@@ -826,7 +882,8 @@ class ForkServer(WarmWorker):
                               **self._sandbox_extras(), **run_limits.payload(self.ONE_TASK)})
         self._token = secrets.token_hex(16)
         self._child_pid = None
-        deadline = time.time() + timeout
+        limit = _RunLimit(task, timeout)
+        deadline = limit.deadline()
         t0 = time.time()
         try:
             self._write(f"FORK {self._token}\n")
@@ -854,10 +911,11 @@ class ForkServer(WarmWorker):
                                 task=task, worker=self.NAME, model=params.get("file_path"),
                                 pid=self._child_pid)
                         break
+                deadline = limit.deadline()  # Keep going (#882) moves it
                 line = self._out.next(min(deadline, time.time() + 0.2))
                 if line is None:
                     if time.time() >= deadline:
-                        return self._timed_out(timeout)
+                        return self._timed_out(limit.seconds())
                     continue
                 if _relay_progress(on_progress, line):
                     continue

@@ -77,11 +77,14 @@ def test_ending_without_an_error_code_says_so_too(tmp_path):
     assert "(exit code 0)" in _refused_and_unchanged(path, path.read_text())
 
 
-def test_converting_a_model_that_never_finishes(tmp_path, short_limit):
+def test_converting_a_model_that_never_finishes(tmp_path, short_limit, monkeypatch):
     path = _write(tmp_path, NEVER_FINISHES)
     detail = _refused_and_unchanged(path, path.read_text())
     assert f"stopped after {short_limit} seconds" in detail, detail
-    # The next model still opens.
+    # The next model still opens, with the usual time to build it: on a busy
+    # CI runner a fresh runner's first build can take more than one second,
+    # and this checks that the runner recovers, not how fast it builds.
+    monkeypatch.delenv(open_limits.OPEN_ENV)
     path.write_text(MODEL.format(extra=""))
     assert client.post("/api/model/load", json={"file_path": str(path)}).status_code == 200
 

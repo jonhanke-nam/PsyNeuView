@@ -34,8 +34,8 @@ const READS = [
   "edit-mode", "file-exists", "disk-source", "cancel-open", "load", "preview", "sidecar", "save-sidecar",
   "sidecars/list", "sidecars/set-active", "sidecars/create", "sidecars/delete", "sidecars/rename",
   "sidecars/duplicate", "sidecars/reorder", "sidecars/placement", "sidecars/resolve",
-  "save-labels", "save-layout", "reference-layout", "input-nodes", "run", "stop-run", "learn",
-  "weights/reset", "weights/keep", "weights/save", "weights/saved", "show-graph", "mdf-gaps",
+  "save-labels", "save-layout", "reference-layout", "input-nodes", "run", "stop-run", "extend-run", "learn",
+  "weights/reset", "weights/keep", "weights/go-back", "weights/save", "weights/saved", "show-graph", "mdf-gaps",
   "learning-calls", "declared-ports", "connection-options", "connection-targets",
   "pnl-source", "pnl-source/protect",
 ];

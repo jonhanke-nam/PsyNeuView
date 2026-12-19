@@ -109,7 +109,9 @@ def test_one_job_at_a_time_then_cancel_frees_slot():
     canceled = client.delete(f"/api/jobs/{job_id}")
     assert canceled.status_code == 200
     snap = _poll_until_terminal(job_id, deadline_s=30)
-    assert snap["status"] == "canceled"
+    # Stopped before any epoch finished: nothing kept. Stopped later, it ends
+    # "done" with the epochs that finished (#882).
+    assert snap["status"] == "canceled" or (snap["status"] == "done" and snap["result"]["stopped"]), snap
 
     third = _submit(epochs=2)
     assert third.status_code == 200, third.text

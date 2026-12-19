@@ -277,7 +277,7 @@ def test_hebbian_job_streams_weight_change_per_epoch():
     assert snap["provenance"]["effectiveExecutionMode"] == "Python"
 
 
-def test_td_job_can_be_cancelled_mid_training():
+def test_td_job_can_be_stopped_mid_training_keeping_its_weights():
     inputs, targets = TD_REQUEST
     resp = client.post("/api/jobs", json={
         "kind": "learn", "file_path": TD, "composition_name": "td_learning",
@@ -295,5 +295,8 @@ def test_td_job_can_be_cancelled_mid_training():
 
     assert client.delete(f"/api/jobs/{job_id}").status_code == 200
     snap = _poll(job_id, deadline_s=30)
-    assert snap["status"] == "canceled"
+    # #882: a stopped training keeps the weights of the epochs that finished.
+    assert snap["status"] == "done", snap.get("error")
+    assert snap["result"]["stopped"]["epochsFinished"] >= 2
+    assert snap["result"]["weights"]["lastStopped"] is True
     assert len(snap["progress"]) < 5000

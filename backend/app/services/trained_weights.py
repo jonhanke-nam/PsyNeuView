@@ -260,6 +260,14 @@ def _key(file_path: str | Path) -> str:
         return str(file_path)
 
 
+def _without_before(rec: dict | None) -> dict | None:
+    """A record to go back to, without its own "before": one step back only,
+    so a long run of trainings doesn't keep every set of weights."""
+    if not rec:
+        return None
+    return {k: v for k, v in rec.items() if k not in ("before", "stopped")}
+
+
 class SessionWeights:
     """The learned weights each model is using in this session.
 
@@ -332,11 +340,30 @@ class SessionWeights:
             "sourceHash": source_hash(file_path),
             "trainedAt": datetime.now(timezone.utc).isoformat(),
             "savedFrom": prior.get("savedFrom"),
+            # #882: a stopped training keeps what it learned; "Go back to the
+            # weights before this learning" puts these back (None: the code's).
+            "before": _without_before(started_from),
+            "stopped": bool(result.get("stopped")),
         }
         with self._lock:
             self._weights[_key(file_path)] = rec
             self._answered.add(_key(file_path))
         return rec
+
+    def go_back(self, file_path) -> bool:
+        """Put back the weights the last learning started from (#882): the
+        earlier learned or saved ones, or the code's. Once: the learning
+        before that isn't remembered. Returns whether there was one."""
+        with self._lock:
+            rec = self._weights.get(_key(file_path))
+            if not rec or "before" not in rec:
+                return False
+            before = rec["before"]
+            if before:
+                self._weights[_key(file_path)] = dict(before)
+            else:
+                self._weights.pop(_key(file_path), None)
+            return True
 
     def use_saved(self, file_path, saved: dict, weights: dict) -> dict:
         meta = saved.get("metadata") or {}
@@ -420,6 +447,9 @@ def status(file_path: str) -> dict:
             "metric": rec.get("metric"),
             "trainedAt": rec.get("trainedAt"),
             "projections": sorted(rec["weights"]),
+            # #882: the last learning was stopped, and can be undone.
+            "canGoBack": "before" in rec,
+            "lastStopped": bool(rec.get("stopped")),
             # Kept by choice after an edit, or saved weights from other code.
             "codeChanged": bool(rec.get("keptAfterEdit")) or bool(
                 rec.get("trainedOnSourceHash") and rec["trainedOnSourceHash"] != rec.get("sourceHash")),

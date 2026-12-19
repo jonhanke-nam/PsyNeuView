@@ -49,7 +49,8 @@ import { useModelStore, type DebuggerSnapshot, selectExecPath } from "@/stores/m
 import { useStatusStore } from "@/stores/statusStore";
 import { useRunRecords, type RunRecord } from "@/stores/runRecordsStore";
 import { formatRunProgress, newRunId, pollRunProgress, type RunProgress } from "@/utils/runProgress";
-import { nextTrialTexts, stopRun, stoppedRun, type PartialTrial } from "@/utils/runStop";
+import { nextTrialTexts, restOfInputs, stopRun, stoppedRun, type PartialTrial, type RestOfRun } from "@/utils/runStop";
+import { duration, useExecutionNotice } from "@/stores/executionNoticeStore";
 import { registerCommand } from "@/shortcuts/commands";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useRunResults, type StoppedRun } from "@/stores/runResultsStore";
@@ -65,7 +66,8 @@ import yaml from "js-yaml";
 import { useUIStore, type InputGrouping } from "@/stores/uiStore";
 import { ResultsChart } from "./ResultsChart";
 import { runModeFor, useExecutionMode } from "@/stores/executionModeStore";
-import { useLearnControl } from "@/stores/learnControlStore";
+import { learningBlocksRun, useLearnControl } from "@/stores/learnControlStore";
+import { useRunActivity } from "@/stores/runActivityStore";
 import { FoldSection } from "@/components/common/FoldSection";
 import { LearnButton } from "./LearnButton";
 import { OutputChart } from "./OutputChart";
@@ -351,6 +353,14 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   const stopping = useStatusStore((s) => s.running && s.stopping);
   // #681: the trials that finished before a run was stopped.
   const [partial, setPartial] = useState<PartialTrial[] | null>(null);
+  // #882: a stopped run is a stop, not a failure: said in the warning
+  // colours, with whether its unfinished trials can be run on their own.
+  const [stopInfo, setStopInfo] = useState<{ rest: RestOfRun | null; partial: PartialTrial[] } | null>(null);
+  // #882: the results shown are the rest of a stopped run (trials `from` to
+  // `total`); the trials before them finished before it stopped.
+  const [restNote, setRestNote] = useState<{ from: number; total: number; partial: PartialTrial[] } | null>(null);
+  // #882: the run's time limit now, in seconds (Keep going adds to it).
+  const [runLimitS, setRunLimitS] = useState<number | null>(null);
   // A page that goes away (reload, close) during a run stops it (#681):
   // nobody is waiting for it, and a run that never ends would hold the model
   // engine until its time limit. A beacon still goes out as the page unloads.
@@ -648,8 +658,10 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   // out from handleRun so a saved run record can be re-submitted with its own
   // frozen inputs (one-click re-run, #468) without going through the live form.
   const executeRun = useCallback(
-    async (inputs: Record<string, TrialInput[]>) => {
+    async (inputs: Record<string, TrialInput[]>, rest?: { from: number; total: number; partial: PartialTrial[] }) => {
       if (!filePath || !compositionName) return;
+      // #880: Run and Learn lock each other; while Learn trains, Run waits.
+      if (useLearnControl.getState().control.busy) return;
       // #799: certain never to finish, so it isn't started, whatever asked for
       // it. The tab says why; the server refuses it too.
       const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, trialsOf(inputs));
@@ -661,6 +673,9 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
       setRunning(true);
       setError(null);
       setPartial(null);
+      setStopInfo(null);
+      setRestNote(null);
+      setRunLimitS(null);
       setErrorId(null);
       setRunWarnings(null);
     setModelWarnings(null);
@@ -676,7 +691,42 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
       // #357: name the run so its progress can be asked for while it goes.
       const progressId = newRunId();
       setRunProgress(null);
-      const stopPolling = pollRunProgress(progressId, setRunProgress);
+      // #882: the running-status notice: what runs, its limit, and how long
+      // the last run of this model and composition took.
+      const notice = useExecutionNotice.getState();
+      const last = useRunRecords.getState().records.find(
+        (r) => r.modelPath === filePath && r.compositionName === compositionName && r.runMs != null,
+      );
+      notice.start({
+        kind: "run",
+        name: compositionName,
+        startedAt: Date.now(),
+        progress: { done: 0, total: trialsOf(inputs) ?? 0 },
+        estimateS: last?.runMs != null ? last.runMs / 1000 : null,
+      });
+      fetch("/api/settings/run-time-limit")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && typeof d.effective === "number") {
+            setRunLimitS((now) => now ?? d.effective);
+            const g = useExecutionNotice.getState().going;
+            useExecutionNotice.getState().update("run", { baseS: d.effective, limitS: g?.limitS ?? d.effective });
+          }
+        })
+        .catch(() => {});
+      const stopPolling = pollRunProgress(progressId, (p) => {
+        setRunProgress(p);
+        if (typeof p.limit === "number") setRunLimitS(p.limit);
+        useExecutionNotice.getState().update("run", {
+          progress: { done: p.trial, total: p.total },
+          ...(typeof p.limit === "number" ? { limitS: p.limit } : {}),
+        });
+      });
+      let ending: Parameters<ReturnType<typeof useExecutionNotice.getState>["end"]>[0] = {
+        kind: "run",
+        name: compositionName,
+        outcome: "error",
+      };
 
       const t0 = performance.now();
       // For the activity log (#1287): started now, finished in `finally` with
@@ -712,7 +762,18 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
             reason = stopped.message;
             setError(reason);
             setPartial(stopped.partial);
+            setStopInfo({ rest: stopped.rest, partial: stopped.partial });
             setRunWarnings(null);
+            ending = {
+              kind: "run",
+              name: compositionName,
+              outcome: stopped.reason === "time" ? "limit" : "stopped",
+              done: stopped.partial.length,
+              total: stopped.total || undefined,
+              limitS: stopped.timeLimit ?? undefined,
+              rest: stopped.reason === "time" || stopped.reason === "stopped" ? stopped.rest : null,
+              note: stopped.reason === "passes" ? stopped.message : undefined,
+            };
             return;
           }
           if (detail && typeof detail === "object") {
@@ -752,6 +813,10 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
         atLimit = !!data.stopped; // #799: its trial didn't end
         if (atLimit) reason = data.stopped.message;
         else outcome = "ok";
+        ending = atLimit
+          ? { kind: "run", name: compositionName, outcome: "stopped", note: data.stopped.message }
+          : { kind: "run", name: compositionName, outcome: "finished" };
+        if (rest) setRestNote(rest);
         // #672: say which weights this run used.
         const openPath = useModelStore.getState().filePath;
         if (openPath) useTrainedWeights.getState().set(openPath, data.weights);
@@ -850,6 +915,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
         setRunning(false);
         clearStatus();
         useStatusStore.getState().endRun();
+        useExecutionNotice.getState().end(ending);
       }
     },
     [filePath, compositionName, inputNodes, modelLabels, executionMode],
@@ -899,9 +965,47 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   const sentTrials = trialsOf(sentInputs);
   const neverFinishes = useNeverFinishes(compositionName, sentTrials);
   const learnNever = useLearnControl((s) => s.control.neverFinishes ?? null);
+  // #880: Run and Learn lock each other both ways. Learn reads `running` from
+  // the run-activity store; Run reads whether Learn is training.
+  const learnBusy = useLearnControl((s) => s.control.busy);
+  useEffect(() => useRunActivity.getState().setRunning(running), [running]);
+  useEffect(() => () => useRunActivity.getState().setRunning(false), []);
   const handleRun = useCallback(() => {
     void executeRun(sentInputs);
   }, [sentInputs, executeRun]);
+  // #882: the rest of a stopped run, from its first unfinished trial, when
+  // no node carries state from trial to trial (the server says which).
+  const runTheRest = useCallback(() => {
+    const rest = stopInfo?.rest;
+    if (!rest?.safe) return;
+    void executeRun(restOfInputs(sentInputs, rest.from), { from: rest.from, total: rest.total, partial: stopInfo!.partial });
+  }, [stopInfo, sentInputs, executeRun]);
+  // #882: Keep going gives the run in flight as long again as the setting.
+  const keepGoing = useCallback(async () => {
+    const base = useExecutionNotice.getState().going?.baseS ?? null;
+    try {
+      const resp = await fetch("/api/model/extend-run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seconds: base }),
+      });
+      const d = resp.ok ? await resp.json() : null;
+      if (d && typeof d.limit === "number") {
+        setRunLimitS(d.limit);
+        useExecutionNotice.getState().update("run", { limitS: d.limit });
+      }
+    } catch {
+      // At worst the run stops at its limit, keeping what finished.
+    }
+  }, []);
+  useEffect(() => {
+    useExecutionNotice.getState().setActions("run", {
+      stop: () => void stopRun(),
+      keepGoing: () => void keepGoing(),
+      runTheRest: stopInfo?.rest?.safe ? runTheRest : null,
+    });
+  }, [keepGoing, runTheRest, stopInfo]);
+  useEffect(() => () => useExecutionNotice.getState().setActions("run", { stop: null, keepGoing: null, runTheRest: null }), []);
 
   // Load a record's frozen inputs back into the live form (so the editor
   // reflects them) without running. Shared by re-run and file import (#468).
@@ -1094,7 +1198,9 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   const runKeys = useShortcutKeys("execution.run");
   const runStartRef = useRef<() => boolean>(() => false);
   runStartRef.current = () => {
-    if (running || hasInvalid || neverFinishes) return false;
+    // Same as the Run button: declines while running or while Learn holds
+    // the lock (#886), so ⌘Enter can't start a run during a training.
+    if (running || learnBusy || hasInvalid || neverFinishes) return false;
     handleRun();
     return true;
   };
@@ -1258,26 +1364,48 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                   compact size): each group stretches to the row, the text
                   keeping its size. */}
               <RunSign composition={compositionName} why={neverFinishes} testId="run-sign" />
-              <Button
-                kind="primary" size="compact"
-                data-testid="execution-run"
-                onClick={handleRun}
-                disabled={running || hasInvalid || !!neverFinishes}
-                data-tip={
-                  neverFinishes
-                    ? `${cantFinish(neverFinishes)}. See why below`
-                    : hasFlagged
-                    ? "Fix the highlighted inputs first"
-                    : hasInvalid
-                      ? "Finish typing the label first"
-                      : `Run the model on the inputs below${runKeys ? ` (${runKeys})` : ""}`
-                }
-                style={{ whiteSpace: "nowrap" }}
-              >
-                {running
-                  ? `Running… ${runElapsedS.toFixed(1)}s`
-                  : "Run"}
-              </Button>
+              {/* #882: the button you clicked stops what it started: while a
+                  run is going, Run is Stop run (also ⌘.), and the time so
+                  far stands beside it. */}
+              {running ? (
+                <>
+                  <Button
+                    kind="primary" size="compact"
+                    data-testid="execution-run"
+                    onClick={() => void stopRun()}
+                    disabled={stopping}
+                    data-tip={`Stop the run${stopKeys ? ` (${stopKeys})` : ""}`}
+                    style={{ whiteSpace: "nowrap" }}
+                  >
+                    {stopping ? "Stopping…" : "Stop run"}
+                  </Button>
+                  <span data-testid="run-elapsed" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                    {`Running… ${runElapsedS.toFixed(1)}s`}
+                    {runLimitS != null ? ` of ${duration(runLimitS)}` : ""}
+                  </span>
+                </>
+              ) : (
+                <Button
+                  kind="primary" size="compact"
+                  data-testid="execution-run"
+                  onClick={handleRun}
+                  disabled={learnBusy || hasInvalid || !!neverFinishes}
+                  data-tip={
+                    learnBusy
+                      ? learningBlocksRun(stopKeys)
+                      : neverFinishes
+                      ? `${cantFinish(neverFinishes)}. See why below`
+                      : hasFlagged
+                      ? "Fix the highlighted inputs first"
+                      : hasInvalid
+                        ? "Finish typing the label first"
+                        : `Run the model on the inputs below${runKeys ? ` (${runKeys})` : ""}`
+                  }
+                  style={{ whiteSpace: "nowrap" }}
+                >
+                  Run
+                </Button>
+              )}
               <LearnButton />
               {executionModes.length > 0 && (
                 <label
@@ -1321,19 +1449,6 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
               >
                 Reset
               </Button>
-              {/* #681: a run that never ends can be stopped (also ⌘.). */}
-              {running && (
-                <Button
-                  kind="secondary" size="compact"
-                  data-testid="run-stop"
-                  onClick={() => void stopRun()}
-                  disabled={stopping}
-                  data-tip={`Stop the run (${stopKeys})`}
-                  style={{ whiteSpace: "nowrap" }}
-                >
-                  {stopping ? "Stopping…" : "Stop"}
-                </Button>
-              )}
               {/* #357: live trial progress beside the running counter. */}
               {running && runProgress && runProgress.trial > 0 && (
                 <span
@@ -1366,10 +1481,12 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
             {error && (
               <div
                 role="alert"
+                data-testid={stopInfo ? "run-stopped" : undefined}
                 style={{
                   padding: 8,
-                  background: "var(--pnv-danger-tint)",
-                  color: "var(--pnv-danger)",
+                  // #882: a stop is a stop, not a failure.
+                  background: stopInfo ? "var(--pnv-warning-tint)" : "var(--pnv-danger-tint)",
+                  color: stopInfo ? "var(--pnv-warning-text-on-tint)" : "var(--pnv-danger)",
                   borderRadius: 4,
                   fontSize: "var(--pnv-fs-12)",
                 }}
@@ -1377,6 +1494,23 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                 {error}
                 {partial && (
                   <PartialResults partial={partial} />
+                )}
+                {stopInfo?.rest && (
+                  <div data-testid="run-rest" style={{ marginTop: 6 }}>
+                    {stopInfo.rest.safe ? (
+                      <Button
+                        kind="small"
+                        data-testid="run-rest-button"
+                        disabled={running}
+                        data-tip={`Run trials ${stopInfo.rest.from} to ${stopInfo.rest.total}. No node carries state from one trial to the next, so they give the same answers on their own.`}
+                        onClick={runTheRest}
+                      >
+                        Run the rest (trials {stopInfo.rest.from}–{stopInfo.rest.total})
+                      </Button>
+                    ) : (
+                      <span data-testid="run-rest-why">{stopInfo.rest.why}</span>
+                    )}
+                  </div>
                 )}
                 <ErrorDetailsToggle key={errorId ?? ""} errorId={errorId} />
               </div>
@@ -1600,6 +1734,14 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
               }}
             >
               Results ({results.stopped ? `stopped: ${results.numTrials} of ${results.stopped.total} trials finished` : `${results.numTrials} trials`})
+              {/* #882: these are the rest of a stopped run. */}
+              {restNote && (
+                <span data-testid="run-rest-note" style={{ display: "block", fontWeight: 400, color: "var(--pnv-text-secondary)" }}>
+                  The rest of the stopped run: its trials {restNote.from}–{restNote.total}, shown here as 1–
+                  {restNote.total - restNote.from + 1}. Its trials 1–{restNote.from - 1} finished before it stopped:{" "}
+                  {restNote.partial.map((p) => `trial ${p.trial + 1}: ${JSON.stringify(p.output)}`).join("; ")}
+                </span>
+              )}
               {/* #894: a muted record of how long the last run took, mirroring
                   the "loaded in X.Xs" figure the load path shows. */}
               {lastRunTiming && (
@@ -1755,7 +1897,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
         )}
       </div>
 
-      <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} />
+      <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} learnBlocks={learnBusy ? learningBlocksRun(stopKeys) : null} />
     </div>
     </LabelTypingContext.Provider>
   );
@@ -2005,10 +2147,13 @@ function RecentRunsList({
   onRerun,
   onImport,
   running,
+  learnBlocks = null,
 }: {
   onRerun: (record: RunRecord) => void;
   onImport: (file: File) => void;
   running: boolean;
+  /** #880: while Learn trains, why Re-run waits. */
+  learnBlocks?: string | null;
 }) {
   const records = useRunRecords((s) => s.records);
   const removeRecord = useRunRecords((s) => s.removeRecord);
@@ -2128,8 +2273,8 @@ function RecentRunsList({
                 <Button
                   kind="small" size="tall"
                   onClick={() => onRerun(r)}
-                  disabled={running}
-                  data-tip="Re-run this saved input set"
+                  disabled={running || !!learnBlocks}
+                  data-tip={learnBlocks ?? "Re-run this saved input set"}
                   style={{ whiteSpace: "nowrap" }}
                 >
                   Re-run

@@ -36,6 +36,8 @@ import { useT } from "@/i18n/language";
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
 import { TrainedWeightsLine } from "./TrainedWeightsLine";
+import { learnStoppedText } from "@/utils/timeLimits";
+import { useExecutionNotice } from "@/stores/executionNoticeStore";
 import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
@@ -45,7 +47,9 @@ import { cachedSourceHash } from "@/utils/sourceHash";
 import { askInstallModes } from "@/utils/installModes";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { learnModeFor, useExecutionMode } from "@/stores/executionModeStore";
-import { learnBlocked, NO_LEARN, useLearnControl } from "@/stores/learnControlStore";
+import { learnBlocked, NO_LEARN, runBlocksLearn, useLearnControl } from "@/stores/learnControlStore";
+import { useRunActivity } from "@/stores/runActivityStore";
+import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { useOutOfDate } from "@/stores/outOfDateStore";
 
 interface PortInfo {
@@ -104,6 +108,8 @@ interface JobResult {
   // #683: the training diverged — its loss became infinite ("inf") or stopped
   // being a number ("nan") at this epoch. Its weights were not kept.
   diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
+  /** #882: stopped (Stop learning, or its time limit) after some epochs; their weights are kept. */
+  stopped?: { epochsFinished: number; epochs: number; reason: "stopped" | "time"; limit?: number } | null;
   epochs: number;
   learningRate: number | null;
   numTrials: number;
@@ -551,6 +557,34 @@ export function LearnPanel() {
     useTrialSetRequest.getState().done();
   }, [setRequest, trainingSets, applyTrainingSet]);
 
+  // #882: tell the running-status notice how the training ended.
+  const endNotice = useCallback((status: string, snap?: { result?: JobResult | null; error?: string | null }) => {
+    const name = useExecutionNotice.getState().going?.name ?? "";
+    const stopped = snap?.result?.stopped;
+    if (status === "done" && stopped) {
+      useExecutionNotice.getState().end({
+        kind: "learn",
+        name,
+        outcome: stopped.reason === "time" ? "limit" : "stopped",
+        done: stopped.epochsFinished,
+        total: stopped.epochs,
+        limitS: stopped.limit,
+        note: "The weights from those epochs are kept. The Learning section can go back to the weights before it.",
+      });
+    } else if (status === "done") {
+      useExecutionNotice.getState().end({ kind: "learn", name, outcome: "finished" });
+    } else if (status === "canceled") {
+      useExecutionNotice.getState().end({
+        kind: "learn",
+        name,
+        outcome: "stopped",
+        note: "No epoch had finished, so nothing was learned.",
+      });
+    } else {
+      useExecutionNotice.getState().end({ kind: "learn", name, outcome: "error" });
+    }
+  }, []);
+
   const subscribe = useCallback(
     (id: string) => {
       closeStream();
@@ -565,6 +599,9 @@ export function LearnPanel() {
         }
         if (ev.type === "progress") {
           setProgress((p) => [...p, { epoch: ev.epoch, epochs: ev.epochs, loss: ev.loss, metric: ev.metric }]);
+          if (typeof ev.epoch === "number" && typeof ev.epochs === "number") {
+            useExecutionNotice.getState().update("learn", { progress: { done: ev.epoch, total: ev.epochs } });
+          }
           return;
         }
         // Terminal: close the stream and pull the final snapshot for the
@@ -578,12 +615,18 @@ export function LearnPanel() {
             .then((snap) => {
               setResult(snap.result || null);
               setPhase(snap.result?.diverged ? "diverged" : "done");
+              endNotice("done", snap);
             })
-            .catch(() => setPhase("done"));
+            .catch(() => {
+              setPhase("done");
+              endNotice("done");
+            });
         } else if (ev.type === "canceled") {
           recordActivity("learn", "Learning cancelled", { outcome: "cancelled", durationMs: learnElapsed() });
           setPhase("canceled");
+          endNotice("canceled");
         } else {
+          endNotice("error");
           recordActivity("learn", "Learning failed", { outcome: "failed", durationMs: learnElapsed(), reason: String(ev.error || "Training failed").slice(0, 300) });
           setError(ev.error || "Training failed");
           setErrorId(ev.errorId || null);
@@ -602,12 +645,15 @@ export function LearnPanel() {
             if (snap.status === "done") {
               setResult(snap.result || null);
               setPhase(snap.result?.diverged ? "diverged" : "done");
+              endNotice("done", snap);
             } else if (snap.status === "error") {
               setError(snap.error || "Training failed");
               setErrorId(snap.result?.errorId || null);
               setPhase("error");
+              endNotice("error");
             } else if (snap.status === "canceled") {
               setPhase("canceled");
+              endNotice("canceled");
             } else {
               subscribe(id);
             }
@@ -618,7 +664,7 @@ export function LearnPanel() {
           });
       };
     },
-    [closeStream],
+    [closeStream, endNotice],
   );
 
   // #674: what this training is computed from, besides the code and the
@@ -655,6 +701,8 @@ export function LearnPanel() {
   const neverFinishes = useNeverFinishes(compositionName, learnTrials);
   const handleStart = useCallback(async () => {
     if (!filePath || !compositionName) return;
+    // #880: Run and Learn lock each other; while a run is going, Learn waits.
+    if (useRunActivity.getState().running) return;
     // #799: as for a run, in every execution mode: training waits for its trials too.
     const why = whyNeverFinishes(useModelStore.getState().schedules, compositionName, learnTrials);
     if (why) {
@@ -751,16 +799,32 @@ export function LearnPanel() {
       const job = await resp.json();
       setJobId(job.id);
       setPhase("running");
+      // #882: the running-status notice, with Learn's own limit.
+      useExecutionNotice.getState().start({
+        kind: "learn",
+        name: compositionName,
+        startedAt: Date.now() - (performance.now() - learnStartedAt.current),
+        progress: { done: 0, total: epochs },
+        limitS: typeof job.limit === "number" ? job.limit : null,
+        baseS: typeof job.limit === "number" ? job.limit : null,
+        estimateS: lastLearnMs != null ? lastLearnMs / 1000 : null,
+      });
       subscribe(job.id);
     } catch (e: any) {
       recordActivity("learn", "Learning failed to start", { outcome: "failed", reason: String(e.message || e).slice(0, 300) });
       setError(e.message || "Failed to start training");
       setPhase("error");
     }
-  }, [filePath, compositionName, inputCells, targetCells, inputNodes, targetNodes, epochs, learningRate, executionMode, subscribe, learnSettings]);
+  }, [filePath, compositionName, inputCells, targetCells, inputNodes, targetNodes, epochs, learningRate, executionMode, subscribe, learnSettings, lastLearnMs]);
 
+  // #882: Stop learning has been asked for; the training is ending.
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    if (phase !== "running" && phase !== "submitting") setStopping(false);
+  }, [phase]);
   const handleCancel = useCallback(async () => {
     if (!jobId) return;
+    setStopping(true);
     try {
       await fetch(`/api/jobs/${jobId}`, { method: "DELETE" });
       // Terminal "canceled" arrives over the SSE stream.
@@ -768,6 +832,27 @@ export function LearnPanel() {
       // The SSE error path will surface any real failure.
     }
   }, [jobId]);
+
+  // #882: Keep going gives the training as long again as its setting.
+  const keepGoing = useCallback(async () => {
+    if (!jobId) return;
+    const base = useExecutionNotice.getState().going?.baseS ?? null;
+    try {
+      const resp = await fetch(`/api/jobs/${jobId}/extend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seconds: base }),
+      });
+      const snap = resp.ok ? await resp.json() : null;
+      if (snap && typeof snap.limit === "number") useExecutionNotice.getState().update("learn", { limitS: snap.limit });
+    } catch {
+      // At worst it stops at its limit, keeping what it learned.
+    }
+  }, [jobId]);
+  useEffect(() => {
+    useExecutionNotice.getState().setActions("learn", { stop: () => void handleCancel(), keepGoing: () => void keepGoing() });
+  }, [handleCancel, keepGoing]);
+  useEffect(() => () => useExecutionNotice.getState().setActions("learn", { stop: null, keepGoing: null }), []);
 
   // #724: what the out-of-date summary needs from this view: whether the
   // training shown is out of date (the one check's answer above), Learn
@@ -791,9 +876,13 @@ export function LearnPanel() {
   const cancelRef = useRef(handleCancel);
   cancelRef.current = handleCancel;
   const learnable = !!filePath && !emptyModel && learnableComps.length > 0;
+  // #880: Run and Learn lock each other; while a run is going, Learn waits.
+  const runGoing = useRunActivity((s) => s.running);
+  const stopKeys = useShortcutKeys("app.stop");
   const learnWhy = learnBlocked({
     learnable,
     composition: compositionName,
+    runInProgress: runGoing ? runBlocksLearn(stopKeys) : null,
     neverFinishes: neverFinishes ? cantFinish(neverFinishes) : null,
     cellsValid: allCellsValid,
     rateValid: lrValid,
@@ -808,9 +897,10 @@ export function LearnPanel() {
       progress: learnProgress,
       start: () => void startRef.current(),
       cancel: () => void cancelRef.current(),
+      stopping,
       neverFinishes: neverFinishes ? { why: neverFinishes, trials: learnTrials } : null,
     });
-  }, [learnable, learnWhy, learnBusy, learnProgress, neverFinishes, learnTrials]);
+  }, [learnable, learnWhy, learnBusy, learnProgress, neverFinishes, learnTrials, stopping]);
   useEffect(() => () => useLearnControl.getState().publish(NO_LEARN), []);
 
   // ---- Render -------------------------------------------------------------
@@ -989,7 +1079,12 @@ export function LearnPanel() {
               smaller learning rate.
             </span>
           )}
-          {phase === "done" && (
+          {phase === "done" && result?.stopped && (
+            <span data-testid="learn-stopped" style={{ color: "var(--pnv-warning-text)", fontWeight: 600 }}>
+              {learnStoppedText(result.stopped)}
+            </span>
+          )}
+          {phase === "done" && !result?.stopped && (
             <span style={{ color: "var(--pnv-success)", fontWeight: 600 }}>
               Training complete — final {metricWord}{" "}
               {formatMetricValue(result?.finalLoss)} after{" "}
@@ -1022,7 +1117,11 @@ export function LearnPanel() {
           {phase === "done" && (
             <PnlCallLine call={result?.pnlCall} reason={result?.executionModeReason} />
           )}
-          {phase === "canceled" && <span style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>Training canceled.</span>}
+          {phase === "canceled" && (
+            <span data-testid="learn-stopped" style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>
+              Learning stopped. No epoch had finished, so nothing was learned.
+            </span>
+          )}
           {phase === "error" && (
             <span style={{ color: "var(--pnv-danger)", whiteSpace: "pre-wrap" }}>{error}</span>
           )}
@@ -1298,3 +1397,4 @@ function NodeGrid({
     </div>
   );
 }
+

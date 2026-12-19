@@ -54,6 +54,13 @@ _RUN_LIMIT_KEY = "run_time_limit"
 RUN_LIMIT_DEFAULT_SECONDS = 120
 RUN_LIMIT_MIN_SECONDS = 5
 RUN_LIMIT_MAX_SECONDS = 3600
+_LEARN_LIMIT_KEY = "learn_time_limit"
+#: A training is stopped after this many seconds (#882): Settings ▸ General ▸
+#: Running models, "Stop learning after", beside Run's. Training is longer
+#: work than a run, so its own setting, ten minutes by default; up to a day.
+LEARN_LIMIT_DEFAULT_SECONDS = 600
+LEARN_LIMIT_MIN_SECONDS = 60
+LEARN_LIMIT_MAX_SECONDS = 86400
 # #799: the most passes in one trial of a run; 0 turns the limit off.
 _PASS_LIMIT_KEY = "pass_limit"
 PASS_LIMIT_DEFAULT = 1000
@@ -234,6 +241,37 @@ def set_run_time_limit(seconds: int, *, config_file: Optional[Path] = None) -> i
         config[_RUN_LIMIT_KEY] = int(seconds)
         _write_config_atomic(path, config)
     return get_run_time_limit(config_file=path)
+
+
+def _valid_learn_limit(value: object) -> bool:
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and LEARN_LIMIT_MIN_SECONDS <= value <= LEARN_LIMIT_MAX_SECONDS
+    )
+
+
+def get_learn_time_limit(*, config_file: Optional[Path] = None) -> int:
+    """The training time limit in seconds (#882); the default for anything unset or invalid."""
+    path = config_file or app_config_path()
+    with _lock:
+        value = _read_config(path).get(_LEARN_LIMIT_KEY)
+    return value if _valid_learn_limit(value) else LEARN_LIMIT_DEFAULT_SECONDS
+
+
+def set_learn_time_limit(seconds: int, *, config_file: Optional[Path] = None) -> int:
+    """Store the training time limit. Raises ``ValueError`` outside
+    ``LEARN_LIMIT_MIN_SECONDS``–``LEARN_LIMIT_MAX_SECONDS``."""
+    if not _valid_learn_limit(seconds):
+        raise ValueError(
+            f"seconds must be a whole number from {LEARN_LIMIT_MIN_SECONDS} to {LEARN_LIMIT_MAX_SECONDS}"
+        )
+    path = config_file or app_config_path()
+    with _lock:
+        config = _read_config(path)
+        config[_LEARN_LIMIT_KEY] = int(seconds)
+        _write_config_atomic(path, config)
+    return get_learn_time_limit(config_file=path)
 
 
 def valid_pass_limit(value: object) -> bool:

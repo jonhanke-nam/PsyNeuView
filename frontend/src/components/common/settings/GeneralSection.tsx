@@ -11,7 +11,7 @@
  */
 
 import { DEFAULT_LIVE_PREVIEW_MS, LIVE_PREVIEW_DELAYS, useLivePreviewStore } from "@/stores/livePreviewStore";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_PLACE_MODE, PLACE_MODES, isPlaceMode, usePlaceModeStore } from "@/stores/placeModeStore";
 import { optionKeyName } from "@/shortcuts/keyLabels";
 import { useAutosaveStore } from "@/stores/autosaveStore";
@@ -107,6 +107,7 @@ export function GeneralSection({
       <Group id="running-models" title="Running models">
         <OnChangeRow />
         <RunTimeLimitRow />
+        <LearnTimeLimitRow />
         <PassLimitRow />
       </Group>
       <Group id="busy-indicator" title="Busy indicator">
@@ -777,79 +778,152 @@ function OnChangeRow() {
 
 /**
  * How long a run may take before it is stopped (#681). Stored by the backend,
- * which enforces it; 120 seconds by default, 5 to 3600. A run stopped at the
- * limit says which trial was running and why it may never have finished.
+ * which enforces it; 120 seconds by default, 5 to 3600. Near the limit the
+ * run asks whether to keep going (#882); one nobody answers for is stopped,
+ * keeping its finished trials.
  */
 function RunTimeLimitRow() {
+  const t = useTimeLimit("/api/settings/run-time-limit", 1, "run time limit");
+  return (
+    <TimeLimitLayout
+      label="Stop a run after"
+      unit="seconds"
+      limits={t.limits}
+      about={
+        "Close to the limit, a notice asks whether to keep going. A run nobody answers for is stopped at it, keeping " +
+        "the trials that finished, and the Execution tab says which trial was running and why it may never have " +
+        "finished, such as a decision that never reaches its threshold. You can also stop a run yourself with Stop " +
+        "run (⌘.)."
+      }
+    >
+      <input type="number" data-testid="setting-run-time-limit" {...t.inputProps} />
+    </TimeLimitLayout>
+  );
+}
+
+/**
+ * How long a training may take before it is stopped (#882): its own setting,
+ * beside Run's, 10 minutes by default, 1 minute to 24 hours. Shown in
+ * minutes, stored in seconds. A training stopped at it keeps the weights of
+ * the epochs that finished.
+ */
+function LearnTimeLimitRow() {
+  const t = useTimeLimit("/api/settings/learn-time-limit", 60, "learning time limit");
+  return (
+    <TimeLimitLayout
+      label="Stop learning after"
+      unit="minutes"
+      limits={t.limits}
+      about={
+        "Close to the limit, a notice asks whether to keep going. Learning nobody answers for is stopped at it, " +
+        "keeping the weights from the epochs that finished. You can also stop it yourself with Stop learning (⌘.)."
+      }
+    >
+      <input type="number" data-testid="setting-learn-time-limit" {...t.inputProps} />
+    </TimeLimitLayout>
+  );
+}
+
+type Limits = { value: number; min: number; max: number };
+
+/** A time-limit setting the backend stores in seconds, shown in units of
+ *  ``scale`` seconds: what its number box needs. */
+function useTimeLimit(endpoint: string, scale: number, what: string) {
   const addNotification = useNotificationStore((s) => s.addNotification);
-  const [limits, setLimits] = useState<{ seconds: number; min: number; max: number } | null>(null);
+  // In the unit shown.
+  const [limits, setLimits] = useState<Limits | null>(null);
   const [draft, setDraft] = useState("");
+  const fromServer = useCallback(
+    (data: { seconds: number; min: number; max: number }): Limits => ({
+      value: Math.round(data.seconds / scale),
+      min: Math.ceil(data.min / scale),
+      max: Math.floor(data.max / scale),
+    }),
+    [scale],
+  );
 
   useEffect(() => {
     let live = true;
-    fetch("/api/settings/run-time-limit")
+    fetch(endpoint)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (live && data) {
-          setLimits({ seconds: data.seconds, min: data.min, max: data.max });
-          setDraft(String(data.seconds));
+          const l = fromServer(data);
+          setLimits(l);
+          setDraft(String(l.value));
         }
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, []);
+  }, [endpoint, fromServer]);
 
   const save = async (n: number) => {
-    if (!limits || n === limits.seconds) return;
+    if (!limits || n === limits.value) return;
     try {
-      const resp = await fetch("/api/settings/run-time-limit", {
+      const resp = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seconds: n }),
+        body: JSON.stringify({ seconds: n * scale }),
       });
       if (!resp.ok) throw new Error((await resp.json()).detail ?? resp.statusText);
-      const data = await resp.json();
-      setLimits({ seconds: data.seconds, min: data.min, max: data.max });
+      setLimits(fromServer(await resp.json()));
     } catch (e: any) {
-      addNotification("error", `Couldn't change the run time limit: ${e?.message || e}`);
+      addNotification("error", `Couldn't change the ${what}: ${e?.message || e}`);
     }
   };
 
   const clamp = (n: number) =>
-    limits ? Math.max(limits.min, Math.min(limits.max, Math.round(Number.isFinite(n) ? n : limits.seconds))) : n;
+    limits ? Math.max(limits.min, Math.min(limits.max, Math.round(Number.isFinite(n) ? n : limits.value))) : n;
   const commit = () => {
     const n = clamp(Number(draft));
     setDraft(String(n));
     void save(n);
   };
 
+  return {
+    limits,
+    inputProps: {
+      min: limits?.min,
+      max: limits?.max,
+      step: 1,
+      value: draft,
+      disabled: !limits,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        setDraft(e.target.value);
+        // Kept as typed, like autosave's delay (#37); out of range waits for blur/Enter.
+        const n = Number(e.target.value);
+        if (e.target.value !== "" && Number.isInteger(n) && n === clamp(n)) void save(n);
+      },
+      onBlur: commit,
+      onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === "Enter") commit();
+      },
+      style: { width: 70, fontSize: "var(--pnv-fs-12)", padding: "2px 4px" },
+    },
+  };
+}
+
+function TimeLimitLayout({
+  label,
+  unit,
+  limits,
+  about,
+  children,
+}: {
+  label: string;
+  unit: string;
+  limits: Limits | null;
+  about: string;
+  children: React.ReactNode;
+}) {
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ fontWeight: 500 }}>Stop a run after</span>
-        <input
-          type="number"
-          data-testid="setting-run-time-limit"
-          min={limits?.min}
-          max={limits?.max}
-          step={1}
-          value={draft}
-          disabled={!limits}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            // Kept as typed, like autosave's delay (#37); out of range waits for blur/Enter.
-            const n = Number(e.target.value);
-            if (e.target.value !== "" && Number.isInteger(n) && n === clamp(n)) void save(n);
-          }}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-          }}
-          style={{ width: 70, fontSize: "var(--pnv-fs-12)", padding: "2px 4px" }}
-        />
-        seconds
+        <span style={{ fontWeight: 500 }}>{label}</span>
+        {children}
+        {unit}
         {limits && (
           <span style={{ color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-12)" }}>
             ({limits.min}–{limits.max})
@@ -857,8 +931,7 @@ function RunTimeLimitRow() {
         )}
       </label>
       <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
-        A run that takes longer is stopped, and the Execution tab says which trial was running and why it may never have
-        finished, such as a decision that never reaches its threshold. You can also stop a run yourself with Stop (⌘.).
+        {about}
       </span>
     </div>
   );

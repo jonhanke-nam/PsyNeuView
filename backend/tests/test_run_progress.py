@@ -113,7 +113,8 @@ def test_progress_entries_live_only_while_their_run_does():
     run_progress.update("abc", {"trial": 3, "seconds": 0.42})
     resp = client.get("/api/model/run/progress/abc")
     assert resp.status_code == 200
-    assert resp.json() == {"trial": 3, "total": 10, "seconds": 0.42}
+    # "limit": the run's time limit now (#882); none, with no run in flight.
+    assert resp.json() == {"trial": 3, "total": 10, "seconds": 0.42, "limit": None}
     run_progress.finish("abc")
     assert client.get("/api/model/run/progress/abc").status_code == 404
 
