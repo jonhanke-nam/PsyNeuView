@@ -1157,7 +1157,12 @@ export function GraphCanvas() {
 
         // Record position change for undo
         const label = (node.data as any)?.label || node.id;
-        recordAction(`Moved node ${label}`);
+        // A step of its own though the code and graph are the same (#607:
+        // every layout change can be undone). Without `moves`, a step that
+        // changes only positions was dropped as a repeat of the one before;
+        // and the canvas's nodes, not the store's, which the drop hasn't
+        // reached yet, so the step has the node where it was dropped.
+        recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
 
         if (filePath) {
           saveLayoutDebounced(filePath, currentNodes, dragged.map((n) => n.id));
