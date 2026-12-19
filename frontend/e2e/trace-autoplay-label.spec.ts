@@ -17,6 +17,11 @@ const SHOTS = process.env.TRACE_AUTOPLAY_SHOTS;
 test.describe("the Run Timestep bar's Play button (#338, #609)", { tag: "@ci" }, () => {
   test("reads Play, then Pause while playing, then Play again", async ({ page }) => {
     test.setTimeout(120_000);
+    // #609: the bar's words in full ("Trial 1 of 6 · timestep 1 of 1 in this
+    // trial", "Stop stepping") need about 1050 px; a 1440 px window with the
+    // code pane open gives the bar 1120. Narrower, it wraps between controls,
+    // never inside one.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
 
     await page.getByTestId("open-menu").click();
@@ -37,12 +42,13 @@ test.describe("the Run Timestep bar's Play button (#338, #609)", { tag: "@ci" },
     await expect(speed, "the speed select is labelled Play speed").toHaveAccessibleName(/^Play speed/);
     await expect(speed.locator("option:checked")).toHaveText("1× speed");
 
-    // One row at the default width, and the button as tall as the step buttons.
+    // One row at 1440 px (the code pane open beside the graph),
+    // and the button as tall as the step buttons.
     const bar = next.locator("..");
     const barBox = (await bar.boundingBox())!;
     const playBox = (await play.boundingBox())!;
     const nextBox = (await next.boundingBox())!;
-    expect(barBox.height, "the trace bar does not wrap").toBeLessThan(nextBox.height * 1.8 + 14);
+    expect(barBox.height, "the bar does not wrap").toBeLessThan(nextBox.height * 1.8);
     expect(Math.abs(playBox.y + playBox.height / 2 - (nextBox.y + nextBox.height / 2)), "same row").toBeLessThan(2);
     expect(playBox.height, "no taller than the step buttons").toBeLessThanOrEqual(nextBox.height + 0.5);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "01-auto-play.png") });

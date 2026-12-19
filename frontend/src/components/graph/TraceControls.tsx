@@ -25,7 +25,6 @@ import { StoppedNote } from "@/components/common/StoppedNote";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
-import { Button } from "@/components/common/Button";
 import { PLAY_BASE_MS, PLAY_SPEEDS, playSpeedLabel, usePlaySpeedStore } from "@/stores/playSpeedStore";
 import {
   BAR_LABEL,
@@ -53,6 +52,34 @@ export interface TraceControlsProps {
    */
   onHeight?: (px: number) => void;
 }
+
+/**
+ * The bar's buttons, at the bar's own size (#609): 12px text in a 26px row,
+ * so every control and its words fit one row in a window like the default
+ * (the Button kinds' 13px compact size made the bar wrap). At least 24px
+ * tall, the target size (B2).
+ */
+const BAR_BUTTON: React.CSSProperties = {
+  fontSize: "var(--pnv-fs-12)",
+  height: 26,
+  padding: "0 8px",
+  border: "1px solid var(--pnv-border)",
+  borderRadius: 4,
+  background: "var(--pnv-surface)",
+  color: "var(--pnv-text-secondary)",
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+/** A bar button, faded and inert-looking while it can't be pressed. */
+function barButton(disabled: boolean): React.CSSProperties {
+  return disabled ? { ...BAR_BUTTON, opacity: 0.5, cursor: "default" } : BAR_BUTTON;
+}
+const BAR_PRIMARY: React.CSSProperties = {
+  border: "1px solid transparent",
+  background: "var(--pnv-primary)",
+  color: "var(--pnv-on-primary)",
+  fontWeight: 500,
+};
 
 export function TraceControls({ dock, onHeight }: TraceControlsProps) {
   // #533: report the bar's height (0 while there is no bar).
@@ -249,11 +276,11 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
         // window wraps it, and then between controls, never inside one.
         flexWrap: "wrap",
         alignItems: "center",
-        columnGap: 8,
+        columnGap: 6,
         rowGap: 4,
         userSelect: "none",
         whiteSpace: "nowrap",
-        fontSize: "var(--pnv-fs-13)",
+        fontSize: "var(--pnv-fs-12)",
       }}
     >
       {/* #609: the bar's name in words; the tooltip says what a timestep is,
@@ -297,26 +324,26 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       )}
 
       {hasTrialNav && (
-        <Button
-          kind="secondary"
-          size="compact"
+        <button
+          type="button"
           onClick={prevTrial}
           disabled={currentTrial === null || currentTrial <= 0}
+          style={barButton(currentTrial === null || currentTrial <= 0)}
           data-testid="trace-prev-trial"
           data-tip="Previous trial, at the same timestep within it"
           aria-label="Previous trial"
-        >⏮ Trial</Button>
+        >⏮ Trial</button>
       )}
 
-      <Button
-        kind="secondary"
-        size="compact"
+      <button
+        type="button"
         onClick={stepBackward}
         disabled={traceStep === null || traceStep <= 0}
+        style={barButton(traceStep === null || traceStep <= 0)}
         data-testid="trace-prev-step"
         data-tip="Previous timestep"
         aria-label="Previous timestep"
-      >◀</Button>
+      >◀</button>
 
       {/* "Timestep 3 of 20". The number is click-to-edit: click it, type a
           timestep, press Enter to jump (Escape to cancel). Its width is set
@@ -328,7 +355,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
           alignItems: "center",
           justifyContent: "center",
           gap: 4,
-          minWidth: `${13 + 2 * String(totalSteps).length}ch`,
+          minWidth: `${11 + 2 * String(totalSteps).length}ch`,
           fontWeight: 600,
           fontVariantNumeric: "tabular-nums",
           color: "var(--pnv-text-body)",
@@ -353,7 +380,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
               max={totalSteps}
               style={{
                 width: `${String(totalSteps).length + 3}ch`,
-                fontSize: "var(--pnv-fs-13)",
+                fontSize: "var(--pnv-fs-12)",
                 fontWeight: 600,
                 textAlign: "center",
                 padding: "0 2px",
@@ -394,26 +421,26 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
         )}
       </span>
 
-      <Button
-        kind="secondary"
-        size="compact"
+      <button
+        type="button"
         onClick={stepForward}
         disabled={traceStep === null || traceStep >= totalSteps - 1}
+        style={barButton(traceStep === null || traceStep >= totalSteps - 1)}
         data-testid="trace-next-step"
         data-tip="Next timestep"
         aria-label="Next timestep"
-      >▶</Button>
+      >▶</button>
 
       {hasTrialNav && (
-        <Button
-          kind="secondary"
-          size="compact"
+        <button
+          type="button"
           onClick={nextTrial}
           disabled={currentTrial === null || currentTrial >= trialBoundaries.length - 1}
+          style={barButton(currentTrial === null || currentTrial >= trialBoundaries.length - 1)}
           data-testid="trace-next-trial"
           data-tip="Next trial, at the same timestep within it"
           aria-label="Next trial"
-        >Trial ⏭</Button>
+        >Trial ⏭</button>
       )}
 
       {position && (
@@ -422,7 +449,6 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
           style={{
             color: "var(--pnv-text-muted)",
             fontVariantNumeric: "tabular-nums",
-            minWidth: `${36 + 2 * String(totalTrials).length + 2 * String(stepsThisTrial).length}ch`,
           }}
         >
           {position}
@@ -435,17 +461,16 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       {/* #338: says Play in words (it was a bare ⏵⏵, then Auto-play), and
           Pause while playing. A minimum width keeps the bar from shifting
           when the word changes. */}
-      <Button
-        kind="primary"
-        size="compact"
+      <button
+        type="button"
         onClick={toggleAutoPlay}
         data-testid="trace-autoplay"
         data-playing={isPlaying ? "true" : "false"}
         // No aria-pressed: the label itself changes (Play / Pause), and a
         // pressed "Pause" would read as the opposite of what it does.
-        style={{ minWidth: 84 }}
+        style={{ ...BAR_BUTTON, ...BAR_PRIMARY, minWidth: 64 }}
         data-tip={PLAY_TOOLTIP}
-      >{playButtonLabel(isPlaying)}</Button>
+      >{playButtonLabel(isPlaying)}</button>
 
       {/* #378: Play's speed, a multiple of a timestep every 400 ms. Restarts
           the interval mid-play via the effect above. #609: "1× speed", and
@@ -457,10 +482,11 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
         onChange={(e) => setPlaybackSpeed(parseFloat(e.target.value))}
         data-tip={SPEED_TOOLTIP}
         style={{
-          fontSize: "var(--pnv-fs-13)",
-          padding: "5px 4px",
+          fontSize: "var(--pnv-fs-12)",
+          height: 26,
+          padding: "0 2px",
           border: "1px solid var(--pnv-border)",
-          borderRadius: 6,
+          borderRadius: 4,
           background: "var(--pnv-surface)",
           color: "var(--pnv-text-secondary)",
           cursor: "pointer",
@@ -477,13 +503,13 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
 
       {/* #609 B2: "Stop stepping" in words, a full-size target; it was a
           23 × 21 px ✕ called "Clear trace". */}
-      <Button
-        kind="secondary"
-        size="compact"
+      <button
+        type="button"
+        style={BAR_BUTTON}
         onClick={() => { record("step", "Stopped stepping"); clearTrace(); }}
         data-testid="trace-stop"
         data-tip={STOP_TOOLTIP}
-      >{STOP_LABEL}</Button>
+      >{STOP_LABEL}</button>
     </div>
   );
 }
