@@ -2773,7 +2773,8 @@ export function Toolbar() {
       </span>
 
       {/* An app update is waiting (PsyNeuView-MacApp#6). Inside the Mac app
-          only; renders nothing otherwise. */}
+          only; renders nothing otherwise. It draws in its own row under the
+          status bar, never here (#605); mounted here for its bridges. */}
       <AppUpdateNotice />
 
       {/* Who else is on this instance (#1082). Renders nothing when alone or

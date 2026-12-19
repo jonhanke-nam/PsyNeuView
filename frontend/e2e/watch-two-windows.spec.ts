@@ -33,7 +33,7 @@ async function open(page: Page, file: string) {
   await prompt.press("Enter");
   await page.getByRole("button", { name: /^Skip$/ }).click({ timeout: 5000 }).catch(() => {});
   await expect(page.locator(".react-flow__node")).toHaveCount(2, { timeout: 60_000 });
-  await expect(page.getByText("Watching for changes")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-testid="sync-indicator"][data-sync-kind="watching"]')).toBeVisible({ timeout: 30_000 });
 }
 
 /** Another editor adds a third mechanism to the file. */

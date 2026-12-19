@@ -1,5 +1,5 @@
 /**
- * The "Watching for changes" status sits in the diagnostics bar, explains
+ * The "Watching <file>" status (#605) sits in the diagnostics bar, explains
  * itself, and does something when clicked (#103).
  *
  * In 0.6.6-rc2 it took a whole row above the graph, its meaning was a guess,
@@ -59,7 +59,8 @@ test.describe("Watching-for-changes status (#103)", { tag: "@ci" }, () => {
     // between that bar and the panes below.
     const bar = page.locator(".diagnostics-collapsed-bar");
     await expect(bar.getByTestId("sync-indicator")).toBeVisible();
-    await expect(page.getByText("Watching for changes")).toHaveCount(1);
+    // "● Watching <file name>" (#605).
+    await expect(indicator).toHaveText(new RegExp(`^Watching ${path.basename(model).replace(/\./g, "\\.")}$`));
     const barBox = (await bar.boundingBox())!;
     const paneBox = (await page.getByTestId("code-editor-pane").boundingBox())!;
     expect(paneBox.y - (barBox.y + barBox.height)).toBeLessThan(4);

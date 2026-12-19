@@ -33,6 +33,7 @@ import { StatusBar } from "./components/common/StatusBar";
 import { TourBar } from "./components/common/TourBar";
 import { OrientationOffer } from "./components/common/OrientationOffer";
 import { DiagnosticPanel } from "./components/common/DiagnosticPanel";
+import { UpdateNoticeRow } from "./components/common/UpdateNoticeRow";
 import { useFileWatcher } from "./hooks/useFileWatcher";
 import { useShowGraphLayout } from "./hooks/useShowGraphLayout";
 import { useLayeredLayoutFit } from "./hooks/useLayeredLayoutFit";
@@ -255,6 +256,8 @@ export default function App() {
         <BusyStatus />
         <Toolbar />
         <DiagnosticPanel />
+        {/* #605: the app update notice's own row, with or without a model. */}
+        <UpdateNoticeRow />
         <NotificationBar />
         <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
           {/* #533: the status strip ("Saving…", "Running…") lies over the top

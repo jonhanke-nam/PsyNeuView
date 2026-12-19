@@ -1,6 +1,7 @@
 /**
  * A permanent, quiet statement of whether the file on disk is being watched
- * (#1028), at the right end of the model's diagnostics bar (#103).
+ * (#1028), at the right end of the model's diagnostics bar (#103):
+ * "● Watching my_model.py" (#605).
  *
  * Separate from StatusBar, which appears only while an operation runs. The
  * point here is the opposite: it is always present while a model is open, so
@@ -27,7 +28,8 @@ import { Z_MENU } from "@/constants/zLayers";
 const COLORS: Record<SyncKind, { dot: string; text: string }> = {
   watching: { dot: "var(--pnv-success)", text: "var(--pnv-text-muted)" },
   reloaded: { dot: "var(--pnv-primary)", text: "var(--pnv-primary-deep)" },
-  conflict: { dot: "var(--pnv-warning)", text: "var(--pnv-warning)" },
+  // #605 B7: the amber made for text, which reads at AA on the bar.
+  conflict: { dot: "var(--pnv-warning)", text: "var(--pnv-warning-text)" },
   paused: { dot: "var(--pnv-text-hint)", text: "var(--pnv-text-muted)" },
   off: { dot: "var(--pnv-border)", text: "var(--pnv-text-hint)" },
 };
@@ -50,6 +52,7 @@ export function SyncIndicator() {
   const lastAppliedAt = useSyncStore((s) => s.lastAppliedAt);
   const lastChange = useSyncStore((s) => s.lastChange);
   const paused = useSyncStore((s) => s.paused);
+  const refusedReason = useSyncStore((s) => s.refusedReason);
   const setPaused = useSyncStore((s) => s.setPaused);
   const filePath = useModelStore((s) => s.filePath);
   const hasConflict = useExternalChangeStore((s) => s.pending !== null);
@@ -88,10 +91,11 @@ export function SyncIndicator() {
   }, [open]);
 
   const state = deriveSyncState({
-    connected, watchedPath, filePath, hasConflict, lastAppliedAt, paused, now,
+    connected, watchedPath, filePath, hasConflict, lastAppliedAt, paused, refusedReason, now,
   });
   const color = COLORS[state.kind];
-  const shownPath = watchedPath ?? filePath;
+  // The model's file, not a previous one still confirmed (#605 B10).
+  const shownPath = filePath ?? watchedPath;
   const changed = lastChange && lastChange.path === shownPath ? lastChange : null;
 
   return (
@@ -115,7 +119,7 @@ export function SyncIndicator() {
         style={{
           display: "inline-flex", alignItems: "center", gap: 6,
           padding: "0 6px", fontSize: "var(--pnv-fs-11)", lineHeight: "inherit", color: color.text,
-          whiteSpace: "nowrap", cursor: "pointer", userSelect: "none",
+          whiteSpace: "nowrap", cursor: "pointer", userSelect: "none", maxWidth: "40vw", minWidth: 0,
           background: "none", border: "none", borderRadius: 3, fontFamily: "inherit",
         }}
       >
@@ -126,7 +130,13 @@ export function SyncIndicator() {
             flex: "none",
           }}
         />
-        {state.label}
+        {state.file ? (
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            Watching <span data-testid="sync-file" style={{ fontFamily: "var(--pnv-font-mono)" }}>{state.file}</span>
+          </span>
+        ) : (
+          state.label
+        )}
       </button>
       {open && (
         <div

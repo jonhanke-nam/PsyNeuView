@@ -89,7 +89,7 @@ PsyNeuView, and a switch to pause watching ([#103](https://github.com/jonhanke-n
 
 | it says | meaning |
 |---|---|
-| **Watching for changes** | armed — edits in PyCharm will appear here |
+| **Watching <file name>** | armed — edits in PyCharm will appear here |
 | **Reloaded from disk** | briefly, just after a change arrived, so the canvas moving is explained |
 | **Waiting on you** | both sides changed; it's asking which to keep |
 | **Watching paused** | you paused it from the popover; resume there |

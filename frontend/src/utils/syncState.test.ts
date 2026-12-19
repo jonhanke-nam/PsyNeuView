@@ -92,4 +92,23 @@ describe("deriveSyncState", () => {
       expect(deriveSyncState({ ...base, ...o }).label).not.toMatch(/error|failed|broken/i);
     }
   });
+
+  it("says which file it is watching, by name (#605 decision 4)", () => {
+    const s = deriveSyncState(base);
+    expect(s.label).toBe("Watching model.py");
+    expect(s.file).toBe("model.py");
+  });
+
+  it("isn't watching the new file until the server confirms it (#605 B10)", () => {
+    const s = deriveSyncState({ ...base, filePath: "/tmp/other.py" });
+    expect(s.kind).toBe("off");
+    expect(s.label).not.toContain("model.py");
+    expect(s.hint).toContain("other.py");
+  });
+
+  it("gives the server's reason when it refused to watch (#605 B11)", () => {
+    const s = deriveSyncState({ ...base, watchedPath: null, refusedReason: "too many open files" });
+    expect(s.kind).toBe("off");
+    expect(s.hint).toContain("too many open files");
+  });
 });

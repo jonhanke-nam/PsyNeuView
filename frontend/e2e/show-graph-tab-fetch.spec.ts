@@ -22,7 +22,10 @@ test("show_graph tab fetches only while it is showing @ci", async ({ page }) => 
     .first()
     .click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-  await expect(page.getByText(/loaded in \d/i)).toBeVisible({ timeout: 10000 });
+  // The load has finished when its time is recorded, in the status bar's
+  // unfolded footer (#605).
+  await page.getByTestId("diagnostics-toggle").click();
+  await expect(page.getByTestId("diagnostics-footer")).toContainText(/Loaded in \d/, { timeout: 10000 });
 
   // Opened, tab hidden: no picture asked for. (Before the fix it was asked
   // for at once, alongside the load's follow-up requests.)
