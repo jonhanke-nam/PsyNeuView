@@ -4946,7 +4946,9 @@ class ConnectionTargetsRequest(BaseModel):
 def palette_availability():
     """Which Components-panel items this PsyNeuLink can't make (#620, #621):
     ``{"unavailable": {type: reason}}``, asked of the model runner so it
-    follows the PsyNeuLink in use. The panel hides each, saying why."""
+    follows the PsyNeuLink in use. The panel hides each, saying why.
+    ``pec_parameter_spaces`` ("list" or "dict") is how this PsyNeuLink wants a
+    ParameterEstimationComposition's search spaces written (#893)."""
     from app.services.sandbox import run_in_sandbox
 
     result = run_in_sandbox("palette_check", {})
