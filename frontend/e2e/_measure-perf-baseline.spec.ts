@@ -230,7 +230,10 @@ async function measureOnce(page: Page, label: string): Promise<Sample> {
     s.runAgainReused = data.build?.cache === "hit" ? 1 : 0;
   }
 
-  // Step through the trace.
+  // Step through the trace. A run shows its finished results; Step through
+  // starts stepping (#611).
+  const stepThrough = page.getByTestId("run-step-through");
+  if (await stepThrough.isVisible({ timeout: 5_000 }).catch(() => false)) await stepThrough.click();
   const next = page.getByTestId("trace-next-step");
   if (await next.isVisible({ timeout: 5_000 }).catch(() => false)) {
     const frames: number[] = [];

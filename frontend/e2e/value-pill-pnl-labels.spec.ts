@@ -55,6 +55,8 @@ test("value pills show the typed input label and the response's output label", {
   await expect(panel.getByTestId("run-trial-1-label-response")).toHaveText("red", { timeout: 60_000 });
 
   // Step 1 runs the inputs: the task input's pill shows its typed label.
+  // A run shows its finished results; Step through starts at step 1 (#611).
+  await panel.getByTestId("run-step-through").click();
   const taskPill = page.getByTestId("value-pill-task_input");
   await expect(taskPill).toBeVisible({ timeout: 15_000 });
   await shot(page, "02-inputs-step.png");

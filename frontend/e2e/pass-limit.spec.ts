@@ -74,6 +74,8 @@ test("a trial that never ends is stopped, says so everywhere, and can be stepped
     await expect(note.getByTestId("trouble-cause")).toContainText(/^The trial ends only .*DECISION/);
     await expect(note.getByRole("button")).toHaveText(["Add a limit…", "Change the limit in Settings…"]);
     await expect(page.getByText(/^Results \(stopped: 0 of \d+ trials finished\)/)).toBeVisible();
+    // A run shows its finished results; Step through brings in the trace bar (#611).
+    await page.getByTestId("run-step-through").click();
     await expect(page.getByTestId("trace-stopped")).toContainText("Stopped in trial 1");
     await expect(page.getByTestId("trace-stopped")).toContainText(said);
 
