@@ -26,7 +26,7 @@ import { canvasTidyHandle } from "@/stores/ioRowsStore";
 import { applyLayout } from "@/utils/layout";
 import { recordAction } from "@/utils/history";
 import { fitViewToNewLayout, rebuildGraph } from "@/utils/graphView";
-import { noteLayoutMove } from "@/utils/layoutMoves";
+import { afterDrag, layoutMoveCount, movedSince, noteLayoutMove } from "@/utils/layoutMoves";
 import { ioRowViolations, tidyIoRows } from "@/utils/ioRows";
 import { ensureShowGraphPlacement } from "@/hooks/useShowGraphLayout";
 import { layoutStyleLabel } from "@/stores/graphLayoutDefaultStore";
@@ -71,7 +71,10 @@ export function customButtonText(sidecars: SidecarView | null | undefined): stri
 /** Whether the model has a custom layout yet with a name of its own (only asked for once there are two). */
 export function needsFirstName(sidecars: SidecarView | null | undefined): boolean {
   const layouts = customLayouts(sidecars);
-  return layouts.length === 1 && !layouts[0].label;
+  // None listed yet: the model's first custom layout hasn't been listed
+  // (a fresh model whose positions were only just kept). It is the one in
+  // use, and it gets named too.
+  return layouts.length === 0 || (layouts.length === 1 && !layouts[0].label);
 }
 
 /** Why a name can't be used for a custom layout, or null. */
@@ -245,8 +248,11 @@ export async function makeCustomLayout(name: string, firstName?: string | null):
   const store = useModelStore.getState();
   const filePath = store.filePath;
   if (!filePath) return false;
-  const current = customLayouts(store.sidecars).find((v) => v.active);
-  const currentToken = tokenOf(current);
+  // The one in use, even if its file isn't listed yet: the backend writes it
+  // to name it, and Undo takes that back too.
+  const current = (store.sidecars?.layouts ?? []).find((v) => v.active);
+  // None listed yet: the backend writes the default file, named.
+  const currentToken = current ? tokenOf(current) : firstName ? "Default" : null;
   const before = await filesNow(filePath, currentToken ? [currentToken] : []);
   const positions = positionsOf(nodesOnScreen());
   let view: SidecarView;
@@ -406,23 +412,40 @@ export async function runCustomAction(action: CustomAction): Promise<void> {
     return;
   }
 
-  const before = nodesOnScreen();
-  if (before.length === 0) return;
+  if (nodesOnScreen().length === 0) return;
+  let before: Node[];
   let after: Node[];
   let description: string;
   if (action === "rearrange") {
     // #607 B8: Standard waits for show_graph's own answer rather than
     // saving the Layered stand-in drawn until it comes.
+    const movesBefore = layoutMoveCount();
     if (style === "showgraph" && !(await ensureShowGraphPlacement())) {
       notify("show_graph's arrangement couldn't be had, so nothing was rearranged");
       return;
     }
+    // The answer can take a second or two. A node being dragged meanwhile
+    // keeps its drag: the rearranging waits for the drop, and the nodes the
+    // user moved stay where they were put (#501, as an Automatic layout did).
+    await new Promise<void>((done) => afterDrag(done));
+    const { placed, other } = movedSince(movesBefore);
+    if (other) {
+      notify("The graph changed while show_graph's arrangement was on its way, so nothing was rearranged");
+      return;
+    }
     const { edges } = useModelStore.getState();
     const { direction } = useGraphSettings.getState();
+    before = nodesOnScreen();
     // Over the nodes as the canvas has them, which are the custom layout's.
-    after = applyLayout(style, nodesOnScreen(), edges, { direction });
+    // Over copies: a layout may move the nodes it is given in place, and
+    // `before` is what Undo puts back.
+    const copies = before.map((n) => ({ ...n, position: { ...n.position } }));
+    after = applyLayout(style, copies, edges, { direction }).map((n) =>
+      placed.has(n.id) ? { ...n, position: { ...placed.get(n.id)! } } : n,
+    );
     description = `Rearranged in the ${layoutStyleLabel(style)} style`;
   } else {
+    before = nodesOnScreen();
     after = flipNodes(before, action === "flipY" ? "y" : "x");
     if (usesFlatPositions()) autoSizeGroups(after);
     else fitFramesAndMakeRoom(after);
@@ -433,5 +456,8 @@ export async function runCustomAction(action: CustomAction): Promise<void> {
   recordAction("Positions before " + description.toLowerCase(), { edit: false, moves: true });
   s.setNodes(after);
   recordAction(description, { moves: true });
-  await fitViewToNewLayout(() => savePositions(after).then(() => null));
+  // The view follows the new places (#895). Not through fitViewToNewLayout:
+  // saving them counts as a move (B9), which that reads as the user's.
+  await savePositions(after);
+  useModelStore.setState((st) => ({ graphFitSeq: st.graphFitSeq + 1 }));
 }
