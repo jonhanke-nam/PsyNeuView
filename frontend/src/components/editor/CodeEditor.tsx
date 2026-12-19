@@ -55,7 +55,6 @@ import { parseYamlMapping, findEntryAtLine, findLineFor } from "@/utils/yamlMapp
 import { ReadOnlyBox, readOnlyTries, type EditTry } from "./ReadOnlyBox";
 import { SourceMirror } from "./SourceMirror";
 import { SidecarVariantPicker } from "./SidecarVariantPicker";
-import { SidecarPlacementPicker } from "./SidecarPlacementPicker";
 import { usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { useEditLockStore } from "@/stores/editLockStore";
 import { useModelAccess } from "@/hooks/useModelAccess";
@@ -63,10 +62,15 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { SAVE_EVENT, type SaveRequestDetail, type SaveRequestOptions } from "@/utils/saveRequest";
 import { Z_MENU } from "@/constants/zLayers";
+import { createPortal } from "react-dom";
+import { useDropdownInWindow } from "@/components/common/useMenuInWindow";
 import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
 import { TextSizeControl } from "@/components/common/TextSizeControl";
 import { nameShortfall } from "./headerFit";
+import { bundleEntryId } from "@/utils/sideFileBundle";
+import { SIDE_FILE_EDITOR_CLASS } from "./sideFileUndo";
+import { cursorWords, insertState, readOnlyTip, syncWords, SYNC_SHOWN, SYNC_WIDEST, type ShownSyncStatus, type SyncStatus } from "@/utils/editorHeaderWords";
 
 // ─── Highlight decoration ────────────────────────────────────────
 
@@ -271,11 +275,6 @@ const SIDECAR_ROLE: Record<string, string> = {
 const sidecarRole = (kind: string): string =>
   SIDECAR_ROLE[kind] || kind.charAt(0).toUpperCase() + kind.slice(1);
 
-// #631: stable id for a bundle entry. The source .py is just "source"; a
-// sidecar is addressed by kind + variant so multiple variants of the same
-// kind (e.g. two layouts) stay distinct selections in the picker.
-const bundleEntryId = (b: { kind: string; variant?: string }): string =>
-  b.kind === "source" ? "source" : `${b.kind}:${b.variant ?? ""}`;
 
 // ─── Component ───────────────────────────────────────────────────
 
@@ -340,7 +339,9 @@ export function CodeEditor() {
   // with disk — invisible locally, where the save always won the race.
   const previewAbortRef = useRef<AbortController | null>(null);
   const cursorSelectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [syncStatus, setSyncStatus] = useState<"idle" | "syncing" | "synced" | "error">("idle");
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>("idle");
+  // #606 B15: what went wrong, for the status's tooltip.
+  const [syncDetail, setSyncDetail] = useState<string | null>(null);
   const syncClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cursorInfo, setCursorInfo] = useState({ line: 1, col: 1 });
   // #630: the header toolbar clips its controls when the editor pane is narrow,
@@ -392,13 +393,28 @@ export function CodeEditor() {
     const mo = new MutationObserver(check);
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     check();
+    headerCheck.current = check;
     return () => {
       ro.disconnect();
       mo.disconnect();
     };
   }, []);
-  const setSyncStatusWithClear = (status: typeof syncStatus) => {
+  // #606 B14: another model, or another file shown, may need less room. The
+  // folded header can't measure the full row, so it unfolds and measures
+  // again; a row that still doesn't fit folds straight back, before paint.
+  const headerCheck = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    if (!headerCompactRef.current) return;
+    headerCompactRef.current = false;
+    headerFullWidth.current = 0;
+    setHeaderCompact(false);
+  }, [filePath, selectedBundleKind]);
+  useLayoutEffect(() => {
+    if (!headerCompact) headerCheck.current?.();
+  }, [headerCompact]);
+  const setSyncStatusWithClear = (status: SyncStatus, detail: string | null = null) => {
     setSyncStatus(status);
+    setSyncDetail(detail);
     if (syncClearTimer.current) clearTimeout(syncClearTimer.current);
     if (status === "synced") {
       syncClearTimer.current = setTimeout(() => setSyncStatus("idle"), 3000);
@@ -418,8 +434,16 @@ export function CodeEditor() {
   // user has labels.yaml open in the editor). For "source" the editor
   // already shows `source`, no fetch needed.
   const modelLabels = useModelStore((s) => s.modelLabels);
+  const sideFileReloads = useModelStore((s) => s.sideFileReloads);
+  const readSideFileAt = useRef({ file: "", reloads: 0 });
   useEffect(() => {
     if (isSourceView || !filePath) return;
+    // #606 B6: a reload of the same file shown leaves an edit not saved yet as typed.
+    const file = `${filePath}|${selectedKind}|${selectedVariant ?? ""}`;
+    const sameFile = readSideFileAt.current.file === file;
+    const m = useModelStore.getState();
+    if (sameFile && readSideFileAt.current.reloads !== sideFileReloads && m.sidecarContent !== null && m.sidecarContent !== m.sidecarSavedContent) return;
+    readSideFileAt.current = { file, reloads: sideFileReloads };
     const ctl = new AbortController();
     (async () => {
       try {
@@ -430,7 +454,7 @@ export function CodeEditor() {
           signal: ctl.signal,
         });
         if (!resp.ok) {
-          addNotification("error", `Failed to load sidecar: ${resp.statusText}`);
+          addNotification("error", `Couldn't open the side file: ${resp.statusText}`);
           return;
         }
         const data = await resp.json();
@@ -438,7 +462,7 @@ export function CodeEditor() {
         setSidecarSavedContent(data.content ?? "");
       } catch (e: any) {
         if (e?.name !== "AbortError") {
-          addNotification("error", `Failed to load sidecar: ${e.message}`);
+          addNotification("error", `Couldn't open the side file: ${e.message}`);
         }
       }
     })();
@@ -446,7 +470,7 @@ export function CodeEditor() {
     // modelLabels in deps so we auto-refresh labels.yaml when Inspector
     // saves a port display_name (#409 sync).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filePath, selectedKind, selectedVariant, modelLabels]);
+  }, [filePath, selectedKind, selectedVariant, modelLabels, sideFileReloads]);
 
   /**
    * Rebuild the canvas from the buffer without writing the user's file (#1029).
@@ -485,7 +509,7 @@ export function CodeEditor() {
         signal,
       });
       if (!resp.ok) {
-        setSyncStatusWithClear("error");
+        setSyncStatusWithClear("failed", `HTTP ${resp.status}`);
         return;
       }
       const data = await resp.json();
@@ -506,10 +530,11 @@ export function CodeEditor() {
         return;
       }
       const built = applyPreviewModel(data.model, data.preview_path, currentSource);
-      setSyncStatusWithClear(built ? "synced" : "error");
+      setSyncStatusWithClear(built ? "synced" : "codeError");
     } catch (e: any) {
       if (e.name === "AbortError") return; // superseded by a newer keystroke
-      setSyncStatusWithClear("error");
+      // The request never got an answer: the backend isn't there (#606 B15).
+      setSyncStatusWithClear("offline");
     }
   }, [applyPreviewModel, setSyncStatusWithClear]);
 
@@ -598,7 +623,7 @@ export function CodeEditor() {
           // Not a conflict: this PsyNeuLink file can't be edited here (#1225).
           if (!silent) addNotification("error", err.detail);
           void usePnlSourceStore.getState().refresh(filePath);
-          setSyncStatusWithClear("error");
+          setSyncStatusWithClear("notSaved", typeof err.detail === "string" ? err.detail : "this PsyNeuLink file can't be edited here");
           return;
         }
         if (
@@ -614,7 +639,7 @@ export function CodeEditor() {
           // re-read the lock so the editor and the title catch up.
           if (!silent) addNotification("error", err.detail);
           void useEditLockStore.getState().refresh(filePath);
-          setSyncStatusWithClear("error");
+          setSyncStatusWithClear("notSaved", typeof err.detail === "string" ? err.detail : "the model is read only");
           return;
         }
         const detail = err?.detail ?? {};
@@ -627,13 +652,13 @@ export function CodeEditor() {
         } else if (!silent) {
           addNotification("error", "This file changed on disk since it was opened here.");
         }
-        setSyncStatusWithClear("error");
+        setSyncStatusWithClear("notSaved", "the file changed on disk since it was opened here");
         return;
       }
       if (!resp.ok) {
         const err = await resp.json();
         if (!silent) addNotification("error", `Save failed: ${err.detail}`);
-        setSyncStatusWithClear("error");
+        setSyncStatusWithClear("notSaved", typeof err.detail === "string" ? err.detail : `HTTP ${resp.status}`);
         return;
       }
       const data = await resp.json();
@@ -659,7 +684,7 @@ export function CodeEditor() {
       });
       if (data.model?.error) {
         if (!silent) addNotification("error", `Model error: ${data.model.error}`);
-        setSyncStatusWithClear("error");
+        setSyncStatusWithClear("codeError");
       } else {
         setSyncStatusWithClear("synced");
       }
@@ -674,7 +699,7 @@ export function CodeEditor() {
       if (!silent) {
         addNotification("error", `Save failed: ${e}`);
       }
-      setSyncStatusWithClear("error");
+      setSyncStatusWithClear("offline");
     } finally {
       endSave();
       if (!silent) clearStatus();
@@ -1066,15 +1091,15 @@ export function CodeEditor() {
                   minWidth: 0,
                   flexShrink: 1,
                 }}
-                data-tip={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
-                aria-label={filePath ? `Editing ${filePath} and its ${bundle.length - 1} associated file(s)` : "Switch between the model source and its sidecar files"}
+                data-tip={filePath ? `${filePath}, and its ${bundle.length - 1} side file${bundle.length === 2 ? "" : "s"}: choose which to show` : "Show the model's code or one of its side files"}
+                aria-label={filePath ? `File shown: ${filePath}, or one of its ${bundle.length - 1} side file${bundle.length === 2 ? "" : "s"}` : "Show the model's code or one of its side files"}
               >
                 <optgroup label="Source">
                   {bundle.filter((b) => b.kind === "source").map((b) => (
                     <option key={bundleEntryId(b)} value={bundleEntryId(b)}>{sourceName}</option>
                   ))}
                 </optgroup>
-                <optgroup label="Associated files">
+                <optgroup label="Side files">
                   {bundle.filter((b) => b.kind !== "source").map((b) => (
                     <option key={bundleEntryId(b)} value={bundleEntryId(b)}>
                       {b.name} — {sidecarRole(b.kind)}
@@ -1083,13 +1108,6 @@ export function CodeEditor() {
                   ))}
                 </optgroup>
               </select>
-              <span
-                data-testid="code-editor-side-file-count"
-                style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap", flexShrink: 0 }}
-                data-tip={`This model is one .py source plus ${bundle.length - 1} associated sidecar file(s)`}
-              >
-                +{bundle.length - 1} file{bundle.length - 1 === 1 ? "" : "s"}
-              </span>
             </>
           ) : (
             <span
@@ -1114,18 +1132,37 @@ export function CodeEditor() {
               so a row too narrow for them overflows the left cluster, which
               the check above sees and folds, rather than "Element names:"
               wrapping and the Files: picker drawing under the cursor text. */}
+          {/* #606 option B: element names and where the side files live
+              are in the model card now. The saved-layout choice stays here
+              until the graph toolbar's Custom ▾ takes it (#607). */}
           {filePath && !headerCompact && (
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0, whiteSpace: "nowrap" }}>
               <SidecarVariantPicker kind="layout" />
-              <SidecarVariantPicker kind="settings" />
-              {/* #933: where those sidecar files live on disk — a separate
-                  model-level axis from the variant pickers above. */}
-              <SidecarPlacementPicker />
             </span>
           )}
           {/* #635: the unsaved mark keeps its place when saved, unseen, so
               the line and column count beside it doesn't move on each save. */}
-          {filePath && (isSourceView || sidecarContent !== null) && (() => {
+          {/* #606: a read-only model says so here, where the unsaved mark goes. */}
+          {filePath && access.readOnly && (
+            <span
+              data-testid="editor-read-only"
+              data-tip={readOnlyTip(access.reason)}
+              tabIndex={0}
+              style={{
+                fontSize: "var(--pnv-fs-10)",
+                color: "var(--pnv-warning-tag-text)",
+                background: "var(--pnv-warning-tint)",
+                border: "1px solid var(--pnv-warning-tag-border)",
+                borderRadius: 3,
+                padding: "0 5px",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}
+            >
+              Read only
+            </span>
+          )}
+          {filePath && !access.readOnly && (isSourceView || sidecarContent !== null) && (() => {
             const unsaved = isSourceView ? source !== savedSource : sidecarContent !== sidecarSavedContent;
             return (
               <span
@@ -1138,16 +1175,23 @@ export function CodeEditor() {
               </span>
             );
           })()}
-          {filePath && isSourceView && (
-            <span style={{ color: "var(--pnv-text-faint)", fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}>
-              {headerCompact
-                ? `L${cursorInfo.line}·C${cursorInfo.col}${source ? ` · ${source.split("\n").length}L` : ""}`
-                : `Ln ${cursorInfo.line}, Col ${cursorInfo.col}${source ? ` / ${source.split("\n").length} lines` : ""}`}
-            </span>
-          )}
+          {filePath && isSourceView && (() => {
+            // #606: the cursor in words; "12:4" when the header is narrow.
+            const words = cursorWords(cursorInfo.line, cursorInfo.col, source ? source.split("\n").length : null, headerCompact);
+            return (
+              <span
+                data-testid="editor-cursor"
+                data-tip={words.tip}
+                aria-label={words.tip}
+                style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}
+              >
+                {words.text}
+              </span>
+            );
+          })()}
           {filePath && !isSourceView && sidecarContent !== null && (
-            <span style={{ color: "var(--pnv-text-faint)", fontFamily: "var(--pnv-font-mono)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}>
-              {sidecarContent.split("\n").length}{headerCompact ? "L" : " lines · editable"}
+            <span style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-10)", whiteSpace: "nowrap" }}>
+              {sidecarContent.split("\n").length} lines
             </span>
           )}
         </span>
@@ -1165,11 +1209,14 @@ export function CodeEditor() {
                 onReset={resetEditorFontScale}
                 testId="editor-text-size"
               />
-              <SnippetDropdown editorRef={editorRef} compact={headerCompact} />
-              <EditorSyncStatus status={syncStatus} />
+              <SnippetDropdown
+                editorRef={editorRef}
+                state={insertState({ readOnly: access.readOnly, reason: access.reason, sourceView: isSourceView, sourceName })}
+              />
+              <EditorSyncStatus status={syncStatus} detail={syncDetail} errorLine={modelErrorLine} />
             </span>
           ) : (
-            "No file loaded"
+            "No model open"
           )}
         </span>
         </div>
@@ -1184,8 +1231,6 @@ export function CodeEditor() {
         {headerCompact && filePath && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 8px", alignItems: "center" }}>
             <SidecarVariantPicker kind="layout" />
-            <SidecarVariantPicker kind="settings" />
-            <SidecarPlacementPicker />
           </div>
         )}
       </div>
@@ -1235,6 +1280,7 @@ export function CodeEditor() {
             variant={selectedVariant}
             content={sidecarContent ?? ""}
             fontPx={editorFontPx}
+            readOnly={access.readOnly}
             onContentChange={(v) => setSidecarContent(v)}
             onSaved={(v) => setSidecarSavedContent(v)}
           />
@@ -1294,6 +1340,7 @@ function SidecarEditor({
   variant,
   content,
   fontPx,
+  readOnly,
   onContentChange,
   onSaved,
 }: {
@@ -1302,6 +1349,8 @@ function SidecarEditor({
   variant?: string;
   content: string;
   fontPx: number;
+  /** #606 B4: a read-only model's side files are read only too. */
+  readOnly: boolean;
   onContentChange: (v: string) => void;
   onSaved: (v: string) => void;
 }) {
@@ -1396,7 +1445,7 @@ function SidecarEditor({
         });
         if (!resp.ok) {
           const err = await resp.json().catch(() => ({}));
-          addNotification("error", `Sidecar save failed: ${err.detail ?? resp.statusText}`);
+          addNotification("error", `Couldn't save the side file: ${err.detail ?? resp.statusText}`);
           return;
         }
         const data = await resp.json();
@@ -1407,15 +1456,22 @@ function SidecarEditor({
         }
         onSaved(v);
       } catch (e: any) {
-        addNotification("error", `Sidecar save failed: ${e.message}`);
+        addNotification("error", `Couldn't save the side file: ${e.message}`);
       }
     },
     [filePath, kind, variant, addNotification, setModelLabels, onSaved],
   );
 
+  // #606 B5: an edit still waiting for its save is saved, not dropped, when
+  // the editor goes back to the code (or the file shown changes).
+  const pendingRef = useRef<string | null>(null);
+  const saveRef = useRef(save);
+  saveRef.current = save;
   useEffect(() => {
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      if (pendingRef.current !== null) void saveRef.current(pendingRef.current);
+      pendingRef.current = null;
     };
   }, []);
 
@@ -1439,10 +1495,17 @@ function SidecarEditor({
       height="100%"
       basicSetup={BASIC_SETUP}
       extensions={extensions}
+      readOnly={readOnly}
+      className={SIDE_FILE_EDITOR_CLASS}
       onChange={(v) => {
         onContentChange(v);
+        if (readOnly) return;
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = setTimeout(() => save(v), 800);
+        pendingRef.current = v;
+        saveTimerRef.current = setTimeout(() => {
+          pendingRef.current = null;
+          void save(v);
+        }, 800);
       }}
       theme="light"
       style={{ height: "100%" }}
@@ -1489,8 +1552,28 @@ const CODE_SNIPPETS = [
   },
 ];
 
-function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefObject<ReactCodeMirrorRef | null>; compact?: boolean }) {
+/**
+ * Insert ▾ (#606; "+ Snippet" before): a piece of PsyNeuLink code at the
+ * cursor. Disabled, saying why, on a read-only model (B1) and while a side
+ * file is shown (B2).
+ */
+function SnippetDropdown({
+  editorRef,
+  state,
+}: {
+  editorRef: React.RefObject<ReactCodeMirrorRef | null>;
+  state: { disabled: boolean; tip: string };
+}) {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  // Drawn in document.body, kept inside the window, so a narrow editor pane
+  // doesn't cut it off (as the side-file menus, #606 B9).
+  const menuPos = useDropdownInWindow(open, buttonRef, menuRef);
+  // Closed as soon as the model can't take code any more.
+  useEffect(() => {
+    if (state.disabled) setOpen(false);
+  }, [state.disabled]);
   const ref = useRef<HTMLDivElement | null>(null);
 
   // Closes like every other menu (#1289): Escape through the shared stack,
@@ -1499,7 +1582,9 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -1508,34 +1593,40 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
       <button
+        ref={buttonRef}
         data-testid="snippet-menu-button"
-        onClick={() => setOpen(!open)}
+        // aria-disabled, not disabled: the tooltip saying why still shows.
+        aria-disabled={state.disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => {
+          if (!state.disabled) setOpen(!open);
+        }}
         style={{
           fontSize: "var(--pnv-fs-11)",
-          padding: compact ? "2px 6px" : "2px 8px",
+          padding: "2px 8px",
           border: "1px solid var(--pnv-border)",
           borderRadius: 3,
           background: "var(--pnv-surface)",
-          color: "var(--pnv-text-secondary)",
-          cursor: "pointer",
+          color: state.disabled ? "var(--pnv-text-faint)" : "var(--pnv-text-secondary)",
+          cursor: state.disabled ? "not-allowed" : "pointer",
           whiteSpace: "nowrap",
         }}
-        data-tip="Insert a code snippet at the cursor position"
+        data-tip={state.tip}
       >
-        {compact ? "+" : "+ Snippet"}
+        Insert {"▾"}
       </button>
-      {open && (
+      {open && createPortal(
         <div
+          ref={menuRef}
           role="menu"
+          aria-label="Insert code"
           data-testid="snippet-menu"
           style={{
-            position: "absolute",
-            top: "100%",
-            // Anchor to the button's right edge so the menu opens leftward into
-            // the editor pane; the button sits at the toolbar's right end, so a
-            // left-anchored menu overflowed under the graph panel (#473).
-            right: 0,
-            marginTop: 2,
+            position: "fixed",
+            top: menuPos?.top ?? 0,
+            left: menuPos?.left ?? 0,
+            visibility: menuPos ? "visible" : "hidden",
             background: "var(--pnv-surface)",
             border: "1px solid var(--pnv-border-light)",
             borderRadius: 6,
@@ -1548,9 +1639,11 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
           {CODE_SNIPPETS.map((s) => (
             <button
               key={s.label}
+              role="menuitem"
               onClick={() => {
                 const view = editorRef.current?.view;
-                if (view) {
+                // #606 B1: a dispatch goes past the editor's own read only.
+                if (view && !view.state.readOnly) {
                   const cursor = view.state.selection.main.head;
                   view.dispatch({
                     changes: { from: cursor, insert: s.code },
@@ -1561,7 +1654,7 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
                   // history-store snapshots and disables CodeMirror's native
                   // undo, so the insert is only undoable if we record it here
                   // (the dispatch's onChange has already synced store.source).
-                  recordAction(`Inserted snippet: ${s.label}`);
+                  recordAction(`Inserted code: ${s.label}`);
                 }
                 setOpen(false);
               }}
@@ -1582,41 +1675,53 @@ function SnippetDropdown({ editorRef, compact = false }: { editorRef: React.RefO
               {s.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
 }
 
 /**
- * The editor's sync status: syncing…, synced or sync error (#636).
+ * The editor's sync status (#636): syncing…, synced, or what went wrong
+ * (#606 B15): an error on a line of the code, no backend, a save refused.
  *
  * It sits in a slot as wide as its widest word, empty when there is nothing
  * to say, so the header's other controls never move as it changes; and it
  * holds still while keys are coming (hooks/useSettledValue.ts), so it no
  * longer blinks off and on with each keystroke.
  */
-const SYNC_LABELS = { syncing: "syncing…", synced: "synced", error: "sync error" } as const;
-const SYNC_COLOURS = { syncing: "var(--pnv-primary)", synced: "var(--pnv-success)", error: "var(--pnv-danger)" } as const;
+const SYNC_COLOURS: Record<ShownSyncStatus, string> = {
+  syncing: "var(--pnv-primary)",
+  synced: "var(--pnv-success)",
+  codeError: "var(--pnv-danger)",
+  offline: "var(--pnv-danger)",
+  failed: "var(--pnv-danger)",
+  notSaved: "var(--pnv-danger)",
+};
 
-function EditorSyncStatus({ status }: { status: "idle" | "syncing" | "synced" | "error" }) {
+function EditorSyncStatus({ status, detail, errorLine }: { status: SyncStatus; detail: string | null; errorLine: number | null }) {
   const shown = useSettledValue(status);
+  const words = shown === "idle" ? null : syncWords(shown, errorLine, detail);
   return (
     <span
       data-testid="editor-sync-status"
       data-status={shown}
+      data-tip={words?.tip}
       aria-live="polite"
       style={{ display: "inline-grid", fontSize: "var(--pnv-fs-10)", marginLeft: 4, whiteSpace: "nowrap" }}
     >
-      {(Object.keys(SYNC_LABELS) as (keyof typeof SYNC_LABELS)[]).map((k) => (
-        // Every word is laid out in the one cell, so the slot is as wide as the
-        // widest; only the current one is seen (or read out).
+      {/* The widest word, never seen: it holds the slot's width. */}
+      <span aria-hidden style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+        {SYNC_WIDEST}
+      </span>
+      {SYNC_SHOWN.map((k) => (
         <span
           key={k}
           aria-hidden={shown !== k}
-          style={{ gridArea: "1 / 1", color: SYNC_COLOURS[k], visibility: shown === k ? "visible" : "hidden" }}
+          style={{ gridArea: "1 / 1", color: SYNC_COLOURS[k], visibility: shown === k ? "visible" : "hidden", textAlign: "right" }}
         >
-          {SYNC_LABELS[k]}
+          {shown === k && words ? words.label : ""}
         </span>
       ))}
     </span>

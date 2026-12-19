@@ -492,8 +492,8 @@ settings:
       waiting for another node; Esc cancels.
 
   - id: sidecar-placement-default
-    label: General ▸ Model files ▸ Sidecar files (new models)
-    keywords: ["sidecar", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
+    label: General ▸ Model files ▸ Side files (new models)
+    keywords: ["sidecar", "side files", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
     home: settings
     section: general
     storage: backend
@@ -502,7 +502,9 @@ settings:
       Where a new model's layout (.pnlview.json) and element-names
       (.elements.yaml) files go: beside the .py or in a hidden .psyneuview
       folder. The element-names file was .labels.yaml before #459; that name
-      is still read, and an existing one is never renamed (#459).
+      is still read, and an existing one is never renamed (#459). A model's
+      own choice is in its model card (Side files), since #606; it was the
+      code editor header's Files menu.
 
   - id: run-input-cell-grid
     label: General ▸ Run inputs ▸ Edit each element in its own box
@@ -773,6 +775,21 @@ settings:
       --pnv-fs-* variable in index.css that follows it, and the code
       editor's and Inspector's own − A + scales (TextSizeControl) multiply it. The graph's
       node and edge labels don't change: the canvas zoom sizes them.
+
+  - id: editor-text-size
+    label: Appearance ▸ Text size ▸ Code editor text size
+    keywords: ["font", "zoom", "bigger", "smaller", "scale", "editor", "code"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview_ui_prefs_editorFontScale)
+    control: setting-editor-text-size
+    notes: >-
+      80% to 150% in steps of 10, 100% the default, times the app's text
+      size (#503, #897). Registered in #606. The code editor's header keeps
+      its − A + (TextSizeControl), which sets the same value: the same
+      setting, not a second one, as the header has always had it. It sizes
+      the model's code and its side files. No keyboard shortcut of its own:
+      ⌘+ and ⌘− size the whole app.
 
   - id: graph-pointer
     label: Appearance ▸ Pointer ▸ Pointer in the graph view

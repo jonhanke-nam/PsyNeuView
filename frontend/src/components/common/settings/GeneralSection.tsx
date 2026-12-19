@@ -520,17 +520,17 @@ function SidecarPlacementDefaultRow() {
       setValue(r.placement);
     } catch (e: any) {
       setValue(prev);
-      addNotification("error", e?.message || "Couldn't update the placement default");
+      addNotification("error", e?.message || "Couldn't change where new models' side files go");
     }
   };
 
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
-      <SettingLabel title="Sidecar files (new models)" htmlFor="setting-sidecar-placement">
-        Where a new model's layout / element-names files go by default. Individual
-        models can override this from the Files menu at the top of the code editor. Existing files aren't
-        moved — a model that already has files beside its <code>.py</code> keeps
-        them there.
+      <SettingLabel title="Side files (new models)" htmlFor="setting-sidecar-placement">
+        Where a new model's side files, its layouts and element names, go by default.
+        A model can have its own choice: click the model's name in the toolbar, then
+        Side files in its card. Existing files aren't moved — a model that already has
+        files beside its <code>.py</code> keeps them there.
       </SettingLabel>
       <select
         id="setting-sidecar-placement"
@@ -542,7 +542,7 @@ function SidecarPlacementDefaultRow() {
       >
         <option value="auto">Auto — dot-folder for new models</option>
         <option value="lateral">Beside the .py</option>
-        <option value="dotfolder">Hidden .psyneuview/</option>
+        <option value="dotfolder">Hidden .psyneuview/ folder</option>
       </select>
     </div>
   );

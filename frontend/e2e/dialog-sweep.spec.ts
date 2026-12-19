@@ -9,7 +9,7 @@
  * leaves the dialog open, and the file-changed dialog's Escape keeps the
  * unsaved edits it was asked about.
  */
-import { mutatingTest as test, expect, closePalette, fitGraph, openTutorials, showSaveButton } from "./test-base";
+import { mutatingTest as test, expect, closePalette, fitGraph, openModelCard, openTutorials, showSaveButton } from "./test-base";
 import { ORIENTATION_OFFER_KEY, SHOW_GRAPH_NOTICE_KEY } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, realpathSync } from "fs";
 import { tmpdir } from "os";
@@ -106,11 +106,17 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await page.getByTestId("snippet-menu-button").click();
     await escapeClosesMenu(page, page.getByTestId("snippet-menu"));
 
-    await page.getByTestId("sidecar-placement-button").click();
+    // The model card's side-file pickers (#606, from the editor header): Escape
+    // closes the picker's menu and leaves the card, then closes the card.
+    const card = await openModelCard(page);
+    await card.getByTestId("sidecar-placement-button").click();
     await escapeClosesMenu(page, page.getByTestId("sidecar-placement-menu"));
-
-    await page.getByTestId("sidecar-variant-button").first().click();
+    await expect(card).toBeVisible();
+    await card.getByTestId("sidecar-variant-button").click();
     await escapeClosesMenu(page, page.getByTestId("sidecar-variant-menu"));
+    await expect(card).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
 
     // The node context menu, from a right-click on the canvas.
     await closePalette(page);

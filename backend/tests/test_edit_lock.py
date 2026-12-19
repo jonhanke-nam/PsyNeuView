@@ -117,6 +117,27 @@ class TestThroughTheAPI:
         assert resp.status_code == 409, resp.text
         assert "view only" in resp.json()["detail"]
 
+    def test_a_side_file_edit_is_refused_on_a_locked_model(self, model):
+        """#606 B4: the code editor's side-file view used to save a locked
+        model's side files, the layout file (which holds the lock) included."""
+        import json
+        from pathlib import Path
+        from app.services.layout import sidecar_path
+        edit_lock.set_edit_mode(model, "viewOnly")
+        layout_file = Path(sidecar_path(model))
+        before = layout_file.read_text()
+        resp = self._client().post("/api/model/save-sidecar", json={
+            "file_path": model, "kind": "layout",
+            "content": json.dumps({"version": 1, "positions": {}}),
+        })
+        assert resp.status_code == 409, resp.text
+        assert layout_file.read_text() == before
+        assert edit_lock.is_view_only(model) is True
+        resp = self._client().post("/api/model/save-sidecar", json={
+            "file_path": model, "kind": "labels", "content": "a: {}\n",
+        })
+        assert resp.status_code == 409, resp.text
+
     def test_the_file_is_untouched_when_refused(self, model):
         edit_lock.set_edit_mode(model, "viewOnly")
         before = open(model).read()
