@@ -1,6 +1,6 @@
 /**
  * Whether the bottom panel shows the show_graph tab, and the one-time notice
- * that it moved (#856). Kept by utils/showGraphTabSetting.ts, which also
+ * that it is now a developer setting (#856). Kept by utils/showGraphTabSetting.ts, which also
  * decides, once, whether this is a new install or an existing user.
  */
 import { create } from "zustand";
@@ -22,6 +22,9 @@ interface State {
   dismissNotice: () => void;
 }
 
+// Decided first: an existing user's start turns the setting on (#856).
+const startNotice = decideShowGraphTabStart();
+
 export const useShowGraphTabStore = create<State>((set, get) => ({
   shown: loadShowGraphTab(),
   setShown: (on) => {
@@ -29,7 +32,7 @@ export const useShowGraphTabStore = create<State>((set, get) => ({
     if (get().shown !== on) recordSettingChanged("show-graph-tab", on);
     set({ shown: on });
   },
-  notice: decideShowGraphTabStart(),
+  notice: startNotice,
   dismissNotice: () => {
     writeNoticeState("seen");
     set({ notice: "seen" });

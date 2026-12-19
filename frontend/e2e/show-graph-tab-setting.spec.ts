@@ -6,8 +6,10 @@
  * "show_graph" in the developer purple with no badge or tag beside it, says
  * what it is on hover and is read as "show_graph, developer tab"; it opens
  * and draws as before. Off again while it is chosen, the panel goes back to
- * the Inspector. An existing user is told once that it moved, with a button
- * to the setting. (It replaces #864's "(to be removed)" tab.)
+ * the Inspector. A new install starts with it off; an existing user keeps it
+ * on and is told once that it is now a developer setting, with a button to
+ * the setting (owner's decision, 2026-12-19). (It replaces #864's "(to be
+ * removed)" tab.)
  */
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -123,21 +125,26 @@ test("the show_graph tab is off by default, and on it is a purple developer's ta
   await expect(page.getByTestId("panel-inspector")).toBeVisible();
 });
 
-test("an existing user is told once that the tab moved, with a way to the setting", { tag: "@ci" }, async ({ page }) => {
+test("an existing user keeps the tab, and is told once it is now a developer setting", { tag: "@ci" }, async ({ page }) => {
+  // An existing user's first start of this version: PsyNeuView's settings are
+  // there (the harness's), the tab's setting and its notice not yet.
   await page.addInitScript(
     ([tabKey, noticeKey]) => {
-      // Only the first load: a reload must not put the notice back.
+      // Only the first load: a reload must not start it over.
       if (sessionStorage.getItem("pnv-856-seeded")) return;
       sessionStorage.setItem("pnv-856-seeded", "1");
       localStorage.removeItem(tabKey);
-      localStorage.setItem(noticeKey, "pending");
+      localStorage.removeItem(noticeKey);
     },
     [SHOW_GRAPH_TAB_KEY, SHOW_GRAPH_NOTICE_KEY] as const,
   );
   await page.goto("/");
+  // Kept on: the tab is there.
+  await expect(page.getByTestId("tab-show_graph")).toBeVisible({ timeout: 30_000 });
   const notice = page.getByTestId("show-graph-tab-notice");
   await expect(notice).toBeVisible({ timeout: 15_000 });
-  await expect(notice.getByTestId("dialog-header")).toContainText("The show_graph tab moved");
+  await expect(notice.getByTestId("dialog-header")).toContainText("The show_graph tab is now a developer setting");
+  await expect(notice).toContainText("kept on for you");
   await expect(page.getByTestId("show-graph-tab-notice-setting")).toHaveText(
     "Settings ▸ Developer ▸ Show PsyNeuLink's show_graph tab",
   );
@@ -146,11 +153,32 @@ test("an existing user is told once that the tab moved, with a way to the settin
   await expect(notice).toHaveCount(0);
   await expect(page.getByTestId("settings-content-developer")).toBeVisible();
   await expect(page.getByTestId("setting-show-graph-tab")).toBeInViewport();
-  await expect(page.getByTestId("setting-show-graph-tab")).not.toBeChecked();
+  await expect(page.getByTestId("setting-show-graph-tab")).toBeChecked();
   expect(await page.evaluate((k) => localStorage.getItem(k), SHOW_GRAPH_NOTICE_KEY)).toBe("seen");
 
-  // Never again: a reload keeps it answered.
+  // Turned off, it stays off, and the notice stays answered, after a reload.
+  await page.getByTestId("setting-show-graph-tab").uncheck();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("tab-show_graph")).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("app-toolbar")).toBeVisible();
+  await expect(page.getByTestId("tab-inspector")).toBeVisible();
+  await expect(page.getByTestId("tab-show_graph")).toHaveCount(0);
   expect(await page.evaluate((k) => localStorage.getItem(k), SHOW_GRAPH_NOTICE_KEY)).toBe("seen");
+});
+
+test("a new install starts with the tab off and no notice", { tag: "@ci" }, async ({ page }) => {
+  // Nothing of PsyNeuView's saved yet: after the harness's seeding, clear it
+  // all, on the first load only.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("pnv-856-new")) return;
+    sessionStorage.setItem("pnv-856-new", "1");
+    localStorage.clear();
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("app-toolbar")).toBeVisible();
+  expect(await page.evaluate((k) => localStorage.getItem(k), SHOW_GRAPH_NOTICE_KEY)).toBe("none");
+  expect(await page.evaluate((k) => localStorage.getItem(k), SHOW_GRAPH_TAB_KEY)).toBe(null);
+  await expect(page.getByTestId("tab-show_graph")).toHaveCount(0);
+  await expect(page.getByTestId("show-graph-tab-notice")).toHaveCount(0);
 });
