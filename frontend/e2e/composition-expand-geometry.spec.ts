@@ -336,12 +336,14 @@ test.describe("expanding a folded, moved composition (#208, #209)", { tag: "@ci"
     await drag(page, "EM", { dx: 30, dy: 20 });
     await expectAllGood(page, "after moving the open frame");
 
-    // Undo back to the folded state, and redo forward again. (A move made
-    // right after a frame button is not a step of its own: History counts a
-    // step by its code, view and node count, so Undo goes to "Expanded EM".)
+    // Undo back to the folded state, and redo forward again. Moving a node
+    // is a step of its own (#607: every layout change can be undone), so the
+    // frame's move goes first.
+    await step(page, "undo", "Moved node EM", false);
     await step(page, "undo", "Expanded EM", true);
     await expect(page.getByTestId("graph-canvas").locator('.react-flow__node-mechanismNode[data-id="EM"]')).toBeVisible({ timeout: 15_000 });
     await step(page, "redo", "Expanded EM", true);
+    await step(page, "redo", "Moved node EM", false);
     await expectAllGood(page, "after undo and redo");
 
     // Opened afresh, with the positions saved along the way.
