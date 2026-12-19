@@ -170,7 +170,7 @@ export function DiagnosticPanel() {
   const bar = (
     <div
       className="diagnostics-collapsed-bar"
-      data-testid="status-bar"
+      data-testid="model-status-bar"
       data-tone={hasIssues ? "attention" : "neutral"}
       style={{
         height: STATUS_BAR_HEIGHT,

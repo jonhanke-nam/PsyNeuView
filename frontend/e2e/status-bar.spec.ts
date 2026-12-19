@@ -43,7 +43,7 @@ async function open(page: Page, file: string) {
     .catch(() => {});
 }
 
-const barHeight = async (page: Page) => (await page.getByTestId("status-bar").boundingBox())!.height;
+const barHeight = async (page: Page) => (await page.getByTestId("model-status-bar").boundingBox())!.height;
 
 test.describe("the status bar (#605)", { tag: "@ci" }, () => {
   test("is one height with and without a warning, which reads ⚠ 1", async ({ page }) => {
@@ -88,7 +88,7 @@ test.describe("the status bar (#605)", { tag: "@ci" }, () => {
     test.setTimeout(120_000);
     const broken = scratch("broken_model.py", `${BASE}\nthis is not python (\n`);
     await open(page, broken);
-    const bar = page.getByTestId("status-bar");
+    const bar = page.getByTestId("model-status-bar");
     await expect(bar).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId("diagnostics-build-failed")).toHaveText("Didn’t build");
     await expect(page.getByTestId("status-bar-name")).toHaveText("broken_model.py");

@@ -35,7 +35,7 @@ const boxes = (page: Page) =>
     return {
       toggle: box('[data-testid="diagnostics-toggle"]'),
       watching: box('[data-testid="sync-indicator"]'),
-      bar: box('[data-testid="status-bar"]'),
+      bar: box('[data-testid="model-status-bar"]'),
     };
   });
 
