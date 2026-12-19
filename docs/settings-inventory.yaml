@@ -216,9 +216,14 @@ settings:
     control: setting-show-graph-tab
     developer_only: true
     notes: >-
-      Off by default (#856); separate from developer mode. On, the bottom panel
-      has a show_graph tab, PsyNeuLink's own drawing of the model, marked as a
-      developer's tab. Existing users get a one-time notice that it moved.
+      Separate from developer mode (#856). On, the bottom panel has a
+      show_graph tab, PsyNeuLink's own drawing of the model, marked as a
+      developer's tab. Where it starts (owner's decision, 2026-12-19): off for
+      a new install; on for an existing user (PsyNeuView had saved settings in
+      this browser before), who had the tab, with a one-time notice that it is
+      now a developer setting, kept on for them, and where to turn it off; an
+      earlier explicit choice is always kept. Decided once, in
+      decideShowGraphTabStart (frontend/src/utils/showGraphTabSetting.ts).
 
   - id: automatic-reports
     label: Developer ▸ Automatic problem reports ▸ Help fix problems automatically (being built)

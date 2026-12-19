@@ -22,7 +22,7 @@ const OUTER_SIZES_KEY = "psyneuview_layout_outer_sizes";
 const DOCK_KEY = "psyneuview.layout.bottomDock";
 
 // The seeded key makes this profile look like an existing user, who would
-// be told once that the show_graph tab moved (#856); this is about the panels.
+// be told once that the show_graph tab is now a developer setting (#856); this is about the panels.
 const SHOW_GRAPH_NOTICE_KEY = "psyneuview.bottomTabs.showGraphNotice";
 
 test.beforeEach(async ({ page }) => {
