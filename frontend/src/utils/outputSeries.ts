@@ -58,10 +58,10 @@ export function outputSeries(run: ChartRun): OutputSeries[] {
 }
 
 /**
- * The same series over every time step of the run (1-based on the chart),
+ * The same series over every timestep of the run (1-based on the chart),
  * from the values the run recorded at each step. An output keeps its last
  * value at the steps its node doesn't run; before its node first runs it has
- * none. Empty when the run recorded no values by time step.
+ * none. Empty when the run recorded no values by timestep.
  */
 export function outputSeriesByTimeStep(run: ChartRun, steps: number, stepValues: StepNodeValues): OutputSeries[] {
   if (steps === 0 || stepValues.size === 0) return [];

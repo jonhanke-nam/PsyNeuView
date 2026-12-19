@@ -360,8 +360,8 @@ export function RunStatePanel() {
           summary={
             <>
               {/* #868: in plain words, never PsyNeuLink's scheduler terms. */}
-              Runs in this order ({queue.length} time step{queue.length === 1 ? "" : "s"}
-              {activePhaseIdx !== -1 ? ` — time step ${activePhaseIdx + 1} running now` : ""})
+              Runs in this order ({queue.length} timestep{queue.length === 1 ? "" : "s"}
+              {activePhaseIdx !== -1 ? ` — timestep ${activePhaseIdx + 1} running now` : ""})
             </>
           }
         >
@@ -377,7 +377,7 @@ export function RunStatePanel() {
                     minWidth: 76,
                   }}
                 >
-                  Time step {phaseIdx + 1}:
+                  Timestep {phaseIdx + 1}:
                 </span>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                   {schedules.length > 1 && i === 0 && (

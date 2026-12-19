@@ -92,7 +92,7 @@ import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
 import { roleColorFor, roleNameFor } from "@/constants/pnlTypes";
 import { byTimeStep, classifyStepRow, lastTimeStepIn, type StepStatus } from "@/utils/stepHighlight";
 
-/** A trial's rows with no time steps to put them under. */
+/** A trial's rows with no timesteps to put them under. */
 const NO_STEPS = -2;
 import { exportAndTell } from "@/utils/exportAndTell";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -3213,7 +3213,7 @@ function TrialOutputs({
     return out;
   }, [submitted, logEntries, nodeMeta, modelLabels]);
 
-  // #868: a trial's node rows, each under the last time step it ran at in
+  // #868: a trial's node rows, each under the last timestep it ran at in
   // that trial. Without a trace (a compiled mode), or when no row can be
   // placed, one group with no heading, as before.
   const timeStepGroups = (trialPos: number): { step: number; rows: typeof logEntries }[] => {
@@ -3423,7 +3423,7 @@ function TrialOutputs({
                       data-testid="run-trial-time-step-heading"
                       style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-hint)", margin: "4px 0 2px" }}
                     >
-                      {group.step >= 0 ? `Time step ${group.step + 1}` : "Other nodes"}
+                      {group.step >= 0 ? `Timestep ${group.step + 1}` : "Other nodes"}
                     </div>
                   )}
               {group.rows.map(([nodeName, log]) => {
