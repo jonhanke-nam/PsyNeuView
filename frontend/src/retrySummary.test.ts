@@ -96,6 +96,11 @@ describe("retry summary (#359)", () => {
     expect(md).toContain("2 tests failed first, then passed on retry.");
     expect(md).toContain("| fails then passes | `a.spec.ts:7` | Error: expected 1 \\| got 2 |");
     expect(md).not.toContain("fails twice");
+    expect(md).toContain("(the `playwright-results-<run id>` artifact)");
+  });
+
+  it("names the artifact it is given (the tutorials workflow's, #891)", () => {
+    expect(summaryMarkdown(report, "tutorials-results-42")).toContain("(the `tutorials-results-42` artifact)");
   });
 
   it("says so when nothing needed a retry", () => {
