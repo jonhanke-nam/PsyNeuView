@@ -97,6 +97,14 @@ PsyNeuView matches it, and CI holds it to that:
   holds that two nodes' self-loops keep clear of each other. It also compares
   each node's outline color, and whether its line is heavy (#812,
   `frontend/src/utils/outlineAgreement.ts`).
+- **Layout switches keep the model in view** (#895):
+  `frontend/e2e/layout-switch-fits-view.spec.ts` (`@ci`) switches Layout
+  Auto/Custom and presses Reset Custom Layout on the horse race, and checks
+  every node is in view each time. `frontend/e2e/layout-switch-fits-every-model.spec.ts`
+  does the same for every bundled reference model, one test each. It takes
+  several minutes, so it is not in the PR gate: it runs in the full suite
+  **before each release** (`gh workflow run e2e.yml --ref devel -f mode=full`,
+  or locally `npx playwright test e2e/layout-switch-fits-every-model.spec.ts`).
 
 ### Executable tutorials
 
