@@ -51,10 +51,17 @@ comp.add_projection(sender=A, receiver=B)
 PEC_ANSWERS = {
     # PsyNeuLink up to 0.21.1 takes a bare list of values; its devel now
     # requires an explicit dictionary, and a range for a continuous solver
-    # (see below; #893).
+    # such as differential evolution (PEC_SPACES; #893).
     "parameters": '{("slope", A): [1, 2]}',
     "outcome_variables": "[B]",
     "optimization_function": "pnl.PECOptimizationFunction(method='differential_evolution')",
+}
+
+#: ``parameters`` written the way each PsyNeuLink wants it, keyed by the
+#: form the server says it wants (``pec_parameter_spaces``, #893).
+PEC_SPACES = {
+    "list": '{("slope", A): [1, 2]}',
+    "dict": '{("slope", A): {"bounds": (1, 2)}}',
 }
 
 LEAF = re.compile(
@@ -84,10 +91,15 @@ def test_the_taxonomy_was_read():
 
 
 @pytest.fixture(scope="module")
-def unavailable():
+def availability():
     resp = client.get("/api/palette/availability")
     assert resp.status_code == 200, resp.text
-    return resp.json()["unavailable"]
+    return resp.json()
+
+
+@pytest.fixture(scope="module")
+def unavailable(availability):
+    return availability["unavailable"]
 
 
 def test_unavailable_items_say_why(unavailable):
@@ -117,21 +129,19 @@ def _add_and_load(tmp_path, type_name, params):
 
 
 @pytest.mark.parametrize("type_name,defaults,advanced", NODE_ITEMS, ids=[t for t, _, _ in NODE_ITEMS])
-def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, unavailable, type_name, defaults, advanced):
+def test_each_mechanism_and_composition_adds_a_working_node(tmp_path, availability, unavailable, type_name, defaults,
+                                                            advanced):
     if advanced:
         # Hidden unless Show advanced components is on, its tooltip saying
         # what usually creates it.
         pytest.skip(f"{type_name} is advanced: {advanced}")
     if type_name in unavailable:
         pytest.skip(f"hidden: {unavailable[type_name]}")
-    params = PEC_ANSWERS if type_name == "ParameterEstimationComposition" else defaults
+    params = defaults
+    if type_name == "ParameterEstimationComposition":
+        # Written the way the dialog tells this PsyNeuLink's users to (#893).
+        params = {**PEC_ANSWERS, "parameters": PEC_SPACES[availability["pec_parameter_spaces"]]}
     loaded = _add_and_load(tmp_path, type_name, params)
-    if (type_name == "ParameterEstimationComposition"
-            and "must be explicit dictionaries" in str(loaded.get("error") or "")):
-        # Newer PsyNeuLink: a dictionary, and for this continuous solver
-        # (differential evolution) a range, not a list of values.
-        params = {**PEC_ANSWERS, "parameters": '{("slope", A): {"bounds": (1, 2)}}'}
-        loaded = _add_and_load(tmp_path, type_name, params)
     assert not loaded.get("error"), f"{type_name}: {loaded.get('error')}"
 
 
