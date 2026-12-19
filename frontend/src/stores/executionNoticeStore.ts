@@ -27,6 +27,10 @@ export interface Going {
   baseS: number | null;
   /** How long the last time took, in seconds, when there is a last time to go by. */
   estimateS: number | null;
+  /** Seconds after startedAt when the limit's clock started: a Learn's limit
+   *  counts the training only, not loading PsyNeuLink and building the model
+   *  (#882). Null: from the start. */
+  limitFromS: number | null;
 }
 
 export type Outcome = "finished" | "stopped" | "limit" | "error";
@@ -61,7 +65,7 @@ interface State {
   actions: Record<ExecutionKind, Actions>;
   /** The notice was put away with its × while this one was going. */
   hidden: boolean;
-  start: (g: Omit<Going, "progress" | "limitS" | "baseS" | "estimateS"> & Partial<Going>) => void;
+  start: (g: Omit<Going, "progress" | "limitS" | "baseS" | "estimateS" | "limitFromS"> & Partial<Going>) => void;
   update: (kind: ExecutionKind, patch: Partial<Going>) => void;
   end: (e: Omit<Ended, "endedAt" | "elapsedS"> & { elapsedS?: number }) => void;
   setActions: (kind: ExecutionKind, a: Partial<Actions>) => void;
@@ -78,7 +82,7 @@ export const useExecutionNotice = create<State>((set, get) => ({
   actions: { run: { ...NONE }, learn: { ...NONE } },
   start: (g) =>
     set({
-      going: { progress: null, limitS: null, baseS: null, estimateS: null, ...g },
+      going: { progress: null, limitS: null, baseS: null, estimateS: null, limitFromS: null, ...g },
       ended: null,
       hidden: false,
     }),
@@ -103,7 +107,7 @@ export const useExecutionNotice = create<State>((set, get) => ({
 
 /** The notice shows once something has gone on this long: a quick run
  *  doesn't flash a card on and off. */
-export const SHOW_AFTER_S = 2;
+export const SHOW_AFTER_S = 0.5;
 /** It closes this long after finishing, unless it asks something. */
 export const CLOSE_AFTER_S = 10;
 /** It asks whether to keep going when what is left is this share of the
@@ -113,7 +117,13 @@ export const ASK_WHEN_LEFT = 0.2;
 /** Whether the near-limit question is up. */
 export function nearLimit(g: Going, elapsedS: number): boolean {
   if (g.limitS == null || g.baseS == null) return false;
-  return g.limitS - elapsedS <= g.baseS * ASK_WHEN_LEFT;
+  return g.limitS - (elapsedS - (g.limitFromS ?? 0)) <= g.baseS * ASK_WHEN_LEFT;
+}
+
+/** When, in seconds since it started, it reaches its limit: the limit,
+ *  plus any start-up the limit doesn't count. */
+export function stopsAtS(g: Going): number | null {
+  return g.limitS == null ? null : g.limitS + (g.limitFromS ?? 0);
 }
 
 /** "12 s", "1 min 12 s", "2 min", "1 h 5 min". */
