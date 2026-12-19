@@ -36,8 +36,20 @@
  * default, or is On or Off whatever the system says
  * (stores/reduceMotionStore.ts). It sits beside the busy wheel, whose Text
  * only style is the other choice for someone who wants nothing moving.
+ * And the running-status notice (#906): when it shows, whether its timer
+ * shows tenths of a second, which finished runs it reports and when that
+ * report closes (stores/executionNoticeSettingsStore.ts). Numbers are typed
+ * in, inside their ranges; Show tenths is a yes/no.
  */
 
+import { useEffect, useState, type ChangeEvent } from "react";
+import {
+  CLOSE_AFTER,
+  FINISHED_MIN,
+  SHOW_AFTER,
+  toSetting,
+  useExecutionNoticeSettings,
+} from "@/stores/executionNoticeSettingsStore";
 import { useSaveButtonStore } from "@/stores/saveButtonStore";
 import { useTutorialsMenuStore } from "@/stores/tutorialsMenuStore";
 import { useModelTagsStore } from "@/stores/modelTagsStore";
@@ -198,6 +210,18 @@ export function AppearanceSection() {
         <BusyStyleRow />
         <div style={{ marginTop: 14 }}>
           <BusyTimerRow />
+        </div>
+      </Group>
+      <Group id="execution-notice" title="Execution notice">
+        <NoticeShowAfterRow />
+        <div style={{ marginTop: 14 }}>
+          <NoticeTenthsRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <NoticeFinishedMinRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <NoticeCloseAfterRow />
         </div>
       </Group>
       <Group id="scheduling-arrows" title="Scheduling">
@@ -1502,6 +1526,159 @@ function BusyTimerRow() {
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/**
+ * A number typed in a setting's box (#906): what is typed stays as typed
+ * ("0." on the way to "0.5"), a number inside the range is kept as soon as it
+ * is typed, and leaving the box puts it back inside the range.
+ */
+function useNumberDraft(value: number, range: { min: number; max: number; step: number }, commit: (n: number) => void) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  return {
+    value: draft,
+    min: range.min,
+    max: range.max,
+    step: range.step,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      setDraft(e.target.value);
+      const n = Number(e.target.value);
+      if (e.target.value !== "" && Number.isFinite(n) && n >= range.min && n <= range.max) commit(toSetting(n, range)!);
+    },
+    onBlur: () => {
+      const n = toSetting(draft, range);
+      if (n == null) setDraft(String(value));
+      else {
+        commit(n);
+        setDraft(String(n));
+      }
+    },
+  };
+}
+
+const numberStyle = { ...selectStyle, width: 64 } as const;
+const secondsRow = { display: "flex", gap: 6, alignItems: "center" } as const;
+
+/** Seconds a run or learning goes on before the notice shows (#906). */
+function NoticeShowAfterRow() {
+  const showAfterS = useExecutionNoticeSettings((s) => s.showAfterS);
+  const set = useExecutionNoticeSettings((s) => s.setShowAfterS);
+  const input = useNumberDraft(showAfterS, SHOW_AFTER, set);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Show the notice after" htmlFor="setting-execution-notice-show-after">
+        How long a run or a learning goes on before the notice at the bottom
+        right shows what is running, how long so far and how to stop it. 0
+        shows it straight away; the default, 0.5 s, keeps a split-second run
+        from flashing a card on and off. 0 to 10 seconds, in tenths.
+      </SettingLabel>
+      <span style={secondsRow}>
+        <input
+          id="setting-execution-notice-show-after"
+          data-testid="setting-execution-notice-show-after"
+          type="number"
+          {...input}
+          style={numberStyle}
+        />
+        <span style={mutedStyle}>seconds (default {SHOW_AFTER.default})</span>
+      </span>
+    </div>
+  );
+}
+
+/** Whether the running timer shows tenths of a second (#906). */
+function NoticeTenthsRow() {
+  const tenths = useExecutionNoticeSettings((s) => s.tenths);
+  const set = useExecutionNoticeSettings((s) => s.setTenths);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-execution-notice-tenths"
+        checked={tenths}
+        onChange={(e) => set(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show tenths of a second
+        <div style={mutedStyle}>
+          The time so far reads &ldquo;3.4 s&rdquo;, so you can see it moving. From a
+          minute on it reads in whole seconds (&ldquo;1 min 5 s&rdquo;) either way. On by default.
+        </div>
+      </span>
+    </label>
+  );
+}
+
+/** "Finished" shows only for runs at least this long (#906). */
+function NoticeFinishedMinRow() {
+  const finishedMinS = useExecutionNoticeSettings((s) => s.finishedMinS);
+  const set = useExecutionNoticeSettings((s) => s.setFinishedMinS);
+  const input = useNumberDraft(finishedMinS, FINISHED_MIN, set);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title={'Show "Finished" for runs of at least'} htmlFor="setting-execution-notice-finished-min">
+        A run or learning that finishes sooner ends quietly; its results are in
+        the Execution tab as usual. 0 reports every run. A run you stopped, one
+        that hit its time limit or ended with an error, and one that offers
+        Run the rest always say so, whatever this is. 0 to 60 seconds.
+      </SettingLabel>
+      <span style={secondsRow}>
+        <input
+          id="setting-execution-notice-finished-min"
+          data-testid="setting-execution-notice-finished-min"
+          type="number"
+          {...input}
+          style={numberStyle}
+        />
+        <span style={mutedStyle}>seconds (default {FINISHED_MIN.default})</span>
+      </span>
+    </div>
+  );
+}
+
+/** How long the finished notice stays in view, or never closing (#906). */
+function NoticeCloseAfterRow() {
+  const closeAfterS = useExecutionNoticeSettings((s) => s.closeAfterS);
+  const set = useExecutionNoticeSettings((s) => s.setCloseAfterS);
+  const [lastS, setLastS] = useState(closeAfterS ?? CLOSE_AFTER.default);
+  useEffect(() => {
+    if (closeAfterS != null) setLastS(closeAfterS);
+  }, [closeAfterS]);
+  const input = useNumberDraft(lastS, CLOSE_AFTER, set);
+  const never = closeAfterS == null;
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Close the finished notice after" htmlFor="setting-execution-notice-close-after">
+        How long the notice saying how a run ended stays in view, counting only
+        while the window is in front, before it closes on its own. One that
+        offers Run the rest or reports an error stays until you close it. 3 to
+        60 seconds, or Never.
+      </SettingLabel>
+      <span style={secondsRow}>
+        <input
+          id="setting-execution-notice-close-after"
+          data-testid="setting-execution-notice-close-after"
+          type="number"
+          disabled={never}
+          {...input}
+          style={numberStyle}
+        />
+        <span style={mutedStyle}>seconds (default {CLOSE_AFTER.default})</span>
+        {/* Part of the same setting: Never instead of a number of seconds. */}
+        <label style={{ display: "flex", gap: 4, alignItems: "center", marginLeft: 8 }}>
+          <input
+            type="checkbox"
+            data-testid="execution-notice-close-never"
+            checked={never}
+            onChange={(e) => set(e.target.checked ? null : lastS)}
+          />
+          Never
+        </label>
+      </span>
     </div>
   );
 }
