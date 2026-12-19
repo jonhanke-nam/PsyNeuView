@@ -207,6 +207,19 @@ settings:
       assistant route answers 404 and the assistant's own "on" is cleared),
       and fully at the next start. Changing it needs the page secret (#381).
 
+  - id: show-graph-tab
+    label: Developer ▸ PsyNeuLink's show_graph tab ▸ Show PsyNeuLink's show_graph tab
+    keywords: ["show_graph", "show graph", "graphviz", "pdf", "tab", "compare"]
+    home: settings
+    section: developer
+    storage: browser localStorage (psyneuview.bottomTabs.showGraph; the Mac app keeps it)
+    control: setting-show-graph-tab
+    developer_only: true
+    notes: >-
+      Off by default (#856); separate from developer mode. On, the bottom panel
+      has a show_graph tab, PsyNeuLink's own drawing of the model, marked as a
+      developer's tab. Existing users get a one-time notice that it moved.
+
   - id: automatic-reports
     label: Developer ▸ Automatic problem reports ▸ Help fix problems automatically (being built)
     keywords: ["crash", "error", "telemetry", "usage", "privacy", "memory", "report", "send"]
