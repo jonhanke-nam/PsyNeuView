@@ -46,10 +46,49 @@ export interface PartialTrial {
   output: unknown;
 }
 
+/** A stopped run's unfinished trials (#882): whether they can be run on
+ *  their own, from trial `from` (1-based), and if not, why. */
+export interface RestOfRun {
+  from: number;
+  total: number;
+  safe: boolean;
+  why: string | null;
+}
+
+export interface StoppedRun {
+  message: string;
+  partial: PartialTrial[];
+  /** "stopped" (Stop), "time" (its time limit), "passes" (#799). */
+  reason: string;
+  total: number;
+  /** The time limit it stopped at, in seconds. */
+  timeLimit: number | null;
+  rest: RestOfRun | null;
+}
+
 /** What a stopped run's answer says, or null when the answer isn't one (#681). */
-export function stoppedRun(detail: unknown): { message: string; partial: PartialTrial[] } | null {
+export function stoppedRun(detail: unknown): StoppedRun | null {
   if (!detail || typeof detail !== "object") return null;
-  const d = detail as { run_stopped?: string; message?: string; partialResults?: PartialTrial[] };
+  const d = detail as {
+    run_stopped?: string;
+    message?: string;
+    partialResults?: PartialTrial[];
+    total?: number;
+    time_limit?: number | null;
+    rest?: RestOfRun | null;
+  };
   if (!d.run_stopped) return null;
-  return { message: d.message || "The run was stopped.", partial: Array.isArray(d.partialResults) ? d.partialResults : [] };
+  return {
+    message: d.message || "The run was stopped.",
+    partial: Array.isArray(d.partialResults) ? d.partialResults : [],
+    reason: d.run_stopped,
+    total: typeof d.total === "number" ? d.total : 0,
+    timeLimit: typeof d.time_limit === "number" ? d.time_limit : null,
+    rest: d.rest && typeof d.rest.from === "number" ? d.rest : null,
+  };
+}
+
+/** A trial set from trial `from` (1-based) on: the rest of a stopped run (#882). */
+export function restOfInputs<T>(inputs: Record<string, T[]>, from: number): Record<string, T[]> {
+  return Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, v.slice(from - 1)]));
 }

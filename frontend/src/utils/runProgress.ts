@@ -10,6 +10,8 @@ export interface RunProgress {
   total: number;
   /** Seconds the last finished trial took; null before the first. */
   seconds: number | null;
+  /** The run's time limit now, in seconds, Keep going included (#882). */
+  limit?: number | null;
 }
 
 /** How often the panel asks. Cheap: a dictionary lookup on the server. */

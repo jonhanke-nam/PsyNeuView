@@ -790,9 +790,10 @@ function RunTimeLimitRow() {
       unit="seconds"
       limits={t.limits}
       about={
-        "A run that takes longer is stopped, keeping the trials that finished, and the Execution tab says which trial " +
-        "was running and why it may never have finished, such as a decision that never reaches its threshold. You can " +
-        "also stop a run yourself with Stop run (⌘.)."
+        "Close to the limit, a notice asks whether to keep going. A run nobody answers for is stopped at it, keeping " +
+        "the trials that finished, and the Execution tab says which trial was running and why it may never have " +
+        "finished, such as a decision that never reaches its threshold. You can also stop a run yourself with Stop " +
+        "run (⌘.)."
       }
     >
       <input type="number" data-testid="setting-run-time-limit" {...t.inputProps} />
@@ -814,8 +815,8 @@ function LearnTimeLimitRow() {
       unit="minutes"
       limits={t.limits}
       about={
-        "Learning that takes longer is stopped, keeping the weights from the epochs that finished. You can also stop " +
-        "it yourself with Stop learning (⌘.)."
+        "Close to the limit, a notice asks whether to keep going. Learning nobody answers for is stopped at it, " +
+        "keeping the weights from the epochs that finished. You can also stop it yourself with Stop learning (⌘.)."
       }
     >
       <input type="number" data-testid="setting-learn-time-limit" {...t.inputProps} />

@@ -1,3 +1,4 @@
+import { ExecutionNotice } from "@/components/common/ExecutionNotice";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { AppTooltip } from "@/components/common/AppTooltip";
 import { ReactFlowProvider } from "@xyflow/react";
@@ -420,6 +421,8 @@ export default function App() {
         <VersionsPanel />
         <SaveVersionDialog />
         <VersionsPrompts />
+        {/* #882: what is running, how long, its limit, and how it ended; in view whichever tab shows. */}
+        <ExecutionNotice />
         {/* The diary (#616): File ▸ Start diary session…, File ▸ Diary… */}
         <StartDiaryDialog />
         {/* Course sessions (#741): File ▸ Start course session…, Review and hand in… */}
