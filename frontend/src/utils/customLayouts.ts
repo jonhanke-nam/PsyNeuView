@@ -152,9 +152,18 @@ export async function switchLayoutMode(auto: boolean): Promise<void> {
   const store = useModelStore.getState();
   if (!store.filePath || store.autoLayout === auto) return;
   store.setAutoLayout(auto);
-  await fitViewToNewLayout(() =>
-    rebuildGraph(auto ? "Switched to Automatic" : "Switched to Custom", { yieldToMoves: true }),
-  );
+  let why: string | null = null;
+  await fitViewToNewLayout(async () => {
+    why = await rebuildGraph(auto ? "Switched to Automatic" : "Switched to Custom", { yieldToMoves: true });
+    return why;
+  });
+  // #607 B5: a switch that couldn't rebuild the graph says so, and goes back.
+  if (why) {
+    useModelStore.getState().setAutoLayout(!auto);
+    useNotificationStore
+      .getState()
+      .addNotification("error", `Couldn't switch to ${auto ? "Automatic" : "Custom"}: ${why}`, { key: "custom-layout" });
+  }
 }
 
 /** Show the custom layout called `name` (by its index name), switching to Custom. */

@@ -25,6 +25,7 @@
 
 import { useGraphSettings, EDGE_ROUTING_OPTIONS } from "@/stores/graphSettingsStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useNotificationStore } from "@/stores/notificationStore";
 import { rebuildGraph } from "@/utils/graphView";
 import { Button } from "@/components/common/Button";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
@@ -49,9 +50,15 @@ export function ShowMenu() {
   useDismiss(menu.open, menu.close);
   const g = useGraphSettings();
   // Each of these rebuilds the graph, from the code in the editor (#780).
-  const flip = (set: (v: boolean) => void) => (v: boolean) => {
+  // #607 B5: a rebuild that fails says so, and the box goes back, so the
+  // menu never says the graph shows what it doesn't.
+  const flip = (set: (v: boolean) => void, what: string) => (v: boolean) => {
     set(v);
-    void rebuildGraph();
+    void rebuildGraph().then((why) => {
+      if (typeof why !== "string") return;
+      set(!v);
+      useNotificationStore.getState().addNotification("error", `${what} couldn't be ${v ? "shown" : "hidden"}: ${why}`, { key: "graph-show" });
+    });
   };
   return (
     <div ref={menu.rootRef} style={{ position: "relative", display: "inline-block" }}>
@@ -63,28 +70,28 @@ export function ShowMenu() {
             label="Controller"
             hint="The controller and its control lines"
             checked={g.showController}
-            onChange={flip(g.setShowController)}
+            onChange={flip(g.setShowController, "The controller")}
           />
           <Toggle
             testId="graph-view-option-learning"
             label="Learning"
             hint="Learning mechanisms and their lines"
             checked={g.showLearning}
-            onChange={flip(g.setShowLearning)}
+            onChange={flip(g.setShowLearning, "Learning")}
           />
           <Toggle
             testId="graph-view-option-cims"
             label="Interface nodes (CIMs)"
             hint="Where values enter and leave each composition: its input and output CompositionInterfaceMechanisms"
             checked={g.showCIMs}
-            onChange={flip(g.setShowCIMs)}
+            onChange={flip(g.setShowCIMs, "The interface nodes")}
           />
           <Toggle
             testId="graph-view-option-inactive"
             label="Inactive lines"
             hint="Projections not in use, red and dashed"
             checked={g.showInactive}
-            onChange={flip(g.setShowInactive)}
+            onChange={flip(g.setShowInactive, "The inactive lines")}
           />
         </Group>
       </GraphMenuPanel>
