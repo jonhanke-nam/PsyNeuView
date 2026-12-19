@@ -480,6 +480,15 @@
   --pnv-tour-bar-height: 0px;
 }
 
+/* The graph canvas's zoom, and the on-screen size of its run badges and
+   value pills (#609 B1), set on React Flow's element by CanvasZoomVar. The
+   badges and pills scale by 1 / the zoom, so they keep one size on screen.
+   The defaults here stand in before the canvas sets them. */
+:root {
+  --pnv-canvas-zoom: 1;
+  --pnv-canvas-mark-size: 11px;
+}
+
 /* Type sizes (#111): not colours, but tokens all the same. The app's text
    size, Settings ▸ Appearance ▸ Text size, sets --pnv-text-scale (stores/textSizeStore.ts); every UI font size is one of
    these variables, so they all follow it. 1.1 is the default; the canvas's

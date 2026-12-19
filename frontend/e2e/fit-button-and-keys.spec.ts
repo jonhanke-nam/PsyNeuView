@@ -4,8 +4,8 @@
  * After panning the graph right out of sight, each of the ways back brings
  * every node into view: the Fit button, ⌘9 (Ctrl+9 off the Mac), and
  * ⇧1 for browsers that keep ⌘9 for their tabs. ⌘0 shows the graph at 100%.
- * While the whole graph is out of sight, the "N nodes off-screen · Fit" badge
- * says so.
+ * While the whole graph is out of sight, a dot on the Fit button says so,
+ * and its tooltip says how many nodes (#609; it was a separate notice).
  *
  * The button shows the corner-brackets icon by default (no translation
  * needed); Settings ▸ Appearance ▸ Canvas controls can make it the word "Fit".
@@ -93,8 +93,9 @@ async function panAway(page: Page) {
     if ((await nodesInView(page)).inside === 0) break;
   }
   await expect.poll(async () => (await nodesInView(page)).inside).toBe(0);
-  // Every node is out of sight, and the badge says so (#1183's indicator).
-  await expect(page.getByTestId("offscreen-nodes-indicator")).toContainText("3 nodes off-screen");
+  // Every node is out of sight, and the dot on Fit says so (#1183, #609).
+  await expect(page.getByTestId("offscreen-nodes-indicator")).toHaveAttribute("data-count", "3");
+  await expect(page.locator(".pnv-controls-fit")).toHaveAttribute("data-tip", /^3 nodes are off screen\. Fit to see them all/);
 }
 
 /** The Fit button is the same size as the zoom-in button above it. */

@@ -3,7 +3,8 @@
  *
  * PsyNeuLink's show_graph() doesn't draw graph-structure conditions, so the
  * canvas hides their dashed arrows to match it. Hidden by default since #123
- * (the clean look); hidden, the legend that explains them goes too. Showing
+ * (the clean look); hidden, the legend's rows that explain them go too (the
+ * Legend itself is always there since #609, for the colours and marks). Showing
  * them in Settings holds for the next model opened, over the default.
  */
 import { mutatingTest as test, expect } from "./test-base";
@@ -39,10 +40,12 @@ test("scheduling arrows are hidden by default and can be shown (#53, #123)", { t
   await page.goto("/");
   await openModel(page, scratchModel());
   // Hidden by default (#123): the projections draw, the arrows and their
-  // legend don't.
+  // legend rows don't.
   await expect(page.locator(".react-flow__edge").first()).toBeVisible({ timeout: 30_000 });
   await expect(arrows).toHaveCount(0);
-  await expect(page.getByTestId("gsc-legend-show")).toHaveCount(0);
+  await page.getByTestId("gsc-legend-show").click();
+  await expect(page.getByTestId("legend-marks")).toBeVisible();
+  await expect(page.getByTestId("legend-conditions")).toHaveCount(0);
 
   await page.getByTestId("settings-button").click();
   await page.getByTestId("settings-section-appearance").click();
@@ -51,9 +54,9 @@ test("scheduling arrows are hidden by default and can be shown (#53, #123)", { t
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("settings-panel")).toBeHidden();
 
-  // Drawn at once, with the legend that explains them.
+  // Drawn at once, with the legend rows that explain them.
   await expect(arrows).toHaveCount(3, { timeout: 30_000 });
-  await expect(page.getByTestId("gsc-legend-show")).toBeVisible();
+  await expect(page.getByTestId("legend-conditions")).toBeVisible();
 
   // And the choice wins over the default for the next model opened.
   await page.reload();

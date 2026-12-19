@@ -486,8 +486,8 @@ function, and logs `TASK` and `CONTROL` with `log.set_log_conditions(VALUE)`,
 printing the log as `run:trial:pass:time_step` and value. The app keeps that
 record with no code: every run logs every node. The walkthrough opens **Stroop
 With Control** and runs the four trials; the **Execution** tab lists each trial's
-values for every node. The **trace bar** under the canvas steps through every
-execution, counting steps and trials: `TASK` runs ten times a trial before
+values for every node. The **Run Timestep** bar under the canvas steps through every
+execution, counting timesteps and trials: `TASK` runs ten times a trial before
 the hidden layers run once, `CONTROL` once at the end, as in the Primer's log.
 **Run state** shows the current step in detail. Each run is kept as a record
 under the results, with Re-run and export as **JSON** or **YAML**, the

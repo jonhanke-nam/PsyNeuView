@@ -73,17 +73,17 @@ describe("compositionMemberNames (#365)", () => {
   });
 });
 
-describe("time steps within a trial (#868)", () => {
+describe("timesteps within a trial (#868)", () => {
   // Two trials: steps 0-2 and 3-5.
   const steps6 = [["A"], ["B", "C"], ["D"], ["A"], ["B-1"], ["D"]];
 
-  it("finds the last time step a node ran at, counted within its trial", () => {
+  it("finds the last timestep a node ran at, counted within its trial", () => {
     expect(lastTimeStepIn(steps6, 0, 3, ["C"])).toBe(1);
     expect(lastTimeStepIn(steps6, 3, 6, ["B-1"])).toBe(1);
     expect(lastTimeStepIn(steps6, 3, 6, ["C"])).toBe(-1);
   });
 
-  it("groups rows by time step, those with none last", () => {
+  it("groups rows by timestep, those with none last", () => {
     const steps: Record<string, number> = { a: 2, b: -1, c: 0, d: 2 };
     expect(byTimeStep(["a", "b", "c", "d"], (r) => steps[r])).toEqual([
       { step: 0, rows: ["c"] },
