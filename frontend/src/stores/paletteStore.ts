@@ -374,8 +374,17 @@ interface PaletteState {
    * runner answered; null until it has. The panel leaves them out.
    */
   unavailable: Record<string, string> | null;
+  /**
+   * #893: how this PsyNeuLink wants a ParameterEstimationComposition's search
+   * spaces written: "list" (`[1, 2]`, PsyNeuLink 0.20/0.21) or "dict"
+   * (`{'bounds': (1, 2)}` and kin, its devel from Dec 2026); null until the
+   * model runner has answered.
+   */
+  pecParameterSpaces: PecSpaceForm | null;
   loadAvailability: () => Promise<void>;
 }
+
+export type PecSpaceForm = "list" | "dict";
 
 export const usePaletteStore = create<PaletteState>((set, get) => ({
   ...openState(initialOpen()),
@@ -386,12 +395,16 @@ export const usePaletteStore = create<PaletteState>((set, get) => ({
   compactFlyoutNodeId: null,
   compactFlyoutFromKeyboard: false,
   unavailable: null,
+  pecParameterSpaces: null,
   loadAvailability: async () => {
     try {
       const resp = await fetch("/api/palette/availability");
       if (!resp.ok) return;
       const data = await resp.json();
       if (data && typeof data.unavailable === "object") set({ unavailable: data.unavailable });
+      if (data?.pec_parameter_spaces === "list" || data?.pec_parameter_spaces === "dict") {
+        set({ pecParameterSpaces: data.pec_parameter_spaces });
+      }
     } catch {
       // No answer: the items that need one stay out of the panel.
     }
