@@ -286,7 +286,7 @@ cd frontend && npx playwright test e2e/tutorials
 
 | Workflow | Runs | Runs when the diff touches | PsyNeuLink ref |
 | --- | --- | --- | --- |
-| `tutorials.yml` | Tutorial e2e suite, in 4 parallel shards plus the `tutorials` check ([below](#e2e-shards)) | `frontend/**` or `backend/**` | the lock's |
+| `tutorials.yml` | Tutorial e2e suite, in 5 parallel shards plus the `tutorials` check ([below](#e2e-shards)) | `frontend/**` or `backend/**` | the lock's |
 | `backend-tests.yml` | `backend/tests` | `backend/**` | the lock's |
 | `typecheck.yml` | `tsc -b`, vitest, the style check (`style-report.mjs --check`) | `frontend/**` | — (no PsyNeuLink) |
 | `e2e.yml` | Broader e2e (CI subset, `test:e2e:ci` = specs tagged `@ci`), in 3 parallel shards plus the `e2e` check ([below](#e2e-shards)) | `frontend/**`, `backend/uv.lock` | the lock's |
@@ -428,15 +428,16 @@ shard doesn't stop the others.
 - **Manual runs.** "Run workflow" (`gh workflow run e2e.yml --ref <branch> -f
   mode=ci`) runs the gate's `@ci` suite on any branch; `smoke` and `full` are
   sharded the same way.
-- **Tutorials** (`tutorials.yml`, #891) are sharded the same way, in **4
+- **Tutorials** (`tutorials.yml`, #891) are sharded the same way, in **5
   shards**, each on its own runner with its own build, servers and temporary
   home folder, so `workers: 1` still holds inside each shard.
-  `tour-demo.tutorial.spec.ts` (17 walkthroughs, about 11 of the suite's 31
+  `tour-demo.tutorial.spec.ts` (17 walkthroughs, about 11 of the suite's 33
   minutes of tests) runs alone as `tutorials shard tour-demo`; every other
-  spec runs in `tutorials shard 1/3` to `3/3`, which leave tour-demo out with
+  spec runs in `tutorials shard 1/4` to `4/4`, which leave tour-demo out with
   `--grep-invert`. Playwright splits by test count, and tour-demo sorts last
   beside the other slow specs, so any count-based split put it and them in
-  one shard. A last job named **`tutorials`**, the required check,
+  one shard; split three ways, the other specs still left one shard with 12
+  of their 22 minutes (`orientation` and the first `pnl-*` specs). A last job named **`tutorials`**, the required check,
   passes only if every shard passed, and merges their blob reports into the
   **`tutorials-results-<run id>`** artifact. As one job the suite took 33 to
   46 minutes and outgrew its limit; each shard now has 30. The shard names
@@ -525,8 +526,8 @@ GitHub's, so every setting is reachable on every machine.
 # Tutorials. Pictures go to frontend/test-results/docs-shots/, not docs/ (#477)
 cd frontend && npm run build && npx playwright test e2e/tutorials
 # Just one of CI's tutorials shards (#891), or list what it would run:
-cd frontend && npx playwright test e2e/tutorials --grep-invert 'tour-demo\.tutorial\.spec' --shard=2/3
-cd frontend && npx playwright test e2e/tutorials --grep-invert 'tour-demo\.tutorial\.spec' --shard=2/3 --list
+cd frontend && npx playwright test e2e/tutorials --grep-invert 'tour-demo\.tutorial\.spec' --shard=2/4
+cd frontend && npx playwright test e2e/tutorials --grep-invert 'tour-demo\.tutorial\.spec' --shard=2/4 --list
 cd frontend && npx playwright test e2e/tutorials/tour-demo.tutorial.spec.ts
 # Retake the committed docs pictures (see "Retaking docs pictures" below)
 cd frontend && npm run tutorials:capture
