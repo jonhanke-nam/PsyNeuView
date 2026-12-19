@@ -4,8 +4,9 @@
  * controls, the results and a chart of the outputs side by side, all following
  * the trace bar; Per-trial values folds with time-step subheadings; no
  * "phase" and no "consideration" anywhere in the tab; Learn trains a model
- * with learning and is grayed out on one without; ⇧⌘Enter (Ctrl+Shift+Enter)
- * does what Learn does.
+ * with learning and is grayed out on one without; ⌘Enter (Ctrl+Enter) does
+ * what Run does, but not in an ordinary field, and ⇧⌘Enter
+ * (Ctrl+Shift+Enter) does what Learn does.
  */
 import type { Page } from "@playwright/test";
 import { readOnlyTest as test, expect } from "./test-base";
@@ -57,8 +58,24 @@ test.describe("the Execution tab", { tag: "@ci" }, () => {
     await expect(panel.getByTestId("run-input-set")).toBeVisible();
     await shot(page, "02-inputs-open");
 
+    // #885: Run's tooltip names its key. ⌘Enter (Ctrl+Enter) in an ordinary
+    // field is the field's, so it does not run; from another tab it runs,
+    // and shows the Execution tab.
+    await expect(run).toHaveAttribute("data-tip", /\((⌘Enter|Ctrl\+Enter)\)$/);
+    const cell = panel.getByRole("textbox", { name: /, trial 1$/ }).first();
+    await cell.focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    // Nothing to wait for when nothing happens: give a run time to start.
+    await page.waitForTimeout(500);
+    await expect(run).toHaveText("Run");
+    await expect(panel.getByTestId("run-results-column")).toBeHidden();
+    await page.getByTestId("tab-inspector").click();
+    await expect(panel).toBeHidden();
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+
     // Run: the results and the chart stand beside the controls.
-    await run.click();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(panel).toBeVisible();
     const results = panel.getByTestId("run-results-column");
     const chart = panel.getByTestId("run-output-chart");
     await expect(results).toBeVisible({ timeout: 60_000 });
