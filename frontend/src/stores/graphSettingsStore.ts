@@ -171,6 +171,92 @@ interface GraphSettings {
   setBundleEdges: (v: boolean) => void;
 }
 
+/**
+ * Every view option in the graph toolbar's Show ▾, Nodes ▾, Lines ▾ and
+ * Colors ▾ is remembered across launches (#607; until then 2 of 17 were, and
+ * nothing said which). One key holds them all; Show ports and Type and role
+ * tags keep the keys they already had, so a choice made before stays.
+ */
+export const VIEW_OPTIONS_KEY = "psyneuview.graph.viewOptions";
+
+export const REMEMBERED_VIEW_OPTIONS = [
+  "colorByRole",
+  "showDimensions",
+  "showProjectionNames",
+  "showArrowheads",
+  "showNodeNames",
+  "edgeRouting",
+  "bundleEdges",
+  "edgeLaneGap",
+  "arrowheadSize",
+  "arrowheadPosition",
+  "showController",
+  "showLearning",
+  "showInactive",
+  "showCIMs",
+  "showFullTypes",
+  "showExecutionOrder",
+  "customRoleColors",
+  "customEdgeColors",
+] as const;
+
+type RememberedKey = (typeof REMEMBERED_VIEW_OPTIONS)[number];
+
+const VALID: Record<RememberedKey, (v: unknown) => boolean> = {
+  colorByRole: isBool,
+  showDimensions: isBool,
+  showProjectionNames: isBool,
+  showArrowheads: isBool,
+  showNodeNames: isBool,
+  edgeRouting: (v) => v === "straight" || v === "smoothstep" || v === "spline",
+  bundleEdges: isBool,
+  edgeLaneGap: isNum,
+  arrowheadSize: isNum,
+  arrowheadPosition: isNum,
+  showController: isBool,
+  showLearning: isBool,
+  showInactive: isBool,
+  showCIMs: isBool,
+  showFullTypes: isBool,
+  showExecutionOrder: isBool,
+  customRoleColors: isColorMap,
+  customEdgeColors: isColorMap,
+};
+
+function isBool(v: unknown): boolean {
+  return typeof v === "boolean";
+}
+function isNum(v: unknown): boolean {
+  return typeof v === "number" && Number.isFinite(v);
+}
+function isColorMap(v: unknown): boolean {
+  return v === null || (typeof v === "object" && Object.values(v as object).every((c) => typeof c === "string"));
+}
+
+/** The view options remembered from the last launch, those still valid. */
+export function loadViewOptions(): Partial<Pick<GraphSettings, RememberedKey>> {
+  try {
+    const raw = localStorage.getItem(VIEW_OPTIONS_KEY);
+    const saved = raw ? JSON.parse(raw) : null;
+    if (!saved || typeof saved !== "object") return {};
+    const out: Record<string, unknown> = {};
+    for (const k of REMEMBERED_VIEW_OPTIONS) if (k in saved && VALID[k](saved[k])) out[k] = saved[k];
+    return out as Partial<Pick<GraphSettings, RememberedKey>>;
+  } catch {
+    return {};
+  }
+}
+
+function saveViewOptions(state: GraphSettings): void {
+  const out: Record<string, unknown> = {};
+  for (const k of REMEMBERED_VIEW_OPTIONS) out[k] = state[k];
+  try {
+    localStorage.setItem(VIEW_OPTIONS_KEY, JSON.stringify(out));
+  } catch {
+    // Storage blocked: the choices hold for this page.
+  }
+}
+
 export const useGraphSettings = create<GraphSettings>((set, get) => ({
   colorByRole: true,
   showDimensions: false,
@@ -215,6 +301,8 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   seededCollapseDefaults: new Set<string>(),
   customRoleColors: null,
   customEdgeColors: null,
+  // #607: what was chosen last time wins over the defaults above.
+  ...loadViewOptions(),
 
   setColorByRole: (v) => set({ colorByRole: v }),
   setShowDimensions: (v) => set({ showDimensions: v }),
@@ -253,7 +341,10 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   setDirection: (v) => set({ direction: v }),
   // #41: Like show_graph draws curves, so choosing it switches edges to
   // Smooth. Other layouts leave the edge style as it is.
-  setLayoutStyle: (v) => set(v === "showgraph" ? { layoutStyle: v, edgeRouting: "spline" } : { layoutStyle: v }),
+  // #607 B6: picking Standard (Like show_graph) no longer switches the line
+  // style to Smooth: the Line style chosen in Lines ▾ stays. Smooth is still
+  // the default line style, as Standard is the default arrangement.
+  setLayoutStyle: (v) => set({ layoutStyle: v }),
   toggleExpandedNode: (id) => {
     const next = new Set(get().expandedNodes);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -304,3 +395,8 @@ export const useGraphSettings = create<GraphSettings>((set, get) => ({
   setCustomRoleColors: (v) => set({ customRoleColors: v }),
   setCustomEdgeColors: (v) => set({ customEdgeColors: v }),
 }));
+
+// #607: remember the view options whenever one of them changes.
+useGraphSettings.subscribe((state, prev) => {
+  if (REMEMBERED_VIEW_OPTIONS.some((k) => state[k] !== prev[k])) saveViewOptions(state);
+});

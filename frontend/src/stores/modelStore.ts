@@ -15,6 +15,7 @@ import { makeRoomForFrames } from "@/utils/frameRoom";
 import { useHistoryStore } from "./historyStore";
 import { afterEdits } from "@/utils/editQueue";
 import { recordAction } from "@/utils/history";
+import { applyModelLayoutChoice } from "@/utils/modelLayoutChoice";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useValueViews } from "@/stores/valueViewStore";
@@ -904,6 +905,9 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // should preserve an existing run's results (#395, #433).
     if (changed) {
       useGraphSettings.getState().resetCollapseSeed();
+      // #607 B1: a model opens in its own automatic style, or the default
+      // from Settings; a style picked for the last model doesn't carry over.
+      applyModelLayoutChoice(path);
       get().clearTrace();
       pendingFreshOpenLayout = true; // #614: next load picks layout mode from sidecar
       resetHistoryForNewModel(); // #1091
