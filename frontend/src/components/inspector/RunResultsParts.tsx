@@ -7,6 +7,7 @@
 
 import { Fragment, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { Button } from "@/components/common/Button";
+import { DisclosureArrow } from "@/components/common/Disclosure";
 import {
   colourKeyRoles,
   foldButtonText,
@@ -325,7 +326,8 @@ export function ResultsGrid({
                         data-tip={open ? `Close trial ${t.trial + 1}'s card` : `Open trial ${t.trial + 1}'s card`}
                         style={{ minHeight: 24, fontWeight: 600 }}
                       >
-                        {open ? "▾" : "▸"} Trial {t.trial + 1}
+                        <DisclosureArrow open={open} small />
+                        Trial {t.trial + 1}
                       </Button>
                       {time && <span style={{ color: "var(--pnv-text-hint)" }}> · {time}</span>}
                       {current && stepText && (
