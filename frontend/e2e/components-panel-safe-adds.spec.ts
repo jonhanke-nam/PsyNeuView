@@ -196,7 +196,15 @@ test.describe("Nothing in the Components panel breaks a model (#618, #619, #620,
     await row(page, "ParameterEstimationComposition").first().click();
     await page.mouse.click(pane.x + pane.width - 80, pane.y + pane.height - 80);
     await expect(dialog.getByTestId("pec-add")).toBeDisabled();
-    await dialog.getByTestId("pec-parameters").fill('{("slope", sender_mech): [1, 2]}');
+    // Written the way this PsyNeuLink wants it, as the dialog says (#893).
+    const { pec_parameter_spaces } = await (await page.request.get("/api/palette/availability")).json();
+    const parameters = pec_parameter_spaces === "dict"
+      ? `{("slope", sender_mech): {'bounds': (1, 2)}}`
+      : '{("slope", sender_mech): [1, 2]}';
+    await expect(dialog.getByTestId("pec-parameters")).toHaveAttribute(
+      "placeholder", pec_parameter_spaces === "dict" ? /'bounds'/ : /\[1, 2\]/,
+    );
+    await dialog.getByTestId("pec-parameters").fill(parameters);
     await dialog.getByTestId("pec-outcome_variables").fill("[receiver_mech]");
     await expect(dialog.getByTestId("pec-optimization_function")).toHaveValue(/PECOptimizationFunction/);
     await dialog.getByTestId("pec-add").click();
