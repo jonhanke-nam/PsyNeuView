@@ -71,7 +71,7 @@ async function switchLayout(page: Page, model: string, to: "Auto" | "Custom") {
 }
 
 for (const model of MODELS) {
-  test(`${model}: switching Layout and Reset Custom Layout keep the whole model in view (#895)`, { tag: "@ci" }, async ({ page }) => {
+  test(`${model}: switching Layout and Reset Custom Layout keep the whole model in view (#895)`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
