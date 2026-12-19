@@ -9,14 +9,14 @@
  * preview shows the real thing too. Look-and-feel settings belong here
  * (docs/settings-etiquette.md §1). The graph legend's opening state (#7)
  * is here too: collapsed by default. So is the automatic layout the graph
- * view opens with (#19): Like show_graph by default (#24), or Layered.
+ * view opens with (#19): Standard by default (#24), or Layered.
  * And how heavy node outlines are (#42): one width, remembered per browser
  * (stores/nodeOutlineStore.ts), that the heavier outlines follow. And
  * whether scheduling-condition arrows are drawn (#53): hidden by default (#123).
  * And how the Components panel starts (#113): the icon strip by default, or
- * the word list, at every launch and after Reset panel layout (#858); an
+ * the word list, at every launch and after Reset panels (#858); an
  * open or fold during a session isn't carried over. The Panels group has the Reset
- * panel layout button, the same action as View ▸ Reset panel layout.
+ * panel layout button, the same action as View ▸ Panels ▸ Reset panels.
  * And the app's text size (#111): Small, Default or Large, remembered per
  * browser (stores/textSizeStore.ts). And whether a node shows its "view
  * only" tag (#211): hidden by default, as show_graph draws no such tag
@@ -85,6 +85,7 @@ import {
   DEFAULT_LAYOUT_STYLE,
   LAYOUT_STYLES,
   isLayoutStyle,
+  listedLayoutStyles,
   useGraphLayoutDefaultStore,
 } from "@/stores/graphLayoutDefaultStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -138,6 +139,9 @@ import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import { DEFAULT_TOOLBAR_GROUPS, TOOLBAR_GROUP_CHOICES, isToolbarGroups, useToolbarGroupsStore } from "@/stores/toolbarGroupsStore";
+import { useUIStore } from "@/stores/uiStore";
+import { modelHasOwnStyle } from "@/utils/modelLayoutChoice";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -156,6 +160,9 @@ export function AppearanceSection() {
         </div>
         <div style={{ marginTop: 14 }}>
           <ModelTagsRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <ToolbarGroupsRow />
         </div>
       </Group>
       <Group id="pointer" title="Pointer">
@@ -267,10 +274,13 @@ export function AppearanceSection() {
 }
 
 // Switching the setting also re-arranges the model you have open, if its
-// layout is automatic; a custom layout you arranged yourself is left alone.
+// layout is automatic and it has no style of its own (#607: a style picked
+// for a model on the graph toolbar stays); a custom layout is left alone.
 function applyToOpenModel(style: (typeof LAYOUT_STYLES)[number]["id"]) {
+  const { filePath, autoLayout } = useModelStore.getState();
+  if (modelHasOwnStyle(filePath)) return;
   useGraphSettings.getState().setLayoutStyle(style);
-  if (!useModelStore.getState().autoLayout) return;
+  if (!autoLayout) return;
   if (style === "showgraph") {
     // show_graph flows bottom-to-top; turn the ports to match.
     useGraphSettings.getState().setDirection("BT");
@@ -285,14 +295,17 @@ function applyToOpenModel(style: (typeof LAYOUT_STYLES)[number]["id"]) {
 function AutomaticLayoutRow() {
   const style = useGraphLayoutDefaultStore((s) => s.style);
   const setStyle = useGraphLayoutDefaultStore((s) => s.setStyle);
+  const developerMode = useUIStore((s) => s.developerMode);
   const hint = LAYOUT_STYLES.find((o) => o.id === style)?.hint;
+  // #607: Radial and Force are developer-only; the current choice still shows.
+  const listed = listedLayoutStyles(developerMode, [style]);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="How models are arranged" htmlFor="setting-graph-layout-default">
-        The arrangement a model gets when you open it without a layout of your
-        own. Like show_graph places every node where PsyNeuLink's show_graph()
-        draws it, at the size it draws it. The layout menu on the graph
-        toolbar switches the model you have open without changing this.
+        The automatic style a model gets when you open it, unless you picked
+        another for it in the graph toolbar's Automatic ▾. Standard places
+        every node where PsyNeuLink's show_graph() draws it, at the size it
+        draws it.
       </SettingLabel>
       <select
         id="setting-graph-layout-default"
@@ -305,8 +318,8 @@ function AutomaticLayoutRow() {
         }}
         style={selectStyle}
       >
-        {LAYOUT_STYLES.map((o) => (
-          <option key={o.id} value={o.id}>
+        {listed.map((o) => (
+          <option key={o.id} value={o.id} style={o.developer ? { color: "var(--pnv-developer)" } : undefined}>
             {o.label}
             {o.id === DEFAULT_LAYOUT_STYLE ? " (default)" : ""}
           </option>
@@ -326,7 +339,7 @@ function LayoutSpacingRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Spacing between nodes" htmlFor="setting-graph-layout-spacing">
         How far apart an automatic layout puts nodes, so how long the lines
-        between them are. By default Layered is compact, and Like show_graph
+        between them are. By default Layered is compact, and Standard
         keeps show_graph's own spacing so its picture matches show_graph's.
         Nodes never overlap at any spacing. Radial and Force are left alone.
       </SettingLabel>
@@ -367,8 +380,8 @@ function IoRowsRow() {
         its output nodes on the highest, as show_graph draws them; learning
         and control nodes may sit above the outputs. While dragging, an input
         or output slides along its row, and other nodes stay between the two
-        rows. A layout you saved never moves by itself: the View menu's
-        Tidy inputs and outputs does it, and can be undone. Radial and Force
+        rows. A custom layout never moves by itself: the graph toolbar's
+        Custom ▾ ▸ Tidy inputs and outputs does it, and can be undone. Radial and Force
         have no direction, and a top-down Layered layout wins, so it doesn't
         apply to them.
       </SettingLabel>
@@ -437,10 +450,10 @@ function ComponentsStartRow() {
         The Components panel on the left of the graph view. Open, it shows the
         search box and the list of sections; as the icon strip, it is a narrow
         column of icons. The arrow tab on the panel's right edge (‹ when open,
-        › in the strip) switches it, as do ⌘4 and View ▸
+        › in the strip) switches it, as do ⌘4 and View ▸ Panels ▸
         Components panel, for the rest of the session. Every time PsyNeuView
-        opens, and after Reset panel layout (under Panels below, or in the
-        View menu), the panel starts as chosen here.
+        opens, and after Reset panels (under Panels below, or in View ▸
+        Panels), the panel starts as chosen here.
       </SettingLabel>
       <select
         id="setting-components-start"
@@ -748,16 +761,16 @@ function ResetPanelLayoutRow() {
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 12, alignItems: "flex-start" }}>
       <span style={{ flex: 1 }}>
-        Reset panel layout
+        Reset panels
         <span style={{ ...mutedStyle, display: "block" }}>
           Puts every panel back as on a new install: the graph alone, the code editor and the Inspector
           panel hidden at their default sizes with the Inspector panel at the bottom, and the
           Components panel as its starting setting says.
-          Also in the View menu.
+          Also View ▸ Panels ▸ Reset panels.
         </span>
       </span>
       <Button kind="small" data-testid="setting-reset-panel-layout" onClick={resetPanelLayout}>
-        Reset panel layout
+        Reset panels
       </Button>
     </div>
   );
@@ -961,6 +974,34 @@ function TutorialsMenuRow() {
   );
 }
 
+/** Between groups: Space (the default) or Lines, on both toolbars (#607). */
+function ToolbarGroupsRow() {
+  const between = useToolbarGroupsStore((s) => s.between);
+  const setBetween = useToolbarGroupsStore((s) => s.setBetween);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Between groups" htmlFor="setting-toolbar-between-groups">
+        What separates the groups of controls on the main toolbar and the
+        graph toolbar: a little space, or a thin line in that space.
+      </SettingLabel>
+      <select
+        id="setting-toolbar-between-groups"
+        data-testid="setting-toolbar-between-groups"
+        value={between}
+        onChange={(e) => isToolbarGroups(e.target.value) && setBetween(e.target.value)}
+        style={selectStyle}
+      >
+        {TOOLBAR_GROUP_CHOICES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_TOOLBAR_GROUPS ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 /** Show Save button, off by default (#722, #772). */
 function SaveButtonRow() {
   const shown = useSaveButtonStore((s) => s.shown);
@@ -1050,7 +1091,7 @@ function LegendStartCornerRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Legend starts in" htmlFor="setting-graph-legend-start-corner">
         The corner of the canvas where the graph legend and its button sit when
-        a model first opens and after View ▸ Reset panel layout. A legend you
+        a model first opens and after View ▸ Panels ▸ Reset panels. A legend you
         have dragged somewhere else stays there until you reset the layout.
       </SettingLabel>
       <select
@@ -1362,7 +1403,7 @@ function LineNodeGapRow() {
       <SettingLabel title="Gap between lines and other nodes" htmlFor="setting-line-node-gap">
         How close a line may pass to a node it doesn't connect. Routed lines in
         Auto Layered and Custom keep at least their usual spacing, more if this
-        is larger; in Like show_graph, a line that comes this close is bent
+        is larger; in Standard, a line that comes this close is bent
         away in one smooth curve, or routed around the node.
       </SettingLabel>
       <select

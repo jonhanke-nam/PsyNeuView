@@ -816,7 +816,7 @@ settings:
       show_graph's 3 to 1; replacing the Style tab's Border width slider,
       which set them alone), a
       selected or running node + 2 px more. /rendering-defaults.json can retune the
-      default; a width chosen here wins. The graph's Graph Style ▾ menu (the
+      default; a width chosen here wins. The graph's Lines ▾ menu (the
       Style tab until #863) links here.
 
   - id: graph-expanded-look
@@ -864,7 +864,7 @@ settings:
       before). Other projection
       types keep their weight relative to it, arrowheads scale with it, and a
       hovered line stays 1 px heavier (0.5 px under the stepping cursor).
-      Replaces the Style tab's Line thickness slider; the Graph Style ▾ menu
+      Replaces the Style tab's Line thickness slider; the Lines ▾ menu
       (that tab until #863) links here.
       /rendering-defaults.json (arrowLineThickness) can retune the default;
       a width chosen here wins. Scheduling arrows are drawn separately.
@@ -881,12 +881,12 @@ settings:
       principle 3): 0–24 px, 8 by default. Routed lines (Auto Layered,
       Custom) keep the larger of this and their usual 20 px from node
       boxes, so the setting only adds room for them, halving it where two
-      nodes stand closer than twice that (#517). In Like show_graph, a
+      nodes stand closer than twice that (#517). In Standard, a
       course that comes within the gap of a node is bowed away by one
       smooth bend (within the gap plus the #389 separation's 12 px), or
       rerouted around the node when a bend can't clear it; changing the
-      gap lays an automatic Like show_graph layout out again. Replaces the
-      Style tab's Edge ↔ node clearance slider (20 px); the Graph Style ▾
+      gap lays an automatic Standard layout out again. Replaces the
+      Style tab's Edge ↔ node clearance slider (20 px); the Lines ▾
       menu (that tab until #863) links here.
 
   - id: self-loop-direction
@@ -902,7 +902,7 @@ settings:
       back at the lower one, so the arrowhead points down; Upward reverses
       it. Only the direction changes: where the loop sits follows
       show_graph's own placement (usually the node's right) in every layout,
-      Like show_graph included, and moves to another side only where that
+      Standard included, and moves to another side only where that
       spot would put the loop on another line or node (#464, design
       principle 3). A loop above or below its node has level ends and keeps
       its way round.
@@ -932,7 +932,7 @@ settings:
     notes: >-
       Top left (default), Top right, Bottom left or Bottom right (#593). The
       corner the graph legend and its button sit in on first open and after
-      View ▸ Reset panel layout, whose notice names it. Changing it moves
+      View ▸ Panels ▸ Reset panels, whose notice names it. Changing it moves
       the legend there at once, unless the legend has been dragged (or sent
       to a corner with the arrow keys on its title): that place
       (psyneuview.graph.legendAnchor) wins until a reset. In the bottom-left
@@ -974,14 +974,17 @@ settings:
     storage: browser localStorage (psyneuview.graph.layoutDefault); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-graph-layout-default
     notes: >-
-      Like show_graph (default, #24), Layered, Radial or Force (#19). The
-      arrangement a model gets when it has no layout of your own; changing
-      it re-arranges the open model too if its layout is automatic. Like
-      show_graph places each node where PsyNeuLink's show_graph() draws it
+      Standard (default, #24; "Standard" until #607) or Layered;
+      Radial and Force (#19) are listed only in Developer mode (#607), and
+      someone already using one keeps it, told once. The arrangement a model
+      gets in Automatic; changing it re-arranges the open model too if its
+      layout is automatic and it has no style of its own (graph-layout-style-per-model). Standard
+      places each node where PsyNeuLink's show_graph() draws it
       (Graphviz in the page, so nothing to install), and draws each edge on
       show_graph's course; where show_graph runs edges on top of each
-      other, they are nudged apart by up to about 12 units (#389). The layout menu on the
-      graph toolbar switches the open model without changing this setting.
+      other, they are nudged apart by up to about 12 units (#389). The graph
+      toolbar's Automatic ▾ picks a style for the open model only, without
+      changing this setting.
 
   - id: graph-layout-spacing
     label: Appearance ▸ Automatic layout ▸ Spacing between nodes
@@ -991,10 +994,10 @@ settings:
     storage: browser localStorage (psyneuview.graph.layoutSpacing); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-graph-layout-spacing
     notes: >-
-      Default, Compact, Standard or Roomy (#278). Default is Compact for
-      Layered and show_graph's own spacing for Like show_graph, so that
+      Default, Compact, Medium or Roomy (#278; Medium was Standard until #607, when that became the style's name). Default is Compact for
+      Layered and show_graph's own spacing for Standard, so that
       layout keeps matching show_graph's picture. Scales Layered's gaps
-      between rows and neighbours, and Like show_graph's scale and least gaps
+      between rows and neighbours, and Standard's scale and least gaps
       between boxes; the gaps that keep boxes apart and leave room for edge
       labels still hold. Radial and Force are left alone. Changing it
       re-arranges the open model if its layout is automatic.
@@ -1011,7 +1014,7 @@ settings:
       convention of #212). Inside each composition, inputs on the lowest
       row and outputs on the highest; learning and control nodes may sit
       above the outputs, and a node that is both an input and an output
-      stays where the layout puts it. Applies to Like show_graph and to
+      stays where the layout puts it. Applies to Standard and to
       Layered flowing bottom-to-top; Radial, Force and a top-down or
       sideways Layered layout are left alone, and the setting says so.
       While dragging, inputs and outputs slide along their row and other
@@ -1032,7 +1035,7 @@ settings:
       legend's own Show/Hide folds it for the open model without changing
       this setting. Where it sits is Canvas controls ▸ Legend starts in
       (#593); a place it was dragged to is remembered by the legend
-      (psyneuview.graph.legendAnchor) until View ▸ Reset panel layout.
+      (psyneuview.graph.legendAnchor) until View ▸ Panels ▸ Reset panels.
 
   - id: tutorials-menu
     label: Appearance ▸ Toolbar ▸ Show Tutorials menu
@@ -1060,6 +1063,19 @@ settings:
       chose Always keeps the button. Hidden, it takes no room, and the row
       changes only when this is changed in Settings, never while working.
       File ▸ Save, ⌘S and the unsaved ● always remain.
+
+  - id: toolbar-between-groups
+    label: Appearance ▸ Toolbar ▸ Between groups
+    keywords: ["toolbar", "groups", "separators", "dividers", "lines", "space", "gap"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.toolbar.betweenGroups)
+    control: setting-toolbar-between-groups
+    notes: >-
+      Space (default) or Lines (#607). How the groups of both toolbars, the
+      main one and the graph's, are set apart: about 12 px of space, or a
+      thin vertical line in that space. docs/ui-style-conventions.md,
+      "Toolbar groups".
 
   - id: model-tags
     label: Appearance ▸ Toolbar ▸ Show tags beside the model name
@@ -1214,7 +1230,7 @@ settings:
     notes: >-
       Closed (icon strip) (default since #345, listed first) or Open (word
       list) (#113). A stored choice is kept. Decides how the Components panel
-      starts at every launch (#858), and after Reset panel layout
+      starts at every launch (#858), and after Reset panels
       (panel-layout-reset); choosing it also shows it at once. Opening or
       folding the panel during a session holds for that session only; the
       key that used to remember it (psyneuview_palette_open, #553/#582) is no
@@ -1425,14 +1441,14 @@ settings:
       graph; unknown entries are dropped.
 
   - id: panel-layout-reset
-    label: Appearance ▸ Panels ▸ Reset panel layout
+    label: Appearance ▸ Panels ▸ Reset panels
     keywords: ["reset", "default layout", "panels", "restore panels"]
     home: settings
     section: appearance
     storage: none (an action, not a stored choice); it clears the layout keys in browser localStorage
     control: setting-reset-panel-layout
     notes: >-
-      A button, the same action as View ▸ Reset panel layout
+      A button, the same action as View ▸ Panels ▸ Reset panels
       (utils/resetPanelLayout.ts). Puts every panel back as on a new
       install: the graph shown, the code editor and the bottom panel hidden,
       the bottom panel docked at the bottom (#578), the default split sizes
@@ -1867,13 +1883,13 @@ elsewhere:
     storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible; the Mac app keeps psyneuview_ keys). The Components panel is not remembered; it starts as components-start says at every launch (#858)
     notes: >-
       The graph alone by default (#189): the code editor and the Inspector
-      panel start hidden, and come back from the View menu, View ▸ Layouts, or
+      panel start hidden, and come back from View ▸ Panels, or
       their keys. A choice already stored wins over the default. At least one
       of graph, code and Inspector panel always stays; hiding the last is
       refused and the key says so, unless Settings ▸ Appearance ▸ Allow a
       blank screen is on (allow-blank-screen, #215). How the Components panel
       starts is its own setting (components-start, #113); it is never hidden,
-      and its row here (and a layout in View ▸ Layouts) opens it or folds it to the icon strip,
+      and its row here (and an arrangement in View ▸ Panels) opens it or folds it to the icon strip,
       as its edge tab does (#553). A walkthrough shows
       every panel while it runs and puts the stored layout back afterwards
       (psyneuview_layout_before_walkthrough holds it meanwhile); a blank
@@ -1881,7 +1897,7 @@ elsewhere:
 
   - id: graph-node-elements
     label: Type and role tags
-    home: graph toolbar ▸ Advanced Graph View Options ▸ Nodes ▸ Type and role tags (data-testid graph-view-option-elements, #123)
+    home: graph toolbar ▸ Nodes ▾ ▸ Type and role tags (data-testid graph-view-option-elements, #123, #607)
     storage: browser localStorage (psyneuview.graph.nodeElements; the Mac app keeps psyneuview. keys)
     notes: >-
       Off by default (#122): a node shows just its name, as show_graph()
@@ -1892,7 +1908,7 @@ elsewhere:
 
   - id: graph-show-ports
     label: Show ports
-    home: graph toolbar ▸ Advanced Graph View Options ▸ Nodes ▸ Show ports (data-testid toolbar-show-ports, #123)
+    home: graph toolbar ▸ Nodes ▾ ▸ Ports (data-testid toolbar-show-ports, #123, #607)
     storage: browser localStorage (psyneuview.graph.showPorts; the Mac app keeps psyneuview. keys)
     notes: >-
       Off by default (#112). The port dots drawn on the graph. The
@@ -1902,8 +1918,8 @@ elsewhere:
 
   - id: graph-show-learning
     label: Learning (what the graph shows)
-    home: graph toolbar ▸ Advanced Graph View Options ▸ What the graph shows ▸ Learning (data-testid graph-view-option-learning), and the show_graph tab's Learning box (data-testid show-graph-option-show_learning); one value, #527
-    storage: page memory (graphSettingsStore showLearning); not remembered between launches
+    home: graph toolbar ▸ Show ▾ ▸ Learning (data-testid graph-view-option-learning), and the show_graph tab's Learning box (data-testid show-graph-option-show_learning); one value, #527
+    storage: browser localStorage (psyneuview.graph.viewOptions, showLearning; remembered between launches since #607)
     notes: >-
       Hidden by default, as in show_graph (#527). One value for both views:
       either control changes the canvas and the show_graph picture. Off,
@@ -1918,8 +1934,8 @@ elsewhere:
 
   - id: graph-show-controller
     label: Controller (what the graph shows)
-    home: graph toolbar ▸ Advanced Graph View Options ▸ What the graph shows ▸ Controller (data-testid graph-view-option-controller), and the show_graph tab's Controller box (data-testid show-graph-option-show_controller); one value, #527
-    storage: page memory (graphSettingsStore showController); not remembered between launches
+    home: graph toolbar ▸ Show ▾ ▸ Controller (data-testid graph-view-option-controller), and the show_graph tab's Controller box (data-testid show-graph-option-show_controller); one value, #527
+    storage: browser localStorage (psyneuview.graph.viewOptions, showController; remembered between launches since #607)
     notes: >-
       Shown by default, as in show_graph. One value for both views. Off,
       the canvas leaves out the composition's controller and its objective
@@ -1927,3 +1943,26 @@ elsewhere:
       notice says so, with Show the controller. A control mechanism that is
       an ordinary node of the composition (not its controller) is drawn
       either way, as show_graph draws it.
+
+  - id: graph-view-options
+    label: The graph toolbar's view options (Show ▾, Nodes ▾, Lines ▾, Colors ▾)
+    home: graph toolbar ▸ Show ▾, Nodes ▾, Lines ▾, Colors ▾ (data-testid graph-show-button, graph-nodes-button, graph-lines-button, graph-colors-button; #607)
+    storage: browser localStorage (psyneuview.graph.viewOptions; the Mac app keeps psyneuview. keys). Type and role tags and Ports keep their own keys (graph-node-elements, graph-show-ports)
+    notes: >-
+      Every option in these menus is remembered across launches (#607): color
+      by role, dimensions, line names, direction arrows and their size and
+      placement, node names, line style, spread shared lines and their gap,
+      the controller, learning, inactive lines and interface nodes, full
+      type names, run order, and the colors. A stored value that is not one
+      the option takes is ignored, and the default used.
+
+  - id: graph-layout-style-per-model
+    label: A model's own automatic style and direction
+    home: graph toolbar ▸ Automatic ▾ (data-testid layout-style-option-<style>, graph-view-option-direction; #607)
+    storage: browser localStorage (psyneuview.graph.layoutStyleByModel, by model path)
+    notes: >-
+      A style or direction picked in Automatic ▾ is for that model only, and
+      comes back when it is opened again; the default for every other model
+      stays Settings ▸ Appearance ▸ How models are arranged
+      (graph-layout-default). The button reads "Automatic" in the default
+      style and "Automatic: <style>" otherwise.
