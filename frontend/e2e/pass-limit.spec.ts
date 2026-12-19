@@ -115,6 +115,9 @@ test("the limit can be raised or turned off in Settings @ci", async ({ page }) =
     await page.keyboard.press("Escape");
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-stopped-at-limit")).toContainText("Stopped at 1,000 passes", { timeout: 60_000 });
+    // A run shows its finished results; Step through brings in the trace, and
+    // with it the "n/1000" counts (#611).
+    await page.getByTestId("run-step-through").click();
     // A count this long stands clear of the node's name.
     for (const name of ["STIM", "DECISION"]) {
       const badge = page.getByTestId(`run-badge-${name}`);
