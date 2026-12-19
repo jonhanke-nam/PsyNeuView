@@ -48,7 +48,9 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
     await openMenu(page);
     await expect(page.getByTestId("open-menu-dev-tests")).toHaveCount(0);
     await expect(page.getByTestId("developer-badge")).toHaveCount(0);
-    await expect(page.locator('[data-developer="true"]')).toHaveCount(0);
+    // No purple developer names in the menu (the bottom panel's show_graph
+    // tab, which the harness turns on, is a developer's setting of its own, #856).
+    await expect(page.locator('span[data-developer="true"]')).toHaveCount(0);
   });
 
   test("on: the indicator shows, dev-only sections and the Tests entry have purple names", async ({ page }) => {
@@ -65,13 +67,13 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
     await expect(testsLabel).toBeVisible();
     expect(await testsLabel.evaluate((el) => getComputedStyle(el).color)).toBe(purple);
     await expect(tests).toHaveAttribute("data-tip", /^Developer: /);
-    await expect(tests).toHaveAccessibleName(/Developer \/ Tests…, developer/);
+    await expect(tests).toHaveAccessibleName(/Developer \/ Tests…\s*, developer/);
     for (const [id, name] of [["demos", /Demo Models/], ["references", /Reference Models/]] as const) {
       const header = page.getByRole("button", { name });
       const label = header.locator('[data-developer="true"]');
       await expect(label).toBeVisible();
       expect(await label.evaluate((el) => getComputedStyle(el).color)).toBe(purple);
-      await expect(header).toHaveAccessibleName(new RegExp(`${name.source}, developer`));
+      await expect(header).toHaveAccessibleName(new RegExp(`${name.source}\\s*, developer`));
       await expect(page.getByTestId(`open-menu-section-${id}`)).toHaveAttribute("data-tip", /^Developer: /);
     }
     // Menus carry no badge now: it is for Settings rows and headings.
