@@ -258,6 +258,18 @@ export async function closeTutorials(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("help-menu-list")).toHaveCount(0);
 }
 
+/**
+ * The model card, opened by a click on the model's name (#599). Its rows
+ * include the model's side files since #606: Element names
+ * (`model-card-element-names`) and Side files (`model-card-side-files`).
+ */
+export async function openModelCard(page: import("@playwright/test").Page) {
+  const card = page.getByTestId("model-card");
+  if (!(await card.isVisible().catch(() => false))) await page.getByTestId("model-title").click();
+  await expect(card).toBeVisible();
+  return card;
+}
+
 /** File ▸ Save: waits until there is something to save. */
 export async function saveModel(page: import("@playwright/test").Page) {
   await page.getByTestId("open-menu").click();

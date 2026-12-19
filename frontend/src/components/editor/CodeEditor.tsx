@@ -62,6 +62,8 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { SAVE_EVENT, type SaveRequestDetail, type SaveRequestOptions } from "@/utils/saveRequest";
 import { Z_MENU } from "@/constants/zLayers";
+import { createPortal } from "react-dom";
+import { useDropdownInWindow } from "@/components/common/useMenuInWindow";
 import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
 import { TextSizeControl } from "@/components/common/TextSizeControl";
@@ -1563,6 +1565,11 @@ function SnippetDropdown({
   state: { disabled: boolean; tip: string };
 }) {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  // Drawn in document.body, kept inside the window, so a narrow editor pane
+  // doesn't cut it off (as the side-file menus, #606 B9).
+  const menuPos = useDropdownInWindow(open, buttonRef, menuRef);
   // Closed as soon as the model can't take code any more.
   useEffect(() => {
     if (state.disabled) setOpen(false);
@@ -1575,7 +1582,9 @@ function SnippetDropdown({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (ref.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -1584,6 +1593,7 @@ function SnippetDropdown({
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-block" }}>
       <button
+        ref={buttonRef}
         data-testid="snippet-menu-button"
         // aria-disabled, not disabled: the tooltip saying why still shows.
         aria-disabled={state.disabled}
@@ -1606,18 +1616,17 @@ function SnippetDropdown({
       >
         Insert {"▾"}
       </button>
-      {open && (
+      {open && createPortal(
         <div
+          ref={menuRef}
           role="menu"
+          aria-label="Insert code"
           data-testid="snippet-menu"
           style={{
-            position: "absolute",
-            top: "100%",
-            // Anchor to the button's right edge so the menu opens leftward into
-            // the editor pane; the button sits at the toolbar's right end, so a
-            // left-anchored menu overflowed under the graph panel (#473).
-            right: 0,
-            marginTop: 2,
+            position: "fixed",
+            top: menuPos?.top ?? 0,
+            left: menuPos?.left ?? 0,
+            visibility: menuPos ? "visible" : "hidden",
             background: "var(--pnv-surface)",
             border: "1px solid var(--pnv-border-light)",
             borderRadius: 6,
@@ -1666,7 +1675,8 @@ function SnippetDropdown({
               {s.label}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

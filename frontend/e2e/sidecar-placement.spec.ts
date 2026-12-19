@@ -1,5 +1,6 @@
 /**
- * Sidecar placement toggle actually moves files (#933).
+ * Sidecar placement toggle actually moves files (#933). Since #606 it is the
+ * model card's Side files row; it was the code editor header's Files: menu.
  *
  * The toggle's whole point is the migration. Sidecar discovery is lateral-first,
  * so an existing file beside the `.py` always wins on read — flipping a model to
@@ -15,12 +16,18 @@
  * PSYNEUVIEW_CONFIG_FILE (#1025) — before that, exercising it would have written
  * to the developer's real ~/.psyneuview.json.
  */
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, openModelCard } from "./test-base";
+import type { Page } from "@playwright/test";
 import { mkdtempSync, copyFileSync, existsSync, readFileSync } from "fs";
 import { homedir, tmpdir } from "os";
 import path from "path";
 import { fileURLToPath } from "url";
-import { tip } from "./tip";
+
+/** The model card's Side files picker (#606). */
+async function sideFilesPicker(page: Page) {
+  const card = await openModelCard(page);
+  return card.getByTestId("model-card-side-files").getByTestId("sidecar-placement-button");
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REF = path.resolve(HERE, "..", "..", "backend", "reference_models");
@@ -64,11 +71,9 @@ test("placement toggle migrates sidecars on disk (#933)", { tag: "@ci" }, async 
 
   // The model has lateral companions, so `auto` resolves to lateral and the
   // control should say so before anything is touched.
-  const picker = page.locator(tip(
-    "Where this model's sidecar files (layouts, labels) are stored on disk",
-  ));
+  const picker = await sideFilesPicker(page);
   await expect(picker).toBeVisible({ timeout: 15_000 });
-  await expect(picker).toContainText("beside .py");
+  await expect(picker).toContainText("Beside the .py");
 
   // Flip to the dot-folder and wait for the server to report the move, rather
   // than sleeping and hoping.
@@ -157,16 +162,12 @@ test("global placement default is followed, and stays out of the real prefs file
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
     // Inheriting, so the model follows the global default.
-    const picker = page.locator(tip(
-      "Where this model's sidecar files (layouts, labels) are stored on disk",
-    ));
+    const picker = await sideFilesPicker(page);
     await expect(picker).toContainText(".psyneuview/", { timeout: 15_000 });
 
     // Pin it the other way. The **Use default** row must now name where the
     // *default* would put files, not where they sit today — the #935 bug, until
-    // now guarded only by unit tests. Clicking the picker at all is the #1211
-    // regression: with this long label the header used to overflow, and
-    // + Snippet sat on top of the picker.
+    // now guarded only by unit tests.
     await picker.click();
     await Promise.all([
       page.waitForResponse(
@@ -174,7 +175,7 @@ test("global placement default is followed, and stays out of the real prefs file
       ),
       page.getByRole("button", { name: /Beside the \.py/ }).click(),
     ]);
-    await expect(picker).toContainText("beside .py", { timeout: 15_000 });
+    await expect(picker).toContainText("Beside the .py", { timeout: 15_000 });
     await picker.click();
     await expect(page.getByRole("button", { name: /Use default/ })).toHaveAttribute(
       "data-tip",
@@ -190,17 +191,10 @@ test("global placement default is followed, and stays out of the real prefs file
   expect(readReal(), "the suite modified the developer's real ~/.psyneuview.json").toBe(realBefore);
 });
 
-// The editor header used to fold to its compact layout only below a fixed
-// 480px, chosen before the three sidecar pickers were added; between about
-// 480px and 700px of editor width the row overflowed instead, and + Snippet
-// sat on top of the Files placement picker. Two widths, because the two
-// failures were different:
-//
-//  - at Playwright's default 1280px window (an editor pane of about 635px),
-//    with the long `.psyneuview/ (default)` label the issue was filed with,
-//    the picker was covered and could not be clicked;
-//  - at 900px the header folds, and the compact second row used to carry the
-//    layout and labels pickers but not this one, so it vanished entirely.
+// The placement picker was covered (#1211) or missing in the editor header at
+// some widths. Since #606 it is in the model card, which floats over the
+// page: at the default window and a narrow one it is shown in full and takes
+// a click, with its longest label, `Hidden .psyneuview/ folder (default)`.
 //
 // SHOTS_DIR, when set, gets a picture of the header at each width.
 for (const { label, width, height } of [
@@ -232,18 +226,16 @@ for (const { label, width, height } of [
         .catch(() => {});
       await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
-      const picker = page.locator(tip(
-        "Where this model's sidecar files (layouts, labels) are stored on disk",
-      ));
+      await expect(page.getByText(/^Loaded /)).toBeHidden({ timeout: 15_000 });
+      const picker = await sideFilesPicker(page);
       await expect(picker).toBeVisible({ timeout: 15_000 });
       // The long label the issue was filed with (its spans carry no spaces).
-      await expect(picker).toContainText(/\.psyneuview\/\s*\(default\)/);
-      await expect(page.getByText(/^Loaded /)).toBeHidden({ timeout: 15_000 });
+      await expect(picker).toContainText(/\.psyneuview\/ folder\s*\(default\)/);
 
       if (process.env.SHOTS_DIR) {
         const box = (await picker.boundingBox())!;
         await page.screenshot({
-          path: path.join(process.env.SHOTS_DIR, `editor-header-${width}.png`),
+          path: path.join(process.env.SHOTS_DIR, `model-card-side-files-${width}.png`),
           clip: { x: 0, y: Math.max(0, box.y - 10), width, height: box.height + 20 },
         });
         await page.screenshot({ path: path.join(process.env.SHOTS_DIR, `page-${width}.png`) });
@@ -251,8 +243,8 @@ for (const { label, width, height } of [
 
       // Nothing sits on top of it and nothing clips it: what the browser
       // finds at the picker's centre, and just inside each end, is the picker
-      // (or something inside it) — not + Snippet, and not the pane divider or
-      // the canvas beyond it when the row runs off the pane's edge.
+      // (or something inside it), not something drawn over it or the page
+      // beyond the card's edge.
       const covered = await picker.evaluate((el) => {
         const r = el.getBoundingClientRect();
         const y = r.y + r.height / 2;

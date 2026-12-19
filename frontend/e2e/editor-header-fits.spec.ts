@@ -8,8 +8,10 @@
  * edge. A clipped menu keeps its full bounding box, so that is hit-tested:
  * the menu must be what is really on screen at its far corners.
  *
- * The model is copied into a temp dir with its two side files, so the header
- * shows the file picker and all three side-file pickers.
+ * Since option B (#606) the header is about the code: the file picker, the
+ * cursor, − A +, Insert ▾ and the sync status. Element names and Side files
+ * are in the model card. The model is copied into a temp dir with its two
+ * side files, so the header shows the file picker.
  */
 import { readOnlyTest as test, expect } from "./test-base";
 import type { Page } from "@playwright/test";
@@ -46,8 +48,10 @@ async function openWithEditorWidth(page: Page, editorPx: number) {
     .catch(() => {});
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   const header = page.getByTestId("code-editor-header");
-  await expect(header.getByTestId("sidecar-placement-button")).toBeVisible({ timeout: 15_000 });
-  await expect(header.locator("select[data-header-name]")).toBeVisible();
+  await expect(header.locator("select[data-header-name]")).toBeVisible({ timeout: 15_000 });
+  await expect(header.getByTestId("editor-cursor")).toBeVisible();
+  // Element names and Side files are not in the header (#606 option B).
+  await expect(header.getByTestId("sidecar-placement-button")).toHaveCount(0);
   const pane = (await page.getByTestId("code-editor-pane").boundingBox())!;
   expect(Math.abs(pane.width - editorPx)).toBeLessThan(40);
 }
@@ -137,7 +141,7 @@ async function menuWhollyShown(page: Page, testId: string) {
 }
 
 test.describe("Code editor header fits its pane (#606)", { tag: "@ci" }, () => {
-  for (const width of [1400, 810]) {
+  for (const width of [1400, 810, 360]) {
     test(`at a ${width} px editor pane no header control overlaps another and the file name is readable`, async ({ page }) => {
       await openWithEditorWidth(page, width);
       // The fold is decided by observers; give them a moment to settle.
@@ -145,19 +149,25 @@ test.describe("Code editor header fits its pane (#606)", { tag: "@ci" }, () => {
     });
   }
 
-  test("at a 210 px editor pane the Files: and Layout: menus are wholly shown (B9)", async ({ page }) => {
+  test("at a 210 px editor pane the header's menus are wholly shown (B9)", async ({ page }) => {
     await openWithEditorWidth(page, 210);
     const header = page.getByTestId("code-editor-header");
 
-    await header.getByTestId("sidecar-placement-button").click();
-    expect(await menuWhollyShown(page, "sidecar-placement-menu")).toEqual({ inside: true, hidden: [] });
+    // Insert ▾ is drawn outside the pane too.
+    await header.getByTestId("snippet-menu-button").click();
+    expect(await menuWhollyShown(page, "snippet-menu")).toEqual({ inside: true, hidden: [] });
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("sidecar-placement-menu")).toBeHidden();
+    await expect(page.getByTestId("snippet-menu")).toBeHidden();
 
-    await header.getByTestId("sidecar-variant-button").first().click();
-    expect(await menuWhollyShown(page, "sidecar-variant-menu")).toEqual({ inside: true, hidden: [] });
-    // A click inside the menu does not close it (it is drawn outside its picker now).
-    await page.getByTestId("sidecar-variant-menu").click({ position: { x: 4, y: 4 } });
-    await expect(page.getByTestId("sidecar-variant-menu")).toBeVisible();
+    // The saved-layout menu, while it is still in the header (#607 moves it
+    // to the graph toolbar's Custom ▾).
+    const layouts = header.getByTestId("sidecar-variant-button");
+    if (await layouts.count()) {
+      await layouts.first().click();
+      expect(await menuWhollyShown(page, "sidecar-variant-menu")).toEqual({ inside: true, hidden: [] });
+      // A click inside the menu does not close it (it is drawn outside its picker now).
+      await page.getByTestId("sidecar-variant-menu").click({ position: { x: 4, y: 4 } });
+      await expect(page.getByTestId("sidecar-variant-menu")).toBeVisible();
+    }
   });
 });
