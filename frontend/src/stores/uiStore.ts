@@ -4,16 +4,13 @@
 
 import { create } from "zustand";
 import { recordSettingChanged } from "@/utils/activityLog";
+import { clampTextScale, largerTextScale, smallerTextScale } from "@/utils/textScaleSteps";
 
 const STORAGE_KEY = "psyneuview_ui_prefs";
-const MIN_SCALE = 0.8;
-const MAX_SCALE = 1.5;
-const STEP = 0.1;
 
 function loadScale(): number {
   try {
-    const val = parseFloat(localStorage.getItem(STORAGE_KEY + "_fontScale") || "1");
-    return Math.min(MAX_SCALE, Math.max(MIN_SCALE, val));
+    return clampTextScale(parseFloat(localStorage.getItem(STORAGE_KEY + "_fontScale") || "1"));
   } catch {
     return 1;
   }
@@ -21,8 +18,7 @@ function loadScale(): number {
 
 function loadEditorScale(): number {
   try {
-    const val = parseFloat(localStorage.getItem(STORAGE_KEY + "_editorFontScale") || "1");
-    return Math.min(MAX_SCALE, Math.max(MIN_SCALE, val));
+    return clampTextScale(parseFloat(localStorage.getItem(STORAGE_KEY + "_editorFontScale") || "1"));
   } catch {
     return 1;
   }
@@ -100,11 +96,29 @@ interface UIState {
   zoomOut: () => void;
   editorZoomIn: () => void;
   editorZoomOut: () => void;
+  /** Back to 100% (#897: the A in TextSizeControl). */
+  resetInspectorFontScale: () => void;
+  resetEditorFontScale: () => void;
   toggleEdgeLabels: () => void;
   setDeveloperMode: (on: boolean) => void;
   setInputGrouping: (grouping: InputGrouping) => void;
   setInputCellGrid: (on: boolean) => void;
   toggleTrialDeltas: () => void;
+}
+
+/** Store a panel's text scale; storage can be blocked, and the scale still applies. */
+function setScale(
+  suffix: string,
+  key: "inspectorFontScale" | "editorFontScale",
+  next: number,
+  set: (partial: Partial<UIState>) => void,
+) {
+  try {
+    localStorage.setItem(STORAGE_KEY + suffix, String(next));
+  } catch {
+    /* blocked storage: the scale holds for this session */
+  }
+  set({ [key]: next } as Partial<UIState>);
 }
 
 export const useUIStore = create<UIState>((set, get) => ({
@@ -116,29 +130,12 @@ export const useUIStore = create<UIState>((set, get) => ({
   inputCellGrid: loadInputCellGrid(),
   showTrialDeltas: loadShowTrialDeltas(),
 
-  zoomIn: () => {
-    const next = Math.min(MAX_SCALE, Math.round((get().inspectorFontScale + STEP) * 10) / 10);
-    localStorage.setItem(STORAGE_KEY + "_fontScale", String(next));
-    set({ inspectorFontScale: next });
-  },
-
-  zoomOut: () => {
-    const next = Math.max(MIN_SCALE, Math.round((get().inspectorFontScale - STEP) * 10) / 10);
-    localStorage.setItem(STORAGE_KEY + "_fontScale", String(next));
-    set({ inspectorFontScale: next });
-  },
-
-  editorZoomIn: () => {
-    const next = Math.min(MAX_SCALE, Math.round((get().editorFontScale + STEP) * 10) / 10);
-    localStorage.setItem(STORAGE_KEY + "_editorFontScale", String(next));
-    set({ editorFontScale: next });
-  },
-
-  editorZoomOut: () => {
-    const next = Math.max(MIN_SCALE, Math.round((get().editorFontScale - STEP) * 10) / 10);
-    localStorage.setItem(STORAGE_KEY + "_editorFontScale", String(next));
-    set({ editorFontScale: next });
-  },
+  zoomIn: () => setScale("_fontScale", "inspectorFontScale", largerTextScale(get().inspectorFontScale), set),
+  zoomOut: () => setScale("_fontScale", "inspectorFontScale", smallerTextScale(get().inspectorFontScale), set),
+  editorZoomIn: () => setScale("_editorFontScale", "editorFontScale", largerTextScale(get().editorFontScale), set),
+  editorZoomOut: () => setScale("_editorFontScale", "editorFontScale", smallerTextScale(get().editorFontScale), set),
+  resetInspectorFontScale: () => setScale("_fontScale", "inspectorFontScale", 1, set),
+  resetEditorFontScale: () => setScale("_editorFontScale", "editorFontScale", 1, set),
   toggleEdgeLabels: () => {
     const next = !get().edgeLabelsAlwaysVisible;
     localStorage.setItem(STORAGE_KEY + "_edgeLabels", next ? "always" : "hover");

@@ -753,7 +753,7 @@ settings:
       base font sizes (#111). Small is the app's original size; Default
       puts body text at about 14–15 px. Every UI font size is a
       --pnv-fs-* variable in index.css that follows it, and the code
-      editor's and Inspector's own A− A+ scales multiply it. The graph's
+      editor's and Inspector's own − A + scales (TextSizeControl) multiply it. The graph's
       node and edge labels don't change: the canvas zoom sizes them.
 
   - id: graph-pointer
