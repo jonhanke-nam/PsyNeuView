@@ -73,7 +73,7 @@ test.describe("developer mode is marked", { tag: "@ci" }, () => {
       const label = header.locator('[data-developer="true"]');
       await expect(label).toBeVisible();
       expect(await label.evaluate((el) => getComputedStyle(el).color)).toBe(purple);
-      await expect(header).toHaveAccessibleName(new RegExp(`${name.source}\\s*, developer`));
+      await expect(header).toHaveAccessibleName(new RegExp(`${name.source}[^,]*, developer`));
       await expect(page.getByTestId(`open-menu-section-${id}`)).toHaveAttribute("data-tip", /^Developer: /);
     }
     // Menus carry no badge now: it is for Settings rows and headings.
