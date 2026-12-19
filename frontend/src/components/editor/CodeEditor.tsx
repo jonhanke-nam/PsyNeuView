@@ -66,6 +66,7 @@ import { Z_MENU } from "@/constants/zLayers";
 import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
 import { TextSizeControl } from "@/components/common/TextSizeControl";
+import { nameShortfall } from "./headerFit";
 
 // ─── Highlight decoration ────────────────────────────────────────
 
@@ -372,7 +373,10 @@ export function CodeEditor() {
         compact = true; // #630's floor still applies
       } else if (!headerCompactRef.current) {
         const left = headerLeftRef.current;
-        const overflow = left ? left.scrollWidth - left.clientWidth : 0;
+        // #606 B16: the file name gives way first (#111), so the cluster can
+        // fit while the name is cut to "my_model.p▾". A cut name counts as
+        // overflow too, in the full row; folded, it may still shorten.
+        const overflow = left ? left.scrollWidth - left.clientWidth + nameShortfall(left) : 0;
         compact = overflow > 1;
         if (compact) headerFullWidth.current = w + overflow;
       } else {
@@ -1022,6 +1026,7 @@ export function CodeEditor() {
     <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <div
         ref={headerRef}
+        data-testid="code-editor-header"
         style={{
           padding: "4px 12px",
           background: "var(--pnv-surface-sunken)",
@@ -1044,6 +1049,7 @@ export function CodeEditor() {
           {bundle.length > 1 ? (
             <>
               <select
+                data-header-name
                 value={selectedBundleKind}
                 onChange={(e) => setSelectedBundleKind(e.target.value)}
                 style={{
@@ -1087,6 +1093,7 @@ export function CodeEditor() {
             </>
           ) : (
             <span
+              data-header-name
               data-tip={filePath || undefined}
               style={{
                 fontFamily: filePath ? "var(--pnv-font-mono)" : undefined,
@@ -1103,14 +1110,18 @@ export function CodeEditor() {
           {/* #483: named layout / settings-profile variant pickers. Each
               shows the active variant and offers switch + add / duplicate /
               rename / delete / reorder. Hidden until a model is loaded. */}
+          {/* #606 B16: in the full row the pickers neither wrap nor shrink,
+              so a row too narrow for them overflows the left cluster, which
+              the check above sees and folds, rather than "Element names:"
+              wrapping and the Files: picker drawing under the cursor text. */}
           {filePath && !headerCompact && (
-            <>
+            <span style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0, whiteSpace: "nowrap" }}>
               <SidecarVariantPicker kind="layout" />
               <SidecarVariantPicker kind="settings" />
               {/* #933: where those sidecar files live on disk — a separate
                   model-level axis from the variant pickers above. */}
               <SidecarPlacementPicker />
-            </>
+            </span>
           )}
           {/* #635: the unsaved mark keeps its place when saved, unseen, so
               the line and column count beside it doesn't move on each save. */}
