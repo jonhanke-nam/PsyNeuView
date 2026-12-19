@@ -56,7 +56,8 @@ import { modelParts, NO_PARTS, type ModelParts } from "@/utils/modelParts";
 // lookups (currently "source" | "labels" | "layout"). #631: a model can
 // carry several variants of a kind, so sidecar entries also carry the
 // variant name the backend resolves to a specific file.
-export type BundleEntry = { kind: string; name: string; variant?: string };
+import { bundleFromSidecars, stillThere, type BundleEntry } from "@/utils/sideFileBundle";
+export type { BundleEntry };
 
 // Edge styling by projection type (matches show_graph conventions). Each
 // type's colour is a palette token, --pnv-projection-* (#1302).
@@ -463,6 +464,11 @@ interface ModelState {
   // (i.e., the `source` field); any other kind is a sidecar whose raw
   // content lives in `sidecarContent`.
   selectedBundleKind: string;
+  /**
+   * #606 B6: counts reloads that kept a side file shown, so the editor reads
+   * it again (a drag may have changed the layout file under it).
+   */
+  sideFileReloads: number;
   // Raw text of the currently-selected sidecar (irrelevant when
   // selectedBundleKind === "source"). Null = not yet fetched.
   sidecarContent: string | null;
@@ -833,6 +839,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   modelLabels: null,
   bundle: [],
   sidecars: null,
+  sideFileReloads: 0,
   selectedBundleKind: "source",
   sidecarContent: null,
   sidecarSavedContent: null,
@@ -1067,7 +1074,17 @@ export const useModelStore = create<ModelState>((set, get) => ({
     const filePath = get().filePath;
     if (!filePath) return;
     try {
-      set({ sidecars: await listSidecars(filePath) });
+      const view = await listSidecars(filePath);
+      // #606 B3: the editor's file picker follows an added, renamed, copied
+      // or deleted file; one shown that has gone goes back to the code, so
+      // typing there can't make its file again.
+      const bundle = bundleFromSidecars(get().bundle, view);
+      const shown = get().selectedBundleKind;
+      set({
+        sidecars: view,
+        bundle,
+        ...(stillThere(bundle, shown) ? {} : { selectedBundleKind: "source", sidecarContent: null, sidecarSavedContent: null, sidecarLanguage: null }),
+      });
     } catch {
       // Transient list failure shouldn't blow away the current view.
     }
@@ -1220,20 +1237,24 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // after every such edit, until the model was opened again. A different
     // model still starts clean.
     const keepSideFiles = !switchedModel;
+    const nextBundle = bundle !== undefined ? bundle : keepSideFiles ? get().bundle : [];
+    const keepShown = keepSideFiles && stillThere(nextBundle, get().selectedBundleKind);
     set({
       modelLabels:
         sidecarLabels !== undefined ? sidecarLabels ?? null : keepSideFiles ? get().modelLabels : null,
       // #407: bundle list + reset the picker back to source on every load
       // (a newly opened file probably isn't the same as whatever the user
       // had selected before).
-      bundle: bundle !== undefined ? bundle : keepSideFiles ? get().bundle : [],
+      bundle: nextBundle,
       // #483: merged variant view. Undefined (older callers) leaves the
       // previous view; explicit null clears it.
       ...(sidecars !== undefined ? { sidecars } : {}),
-      selectedBundleKind: "source",
-      sidecarContent: null,
-      sidecarSavedContent: null,
-      sidecarLanguage: null,
+      // #606 B6: a reload of the same model (a save, a preview, an
+      // Inspector edit) keeps the side file shown; another model, or a
+      // file that has gone, starts on the code.
+      ...(keepShown
+        ? { sideFileReloads: get().sideFileReloads + 1 }
+        : { selectedBundleKind: "source", sidecarContent: null, sidecarSavedContent: null, sidecarLanguage: null }),
     });
     const nodes: Node[] = [];
     const edges: Edge[] = [];

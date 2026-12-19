@@ -66,6 +66,8 @@ import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
 import { TextSizeControl } from "@/components/common/TextSizeControl";
 import { nameShortfall } from "./headerFit";
+import { bundleEntryId } from "@/utils/sideFileBundle";
+import { SIDE_FILE_EDITOR_CLASS } from "./sideFileUndo";
 import { cursorWords, insertState, readOnlyTip, syncWords, SYNC_SHOWN, SYNC_WIDEST, type ShownSyncStatus, type SyncStatus } from "@/utils/editorHeaderWords";
 
 // ─── Highlight decoration ────────────────────────────────────────
@@ -271,11 +273,6 @@ const SIDECAR_ROLE: Record<string, string> = {
 const sidecarRole = (kind: string): string =>
   SIDECAR_ROLE[kind] || kind.charAt(0).toUpperCase() + kind.slice(1);
 
-// #631: stable id for a bundle entry. The source .py is just "source"; a
-// sidecar is addressed by kind + variant so multiple variants of the same
-// kind (e.g. two layouts) stay distinct selections in the picker.
-const bundleEntryId = (b: { kind: string; variant?: string }): string =>
-  b.kind === "source" ? "source" : `${b.kind}:${b.variant ?? ""}`;
 
 // ─── Component ───────────────────────────────────────────────────
 
@@ -435,8 +432,16 @@ export function CodeEditor() {
   // user has labels.yaml open in the editor). For "source" the editor
   // already shows `source`, no fetch needed.
   const modelLabels = useModelStore((s) => s.modelLabels);
+  const sideFileReloads = useModelStore((s) => s.sideFileReloads);
+  const readSideFileAt = useRef({ file: "", reloads: 0 });
   useEffect(() => {
     if (isSourceView || !filePath) return;
+    // #606 B6: a reload of the same file shown leaves an edit not saved yet as typed.
+    const file = `${filePath}|${selectedKind}|${selectedVariant ?? ""}`;
+    const sameFile = readSideFileAt.current.file === file;
+    const m = useModelStore.getState();
+    if (sameFile && readSideFileAt.current.reloads !== sideFileReloads && m.sidecarContent !== null && m.sidecarContent !== m.sidecarSavedContent) return;
+    readSideFileAt.current = { file, reloads: sideFileReloads };
     const ctl = new AbortController();
     (async () => {
       try {
@@ -463,7 +468,7 @@ export function CodeEditor() {
     // modelLabels in deps so we auto-refresh labels.yaml when Inspector
     // saves a port display_name (#409 sync).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filePath, selectedKind, selectedVariant, modelLabels]);
+  }, [filePath, selectedKind, selectedVariant, modelLabels, sideFileReloads]);
 
   /**
    * Rebuild the canvas from the buffer without writing the user's file (#1029).
@@ -1489,7 +1494,7 @@ function SidecarEditor({
       basicSetup={BASIC_SETUP}
       extensions={extensions}
       readOnly={readOnly}
-      className="pnv-side-file-editor"
+      className={SIDE_FILE_EDITOR_CLASS}
       onChange={(v) => {
         onContentChange(v);
         if (readOnly) return;
