@@ -1077,6 +1077,19 @@ settings:
       only", autosave that isn't saving, and editing your own PsyNeuLink
       checkout.
 
+  - id: status-bar-warnings
+    label: Appearance ▸ Status bar ▸ Warnings
+    keywords: ["warning badge", "warning count", "diagnostics", "model bar", "status line"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.appearance.statusBarWarnings)
+    control: setting-status-bar-warnings
+    notes: >-
+      Symbol (⚠ 1), the default, or Symbol and words (⚠ 1 warning) (#605):
+      how the bar under the toolbar shows the model's warning count, a yellow
+      badge whose tooltip is "1 warning: click to see it". A model that
+      didn't build shows "Didn't build" in the same badge, in red, either way.
+
   - id: reduce-motion
     label: Appearance ▸ Motion ▸ Reduce motion
     keywords: ["animation", "animations", "accessibility", "reduced motion", "still", "transitions"]

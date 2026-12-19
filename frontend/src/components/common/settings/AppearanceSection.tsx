@@ -126,6 +126,7 @@ import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import { StatusBarWarningsRow } from "./StatusBarWarningsSetting";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -145,6 +146,9 @@ export function AppearanceSection() {
         <div style={{ marginTop: 14 }}>
           <ModelTagsRow />
         </div>
+      </Group>
+      <Group id="status-bar" title="Status bar">
+        <StatusBarWarningsRow />
       </Group>
       <Group id="pointer" title="Pointer">
         <GraphPointerRow />
