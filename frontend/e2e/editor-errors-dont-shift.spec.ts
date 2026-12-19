@@ -50,8 +50,8 @@ const read = (page: Page) =>
     const boxes = {
       editor: box(pane.querySelector(".cm-editor")),
       header: box(pane.firstElementChild?.firstElementChild ?? null),
-      fontDown: box(pane.querySelector('button[data-tip="Decrease editor font size"]')),
-      fontUp: box(pane.querySelector('button[data-tip="Increase editor font size"]')),
+      fontDown: box(pane.querySelector('[data-testid="editor-text-size-smaller"]')),
+      fontUp: box(pane.querySelector('[data-testid="editor-text-size-larger"]')),
       sync: box(pane.querySelector('[data-testid="editor-sync-status"]')),
     };
     const sync = pane.querySelector('[data-testid="editor-sync-status"]')?.getAttribute("data-status") ?? null;

@@ -9,7 +9,7 @@ import { ModelErrorDetails, useModelHasErrorDetails } from "@/components/common/
 import { useLivePreviewStore } from "@/stores/livePreviewStore";
 import { BACKGROUND_HEADER } from "@/stores/busyStore";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
-import { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { python } from "@codemirror/lang-python";
 import {
@@ -65,6 +65,7 @@ import { SAVE_EVENT, type SaveRequestDetail, type SaveRequestOptions } from "@/u
 import { Z_MENU } from "@/constants/zLayers";
 import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
+import { TextSizeControl } from "@/components/common/TextSizeControl";
 
 // ─── Highlight decoration ────────────────────────────────────────
 
@@ -312,6 +313,7 @@ export function CodeEditor() {
   const editorFontScale = useUIStore((s) => s.editorFontScale);
   const editorZoomIn = useUIStore((s) => s.editorZoomIn);
   const editorZoomOut = useUIStore((s) => s.editorZoomOut);
+  const resetEditorFontScale = useUIStore((s) => s.resetEditorFontScale);
   // #111: and by the app's text size, so the editor rises in step.
   const textScale = useTextScale();
   const editorFontPx = Math.round(13 * editorFontScale * textScale);
@@ -868,27 +870,6 @@ export function CodeEditor() {
     () => EditorView.theme({ "&": { fontSize: `${editorFontPx}px` } }),
     [editorFontPx],
   );
-  const editorZoomBtnStyle: CSSProperties = {
-    fontSize: "var(--pnv-fs-11)",
-    padding: "1px 5px",
-    border: "1px solid var(--pnv-border)",
-    borderRadius: 3,
-    background: "var(--pnv-surface-sunken)",
-    cursor: "pointer",
-    color: "var(--pnv-text-secondary)",
-  };
-  // #630: borderless buttons inside the compact −A+ group (the group itself
-  // carries the border, so the two buttons read as one control).
-  const editorZoomCompactBtnStyle: CSSProperties = {
-    fontSize: "var(--pnv-fs-12)",
-    lineHeight: 1,
-    padding: "1px 5px",
-    border: "none",
-    background: "var(--pnv-surface-sunken)",
-    cursor: "pointer",
-    color: "var(--pnv-text-secondary)",
-  };
-
   const editTries = useMemo(() => readOnlyTries(setEditTry), []);
   const extensions = useMemo(
     () => [editTries, python(), foldGutterWithTips, EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
@@ -1162,43 +1143,17 @@ export function CodeEditor() {
         <span>
           {filePath ? (
             <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-              {/* #503: editor font-size control. Mirrors the Inspector's
-                  A-/A+ pair; scales both the source and sidecar editors.
-                  #630: at narrow widths the pair collapses into a single
-                  bordered −A+ group so the right cluster stops clipping. */}
-              {headerCompact ? (
-                <span
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    border: "1px solid var(--pnv-border)",
-                    borderRadius: 3,
-                    overflow: "hidden",
-                  }}
-                  data-tip="Editor font size"
-                >
-                  <button onClick={editorZoomOut} style={editorZoomCompactBtnStyle} data-tip="Decrease editor font size" aria-label="Decrease editor font size">−</button>
-                  <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", padding: "0 1px" }}>A</span>
-                  <button onClick={editorZoomIn} style={editorZoomCompactBtnStyle} data-tip="Increase editor font size" aria-label="Increase editor font size">+</button>
-                </span>
-              ) : (
-                <span style={{ display: "flex", gap: 2, alignItems: "center" }} data-tip="Editor font size">
-                  <button
-                    onClick={editorZoomOut}
-                    style={editorZoomBtnStyle}
-                    data-tip="Decrease editor font size"
-                  >
-                    A-
-                  </button>
-                  <button
-                    onClick={editorZoomIn}
-                    style={editorZoomBtnStyle}
-                    data-tip="Increase editor font size"
-                  >
-                    A+
-                  </button>
-                </span>
-              )}
+              {/* #503: editor font-size control; scales both the source and
+                  sidecar editors. #897: the one TextSizeControl, the same box
+                  at every width (it was #630's narrow form) and in the Inspector. */}
+              <TextSizeControl
+                panel="editor"
+                scale={editorFontScale}
+                onSmaller={editorZoomOut}
+                onLarger={editorZoomIn}
+                onReset={resetEditorFontScale}
+                testId="editor-text-size"
+              />
               <SnippetDropdown editorRef={editorRef} compact={headerCompact} />
               <EditorSyncStatus status={syncStatus} />
             </span>

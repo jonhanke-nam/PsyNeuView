@@ -6,7 +6,8 @@
  * times `--pnv-text-scale`; this store sets the scale on <html>. Small is the
  * app's original size; Default is 10% larger, so body text reads at about
  * 14–15 px, the way Mac apps do. The code editor and the Inspector, which
- * have their own A− A+ steps, multiply this scale too, so they rise in step.
+ * have their own − A + steps (TextSizeControl), multiply this scale too, so
+ * they rise in step.
  * The graph's node and edge labels don't change: they belong to the canvas,
  * which has its own zoom.
  *

@@ -93,11 +93,10 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
     count: 1,
     what: "Graph Style ▾, a toolbar menu trigger beside Advanced Graph View Options ▾ (#863; its body is GraphStylePanel)",
   },
-  "components/editor/CodeEditor.tsx": {
-    count: 6,
-    what:
-      "the header's font size A- and A+ (2), and the narrow header's − and + (2), smaller than a small button; " +
-      "the + Snippet menu trigger and a snippet menu row (2)",
+  "components/editor/CodeEditor.tsx": { count: 2, what: "the + Snippet menu trigger and a snippet menu row" },
+  "components/common/TextSizeControl.tsx": {
+    count: 3,
+    what: "the one text-size control's −, A and +, joined in one box and smaller than a small button (#897)",
   },
   "components/editor/SidecarVariantPicker.tsx": {
     count: 4,
