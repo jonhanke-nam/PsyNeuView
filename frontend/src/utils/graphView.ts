@@ -15,6 +15,7 @@ import { afterEdits } from "@/utils/editQueue";
 import { errorDetail } from "@/utils/errorDetail";
 import { layoutMoveCount } from "@/utils/layoutMoves";
 import { resolveSidecars } from "@/utils/sidecarApi";
+import { userViewMoveCount } from "@/utils/viewFit";
 
 // Which of the three graph views is showing (#717): a frame button's reload
 // has to carry the same flags as any other reload, or the canvas silently
@@ -109,6 +110,34 @@ export function sameView(a: GraphView, b: GraphView): boolean {
  */
 export function rebuildGraph(step?: string, opts: { yieldToMoves?: boolean } = {}): Promise<string | null> {
   return afterEdits("The view", () => rebuildGraphNow(step, opts));
+}
+
+/**
+ * Lay the graph out anew with `change`, then fit the view to the result
+ * (#895), as picking a layout style does.
+ *
+ * Switching Layout between Auto and Custom and Reset Custom Layout put every
+ * node somewhere new without changing what is shown, so the canvas's own rule
+ * (fit only when what is shown changes, #346) left the view where it was and
+ * the new layout could land off-screen. This asks for the fit once the new
+ * positions are on the canvas, never mid-rebuild (#818); the canvas then
+ * treats it as a newly shown graph, so a show_graph layout landing later fits
+ * too (utils/viewFit.ts).
+ *
+ * No fit when `change` fails (it returns the reason), or when the user moved a
+ * node (#346) or panned or zoomed while it was out: the view is theirs then.
+ */
+export async function fitViewToNewLayout(
+  change: () => Promise<string | null | void> | string | null | void,
+): Promise<boolean> {
+  const moves = layoutMoveCount();
+  const viewMoves = userViewMoveCount();
+  const failed = await change();
+  if (typeof failed === "string") return false;
+  if (layoutMoveCount() !== moves || userViewMoveCount() !== viewMoves) return false;
+  if (useModelStore.getState().nodes.length === 0) return false;
+  useModelStore.setState((s) => ({ graphFitSeq: s.graphFitSeq + 1 }));
+  return true;
 }
 
 /** `rebuildGraph` for an edit or an Undo, whose turn it already is (#784). */
