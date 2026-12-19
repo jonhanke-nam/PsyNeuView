@@ -56,6 +56,9 @@ export function ShowMenu() {
     set(v);
     void rebuildGraph().then((why) => {
       if (typeof why !== "string") return;
+      // Code that doesn't build: the choice stays, and the graph takes it
+      // once the code builds again (#780); the graph's banner says why.
+      if (useModelStore.getState().graphIsStale) return;
       set(!v);
       useNotificationStore.getState().addNotification("error", `${what} couldn't be ${v ? "shown" : "hidden"}: ${why}`, { key: "graph-show" });
     });

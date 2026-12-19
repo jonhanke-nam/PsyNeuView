@@ -231,6 +231,10 @@ export function Group({ title, note, children }: { title?: string; note?: string
           )}
         </div>
       )}
+      {/* A note with no title stands on its own line (the Show menu's). */}
+      {!title && note && (
+        <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-hint)", padding: "4px 0" }}>{note}</div>
+      )}
       {children}
     </section>
   );
