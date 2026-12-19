@@ -12,11 +12,16 @@
  * 3. Learn: the notice shows the training's own limit; Keep going and Stop
  *    now work from it, and a stopped training says what it kept. The job API
  *    is answered here, so nothing trains for long.
+ * 4. Its settings (#906): the timer ticks in tenths of a second; a run that
+ *    finishes sooner than Show "Finished" for runs of at least ends quietly;
+ *    set to 0 and with tenths off, the same run says "Finished" and the timer
+ *    reads whole seconds. (2. is a stop at its limit after 3 s, under the
+ *    default 5 s: a stop always shows.)
  *
- * Every limit is short and every run is stopped.
+ * Every limit is short and every run is stopped, except 4.'s, which finish.
  */
 import { mutatingTest as test, expect, openExecution } from "./test-base";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -37,6 +42,17 @@ async function loadStroop(page: Page) {
   await prompt.fill(path.join(dir, "stroop_reference_basic.py"));
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__edge").first()).toBeVisible({ timeout: 60_000 });
+}
+
+/** Settings ▸ Appearance ▸ Execution notice (#906), changed through its controls. */
+async function noticeSettings(page: Page, change: (settings: Locator) => Promise<void>) {
+  await page.getByTestId("settings-button").click();
+  const settings = page.getByTestId("settings-panel");
+  await expect(settings).toBeVisible();
+  await page.getByTestId("settings-section-appearance").click();
+  await change(settings);
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
 }
 
 test.describe("the running-status notice (#882)", { tag: "@ci" }, () => {
@@ -188,5 +204,43 @@ test.describe("the running-status notice (#882)", { tag: "@ci" }, () => {
     await expect(notice.getByTestId("execution-notice-summary")).toContainText("2 of 100 epochs finished.");
     await expect(notice.getByTestId("execution-notice-note")).toContainText("The weights from those epochs are kept.");
     await expect(panel.getByTestId("learn-stopped")).toHaveText("Learning stopped after 2 of 100 epochs; the weights from those are kept.");
+  });
+
+  test("its settings: tenths of a second, quick runs end quietly, and 0 reports every run (#906)", async ({ page }) => {
+    test.setTimeout(180_000);
+    await loadStroop(page);
+    await openExecution(page);
+    const panel = page.getByTestId("run-panel");
+    // Each run is held 2 s before it reaches the server, so the notice shows while it goes.
+    await page.route("**/api/model/run", async (route) => {
+      await new Promise((r) => setTimeout(r, 2000));
+      await route.continue();
+    });
+    const notice = page.getByTestId("execution-notice");
+
+    // "Finished" only for runs of a minute or more: this one ends quietly.
+    await noticeSettings(page, async (settings) => {
+      await expect(settings.getByTestId("setting-execution-notice-tenths")).toBeChecked(); // the default
+      await expect(settings.getByTestId("setting-execution-notice-finished-min")).toHaveValue("5");
+      await settings.getByTestId("setting-execution-notice-finished-min").fill("60");
+      await settings.getByTestId("setting-execution-notice-finished-min").blur();
+    });
+    await panel.getByTestId("execution-run").click();
+    await expect(notice).toBeVisible({ timeout: 15_000 });
+    await expect(notice.getByTestId("execution-notice-elapsed")).toHaveText(/^\d+\.\d s so far/);
+    await expect(panel.getByTestId("run-elapsed")).toHaveCount(0, { timeout: 90_000 }); // finished
+    await expect(notice).toHaveCount(0);
+
+    // Every run reported, timer in whole seconds.
+    await noticeSettings(page, async (settings) => {
+      await settings.getByTestId("setting-execution-notice-finished-min").fill("0");
+      await settings.getByTestId("setting-execution-notice-finished-min").blur();
+      await settings.getByTestId("setting-execution-notice-tenths").uncheck();
+    });
+    await panel.getByTestId("execution-run").click();
+    await expect(notice).toBeVisible({ timeout: 15_000 });
+    await expect(notice.getByTestId("execution-notice-elapsed")).toHaveText(/^\d+ s so far/);
+    await expect(notice).toHaveAttribute("data-outcome", "finished", { timeout: 90_000 });
+    await expect(notice.getByTestId("execution-notice-summary")).toContainText("Finished at");
   });
 });
