@@ -769,6 +769,33 @@ settings:
       editor's and Inspector's own − A + scales (TextSizeControl) multiply it. The graph's
       node and edge labels don't change: the canvas zoom sizes them.
 
+  - id: code-colors
+    label: Appearance ▸ Code editor ▸ Code colors
+    keywords: ["color scheme", "syntax highlighting", "theme", "comments", "docstrings", "calm", "classic"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.editor.codeColors)
+    control: setting-code-colors
+    notes: >-
+      Classic (default) or Calm (#612). Classic is the look the editor always
+      had (CodeMirror's light style): brown comments, docstrings in the
+      strings' dark red. Calm makes comments grey and docstrings green and
+      italic; nothing else changes. Every color is a --pnv-code-* token in
+      palette.css (docs/ui-style-conventions.md).
+
+  - id: code-wrapped-lines
+    label: Appearance ▸ Code editor ▸ Wrapped lines
+    keywords: ["wrap", "word wrap", "line wrapping", "hanging indent", "long lines", "scroll sideways"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.editor.wrappedLines)
+    control: setting-code-wrapped-lines
+    notes: >-
+      Start at the left edge (default, as before), Indent them (a hanging
+      indent of four characters for the wrapped parts of a line), or Don't
+      wrap (a long line scrolls sideways) (#612). The code editor only; side
+      files don't wrap.
+
   - id: graph-pointer
     label: Appearance ▸ Pointer ▸ Pointer in the graph view
     home: settings

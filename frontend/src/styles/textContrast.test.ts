@@ -190,3 +190,30 @@ describe("coloured text contrast (#421)", () => {
     expect(Math.abs(hue(light.get("--pnv-warning-badge")!) - hue(light.get("--pnv-warning")!))).toBeLessThan(2);
   });
 });
+
+// The code editor's text (#612): both Code colors read at AA on the editor's
+// background. Calm's docstring green also does on a selected node's amber
+// band; its comment gray, the owner's #6a737d, is 4.48:1 there, a hair under,
+// so it is checked on the background only.
+const CODE_ON = ["--pnv-code-editor-bg"];
+const CODE_TOKENS = [
+  "--pnv-code-comment",
+  "--pnv-code-docstring",
+  "--pnv-code-string",
+  "--pnv-code-keyword",
+  "--pnv-code-number",
+  "--pnv-code-comment-calm",
+  "--pnv-code-docstring-calm",
+];
+
+describe("code editor text contrast (#612)", () => {
+  for (const token of CODE_TOKENS) {
+    it(`${token} reads at AA on the editor's background`, () => {
+      check(light, token, CODE_ON);
+    });
+  }
+
+  it("Calm's docstring also reads at AA on the selected node's band", () => {
+    check(light, "--pnv-code-docstring-calm", ["--pnv-editor-node-tint"]);
+  });
+});

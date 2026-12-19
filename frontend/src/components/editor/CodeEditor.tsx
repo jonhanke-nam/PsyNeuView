@@ -11,7 +11,6 @@ import { BACKGROUND_HEADER } from "@/stores/busyStore";
 import { modelLoadOptions, modelViewOptions } from "@/utils/showGraphLoadRequest";
 import { useEffect, useLayoutEffect, useRef, useCallback, useMemo, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
-import { python } from "@codemirror/lang-python";
 import {
   EditorView,
   keymap,
@@ -67,6 +66,9 @@ import { useEditorTypingStore } from "@/stores/editorTypingStore";
 import { useSettledValue } from "@/hooks/useSettledValue";
 import { TextSizeControl } from "@/components/common/TextSizeControl";
 import { nameShortfall } from "./headerFit";
+import { BAND_PADDING, codeLook, sideFileLook } from "./editorLook";
+import { useCodeEditorLookStore } from "@/stores/codeEditorLookStore";
+import { findDeclEndLine, stepCodeRanges, type LineRange } from "@/utils/codeLines";
 
 // ─── Highlight decoration ────────────────────────────────────────
 
@@ -123,7 +125,7 @@ const setActiveParamLine = StateEffect.define<number | null>();
 const highlightLineDeco = Decoration.line({
   attributes: {
     style:
-      "background-color: var(--pnv-editor-node-tint); border-left: 3px solid var(--pnv-editor-node-accent); padding-left: 4px;",
+      "background-color: var(--pnv-editor-node-tint); border-left: 3px solid var(--pnv-editor-node-accent); " + BAND_PADDING,
   },
 });
 
@@ -131,7 +133,7 @@ const highlightLineDeco = Decoration.line({
 const activeParamDeco = Decoration.line({
   attributes: {
     style:
-      "background-color: var(--pnv-primary-tint); border-left: 3px solid var(--pnv-primary); padding-left: 4px;",
+      "background-color: var(--pnv-primary-tint); border-left: 3px solid var(--pnv-primary); " + BAND_PADDING,
   },
 });
 
@@ -189,7 +191,7 @@ const setErrorLine = StateEffect.define<number | null>();
 const errorLineDeco = Decoration.line({
   attributes: {
     style:
-      "background-color: var(--pnv-danger-tint); border-left: 3px solid var(--pnv-danger); padding-left: 4px;",
+      "background-color: var(--pnv-danger-tint); border-left: 3px solid var(--pnv-danger); " + BAND_PADDING,
   },
 });
 
@@ -208,6 +210,43 @@ const errorLineField = StateField.define<DecorationSet>({
           return Decoration.set([errorLineDeco.range(lineObj.from)]);
         }
         return Decoration.none;
+      }
+    }
+    return decos.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+/**
+ * While stepping a run (#612): the code of each node firing at the current
+ * step, in the step blue the graph and the trial card use (#365). The same
+ * lines a selected node's amber band covers (utils/codeLines.ts). The class
+ * names it for tests and for the band's own look under a selected node.
+ */
+const setStepLines = StateEffect.define<LineRange[]>();
+
+const stepLineDeco = Decoration.line({
+  attributes: {
+    class: "pnv-step-line",
+    style:
+      "background-color: var(--pnv-editor-step-tint); border-left: 3px solid var(--pnv-editor-step-accent); " + BAND_PADDING,
+  },
+});
+
+const stepLineField = StateField.define<DecorationSet>({
+  create() {
+    return Decoration.none;
+  },
+  update(decos, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(setStepLines)) {
+        const marks = [];
+        for (const { from, to } of effect.value) {
+          for (let line = Math.max(1, from); line <= Math.min(to, tr.state.doc.lines); line++) {
+            marks.push(stepLineDeco.range(tr.state.doc.line(line).from));
+          }
+        }
+        return Decoration.set(marks, true);
       }
     }
     return decos.map(tr.changes);
@@ -235,30 +274,7 @@ function extractIdentifierAt(line: string, col: number): string | null {
   return ident;
 }
 
-/**
- * Given the source and a start line (1-based), find the end line of
- * the declaration block by matching parentheses from the opening `(`.
- */
-function findDeclEndLine(source: string, startLine: number): number {
-  const lines = source.split("\n");
-  let depth = 0;
-  let foundOpen = false;
-
-  for (let i = startLine - 1; i < lines.length; i++) {
-    for (const ch of lines[i]) {
-      if (ch === "(") {
-        depth++;
-        foundOpen = true;
-      } else if (ch === ")") {
-        depth--;
-        if (foundOpen && depth === 0) {
-          return i + 1; // 1-based
-        }
-      }
-    }
-  }
-  return startLine; // fallback: just the one line
-}
+// findDeclEndLine: utils/codeLines.ts, shared with the step band (#612).
 
 // #504 Phase B: human-readable role for each sidecar kind, so the bundle
 // picker says what each associated file is *for*, not just its filename.
@@ -875,9 +891,14 @@ export function CodeEditor() {
     [editorFontPx],
   );
   const editTries = useMemo(() => readOnlyTries(setEditTry), []);
+  // #612: Settings ▸ Appearance ▸ Code editor: the colors and the wrapping
+  // (editorLook.ts). Python, the editor's colors and its spoken name come with it.
+  const codeColors = useCodeEditorLookStore((s) => s.codeColors);
+  const wrappedLines = useCodeEditorLookStore((s) => s.wrappedLines);
+  const lookExt = useMemo(() => codeLook(codeColors, wrappedLines), [codeColors, wrappedLines]);
   const extensions = useMemo(
-    () => [editTries, python(), foldGutterWithTips, EditorView.lineWrapping, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, fontThemeExt],
-    [editTries, cursorNodeHighlight, cursorTracker, pnlCompletion, pnlLinter, blockFileDrop, fontThemeExt]
+    () => [editTries, lookExt, foldGutterWithTips, cursorNodeHighlight(), cursorTracker(), pnlCompletion, pnlLinter, blockFileDrop, highlightField, activeParamField, errorLineField, stepLineField, fontThemeExt],
+    [editTries, lookExt, cursorNodeHighlight, cursorTracker, pnlCompletion, pnlLinter, blockFileDrop, fontThemeExt]
   );
 
   // ─── On node/edge selection change: highlight code block, scroll ──
@@ -955,6 +976,31 @@ export function CodeEditor() {
       });
     }
   }, [selectedNodeId, selectedEdgeId, nodes, edges, lineMap, source]);
+
+  // ─── Step band: the firing node's code while stepping (#612) ───
+
+  const executionTrace = useModelStore((s) => s.executionTrace);
+  const traceStep = useModelStore((s) => s.traceStep);
+  const stepRanges = useMemo(
+    () => stepCodeRanges(executionTrace, traceStep, nodes, lineMap, source),
+    [executionTrace, traceStep, nodes, lineMap, source],
+  );
+  const stepKey = stepRanges.map((r) => `${r.from}-${r.to}`).join(",");
+  const prevStepKey = useRef("");
+  useEffect(() => {
+    const view = editorRef.current?.view;
+    if (!view) return;
+    view.dispatch({ effects: setStepLines.of(stepRanges) });
+    // Into view when the step moves to other lines; never the focus, so the
+    // keys stay with whatever steps the run.
+    if (stepRanges.length && stepKey !== prevStepKey.current) {
+      const first = view.state.doc.line(Math.min(stepRanges[0].from, view.state.doc.lines));
+      view.dispatch({ effects: EditorView.scrollIntoView(first.from, { y: "nearest", yMargin: 24 }) });
+    }
+    prevStepKey.current = stepKey;
+    // stepKey stands for stepRanges' contents; isSourceView, for the editor coming back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stepKey, isSourceView, lookExt]);
 
   // ─── Scroll to specific line (from Inspector param clicks) ─────
 
@@ -1220,7 +1266,7 @@ export function CodeEditor() {
                 if (delay > 0) autoRefreshTimer.current = setTimeout(() => previewAndRefresh(), delay);
               }
             }}
-            theme="light"
+            theme="none"
             style={{ height: "100%" }}
           />
         ) : (
@@ -1427,9 +1473,11 @@ function SidecarEditor({
     () => EditorView.theme({ "&": { fontSize: `${fontPx}px` } }),
     [fontPx],
   );
+  // #612: the editor's colors and Find panel, and a spoken name (B5).
+  const lookExt = useMemo(() => sideFileLook(`Associated file: ${sidecarRole(kind)}`), [kind]);
   const extensions = useMemo(
-    () => (kind === "labels" ? [foldGutterWithTips, flashLineField, ...cursorListenerExt, fontThemeExt] : [foldGutterWithTips, fontThemeExt]),
-    [kind, cursorListenerExt, fontThemeExt],
+    () => (kind === "labels" ? [lookExt, foldGutterWithTips, flashLineField, ...cursorListenerExt, fontThemeExt] : [lookExt, foldGutterWithTips, fontThemeExt]),
+    [kind, lookExt, cursorListenerExt, fontThemeExt],
   );
 
   return (
@@ -1444,7 +1492,7 @@ function SidecarEditor({
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
         saveTimerRef.current = setTimeout(() => save(v), 800);
       }}
-      theme="light"
+      theme="none"
       style={{ height: "100%" }}
     />
   );

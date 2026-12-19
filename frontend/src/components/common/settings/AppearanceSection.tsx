@@ -40,6 +40,8 @@
  * shows tenths of a second, which finished runs it reports and when that
  * report closes (stores/executionNoticeSettingsStore.ts). Numbers are typed
  * in, inside their ranges; Show tenths is a yes/no.
+ * And the Code editor group (#612): its Code colors, Classic or Calm, and
+ * how Wrapped lines go on (stores/codeEditorLookStore.ts).
  */
 
 import { useEffect, useState, type ChangeEvent } from "react";
@@ -138,6 +140,15 @@ import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
+import {
+  CODE_COLOR_CHOICES,
+  DEFAULT_CODE_COLORS,
+  DEFAULT_WRAPPED_LINES,
+  WRAPPED_LINE_CHOICES,
+  isCodeColors,
+  isWrappedLines,
+  useCodeEditorLookStore,
+} from "@/stores/codeEditorLookStore";
 import { StatusBarWarningsRow } from "./StatusBarWarningsSetting";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
@@ -150,6 +161,7 @@ export function AppearanceSection() {
       <Group id="text-size" title="Text size">
         <TextSizeRow />
       </Group>
+      <CodeEditorGroup />
       <Group id="toolbar" title="Toolbar">
         <TutorialsMenuRow />
         <div style={{ marginTop: 14 }}>
@@ -1683,6 +1695,81 @@ function NoticeCloseAfterRow() {
           Never
         </label>
       </span>
+    </div>
+  );
+}
+
+/**
+ * Settings ▸ Appearance ▸ Code editor (#612): how the code editor draws the
+ * model's code. One control per setting (stores/codeEditorLookStore.ts).
+ */
+function CodeEditorGroup() {
+  return (
+    <Group id="code-editor" title="Code editor">
+      <CodeColorsRow />
+      <div style={{ marginTop: 14 }}>
+        <WrappedLinesRow />
+      </div>
+    </Group>
+  );
+}
+
+/** Classic (today's colors) or Calm (grey comments, green italic docstrings). */
+function CodeColorsRow() {
+  const colors = useCodeEditorLookStore((s) => s.codeColors);
+  const setColors = useCodeEditorLookStore((s) => s.setCodeColors);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Code colors" htmlFor="setting-code-colors">
+        The colors of the model's code. Classic is the editor's own: brown
+        comments, and docstrings in the strings' dark red. Calm makes comments
+        gray and docstrings green and italic, so a model's description doesn't
+        look like an error.
+      </SettingLabel>
+      <select
+        id="setting-code-colors"
+        data-testid="setting-code-colors"
+        value={colors}
+        onChange={(e) => isCodeColors(e.target.value) && setColors(e.target.value)}
+        style={selectStyle}
+      >
+        {CODE_COLOR_CHOICES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_CODE_COLORS ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Where the rest of a long line goes: under its start, indented, or nowhere (it scrolls). */
+function WrappedLinesRow() {
+  const wrapped = useCodeEditorLookStore((s) => s.wrappedLines);
+  const setWrapped = useCodeEditorLookStore((s) => s.setWrappedLines);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Wrapped lines" htmlFor="setting-code-wrapped-lines">
+        A line of code too long for the editor goes on below. It can start at
+        the left edge, or be indented four characters so each numbered line
+        reads as one block. Or long lines can stay on one line and scroll
+        sideways.
+      </SettingLabel>
+      <select
+        id="setting-code-wrapped-lines"
+        data-testid="setting-code-wrapped-lines"
+        value={wrapped}
+        onChange={(e) => isWrappedLines(e.target.value) && setWrapped(e.target.value)}
+        style={selectStyle}
+      >
+        {WRAPPED_LINE_CHOICES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+            {o.id === DEFAULT_WRAPPED_LINES ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

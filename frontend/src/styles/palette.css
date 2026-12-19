@@ -180,6 +180,47 @@
      line the danger tint.) */
   --pnv-editor-node-tint: #fef6e4;
   --pnv-editor-node-accent: #e8a317;
+  /* The code of the node firing at the current step, while stepping a run
+     (#612): the step blue of the graph and the trial card (#365), on the
+     deeper row fill, so it isn't the same as the selected parameter's line. */
+  --pnv-editor-step-tint: var(--pnv-step-active-row);
+  --pnv-editor-step-accent: var(--pnv-step-active-ring);
+
+  /* The code editor's text (#612). The Classic set (the default) is exactly
+     the look CodeMirror's own light style gave it before (its
+     defaultHighlightStyle and base theme), so nothing changes until someone
+     picks Calm in Settings ▸ Appearance ▸ Code editor ▸ Code colors. Calm
+     changes only comments (grey) and docstrings (green, italic);
+     textContrast.test.ts checks both read at AA on the editor's background. */
+  --pnv-code-editor-bg: #fff;
+  --pnv-code-cursor: #000;
+  --pnv-code-gutter-bg: #f5f5f5;
+  --pnv-code-gutter-text: #6c6c6c;      /* the line numbers, 4.8:1 */
+  --pnv-code-gutter-border: #ddd;
+  --pnv-code-active-line: #cceeff44;    /* the line the cursor is on */
+  --pnv-code-active-line-gutter: #e2f2ff;
+  --pnv-code-selection: #d7d4f0;        /* selected text, the editor focused */
+  --pnv-code-selection-unfocused: #d9d9d9;
+  --pnv-code-search-match: #ffff0054;   /* a Find match (⌘F) */
+  --pnv-code-search-match-current: #ff6a0054;
+  --pnv-code-comment: #940;             /* # a comment; 6.6:1 */
+  --pnv-code-docstring: #a11;           /* """A docstring.""": a string, in Classic */
+  --pnv-code-string: #a11;
+  --pnv-code-string-special: #e40;      /* an escape, a regular expression */
+  --pnv-code-keyword: #708;
+  --pnv-code-atom: #219;                /* True, False, None */
+  --pnv-code-number: #164;
+  --pnv-code-definition: #00f;          /* a name being defined: def f, x = */
+  --pnv-code-local: #30a;
+  --pnv-code-type: #085;                /* a type or a module's name */
+  --pnv-code-class: #167;
+  --pnv-code-special-name: #256;
+  --pnv-code-property-definition: #00c;
+  --pnv-code-meta: #404740;
+  --pnv-code-invalid: #f00;
+  /* Calm (#612): comments grey, docstrings green and italic. */
+  --pnv-code-comment-calm: #6a737d;
+  --pnv-code-docstring-calm: #3c6e47;
 
   /* A terminal's output in Settings (the install log). */
   --pnv-code-bg: #1e1e1e;
