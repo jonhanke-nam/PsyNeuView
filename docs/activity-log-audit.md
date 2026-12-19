@@ -81,7 +81,7 @@ shouldn't be two entries.
 | Learn | yes | `click`, then `learn` · started / finished / failed / cancelled |
 | Trace stepping: step, trial, autoplay, clear | yes | `step` · `Step 2 of 9`, `Autoplay started at 2×`, `Trace cleared` |
 | Inspector — a parameter changed | yes (#177) | `edit` · `Modified <param> in <node>`: the name, never the value |
-| Inspector — function, conditions, projections, snippets | yes (#177) | `edit` · `Changed function of a to Linear`, `Added … condition on a`, `Added projection a → b`, `Inserted snippet: <label>` |
+| Inspector — function, conditions, projections, snippets | yes (#177) | `edit` · `Changed function of a to Linear`, `Added … condition on a`, `Added projection a → b`, `Inserted code: <label>` (Insert ▾, #606) |
 | Inspector — every other button | yes (#177) | `click` · the button's label |
 | Run and Learn inputs typed | no, by rule | never what is typed |
 
