@@ -157,21 +157,21 @@ test.describe("Toolbar buttons stay on one line", { tag: "@ci" }, () => {
         const pill = page.getByTestId("diary-pill");
         const notice = page.getByTestId("app-update-notice");
 
-        // No model open: the notice is in the toolbar, with the pill.
+        // No model open: the notice is in its own row under the toolbar (#605).
         await page.goto("/");
         await expect(pill).toBeVisible();
         await updateFound();
-        await expect(notice).toHaveAttribute("data-place", "toolbar");
+        await expect(notice).toHaveAttribute("data-place", "row");
         await expect(page.getByTestId("app-update-restart")).toHaveText("Restart to update to 0.6.22-rc2");
         if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, `toolbar-pill-notice-${width}${tags ? "-tags" : ""}.png`) });
         expect((await measure(page)).filter((c) => c.lines > c.maxLines)).toEqual([]);
         expect(await crowding()).toEqual([]);
 
-        // A model open: the notice is in the bar under it, the title still whole.
+        // A model open: the same row, under the status bar, the title still whole.
         await openScratchModel(page);
         await expect(pill).toBeVisible();
         await updateFound();
-        await expect(notice).toHaveAttribute("data-place", "bar");
+        await expect(notice).toHaveAttribute("data-place", "row");
         if (process.env.SHOTS_DIR) await page.screenshot({ path: path.join(process.env.SHOTS_DIR, `toolbar-pill-notice-model-${width}${tags ? "-tags" : ""}.png`) });
         const fits = async () => {
           expect((await measure(page)).filter((c) => c.lines > c.maxLines)).toEqual([]);

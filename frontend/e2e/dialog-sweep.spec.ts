@@ -10,7 +10,7 @@
  * unsaved edits it was asked about.
  */
 import { mutatingTest as test, expect, closePalette, fitGraph, openModelCard, openTutorials, showSaveButton } from "./test-base";
-import { ORIENTATION_OFFER_KEY } from "./test-base";
+import { ORIENTATION_OFFER_KEY, SHOW_GRAPH_NOTICE_KEY } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -341,5 +341,11 @@ test.describe("dialog sweep (#1289)", { tag: "@ci" }, () => {
     await page.addInitScript((key) => localStorage.removeItem(key), ORIENTATION_OFFER_KEY);
     await page.goto("/");
     await escapeClosesDialog(page, page.getByTestId("orientation-offer"));
+  });
+
+  test("the show_graph tab moved notice (#856)", async ({ page }) => {
+    await page.addInitScript((key) => localStorage.setItem(key, "pending"), SHOW_GRAPH_NOTICE_KEY);
+    await page.goto("/");
+    await escapeClosesDialog(page, page.getByTestId("show-graph-tab-notice"));
   });
 });

@@ -276,7 +276,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     expect(await textBelowAA(next.locator("..")), "trace bar").toEqual([]);
     expect(await contrast(page.getByText("Trace truncated")), "Trace truncated").toBeGreaterThanOrEqual(4.5);
     expect(await contrast(page.getByTestId("tab-execution")), "the open Run tab").toBeGreaterThanOrEqual(4.5);
-    expect(await contrast(page.getByTestId("diagnostics-warning-count")), "white count on the amber badge").toBeGreaterThanOrEqual(4.5);
+    expect(await contrast(page.getByTestId("diagnostics-warning-count")), "the ⚠ count on its yellow badge (#605)").toBeGreaterThanOrEqual(4.5);
     const pendingName = card.locator('[data-testid="run-trial-node-band"][data-step="pending"] span').first();
     expect(await contrast(pendingName), "a row not reached yet").toBeGreaterThanOrEqual(4.5);
     await expect(page.locator('[data-testid="run-trial-node-band"][aria-current="step"]')).toHaveCount(

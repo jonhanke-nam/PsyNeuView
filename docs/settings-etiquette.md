@@ -116,25 +116,45 @@ restart. After it is applied, say what happened where the user is looking
 ## 5. Developer-only settings
 
 Everything developer mode adds, and every setting only a developer changes,
-carries the **Developer badge** (`frontend/src/components/common/DeveloperBadge.tsx`,
-[#1291](https://github.com/jonhanke-nam/PsyNeuView/issues/1291)): one small
-mark in one colour, with a tooltip that explains itself. It has two readings:
+is marked in **purple** (`--pnv-developer`;
+[#1291](https://github.com/jonhanke-nam/PsyNeuView/issues/1291),
+[#856](https://github.com/jonhanke-nam/PsyNeuView/issues/856)), two ways:
 
-- **Shown because developer mode is on** — the tooltip *"Shown because
-  developer mode is on; regular users don't see this"*. Used wherever
-  developer mode added something: the catalogs under development in File ▸
-  Open, the File menu's Developer / Tests entry, the toolbar indicator.
-- **For developers** — the tooltip *"A developer's setting; regular users
-  don't need it"*. Used on the Developer section's own groups, which are
-  listed whether or not developer mode is on, and on a note that only
-  applies to developer setups (the project folder fixed by an environment
-  variable). The sidebar item itself says "(advanced)" instead of carrying
-  the badge.
+- **Tabs and menu items: a purple label**, nothing else — no badge, stripe or
+  bar, which would crowd a tab bar or a menu row. The look is defined once
+  (`DEVELOPER_LABEL_STYLE` / `DeveloperLabel` in
+  `frontend/src/components/common/DeveloperBadge.tsx`). The tooltip starts
+  *"Developer:"* (a tab's, *"Developer tab:"*), and the accessible name ends
+  *", developer"* (a tab's, *", developer tab"*).
+- **Settings rows and group headings: the Developer badge**
+  (`DeveloperBadge`), one small mark with a tooltip that explains itself. It
+  has two readings:
+  - **Shown because developer mode is on** — the tooltip *"Shown because
+    developer mode is on; regular users don't see this"*. Used where
+    developer mode added something in Settings, and on the toolbar indicator.
+  - **For developers** — the tooltip *"A developer's setting; regular users
+    don't need it"*. Used on the Developer section's own groups, which are
+    listed whether or not developer mode is on, and on a note that only
+    applies to developer setups (the project folder fixed by an environment
+    variable). The sidebar item itself says "(advanced)" instead of carrying
+    the badge.
+
+The top of Settings ▸ Developer says what the purple means: *"Purple marks
+developer things. Tabs and menu items for developers have purple names, and
+developer settings carry the purple Developer badge. Regular users don't need
+them."*
 
 A File ▸ Open section is marked **only when it is visible because of developer
 mode**. One the user switched on in Settings, or one a running walkthrough
 opened, is shown for a different reason and is not marked
 (`isShownOnlyByDeveloperMode` in `frontend/src/stores/openMenuOrder.ts`).
+
+The developer-only things outside Settings that a setting of their own
+adds, independent of developer mode:
+
+- **The bottom panel's show_graph tab**, PsyNeuLink's own drawing of the
+  model, with **Settings ▸ Developer ▸ PsyNeuLink's show_graph tab** on (#856;
+  off by default).
 
 In the inventory, a developer-only setting has `developer_only: true` and its
 section is `developer`; the check enforces that.
@@ -295,8 +315,8 @@ The one control is **Settings ▸ Developer ▸ Under development ▸ Show what'
 | Where | What developer mode adds | Marked how |
 |---|---|---|
 | Toolbar | A **Developer** indicator beside the app name and gear; clicking it offers *Turn off developer mode* and *Developer settings…* | it is the badge |
-| File ▸ Open | The catalogs under development: **PsyNeuLink Examples**, **Reference Models**, **Demo Models** (when not switched on in Settings ▸ Open menu, and no walkthrough has opened them) | badge after the section name |
-| File menu | The **Developer / Tests…** entry (open a PsyNeuLink pytest test as a model) | badge after the entry |
+| File ▸ Open | The catalogs under development: **PsyNeuLink Examples**, **Reference Models**, **Demo Models** (when not switched on in Settings ▸ Open menu, and no walkthrough has opened them) | purple section name; tooltip starts *"Developer:"* (#856) |
+| File menu | The **Developer / Tests…** entry (open a PsyNeuLink pytest test as a model) | purple name; tooltip starts *"Developer:"* (#856) |
 | Settings ▸ Open menu | The *show* switches for the catalogs above read as on and are disabled; the rows carry the badge when developer mode alone shows them (the catalogs under development always sit below the everyday sections, whoever shows them) | badge after the row's name; tooltip *"Always shown in developer mode"* |
 | Settings ▸ Folders | The rows of the catalogs under development carry the badge under the same rule | badge after the row's name |
 | Settings ▸ Developer (advanced) | The section is always listed, and developer mode adds one group: **Automatic problem reports** (#796), being built. Its other developer-only groups carry the "for developers" badge whether or not the mode is on | badge on the groups; "(advanced)" in the sidebar |

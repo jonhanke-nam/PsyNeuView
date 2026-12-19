@@ -1,7 +1,7 @@
 import { readOnlyTest as test, expect } from "./test-base";
 
-// #874: model load time is surfaced in the UI. After a load, the Model
-// Diagnostics bar shows "loaded in X.Xs"; expanding it reveals the breakdown.
+// #874: model load time is surfaced in the UI. Since #605 it is in the
+// status bar's unfolded footer ("Loaded in 0.8 s · PsyNeuLink … · … import").
 test("surfaces model load time in the Model Diagnostics bar", { tag: "@ci" }, async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
@@ -16,15 +16,15 @@ test("surfaces model load time in the Model Diagnostics bar", { tag: "@ci" }, as
   // Graph paints.
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
 
-  // Collapsed diagnostics bar shows the persistent "loaded in X.Xs" record.
-  const loadedIn = page.getByText(/loaded in \d/i);
-  await expect(loadedIn).toBeVisible({ timeout: 10000 });
-
-  // Expanding the bar reveals the "Load time" row + a breakdown toggle.
-  // ("Load time:" appears in both the Diagnostics bar and the Inspector — both
-  // are intended, so scope to the first.)
-  await loadedIn.click();
-  await expect(page.getByText(/Load time:/i).first()).toBeVisible();
-  await page.getByRole("button", { name: /breakdown/i }).click();
-  await expect(page.getByText(/network \d+ms/i)).toBeVisible();
+  // #605 decision 2: the load time is in the unfolded view's grey footer
+  // only, not on the folded bar.
+  const toggle = page.getByTestId("diagnostics-toggle");
+  await expect(toggle).toBeVisible();
+  await expect(toggle).not.toContainText(/loaded in/i);
+  await toggle.click();
+  const footer = page.getByTestId("diagnostics-footer");
+  await expect(footer).toContainText(/Loaded in \d+(\.\d)? s/, { timeout: 10000 });
+  await expect(footer).toContainText(/PsyNeuLink \d/);
+  // The breakdown is for developers (#605).
+  await expect(footer.getByRole("button", { name: /breakdown/i })).toHaveCount(0);
 });

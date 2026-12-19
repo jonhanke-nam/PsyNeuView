@@ -952,6 +952,73 @@ def _find_input_sets(module, all_comps):
     return found
 
 
+def _clean_comp_name(n):
+    return re.sub(r'-\d+$', '', n) if n else n
+
+
+def composition_counts(compositions):
+    """Mechanisms, projections and nested compositions in each composition,
+    with what is nested inside it counted in (#605), keyed by variable name
+    and, for a nested one, by its cleaned name too (the page's focus key).
+    Also the names of the outermost compositions, in file order: those not
+    a node inside another.
+
+    The nested view gives a nested composition as a node of kind
+    "composition"; the flattened view inlines its nodes and projections and
+    names it in ``childCompositions``. Both count the same.
+    """
+    by_name = {}
+    for c in compositions:
+        for key in (c.get("varName"), c.get("name"), _clean_comp_name(c.get("name"))):
+            if key:
+                by_name.setdefault(key, c)
+
+    nested = set()
+    for c in compositions:
+        for node in c.get("nodes") or []:
+            if node.get("kind") == "composition":
+                n = node.get("varName") or node.get("name")
+                nested.update({n, _clean_comp_name(n)})
+        for n in c.get("childCompositions") or []:
+            nested.update({n, _clean_comp_name(n)})
+
+    def count(c, seen):
+        mechs = 0
+        projs = len(c.get("projections") or [])
+        comps = 0
+        for node in c.get("nodes") or []:
+            kind = node.get("kind")
+            if kind == "mechanism":
+                mechs += 1
+            elif kind == "composition":
+                comps += 1
+                n = node.get("varName") or node.get("name")
+                inner = by_name.get(n) or by_name.get(_clean_comp_name(n))
+                if inner is not None and id(inner) not in seen:
+                    m, p, k = count(inner, seen | {id(inner)})
+                else:
+                    m, p, k = count(node, seen)
+                mechs, projs, comps = mechs + m, projs + p, comps + k
+        # The flattened view has no composition nodes, only their names.
+        return mechs, projs, comps or len(c.get("childCompositions") or [])
+
+    counts = {}
+    for c in compositions:
+        m, p, k = count(c, {id(c)})
+        entry = {"mechanismCount": m, "projectionCount": p, "nestedCompositionCount": k}
+        for key in (c.get("varName"), _clean_comp_name(c.get("name"))):
+            if key:
+                counts.setdefault(key, entry)
+
+    top_level = []
+    for c in compositions:
+        name = c.get("varName") or c.get("name", "")
+        if name and name not in nested and _clean_comp_name(name) not in nested \
+                and _clean_comp_name(c.get("name")) not in nested:
+            top_level.append(name)
+    return counts, top_level
+
+
 def _compute_diagnostics(module, compositions, line_map, pnl):
     """Compute diagnostics about the loaded model for the UI.
 
@@ -1008,15 +1075,16 @@ def _compute_diagnostics(module, compositions, line_map, pnl):
         "notices": [],
     }
 
-    # Count mechanisms and projections across all compositions
-    comp_names = []
-    for comp_data in compositions:
-        comp_names.append(comp_data.get("varName") or comp_data.get("name", ""))
-        for node in comp_data.get("nodes", []):
-            if node.get("kind") == "mechanism":
-                diagnostics["mechanismCount"] += 1
-        diagnostics["projectionCount"] += len(comp_data.get("projections", []))
+    # Count mechanisms and projections (#605): for each composition, with
+    # what is nested inside it, and for the whole file as the sum over its
+    # outermost compositions, so nothing nested is counted twice.
+    comp_names = [c.get("varName") or c.get("name", "") for c in compositions]
     diagnostics["compositionNames"] = comp_names
+    counts, top_level = composition_counts(compositions)
+    diagnostics["compositionCounts"] = counts
+    for name in top_level or comp_names:
+        diagnostics["mechanismCount"] += counts[name]["mechanismCount"]
+        diagnostics["projectionCount"] += counts[name]["projectionCount"]
 
     # Compute model complexity metrics
     total_params = 0
@@ -1058,9 +1126,11 @@ def _compute_diagnostics(module, compositions, line_map, pnl):
         "nestingDepth": nesting_depth,
     }
 
-    if len(compositions) > 1:
+    # #605 B12: only the outermost ones are top-level; one nested inside
+    # another is not.
+    if len(top_level) > 1:
         diagnostics["warnings"].append(
-            f"File has {len(compositions)} top-level compositions: {', '.join(comp_names)}. "
+            f"File has {len(top_level)} top-level compositions: {', '.join(top_level)}. "
             f"Use the composition selector in the toolbar to switch between them."
         )
 

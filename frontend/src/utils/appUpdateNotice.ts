@@ -15,9 +15,18 @@ export interface Dismissal {
   version: string;
   /** When "Later" was pressed, in ms since the epoch. */
   at: number;
+  /**
+   * What "Later" was pressed on (#605 B9): "ready" puts off the ready
+   * notice; anything else (an available update, a download) puts off only
+   * that, so the later "ready, Restart" still shows.
+   */
+  stage?: "ready";
 }
 
-/** Show the notice? Only for a waiting update not put off within the last day. */
+/**
+ * Show the notice? Only for a waiting update not put off within the last day.
+ * Later on "available" doesn't hide the later "ready" (#605 decision 5).
+ */
 export function shouldShowUpdateNotice(
   update: MacAppUpdate | null | undefined,
   dismissal: Dismissal | null,
@@ -25,6 +34,7 @@ export function shouldShowUpdateNotice(
 ): boolean {
   if (!update?.available || !update.version) return false;
   if (dismissal && dismissal.version === update.version && now - dismissal.at < UPDATE_NOTICE_SNOOZE_MS) {
+    if (update.readyToInstall && dismissal.stage !== "ready") return true;
     return false;
   }
   return true;
@@ -43,7 +53,8 @@ export function loadDismissal(s: Pick<Storage, "getItem"> | null = storage()): D
     const raw = s?.getItem(UPDATE_NOTICE_DISMISS_KEY);
     if (!raw) return null;
     const d = JSON.parse(raw);
-    return typeof d?.version === "string" && typeof d?.at === "number" ? d : null;
+    if (typeof d?.version !== "string" || typeof d?.at !== "number") return null;
+    return d.stage === "ready" ? { version: d.version, at: d.at, stage: "ready" } : { version: d.version, at: d.at };
   } catch {
     return null;
   }
@@ -53,8 +64,9 @@ export function saveDismissal(
   version: string,
   now: number,
   s: Pick<Storage, "setItem"> | null = storage(),
+  stage?: "ready",
 ): Dismissal {
-  const d = { version, at: now };
+  const d: Dismissal = stage ? { version, at: now, stage } : { version, at: now };
   try {
     s?.setItem(UPDATE_NOTICE_DISMISS_KEY, JSON.stringify(d));
   } catch {

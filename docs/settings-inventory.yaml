@@ -207,6 +207,19 @@ settings:
       assistant route answers 404 and the assistant's own "on" is cleared),
       and fully at the next start. Changing it needs the page secret (#381).
 
+  - id: show-graph-tab
+    label: Developer ▸ PsyNeuLink's show_graph tab ▸ Show PsyNeuLink's show_graph tab
+    keywords: ["show_graph", "show graph", "graphviz", "pdf", "tab", "compare"]
+    home: settings
+    section: developer
+    storage: browser localStorage (psyneuview.bottomTabs.showGraph; the Mac app keeps it)
+    control: setting-show-graph-tab
+    developer_only: true
+    notes: >-
+      Off by default (#856); separate from developer mode. On, the bottom panel
+      has a show_graph tab, PsyNeuLink's own drawing of the model, marked as a
+      developer's tab. Existing users get a one-time notice that it moved.
+
   - id: automatic-reports
     label: Developer ▸ Automatic problem reports ▸ Help fix problems automatically (being built)
     keywords: ["crash", "error", "telemetry", "usage", "privacy", "memory", "report", "send"]
@@ -1093,6 +1106,19 @@ settings:
       needs attention is in the toolbar either way: the unsaved ●, "read
       only", autosave that isn't saving, and editing your own PsyNeuLink
       checkout.
+
+  - id: status-bar-warnings
+    label: Appearance ▸ Status bar ▸ Warnings
+    keywords: ["warning badge", "warning count", "diagnostics", "model bar", "status line"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.appearance.statusBarWarnings)
+    control: setting-status-bar-warnings
+    notes: >-
+      Symbol (⚠ 1), the default, or Symbol and words (⚠ 1 warning) (#605):
+      how the bar under the toolbar shows the model's warning count, a yellow
+      badge whose tooltip is "1 warning: click to see it". A model that
+      didn't build shows "Didn't build" in the same badge, in red, either way.
 
   - id: reduce-motion
     label: Appearance ▸ Motion ▸ Reduce motion

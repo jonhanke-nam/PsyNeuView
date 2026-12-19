@@ -18,11 +18,13 @@ test("surfaces a reference model's version-mismatch warning in the Diagnostics b
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
 
   // The warning lives in the (persistent) Diagnostics bar — expand it and read.
-  // #109: no "click to expand" line; the bar's tooltip says it, and a click
-  // on the bar (away from the file-watch status at its right end) expands it.
+  // #109: no "click to expand" line; the toggle's tooltip says it (only the
+  // toggle's, #605 B1), and the bar shows the count as a yellow ⚠ 1.
   const bar = page.locator(".diagnostics-collapsed-bar");
-  await expect(bar).toHaveAttribute("data-tip", /click to expand/i);
+  const toggle = page.getByTestId("diagnostics-toggle");
+  await expect(toggle).toHaveAttribute("data-tip", /click to unfold/i);
   await expect(bar).toHaveAttribute("data-tone", "attention");
-  await bar.click({ position: { x: 20, y: 6 } });
+  await expect(page.getByTestId("diagnostics-warning-count")).toHaveText(/^⚠ \d+$/);
+  await toggle.click({ position: { x: 20, y: 6 } });
   await expect(page.getByText(/written for PsyNeuLink 0\.18/i)).toBeVisible({ timeout: 5000 });
 });

@@ -22,6 +22,7 @@ import { useNearLabels } from "@/stores/nearLabelStore";
 import { useGraphSettings } from "./graphSettingsStore";
 import { useExternalChangeStore } from "./externalChangeStore";
 import { useLayoutStore } from "./layoutStore";
+import { useLoadTimingStore } from "./loadTimingStore";
 import { graphNodeFor, isNodeRef, type Schedule } from "@/utils/schedule";
 import type { DanglingProjectionInfo, BrokenProjectionInfo, CompositionExecutionModeInfo, InputSet, LearningProfile, LabelsDicts } from "@/types/model";
 import { buildStepNodeValues, type StepNodeValues } from "@/utils/traceValues";
@@ -909,6 +910,13 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // Run panel starts clean. Same-file reloads (source edits, collapse
     // toggles) deliberately keep filePath stable and must not trip this — they
     // should preserve an existing run's results (#395, #433).
+    // #605 B4, B5: a different model's load time and auto-conversion aren't
+    // this one's. The routes that time a load or convert one set them again
+    // after this. Save As (keepPanels) is the same model under a new name.
+    if (changed && !keepPanels) {
+      useLoadTimingStore.getState().clear();
+      set({ starImportConverted: false });
+    }
     if (changed) {
       useGraphSettings.getState().resetCollapseSeed();
       get().clearTrace();
@@ -924,6 +932,10 @@ export const useModelStore = create<ModelState>((set, get) => ({
   // collapse toggles) deliberately do NOT call this, preserving their layout mode.
   markFreshOpen: () => {
     pendingFreshOpenLayout = true;
+    // #605 B4, B5: an explicit Open, even of the same path, starts with no
+    // load time and no auto-conversion until this open records its own.
+    useLoadTimingStore.getState().clear();
+    set({ starImportConverted: false });
     // An explicit Open is a new model even when the path is unchanged, so the
     // previous session's undo entries must not survive it either (#1091).
     resetHistoryForNewModel();

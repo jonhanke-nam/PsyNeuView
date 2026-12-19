@@ -50,7 +50,7 @@ import {
   type SaveDestination,
 } from "@/components/common/exportFormats";
 import { SettingsPanel } from "@/components/common/SettingsPanel";
-import { DeveloperBadge } from "@/components/common/DeveloperBadge";
+import { DeveloperLabel, developerTip } from "@/components/common/DeveloperBadge";
 import { DeveloperModeIndicator } from "./DeveloperModeIndicator";
 import { AppMenu, HelpMenu } from "./HelpMenu";
 import { TutorialsMenu, openTutorialsList } from "./TutorialsMenu";
@@ -433,15 +433,11 @@ export function Toolbar() {
   const tourRunning = useTourStore((s) => s.activeTourId !== null);
   const sectionVisible = (id: string) =>
     isSectionVisible(id, { developerMode, tourRunning, shown: shownDevSections });
-  // #1291: a section on the menu only because of developer mode says so.
-  const sectionLabel = (id: SectionId) => (
-    <>
-      {SECTION_LABELS[id]}
-      {isShownOnlyByDeveloperMode(id, { developerMode, tourRunning, shown: shownDevSections }) && (
-        <DeveloperBadge />
-      )}
-    </>
-  );
+  // #1291, #856: a section on the menu only because of developer mode says
+  // so: a purple name, and a tooltip that starts "Developer:".
+  const devOnly = (id: SectionId) => isShownOnlyByDeveloperMode(id, { developerMode, tourRunning, shown: shownDevSections });
+  const sectionLabel = (id: SectionId) =>
+    devOnly(id) ? <DeveloperLabel>{SECTION_LABELS[id]}</DeveloperLabel> : SECTION_LABELS[id];
 
   useEffect(() => {
     const refresh = () => {
@@ -549,7 +545,8 @@ export function Toolbar() {
             ? "2px solid transparent"
             : undefined,
       }}
-      data-tip={opts?.title ?? "Drag to reorder this section"}
+      // #856: a section there only because of developer mode says so first.
+      data-tip={(devOnly(id as SectionId) ? developerTip : (t: string) => t)(opts?.title ?? "Drag to reorder this section")}
     >
       <button
         onClick={() => toggleSection(id)}
@@ -2495,12 +2492,11 @@ export function Toolbar() {
               <MenuItem
                 testId="open-menu-dev-tests"
                 tone="developer"
-                tip="Browse PsyNeuLink pytest tests and open one as a standalone model (#274)"
+                tip={developerTip("Browse PsyNeuLink pytest tests and open one as a standalone model (#274)")}
                 onSelect={() => { setDropdownOpen(false); setDevTestsOpen(true); }}
                 label={
                   <>
-                    Developer / Tests…
-                    <DeveloperBadge />
+                    <DeveloperLabel>Developer / Tests…</DeveloperLabel>
                     {pnlSectionSource && (
                       <span
                         data-testid="open-menu-section-source"
@@ -2777,7 +2773,8 @@ export function Toolbar() {
       </span>
 
       {/* An app update is waiting (PsyNeuView-MacApp#6). Inside the Mac app
-          only; renders nothing otherwise. */}
+          only; renders nothing otherwise. It draws in its own row under the
+          status bar, never here (#605); mounted here for its bridges. */}
       <AppUpdateNotice />
 
       {/* Who else is on this instance (#1082). Renders nothing when alone or
