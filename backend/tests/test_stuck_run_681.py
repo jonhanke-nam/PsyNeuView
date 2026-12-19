@@ -60,7 +60,7 @@ def test_the_time_limit_stops_a_run_that_never_ends_and_says_why(monkeypatch, no
     assert detail["run_stopped"] == "time"
     assert (detail["trial"], detail["total"]) == (2, 2)
     text = detail["message"]
-    assert "after 5 seconds" in text and "trial 2 of 2" in text
+    assert text.startswith("Stopped at the 5-second limit for a run, during trial 2 of 2; 1 of 2 trials finished.")  # #882
     assert "Every input on trial 2 is zero" in text
     assert "'decision' (a DDM)" in text and "threshold of 100" in text
     # The trial that finished is kept.

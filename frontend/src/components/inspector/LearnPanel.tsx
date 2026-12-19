@@ -36,6 +36,7 @@ import { useT } from "@/i18n/language";
 import { formatMetricValue, isLearnable, learnGridNodes, learnMetric } from "@/utils/learnPlan";
 import { PnlCallLine } from "./PnlCallLine";
 import { TrainedWeightsLine } from "./TrainedWeightsLine";
+import { learnStoppedText } from "@/utils/timeLimits";
 import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
@@ -106,6 +107,8 @@ interface JobResult {
   // #683: the training diverged — its loss became infinite ("inf") or stopped
   // being a number ("nan") at this epoch. Its weights were not kept.
   diverged?: { epoch: number | null; value: "inf" | "nan" } | null;
+  /** #882: stopped (Stop learning, or its time limit) after some epochs; their weights are kept. */
+  stopped?: { epochsFinished: number; epochs: number; reason: "stopped" | "time"; limit?: number } | null;
   epochs: number;
   learningRate: number | null;
   numTrials: number;
@@ -1004,7 +1007,12 @@ export function LearnPanel() {
               smaller learning rate.
             </span>
           )}
-          {phase === "done" && (
+          {phase === "done" && result?.stopped && (
+            <span data-testid="learn-stopped" style={{ color: "var(--pnv-warning-text)", fontWeight: 600 }}>
+              {learnStoppedText(result.stopped)}
+            </span>
+          )}
+          {phase === "done" && !result?.stopped && (
             <span style={{ color: "var(--pnv-success)", fontWeight: 600 }}>
               Training complete — final {metricWord}{" "}
               {formatMetricValue(result?.finalLoss)} after{" "}
@@ -1037,7 +1045,11 @@ export function LearnPanel() {
           {phase === "done" && (
             <PnlCallLine call={result?.pnlCall} reason={result?.executionModeReason} />
           )}
-          {phase === "canceled" && <span style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>Learning stopped.</span>}
+          {phase === "canceled" && (
+            <span data-testid="learn-stopped" style={{ color: "var(--pnv-warning)", fontWeight: 600 }}>
+              Learning stopped. No epoch had finished, so nothing was learned.
+            </span>
+          )}
           {phase === "error" && (
             <span style={{ color: "var(--pnv-danger)", whiteSpace: "pre-wrap" }}>{error}</span>
           )}
@@ -1313,3 +1325,4 @@ function NodeGrid({
     </div>
   );
 }
+

@@ -67,7 +67,7 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
     : [];
   if (!filePath || (tab === "run" && !canLearn && !learned)) return null;
 
-  const act = async (what: "reset" | "save" | "keep") => {
+  const act = async (what: "reset" | "save" | "keep" | "go-back") => {
     setBusy(true);
     try {
       // Keep applies to the code that will run (unsaved edits included).
@@ -79,9 +79,16 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
         addNotification("success", `Saved the trained weights to ${names}, beside the model.`, 6000);
       } else if (what === "reset") {
         addNotification("info", "Reset to the code's weights. The next Run or Learn starts from them.", 5000);
+      } else if (what === "go-back") {
+        addNotification("info", "Went back to the weights from before that learning. The next Run or Learn starts from them.", 5000);
       }
     } catch (e) {
-      const doing = { save: "save the trained weights", reset: "reset the weights", keep: "keep the learned weights" }[what];
+      const doing = {
+        save: "save the trained weights",
+        reset: "reset the weights",
+        keep: "keep the learned weights",
+        "go-back": "go back to the earlier weights",
+      }[what];
       addNotification("error", `Couldn't ${doing}: ${e instanceof Error ? e.message : e}`);
     } finally {
       setBusy(false);
@@ -160,6 +167,18 @@ export function TrainedWeightsLine({ tab }: { tab: "learn" | "run" }) {
           onClick={() => void act("reset")}
         >
           Reset to the code's weights
+        </Button>
+      )}
+      {/* #882: a stopped learning kept what it learned; it can be undone. */}
+      {learned && tab === "learn" && status?.lastStopped && status?.canGoBack && (
+        <Button
+          kind="link"
+          disabled={busy}
+          data-testid="learn-weights-go-back"
+          data-tip="The stopped learning kept the weights from the epochs that finished. Put back the weights the model had before it."
+          onClick={() => void act("go-back")}
+        >
+          Go back to the weights before this learning
         </Button>
       )}
       {learned && tab === "learn" && (

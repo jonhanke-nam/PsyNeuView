@@ -122,7 +122,7 @@ test("Add trial copies the last trial; Stop run, ⌘. and Still running's Stop a
   expect((await page.request.post("/api/settings/run-time-limit", { data: { seconds: 5 } })).ok()).toBe(true);
   await startRun(panel, added);
   const alert = panel.getByRole("alert");
-  await expect(alert).toContainText(`The run was stopped after 5 seconds, the time limit for a run, during trial ${added} of ${added}.`, { timeout: 30_000 });
+  await expect(alert).toContainText(`Stopped at the 5-second limit for a run, during trial ${added} of ${added}; ${had} of ${added} trials finished.`, { timeout: 30_000 });
   await expect(alert).toContainText(`Every input on trial ${added} is zero.`);
   await expect(alert).toContainText("'decision' (a DDM) keeps going until its evidence reaches its threshold of 100.");
   await shot(page, "05-time-limit-says-which-trial-and-why", panel);

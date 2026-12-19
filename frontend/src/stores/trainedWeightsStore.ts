@@ -36,6 +36,10 @@ export interface WeightsStatus {
   offerSaved: boolean;
   /** Set when a Learn's weights weren't kept (it diverged). */
   notKept?: string;
+  /** #882: the last learning can be undone ("Go back to the weights before this learning"). */
+  canGoBack?: boolean;
+  /** #882: the last learning was stopped (Stop learning, or its limit) and kept what it learned. */
+  lastStopped?: boolean;
 }
 
 /**

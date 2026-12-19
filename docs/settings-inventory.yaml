@@ -543,6 +543,18 @@ settings:
       Run tab says which trial was running and the likely cause.
       PSYNEUVIEW_RUN_SECONDS overrides it (tests, launchers).
 
+  - id: learn-time-limit
+    label: General ▸ Running models ▸ Stop learning after N minutes
+    keywords: ["timeout", "time limit", "stop", "learn", "learning", "training", "epochs"]
+    home: settings
+    section: general
+    storage: backend (~/.psyneuview.json, "learn_time_limit", in seconds)
+    control: setting-learn-time-limit
+    notes: >-
+      Whole minutes, 1 to 1440, default 10 (#882); Learn's own limit, beside
+      Run's. Learning that takes longer is stopped and keeps the weights of
+      the epochs that finished. PSYNEUVIEW_LEARN_SECONDS overrides it (tests).
+
   - id: pass-limit
     label: General ▸ Running models ▸ Stop a trial after N passes
     keywords: ["pass limit", "passes", "safety limit", "stuck", "never ends", "threshold", "stopped"]

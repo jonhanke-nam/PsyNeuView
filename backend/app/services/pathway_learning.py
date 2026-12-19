@@ -330,6 +330,11 @@ def train(
             trial_started[0] = None
         if objectives:
             after_trial()
+        # #882: a stopped training ends at the end of a trial (a no-op
+        # unless Stop was asked for in a job).
+        from app.services import learn_stop
+
+        learn_stop.check()
 
     learn_kwargs = {
         "execution_mode": exec_mode,

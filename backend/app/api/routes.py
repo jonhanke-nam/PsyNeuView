@@ -2206,7 +2206,11 @@ async def run_progress_endpoint(progress_id: str):
     entry = run_progress.get(progress_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="No run in progress with that id")
-    return {"trial": entry["trial"], "total": entry["total"], "seconds": entry["seconds"]}
+    from app.services import sandbox
+
+    # #882: the run's limit now, Keep going included, for "42 s of 2 min".
+    return {"trial": entry["trial"], "total": entry["total"], "seconds": entry["seconds"],
+            "limit": sandbox.run_limit_now()}
 
 
 @router.post("/model/run")
@@ -2227,7 +2231,7 @@ async def run_model_endpoint(request: RunModelRequest):
     # #681: every run follows its trials, so a run stopped by Stop or its time
     # limit can say which trial was running, why it may not end, and keep the
     # trials that finished.
-    seen: dict = {"trial": 0, "outputs": [], "waits": []}
+    seen: dict = {"trial": 0, "outputs": [], "waits": [], "carries": []}
 
     def on_progress(ev):
         if isinstance(ev.get("trial"), int):
@@ -2236,6 +2240,8 @@ async def run_model_endpoint(request: RunModelRequest):
                 seen["outputs"].append({"trial": ev["trial"] - 1, "output": ev["output"]})
         if isinstance(ev.get("waits"), list):
             seen["waits"] = ev["waits"]
+        if isinstance(ev.get("carries"), list):
+            seen["carries"] = ev["carries"]
         if progress_id:
             run_progress.update(progress_id, ev)
 
@@ -2315,7 +2321,7 @@ def _run_stopped(result: dict, inputs: dict, seen: dict, total: int) -> HTTPExce
     if reason == run_time_limit.TIME:
         cause = run_time_limit.likely_cause(seen["waits"], inputs, finished) if running else None
         message = run_time_limit.time_limit_message(result.get("time_limit") or run_time_limit.run_seconds(),
-                                                     running, total or None, cause)
+                                                     running, total or None, cause, finished=finished)
         status = 422
     else:
         message = run_time_limit.stopped_message(running, total or None)
@@ -2328,7 +2334,24 @@ def _run_stopped(result: dict, inputs: dict, seen: dict, total: int) -> HTTPExce
         "total": total,
         "time_limit": result.get("time_limit"),
         "partialResults": seen["outputs"],
+        # #882: whether the trials that didn't finish can be run on their own.
+        "rest": run_time_limit.rest_of_run(seen["carries"], finished, total),
     })
+
+
+class ExtendRunRequest(BaseModel):
+    seconds: int | None = None  # None: as long again as the setting
+
+
+@router.post("/model/extend-run")
+async def extend_model_run(request: ExtendRunRequest):
+    """Keep going (#882): give the run in flight more time before its limit
+    stops it. ``limit`` is its limit now, in seconds, or None when no run
+    is going (it finished meanwhile)."""
+    from app.services import run_time_limit, sandbox
+
+    seconds = request.seconds if request.seconds and request.seconds > 0 else run_time_limit.run_seconds()
+    return {"limit": sandbox.extend_run(min(seconds, app_settings.RUN_LIMIT_MAX_SECONDS))}
 
 
 @router.post("/model/stop-run")
@@ -2363,6 +2386,25 @@ async def set_run_time_limit_setting(request: RunTimeLimitRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return await get_run_time_limit_setting()
+
+
+@router.get("/settings/learn-time-limit")
+async def get_learn_time_limit_setting():
+    """Settings ▸ General ▸ Running models (#882): seconds before a training is stopped."""
+    from app.services import jobs
+
+    return {"seconds": app_settings.get_learn_time_limit(), "effective": jobs.learn_seconds(),
+            "min": app_settings.LEARN_LIMIT_MIN_SECONDS, "max": app_settings.LEARN_LIMIT_MAX_SECONDS,
+            "default": app_settings.LEARN_LIMIT_DEFAULT_SECONDS}
+
+
+@router.post("/settings/learn-time-limit")
+async def set_learn_time_limit_setting(request: RunTimeLimitRequest):
+    try:
+        app_settings.set_learn_time_limit(request.seconds)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return await get_learn_time_limit_setting()
 
 
 class PassLimitRequest(BaseModel):
@@ -2466,6 +2508,16 @@ def reset_weights(request: WeightsRequest):
     """Reset to the code's weights: drop the session's learned weights."""
     dropped = trained_weights.session_weights.reset(request.file_path)
     return {"reset": dropped, **trained_weights.status(request.file_path)}
+
+
+@router.post("/model/weights/go-back")
+def go_back_weights(request: WeightsRequest):
+    """Go back to the weights before the last learning (#882): after a
+    stopped training, undo what it kept. 409 when there is nothing to go
+    back to."""
+    if not trained_weights.session_weights.go_back(request.file_path):
+        raise HTTPException(status_code=409, detail="There is no earlier learning to go back to.")
+    return trained_weights.status(request.file_path)
 
 
 @router.post("/model/weights/keep")
@@ -2651,8 +2703,26 @@ async def job_events(job_id: str):
 
 @router.delete("/jobs/{job_id}")
 async def cancel_job(job_id: str):
-    """Cancel a queued/running job (kills its worker process)."""
+    """Stop a queued/running job: Stop learning, or ⌘. (#882). A training
+    is asked to stop and keeps the weights of the epochs that finished; one
+    that doesn't answer in time is ended."""
     job = job_manager.cancel(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=f"Unknown job: {job_id}")
+    return job.snapshot()
+
+
+class ExtendJobRequest(BaseModel):
+    seconds: int | None = None  # None: as long again as the setting
+
+
+@router.post("/jobs/{job_id}/extend")
+async def extend_job(job_id: str, request: ExtendJobRequest):
+    """Keep going (#882): more time for a training before its limit stops it."""
+    from app.services import jobs
+
+    seconds = request.seconds if request.seconds and request.seconds > 0 else jobs.learn_seconds()
+    job = job_manager.extend(job_id, min(seconds, app_settings.LEARN_LIMIT_MAX_SECONDS))
     if job is None:
         raise HTTPException(status_code=404, detail=f"Unknown job: {job_id}")
     return job.snapshot()
