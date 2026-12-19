@@ -546,7 +546,8 @@ function TabButton({
       data-secondary={secondary ? "true" : undefined}
       data-developer={developer ? "true" : undefined}
       // The tag is part of the name, spaced, as read aloud and in the activity log.
-      aria-label={tag ? `${label} ${tag}` : undefined}
+      // #856: a developer's tab says so in its name too, not only in purple.
+      aria-label={developer ? `${label}, developer tab` : tag ? `${label} ${tag}` : undefined}
       // Stable handle for the tabs: "Run State" -> tab-run-state. Tests and
       // guided walkthroughs both need to point at a tab without matching on
       // its visible label, which is free to be reworded.

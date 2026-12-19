@@ -136,6 +136,20 @@ mode**. One the user switched on in Settings, or one a running walkthrough
 opened, is shown for a different reason and is not marked
 (`isShownOnlyByDeveloperMode` in `frontend/src/stores/openMenuOrder.ts`).
 
+A **tab** that a developer's setting adds would be crowded by the badge, so
+it is marked by its look instead, set in one place (`DEVELOPER_TAB_STYLE` in
+`DeveloperBadge.tsx`; for now its label in the developer purple), with a
+tooltip that starts *"Developer tab:"* and an accessible name ending
+*", developer tab"*. The top of Settings ▸ Developer says what the purple
+means: *"Purple marks developer things. Tabs and menu items for developers
+have purple names, and developer settings carry the purple Developer badge.
+Regular users don't need them."* The developer-only things outside
+Settings that a setting of their own adds, independent of developer mode:
+
+- **The bottom panel's show_graph tab**, PsyNeuLink's own drawing of the
+  model, with **Settings ▸ Developer ▸ PsyNeuLink's show_graph tab** on (#856;
+  off by default).
+
 In the inventory, a developer-only setting has `developer_only: true` and its
 section is `developer`; the check enforces that.
 

@@ -27,7 +27,7 @@ const NOTICE_DELAY_MS = 1500;
 
 /** Bring the setting's checkbox into view once Settings has drawn it. */
 function scrollToSetting(tries = 20) {
-  const el = document.querySelector<HTMLElement>('[data-testid="setting-show-graph-tab"]');
+  const el = document.getElementById("show-graph-tab-toggle");
   if (el) {
     el.scrollIntoView({ block: "center" });
     el.focus();

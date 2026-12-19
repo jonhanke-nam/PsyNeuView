@@ -120,4 +120,4 @@ export const SHOW_GRAPH_SETTING_PATH = "Settings ▸ Developer ▸ Show PsyNeuLi
 
 /** The tab's tooltip, and the line at the top of its panel. */
 export const SHOW_GRAPH_TAB_NOTE =
-  "PsyNeuLink's own drawing of the model, for checking PsyNeuView's graph against it. A developer's setting: Settings ▸ Developer.";
+  "Developer tab: PsyNeuLink's own drawing of the model, for checking PsyNeuView's graph against it. Purple marks developer things. Turn it off in Settings ▸ Developer.";
