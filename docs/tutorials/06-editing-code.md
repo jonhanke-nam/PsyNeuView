@@ -26,6 +26,21 @@ save, the canvas rebuilds accordingly.
 
 ![After editing and saving, the canvas reflects the new source](assets/code/02-after.png)
 
+## 3. How the code looks
+
+**Settings ▸ Appearance ▸ Code editor** sets how the editor draws the code:
+
+- **Code colors:** **Classic** (the default) or **Calm**, which draws comments
+  in gray and docstrings in green italics, so a model's description doesn't
+  read like an error.
+- **Wrapped lines:** a line too long for the editor goes on below, starting
+  at the left edge (the default). **Indent them** sets the wrapped part four
+  characters in, so each numbered line reads as one block. **Don't wrap**
+  keeps long lines on one row; the editor scrolls sideways.
+
+The editor's own **− A +** sets the size of its text. Press **⌘F** / **Ctrl+F**
+to find text in the code (and, in a model you can edit, to replace it).
+
 ---
 
 ## What you can expect
