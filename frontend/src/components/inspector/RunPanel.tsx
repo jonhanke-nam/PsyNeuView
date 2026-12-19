@@ -2441,7 +2441,7 @@ function RecentRunsList({
                 <Button
                   kind="small" size="icon"
                   className="pnv-remove-x"
-                  style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
+            style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
                   onClick={() => removeRecord(r.id)}
                   data-tip="Remove this run from history"
                   aria-label="Remove this run from history"
@@ -2560,7 +2560,7 @@ function InputNodeEditor({
           <Button
             kind="small" size="icon"
             className="pnv-remove-x"
-                  style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
+            style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
             onClick={() => onRemoveTrial(t)}
             disabled={cells.length <= 1}
             data-tip="Remove this trial"
@@ -3054,7 +3054,7 @@ function TrialGroupedEditor({
             <Button
               kind="small" size="icon"
               className="pnv-remove-x"
-                  style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
+            style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
               onClick={() => onRemoveTrial(t)}
               disabled={trialCount <= 1}
               data-tip="Remove this trial"
@@ -3221,6 +3221,25 @@ function TrialOutputs({
     }
     card.scrollIntoView({ block: "start", behavior: motionReduced() ? "auto" : "smooth" }); // #637
   }, [activeTrialIdx]);
+
+  // #611: a run no longer starts stepping by itself, so the effect above no
+  // longer brings a finished run's results into view. Bring the first result
+  // (the first card, or the grid) to the top of the panel when new results
+  // arrive and nothing is being stepped through, unless it is already in view.
+  useEffect(() => {
+    if (useModelStore.getState().traceStep !== null) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = document.querySelector('[data-testid="run-panel"]');
+      const first =
+        panel?.querySelector('[data-testid="run-trial-card-1"]') ?? panel?.querySelector('[data-testid="run-per-trial"]');
+      if (!panel || !first) return;
+      const c = first.getBoundingClientRect();
+      const p = panel.getBoundingClientRect();
+      if (c.top >= p.top && c.bottom <= p.bottom) return;
+      first.scrollIntoView({ block: "start", behavior: motionReduced() ? "auto" : "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [results]);
 
   // #413: the cards' "Trial N" buttons are one tab stop (roving tabindex):
   // Tab lands on the last one focused, else the current trial's, else the
