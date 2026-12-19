@@ -23,6 +23,7 @@ import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import {
   CLOSE_AFTER_S,
   SHOW_AFTER_S,
+  stopsAtS,
   duration,
   nearLimit,
   progressWords,
@@ -119,7 +120,7 @@ export function ExecutionNotice() {
         </div>
         <div data-testid="execution-notice-limit" style={quiet}>
           {going.limitS != null
-            ? `Stops at ${duration(going.limitS)} unless you keep going.`
+            ? `Stops at ${duration(stopsAtS(going)!)} unless you keep going.`
             : "No time limit."}{" "}
           <Button
             kind="link"

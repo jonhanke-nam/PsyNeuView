@@ -1,5 +1,6 @@
 """Tests for the async job layer (#535, L2)."""
 
+import json
 import time
 from pathlib import Path
 
@@ -194,3 +195,30 @@ def test_json_safe_replaces_non_finite_numbers_and_says_so():
     assert out["diverged"] == {"epoch": 2, "value": "inf"} and out["nonFinite"] is True
     assert out["epochLosses"] == [1.0, None, None] and "trainedWeights" not in out
     assert "diverged" not in safe_learn_result({"epochLosses": [1.0, 0.5]})
+
+
+def test_a_live_stream_stays_open_past_the_training_event():
+    """#882: "training" (the training itself has begun) is not an ending. The
+    stream once closed on any event but progress, so the page fell back to
+    the snapshot of a training still going (caught by CI on #894)."""
+    import threading
+
+    from app.services import jobs
+
+    job = jobs.Job("learn", {}, {})
+    jobs.job_manager._jobs[job.id] = job
+
+    def feed():
+        while not job._subscribers:
+            time.sleep(0.01)
+        job.training_started()
+        job.add_progress({"epoch": 1, "epochs": 1, "loss": 0.5})
+        job.finish("done", result={"epochLosses": [0.5]})
+
+    threading.Thread(target=feed, daemon=True).start()
+    events = []
+    with client.stream("GET", f"/api/jobs/{job.id}/events") as stream:
+        for line in stream.iter_lines():
+            if line.startswith("data: "):
+                events.append(json.loads(line[len("data: "):])["type"])
+    assert events == ["training", "progress", "done"]

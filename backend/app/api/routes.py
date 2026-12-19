@@ -68,7 +68,7 @@ def _attach_dangling(model: dict, source: str) -> dict:
     model["danglingProjections"] = find_dangling_projections(source)
     return model
 from app.services.executor import run_model, get_input_nodes, learn_model
-from app.services.jobs import job_manager, build_provenance
+from app.services.jobs import ONGOING_EVENTS, build_provenance, job_manager
 from app.services.json_safe import safe_learn_result
 from app.services import sandbox, worker_crashes
 from app.services import run_progress
@@ -2683,7 +2683,7 @@ async def job_events(job_id: str):
         try:
             for ev in replay:
                 yield f"data: {json_mod.dumps(ev)}\n\n"
-                if ev["type"] != "progress":
+                if ev["type"] not in ONGOING_EVENTS:
                     return
             while live_queue is not None:
                 try:
@@ -2692,7 +2692,7 @@ async def job_events(job_id: str):
                     yield ": keep-alive\n\n"
                     continue
                 yield f"data: {json_mod.dumps(ev)}\n\n"
-                if ev["type"] != "progress":
+                if ev["type"] not in ONGOING_EVENTS:
                     return
         finally:
             if live_queue is not None:
