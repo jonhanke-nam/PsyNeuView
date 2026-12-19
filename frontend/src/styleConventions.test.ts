@@ -50,7 +50,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   // chip styled by layout/badgeChip.ts, like the other badges there (#522).
   "components/inspector/InspectorPanel.tsx": { count: 1, what: "the node's name at the top, a field drawn as the title (#699)" },
   "components/inspector/scheduling/ScheduleWords.tsx": { count: 1, what: "a node's name within a schedule's sentence, which selects it (#770)" },
-  "components/inspector/OutputChart.tsx": { count: 1, what: "the Trials / Time steps segments above the outputs chart (#868)" },
+  "components/inspector/OutputChart.tsx": { count: 1, what: "the Trials / Timesteps segments above the outputs chart (#868)" },
   "components/inspector/RunPanel.tsx": {
     count: 8,
     what:
@@ -107,10 +107,6 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/graph/CompositionNode.tsx": { count: 3, what: "a frame's ⤵ enter, ▣ inset toggle and − collapse" },
   "components/graph/GSCLegend.tsx": { count: 2, what: "the Legend button that shows a hidden legend, and the open legend's title, the handle it is dragged by (#593)" },
   "components/graph/GraphCanvas.tsx": { count: 1, what: "Compare with that version, in the stale-graph banner" },
-  "components/graph/TraceControls.tsx": {
-    count: 8,
-    what: "the trace bar's ⏮ ◀ ▶ ⏭ (4), its run / trial segments (2), ▶ Auto-play / ⏸ Pause (1, #338) and ✕ clear (1), at the bar's size",
-  },
   "App.tsx": { count: 2, what: "a bottom-panel tab (the panel's collapse is its edge handle now, #418), and the panel's dock button (#533)" },
   "components/graph/PaletteSidebar.tsx": {
     count: 2,
@@ -137,7 +133,6 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/graph/GraphMenus.tsx": { count: 1, what: "a menu row, as NodeContextMenu's (#261)" },
   "components/graph/PortChooser.tsx": { count: 1, what: "a menu row, as NodeContextMenu's (#253)" },
   "components/graph/ProjectionDirectionChooser.tsx": { count: 1, what: "a menu row, as PortChooser's (#618)" },
-  "components/graph/OffscreenNodesIndicator.tsx": { count: 1, what: "the off-screen notice over the canvas, which fits the graph" },
   "components/common/Combobox.tsx": { count: 1, what: "the ▼ inside the field that opens its list" },
 };
 
@@ -151,7 +146,6 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
 const BARE_MONOSPACE_PENDING = new Set([
   "components/graph/ProjectionEdge.tsx",
   "components/graph/GSCEdge.tsx",
-  "components/graph/MechanismNode.tsx",
   "components/graph/CIMNode.tsx",
   "components/graph/DanglingNode.tsx",
   "components/graph/GraphCanvas.tsx",
