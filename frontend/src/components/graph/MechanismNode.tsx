@@ -22,7 +22,16 @@ import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
 import { STALE_STYLE } from "@/stores/runStaleness";
 import { useRunResults } from "@/stores/runResultsStore";
-import { outputLabelText, outputLabelTitle, pillLabels as pnlPillLabels } from "@/utils/resultLabels";
+import {
+  nearestLabel,
+  nearLabelText,
+  nearLabelTitle,
+  outputLabelText,
+  outputLabelTitle,
+  pillLabels as pnlPillLabels,
+} from "@/utils/resultLabels";
+import { portLabels as pnlPortLabels } from "@/utils/pnlLabels";
+import { nearLabelsOn, useNearLabels } from "@/stores/nearLabelStore";
 import { ranAtStep } from "@/utils/stepHighlight";
 import { ValueGrid, poolValues, useNodeGrid } from "@/components/common/ValueGrid";
 import { useValueViews, valueViewFor } from "@/stores/valueViewStore";
@@ -571,6 +580,14 @@ export const MechanismNode = memo(function MechanismNode({
     : pillInputLabel
       ? `PsyNeuLink input label: this trial was given "${pillInputLabel}"`
       : null;
+  // #541: with the node's "nearest label" switch on, a value that matches no
+  // output label shows the nearest one, `≈ red`, fainter. One output port
+  // only, so the port is never guessed.
+  const nearOn = useNearLabels((s) => nearLabelsOn(s.on, d.label, d.varName));
+  const pillNear =
+    nearOn && !pillLabelText && activeValue !== undefined && (d.outputPorts?.length ?? 1) === 1
+      ? nearestLabel(activeValue, pnlPortLabels(d.labelsDicts, "output", 0))
+      : null;
 
   // #1387: a node shown as a grid (chosen in the Run panel or Run State)
   // draws its value in the pill as a tiny grid, one text line tall so the
@@ -1079,6 +1096,15 @@ export const MechanismNode = memo(function MechanismNode({
                 {pillLabelText}
               </span>
             )}
+            {pillNear && (
+              <span
+                data-testid={`value-pill-label-${d.label}-near`}
+                data-label-match="near"
+                style={{ fontStyle: "italic", opacity: 0.7, marginRight: 4 }}
+              >
+                {nearLabelText(pillNear)}
+              </span>
+            )}
             {pillGrid && pillCell ? (
               <>
                 {/* A zero-width space holds the text line, so the pill is
@@ -1140,6 +1166,11 @@ export const MechanismNode = memo(function MechanismNode({
               {pillLabelTitle && (
                 <div data-testid={`value-pill-label-title-${d.label}`} style={{ whiteSpace: "normal", maxWidth: 320 }}>
                   {pillLabelTitle}
+                </div>
+              )}
+              {pillNear && (
+                <div data-testid={`value-pill-label-title-${d.label}-near`} style={{ whiteSpace: "normal", maxWidth: 320 }}>
+                  {nearLabelTitle(pillNear)}
                 </div>
               )}
               {/* If labels exist + match the value shape, show one row per

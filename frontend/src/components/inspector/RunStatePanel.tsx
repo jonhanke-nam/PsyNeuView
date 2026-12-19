@@ -294,7 +294,11 @@ export function RunStatePanel() {
                             <span data-tip={formatTraceValue(p.value, 1000)}>
                               {formatLabeledValue(p.value, p.labels, { maxLen: 1000 })}
                             </span>
-                            <OutputLabelTag labels={outLabels(p.value, pi)} testId={`runstate-label-${key}-${pi}`} />
+                            <OutputLabelTag
+                              labels={outLabels(p.value, pi)}
+                              testId={`runstate-label-${key}-${pi}`}
+                              nearFrom={{ node: meta, names: [node], value: p.value, port: pi }}
+                            />
                             {typed && typed.length === ports.length && (
                               <InputLabelTag label={typed[pi]} testId={`runstate-input-label-${key}-${pi}`} />
                             )}
@@ -513,7 +517,7 @@ function SingleValueRow({
           <div style={{ display: "flex", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
             <ValueGrid grid={grid} cell={14} node={key} testId={`runstate-value-grid-${key}`} />
             <GridLegend scale={grid.scale} testId={`runstate-value-legend-${key}`} />
-            <OutputLabelTag labels={outputLabels} testId={`runstate-label-${key}`} />
+            <OutputLabelTag labels={outputLabels} testId={`runstate-label-${key}`} nearFrom={{ node: meta, names: [node], value, port: 0 }} />
             <InputLabelTag label={inputLabel} testId={`runstate-input-label-${key}`} />
           </div>
         ) : (
@@ -521,7 +525,7 @@ function SingleValueRow({
              still carries the full string for a quick hover-copy if needed. */
           <>
             {text}
-            <OutputLabelTag labels={outputLabels} testId={`runstate-label-${key}`} />
+            <OutputLabelTag labels={outputLabels} testId={`runstate-label-${key}`} nearFrom={{ node: meta, names: [node], value, port: 0 }} />
             <InputLabelTag label={inputLabel} testId={`runstate-input-label-${key}`} />
           </>
         )}

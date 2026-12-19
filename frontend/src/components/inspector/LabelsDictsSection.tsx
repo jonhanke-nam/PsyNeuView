@@ -18,6 +18,8 @@
 import { portPosition } from "@/utils/portWording";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/common/Button";
+import { nearLabelsOn, useNearLabels } from "@/stores/nearLabelStore";
+import { chooseNearLabels } from "@/utils/nearLabelSave";
 import { DisclosureDetails } from "@/components/common/Disclosure";
 import type { LabelsDictGroup, LabelsDicts, PortInfo } from "@/types/model";
 import {
@@ -308,6 +310,7 @@ function OneKind({
   busy,
   setEditing,
   commit,
+  nearNode,
 }: {
   kind: LabelKind;
   groups: LabelsDictGroup[];
@@ -317,6 +320,8 @@ function OneKind({
   busy: boolean;
   setEditing: (e: Editing) => void;
   commit: (kind: LabelKind, port: number, from: string | null, to: EditLabel | null) => void;
+  /** #541: the node's name, for its "nearest label" switch (output labels only). */
+  nearNode?: string | null;
 }) {
   const count = groups.reduce((n, g) => n + g.labels.length, 0);
   const ports = edit ? (kind === "input" ? edit.inputPorts : edit.outputPorts) : [];
@@ -387,7 +392,37 @@ function OneKind({
           {OUTPUT_PORT_NOTE}
         </div>
       )}
+      {kind === "output" && nearNode && count > 0 && <NearLabelSwitch node={nearNode} s={s} />}
     </DisclosureDetails>
+  );
+}
+
+/** What the "nearest label" switch says it does, on hover (#541). */
+export const NEAR_LABEL_TIP =
+  "PsyNeuLink names a value only when it matches an output label exactly. With this on, a value " +
+  "that matches none shows the nearest label as “≈ red”, in a fainter style, with its " +
+  "Euclidean distance in the tooltip. That is PsyNeuView's reading, not PsyNeuLink's: an exact " +
+  "match still shows as plain “red”. Off: only PsyNeuLink's own labels show. Kept with this " +
+  "model's layout.";
+
+/** #541: one node's switch for showing the nearest output label, off by default. */
+function NearLabelSwitch({ node, s }: { node: string; s: (base: number) => number }) {
+  const on = useNearLabels((st) => nearLabelsOn(st.on, node));
+  return (
+    <label
+      data-testid="labels-output-near-switch-label"
+      data-tip={NEAR_LABEL_TIP}
+      style={{ display: "flex", alignItems: "center", gap: 4, fontSize: s(12), color: "var(--pnv-text-secondary)", cursor: "pointer", marginTop: 4 }}
+    >
+      <input
+        type="checkbox"
+        data-testid="labels-output-near-switch"
+        checked={on}
+        onChange={(e) => chooseNearLabels(node, e.target.checked)}
+        style={{ margin: 0 }}
+      />
+      Show the nearest label (≈) for other values
+    </label>
   );
 }
 
@@ -395,9 +430,12 @@ export function LabelsDictsSection({
   labelsDicts,
   fontScale = 1,
   edit,
+  nearNode,
 }: {
   labelsDicts?: LabelsDicts | null;
   fontScale?: number;
+  /** #541: the node's name, for its "nearest label" switch. */
+  nearNode?: string | null;
   /** Given when the node can be edited (#459, step 4). */
   edit?: LabelsEditProps | null;
 }) {
@@ -432,6 +470,7 @@ export function LabelsDictsSection({
           busy={busy}
           setEditing={setEditing}
           commit={commit}
+          nearNode={nearNode}
         />
       );
     }
