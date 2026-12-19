@@ -32,6 +32,18 @@ const DEV_SECTIONS = ["examples", "references", "demos"];
  * spec about the offer removes the key in its own `addInitScript`.
  */
 const ORIENTATION_OFFER_KEY = "psyneuview.orientation.offer";
+/**
+ * The show_graph tab's developer's setting (#856), off by default now. The
+ * suite was written with the tab there, so the harness turns it on; a spec
+ * about the default removes the key in its own `addInitScript`.
+ */
+const SHOW_GRAPH_TAB_KEY = "psyneuview.bottomTabs.showGraph";
+/**
+ * The one-time "The show_graph tab moved" notice (#856): the harness's seeded
+ * keys make every test look like an existing user, so the harness marks it
+ * seen; a spec about the notice sets the key to "pending" itself.
+ */
+const SHOW_GRAPH_NOTICE_KEY = "psyneuview.bottomTabs.showGraphNotice";
 /** Folded Tutorials-menu sections (#8). Kept literal, like the keys above. */
 const TUTORIALS_FOLDED_KEY = "psyneuview.tutorials.foldedSections";
 /**
@@ -110,6 +122,14 @@ async function expandOpenMenuSections(page: import("@playwright/test").Page) {
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "never");
   }, ORIENTATION_OFFER_KEY);
+  // #856: the show_graph tab on, and its moved notice already seen (see above).
+  await page.addInitScript(
+    ([tabKey, noticeKey]) => {
+      if (localStorage.getItem(tabKey) === null) localStorage.setItem(tabKey, "true");
+      if (localStorage.getItem(noticeKey) === null) localStorage.setItem(noticeKey, "seen");
+    },
+    [SHOW_GRAPH_TAB_KEY, SHOW_GRAPH_NOTICE_KEY] as const,
+  );
   // #24: the suite's layouts are Layered unless a spec chooses (see above).
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "layered");
@@ -281,6 +301,8 @@ export {
   COLLAPSED_SECTIONS_KEY,
   SHOWN_DEV_SECTIONS_KEY,
   ORIENTATION_OFFER_KEY,
+  SHOW_GRAPH_TAB_KEY,
+  SHOW_GRAPH_NOTICE_KEY,
   TUTORIALS_FOLDED_KEY,
   LAYOUT_CODE_VISIBLE_KEY,
   LAYOUT_BOTTOM_VISIBLE_KEY,

@@ -10,10 +10,11 @@
  */
 
 import { useAssistantStore } from "@/stores/assistantStore";
+import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import { useUIStore } from "@/stores/uiStore";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
 import type { PsyNeuLinkInfo } from "@/utils/pnlSources";
-import { DeveloperBadge } from "../DeveloperBadge";
+import { DEVELOPER_BADGE_COLOR, DeveloperBadge } from "../DeveloperBadge";
 import { MacAppInstallSwitcher, MacAppReleaseCandidates } from "../MacAppSettingsSection";
 import { AssistantModelIdSetting } from "./AssistantSection";
 import { AutomaticReportsSetting } from "./AutomaticReportsSetting";
@@ -46,6 +47,12 @@ export function DeveloperSection({
   const assistantAvailable = useAssistantStore((s) => s.available) === true;
   return (
     <>
+      {/* #856: what the purple means, said once, at the top. */}
+      <p data-testid="developer-purple-note" style={{ ...mutedStyle, margin: "0 0 12px" }}>
+        <span style={{ color: DEVELOPER_BADGE_COLOR, fontWeight: 600 }}>Purple</span> marks developer things. Tabs and
+        menu items for developers have purple names, and developer settings carry the purple{" "}
+        <DeveloperBadge audience="developers" style={{ marginLeft: 0 }} /> badge. Regular users don't need them.
+      </p>
       {/* Most useful first, the esoteric last (#95). */}
       {hasSettingsBridge() && <MacAppReleaseCandidates />}
       {/* Beside release candidates: the experimental AI assistant, off by default (#179, #200). */}
@@ -93,12 +100,40 @@ export function DeveloperSection({
         </Group>
       )}
 
+      {/* The bottom panel's show_graph tab, a developer's setting (#856). */}
+      <Group id="show-graph-tab" title="PsyNeuLink's show_graph tab" badge={<DeveloperBadge audience="developers" />}>
+        <ShowGraphTabRow />
+      </Group>
+
       {/* Developer mode, named for what it shows (#95), and last: it is the
           least used thing here. The group id stays, so links keep working. */}
       <Group id="developer-mode" title="Under development">
         <DeveloperModeRow />
       </Group>
     </>
+  );
+}
+
+function ShowGraphTabRow() {
+  const shown = useShowGraphTabStore((s) => s.shown);
+  const setShown = useShowGraphTabStore((s) => s.setShown);
+  return (
+    <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+      <input
+        id="show-graph-tab-toggle"
+        data-testid="setting-show-graph-tab"
+        type="checkbox"
+        checked={shown}
+        onChange={(e) => setShown(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <SettingLabel title="Show PsyNeuLink's show_graph tab" htmlFor="show-graph-tab-toggle">
+        <p style={{ margin: 0 }}>
+          Adds a show_graph tab to the bottom panel: PsyNeuLink's own drawing of the model, for checking
+          PsyNeuView's graph against it. Separate from developer mode. Off by default.
+        </p>
+      </SettingLabel>
+    </div>
   );
 }
 
@@ -125,7 +160,8 @@ function DeveloperModeRow() {
           rather than the main ones.
         </p>
         <p style={{ margin: 0 }}>
-          Everything it adds carries the <DeveloperBadge style={{ marginLeft: 0 }} /> badge, and the toolbar
+          Everything it adds is marked in purple: a purple name in a menu, the{" "}
+          <DeveloperBadge style={{ marginLeft: 0 }} /> badge in Settings, and the toolbar
           shows "Developer" while it is on. Turning it off hides those parts again; nothing is deleted or
           changed. Off by default.
         </p>
