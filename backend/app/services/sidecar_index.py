@@ -169,13 +169,30 @@ def save_index(model_path: str, index: dict) -> None:
 
 
 def list_layouts(model_path: str) -> list[dict]:
-    """Merged, ordered list of the model's layout variants (one active)."""
+    """Merged, ordered list of the model's layout variants (one active).
+
+    #607: each present layout also carries its ``label``, the name the user
+    gave it in the graph toolbar's Custom ▾ (kept inside the layout file, so
+    the files on disk keep their names and a version keeps the label with
+    the positions), or ``None``."""
     idx = load_index(model_path)
-    return _disambiguate(_merge(
+    entries = _disambiguate(_merge(
         _indexed(idx, "layouts"),
         _discover(model_path, LAYOUT_SUFFIX, embedded_names=True),
         _active(idx, "activeLayout"),
     ))
+    for e in entries:
+        e["label"] = None if e["missing"] else _layout_label(_resolved_path(model_path, e["file"]))
+    return entries
+
+
+def _layout_label(path: Path) -> str | None:
+    try:
+        data = json.loads(path.read_text())
+    except (json.JSONDecodeError, OSError):
+        return None
+    label = data.get("label") if isinstance(data, dict) else None
+    return label.strip() if isinstance(label, str) and label.strip() else None
 
 
 def list_settings(model_path: str) -> list[dict]:
@@ -615,4 +632,119 @@ def reorder(model_path: str, kind: str, names: list[str]) -> dict:
         raise VariantError("reorder list must be a permutation of current variants")
     ordered = [by_name[n] for n in names]
     _persist_kind(model_path, kind, ordered, _active_file_for(model_path, kind))
+    return list_sidecars(model_path)
+
+
+# --- custom layouts' names (#607) -----------------------------------------
+#
+# The graph toolbar's Custom ▾ shows a model's custom layouts by the names the
+# user gives them. "Default" never appears there. A name is a label kept
+# inside the layout file; the file names on disk never change, so existing
+# models keep working and the default file stays the unsuffixed one.
+
+MAX_LABEL = 60
+
+
+def _clean_label(label: str) -> str:
+    text = " ".join((label or "").split())
+    if not text:
+        raise VariantError("A custom layout needs a name")
+    if len(text) > MAX_LABEL:
+        raise VariantError(f"A custom layout's name can be at most {MAX_LABEL} characters")
+    return text
+
+
+def _shown_name(entry: dict) -> str:
+    return entry.get("label") or ("Original" if entry["name"] == DEFAULT_NAME else entry["name"])
+
+
+def _check_unique_label(entries: list[dict], label: str, skip_file: str | None) -> None:
+    for e in entries:
+        if e["missing"] or e["file"] == skip_file:
+            continue
+        if _shown_name(e).casefold() == label.casefold():
+            raise VariantError(f"There is already a custom layout called {label!r}")
+
+
+def _write_label(path: Path, label: str | None) -> None:
+    try:
+        data = json.loads(path.read_text()) if path.exists() else {}
+    except (json.JSONDecodeError, OSError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data.setdefault("version", INDEX_VERSION)
+    if label:
+        data["label"] = label
+    else:
+        data.pop("label", None)
+    ensure_parent(path).write_text(json.dumps(data, indent=2) + "\n")
+
+
+def set_layout_label(model_path: str, name: str, label: str) -> dict:
+    """Give the layout addressed by ``name`` the name ``label`` (#607). Works
+    for the default file too (#606 B13: Rename was offered on it, then
+    refused)."""
+    entries = list_layouts(model_path)
+    match = _find(entries, name)
+    if match is None:
+        raise VariantError(f"No such layout: {name!r}")
+    text = _clean_label(label)
+    _check_unique_label(entries, text, match["file"])
+    _write_label(_resolved_path(model_path, match["file"]), text)
+    return list_sidecars(model_path)
+
+
+def _token_for(label: str, taken: set[str]) -> str:
+    base = re.sub(r"[^A-Za-z0-9_-]+", "-", label).strip("-_")[:40] or "layout"
+    if not base[0].isalnum():
+        base = "layout-" + base
+    token, n = base, 2
+    while token in taken or token == DEFAULT_NAME:
+        token = f"{base}-{n}"
+        n += 1
+    return token
+
+
+def new_layout(
+    model_path: str,
+    label: str,
+    positions: dict,
+    *,
+    current_label: str | None = None,
+    flat_positions: dict | None = None,
+) -> dict:
+    """Make a new custom layout called ``label`` from ``positions`` and show it
+    (#607). ``current_label`` names the layout in use first, when it has no
+    name yet (the owner's rule: when a second layout is made, the user names
+    both). The new file is ``<stem>.<token>.pnlview.json``, the token made
+    from the name."""
+    entries = list_layouts(model_path)
+    text = _clean_label(label)
+    current = next((e for e in entries if e["active"]), None)
+    first = _clean_label(current_label) if current_label else None
+    if first and current is not None:
+        if first.casefold() == text.casefold():
+            raise VariantError("The two layouts need different names")
+        _check_unique_label(entries, first, current["file"])
+    _check_unique_label(entries, text, None)
+    taken = {e["name"] for e in entries} | {
+        e["file"][len(Path(model_path).stem) + 1 : -len(LAYOUT_SUFFIX)] for e in entries
+    }
+    token = _token_for(text, taken)
+    path = _variant_path(model_path, LAYOUT_KIND, token)
+    if path.exists():
+        raise VariantError(f"layout file already exists: {path.name!r}")
+    data: dict = {"version": INDEX_VERSION, "name": token, "label": text, "positions": positions}
+    if flat_positions:
+        data["flatPositions"] = flat_positions
+    ensure_parent(path).write_text(json.dumps(data, indent=2) + "\n")
+    if first and current is not None:
+        cur_path = _resolved_path(model_path, current["file"])
+        if not cur_path.exists():
+            # The model had no layout file yet: the positions on screen are its first layout.
+            cur = {"version": INDEX_VERSION, "positions": positions}
+            ensure_parent(cur_path).write_text(json.dumps(cur, indent=2) + "\n")
+        _write_label(cur_path, first)
+    _persist_kind(model_path, LAYOUT_KIND, list_layouts(model_path), path.name)
     return list_sidecars(model_path)
