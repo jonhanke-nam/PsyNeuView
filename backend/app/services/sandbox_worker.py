@@ -2112,7 +2112,7 @@ def task_run(params):
     # PyTorch wrappers to synthesize the same observability contract the normal
     # path produces, lighting up the stepper / Run State / value pills (#629).
     from app.services.execution_modes import stepping_support
-    from app.services.executor import _resolve_run_execution_mode, format_pnl_call
+    from app.services.executor import _resolve_run_execution_mode, call_name, format_pnl_call
 
     exec_mode, effective_mode, mode_reason = _resolve_run_execution_mode(pnl, requested_mode)
 
@@ -2132,7 +2132,7 @@ def task_run(params):
         # This path goes through the torch wrappers regardless of what was
         # asked for, so report PyTorch and say why if it differs (#764).
         result["pnlCall"] = format_pnl_call(
-            "run", comp.name, {"inputs": pnl_inputs, "execution_mode": pnl.ExecutionMode.PyTorch}
+            "run", call_name(module, comp), {"inputs": pnl_inputs, "execution_mode": pnl.ExecutionMode.PyTorch}
         )
         result["steppingSupport"] = stepping_support(effective_mode="PyTorch", is_autodiff=True)
         # #768: this path reports capture too, or the Run panel shows "?/?" for
@@ -2199,7 +2199,7 @@ def task_run(params):
     # #766: describe the call from the same kwargs the runner uses, so the
     # displayed source and the executed call cannot disagree.
     run_kwargs = {"inputs": pnl_inputs, "execution_mode": exec_mode}
-    pnl_call = format_pnl_call("run", comp.name, run_kwargs)
+    pnl_call = format_pnl_call("run", call_name(module, comp), run_kwargs)
     # #459: each trial's output labels, read in the run's own context.
     from app.services.output_labels import attach_output_labels, watch_output_labels
 
@@ -2303,6 +2303,9 @@ def task_run(params):
             },
         },
         "outputNames": _output_names(comp),
+        # #611 B1: the port each output vector comes from, so a node with
+        # several output ports reads by port, not its name twice.
+        "outputPortNames": _output_port_names(comp),
         **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
@@ -2560,11 +2563,11 @@ def _task_learn_composition(comp, module, params, pnl):
         learn_base["learning_rate"] = float(learning_rate)
 
     # #766: same principle as the run path — render what we actually pass.
-    from app.services.executor import format_pnl_call
+    from app.services.executor import call_name, format_pnl_call
 
     pnl_call = format_pnl_call(
         "learn",
-        comp.name,
+        call_name(module, comp),
         {
             "inputs": {"inputs": pnl_inputs, "targets": pnl_targets, "epochs": epochs},
             **learn_base,
@@ -3243,6 +3246,23 @@ def _output_names(comp):
             label = raw or None
         labels.append(label or f"output[{i}]")
     return labels
+
+
+def _output_port_names(comp):
+    """The source port's name for each composition output vector (#611 B1),
+    parallel to ``_output_names``; None where it can't be traced."""
+    try:
+        ports = list(comp.output_CIM.output_ports)
+    except Exception:
+        return []
+    names = []
+    for port in ports:
+        try:
+            src_port, _node, _comp = comp.output_CIM._get_source_info_from_output_CIM(port)
+            names.append(getattr(src_port, "name", None))
+        except Exception:
+            names.append(None)
+    return names
 
 
 def _var_name_of(module, obj):

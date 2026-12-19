@@ -31,6 +31,9 @@ def test_labels_parallel_output_vectors_normal_path():
     # One label per output vector, named by the single OUTPUT node.
     assert labels == ["response"]
     assert len(labels) == len(r["results"][0]["output"])
+    # #611 B1: and the port each comes from, parallel to the names.
+    assert len(r["outputPortNames"]) == len(labels)
+    assert all(isinstance(n, str) and n for n in r["outputPortNames"])
 
 
 def test_labels_autodiff_single_output():

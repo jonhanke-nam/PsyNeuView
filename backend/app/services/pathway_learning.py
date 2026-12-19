@@ -415,7 +415,7 @@ def learn_pathway_composition(
     carry the metric's values — plus ``metric`` naming what they are.
     """
     import psyneulink as pnl
-    from app.services.executor import _resolve_learn_execution_mode, format_pnl_call
+    from app.services.executor import _resolve_learn_execution_mode, call_name, format_pnl_call
 
     from app.services.sandbox_worker import trial_array
 
@@ -481,7 +481,7 @@ def learn_pathway_composition(
     call_kwargs = {"inputs": stimuli, "execution_mode": exec_mode}
     if learning_rate is not None:
         call_kwargs["learning_rate"] = float(learning_rate)
-    pnl_call = format_pnl_call("learn", comp.name, call_kwargs)
+    pnl_call = format_pnl_call("learn", call_name(module, comp), call_kwargs)
 
     trained = train(
         comp, pnl_inputs, pnl_targets,

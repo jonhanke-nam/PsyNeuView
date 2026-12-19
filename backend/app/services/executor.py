@@ -292,7 +292,7 @@ def _run_model_inprocess(
                 except Exception:
                     pass
 
-        from app.services.sandbox_worker import _output_names
+        from app.services.sandbox_worker import _output_names, _output_port_names
 
         return {
             "results": trial_results,
@@ -303,6 +303,7 @@ def _run_model_inprocess(
             "executionMode": effective_mode,
             "executionModeReason": mode_reason,
             "outputNames": _output_names(comp),
+            "outputPortNames": _output_port_names(comp),  # #611 B1
             **output_labels,
             "logs": node_logs,
             "numTrials": len(trial_results),
@@ -814,6 +815,28 @@ def _to_list(val):
     if isinstance(val, (np.floating,)):
         return float(val)
     return val
+
+
+def call_name(module, comp) -> str:
+    """The name the PsyNeuLink call line calls ``run``/``learn`` on (#611 B4).
+
+    The model's own Python variable for the composition, so the line can be
+    pasted and run: a composition's ``name`` may hold a space
+    ("CONFLICT MONITORING_SYSTEM"), which isn't Python. When the variable's
+    name is the composition's name, that one; with no variable (a composition
+    made inside a function), the name with anything that isn't a letter, digit
+    or underscore turned into "_".
+    """
+    own = str(getattr(comp, "name", "") or "")
+    if module is not None:
+        try:
+            names = [n for n, v in vars(module).items() if v is comp and n.isidentifier() and not n.startswith("_")]
+        except TypeError:
+            names = []
+        if names:
+            return own if own in names else names[0]
+    cleaned = re.sub(r"\W", "_", own) or "comp"
+    return cleaned if cleaned.isidentifier() else f"_{cleaned}"
 
 
 def format_pnl_call(method: str, comp_name: str, kwargs: dict) -> str:
