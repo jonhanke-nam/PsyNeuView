@@ -1467,7 +1467,8 @@ function TrajectoryCard({
         </span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        {series.map((vals, dim) => (
+        {/* A port element with no number in any trial has no line to draw. */}
+        {series.map((vals, dim) => vals.length > 0 && (
           <TrajectoryRow
             key={dim}
             label={rowLabel(dim)}

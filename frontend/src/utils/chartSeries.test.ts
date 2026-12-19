@@ -170,3 +170,21 @@ describe("export", () => {
     expect(chartFileName(null, "Node Values by Trial", "csv")).toBe("model.node-values-by-trial.csv");
   });
 });
+
+describe("review follow-ups", () => {
+  it("matches a node by its exact name before dropping a -N suffix", async () => {
+    const { findChartNode } = await import("./chartSeries");
+    const nodes = [{ label: "A" }, { label: "A-2" }];
+    expect(findChartNode(nodes, "A-2")?.label).toBe("A-2");
+    expect(findChartNode([{ label: "A" }], "A-7")?.label).toBe("A");
+  });
+
+  it("puts a trial's label on its last point only when a node ran several times in it", () => {
+    const [s] = nodeValueSeries(
+      { logs: { r: { trials: [0, 0, 1], values: [5, 6, 7] } }, nodeOutputLabels: { r: [[["x"]], [["y"]]] } },
+      [],
+      null,
+    );
+    expect(s.labels).toEqual([null, "x", "y"]);
+  });
+});

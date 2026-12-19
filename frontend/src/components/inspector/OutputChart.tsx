@@ -57,7 +57,8 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
   });
   const xWord = byStep ? "Time step" : "Trial";
   const chartTitle = byStep ? "Outputs by time step" : "Outputs by trial";
-  const data = plotTraces(chartSeries, xWord);
+  // By time step a value holds until it changes: step lines, on screen and in the export.
+  const data = plotTraces(chartSeries, xWord).map((d) => (byStep ? { ...d, line: { ...d.line, shape: "hv" } } : d));
   const n = series.reduce((m, s) => Math.max(m, s.x.length ? s.x[s.x.length - 1] : 0), 0);
   const layout = chartLayout({ n, xTitle: xWord, yTitle: "Output", plotHeight: 200, entries: legendEntries(chartSeries) });
 
@@ -155,7 +156,7 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
         <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-hint)" }}>This run has no numeric outputs to chart.</div>
       ) : (
         <Plot
-          data={byStep ? data.map((d) => ({ ...d, line: { ...d.line, shape: "hv" } })) : data}
+          data={data}
           layout={{
             ...layout,
             shapes: [

@@ -62,8 +62,10 @@ const bare = (name: string) => name.replace(/-\d+$/, "");
 /** The graph node a log key or output name stands for: by name, then without PsyNeuLink's `-N`. */
 export function findChartNode(nodes: readonly ChartNode[], name: string): ChartNode | undefined {
   const inner = name.includes(": ") ? name.slice(name.lastIndexOf(": ") + 2) : name;
-  const keys = new Set([name, bare(name), inner, bare(inner)]);
-  return nodes.find((n) => [n.label, n.varName].some((k) => typeof k === "string" && (keys.has(k) || keys.has(bare(k)))));
+  const named = (keys: Set<string>, loose: boolean) =>
+    nodes.find((n) => [n.label, n.varName].some((k) => typeof k === "string" && (keys.has(k) || (loose && keys.has(bare(k))))));
+  // An exact name first, so a log keyed `A-2` finds node `A-2`, not `A`.
+  return named(new Set([name, inner]), false) ?? named(new Set([name, bare(name), inner, bare(inner)]), true);
 }
 
 /**
@@ -150,7 +152,11 @@ export function nodeValueSeries(
         port: ls.ports > 1 ? portName(port) : ports?.[0]?.name ?? "",
         x,
         y: ls.series[k],
-        labels: labelsByTrial ? log.trials.map((t) => firstLabel(labelsByTrial[t]?.[port])) : undefined,
+        // A trial's label is of its value at the end of the trial: on the
+        // trial's last point only, where a node ran several times in it.
+        labels: labelsByTrial
+          ? log.trials.map((t, i) => (log.trials[i + 1] === t ? null : firstLabel(labelsByTrial[t]?.[port])))
+          : undefined,
       });
     });
   }

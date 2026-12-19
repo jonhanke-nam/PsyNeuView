@@ -64,6 +64,7 @@ export function ChartExportMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
@@ -72,10 +73,15 @@ export function ChartExportMenu({
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, [open]);
-  useDismiss(open, () => setOpen(false));
+  // Escape or a pick gives the focus back to Export, so it isn't lost with the row.
+  const close = () => {
+    setOpen(false);
+    opener.current?.focus();
+  };
+  useDismiss(open, close);
 
   const run = async (format: Format) => {
-    setOpen(false);
+    close();
     recordActivity("menu", `${what} ▸ Export ▸ ${format.toUpperCase()}`);
     if (format === "csv") {
       await exportAndTell(`the ${what} data`, fileName("csv"), csv(), "text/csv");
@@ -100,6 +106,7 @@ export function ChartExportMenu({
   return (
     <div ref={ref} style={{ position: "relative", display: "inline-flex" }}>
       <Button
+        ref={opener}
         kind="small"
         data-testid={`${testId}-export`}
         aria-haspopup="menu"
