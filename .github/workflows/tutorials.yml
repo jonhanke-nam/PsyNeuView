@@ -10,9 +10,11 @@ name: Tutorials
 # #662. Unlike e2e.yml (manual-only pending the #168 activation plan), this job
 # is scoped to the tutorial specs only, so it's fast and safe to auto-trigger.
 #
-# #891: the suite runs as 3 parallel shards (Playwright `--shard=N/3`), each on
-# its own runner with its own build, servers and temporary home folder, so the
-# one-worker rule (workers: 1) still holds inside every shard. The final job,
+# #891: the suite runs as 4 parallel shards, each on its own runner with its
+# own build, servers and temporary home folder, so the one-worker rule
+# (workers: 1) still holds inside every shard: tour-demo.tutorial.spec.ts
+# (17 walkthroughs, ~11 of the ~31 minutes of tests) on its own, and every
+# other spec split three ways (Playwright `--shard=N/3`). The final job,
 # named `tutorials`, passes only if every shard passed; it is the check devel's
 # branch protection requires, so adding or removing shards needs no protection
 # change. It also merges the shards' blob reports into one HTML report +
@@ -118,7 +120,7 @@ jobs:
     # Not `tutorials`: that name belongs to the summary job below, the required
     # check. Nor `e2e shard ...`: the release script reads that name as the e2e
     # suite's shards.
-    name: tutorials shard ${{ matrix.shard }}/3
+    name: tutorials shard ${{ matrix.shard == 'tour-demo' && 'tour-demo' || format('{0}/3', matrix.shard) }}
     needs: changes
     # #991: `!= 'false'` rather than `== 'true'`, so this gate only skips when
     # `changes` actually decided the paths were irrelevant. If `changes` dies
@@ -131,8 +133,8 @@ jobs:
     # plus ~6 of setup ran into 30 on a slow runner (#1344). With the Execution
     # tab (#868) the 108 tests took 33-41 min on PRs in one job and passed the
     # 45-min mark on devel with 104 passed and none failed (#890 raised it to
-    # 60). Split three ways (#891), a shard is ~4 min of setup plus about a
-    # third of the tests; 30 stays as a safety net.
+    # 60). Split four ways (#891), a shard is ~4 min of setup plus at most
+    # ~11 of tests; 30 stays as a safety net.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -141,7 +143,10 @@ jobs:
       # or the merged report would hide whatever else broke.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        # 1-3: every spec but tour-demo, split by test count. "tour-demo":
+        # that one file, whose walkthroughs are long enough to unbalance any
+        # count-based split (it sorts last, beside the other slow ones).
+        shard: [1, 2, 3, tour-demo]
 
     steps:
       - name: Checkout
@@ -293,16 +298,27 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      # Playwright hands each shard a run of whole spec files in name order, a
+      # Playwright hands shards 1-3 a run of whole spec files in name order, a
       # third of the tests each (workers: 1, fullyParallel: false, so files
-      # never split). The reporters replace the config's CI list: the blob
+      # never split). It splits by test count, not time, so tour-demo is left
+      # out of them and run alone: --grep-invert matches the spec's file path,
+      # which is part of every test's grep title. If that file is renamed, the
+      # tour-demo shard finds no tests and fails, rather than anything being
+      # silently skipped. The reporters replace the config's CI list: the blob
       # report feeds the merged report, and the crash guard's reporter (#684)
       # stays so its teardown can still name a test.
-      - name: Run tutorial suite (shard ${{ matrix.shard }}/3)
+      - name: Run tutorial suite (shard ${{ matrix.shard }})
         working-directory: frontend
-        run: >-
-          npx playwright test e2e/tutorials --shard=${{ matrix.shard }}/3
-          --reporter=github,blob,./e2e/crashGuardReporter.ts
+        env:
+          REPORTERS: --reporter=github,blob,./e2e/crashGuardReporter.ts
+          TOUR_DEMO: e2e/tutorials/tour-demo.tutorial.spec.ts
+        run: |
+          if [ "${{ matrix.shard }}" = "tour-demo" ]; then
+            npx playwright test "$TOUR_DEMO" $REPORTERS
+          else
+            npx playwright test e2e/tutorials --grep-invert 'tour-demo\.tutorial\.spec' \
+              --shard=${{ matrix.shard }}/3 $REPORTERS
+          fi
 
       # A test run must leave the committed docs alone (#477): pictures go to
       # frontend/test-results/ unless PNV_DOCS_SHOTS=1, which CI never sets.
