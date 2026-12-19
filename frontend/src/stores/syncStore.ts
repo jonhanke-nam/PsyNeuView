@@ -31,8 +31,10 @@ interface SyncState {
    * on reconnect or on opening another file, until it is resumed.
    */
   paused: boolean;
+  /** Why the server last refused to watch the file, when it said (#605 B11). */
+  refusedReason: string | null;
   setConnected: (connected: boolean) => void;
-  setWatchedPath: (path: string | null) => void;
+  setWatchedPath: (path: string | null, refusedReason?: string | null) => void;
   noteApplied: () => void;
   noteChange: (path: string) => void;
   setPaused: (paused: boolean) => void;
@@ -44,11 +46,12 @@ export const useSyncStore = create<SyncState>((set) => ({
   lastAppliedAt: null,
   lastChange: null,
   paused: false,
+  refusedReason: null,
   setConnected: (connected) =>
     // A dropped socket cannot still be watching, so clear both together rather
     // than leaving a stale path behind to read as healthy.
     set(connected ? { connected } : { connected, watchedPath: null }),
-  setWatchedPath: (watchedPath) => set({ watchedPath }),
+  setWatchedPath: (watchedPath, refusedReason = null) => set({ watchedPath, refusedReason }),
   noteApplied: () => set({ lastAppliedAt: Date.now() }),
   noteChange: (path) => set({ lastChange: { path, at: Date.now() } }),
   setPaused: (paused) => set({ paused }),

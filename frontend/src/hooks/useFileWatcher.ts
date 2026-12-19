@@ -184,7 +184,8 @@ export function useFileWatcher() {
           return;
         }
         if (message.type === "stopped_watching") {
-          useSyncStore.getState().setWatchedPath(null);
+          // #605 B11: a refusal says why; the indicator passes it on.
+          useSyncStore.getState().setWatchedPath(null, typeof message.reason === "string" ? message.reason : null);
           return;
         }
         // The file changed on disk to assistant-written code nobody has
