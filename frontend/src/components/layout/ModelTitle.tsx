@@ -139,7 +139,8 @@ export function ModelTitle({
       // A mark's own click closes the card it opened. The walkthrough bar's
       // buttons aren't "elsewhere": a step can open the card and the next one
       // point inside it (#569).
-      if (on.closest?.('[data-opens-model-card], [data-testid="tour-bar"]')) return;
+      // Nor are the menus of the card's own pickers (#606), drawn outside it.
+      if (on.closest?.('[data-opens-model-card], [data-testid="tour-bar"], [data-model-card-menu]')) return;
       if (wrapRef.current && !wrapRef.current.contains(on)) setCardOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);

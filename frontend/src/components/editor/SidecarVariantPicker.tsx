@@ -34,7 +34,26 @@ const KIND_LABEL: Record<SidecarKind, string> = {
   settings: "Element names",
 };
 
-export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
+/** What the files are called in the menu's words. */
+const FILE_WORDS: Record<SidecarKind, string> = {
+  layout: "layout",
+  settings: "element names file",
+};
+
+/**
+ * The reserved unsuffixed file is "Default" on disk and in the index; the
+ * interface calls the element names one "Main" (#606), so "Default" never
+ * reads as a setting's default.
+ */
+export function shownName(kind: SidecarKind, name: string): string {
+  return kind === "settings" && name === "Default" ? "Main" : name;
+}
+
+/**
+ * `inCard`: drawn as a row of the model card (#606), whose row name says
+ * what it is, so the button shows only the file's name.
+ */
+export function SidecarVariantPicker({ kind, inCard = false }: { kind: SidecarKind; inCard?: boolean }) {
   const filePath = useModelStore((s) => s.filePath);
   const sidecars = useModelStore((s) => s.sidecars);
   const switchVariant = useModelStore((s) => s.switchVariant);
@@ -51,6 +70,12 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
   // #606 B9: the menu is drawn in document.body, kept inside the window, so a
   // narrow editor pane no longer cuts it off.
   const menuPos = useDropdownInWindow(open, buttonRef, menuRef);
+
+  // #606 B11: a search left over from the last time the menu was open
+  // could hide every file, with no search box shown to clear it.
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -78,7 +103,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
       await fn();
       await refreshSidecars();
     } catch (e: any) {
-      addNotification("error", e?.message || "Variant operation failed");
+      addNotification("error", e?.message || `Couldn't change the ${FILE_WORDS[kind]}`);
     }
   };
 
@@ -115,15 +140,24 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
     }
   };
 
+  const hasMain = variants.some((v) => v.name === "Default" && !v.missing);
   const onAdd = () => {
     const input = window.prompt(
-      `New ${KIND_LABEL[kind].toLowerCase()} variant name (leave blank for the default file):`,
+      hasMain || kind === "layout"
+        ? `Name for the new ${FILE_WORDS[kind]}:`
+        : `Name for the new ${FILE_WORDS[kind]} (leave blank for the main one):`,
       "",
     );
     if (input === null) return; // cancelled
     const name = input.trim();
+    // #606 B8: a blank name made (or overwrote, without asking) the main file.
+    if ((name === "" || name === "Default" || name === "Main") && hasMain) {
+      addNotification("info", `Give the new ${FILE_WORDS[kind]} a name: the main one already exists.`);
+      return;
+    }
+    if (name === "" && kind === "layout") return;
     run(async () => {
-      if (name === "" || name === "Default") {
+      if (name === "" || name === "Default" || name === "Main") {
         // Blank → create/seed the conventional unsuffixed Default sidecar
         // ("Default" is reserved, so it can't go through createVariant).
         await seedVariant(undefined, false, true);
@@ -137,7 +171,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
   const onReset = (name: string) => {
     if (
       !window.confirm(
-        `Reset ${KIND_LABEL[kind].toLowerCase()} variant "${name}" to defaults from the current model? This overwrites its contents.`,
+        `Reset the ${FILE_WORDS[kind]} "${shownName(kind, name)}" from the model as it is now? This replaces what is in it.`,
       )
     )
       return;
@@ -146,20 +180,28 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
   };
 
   const onDuplicate = (name: string) => {
-    const to = window.prompt(`Duplicate "${name}" as:`, `${name}-copy`)?.trim();
+    const to = window.prompt(`Copy "${shownName(kind, name)}" as:`, `${shownName(kind, name)}-copy`)?.trim();
     if (!to) return;
     run(() => duplicateVariant(filePath, kind, name, to));
   };
 
   const onRename = (name: string) => {
-    const to = window.prompt(`Rename "${name}" to:`, name)?.trim();
+    const to = window.prompt(`Rename "${shownName(kind, name)}" to:`, name)?.trim();
     if (!to || to === name) return;
     run(() => renameVariant(filePath, kind, name, to));
   };
 
   const onDelete = (name: string) => {
-    if (!window.confirm(`Delete ${KIND_LABEL[kind].toLowerCase()} variant "${name}"? This removes its file.`)) return;
-    run(() => deleteVariant(filePath, kind, name));
+    if (!window.confirm(`Delete the ${FILE_WORDS[kind]} "${shownName(kind, name)}"? This removes its file.`)) return;
+    const wasActive = name === activeName;
+    run(async () => {
+      const view = await deleteVariant(filePath, kind, name);
+      // #606 B12: the one deleted was in use; what is in use now is applied,
+      // so the graph (or the names) no longer show the deleted file.
+      const next = (view as { activeLayout?: string | null; activeSetting?: string | null } | null) ?? null;
+      const now = kind === "layout" ? next?.activeLayout : next?.activeSetting;
+      if (wasActive && now) await switchVariant(kind, now);
+    });
   };
 
   const onMove = (name: string, dir: -1 | 1) => {
@@ -171,11 +213,14 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
     run(() => reorderVariants(filePath, kind, next));
   };
 
-  const filtered = query
+  const searching = variants.length > 5 && query !== "";
+  const filtered = searching
     ? variants.filter((v) => v.name.toLowerCase().includes(query.toLowerCase()))
     : variants;
 
-  const buttonLabel = activeName ?? "Default";
+  // #606 B10: no file yet is said so, rather than naming one that isn't there.
+  const present = variants.filter((v) => !v.missing);
+  const buttonLabel = present.length === 0 ? "None yet" : shownName(kind, activeName ?? "Default");
 
   return (
     <div ref={rootRef} style={{ position: "relative", display: "inline-block" }}>
@@ -198,9 +243,13 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
           gap: 5,
           alignItems: "center",
         }}
-        data-tip={`Switch or manage ${KIND_LABEL[kind].toLowerCase()} variants`}
+        data-tip={
+          kind === "layout"
+            ? "Choose, add, rename or delete this model's saved layouts"
+            : "Choose, add, rename or delete this model's element names files: the names given to the elements of its ports' values"
+        }
       >
-        <span style={{ color: "var(--pnv-text-faint)" }}>{KIND_LABEL[kind]}:</span>
+        {!inCard && <span style={{ color: "var(--pnv-text-faint)" }}>{KIND_LABEL[kind]}:</span>}
         <span>{buttonLabel}</span>
         <span style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-9)" }}>▾</span>
       </button>
@@ -209,6 +258,8 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
           ref={menuRef}
           role="menu"
           data-testid="sidecar-variant-menu"
+          // In the model card: a click here is not a click outside the card.
+          data-model-card-menu
           style={{
             position: "fixed",
             top: menuPos?.top ?? 0,
@@ -262,7 +313,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
                   <button
                     onClick={() => !v.missing && onSwitch(v.name)}
                     disabled={v.missing}
-                    data-tip={v.missing ? "File missing — can't activate" : "Set active"}
+                    data-tip={v.missing ? "Its file is missing, so it can't be used" : "Use this one"}
                     style={{
                       flex: 1,
                       textAlign: "left",
@@ -274,7 +325,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
                       color: v.missing ? "var(--pnv-danger)" : "var(--pnv-text-body)",
                     }}
                   >
-                    {v.name}
+                    {shownName(kind, v.name)}
                     {v.missing && <span style={{ fontStyle: "italic" }}> (missing)</span>}
                   </button>
                   <RowBtn title="Move up" onClick={() => onMove(v.name, -1)}>↑</RowBtn>
@@ -282,14 +333,18 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
                   {!v.missing && (
                     <RowBtn title="Reset to defaults" onClick={() => onReset(v.name)}>↺</RowBtn>
                   )}
-                  <RowBtn title="Rename" onClick={() => onRename(v.name)}>✎</RowBtn>
-                  <RowBtn title="Duplicate" onClick={() => onDuplicate(v.name)}>⧉</RowBtn>
+                  {/* #606 B13: the main file keeps its name; Rename was offered, then refused. */}
+                  {v.name !== "Default" && <RowBtn title="Rename" onClick={() => onRename(v.name)}>✎</RowBtn>}
+                  <RowBtn title="Copy" onClick={() => onDuplicate(v.name)}>⧉</RowBtn>
                   <RowBtn title="Delete" onClick={() => onDelete(v.name)}>✕</RowBtn>
                 </div>
               );
             })}
+            {/* #606 B10: "No matches" only for a search that found nothing. */}
             {filtered.length === 0 && (
-              <div style={{ padding: "6px 12px", fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)" }}>No matches</div>
+              <div data-testid="sidecar-variant-empty" style={{ padding: "6px 12px", fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)" }}>
+                {searching ? "No matches" : `No ${FILE_WORDS[kind]} yet`}
+              </div>
             )}
           </div>
           <div style={{ borderTop: "1px solid var(--pnv-border-faint)", marginTop: 4 }}>
@@ -309,7 +364,7 @@ export function SidecarVariantPicker({ kind }: { kind: SidecarKind }) {
               onMouseEnter={(e) => (e.currentTarget.style.background = "var(--pnv-primary-tint)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
             >
-              + Add {KIND_LABEL[kind].toLowerCase()} variant
+              + New {FILE_WORDS[kind]}…
             </button>
           </div>
         </div>,
@@ -323,6 +378,7 @@ function RowBtn({ title, onClick, children }: { title: string; onClick: () => vo
   return (
     <button
       data-tip={title}
+      aria-label={title}
       onClick={onClick}
       style={{
         border: "none",
