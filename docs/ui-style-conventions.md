@@ -203,6 +203,37 @@ note in File ▸ Open), the size those one-line boxes always had, so the × stay
 centred on the line. A × that already looked right keeps its size; the
 full-size × is for places that had none ([dialog inventory](dialog-inventory.md)).
 
+## Text size in a panel
+
+A panel that sizes its own text (the code editor, the Inspector) uses the
+one control, `TextSizeControl` (`components/common/TextSizeControl.tsx`,
+#897), and nothing of its own:
+
+```
+[ − A + ]
+```
+
+- **One joined box**: a true minus `−`, the letter `A`, a plus `+`. The
+  `−` / `+` match the graph's zoom buttons; the `A` says it's about text.
+  Not `A-` / `A+` (it reads as "A minus" and takes more room), and not a
+  small and a large A (too alike at 11 px).
+- **− and +** step the panel's text by 10% between 80% and 150%
+  (`utils/textScaleSteps.ts`), and grey out at those ends.
+- **The A** goes back to 100%. Its tooltip gives the current size ("Editor
+  text: 120%. Click for normal size"), and it is bold while the size isn't
+  100%.
+- **Tooltips and labels name the panel**: pass `panel` ("editor",
+  "Inspector"), and they read "Smaller editor text", "Larger Inspector text".
+- **One place per panel**: the top right of the panel's header, in the same
+  spot in every view the panel has, as tall as the buttons beside it (pass
+  `fontSize` / `lineHeight` to match them; the Inspector passes `s(11)` and
+  `normal`, its small Buttons').
+- **Settings ▸ Text size** (the whole app) is separate; a panel's scale
+  multiplies it.
+
+`TextSizeControl.test.ts` fails if any `.tsx` under `frontend/src` has
+`A-` or `A+` button text.
+
 ## The Close rule
 
 Follow macOS: a dialog has one default button, and Return presses it.
@@ -288,7 +319,7 @@ buttons are kinds at the size the place needs, and a control that is not a
 kind keeps its own style on tokens and is named in `REMAINING_RAW_BUTTONS`
 in `styleConventions.test.ts`.
 
-**The Inspector's zoom.** The Inspector scales its text with A-/A+, and
+**The Inspector's zoom.** The Inspector scales its text with its `TextSizeControl`, and
 its buttons scale with it: a `Button` there passes
 `style={{ fontSize: s(11) }}` (row-sized kinds, and the `tall`, `line`
 and `icon` sizes) or `s(13)` (primary and secondary, and `compact`) — the
