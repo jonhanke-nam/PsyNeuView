@@ -309,8 +309,10 @@ const closeTip = ViewPlugin.fromClass(
     constructor(view: EditorView) {
       this.tip(view);
     }
-    update(u: { view: EditorView; startState: EditorState; state: EditorState }) {
-      if (searchPanelOpen(u.state) && !searchPanelOpen(u.startState)) this.tip(u.view);
+    update(u: { view: EditorView; state: EditorState }) {
+      // The panel is put in the page by the panels' own plugin, in this same
+      // update but maybe after this one: look once it has run.
+      if (searchPanelOpen(u.state)) queueMicrotask(() => this.tip(u.view));
     }
     tip(view: EditorView) {
       const close = view.dom.querySelector(".cm-search [name=close]");

@@ -166,9 +166,12 @@ test.describe("the code editor's text area (#612)", { tag: "@ci" }, () => {
       await expect(page.locator(".pnv-step-line").first()).toHaveCSS("border-left-color", ring);
       // The marked lines are the declarations of what fires: one of them
       // names a node the graph marks.
-      const names = await active.evaluateAll((ns) => ns.map((n) => (n.textContent ?? "").trim().toLowerCase()));
+      // (A node's text runs its badge, name and value together, so take the
+      // identifiers out of it.)
+      const names = await active.evaluateAll((ns) => ns.map((n) => (n.textContent ?? "").toLowerCase()));
+      const words = names.flatMap((n) => n.match(/[a-z_][a-z0-9_]{3,}/g) ?? []);
       const marked = (await page.locator(".pnv-step-line").allTextContents()).join("\n").toLowerCase();
-      expect(names.some((n) => n.split(/\s+/).some((w) => w.length > 2 && marked.includes(w))), `step ${i + 1}: ${names} in ${marked}`).toBe(true);
+      expect(words.some((w) => marked.includes(`${w} =`)), `step ${i + 1}: ${words} in ${marked}`).toBe(true);
     }
     // Stepping keeps the keys where they were: the code isn't focused.
     await expect(content(page)).not.toBeFocused();
