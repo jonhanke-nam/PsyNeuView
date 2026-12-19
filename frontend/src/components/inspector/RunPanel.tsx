@@ -1193,6 +1193,18 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
     setRunAgain(() => runAgainRef.current());
     return () => setRunAgain(null);
   }, []);
+  // #885: the Run shortcut (⌘Enter on a Mac) presses Run; while Run is
+  // grayed out it declines, so the key goes on.
+  const runKeys = useShortcutKeys("execution.run");
+  const runStartRef = useRef<() => boolean>(() => false);
+  runStartRef.current = () => {
+    // Same as the Run button: declines while running or while Learn holds
+    // the lock (#886), so ⌘Enter can't start a run during a training.
+    if (running || learnBusy || hasInvalid || neverFinishes) return false;
+    handleRun();
+    return true;
+  };
+  useEffect(() => registerCommand("run.start", () => runStartRef.current()), []);
   // #724: what the out-of-date summary in the status bar needs from this
   // view: whether it is out of date (the one check's answer, kept by
   // runStaleness), its one action, and how long the last run took.
@@ -1387,7 +1399,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                       ? "Fix the highlighted inputs first"
                       : hasInvalid
                         ? "Finish typing the label first"
-                        : "Run the model on the inputs below"
+                        : `Run the model on the inputs below${runKeys ? ` (${runKeys})` : ""}`
                   }
                   style={{ whiteSpace: "nowrap" }}
                 >

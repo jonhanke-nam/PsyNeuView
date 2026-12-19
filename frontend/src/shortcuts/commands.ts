@@ -25,6 +25,8 @@ export type CommandId =
   | "execution.show"
   /** Stop the model run in flight (#681). */
   | "run.stop"
+  /** Start a run, as the Run button does (#885); declines when Run is grayed out. */
+  | "run.start"
   /** Stop the training in flight (#882); registered by the Learn button. */
   | "learn.stop"
   /** Start or stop dictating into the focused box (#617); registered while a DictateButton can listen. */

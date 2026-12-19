@@ -4,7 +4,8 @@
  * The button you clicked stops what it started: while learning, Learn is
  * Stop learning; while a run is going, Run is Stop run. ⌘. (Ctrl+. off a
  * Mac) stops either. And while one is going the other is grayed out, its
- * tooltip pointing at the Stop button.
+ * tooltip pointing at the Stop button, and its shortcut (⌘Enter for Run)
+ * does nothing.
  *
  * The training is the server's job API answered here (a job that runs until
  * it is stopped), and the run is held in flight by holding its request, so
@@ -92,6 +93,22 @@ test.describe("Stop in place; Run and Learn lock each other (#880, #882)", { tag
       "data-tip",
       `Learning in progress. Run will use the new weights when it finishes. Stop it with Stop learning, or with ${stop}`,
     );
+    // The Run shortcut (⌘Enter, #885) honours the lock too: no run starts,
+    // and the training goes on. Clicking the page edge first, so the key
+    // doesn't land on the focused Stop learning button.
+    let runs = 0;
+    const countRun = (r: { url(): string; method(): string }) => {
+      if (r.method() === "POST" && r.url().includes("/api/model/run")) runs += 1;
+    };
+    page.on("request", countRun);
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("ControlOrMeta+Enter");
+    // Nothing to wait for when nothing happens: give a run time to start.
+    await page.waitForTimeout(500);
+    page.off("request", countRun);
+    expect(runs).toBe(0);
+    await expect(learn).toHaveText("Stop learning");
+    expect(job.stops).toBe(0);
 
     // Stop learning stops it, in place.
     await learn.click();

@@ -29,8 +29,29 @@ one can be changed.
   Where a shortcut's key cannot reach the page in a browser, a second key that
   can is provided (as ⇧1 does for fitting the graph), or it can be changed in
   Settings, which refuses keys that would never arrive.
+- **Commands always use ⌘ (Ctrl on Windows and Linux).** A command chord
+  never types a character, so it can't collide with typing in the code
+  editor, a text box or a field. Bare keys (Escape, the arrows, Delete, single
+  letters like "?") are only for when nothing is being typed in, such as with
+  the focus on the graph.
 - **A shortcut with no ⌘ or Ctrl never fires while you are typing** — not in
   a field, not in the code editor. That covers "?" and ⇧1.
+- **An editor's own chord is overridden only when we put there the action
+  people expect in that spot.** Each override is listed here, with what it
+  replaces and how to still do that:
+  - **⌘Enter (Run) and ⇧⌘Enter (Learn)** also work in the code editor, as in
+    RStudio, Jupyter and MATLAB. They replace CodeMirror's "insert blank
+    line", which End then Enter still does.
+  - **⌘Z (Undo) and ⇧⌘Z (Redo)** undo and redo the whole model — code,
+    nodes, connections and layout — in place of the code editor's text-only
+    undo, which they include.
+- **The execution family is Enter with ⌘.** ⌘Enter is Run and ⇧⌘Enter is
+  Learn; ⌥⌘Enter is kept for a later kind of execution. Letter keys (⌘R, ⇧⌘R,
+  ⌘L) are avoided, because a browser keeps them for reload and the address
+  bar. Ordinary fields keep their own ⌘Enter (the diary's note box sends on
+  it), so these keys work everywhere but there: on the graph, in the panels
+  and in the code editor. Owner decision, December 18, 2026
+  ([#885](https://github.com/jonhanke-nam/PsyNeuView/issues/885)).
 - **Defaults are stored per platform** (`mac` and `other`, the
   `platformDefaults` of a registry entry), so a Windows app needs no rework.
   Today every default is the same on both, written with `Mod`.
@@ -49,6 +70,7 @@ Canvas controls, #289), not a shortcut.
 | Undo | `history.undo` | ⌘Z | Ctrl+Z | Edit | Apple HIG: Edit ▸ Undo. Covers the whole model, so it also wins inside the code editor |
 | Redo | `history.redo` | ⇧⌘Z | Ctrl+Shift+Z | Edit | Apple HIG: Edit ▸ Redo |
 | Stop the run, the learning or the assistant | `app.stop` | ⌘. | Ctrl+. | Edit | Apple HIG: ⌘. cancels an operation in progress. Stops a model run or a training in the Execution tab, as Stop run and Stop learning do ([#681](https://github.com/jonhanke-nam/PsyNeuView/issues/681), [#882](https://github.com/jonhanke-nam/PsyNeuView/issues/882)), or else, with the experimental AI assistant on, its answer ([#179](https://github.com/jonhanke-nam/PsyNeuView/issues/179)). Works while typing; passes the key on when nothing is running |
+| Run the model | `execution.run` | ⌘Enter | Ctrl+Enter | Edit | RStudio, Jupyter and MATLAB run on ⌘Enter. Does what the Execution tab's Run button does, and shows that tab; passes the key on when Run is grayed out. Not in ordinary fields (the diary's note box sends on it); in the code editor it replaces "insert blank line" (End then Enter still does that). Its tooltip names the key ([#885](https://github.com/jonhanke-nam/PsyNeuView/issues/885)) |
 | Learn (train the model) | `execution.learn` | ⇧⌘Enter | Ctrl+Shift+Enter | Edit | RStudio: ⌘Enter runs, ⇧⌘Enter runs the whole script; Jupyter and MATLAB run on ⌘Enter too, so the shifted key is the heavier run. Does what the Execution tab's Learn button does, and shows that tab; passes the key on when Learn is grayed out. Not in ordinary fields; works in the code editor. Its tooltip names the key ([#868](https://github.com/jonhanke-nam/PsyNeuView/issues/868)) |
 | Start or stop voice input | `voice.dictate` | ⇧⌘D | Ctrl+Shift+D | Edit | macOS keeps its own dictation key (the microphone key, or Fn twice), so this is PsyNeuView's: D for dictate ([#617](https://github.com/jonhanke-nam/PsyNeuView/issues/617)). Works while typing, into the box that has focus; passes the key on when voice input is off (Settings ▸ General ▸ Voice input) |
 | Show Inspector | `inspector.focus` | ⌘I | Ctrl+I | View | Apple HIG: Show Inspector (Xcode, Pages, Keynote) |
