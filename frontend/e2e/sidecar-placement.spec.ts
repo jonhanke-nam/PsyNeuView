@@ -179,7 +179,7 @@ test("global placement default is followed, and stays out of the real prefs file
     await picker.click();
     await expect(page.getByRole("button", { name: /Use default/ })).toHaveAttribute(
       "data-tip",
-      /now: \.psyneuview\//,
+      /now: Hidden \.psyneuview\/ folder/,
     );
     await page.keyboard.press("Escape");
   } finally {

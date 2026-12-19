@@ -125,6 +125,8 @@ export function SidecarPlacementPicker({ inCard = false }: { inCard?: boolean } 
           maxWidth: "100%",
           minWidth: 0,
           whiteSpace: "nowrap",
+          // In the model card, the 24 px every card button has (#599).
+          ...(inCard ? { minHeight: 24, boxSizing: "border-box" as const } : {}),
         }}
       >
         {!inCard && <span style={{ color: "var(--pnv-text-faint)", flexShrink: 0 }}>Side files:</span>}

@@ -242,6 +242,8 @@ export function SidecarVariantPicker({ kind, inCard = false }: { kind: SidecarKi
           display: "inline-flex",
           gap: 5,
           alignItems: "center",
+          // In the model card, the 24 px every card button has (#599).
+          ...(inCard ? { minHeight: 24, boxSizing: "border-box" as const } : {}),
         }}
         data-tip={
           kind === "layout"

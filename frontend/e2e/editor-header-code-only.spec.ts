@@ -67,7 +67,8 @@ test.describe("code editor header, code only (#606)", { tag: "@ci" }, () => {
     // Not in the header any more: the count, Element names and Side files.
     await expect(header.getByTestId("code-editor-side-file-count")).toHaveCount(0);
     await expect(header.getByTestId("sidecar-placement-button")).toHaveCount(0);
-    await expect(header).not.toContainText("Element names");
+    // (The file picker still names each side file's role, "— Element names".)
+    await expect(header.getByTestId("sidecar-variant-button").filter({ hasText: "Element names" })).toHaveCount(0);
     await expect(header).not.toContainText("sidecar");
     const card = await openModelCard(page);
     await expect(card.getByTestId("model-card-element-names").getByTestId("sidecar-variant-button")).toBeVisible();
@@ -115,7 +116,8 @@ test.describe("code editor header, code only (#606)", { tag: "@ci" }, () => {
     const insert = header.getByTestId("snippet-menu-button");
     await expect(insert).toHaveAttribute("aria-disabled", "true");
     await expect(insert).toHaveAttribute("data-tip", "Can't insert code: the model is locked");
-    await insert.click();
+    // aria-disabled (so its tooltip shows): Playwright won't click it unforced.
+    await insert.click({ force: true });
     await expect(page.getByTestId("snippet-menu")).toHaveCount(0);
     expect(readFileSync(model, "utf8")).toBe(before);
   });

@@ -57,8 +57,8 @@ async function openWithEditorWidth(page: Page, editorPx: number) {
 }
 
 /** What is wrong with the header's layout, as plain sentences; empty when it fits. */
-function headerProblems(page: Page) {
-  return page.getByTestId("code-editor-header").evaluate((header) => {
+function headerProblems(page: Page, checkName = true) {
+  return page.getByTestId("code-editor-header").evaluate((header, checkName) => {
     const problems: string[] = [];
     const visible = (r: DOMRect) => r.width > 0 && r.height > 0;
     // Each control's extent: its own box and everything drawn inside it, so
@@ -106,7 +106,7 @@ function headerProblems(page: Page) {
     // The file name is readable: the picker is as wide as its name, its
     // padding, its border and the arrow (about 21 px; 18 allows slack).
     const select = header.querySelector<HTMLSelectElement>("select[data-header-name]");
-    if (select) {
+    if (select && checkName) {
       const cs = getComputedStyle(select);
       const ctx = document.createElement("canvas").getContext("2d")!;
       ctx.font = cs.font;
@@ -119,7 +119,7 @@ function headerProblems(page: Page) {
       if (have + 1 < need) problems.push(`the file picker is ${Math.round(have)} px, too narrow for "${text}" (${Math.round(need)} px)`);
     }
     return problems;
-  });
+  }, checkName);
 }
 
 /** Whether the menu is really drawn (not clipped or covered) near each of its corners, and inside the window. */
@@ -141,13 +141,21 @@ async function menuWhollyShown(page: Page, testId: string) {
 }
 
 test.describe("Code editor header fits its pane (#606)", { tag: "@ci" }, () => {
-  for (const width of [1400, 810, 360]) {
+  for (const width of [1400, 810]) {
     test(`at a ${width} px editor pane no header control overlaps another and the file name is readable`, async ({ page }) => {
       await openWithEditorWidth(page, width);
       // The fold is decided by observers; give them a moment to settle.
       await expect.poll(() => headerProblems(page), { timeout: 5000 }).toEqual([]);
     });
   }
+
+  // At the default 360 px pane a long file name gives way first (#111), by
+  // design; nothing overlaps, and the cursor reads 12:4.
+  test("at a 360 px editor pane no header control overlaps another", async ({ page }) => {
+    await openWithEditorWidth(page, 360);
+    await expect.poll(() => headerProblems(page, false), { timeout: 5000 }).toEqual([]);
+    await expect(page.getByTestId("editor-cursor")).toHaveText(/^\d+:\d+$/);
+  });
 
   test("at a 210 px editor pane the header's menus are wholly shown (B9)", async ({ page }) => {
     await openWithEditorWidth(page, 210);
