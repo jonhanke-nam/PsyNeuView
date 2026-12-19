@@ -419,7 +419,7 @@ jobs:
       - name: List tests that passed only on retry
         if: steps.merge.outcome == 'success'
         working-directory: frontend
-        run: node scripts/retry-summary.mjs playwright-report/results.json >> "$GITHUB_STEP_SUMMARY"
+        run: node scripts/retry-summary.mjs playwright-report/results.json "tutorials-results-${{ github.run_id }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload merged Playwright report
         if: steps.merge.outcome == 'success'

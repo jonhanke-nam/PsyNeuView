@@ -3,10 +3,11 @@
 // summary, so a test that needed a second attempt is visible even though the
 // run is green:
 //
-//   node scripts/retry-summary.mjs playwright-report/results.json >> "$GITHUB_STEP_SUMMARY"
+//   node scripts/retry-summary.mjs playwright-report/results.json [artifact] >> "$GITHUB_STEP_SUMMARY"
 //
 // The failed attempt's trace and screenshot are in the merged HTML report
-// (the playwright-results-<run id> artifact), under the test's "Retry #0" tab.
+// (the artifact named second, playwright-results-<run id> by default; the
+// tutorials workflow passes its own, #891), under the test's "Retry #0" tab.
 
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
@@ -51,8 +52,8 @@ export function retriedTests(report) {
 
 const escapeCell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
 
-/** The job-summary section, as Markdown. */
-export function summaryMarkdown(report) {
+/** The job-summary section, as Markdown; `artifact` names the merged report to download. */
+export function summaryMarkdown(report, artifact = "playwright-results-<run id>") {
   const tests = retriedTests(report);
   const lines = ["## Passed only on retry", ""];
   if (tests.length === 0) {
@@ -62,7 +63,7 @@ export function summaryMarkdown(report) {
   lines.push(
     `${tests.length} test${tests.length === 1 ? "" : "s"} failed first, then passed on retry. ` +
       "The failed attempt's trace and screenshot are in the merged HTML report " +
-      "(the `playwright-results-<run id>` artifact), under the test's \"Retry #0\" tab.",
+      `(the \`${artifact}\` artifact), under the test's "Retry #0" tab.`,
     "",
     "| Test | Where | First attempt's error |",
     "| --- | --- | --- |",
@@ -77,8 +78,9 @@ export function summaryMarkdown(report) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const file = process.argv[2];
   if (!file) {
-    console.error("usage: node scripts/retry-summary.mjs <results.json>");
+    console.error("usage: node scripts/retry-summary.mjs <results.json> [artifact name]");
     process.exit(2);
   }
-  process.stdout.write(summaryMarkdown(JSON.parse(readFileSync(file, "utf8"))));
+  const artifact = process.argv[3];
+  process.stdout.write(summaryMarkdown(JSON.parse(readFileSync(file, "utf8")), artifact || undefined));
 }

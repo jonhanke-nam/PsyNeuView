@@ -14,4 +14,4 @@ export interface RetriedTest {
 }
 
 export function retriedTests(report: unknown): RetriedTest[];
-export function summaryMarkdown(report: unknown): string;
+export function summaryMarkdown(report: unknown, artifact?: string): string;
