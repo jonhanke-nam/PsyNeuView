@@ -55,9 +55,9 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
       ? { ...n, x: s.x, y: s.y, colorIndex: undefined, labels: byStep ? undefined : n.labels }
       : { name: s.name, hover: s.name, node: s.name, port: "", element: "0", x: s.x, y: s.y };
   });
-  const xWord = byStep ? "Time step" : "Trial";
-  const chartTitle = byStep ? "Outputs by time step" : "Outputs by trial";
-  // By time step a value holds until it changes: step lines, on screen and in the export.
+  const xWord = byStep ? "Timestep" : "Trial";
+  const chartTitle = byStep ? "Outputs by timestep" : "Outputs by trial";
+  // By timestep a value holds until it changes: step lines, on screen and in the export.
   const data = plotTraces(chartSeries, xWord).map((d) => (byStep ? { ...d, line: { ...d.line, shape: "hv" } } : d));
   const n = series.reduce((m, s) => Math.max(m, s.x.length ? s.x[s.x.length - 1] : 0), 0);
   const layout = chartLayout({ n, xTitle: xWord, yTitle: "Output", plotHeight: 200, entries: legendEntries(chartSeries) });
