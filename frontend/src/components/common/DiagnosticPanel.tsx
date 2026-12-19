@@ -1,15 +1,24 @@
 /**
- * Diagnostic panel — shows a summary of what the GUI found in the loaded file.
- * Displays counts, editability status, and warnings.
- * Collapsible, shown after file load: one bar whose arrow and summary open
- * and close it in the same place (#638), with the details below when open.
+ * The status bar under the toolbar (#605): what the model on screen is, and
+ * whether its file is being watched. One line, always the same height.
+ *
+ * Left: the composition being viewed, its counts (with correct singulars),
+ * and a yellow "⚠ 1" when the model has warnings, or a red "Didn't build"
+ * when it doesn't build. Right: "● Watching <file>". The arrow and the
+ * summary are one toggle (#638): ▸ to unfold, ▾ to fold, in the same place,
+ * and focus stays on it. Unfolded: the whole file's totals, the warnings
+ * with Go to line, Convert / Revert, and a grey footer with the load time,
+ * the PsyNeuLink version and the import style. The app update notice has a
+ * row of its own under this bar (UpdateNoticeRow).
  */
 
 import { DisclosureArrow } from "@/components/common/Disclosure";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useLoadTimingStore } from "@/stores/loadTimingStore";
+import { useStatusBarWarningsStore } from "@/stores/statusBarWarningsStore";
+import { useUIStore } from "@/stores/uiStore";
 import { DialogHeader } from "./dialog/DialogHeader";
 import { useModelAccess } from "@/hooks/useModelAccess";
 import { useDismiss } from "./dialog/useDismiss";
@@ -17,7 +26,6 @@ import { Button } from "./Button";
 import { hasUnsavedCode, ReplaceCodeDialog } from "./ReplaceCodeDialog";
 import { SyncIndicator } from "./SyncIndicator";
 import { OutOfDateSummary } from "./OutOfDateSummary";
-import { useStatusBarSlotStore } from "@/stores/statusBarSlotStore";
 import { useMenuBarStore } from "@/stores/menuBarStore";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { editModel, replaceCode } from "@/utils/modelEdit";
@@ -25,12 +33,16 @@ import { abbreviateHome } from "@/utils/modelTitle";
 import { requestSaveCopy } from "@/utils/saveRequest";
 import { isStandardFormat } from "@/utils/modelFormat";
 import { modelViewOptions } from "@/utils/showGraphLoadRequest";
-
-/** Format a load-time total (ms) as seconds: "2.3s" (1 decimal under 10s). */
-function fmtLoadSeconds(ms: number): string {
-  const sec = ms / 1000;
-  return `${sec.toFixed(sec < 10 ? 1 : 0)}s`;
-}
+import {
+  countsFor,
+  fileCountsText,
+  loadedInText,
+  viewedCountsText,
+  warningBadgeLabel,
+  warningBadgeText,
+  warningBadgeTip,
+  warningLine,
+} from "@/utils/statusBar";
 
 // Provenance of a vendored model file (#835): which upstream repo/file/commit
 // it was vendored from, plus a GitHub permalink. null for user files / raw
@@ -49,6 +61,7 @@ interface Diagnostics {
   mechanismCount: number;
   projectionCount: number;
   compositionCount: number;
+  compositionCounts?: Record<string, { mechanismCount: number; projectionCount: number; nestedCompositionCount: number }>;
   editableVars: string[];
   readOnlyVars: string[];
   generatedVars?: string[];
@@ -60,6 +73,9 @@ interface Diagnostics {
   notices?: string[];
 }
 
+/** The bar's one height (B14): a badge or a notice no longer makes it taller. */
+export const STATUS_BAR_HEIGHT = 22;
+
 /**
  * The diagnostics bar's ground and edge (#109): amber when there is something
  * to act on, the toolbar's neutral grey when there is not.
@@ -70,14 +86,28 @@ export function diagnosticsBarColours(hasIssues: boolean): { background: string;
     : { background: "var(--pnv-surface-muted)", borderBottom: "1px solid var(--pnv-border-faint)" };
 }
 
-/**
- * What the status line's warning badge means, on hover (#588): the number is
- * how many warnings the model loaded with, listed when the bar is opened.
- */
-export function warningBadgeTitle(warnings: string[]): string {
-  const n = warnings.length;
-  const head = `${n} ${n === 1 ? "warning" : "warnings"} from loading this model`;
-  return n === 1 ? `${head}: ${warnings[0]} Click to see details.` : `${head}. Click to see them.`;
+/** The badge's box, yellow for warnings and red for a model that didn't build. */
+function badgeStyle(tone: "warning" | "danger"): CSSProperties {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    flexShrink: 0,
+    boxSizing: "border-box",
+    height: 16,
+    padding: "0 5px",
+    borderRadius: 3,
+    fontSize: "var(--pnv-fs-11)",
+    fontWeight: 600,
+    lineHeight: 1,
+    whiteSpace: "nowrap",
+    ...(tone === "warning"
+      ? { border: "1px solid var(--pnv-warning-tag-border)", background: "var(--pnv-warning-tint)", color: "var(--pnv-warning-text-on-tint)" }
+      : { border: "1px solid var(--pnv-danger-border)", background: "var(--pnv-danger-tint)", color: "var(--pnv-danger)" }),
+  };
+}
+
+function baseName(path: string): string {
+  return path.split("/").pop() || path;
 }
 
 export function DiagnosticPanel() {
@@ -86,56 +116,75 @@ export function DiagnosticPanel() {
   const source = useModelStore((s) => s.source);
   const starImportConverted = useModelStore((s) => s.starImportConverted);
   const activeComposition = useModelStore((s) => s.activeComposition);
+  const focusedComposition = useModelStore((s) => s.focusedComposition);
+  const focusPath = useModelStore((s) => s.focusPath);
   const compositionNames = useModelStore((s) => s.compositionNames);
   const compositionDisplayNames = useModelStore((s) => s.compositionDisplayNames);
+  const modelError = useModelStore((s) => s.modelError);
+  const modelErrorLine = useModelStore((s) => s.modelErrorLine);
+  const graphIsStale = useModelStore((s) => s.graphIsStale);
+  const lineMap = useModelStore((s) => s.lineMap);
+  const badgeWords = useStatusBarWarningsStore((s) => s.style);
+  const developerMode = useUIStore((s) => s.developerMode);
   // Open and closed here or from View ▸ Model diagnostics (#712): one state.
   const collapsed = !useMenuBarStore((s) => s.diagnosticsOpen);
   const setDiagnosticsOpen = useMenuBarStore((s) => s.setDiagnosticsOpen);
   const [showTiming, setShowTiming] = useState(false);
   const loadTiming = useLoadTimingStore((s) => s.last);
-  // Where the app-update notice goes while a model is open (#522).
-  const setSlot = useStatusBarSlotStore((s) => s.setEl);
-  // #515: show the composition's canonical display label (name= attribute),
-  // not its Python variable name, matching the selector and breadcrumb.
-  const compKey = activeComposition || compositionNames[0];
-  const compLabel = (compKey && compositionDisplayNames[compKey]) || compKey || "Model";
 
-  if (!filePath || !diagnostics) return null;
+  // B8: a model that doesn't build (a SyntaxError included) keeps its bar and
+  // its file watcher; only a file with nothing loaded yet has none.
+  if (!filePath || (!diagnostics && !modelError)) return null;
 
+  const built = compositionNames.length > 0;
+  // B13: the code as it is doesn't build, whether nothing was ever built or
+  // the graph on screen is the last version that did.
+  const didntBuild = !!modelError && (!built || graphIsStale);
+  // #605 decision 7: the counts are the viewed composition's, named by it.
+  // #515: a composition's canonical display label (name=), not its variable.
+  const viewKey = focusedComposition || activeComposition || compositionNames[0] || null;
+  const viewLabel = focusedComposition
+    ? focusPath[focusPath.length - 1]?.label || focusedComposition
+    : (viewKey && compositionDisplayNames[viewKey]) || viewKey;
+  const label = built && viewLabel ? viewLabel : baseName(filePath);
+  const counts = built && diagnostics
+    ? countsFor(diagnostics, viewKey) ?? { mechanismCount: diagnostics.mechanismCount, projectionCount: diagnostics.projectionCount }
+    : null;
+
+  const warnings = diagnostics?.warnings ?? [];
+  const notices = diagnostics?.notices ?? [];
   // Notices are informational (e.g. function-scoped nodes are editable but
   // can't be Converted). They render calm/blue and must NOT flip the panel to
   // the yellow "issues" state — that wrongly reads as an error (#423 follow-up).
-  const notices = diagnostics.notices ?? [];
-  const hasIssues = diagnostics.warnings.length > 0 || diagnostics.readOnlyVars.length > 0;
+  const hasIssues = warnings.length > 0 || (diagnostics?.readOnlyVars.length ?? 0) > 0 || didntBuild;
   // #109: amber only for something to act on (a warning, a view-only node);
   // otherwise the bar is the toolbar's neutral grey — a model that loaded
   // cleanly, or one with only informational notices, needs no colour.
   const barColours = diagnosticsBarColours(hasIssues);
+  const toggleTip = collapsed ? "Model diagnostics: click to unfold" : "Model diagnostics: click to fold";
+  const allVars = diagnostics ? [...diagnostics.editableVars, ...diagnostics.readOnlyVars] : [];
 
-  // #638: one bar, open or closed. Its arrow and summary are one toggle, ▸
-  // to open and ▾ to close, in the same place; the file-watch status at its
-  // right end stays put. The open panel's details go below it. (There was a
-  // separate "collapse" word at the far right of the open panel, which moved
-  // the file-watch status when it appeared.)
+  // One bar, open or closed (#638), of one height (B14). Only its toggle
+  // answers a click and says so on hover (B1, B2): the file-watch status and
+  // what is out of date are controls of their own.
   const bar = (
     <div
       className="diagnostics-collapsed-bar"
+      data-testid="status-bar"
       data-tone={hasIssues ? "attention" : "neutral"}
-      // #109: the bar says it expands on hover, not in a line of text.
-      data-tip={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
       style={{
-        padding: "3px 12px",
-        // The ground is the panel's (below), so the hover tint still shows.
-        background: "inherit",
+        height: STATUS_BAR_HEIGHT,
+        boxSizing: "border-box",
         fontSize: "var(--pnv-fs-11)",
         color: "var(--pnv-text-muted)",
         display: "flex",
+        alignItems: "stretch",
         gap: 8,
       }}
     >
       {/* #418: a real button, so the keyboard reaches it and it says whether
-          it is open. It fills the bar up to the file-watch status, which is a
-          control of its own. */}
+          it is open. It fills the bar, edge to edge in height, up to the
+          file-watch status. */}
       <button
         type="button"
         className="diagnostics-toggle"
@@ -143,44 +192,47 @@ export function DiagnosticPanel() {
         aria-expanded={!collapsed}
         aria-controls="pnv-model-diagnostics"
         onClick={() => setDiagnosticsOpen(collapsed)}
-        data-tip={collapsed ? "Model Diagnostics: click to expand" : "Model Diagnostics: click to collapse"}
+        data-tip={toggleTip}
       >
-      <DisclosureArrow open={!collapsed} small />
-      <span>
-        {compLabel}: {diagnostics.mechanismCount} mechanisms, {diagnostics.projectionCount} projections
-      </span>
-      {loadTiming && (
-        <span style={{ color: "var(--pnv-text-faint)", fontVariantNumeric: "tabular-nums" }}>
-          · loaded in {fmtLoadSeconds(loadTiming.total)}
+        <DisclosureArrow open={!collapsed} small />
+        <span data-testid="status-bar-name" style={{ fontWeight: 600, color: "var(--pnv-text-body)", flexShrink: 0, maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {label}
         </span>
-      )}
-      {hasIssues && (
-        <span data-testid="diagnostics-warning-count" data-tip={warningBadgeTitle(diagnostics.warnings)} style={{
-          color: "var(--pnv-on-primary)",
-          background: "var(--pnv-warning-badge)",
-          fontSize: "var(--pnv-fs-10)",
-          fontWeight: 700,
-          padding: "0 5px",
-          borderRadius: 8,
-          minWidth: 16,
-          textAlign: "center",
-          lineHeight: "16px",
-        }}>
-          {diagnostics.warnings.length}
-        </span>
-      )}
+        {counts && <span data-role="counts">· {viewedCountsText(counts)}</span>}
+        {didntBuild && (
+          <span
+            data-testid="diagnostics-build-failed"
+            role="img"
+            aria-label="Didn't build"
+            data-tip="This model didn't build: click to see the error"
+            style={badgeStyle("danger")}
+          >
+            Didn&rsquo;t build
+          </span>
+        )}
+        {warnings.length > 0 && (
+          <span
+            data-testid="diagnostics-warning-count"
+            role="img"
+            aria-label={warningBadgeLabel(warnings.length)}
+            data-tip={warningBadgeTip(warnings.length)}
+            style={badgeStyle("warning")}
+          >
+            {warningBadgeText(warnings.length, badgeWords)}
+          </span>
+        )}
       </button>
-      {/* #103: the file-watch status lives here, not in a row of its own,
-          at the right end of the bar. */}
-      {/* #724: everything out of date, shown only while something is; it
+      {/* #103: the file-watch status lives here, at the right end of the bar.
+          #724: everything out of date, shown only while something is; it
           gives way (its names first) rather than move anything. */}
-      <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", minWidth: 0 }}>
+      <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", minWidth: 0, paddingRight: 6 }}>
         <OutOfDateSummary />
-        <span ref={setSlot} data-testid="status-bar-notices" style={{ display: "flex", alignItems: "center" }} />
         <SyncIndicator />
       </span>
     </div>
   );
+
+  const goTo = (line: number) => useModelStore.getState().setCursorTargetLine(line);
 
   // The bar stays the same element open and closed, so a keyboard user's
   // focus stays on the toggle; the tint and the lower edge wrap the bar and,
@@ -192,114 +244,108 @@ export function DiagnosticPanel() {
       <div
         id="pnv-model-diagnostics"
         data-testid="diagnostics-details"
-        style={{ padding: "4px 12px 8px", fontSize: "var(--pnv-fs-12)" }}
+        style={{ padding: "2px 12px 6px 30px", fontSize: "var(--pnv-fs-12)", display: "flex", flexDirection: "column", gap: 3 }}
       >
-      <div style={{ fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 4 }}>Model Diagnostics</div>
+      {didntBuild && (
+        <div data-testid="diagnostics-error" style={{ color: "var(--pnv-danger)", display: "flex", gap: 6, alignItems: "baseline" }}>
+          <span>Didn&rsquo;t build: {modelError}</span>
+          {modelErrorLine ? (
+            <Button kind="link" data-testid="diagnostics-error-go" style={{ flexShrink: 0 }}
+              onClick={() => useModelStore.getState().revealModelError()}>
+              Go to line {modelErrorLine}
+            </Button>
+          ) : null}
+        </div>
+      )}
 
-      {/* Summary */}
-      <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)", marginBottom: 4 }}>
-        <span>
-          {diagnostics.mechanismCount} mechanisms, {diagnostics.projectionCount} projections, {diagnostics.compositionCount} composition(s)
-        </span>
-        {diagnostics.editableVars.length > 0 && (
-          <span style={{ color: "var(--pnv-success)" }}> — {diagnostics.editableVars.length} editable</span>
-        )}
-        {diagnostics.readOnlyVars.length > 0 && (
-          <span style={{ color: "var(--pnv-warning)" }}> — {diagnostics.readOnlyVars.length} view-only</span>
-        )}
-      </div>
-      <div style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginBottom: 4, display: "flex", gap: 12 }}>
-        {diagnostics.importStyle && (
-          <span>Import: <strong>{diagnostics.importStyle}</strong></span>
-        )}
-        {diagnostics.pnlVersion && (
-          <span>PsyNeuLink: <strong>{diagnostics.pnlVersion}</strong></span>
-        )}
-      </div>
-
-      {/* Load time (#874): persistent record of how long this model took to
-          open, with an expandable breakdown from the #867 timing instrumentation. */}
-      {loadTiming && (
-        <div style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-text-faint)", marginBottom: 4 }}>
-          <span>
-            Load time: <strong style={{ fontVariantNumeric: "tabular-nums" }}>{fmtLoadSeconds(loadTiming.total)}</strong>
-          </span>
-          <Button kind="link" onClick={() => setShowTiming((v) => !v)} style={{ marginLeft: 6 }}>
-            {showTiming ? "hide breakdown" : "breakdown"}
-          </Button>
-          {showTiming && (
-            <span style={{ marginLeft: 8, fontVariantNumeric: "tabular-nums" }}>
-              {loadTiming.backend?.introspect_ms != null && (
-                <>backend {Math.round(loadTiming.backend.introspect_ms)}ms · </>
-              )}
-              network {Math.round(loadTiming.api)}ms · build {Math.round(loadTiming.build)}ms · paint {Math.round(loadTiming.paint)}ms
-            </span>
+      {/* The whole file's totals (decision 7). */}
+      {diagnostics && built && (
+        <div data-testid="diagnostics-file-counts" style={{ color: "var(--pnv-text-secondary)" }}>
+          <span>Whole file: {fileCountsText(diagnostics)}</span>
+          {diagnostics.editableVars.length > 0 && (
+            <span style={{ color: "var(--pnv-success)" }}> · {diagnostics.editableVars.length} editable</span>
+          )}
+          {diagnostics.readOnlyVars.length > 0 && (
+            <span style={{ color: "var(--pnv-warning-text)" }}> · {diagnostics.readOnlyVars.length} view-only</span>
           )}
         </div>
       )}
 
       {/* Star import conversion notice */}
       {starImportConverted && (
-        <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-primary-deep)", marginBottom: 4, display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-primary-deep)", display: "flex", gap: 8, alignItems: "center" }}>
           <span>Auto-converted: <code>from psyneulink import *</code> → <code>import psyneulink as pnl</code></span>
           <UndoStarConversion />
         </div>
       )}
 
       {/* Informational notices — calm/blue, not an error */}
-      {notices.length > 0 && (
-        <div style={{ marginTop: 4 }}>
-          {notices.map((n, i) => (
-            <div
-              key={i}
-              style={{
-                fontSize: "var(--pnv-fs-11)", color: "var(--pnv-primary-deep)", paddingLeft: 4, marginBottom: 2,
-                display: "flex", gap: 6, alignItems: "baseline",
-              }}
-            >
-              <span aria-hidden style={{ flexShrink: 0 }}>ℹ</span>
-              <span>{n}</span>
-            </div>
-          ))}
+      {notices.map((n, i) => (
+        <div
+          key={`n${i}`}
+          style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-primary-deep)", display: "flex", gap: 6, alignItems: "baseline" }}
+        >
+          <span aria-hidden style={{ flexShrink: 0 }}>ℹ</span>
+          <span>{n}</span>
         </div>
-      )}
+      ))}
 
-      {/* Warnings. Structural ones (a variable name) are clickable — jump to
-          the code. Load-time warnings (e.g. version mismatch, #879) reference
-          no variable, so they render plainly without a misleading jump cue. */}
-      {diagnostics.warnings.length > 0 && (
-        <div style={{ marginTop: 4 }}>
-          {diagnostics.warnings.map((w, i) => {
-            const lineMap = useModelStore.getState().lineMap;
-            const allVars = [...diagnostics.editableVars, ...diagnostics.readOnlyVars];
-            const jumpVar = allVars.find((v) => w.includes(v) && lineMap[v]);
-            return (
-              <div
-                key={i}
-                style={{
-                  fontSize: "var(--pnv-fs-11)", color: "var(--pnv-warning)", paddingLeft: 4, marginBottom: 2,
-                  cursor: jumpVar ? "pointer" : "default",
-                }}
-                onClick={
-                  jumpVar
-                    ? () => useModelStore.getState().setCursorTargetLine(lineMap[jumpVar])
-                    : undefined
-                }
-                data-tip={jumpVar ? "Click to jump to relevant code" : undefined}
-              >
-                {w}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* Warnings (B6, B7): text that reads at AA on the amber, and Go to
+          line, a real button, when the warning names a variable as a whole
+          word. Load-time warnings (a version mismatch, #879) name none. */}
+      {warnings.map((w, i) => {
+        const line = warningLine(w, allVars, lineMap);
+        return (
+          <div
+            key={`w${i}`}
+            data-testid="diagnostics-warning"
+            style={{ color: "var(--pnv-warning-text-on-tint)", display: "flex", gap: 6, alignItems: "baseline" }}
+          >
+            <span aria-hidden style={{ flexShrink: 0 }}>⚠</span>
+            <span>{w}</span>
+            {line !== null && (
+              <Button kind="link" data-testid="diagnostics-warning-go" style={{ flexShrink: 0 }} onClick={() => goTo(line)}>
+                Go to line {line}
+              </Button>
+            )}
+          </div>
+        );
+      })}
 
       {/* Convert / Revert buttons */}
-      {!isStandardFormat(source) && filePath && (
-        <ConvertButton filePath={filePath} />
+      {diagnostics && !isStandardFormat(source) && (
+        <div><ConvertButton filePath={filePath} /></div>
       )}
-      {isStandardFormat(source) && filePath && (
-        <RevertButton key={filePath} filePath={filePath} />
+      {diagnostics && isStandardFormat(source) && (
+        <div><RevertButton key={filePath} filePath={filePath} /></div>
+      )}
+
+      {/* The grey footer (decision 2): load time, PsyNeuLink, import style.
+          The breakdown is for developers. */}
+      {(loadTiming || diagnostics) && (
+        <div data-testid="diagnostics-footer" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-muted)", marginTop: 2 }}>
+          {[
+            loadTiming ? loadedInText(loadTiming.total) : null,
+            diagnostics?.pnlVersion ? `PsyNeuLink ${diagnostics.pnlVersion}` : null,
+            diagnostics?.importStyle && diagnostics.importStyle !== "unknown" ? `${diagnostics.importStyle} import` : null,
+          ].filter(Boolean).join(" · ")}
+          {loadTiming && developerMode && (
+            <>
+              <Button kind="link" onClick={() => setShowTiming((v) => !v)} style={{ marginLeft: 6 }}>
+                {showTiming ? "hide breakdown" : "breakdown"}
+              </Button>
+              {showTiming && (
+                <span style={{ marginLeft: 8, fontVariantNumeric: "tabular-nums" }}>
+                  {loadTiming.backend?.introspect_ms != null && (
+                    <>backend {Math.round(loadTiming.backend.introspect_ms)} ms · </>
+                  )}
+                  network {Math.round(loadTiming.api)} ms · parse {Math.round(loadTiming.parse)} ms · build{" "}
+                  {Math.round(loadTiming.build)} ms · paint {Math.round(loadTiming.paint)} ms
+                </span>
+              )}
+            </>
+          )}
+        </div>
       )}
       </div>
       )}
