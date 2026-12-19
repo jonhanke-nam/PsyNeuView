@@ -22,6 +22,9 @@ let fitView: (() => void) | null = null;
 // #533: whether the view is the user's (panned or zoomed since the last fit),
 // for the re-fit when the canvas's space changes.
 let viewIsUsers = false;
+// #895: how many times the user has panned or zoomed, so a fit asked for
+// before a layout lands can tell whether the view became theirs meanwhile.
+let userViewMoves = 0;
 
 /** The canvas showed a new graph (`key`) and fitted the view to it. */
 export function noteGraphShown(key: string, at: number = Date.now()): void {
@@ -35,6 +38,7 @@ export function noteGraphShown(key: string, at: number = Date.now()): void {
  * (#533, utils/viewUndo.ts).
  */
 export function noteUserViewMove(): void {
+  userViewMoves++;
   if (shown) shown.touched = true;
   viewIsUsers = true;
   clearViewUndo();
@@ -45,6 +49,7 @@ export function noteUserViewMove(): void {
  * chose, so the next change of space keeps it (nudging only what it hides).
  */
 export function noteViewRestoredByUndo(): void {
+  userViewMoves++;
   if (shown) shown.touched = true;
   viewIsUsers = true;
 }
@@ -62,6 +67,11 @@ export function isViewUsers(): boolean {
   return viewIsUsers;
 }
 
+/** How many times the user has panned or zoomed so far (#895). */
+export function userViewMoveCount(): number {
+  return userViewMoves;
+}
+
 /** The canvas's fit, for `fitShownGraph`. Returns the unregister function. */
 export function registerViewFit(fit: () => void): () => void {
   fitView = fit;
@@ -72,12 +82,17 @@ export function registerViewFit(fit: () => void): () => void {
 
 /**
  * A layout asked for at `requestedAt` has landed: fit the view to it if the
- * request belongs to the graph last shown (asked while it was settling) and
- * the user hasn't moved the view since. Returns whether it fitted.
+ * request belongs to the graph last shown (asked before it was shown or while
+ * it was settling, not by an edit made later) and the user hasn't moved the
+ * view since. Returns whether it fitted.
+ *
+ * #895: a show_graph layout asked for before the graph was shown counts too.
+ * Switching Layout to Auto shows the graph again (it fits), and the answer
+ * may have been asked for while the graph was still in Custom.
  */
 export function fitShownGraph(requestedAt: number): boolean {
   if (!shown || shown.touched || !fitView) return false;
-  if (Math.abs(requestedAt - shown.at) > FIT_SETTLE_MS) return false;
+  if (requestedAt - shown.at > FIT_SETTLE_MS) return false;
   fitView();
   return true;
 }

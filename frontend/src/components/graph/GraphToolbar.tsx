@@ -21,7 +21,7 @@ import { applyLayout } from "@/utils/layout";
 import { applyShowGraphLayoutNow } from "@/hooks/useShowGraphLayout";
 import { LAYOUT_STYLES } from "@/stores/graphLayoutDefaultStore";
 import { toggleColours } from "@/components/common/toolbarStyles";
-import { rebuildGraph } from "@/utils/graphView";
+import { fitViewToNewLayout, rebuildGraph } from "@/utils/graphView";
 import { GraphViewOptionsMenu } from "./GraphViewOptionsMenu";
 import { GraphStyleMenu } from "./GraphStyleMenu";
 
@@ -118,10 +118,12 @@ export function GraphToolbar() {
           tab, ⌘4 and View ▸ Components panel open and fold it. */}
 
       <button
+        data-testid="layout-auto-toggle"
         onClick={() => {
           const next = !autoLayout;
           setAutoLayout(next);
-          void rebuildGraph(undefined, { yieldToMoves: true });
+          // #895: the graph lands somewhere new, so fit the view to it.
+          void fitViewToNewLayout(() => rebuildGraph(undefined, { yieldToMoves: true }));
         }}
         style={{
           fontSize: "var(--pnv-fs-11)",
@@ -143,11 +145,14 @@ export function GraphToolbar() {
           // Without `direction`, Dagre falls back to its default and produces
           // a layout that doesn't match Auto mode (#97). Non-layered engines
           // ignore direction (#415).
-          const { nodes, edges, setNodes } = useModelStore.getState();
-          const laid = applyLayout(layoutStyle, nodes, edges, { direction });
-          setNodes(laid);
-          setAutoLayout(false);
-          saveLayout(laid);
+          // #895: and fit the view to it, as picking a layout style does.
+          void fitViewToNewLayout(() => {
+            const { nodes, edges, setNodes } = useModelStore.getState();
+            const laid = applyLayout(layoutStyle, nodes, edges, { direction });
+            setNodes(laid);
+            setAutoLayout(false);
+            saveLayout(laid);
+          });
         }}
         style={{
           fontSize: "var(--pnv-fs-11)",
