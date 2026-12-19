@@ -1,50 +1,36 @@
-// TEMPORARY (#744): the show_graph drag test with the page's CPU throttled, logging
-// the view and the dragged node's place around the drag. Removed before merging.
+// TEMPORARY (#744): does the view still move after show_graph's curves are all
+// drawn? Logs, per run, the view changes after that moment. Removed before merging.
 import { mutatingTest as test, expect } from "./test-base";
 
-for (const rate of [4, 10, 20]) {
-  test(`drag after Like show_graph, CPU x${rate}`, async ({ page }) => {
+for (const rate of [1, 4, 20]) {
+  test(`view after Like show_graph, CPU x${rate}`, async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
     await page.getByTestId("open-menu").click();
     await page.getByTestId("file-menu-open").click();
     await page.getByText("Stroop — Basic", { exact: true }).first().click();
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
+    const total = await page.locator(".react-flow__edge").count();
+    await page.evaluate((total) => {
+      const w = window as any;
+      w.__744 = { curvedAt: 0, changes: [] as string[] };
+      const vp = document.querySelector(".react-flow__viewport") as HTMLElement;
+      const t0 = performance.now();
+      new MutationObserver(() => {
+        if (!w.__744.curvedAt && document.querySelectorAll(".react-flow__edge path.pnv-edge-showgraph").length === total)
+          w.__744.curvedAt = performance.now() - t0;
+      }).observe(document.querySelector(".react-flow")!, { subtree: true, attributes: true, childList: true });
+      new MutationObserver(() => {
+        w.__744.changes.push(`${Math.round(performance.now() - t0)}:${vp.style.transform}`);
+      }).observe(vp, { attributes: true, attributeFilter: ["style"] });
+    }, total);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate });
-
-    const curved = page.locator(".react-flow__edge path.pnv-edge-showgraph");
-    const edges = page.locator(".react-flow__edge");
     await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
-    const total = await edges.count();
-    await expect(curved).toHaveCount(total, { timeout: 60000 });
-
-    const vp = () => page.locator(".react-flow__viewport").evaluate((el) => (el as HTMLElement).style.transform);
-    const pos = () => page.locator('.react-flow__node[data-id="color_input"]').evaluate((el) => (el as HTMLElement).style.transform);
-    const node = page.locator('.react-flow__node[data-id="color_input"]');
-    const log: string[] = [];
-    log.push(`curved-ok vp=${await vp()} node=${await pos()}`);
-    const box = (await node.boundingBox())!;
-    log.push(`box=${JSON.stringify(box)} vp=${await vp()}`);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    const under = await page.evaluate(([x, y]) => {
-      const el = document.elementFromPoint(x, y);
-      return el?.closest(".react-flow__node")?.getAttribute("data-id") ?? el?.className?.toString() ?? "none";
-    }, [box.x + box.width / 2, box.y + box.height / 2]);
-    log.push(`before-down vp=${await vp()} under=${under}`);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 40, { steps: 8 });
-    await page.mouse.up();
-    log.push(`after-up vp=${await vp()} node=${await pos()}`);
-    let n = -1;
-    try {
-      await expect(curved).toHaveCount(total - 1, { timeout: 10000 });
-      n = total - 1;
-    } catch {
-      n = await curved.count();
-    }
-    log.push(`final curved=${n}/${total} vp=${await vp()} node=${await pos()}`);
-    console.log(`[744 x${rate}] ` + log.join(" | "));
-    expect(n).toBe(total - 1);
+    await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph")).toHaveCount(total, { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    const r = await page.evaluate(() => (window as any).__744);
+    const late = r.changes.filter((c: string) => Number(c.split(":")[0]) > r.curvedAt);
+    console.log(`[744 x${rate}] curvedAt=${Math.round(r.curvedAt)} lateViewChanges=${late.length} ${late.slice(0, 4).join(" ; ")}`);
   });
 }
