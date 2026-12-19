@@ -18,6 +18,7 @@ import { recordAction } from "@/utils/history";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useValueViews } from "@/stores/valueViewStore";
+import { useNearLabels } from "@/stores/nearLabelStore";
 import { useGraphSettings } from "./graphSettingsStore";
 import { useExternalChangeStore } from "./externalChangeStore";
 import { useLayoutStore } from "./layoutStore";
@@ -2394,6 +2395,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // layout decides it: a preview of unsaved edits, or the file watcher's
     // reload, passes none, and the choices on screen stay.
     if (layout !== undefined) useValueViews.getState().hydrate(layout?.valueViews);
+    // #541: which nodes show the nearest output label; same rule.
+    if (layout !== undefined) useNearLabels.getState().hydrate((layout as any)?.nearLabels);
 
     // #1162: hand-shaped edges. Resolved by endpoint rather than by projection
     // name, so a renamed projection keeps its shape; edges whose key more than

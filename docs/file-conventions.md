@@ -57,7 +57,7 @@ PsyNeuView.
 
 | Suffix | Holds | Written by |
 |---|---|---|
-| `.pnlview.json` | Node positions and viewport, and per-node view settings: dragged ports, hand-shaped edges, a node's values shown as a list or a grid (`valueViews`) | Moving a node, or `POST /api/model/save-layout` |
+| `.pnlview.json` | Node positions and viewport, and per-node view settings: dragged ports, hand-shaped edges, a node's values shown as a list or a grid (`valueViews`), nodes that show the nearest output label as `≈ red` (`nearLabels`, #541) | Moving a node, or `POST /api/model/save-layout` |
 | `.elements.yaml` | Element names: names for the elements of a port's or node's value (`element_names`, `value_element_names`), and a port's display name | Editing element names or a port's display name |
 | `.psyneuview.json` | Which layout / settings variant is active | Switching variants |
 | `.weights.yaml` | Trained weights: each learnable projection's matrix, keyed by projection name, with the PsyNeuLink and PsyNeuView versions, the model's source hash, epochs, learning rate, date and final loss. Over 10,000 numbers in all, the matrices go to a `.weights.npz` beside it, which the YAML names | Learn tab ▸ Save trained weights |

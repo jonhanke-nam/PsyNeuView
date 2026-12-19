@@ -1,6 +1,17 @@
 /** The running-status notice's words and its near-limit question (#882). */
 import { beforeEach, describe, expect, it } from "vitest";
-import { duration, nearLimit, progressWords, stopsAtS, summary, useExecutionNotice, type Going } from "./executionNoticeStore";
+import {
+  duration,
+  elapsedWords,
+  endedShows,
+  nearLimit,
+  progressWords,
+  stopsAtS,
+  summary,
+  useExecutionNotice,
+  type Ended,
+  type Going,
+} from "./executionNoticeStore";
 
 const going = (p: Partial<Going> = {}): Going => ({
   kind: "run",
@@ -60,5 +71,37 @@ describe("the running-status notice (#882)", () => {
     s.end({ kind: "run", name: "Stroop", outcome: "finished" });
     expect(useExecutionNotice.getState().going).toBeNull();
     expect(useExecutionNotice.getState().ended?.outcome).toBe("finished");
+  });
+
+  it("ticks in tenths of a second under a minute, whole seconds after (#906)", () => {
+    expect(elapsedWords(0, true)).toBe("0.0 s");
+    expect(elapsedWords(3.47, true)).toBe("3.4 s");
+    expect(elapsedWords(59.99, true)).toBe("59.9 s");
+    expect(elapsedWords(60, true)).toBe("1 min");
+    expect(elapsedWords(65.4, true)).toBe("1 min 5 s");
+    expect(elapsedWords(3.47, false)).toBe("3 s"); // tenths off: as before
+  });
+
+  it('says "Finished" only for runs of the setting\'s length; a stop, a limit, an error or Run the rest always (#906)', () => {
+    const ended = (p: Partial<Ended> = {}): Ended => ({ kind: "run", name: "Stroop", outcome: "finished", endedAt: 0, elapsedS: 1, ...p });
+    const quiet = { offersRest: false, hidden: false, wasShown: true, finishedMinS: 5 };
+    expect(endedShows(ended({ elapsedS: 4.9 }), quiet)).toBe(false);
+    expect(endedShows(ended({ elapsedS: 5 }), quiet)).toBe(true);
+    expect(endedShows(ended({ elapsedS: 0.2 }), { ...quiet, finishedMinS: 0 })).toBe(true); // 0: every run shown
+    expect(endedShows(ended({ elapsedS: 0.2 }), { ...quiet, finishedMinS: 0, wasShown: false })).toBe(false);
+    expect(endedShows(ended({ elapsedS: 30 }), { ...quiet, hidden: true })).toBe(false); // put away with its ×
+    // Something that needs the person shows however quick, unshown or hidden it was.
+    const any = { offersRest: false, hidden: true, wasShown: false, finishedMinS: 60 };
+    for (const outcome of ["stopped", "limit", "error"] as const) {
+      expect(endedShows(ended({ outcome, elapsedS: 0.1 }), any)).toBe(true);
+    }
+    expect(endedShows(ended({ elapsedS: 0.1 }), { ...any, offersRest: true })).toBe(true);
+  });
+
+  it("remembers which run ended, so a quick one isn't taken for the one before (#906)", () => {
+    const s = useExecutionNotice.getState();
+    s.start({ kind: "run", name: "Stroop", startedAt: 1234 });
+    s.end({ kind: "run", name: "Stroop", outcome: "finished" });
+    expect(useExecutionNotice.getState().ended?.startedAt).toBe(1234);
   });
 });

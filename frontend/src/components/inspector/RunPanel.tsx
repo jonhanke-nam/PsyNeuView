@@ -10,7 +10,7 @@ import { DisclosureArrow, DisclosureDetails } from "@/components/common/Disclosu
 import { readOutputNames } from "@/utils/outputNames";
 import { askInstallModes } from "@/utils/installModes";
 import { nodeTrialLabels, resultVectorLabels, resultsCsv } from "@/utils/resultLabels";
-import { OutputLabelTag } from "./OutputLabelTag";
+import { OutputLabelTag, type NearFrom } from "./OutputLabelTag";
 import { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { preloadable, setsFor, textsFromSet } from "@/utils/inputSets";
 import { motionReduced } from "@/stores/reduceMotionStore";
@@ -1876,6 +1876,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                             <OutputLabelTag
                               labels={resultVectorLabels(r, i)}
                               testId={`run-results-label-${r.trial + 1}-${i}`}
+                              nearFrom={outputVectorNearFrom(storeNodes, results.outputNames, i, row)}
                             />
                           </div>
                         ))}
@@ -3465,6 +3466,7 @@ function TrialOutputs({
                           delta={showTrialDeltas ? formatDelta(prevPorts?.[pi]?.value, p.value, p.labels) : null}
                           labels={portLabels?.[pi]}
                           labelTestId={`run-trial-${trialPos + 1}-label-${nodeName.replace(/-\d+$/, "")}-${pi}`}
+                          nearFrom={{ node: meta, names: [nodeName], value: p.value, port: pi }}
                         />
                       ))}
                       {detail}
@@ -3483,6 +3485,7 @@ function TrialOutputs({
                       delta={showTrialDeltas ? formatDelta(prevValue, value, labels) : null}
                       labels={outLabels && outLabels.length === 1 ? outLabels[0] : null}
                       labelTestId={`run-trial-${trialPos + 1}-label-${nodeName.replace(/-\d+$/, "")}`}
+                      nearFrom={{ node: meta, names: [nodeName], value, port: 0 }}
                       grid={
                         <TrialGrid
                           names={[nodeName, meta?.label, meta?.varName]}
@@ -3739,6 +3742,7 @@ function ValueRow({
   grid,
   labels,
   labelTestId,
+  nearFrom,
 }: {
   kind: "in" | "out";
   node: string;
@@ -3748,6 +3752,8 @@ function ValueRow({
   /** #459: the value's PsyNeuLink output labels, shown beside it. */
   labels?: string[] | null;
   labelTestId?: string;
+  /** #541: where the nearest label comes from, when the node's switch is on. */
+  nearFrom?: NearFrom | null;
   /** #1387: drawn in place of the text: a TrialGrid, which falls back to
       the text itself when the node is shown as a list. */
   grid?: ReactNode;
@@ -3765,7 +3771,7 @@ function ValueRow({
           {node}
         </span>
         {grid ?? <ValueText text={text} />}
-        <OutputLabelTag labels={labels} testId={labelTestId} />
+        <OutputLabelTag labels={labels} testId={labelTestId} nearFrom={nearFrom} />
       </div>
       {delta && (
         <div
@@ -4111,4 +4117,25 @@ function PartialResults({ partial }: { partial: PartialTrial[] }) {
       )}
     </div>
   );
+}
+
+/**
+ * #541: the node an output vector of the Results table comes from, for its
+ * nearest label. The vector is named after its source node (`outputNames`);
+ * only a name that occurs once, of a node with one output port, is used, so
+ * the port is never guessed. Anything else gets no near label.
+ */
+function outputVectorNearFrom(
+  nodes: { data?: unknown }[],
+  outputNames: string[] | undefined,
+  i: number,
+  value: unknown,
+): NearFrom | null {
+  const name = outputNames?.[i];
+  if (!name || outputNames!.filter((n) => n === name).length !== 1) return null;
+  const node = nodes
+    .map((n) => n.data as { label?: string; varName?: string; outputPorts?: unknown[] } | undefined)
+    .find((d) => d && [d.label, d.varName].some((k) => typeof k === "string" && k.replace(/-\d+$/, "") === name));
+  if (!node || (node.outputPorts?.length ?? 1) !== 1) return null;
+  return { node: node as NearFrom["node"], names: [name], value, port: 0 };
 }

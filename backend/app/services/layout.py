@@ -50,6 +50,7 @@ def save_layout(
     flat_edge_routes: dict | None = None,
     edit_lock: str | None = None,
     value_views: dict | None = None,
+    near_labels: dict | None = None,
 ) -> None:
     """Save layout metadata to the sidecar file.
 
@@ -69,6 +70,9 @@ def save_layout(
         value_views: Dict of {node_name: {"as": "list" | "grid", "width": n}},
             how each node's values are shown in Run results, Run State and the
             value pill (#1387). Pass ``None`` to leave them untouched.
+        near_labels: Dict of {node_name: True}, the nodes that show the
+            nearest output label for a value that matches none exactly
+            (#541). Pass ``None`` to leave them untouched.
     """
     path = sidecar_path(model_path, variant)
     existing = load_layout(model_path, variant) or {}
@@ -109,6 +113,9 @@ def save_layout(
     # View-independent, like portPositions.
     if "valueViews" in existing:
         data["valueViews"] = existing["valueViews"]
+    # #541: nodes that show the nearest output label (off unless listed).
+    if "nearLabels" in existing:
+        data["nearLabels"] = existing["nearLabels"]
 
     if positions is not None:
         data["positions"] = positions
@@ -122,6 +129,8 @@ def save_layout(
         data["flatEdgeRoutes"] = flat_edge_routes
     if value_views is not None:
         data["valueViews"] = value_views
+    if near_labels is not None:
+        data["nearLabels"] = {k: True for k, v in near_labels.items() if v is True}
     if viewport:
         data["viewport"] = viewport
     if edit_lock is not None:

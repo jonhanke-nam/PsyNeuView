@@ -141,6 +141,75 @@ export function matchingLabels(value: unknown, labels: PortLabel[]): string[] {
 }
 
 /**
+ * The nearest output label to a value that matches none exactly (#541).
+ *
+ * Shown only on a node whose "nearest label" switch is on, as `≈ red`, and
+ * never as PsyNeuLink's answer: PsyNeuLink names a value only when it equals
+ * a label's value. `labels` is every label at the smallest distance; several
+ * only when they stand for the same value (`red` and `warm` both `[1, 0]`).
+ */
+export interface NearLabel {
+  labels: string[];
+  /** Euclidean distance from the value to the labels' value. */
+  distance: number;
+  /** The labels' value, flattened, for the tooltip. */
+  value: number[];
+}
+
+/**
+ * The nearest output label to `value`, by Euclidean distance (the square root
+ * of the summed squared differences, element by element), or null when there
+ * is no hint to give:
+ *
+ * - the value matches a label exactly (PsyNeuLink's own label shows instead);
+ * - the port has no labels, or none of the value's length;
+ * - the value isn't plain numbers;
+ * - two labels with different values are equally near (a tie: neither is
+ *   named, as either would claim more than the numbers say).
+ */
+export function nearestLabel(value: unknown, labels: PortLabel[]): NearLabel | null {
+  const nums = numbers(value);
+  if (!nums || nums.length === 0) return null;
+  const candidates: { label: string; value: number[]; distance: number }[] = [];
+  for (const l of labels) {
+    const v = l.value === null ? null : numbers(l.value);
+    if (!v || v.length !== nums.length) continue;
+    if (allClose(nums, v)) return null;
+    candidates.push({ label: l.label, value: v, distance: Math.hypot(...nums.map((x, i) => x - v[i])) });
+  }
+  if (candidates.length === 0) return null;
+  const best = Math.min(...candidates.map((c) => c.distance));
+  const nearest = candidates.filter((c) => c.distance - best <= 1e-12 * Math.max(1, best));
+  const first = nearest[0];
+  if (nearest.some((c) => !allClose(c.value, first.value))) return null;
+  return { labels: nearest.map((c) => c.label), distance: best, value: first.value };
+}
+
+/** A distance as the tooltip shows it: three significant figures, `0.0283`. */
+export function distanceText(d: number): string {
+  if (d === 0) return "0";
+  return String(Number(d.toPrecision(3)));
+}
+
+/** The text shown for a near label: `≈ red`, or `≈ red / warm`. */
+export function nearLabelText(near: NearLabel): string {
+  return `≈ ${near.labels.join(" / ")}`;
+}
+
+/** The tooltip for a near label: how near, how measured, and that it isn't PsyNeuLink's label. */
+export function nearLabelTitle(near: NearLabel): string {
+  const [first, ...others] = near.labels;
+  const value = `[${near.value.map((v) => String(v)).join(", ")}]`;
+  const also = others.length > 0 ? ` (${others.map((o) => `"${o}"`).join(", ")} ${others.length === 1 ? "stands" : "stand"} for the same value)` : "";
+  return (
+    `Closest label: ${first}, distance ${distanceText(near.distance)}${also}. ` +
+    `The distance is Euclidean: the square root of the summed squared differences from ${first}'s value ${value}. ` +
+    "Not PsyNeuLink's label: PsyNeuLink names a value only when it matches a label exactly. " +
+    "Shown because \"Show the nearest label\" is on for this node, in its Inspector."
+  );
+}
+
+/**
  * The label typed for each of a node's input ports on one trial (#540), from
  * the inputs the run was sent: `["red"]` for a one-port node given `red`,
  * `[null, "go"]` when only the second of two ports was given a label. Null
@@ -162,6 +231,7 @@ export function typedInputLabels(
 
 /** What the label lookups below need to know about a node. */
 export interface LabelledNode {
+  label?: string;
   varName?: string;
   labelsDicts?: LabelsDicts | null;
   inputPorts?: unknown[];
