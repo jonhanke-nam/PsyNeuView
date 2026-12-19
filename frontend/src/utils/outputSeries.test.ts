@@ -23,7 +23,7 @@ describe("OutputChart (#868)", () => {
     expect(traceTrial(0, [0, 3, 6])).toBe(0);
   });
 
-  it("plots every time step, holding an output's value between the steps its node runs", () => {
+  it("plots every timestep, holding an output's value between the steps its node runs", () => {
     const run = {
       outputNames: ["OUT", "Inner: RT"],
       results: [
@@ -31,7 +31,7 @@ describe("OutputChart (#868)", () => {
         { trial: 1, output: [[0.2, 0.8], [4]] },
       ],
     };
-    // Two trials of three time steps: OUT runs at the last step of each, RT
+    // Two trials of three timesteps: OUT runs at the last step of each, RT
     // (inside a nested model) at the middle one.
     const steps: StepNodeValues = new Map<number, Record<string, StepNodeEntry>>([
       [1, { RT: { value: [[3]], trial: 0 } }],
@@ -46,7 +46,7 @@ describe("OutputChart (#868)", () => {
     expect(series[2].y).toEqual([null, 3, 3, 3, 4, 4]);
   });
 
-  it("has nothing to plot by time step when the run recorded no step values", () => {
+  it("has nothing to plot by timestep when the run recorded no step values", () => {
     const run = { outputNames: ["OUT"], results: [{ trial: 0, output: [[1]] }] };
     expect(outputSeriesByTimeStep(run, 3, new Map())).toEqual([]);
     expect(outputSeriesByTimeStep(run, 3, new Map([[0, { OTHER: { value: [[1]], trial: 0 } }]]))).toEqual([]);

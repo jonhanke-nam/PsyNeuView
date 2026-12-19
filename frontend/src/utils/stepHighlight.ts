@@ -44,9 +44,9 @@ export function classifyStepRow(
 }
 
 /**
- * The last time step of a trial at which a node ran (#868), counted from 0
+ * The last timestep of a trial at which a node ran (#868), counted from 0
  * within the trial (`trialStart` up to, not including, `trialEnd`); -1 when it
- * didn't run in it. A trial card puts the node's value under that time step:
+ * didn't run in it. A trial card puts the node's value under that timestep:
  * the value it shows is the one the trial ended with.
  */
 export function lastTimeStepIn(
@@ -63,7 +63,7 @@ export function lastTimeStepIn(
 }
 
 /**
- * Rows grouped under their time step (#868), in time-step order; the rows
+ * Rows grouped under their timestep (#868), in timestep order; the rows
  * with none (-1) come last, as one group.
  */
 export function byTimeStep<T>(rows: readonly T[], stepOf: (row: T) => number): { step: number; rows: T[] }[] {

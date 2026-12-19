@@ -18,7 +18,6 @@ import {
   ReactFlow,
   Background,
   Controls,
-  ControlButton,
   useNodesState,
   useEdgesState,
   useReactFlow,
@@ -69,7 +68,8 @@ import { EmptyCanvasHint, useEmptyModel } from "@/components/common/EmptyModel";
 import { useControllerDialogStore } from "@/stores/controllerDialogStore";
 import { canvasControllerItems } from "./controllerMenuItems";
 import { NodeContextMenu } from "./NodeContextMenu";
-import { OffscreenNodesIndicator } from "./OffscreenNodesIndicator";
+import { FitControl } from "./OffscreenNodesIndicator";
+import { CanvasZoomVar } from "./CanvasZoomVar";
 import { TourOverlay } from "./TourOverlay";
 import { KeyboardPlacer } from "./KeyboardPlacer";
 import { addNodeToModel, deleteProjection, editBroke, FUNCTION_NEEDS_MECHANISM, functionRefusal, renameProjection, setMechanismFunction } from "@/utils/nodeActions";
@@ -289,6 +289,13 @@ function deleteNodesOnServer(names: string[]) {
 function classAfter(pick: { type: string; label: string }): string {
   return pick.label === pick.type ? "" : ` (${pick.type})`;
 }
+
+/** The canvas controls' words (#609): React Flow's own, in plain sentence case. */
+const CONTROL_LABELS = {
+  "controls.zoomIn.ariaLabel": "Zoom in",
+  "controls.zoomOut.ariaLabel": "Zoom out",
+  "controls.interactive.ariaLabel": "Lock the layout, so nodes can't be moved (click again to unlock)",
+} as const;
 
 export function GraphCanvas() {
   const storeNodes = useModelStore((s) => s.nodes);
@@ -1451,7 +1458,6 @@ export function GraphCanvas() {
           <GSCLegend />
           <ValidationPanel />
           <FocusBreadcrumb />
-          {ready && <OffscreenNodesIndicator />}
           {ready && <TourOverlay />}
           {pendingConditionGesture && (
             <GraphBanner color="var(--pnv-gesture-condition)" above={aboveRef} data-testid="condition-gesture-hint">
@@ -1622,8 +1628,14 @@ export function GraphCanvas() {
               // #290: no library credit in the canvas corner; React Flow is
               // credited in Settings ▸ About instead, as its licence allows.
               proOptions={{ hideAttribution: true }}
+              // #609: our own words for React Flow's controls, in sentence
+              // case; the lock was "Toggle Interactivity", and it clashed with
+              // the Layout menu's "Lock this model (view only)".
+              ariaLabelConfig={CONTROL_LABELS}
             >
               <Background />
+              {/* #609 B1: the zoom, for the badges and pills that keep one size on screen. */}
+              <CanvasZoomVar />
               {/* #508: line names placed clear of each other and the nodes. */}
               <LineNamePlacer />
               {/* #770: a clock by each node with a scheduling condition. */}
@@ -1647,20 +1659,7 @@ export function GraphCanvas() {
                     translation), or the word "Fit" (Settings ▸ Appearance ▸
                     Canvas controls). The same 26px square as the buttons
                     above and below it either way. */}
-                <ControlButton
-                  className="react-flow__controls-fitview pnv-controls-fit"
-                  onClick={fitByUser}
-                  data-tip={`Fit the graph to the window${fitKeys ? ` (${fitKeys})` : ""}`}
-                  aria-label="Fit the graph to the window"
-                >
-                  {fitButtonStyle === "word" ? (
-                    <span className="pnv-controls-fit-label">Fit</span>
-                  ) : (
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 30">
-                      <path d="M3.692 4.63c0-.53.4-.938.939-.938h5.215V0H4.708C2.13 0 0 2.054 0 4.63v5.216h3.692V4.631zM27.354 0h-5.2v3.692h5.17c.53 0 .984.4.984.939v5.215H32V4.631A4.624 4.624 0 0027.354 0zm.954 24.83c0 .532-.4.94-.939.94h-5.215v3.768h5.215c2.577 0 4.631-2.13 4.631-4.707v-5.139h-3.692v5.139zm-23.677.94c-.531 0-.939-.4-.939-.94v-5.138H0v5.139c0 2.577 2.13 4.707 4.708 4.707h5.138V25.77H4.631z" />
-                    </svg>
-                  )}
-                </ControlButton>
+                <FitControl onClick={fitByUser} keys={fitKeys} word={fitButtonStyle === "word"} ready={ready} />
               </Controls>
               {/* TODO (#855): Re-add MiniMap as a toggleable overlay with repositioning support */}
             </ReactFlow>

@@ -1,8 +1,11 @@
 /**
- * Toggleable legend for GraphStructureCondition edge types, and for the node
- * shapes the open model uses (#192, #193: show_graph's octagon for a feedback
- * sender, rectangle for a collapsed composition, and so on). It opens when
- * the model has either.
+ * The graph's Legend. On every model (#609 decision 4, B6) it explains the
+ * colours and marks: the role colours, the "1/5" run badges, the blue ring on
+ * the nodes running now and the value pill (LegendMarks.tsx). Then, when the
+ * model has them, GraphStructureCondition edge types and the node shapes the
+ * open model uses (#192, #193: show_graph's octagon for a feedback sender,
+ * rectangle for a collapsed composition, and so on). Folded by default
+ * (Settings ▸ Appearance ▸ Graph legend).
  *
  * Where it sits (#593): one anchor, a corner of the graph area and an offset
  * from it (utils/legendAnchor.ts, stores/legendAnchorStore.ts), shared by the
@@ -27,6 +30,8 @@ import { useSchedulingArrowsStore } from "@/stores/schedulingArrowsStore";
 import { useGraphLegendStore } from "@/stores/graphLegendStore";
 import { useLegendAnchorStore } from "@/stores/legendAnchorStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { LegendMarks, legendRoles } from "./LegendMarks";
 import { useFitGraph } from "@/hooks/useFitGraph";
 import { isViewUsers } from "@/utils/viewFit";
 import { DialogCloseButton } from "@/components/common/dialog/DialogHeader";
@@ -247,11 +252,19 @@ export function GSCLegend() {
     return kinds;
   }, [modelEdges]);
 
+  // #609: the role colours the model is drawn in, when nodes are coloured by role.
+  const colorByRole = useGraphSettings((s) => s.colorByRole);
+  const customRoleColors = useGraphSettings((s) => s.customRoleColors);
+  const roles = useMemo(
+    () => (colorByRole ? legendRoles(modelNodes, customRoleColors) : []),
+    [colorByRole, modelNodes, customRoleColors],
+  );
+
   // The condition rows explain the scheduling arrows, so they go when the
-  // arrows are hidden (#53). With no arrows to explain and no node shape to
-  // name, there is nothing to show.
+  // arrows are hidden (#53). #609: the colours and marks are on every model,
+  // so the Legend is always there once a model is open.
   const showConditions = ordering.length > 0 && schedulingArrows !== "hidden";
-  if (!hasModel || (!showConditions && shapesPresent.size === 0 && kindsPresent.size === 0)) return null;
+  if (!hasModel) return null;
 
   // Toggle button (always visible), at the same anchor as the panel.
   if (!showPanel) {
@@ -342,8 +355,8 @@ export function GSCLegend() {
           }}
         >
           <span aria-hidden style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", lineHeight: 1 }}>⠿</span>
-          <span style={{ fontSize: "var(--pnv-fs-11)", fontWeight: 700, color: "var(--pnv-node-text-strong)", letterSpacing: 0.5 }}>
-            LEGEND
+          <span style={{ fontSize: "var(--pnv-fs-11)", fontWeight: 700, color: "var(--pnv-node-text-strong)" }}>
+            Legend
           </span>
         </button>
         <DialogCloseButton onClick={hide} label="Hide legend" title="Hide legend" color="var(--pnv-text-faint)" inline testId="gsc-legend-hide" />
@@ -351,48 +364,54 @@ export function GSCLegend() {
 
       {/* Body */}
       <div data-legend-body style={{ padding: "6px 10px 8px", cursor: "default" }}>
-        {/* Projection line */}
-        {showConditions && hasProjections && (
-          <LegendRow
-            color={PROJECTION_ITEM.color}
-            dash=""
-            label={PROJECTION_ITEM.label}
-            description={PROJECTION_ITEM.description}
-            active={true}
-          />
+        {/* #609: the colours and marks every model has. */}
+        <LegendMarks roles={roles} />
+
+        {/* The scheduling-condition arrows (#53), under a rule. */}
+        {showConditions && (
+          <div data-testid="legend-conditions" style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--pnv-border-faint)" }}>
+            {/* Projection line */}
+            {hasProjections && (
+              <LegendRow
+                color={PROJECTION_ITEM.color}
+                dash=""
+                label={PROJECTION_ITEM.label}
+                description={PROJECTION_ITEM.description}
+                active={true}
+              />
+            )}
+            {/* GSC lines */}
+            {LEGEND_ITEMS.map((item) => {
+              // Map label to types
+              const typeMap: Record<string, string[]> = {
+                before: ["BeforeNode", "BeforeNodes"],
+                after: ["AfterNode", "AfterNodes"],
+                "+edge": ["AddEdgeTo"],
+                "−edge": ["RemoveEdgeFrom"],
+                with: ["WithNode"],
+              };
+              const types = typeMap[item.label] || [];
+              const active = types.some((t) => activeTypes.has(t));
+              return (
+                <LegendRow
+                  key={item.label}
+                  color={item.color}
+                  dash={item.dash}
+                  label={item.label}
+                  description={item.description}
+                  active={active}
+                />
+              );
+            })}
+          </div>
         )}
-
-        {/* GSC lines */}
-        {showConditions && LEGEND_ITEMS.map((item) => {
-          // Map label to types
-          const typeMap: Record<string, string[]> = {
-            before: ["BeforeNode", "BeforeNodes"],
-            after: ["AfterNode", "AfterNodes"],
-            "+edge": ["AddEdgeTo"],
-            "−edge": ["RemoveEdgeFrom"],
-            with: ["WithNode"],
-          };
-          const types = typeMap[item.label] || [];
-          const active = types.some((t) => activeTypes.has(t));
-
-          return (
-            <LegendRow
-              key={item.label}
-              color={item.color}
-              dash={item.dash}
-              label={item.label}
-              description={item.description}
-              active={active}
-            />
-          );
-        })}
 
         {/* Projection kinds (#425): the plain arrow for comparison, then each
             other kind the model draws, as show_graph draws it. */}
         {kindsPresent.size > 0 && (
           <div
             data-testid="legend-projection-kinds"
-            style={showConditions ? { marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--pnv-border-faint)" } : undefined}
+            style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--pnv-border-faint)" }}
           >
             {PROJECTION_KIND_ORDER.filter((k) => k === "mapping" || kindsPresent.has(k)).map((k) => (
               <ProjectionKindRow key={k} kind={k} />
@@ -405,7 +424,7 @@ export function GSCLegend() {
         {shapesPresent.size > 0 && (
           <div
             data-testid="legend-node-shapes"
-            style={showConditions || kindsPresent.size > 0 ? { marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--pnv-border-faint)" } : undefined}
+            style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--pnv-border-faint)" }}
           >
             {SHAPE_ORDER.filter((shape) => shape === "oval" || shapesPresent.has(shape)).map((shape) => (
               <ShapeRow key={shape} shape={shape} />

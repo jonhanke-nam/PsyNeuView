@@ -1,10 +1,10 @@
 /**
  * Tutorial capture + verification — "Stepping with the debugger" (#666, #662).
  *
- * Runs a model, then exercises the trace stepper and the Run State panel.
+ * Runs a model, then exercises the Run Timestep bar and the Run State panel.
  *
  * IMPORTANT source dependency: the fine-grained stepping features (value pills,
- * within-trial Run State, the 'trial' step mode) are driven by PsyNeuLink's
+ * within-trial Run State, the within-trial timestep count) are driven by PsyNeuLink's
  * `_debugger` hook. A build *with* the hook (e.g. the jonhanke-dev fork) shows
  * live per-step state; a build *without* it still steps trial-to-trial but
  * shows a "no hook" message instead of within-trial values. This spec asserts
@@ -19,7 +19,7 @@ const shot = docsShot("tutorials/assets/debugger");
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 test.describe("Tutorial: Stepping with the debugger", () => {
-  test("a run exposes the trace stepper and live Run State", async ({ page }) => {
+  test("a run exposes the Run Timestep bar and live Run State", async ({ page }) => {
     await page.goto("/");
     await page.getByTestId("open-menu").click();
     await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
@@ -29,8 +29,8 @@ test.describe("Tutorial: Stepping with the debugger", () => {
     await openExecution(page);
     await page.getByTestId("execution-run").click();
 
-    // The TRACE stepper appears once a run has produced steps.
-    await expect(page.getByText(/TRACE/).first()).toBeVisible({ timeout: 30000 });
+    // The Run Timestep bar appears once a run has produced timesteps (#609).
+    await expect(page.getByTestId("trace-bar-label")).toHaveText("Run Timestep", { timeout: 30000 });
     await page.waitForTimeout(800);
     await page.screenshot({ path: shot("01-trace-bar.png") });
 

@@ -99,6 +99,8 @@ interface UIState {
   /** Back to 100% (#897: the A in TextSizeControl). */
   resetInspectorFontScale: () => void;
   resetEditorFontScale: () => void;
+  /** Settings ▸ Appearance ▸ Code editor text size (#606). */
+  setEditorFontScale: (scale: number) => void;
   toggleEdgeLabels: () => void;
   setDeveloperMode: (on: boolean) => void;
   setInputGrouping: (grouping: InputGrouping) => void;
@@ -136,6 +138,11 @@ export const useUIStore = create<UIState>((set, get) => ({
   editorZoomOut: () => setScale("_editorFontScale", "editorFontScale", smallerTextScale(get().editorFontScale), set),
   resetInspectorFontScale: () => setScale("_fontScale", "inspectorFontScale", 1, set),
   resetEditorFontScale: () => setScale("_editorFontScale", "editorFontScale", 1, set),
+  setEditorFontScale: (scale) => {
+    const next = clampTextScale(scale);
+    recordSettingChanged("editor-text-size", next);
+    setScale("_editorFontScale", "editorFontScale", next, set);
+  },
   toggleEdgeLabels: () => {
     const next = !get().edgeLabelsAlwaysVisible;
     localStorage.setItem(STORAGE_KEY + "_edgeLabels", next ? "always" : "hover");

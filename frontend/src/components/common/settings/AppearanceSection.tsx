@@ -133,12 +133,15 @@ import {
   isSystemPointer,
 } from "@/utils/graphCursor";
 import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSizeStore } from "@/stores/textSizeStore";
+import { useUIStore } from "@/stores/uiStore";
+import { TEXT_SCALE_MAX, TEXT_SCALE_MIN, TEXT_SCALE_STEP } from "@/utils/textScaleSteps";
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
 import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
 import { StatusBarWarningsRow } from "./StatusBarWarningsSetting";
+import { CanvasMarkSizeRow, PlaySpeedRow } from "./RunTimestepSettings";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -149,6 +152,9 @@ export function AppearanceSection() {
     <>
       <Group id="text-size" title="Text size">
         <TextSizeRow />
+        <div style={{ marginTop: 14 }}>
+          <EditorTextSizeRow />
+        </div>
       </Group>
       <Group id="toolbar" title="Toolbar">
         <TutorialsMenuRow />
@@ -206,6 +212,13 @@ export function AppearanceSection() {
       </Group>
       <Group id="graph-legend" title="Graph legend">
         <GraphLegendRow />
+      </Group>
+      {/* #609: stepping through a run (RunTimestepSettings.tsx). */}
+      <Group id="run-timestep" title="Run Timestep">
+        <CanvasMarkSizeRow />
+        <div style={{ marginTop: 14 }}>
+          <PlaySpeedRow />
+        </div>
       </Group>
       <Group id="motion" title="Motion">
         <ReduceMotionRow />
@@ -1445,6 +1458,38 @@ function TextSizeRow() {
         {TEXT_SIZES.map((t) => (
           <option key={t} value={t}>
             {TEXT_SIZE_LABELS[t]}{t === DEFAULT_TEXT_SIZE ? " (default)" : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/**
+ * The code editor's own text size (#606), as the − A + in its header sets
+ * it: 80% to 150% of the app's text size.
+ */
+function EditorTextSizeRow() {
+  const scale = useUIStore((s) => s.editorFontScale);
+  const setScale = useUIStore((s) => s.setEditorFontScale);
+  const steps: number[] = [];
+  for (let v = TEXT_SCALE_MIN; v <= TEXT_SCALE_MAX + 1e-9; v += TEXT_SCALE_STEP) steps.push(Math.round(v * 10) / 10);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Code editor text size" htmlFor="setting-editor-text-size">
+        The code editor's text, and its side files', against the app's text size.
+        The − A + at the top of the editor sets it too.
+      </SettingLabel>
+      <select
+        id="setting-editor-text-size"
+        data-testid="setting-editor-text-size"
+        value={String(Math.round(scale * 10) / 10)}
+        onChange={(e) => setScale(Number(e.target.value))}
+        style={selectStyle}
+      >
+        {steps.map((v) => (
+          <option key={v} value={String(v)}>
+            {Math.round(v * 100)}%{v === 1 ? " (default)" : ""}
           </option>
         ))}
       </select>

@@ -20,6 +20,9 @@ import { functionRefusal, toggleCompositionCollapse } from "@/utils/nodeActions"
 import { useConditionDrop } from "@/utils/dropCondition";
 import { usePaletteStore } from "@/stores/paletteStore";
 import { formatTraceValue } from "@/utils/traceValues";
+import { shapeInWords, shortPillText, valuePillText } from "@/utils/valuePill";
+import { COUNTER_ZOOM, MARK_FONT_SIZE } from "@/stores/canvasMarkSizeStore";
+import { ValuePillTooltip } from "./ValuePillTooltip";
 import { STALE_STYLE } from "@/stores/runStaleness";
 import { useRunResults } from "@/stores/runResultsStore";
 import {
@@ -39,7 +42,6 @@ import { NODE_OUTLINE_EMPHASIS_EXTRA, NODE_OUTLINE_EMPHASIS_ROOM, NODE_OUTLINE_S
 import { useViewOnlyTagsStore } from "@/stores/viewOnlyTagsStore";
 import {
   resolveOutputLabels,
-  formatLabeledValue,
   labeledValueLines,
 } from "@/utils/labels";
 import { boundaryDir, boundaryInward, isCircle, isDrawnOutline, nodeShapeFor, shapeTooltip, type NodeShape } from "@/utils/nodeShape";
@@ -263,9 +265,10 @@ export const MechanismNode = memo(function MechanismNode({
     shape: number[];
   } | null>(null);
   // #336: hover on the trace-step value pill reveals a richer tooltip with
-  // the output-port name + shape, snapshot category, trial number, and
-  // full-precision value.
-  const [pillHovered, setPillHovered] = useState(false);
+  // the output port, the trial, and the full value. #609: it is drawn over
+  // the whole window, from the pill's box, so a pill near the canvas's foot
+  // still shows it (it used to be cut off there, on Stroop With Labels).
+  const [pillHovered, setPillHovered] = useState<DOMRect | null>(null);
   const colorByRole = useGraphSettings((s) => s.colorByRole);
   const showDimensions = useGraphSettings((s) => s.showDimensions);
   const showFullTypes = useGraphSettings((s) => s.showFullTypes);
@@ -564,6 +567,8 @@ export const MechanismNode = memo(function MechanismNode({
       : null;
   const pillLabeledLines =
     activeValue !== undefined ? labeledValueLines(activeValue, pillLabels) : null;
+  // #609: the pill's words, "response_red 0.917 · response_green 0.083".
+  const pillFullText = activeValue !== undefined ? valuePillText(activeValue, pillLabels) : "";
   // #588: PsyNeuLink labels in the pill, as Run State shows them (#540): the
   // output label the value matches exactly, or the label an input node's
   // trial was given. `red [[1,0]]`.
@@ -844,7 +849,7 @@ export const MechanismNode = memo(function MechanismNode({
             padding: "5px 9px",
             borderRadius: 4,
             fontSize: 11,
-            fontFamily: "monospace",
+            fontFamily: "var(--pnv-font-mono)",
             whiteSpace: "nowrap",
             pointerEvents: "none",
             zIndex: 1000,
@@ -875,16 +880,21 @@ export const MechanismNode = memo(function MechanismNode({
             position: "absolute",
             // A long count grows up and out from the node, so it never covers its name (#799).
             ...(countText.length > 5 ? { top: -14, left: "calc(100% - 20px)", whiteSpace: "nowrap" } : { top: -8, right: -8 }),
+            // #609 B1: one size on screen at any zoom (Settings ▸ Appearance ▸
+            // Run Timestep), scaled about the corner it hangs from.
+            transform: COUNTER_ZOOM,
+            transformOrigin: countText.length > 5 ? "left bottom" : "right top",
             background: isActiveStep ? "var(--pnv-step-active-ring)" : "var(--pnv-count-badge)",
             color: "var(--pnv-on-primary)",
-            fontSize: 10,
+            fontSize: MARK_FONT_SIZE,
             fontWeight: 700,
-            fontFamily: "monospace",
-            padding: "1px 5px",
-            borderRadius: 10,
-            minWidth: 18,
+            fontFamily: "var(--pnv-font-mono)",
+            padding: "0.1em 0.5em",
+            borderRadius: "1em",
+            minWidth: "1.8em",
             textAlign: "center",
-            lineHeight: "16px",
+            lineHeight: 1.45,
+            whiteSpace: "nowrap",
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
             ...(runOutOfDate ? STALE_STYLE : {}),
@@ -893,8 +903,8 @@ export const MechanismNode = memo(function MechanismNode({
           data-stale={runOutOfDate ? "true" : "false"}
           data-tip={
             (traceStep !== null
-              ? `Fired ${execCount} of ${totalExecCount} time${totalExecCount > 1 ? "s" : ""} so far`
-              : `Executed ${totalExecCount} time${totalExecCount > 1 ? "s" : ""}`) +
+              ? `Ran ${execCount} of its ${totalExecCount} time${totalExecCount > 1 ? "s" : ""} in this run, so far`
+              : `Ran ${totalExecCount} time${totalExecCount > 1 ? "s" : ""} in this run`) +
             (runOutOfDate ? ". Out of date: from an earlier run." : "")
           }
         >
@@ -917,7 +927,7 @@ export const MechanismNode = memo(function MechanismNode({
             color: "var(--pnv-on-primary)",
             fontSize: 10,
             fontWeight: 700,
-            fontFamily: "monospace",
+            fontFamily: "var(--pnv-font-mono)",
             padding: "1px 5px",
             borderRadius: 10,
             minWidth: 18,
@@ -926,7 +936,7 @@ export const MechanismNode = memo(function MechanismNode({
             border: "2px solid var(--pnv-surface)",
             boxShadow: "var(--pnv-shadow-badge)",
           }}
-          data-tip={`Time step ${executionPhase}: nodes with the same time step run together`}
+          data-tip={`Timestep ${executionPhase}: nodes with the same timestep run together`}
         >
           {executionPhase}
         </div>
@@ -1056,25 +1066,35 @@ export const MechanismNode = memo(function MechanismNode({
           data-tip=""
           data-stale={runOutOfDate ? "true" : "false"}
           style={{
+            // #609 B1: one size on screen at any zoom (Settings ▸ Appearance ▸
+            // Run Timestep), scaled about its top centre, under the node.
             ...(showNodeElements
-              ? { position: "relative", marginTop: 4 }
-              : { position: "absolute", top: "calc(100% + 2px)", left: "50%", transform: "translateX(-50%)", zIndex: 5 }),
+              ? { position: "relative", marginTop: 4, transform: COUNTER_ZOOM, transformOrigin: "top center" }
+              : {
+                  position: "absolute",
+                  top: "calc(100% + 2px)",
+                  left: "50%",
+                  transform: `translateX(-50%) ${COUNTER_ZOOM}`,
+                  transformOrigin: "top center",
+                  zIndex: 5,
+                }),
             ...(runOutOfDate ? STALE_STYLE : {}),
           }}
         >
           <div
             data-testid={`value-pill-${d.label}`}
-            onMouseEnter={() => setPillHovered(true)}
-            onMouseLeave={() => setPillHovered(false)}
+            data-full-value={pillFullText}
+            onMouseEnter={(e) => setPillHovered(e.currentTarget.getBoundingClientRect())}
+            onMouseLeave={() => setPillHovered(null)}
             style={{
-              fontSize: 10,
-              fontFamily: "monospace",
+              fontSize: MARK_FONT_SIZE,
+              fontFamily: "var(--pnv-font-mono)",
               color: "var(--pnv-step-active-text)",
               background: "var(--pnv-step-active-fill)",
               border: "1px solid var(--pnv-step-active-ring)",
               borderRadius: 3,
               padding: "1px 6px",
-              maxWidth: 180,
+              maxWidth: "30em",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -1125,43 +1145,27 @@ export const MechanismNode = memo(function MechanismNode({
                   aria-hidden
                   style={{ display: "block", height: 0, overflow: "hidden", visibility: "hidden" }}
                 >
-                  {formatLabeledValue(activeValue, pillLabels, { maxLen: 40 })}
+                  {shortPillText(pillFullText)}
                 </span>
               </>
             ) : (
-              formatLabeledValue(activeValue, pillLabels, { maxLen: 40 })
+              <span data-testid={`value-pill-value-${d.label}`}>{shortPillText(pillFullText)}</span>
             )}
           </div>
           {pillHovered && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 6px)",
-                left: "50%",
-                transform: "translateX(-50%)",
-                background: "var(--pnv-tooltip-bg)",
-                color: "var(--pnv-on-primary)",
-                padding: "6px 10px",
-                borderRadius: 4,
-                fontSize: 11,
-                fontFamily: "monospace",
-                whiteSpace: "nowrap",
-                pointerEvents: "none",
-                zIndex: 1000,
-                boxShadow: "var(--pnv-shadow-tooltip)",
-                lineHeight: 1.5,
-              }}
-            >
+            <ValuePillTooltip anchor={pillHovered} testId={`value-pill-tooltip-${d.label}`}>
+              {/* #609 B4: plain words, not PsyNeuLink's snapshot category
+                  (NODE_EXECUTION) or the value's field name (RESULT). */}
               <div>
-                <span style={{ color: "var(--pnv-tooltip-accent)", fontWeight: 700 }}>NODE_EXECUTION</span>
+                <span style={{ color: "var(--pnv-tooltip-accent)", fontWeight: 700 }}>Value at this timestep</span>
                 {activeTrial !== null && (
-                  <span style={{ color: "var(--pnv-tooltip-text-muted)" }}> · trial {activeTrial + 1}</span>
+                  <span style={{ color: "var(--pnv-tooltip-text-muted)" }}> · Trial {activeTrial + 1}</span>
                 )}
               </div>
               <div style={{ color: "var(--pnv-tooltip-text-muted)" }}>
                 {(d.outputPorts || []).length > 0
-                  ? `${d.outputPorts![0].name || "OutputPort-0"} · shape (${(d.outputPorts![0].shape || []).join(",") || "scalar"})`
-                  : "OutputPort-0"}
+                  ? `Output port ${d.outputPorts![0].name || "OutputPort-0"}: ${shapeInWords(d.outputPorts![0].shape)}`
+                  : "Output port OutputPort-0"}
               </div>
               {pillLabelTitle && (
                 <div data-testid={`value-pill-label-title-${d.label}`} style={{ whiteSpace: "normal", maxWidth: 320 }}>
@@ -1183,16 +1187,16 @@ export const MechanismNode = memo(function MechanismNode({
               ) : pillLabeledLines ? (
                 pillLabeledLines.map((line, i) => <div key={i}>{line}</div>)
               ) : (
-                <div>{formatTraceValue(activeValue, 1000)}</div>
+                <div style={{ whiteSpace: "normal", maxWidth: 480, overflowWrap: "anywhere" }}>{formatTraceValue(activeValue, 1000)}</div>
               )}
-            </div>
+            </ValuePillTooltip>
           )}
         </div>
       )}
 
       {/* Dimension annotations */}
       {showDimensions && (
-        <div style={{ marginTop: 4, fontSize: 9, color: "var(--pnv-text-faint)", fontFamily: "monospace" }}>
+        <div style={{ marginTop: 4, fontSize: 9, color: "var(--pnv-text-faint)", fontFamily: "var(--pnv-font-mono)" }}>
           {(d.inputPorts || []).length > 0 && (
             <div>in: {(d.inputPorts || []).map((p) => `[${p.shape.join(",")}]`).join(" ")}</div>
           )}
@@ -1218,7 +1222,7 @@ export const MechanismNode = memo(function MechanismNode({
             <div style={{ marginBottom: 4 }}>
               <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 2 }}>Input Ports</div>
               {(d.inputPorts || []).map((p, _i, all) => (
-                <div key={p.name} style={{ paddingLeft: 6, fontFamily: "monospace", fontSize: 9 }}>
+                <div key={p.name} style={{ paddingLeft: 6, fontFamily: "var(--pnv-font-mono)", fontSize: 9 }}>
                   <PortNameOnNode
                     varName={d.varName || ""}
                     kind="input"
@@ -1239,7 +1243,7 @@ export const MechanismNode = memo(function MechanismNode({
             <div style={{ marginBottom: 4 }}>
               <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 2 }}>Output Ports</div>
               {(d.outputPorts || []).map((p, _i, all) => (
-                <div key={p.name} style={{ paddingLeft: 6, fontFamily: "monospace", fontSize: 9 }}>
+                <div key={p.name} style={{ paddingLeft: 6, fontFamily: "var(--pnv-font-mono)", fontSize: 9 }}>
                   <PortNameOnNode
                     varName={d.varName || ""}
                     kind="output"
@@ -1259,7 +1263,7 @@ export const MechanismNode = memo(function MechanismNode({
           {d.function && (
             <div style={{ marginBottom: 4 }}>
               <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 2 }}>Function</div>
-              <div style={{ paddingLeft: 6, fontFamily: "monospace", fontSize: 9 }}>
+              <div style={{ paddingLeft: 6, fontFamily: "var(--pnv-font-mono)", fontSize: 9 }}>
                 {d.function.type}
                 {Object.entries(d.function.params || {}).map(([k, v]) => {
                   const meta = v as any;
@@ -1277,7 +1281,7 @@ export const MechanismNode = memo(function MechanismNode({
           {(d.roles || []).length > 0 && (
             <div>
               <div style={{ fontWeight: 600, color: "var(--pnv-text-hint)", marginBottom: 2 }}>Roles</div>
-              <div style={{ paddingLeft: 6, fontFamily: "monospace", fontSize: 9 }}>
+              <div style={{ paddingLeft: 6, fontFamily: "var(--pnv-font-mono)", fontSize: 9 }}>
                 {(d.roles || []).join(", ")}
               </div>
             </div>
@@ -1330,7 +1334,7 @@ export const MechanismNode = memo(function MechanismNode({
                   }}
                 >
                   {showPortDots && expanded && count > 1 && (
-                    <span style={{ ...inputLabelStyle, fontSize: 7, color: "var(--pnv-text-hint)", fontFamily: "monospace", pointerEvents: "none" }}>
+                    <span style={{ ...inputLabelStyle, fontSize: 7, color: "var(--pnv-text-hint)", fontFamily: "var(--pnv-font-mono)", pointerEvents: "none" }}>
                       {port.name}
                     </span>
                   )}
@@ -1362,7 +1366,7 @@ export const MechanismNode = memo(function MechanismNode({
                   }}
                 >
                   {showPortDots && expanded && count > 1 && (
-                    <span style={{ ...outputLabelStyle, fontSize: 7, color: "var(--pnv-text-hint)", fontFamily: "monospace", pointerEvents: "none" }}>
+                    <span style={{ ...outputLabelStyle, fontSize: 7, color: "var(--pnv-text-hint)", fontFamily: "var(--pnv-font-mono)", pointerEvents: "none" }}>
                       {port.name}
                     </span>
                   )}
