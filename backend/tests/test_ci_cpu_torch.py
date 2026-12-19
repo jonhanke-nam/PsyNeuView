@@ -51,7 +51,7 @@ def test_the_install_jobs_are_found():
         "backend-tests.yml:backend-tests-assistant-on",
         "backend-tests.yml:backend-tests-314",
         "e2e.yml:shard",
-        "tutorials.yml:tutorials",
+        "tutorials.yml:shard",
         "backend-tests-pip.yml:pip-tests",
     } <= ids, ids
     # The macOS job installs straight from the lock: macOS torch has no CUDA.

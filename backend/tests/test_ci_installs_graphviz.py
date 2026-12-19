@@ -35,7 +35,7 @@ JOBS = list(_test_jobs())
 def test_the_test_jobs_are_found():
     """The search finds the backend and browser jobs, so the check below means something."""
     ids = {p.id for p in JOBS}
-    assert {"backend-tests.yml:backend-tests", "e2e.yml:shard", "tutorials.yml:tutorials"} <= ids, ids
+    assert {"backend-tests.yml:backend-tests", "e2e.yml:shard", "tutorials.yml:shard"} <= ids, ids
 
 
 @pytest.mark.parametrize("runs", JOBS)
