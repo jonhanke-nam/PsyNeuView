@@ -21,11 +21,19 @@ const START_KEY = "psyneuview.components.start";
 const OUTER_SIZES_KEY = "psyneuview_layout_outer_sizes";
 const DOCK_KEY = "psyneuview.layout.bottomDock";
 
+// The seeded key makes this profile look like an existing user, who would
+// be told once that the show_graph tab moved (#856); this is about the panels.
+const SHOW_GRAPH_NOTICE_KEY = "psyneuview.bottomTabs.showGraphNotice";
+
 test.beforeEach(async ({ page }) => {
   // A first run offers the orientation; this is about the panels.
-  await page.addInitScript((key) => {
-    if (localStorage.getItem(key) === null) localStorage.setItem(key, "never");
-  }, ORIENTATION_OFFER_KEY);
+  await page.addInitScript(
+    ([key, noticeKey]) => {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, "never");
+      if (localStorage.getItem(noticeKey) === null) localStorage.setItem(noticeKey, "seen");
+    },
+    [ORIENTATION_OFFER_KEY, SHOW_GRAPH_NOTICE_KEY] as const,
+  );
 });
 
 async function openApp(page: Page) {
