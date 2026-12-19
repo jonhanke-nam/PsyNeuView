@@ -3,8 +3,9 @@
  * of the app's other small cards, that stays in view whichever tab or panel
  * is showing. (Bottom right, with the app's other cards: at the bottom left it covered the panel tabs.)
  *
- * While a Run or a Learn goes on (once it has gone on for SHOW_AFTER_S):
- * what is running, how long so far (ticking), how far it has got, its limit
+ * While a Run or a Learn goes on (once it has gone on for the setting's
+ * "Show the notice after", 0.5 s by default; #906): what is running, how long
+ * so far (ticking, in tenths of a second under a minute), how far it has got, its limit
  * and what happens there ("Stops at 2 min unless you keep going"), how long
  * the last time took, Stop (⌘.) and a link to the limit's setting. Close to
  * the limit it asks "Keep going (+2 min)" or "Stop now"; nobody answering,
@@ -13,18 +14,22 @@
  * When it ends it says what happened ("Finished at 10:42 after 3 min 5 s",
  * "Stopped at the 2-minute limit at 10:41; 6 of 10 trials finished", with
  * Run the rest when that is safe) and closes on its own once it has been in
- * view for CLOSE_AFTER_S, unless it offers something to do.
+ * view for the setting's seconds (10 by default, or never), unless it offers
+ * something to do. "Finished" shows only for runs of at least the setting's
+ * seconds (5 by default); a stop, a limit, an error or Run the rest always
+ * shows (#906, endedShows). Settings ▸ Appearance ▸ Execution notice.
  */
 import { useEffect, useState, type CSSProperties } from "react";
 import { Button } from "./Button";
 import { DialogCloseButton } from "./dialog/DialogHeader";
 import { openSettings } from "./settings/sections";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
+import { useExecutionNoticeSettings } from "@/stores/executionNoticeSettingsStore";
 import {
-  CLOSE_AFTER_S,
-  SHOW_AFTER_S,
   stopsAtS,
   duration,
+  elapsedWords,
+  endedShows,
   nearLimit,
   progressWords,
   summary,
@@ -57,20 +62,26 @@ export function ExecutionNotice() {
   const hidden = useExecutionNotice((s) => s.hidden);
   const actions = useExecutionNotice((s) => s.actions);
   const stopKeys = useShortcutKeys("app.stop");
+  const showAfterS = useExecutionNoticeSettings((s) => s.showAfterS);
+  const tenths = useExecutionNoticeSettings((s) => s.tenths);
+  const finishedMinS = useExecutionNoticeSettings((s) => s.finishedMinS);
+  const closeAfterS = useExecutionNoticeSettings((s) => s.closeAfterS);
   const [now, setNow] = useState(() => Date.now());
-  // Whether this one was shown while it went: a quick run that ended before
-  // SHOW_AFTER_S says nothing afterwards either.
+  // Which one was shown while it went (its startedAt): a quick run that ended
+  // before showAfterS doesn't say "Finished" afterwards either.
   const [shownFor, setShownFor] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!going && !ended) return;
+    // Only the running timer ticks; an ended notice stands still.
+    if (!going) return;
     setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 250);
+    // Tenths of a second tick ten times a second; whole seconds, four.
+    const id = window.setInterval(() => setNow(Date.now()), tenths ? 100 : 250);
     return () => window.clearInterval(id);
-  }, [going, ended]);
+  }, [going, tenths]);
 
   const elapsedS = going ? (now - going.startedAt) / 1000 : 0;
-  const visibleGoing = !!going && !hidden && elapsedS >= SHOW_AFTER_S;
+  const visibleGoing = !!going && !hidden && elapsedS >= showAfterS;
   useEffect(() => {
     if (visibleGoing && going) setShownFor(going.startedAt);
   }, [visibleGoing, going]);
@@ -78,19 +89,20 @@ export function ExecutionNotice() {
   const offersRest = !!ended && ended.kind === "run" && !!ended.rest?.safe && !!actions.run.runTheRest;
   const asks = !!ended && (offersRest || ended.outcome === "error");
   const endedShown =
-    !!ended && shownFor != null && ended.endedAt - shownFor >= SHOW_AFTER_S * 1000 && (!hidden || asks);
-  // It closes on its own once it has been in view for CLOSE_AFTER_S with the
+    !!ended &&
+    endedShows(ended, { offersRest, hidden, wasShown: shownFor != null && shownFor === ended.startedAt, finishedMinS });
+  // It closes on its own once it has been in view for closeAfterS with the
   // window in front: someone who left it running and comes back an hour
-  // later still finds out what happened.
+  // later still finds out what happened. Never, when the setting says so.
   useEffect(() => {
-    if (!ended || asks) return;
+    if (!ended || asks || closeAfterS == null) return;
     let seen = 0;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible" && document.hasFocus()) seen += 1;
-      if (seen >= CLOSE_AFTER_S) useExecutionNotice.getState().close();
+      if (seen >= closeAfterS) useExecutionNotice.getState().close();
     }, 1000);
     return () => window.clearInterval(id);
-  }, [ended, asks]);
+  }, [ended, asks, closeAfterS]);
 
   if (visibleGoing && going) {
     const verb = going.kind === "run" ? "Running" : "Learning";
@@ -105,7 +117,7 @@ export function ExecutionNotice() {
               {verb} {going.name}
             </strong>
             <span data-testid="execution-notice-elapsed" style={{ ...quiet, marginLeft: 8, fontVariantNumeric: "tabular-nums" }}>
-              {duration(elapsedS)} so far
+              {elapsedWords(elapsedS, tenths)} so far
               {going.progress && going.progress.total > 0 ? `, ${progressWords(going.kind, going.progress)}` : ""}
             </span>
           </span>
