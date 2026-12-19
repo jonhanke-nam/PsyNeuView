@@ -9,6 +9,16 @@ name: Tutorials
 # counterpart to the backend pytest job (#654); tracks the tutorials umbrella
 # #662. Unlike e2e.yml (manual-only pending the #168 activation plan), this job
 # is scoped to the tutorial specs only, so it's fast and safe to auto-trigger.
+#
+# #891: the suite runs as 5 parallel shards, each on its own runner with its
+# own build, servers and temporary home folder, so the one-worker rule
+# (workers: 1) still holds inside every shard: tour-demo.tutorial.spec.ts
+# (17 walkthroughs, ~11 of the ~33 minutes of tests) on its own, and every
+# other spec split four ways (Playwright `--shard=N/4`). The final job,
+# named `tutorials`, passes only if every shard passed; it is the check devel's
+# branch protection requires, so adding or removing shards needs no protection
+# change. It also merges the shards' blob reports into one HTML report +
+# results.json. Same pattern as e2e.yml (#295).
 
 on:
   # Triggers have NO path filter (so the `tutorials` check is always reported —
@@ -106,8 +116,11 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-  tutorials:
-    name: tutorials
+  shard:
+    # Not `tutorials`: that name belongs to the summary job below, the required
+    # check. Nor `e2e shard ...`: the release script reads that name as the e2e
+    # suite's shards.
+    name: tutorials shard ${{ matrix.shard == 'tour-demo' && 'tour-demo' || format('{0}/4', matrix.shard) }}
     needs: changes
     # #991: `!= 'false'` rather than `== 'true'`, so this gate only skips when
     # `changes` actually decided the paths were irrelevant. If `changes` dies
@@ -118,12 +131,22 @@ jobs:
     runs-on: ubuntu-latest
     # The suite grows a minute or two with each walkthrough: 15 min of tests
     # plus ~6 of setup ran into 30 on a slow runner (#1344). With the Execution
-    # tab (#868) the 108 tests took 33-41 min on PRs and passed the 45-min mark
-    # on devel with 104 passed and none failed, so the limit is 60 until the
-    # suite is split or sped up.
-    timeout-minutes: 60
+    # tab (#868) the 108 tests took 33-41 min on PRs in one job and passed the
+    # 45-min mark on devel with 104 passed and none failed (#890 raised it to
+    # 60). Split five ways (#891), a shard is ~4 min of setup plus at most
+    # ~11 of tests; 30 stays as a safety net.
+    timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      # Let every shard finish: one failing shard must not cancel the others,
+      # or the merged report would hide whatever else broke.
+      fail-fast: false
+      matrix:
+        # 1-4: every spec but tour-demo, split by test count. "tour-demo":
+        # that one file, whose walkthroughs are long enough to unbalance any
+        # count-based split (it sorts last, beside the other slow ones).
+        shard: [1, 2, 3, 4, tour-demo]
 
     steps:
       - name: Checkout
@@ -275,9 +298,27 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      - name: Run tutorial suite
+      # Playwright hands shards 1-4 a run of whole spec files in name order, a
+      # quarter of the tests each (workers: 1, fullyParallel: false, so files
+      # never split). It splits by test count, not time, so tour-demo is left
+      # out of them and run alone: --grep-invert matches the spec's file path,
+      # which is part of every test's grep title. If that file is renamed, the
+      # tour-demo shard finds no tests and fails, rather than anything being
+      # silently skipped. The reporters replace the config's CI list: the blob
+      # report feeds the merged report, and the crash guard's reporter (#684)
+      # stays so its teardown can still name a test.
+      - name: Run tutorial suite (shard ${{ matrix.shard }})
         working-directory: frontend
-        run: npx playwright test e2e/tutorials
+        env:
+          REPORTERS: --reporter=github,blob,./e2e/crashGuardReporter.ts
+          TOUR_DEMO: e2e/tutorials/tour-demo.tutorial.spec.ts
+        run: |
+          if [ "${{ matrix.shard }}" = "tour-demo" ]; then
+            npx playwright test "$TOUR_DEMO" $REPORTERS
+          else
+            npx playwright test e2e/tutorials --grep-invert 'tour-demo\.tutorial\.spec' \
+              --shard=${{ matrix.shard }}/4 $REPORTERS
+          fi
 
       # A test run must leave the committed docs alone (#477): pictures go to
       # frontend/test-results/ unless PNV_DOCS_SHOTS=1, which CI never sets.
@@ -291,13 +332,107 @@ jobs:
             exit 1
           fi
 
-      - name: Upload failure artifacts
-        if: failure()
+      # The blob report carries results, traces, videos and screenshots; the
+      # `tutorials` job merges them. Kept briefly: the merged report is
+      # the one to download.
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorials-blob-report-${{ matrix.shard }}
+          path: frontend/blob-report/
+          retention-days: 1
+          if-no-files-found: ignore
+
+  # The required check. Passes only when every shard passed, or when `changes`
+  # decided the suite needn't run (shards skipped, as the single job used to be).
+  tutorials:
+    name: tutorials
+    needs: [changes, shard]
+    # Runs even when a shard failed or timed out, so the check reports red
+    # rather than skipped (a skipped required check counts as passing).
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Did every shard pass?
+        id: verdict
+        env:
+          SHARDS: ${{ needs.shard.result }}
+          RUN: ${{ needs.changes.outputs.run }}
+        run: |
+          echo "shards: $SHARDS (changes said run=$RUN)"
+          if [ "$SHARDS" = "success" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "$SHARDS" = "skipped" ] && [ "$RUN" = "false" ]; then
+            echo "Nothing the tutorials cover changed; the suite was skipped."
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.verdict.outputs.skipped != 'true'
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        if: steps.verdict.outputs.skipped != 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.verdict.outputs.skipped != 'true'
+        working-directory: frontend
+        run: npm ci
+
+      - name: Download the shards' blob reports
+        if: steps.verdict.outputs.skipped != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: tutorials-blob-report-*
+          path: frontend/all-blob-reports
+          merge-multiple: true
+
+      # One HTML report and one results.json for the whole run, so a failure
+      # is investigated in one place, and per-spec timings are on hand when
+      # the shards need rebalancing. No --config: merge-reports then loads
+      # none, so the stale-dist check in playwright.config.ts doesn't apply.
+      - name: Merge reports
+        id: merge
+        if: steps.verdict.outputs.skipped != 'true' && hashFiles('frontend/all-blob-reports/*.zip') != ''
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: results.json
+        run: |
+          ls -l all-blob-reports
+          npx playwright merge-reports --reporter=html,json ./all-blob-reports
+          mv results.json playwright-report/results.json
+
+      # #359: a test that failed and then passed on retry leaves the run green,
+      # so list it where it will be seen.
+      - name: List tests that passed only on retry
+        if: steps.merge.outcome == 'success'
+        working-directory: frontend
+        run: node scripts/retry-summary.mjs playwright-report/results.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload merged Playwright report
+        if: steps.merge.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: tutorials-results-${{ github.run_id }}
-          path: |
-            frontend/test-results/
-            frontend/playwright-report/
-          retention-days: 14
+          path: frontend/playwright-report/
+          retention-days: ${{ steps.verdict.outputs.ok == 'true' && 3 || 14 }}
           if-no-files-found: ignore
+
+      - name: Verdict
+        run: |
+          if [ "${{ steps.verdict.outputs.ok }}" != "true" ]; then
+            echo "::error::At least one tutorials shard did not pass (${{ needs.shard.result }}). The merged report is the tutorials-results-${{ github.run_id }} artifact."
+            exit 1
+          fi
