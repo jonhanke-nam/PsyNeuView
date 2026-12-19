@@ -123,7 +123,7 @@ steps:
     anchor:
       testid: trace-next-step
     instruct: >-
-      Press ▶ on the trace bar to step from trial 1 to trial 2, one update.
+      Press ▶ on the Run Timestep bar to step from trial 1 to trial 2, one update.
       The trial 2 card is now the one stepping, and its grid is a clean Z:
       the four wrong pixels flipped together. hopfield's value on the canvas
       draws the same letter, small, and the Run state section draws it large as

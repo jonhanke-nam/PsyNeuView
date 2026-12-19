@@ -255,10 +255,10 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
 
     // The trace bar's arrows have names; stepping marks the current card and
     // the active rows with aria-current, not colour alone.
-    const next = page.getByRole("button", { name: "Next step" });
-    await expect(page.getByRole("button", { name: "Previous step" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Clear trace" })).toBeVisible();
-    await expect(page.getByTestId("trace-autoplay")).toHaveAccessibleName(/Auto-play/);
+    const next = page.getByRole("button", { name: "Next timestep" });
+    await expect(page.getByRole("button", { name: "Previous timestep" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stop stepping" })).toBeVisible();
+    await expect(page.getByTestId("trace-autoplay")).toHaveAccessibleName(/Play/);
     await next.focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
@@ -269,7 +269,7 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     // All text in the Run panel and the trace bar reads at AA: the greys and
     // the rows not reached yet (#412), and the primary-blue input names on
     // the current card's selection fill and on the panel, "Trace truncated"
-    // on its amber tint, and the run/trial switch (#421).
+    // on its amber tint (#421; the run/trial switch went in #609).
     await expect(card.locator('[data-testid="run-trial-node-band"][data-step="pending"]').first()).toBeVisible();
     await expect(page.getByText("Trace truncated")).toBeVisible();
     expect(await textBelowAA(page.getByTestId("run-panel")), "Run panel").toEqual([]);
@@ -283,12 +283,12 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
       await page.locator('[data-testid="run-trial-node-band"][data-step="active"]').count(),
     );
 
-    // The step number is a button: Enter opens a labelled box to jump.
-    const stepNumber = page.getByRole("button", { name: /^Step \d+ of \d+\. Press Enter/ });
+    // The timestep number is a button: Enter opens a labelled box to jump.
+    const stepNumber = page.getByRole("button", { name: /^Timestep \d+ of \d+\. Press Enter/ });
     await stepNumber.focus();
     expect(await focusRing(page)).not.toBe("none");
     await page.keyboard.press("Enter");
-    const jump = page.getByRole("spinbutton", { name: /^Jump to step/ });
+    const jump = page.getByRole("spinbutton", { name: /^Jump to timestep/ });
     await expect(jump).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(jump).toHaveCount(0);

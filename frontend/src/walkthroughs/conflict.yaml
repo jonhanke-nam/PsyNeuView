@@ -110,7 +110,7 @@ steps:
     anchor:
       testid: trace-next-step
     instruct: >-
-      Press ▶ on the trace bar to step through the run. On the first trials
+      Press ▶ on the Run Timestep bar to step through the run. On the first trials
       only the task cue is on, both response units sit near 0.48, and the
       energy is already about 0.9: two half-active responses are as
       conflicted as it gets.
