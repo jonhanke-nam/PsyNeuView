@@ -41,6 +41,8 @@ export interface Ended {
   outcome: Outcome;
   /** Date.now() when it ended. */
   endedAt: number;
+  /** Date.now() when it started: tells this one from the one before (#906). */
+  startedAt?: number;
   elapsedS: number;
   /** Trials or epochs finished, of how many (a stopped one). */
   done?: number;
@@ -97,7 +99,7 @@ export const useExecutionNotice = create<State>((set, get) => ({
     const now = Date.now();
     set({
       going: null,
-      ended: { ...e, endedAt: now, elapsedS: e.elapsedS ?? (now - g.startedAt) / 1000 },
+      ended: { ...e, startedAt: g.startedAt, endedAt: now, elapsedS: e.elapsedS ?? (now - g.startedAt) / 1000 },
     });
   },
   setActions: (kind, a) => set((s) => ({ actions: { ...s.actions, [kind]: { ...s.actions[kind], ...a } } })),
@@ -105,11 +107,9 @@ export const useExecutionNotice = create<State>((set, get) => ({
   close: () => set({ ended: null, hidden: false }),
 }));
 
-/** The notice shows once something has gone on this long: a quick run
- *  doesn't flash a card on and off. */
-export const SHOW_AFTER_S = 0.5;
-/** It closes this long after finishing, unless it asks something. */
-export const CLOSE_AFTER_S = 10;
+// When it shows, how its timer reads, which finished runs it reports and when
+// that report closes are the person's to set: Settings ▸ Appearance ▸
+// Execution notice (#906, stores/executionNoticeSettingsStore.ts).
 /** It asks whether to keep going when what is left is this share of the
  *  setting's limit: at 80% of a first limit. */
 export const ASK_WHEN_LEFT = 0.2;
@@ -138,6 +138,27 @@ export function duration(seconds: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** The running timer (#906): "3.4 s" under a minute with tenths on, then
+ *  as duration() reads it: "1 min 5 s". */
+export function elapsedWords(seconds: number, tenths: boolean): string {
+  const s = Math.max(0, seconds);
+  if (!tenths || s >= 60) return duration(s);
+  return `${(Math.floor(s * 10) / 10).toFixed(1)} s`;
+}
+
+/** Whether an ended run or learning shows its summary (#906). One that needs
+ *  the person (they stopped it, it hit its limit, it ended with an error, or
+ *  it offers Run the rest) always does, even after its × hid it while it ran.
+ *  "Finished" shows only for one that was shown while it went and took at
+ *  least the setting's seconds; quick runs end quietly. */
+export function endedShows(
+  e: Ended,
+  o: { offersRest: boolean; hidden: boolean; wasShown: boolean; finishedMinS: number },
+): boolean {
+  if (e.outcome !== "finished" || o.offersRest) return true;
+  return !o.hidden && o.wasShown && e.elapsedS >= o.finishedMinS;
 }
 
 /** "10:42" in the person's own clock. */
