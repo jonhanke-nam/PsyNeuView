@@ -1,4 +1,4 @@
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, answeringOk } from "./test-base";
 import { fixturePath } from "./fixtures";
 import { mkdtempSync, copyFileSync, readFileSync, existsSync } from "fs";
 import { tmpdir } from "os";
@@ -45,11 +45,16 @@ test("flat-view save keeps a separate namespace, not clobbering nested (#719)", 
   await prompt.press("Enter");
   await expect(page.getByText("nested_minimal.py").first()).toBeVisible({ timeout: 30000 });
 
-  const saveLayout = async () =>
-    Promise.all([
-      page.waitForResponse((r: any) => r.url().includes("/api/model/save-layout") && r.request().method() === "POST"),
-      page.getByRole("button", { name: "Reset Custom Layout" }).click(),
-    ]);
+  // Custom ▾ ▸ Rearrange (Reset Custom Layout until #607) saves the custom layout, after asking.
+  const saveLayout = async () => {
+    await page.getByTestId("layout-custom-menu-button").click();
+    await answeringOk(page, () =>
+      Promise.all([
+        page.waitForResponse((r: any) => r.url().includes("/api/model/save-layout") && r.request().method() === "POST"),
+        page.getByTestId("layout-reset").click(),
+      ]),
+    );
+  };
 
   // Nested view (models open flattened, #48): save → writes `positions`
   // (incl. the inner_comp group node).

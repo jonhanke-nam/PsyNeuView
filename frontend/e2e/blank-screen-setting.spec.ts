@@ -166,6 +166,8 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     for (const id of ["graph", "code", "bottom"]) {
       await expect(menu.getByTestId(`layout-menu-panel-${id}`)).not.toHaveAttribute("aria-disabled");
     }
+    // Escape closes Panels ▸, then the View menu (#607).
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
 

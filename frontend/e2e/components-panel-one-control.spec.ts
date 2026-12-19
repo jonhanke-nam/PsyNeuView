@@ -80,6 +80,8 @@ async function layoutRow(page: Page, testid: string) {
   await page.getByTestId("layout-menu-button").click();
   await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
   await page.getByTestId("layout-menu-list").getByTestId(testid).click();
+  // Escape closes Panels ▸, then the View menu (#607).
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
 }

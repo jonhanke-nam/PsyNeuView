@@ -192,6 +192,8 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await expectPanels(page, GRAPH_ONLY);
     await expect(graphStays).toBeVisible();
     await expect(graphStays).toHaveCount(1);
+    // Escape closes Panels ▸, then the View menu (#607).
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
 

@@ -96,7 +96,7 @@ test.describe("a Custom layout opens each node where it was saved (#503)", { tag
     await openEgo(page, ego.model);
     await choose(page, layoutMenu(page), "layered");
     await nestedWithEmOpen(page);
-    if ((await toggle(page).textContent())?.includes("Auto")) {
+    if ((await page.getByTestId("layout-switch").getAttribute("data-mode")) === "auto") {
       await startClock(page);
       await toggle(page).click();
       await settle(page);

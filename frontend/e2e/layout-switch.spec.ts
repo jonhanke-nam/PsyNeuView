@@ -12,7 +12,7 @@
  *   ⌘Z, and the custom layout is back on screen under the Custom label,
  *   with the node where it was moved (#895's finding).
  */
-import { mutatingTest as test, expect, answeringOk } from "./test-base";
+import { mutatingTest as test, expect, answeringOk, openGraphMenuFor } from "./test-base";
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -131,15 +131,18 @@ test.describe("the layout switch (#607)", { tag: "@ci" }, () => {
     await page.getByTestId("custom-layout-name-ok").click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom: Talk version");
-    // "Default" never shows; the files keep their names.
-    await page.getByTestId("layout-custom-menu-button").click();
+    // "Default" never shows; the files keep their names. (Custom ▾ may still be open.)
+    await openGraphMenuFor(page, "custom-layout-new");
     const menu = page.getByTestId("layout-custom-menu");
     await expect(menu).toContainText("Original");
     await expect(menu).toContainText("Talk version");
     await expect(menu).not.toContainText("Default");
+    // Beside the model or in its .psyneuview folder, wherever placement puts them.
     const dir = path.dirname(model);
-    expect(existsSync(path.join(dir, "switch_demo.pnlview.json"))).toBe(true);
-    expect(readdirSync(dir).filter((f) => f.endsWith(".pnlview.json")).length).toBe(2);
+    const files = [dir, path.join(dir, ".psyneuview")].flatMap((d) =>
+      existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".pnlview.json")) : [],
+    );
+    expect(files.sort()).toEqual(["switch_demo.Talk-version.pnlview.json", "switch_demo.pnlview.json"]);
     // Back to Original.
     await page.getByTestId("custom-layout-option-Default").click();
     await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom: Original");
@@ -158,6 +161,9 @@ test.describe("the layout switch (#607)", { tag: "@ci" }, () => {
     await expect(sw(page)).toHaveAttribute("data-mode", "custom");
     await page.getByTestId("undo-button").click();
     await expect.poll(() => allPlaces(page)).toEqual(before);
+    // An Undo's own reload is kept out of History for two seconds after it;
+    // a step taken sooner wasn't recorded (seen here; a gap older than #607).
+    await page.waitForTimeout(2100);
 
     // Cancel changes nothing.
     await page.getByTestId("layout-custom-menu-button").click();

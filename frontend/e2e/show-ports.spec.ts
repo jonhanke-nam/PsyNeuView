@@ -15,7 +15,7 @@ const SHOTS = process.env.PNV_SHOT_DIR;
 /** The Show ports switch lives in the graph toolbar's menus (#123, #607): open it first. */
 async function showPortsSwitch(page: import("@playwright/test").Page) {
   await page.getByTestId("graph-nodes-button").click();
-  await expect(page.getByTestId("graph-view-options-menu")).toBeVisible();
+  await expect(page.getByTestId("graph-nodes-menu")).toBeVisible();
   return page.getByTestId("toolbar-show-ports");
 }
 

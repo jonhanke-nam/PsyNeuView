@@ -386,8 +386,12 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
       flip: async (page) => {
         await layoutSelect(page).selectOption("layered");
         await page.getByTestId("layout-automatic-menu-button").click();
-        await page.getByTestId("graph-view-option-direction").selectOption("TB");
+        // A direction is Automatic's (#607): picked in Custom, it switches to
+        // Automatic, and the graph is built again.
+        await Promise.all([loaded(page), page.getByTestId("graph-view-option-direction").selectOption("TB")]);
         await page.keyboard.press("Escape");
+        await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
+        await expect(page.locator("html.pnv-busy")).toHaveCount(0, { timeout: 30_000 });
       },
     });
     console.log(report(m));
