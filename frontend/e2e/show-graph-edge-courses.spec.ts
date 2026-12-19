@@ -29,6 +29,11 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   const total = await edges.count();
   expect(total).toBeGreaterThan(0);
   await expect(curved).toHaveCount(total, { timeout: 30000 });
+  // #744: the view is fitted to the new layout a moment after it is drawn
+  // (50 ms and a frame or two; 100-200 ms on a busy machine). A box read
+  // before that is the old view's, and the press then lands on empty canvas
+  // and pans instead of dragging the node.
+  await viewSettled(page);
 
   // Drag one input node aside: its one edge goes back to normal routing.
   const node = page.locator('.react-flow__node[data-id="color_input"]');
@@ -202,6 +207,19 @@ async function openInAutoWithShowGraphHeld(page: Page) {
 
 const viewport = (page: Page) =>
   page.locator(".react-flow__viewport").evaluate((el) => (el as HTMLElement).style.transform);
+
+/** The view has stopped moving: the same on two readings 300 ms apart. */
+async function viewSettled(page: Page) {
+  let before = "";
+  await expect
+    .poll(async () => {
+      const now = await viewport(page);
+      const settled = now !== "" && now === before;
+      before = now;
+      return settled;
+    }, { intervals: [300], timeout: 10000 })
+    .toBe(true);
+}
 
 /**
  * #501: the same for a model opened in Auto. Its show_graph layout landing
