@@ -145,9 +145,9 @@ How the app looks and feels, remembered per browser:
 - **Show tags beside the model name** (#599) — off by default: the toolbar shows the model's name and one quiet line (file, source, "read only"), and a click on the name shows the rest; on, the format, the lock, the PsyNeuLink source and autosave are tags beside the name
   - the unsaved dot, "read only", autosave that isn't saving and editing your own PsyNeuLink checkout show either way
 - **Node tags** — whether a node whose declaration can't be edited shows its small "view only" tag: Hidden, as in show_graph (default) or Shown (#211)
-  - the node's hover text and the Inspector's notice say it either way; the type and role tags are the Advanced Graph View Options' own switch (#122)
-- **Automatic layout** — how models are arranged when they have no layout of your own: Like show_graph (default: where PsyNeuLink's show_graph() puts each node, with its edges, #24; edges show_graph draws on top of each other are nudged apart by a few units, #389), Layered, Radial or Force (#19)
-  - choosing Like show_graph also switches edges to Smooth, the default edge style (#41)
+  - the node's hover text and the Inspector's notice say it either way; the type and role tags are the graph toolbar's Nodes ▾ ▸ Type and role tags (#122, #607)
+- **Automatic layout** — how models are arranged when they have no layout of your own: Standard (default; "Like show_graph" until #607: where PsyNeuLink's show_graph() puts each node, with its edges, #24; edges show_graph draws on top of each other are nudged apart by a few units, #389), Layered, and in Developer mode Radial or Force (#19, #607). A style picked in the graph toolbar's Automatic ▾ is for that model only
+  - Smooth is the default line style (#41); picking a style no longer changes the line style chosen in Lines ▾ (#607)
   - the toolbar's layout menu switches the open model
 - **Graph legend** — how the legend opens: Starts collapsed (default) or Starts expanded (#7)
   - the legend's own Show/Hide folds it for the open model
@@ -158,9 +158,9 @@ How the app looks and feels, remembered per browser:
   - **Show favorite and recently used components in the icon strip**, off by default: the strip shows the category menus under an "All" heading, and with this on, your favourites and recent picks below them under "Recent" (#372)
 - **Panels** (#215) — **Allow a blank screen**, off by default: on, the graph, the code editor and the Inspector panel can all be hidden, with a hint on the blank screen saying how to bring one back; off, the last of them stays, with the notice (#213), and turning it off while blank brings the graph back
   - **Panels to open when a model loads on a blank screen** — the graph (default), the code editor, the Inspector panel, the Components panel; greyed out while the first is off; one of the first three stays ticked
-- *Not here:* **Learning** and **Controller** (#527) — what the graph shows — are one value each for the canvas and the show_graph tab: the graph toolbar's **Advanced Graph View Options** and the show_graph tab's checkboxes both change it. Learning starts hidden and the controller shown, as in show_graph; with either off, a one-line notice above the canvas says what is hidden, with a button to show it
+- *Not here:* **Learning** and **Controller** (#527) — what the graph shows — are one value each for the canvas and the show_graph tab: the graph toolbar's **Show ▾** and the show_graph tab's checkboxes both change it. Learning starts hidden and the controller shown, as in show_graph; with either off, a one-line notice above the canvas says what is hidden, with a button to show it
   - listed under `elsewhere` in the inventory
-- *Not here:* **Show ports** (#112) is the one switch in the graph toolbar's **Advanced Graph View Options** (#123) — off by default, it shows the port dots on the graph and the Ports section in Components, and is remembered per browser
+- *Not here:* **Show ports** (#112) is the one switch in the graph toolbar's **Nodes ▾** (#123, #607) — off by default, it shows the port dots on the graph and the Ports section in Components, and is remembered per browser
   - Settings has no second control for it (listed under `elsewhere` in the inventory)
 
 #### Tutorials and Voice (#1404, #1407)

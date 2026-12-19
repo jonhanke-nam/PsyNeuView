@@ -354,7 +354,7 @@ export default function App() {
                               outOfDate={outOfDateTabs.has("execution")}
                               onClick={() => setBottomTab("execution")}
                             />
-                            {/* Style is the Graph Style ▾ menu above the graph now (#863). */}
+                            {/* Style is the graph toolbar's Colors ▾ (and Lines ▾) now (#863, #607). */}
                             {/* The AI assistant (#179): only while it is turned on in Settings. */}
                             {assistantOn && (
                               <TabButton

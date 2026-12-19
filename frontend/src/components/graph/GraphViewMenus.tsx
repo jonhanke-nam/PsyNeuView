@@ -173,7 +173,7 @@ export function NodesMenu() {
               </Button>
             </Actions>
             {/* One control per setting (#42): the outline widths live in Settings. */}
-            <SettingsLink testId="graph-view-option-outlines" label="Node outlines…" hint="Outline widths: in Settings ▸ Appearance" close={close} />
+            <SettingsLink testId="style-node-outlines-link" label="Node outlines…" hint="Outline widths: in Settings ▸ Appearance" close={close} />
           </Group>
         )}
       </GraphMenuPanel>

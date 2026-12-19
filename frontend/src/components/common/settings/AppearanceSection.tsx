@@ -1063,7 +1063,7 @@ function ViewOnlyTagsRow() {
         only" tag above its name. PsyNeuLink's show_graph doesn't draw it, so
         it is hidden to match its picture; the node's hover text and the
         Inspector say it either way. The type and role tags have their own
-        switch in the graph's Advanced Graph View Options.
+        switch in the graph toolbar's Nodes ▾.
       </SettingLabel>
       <select
         id="setting-graph-view-only-tags"

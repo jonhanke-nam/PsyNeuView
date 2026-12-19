@@ -94,7 +94,7 @@ misread what connects to what because one thing sits on top of another.
   that hides nothing, and a banner with no such place gets a row above the
   graph (#770, `e2e/banner-covers-nothing.spec.ts`).
 
-Where the Like show_graph layout follows show_graph's own course for an arrow
+Where the Standard layout follows show_graph's own course for an arrow
 and that course already keeps it apart, the course is kept: show_graph is the
 reference. Where show_graph's own courses run on top of each other, or meet
 a node at one point, the canvas nudges them apart by up to about 12 units,
@@ -133,7 +133,7 @@ always wins a conflict
 3. **As few control points as possible:** the fewest points a line is drawn
    through between its ends; one smooth curve over a chain of pieces.
 
-In **Like show_graph**, one more goal sits between 0 and 1: **match
+In **Standard** ("Standard" until #607), one more goal sits between 0 and 1: **match
 show_graph's own course**. A line that already keeps the hard rule and
 overlaps no more than in show_graph's own picture is drawn exactly as
 show_graph draws it. The adjustment passes move only lines that break the
@@ -177,7 +177,7 @@ models in every view and layout. It fails on any arrow through a node, any
 arrow within the gap of a node it doesn't connect to, or any node on another. It also fails if overlapping arrows, wiggles, hooks, the
 total length of the lines or their total control points (goals 2 and 3, #597) rise
 above the committed baseline, `docs/testing-coverage/nothing-hidden-baseline.json`.
-In Like show_graph, it fails on an overlap that show_graph's own picture
+In Standard, it fails on an overlap that show_graph's own picture
 doesn't have; the canvas may have fewer than show_graph, since it nudges
 show_graph's overlapping lines apart. Labels aren't checked yet. When a change improves the numbers,
 lower the baseline in the same pull request; see

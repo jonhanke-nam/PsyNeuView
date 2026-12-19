@@ -206,7 +206,7 @@ export interface TourCondition {
    * Finished once `node` sits above every one of `over` on the canvas (#704):
    * the convention that inputs are drawn at the bottom and outputs on top
    * (#212). Judged on where the nodes are drawn, however they got there: a
-   * drag, a placement, or Reset Custom Layout.
+   * drag, a placement, or Custom ▾ ▸ Rearrange from the automatic style….
    */
   above?: { node: string; over: string[] };
 }

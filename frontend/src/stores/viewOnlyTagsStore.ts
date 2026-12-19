@@ -7,7 +7,7 @@
  * above its name. PsyNeuLink's show_graph() draws no such tag, so it is hidden
  * by default; the node's hover text and the Inspector's notice say the same
  * thing either way. The type and role tags have their own switch, in the
- * graph's Advanced Graph View Options (#122, #123). Remembered per browser,
+ * graph toolbar's Nodes ▾ (#122, #123, #607). Remembered per browser,
  * like the scheduling arrows (schedulingArrowsStore); inside the Mac app the
  * app keeps `psyneuview.` keys across launches. Storage can be blocked, so
  * every access is wrapped and the default stands in.
