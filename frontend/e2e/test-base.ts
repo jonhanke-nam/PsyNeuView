@@ -35,7 +35,7 @@ const ORIENTATION_OFFER_KEY = "psyneuview.orientation.offer";
 /** Folded Tutorials-menu sections (#8). Kept literal, like the keys above. */
 const TUTORIALS_FOLDED_KEY = "psyneuview.tutorials.foldedSections";
 /**
- * Automatic layout (#24). Models now open "Like show_graph"; the suite was
+ * Automatic layout (#24). Models now open in Standard ("Like show_graph" until #607); the suite was
  * written against Layered (positions, the tutorials' screenshots), so it keeps
  * Layered unless a spec asks otherwise. A spec about the default clears the key
  * in its own `addInitScript`.
@@ -266,8 +266,8 @@ export async function saveModel(page: import("@playwright/test").Page) {
 
 /**
  * The test ids of the graph's view options that used to be More ▾ rows, by the
- * name the More menu gave them. They live in Advanced Graph View Options now
- * (#123): open it with `graph-view-options-button`, then click the checkbox.
+ * name the More menu gave them. They live in the graph toolbar's Show ▾ now
+ * (#607): open it with `openGraphMenuFor(page, id)`, then click the checkbox.
  */
 export const VIEW_OPTION_IDS: Record<string, string> = {
   Controller: "graph-view-option-controller",
@@ -275,6 +275,95 @@ export const VIEW_OPTION_IDS: Record<string, string> = {
   CIMs: "graph-view-option-cims",
   Inactive: "graph-view-option-inactive",
 };
+
+export type Page = import("@playwright/test").Page;
+
+/**
+ * Which graph toolbar button opens the menu an option is in (#607): Show ▾,
+ * Nodes ▾, Lines ▾, or a half of the layout switch.
+ */
+export function graphMenuButtonFor(optionTestId: string): string {
+  const id = optionTestId.replace(/^graph-view-option-/, "");
+  if (["controller", "learning", "cims", "inactive"].includes(id)) return "graph-show-button";
+  if (["names", "elements", "types", "roles", "dims", "order", "expand-all", "collapse-all", "style-node-outlines-link", "toolbar-show-ports"].includes(id))
+    return "graph-nodes-button";
+  if (["edge-style", "arrows", "line-names", "bundle-edges", "scheduling-arrows"].includes(id) || (id.startsWith("style-") && id !== "style-node-outlines-link")) return "graph-lines-button";
+  if (id === "direction" || id.startsWith("layout-style-option-")) return "layout-automatic-menu-button";
+  if (["flip-x", "flip-y", "layout-reset", "layout-menu-tidy-io-rows", "custom-layout-new"].includes(id)) return "layout-custom-menu-button";
+  throw new Error(`no graph toolbar menu holds ${optionTestId}`);
+}
+
+/** Open the graph toolbar menu that holds `optionTestId`, if it isn't open. */
+export async function openGraphMenuFor(page: Page, optionTestId: string) {
+  const button = page.getByTestId(graphMenuButtonFor(optionTestId));
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+  await page.getByTestId(optionTestId).waitFor({ state: "visible" });
+}
+
+/**
+ * Give the open model the automatic style `style` (#607: Automatic ▾ ▸ a
+ * style; it switches to Automatic too), then close the menu.
+ */
+export async function pickLayoutStyle(page: Page, style: string) {
+  const option = `layout-style-option-${style}`;
+  await openGraphMenuFor(page, option);
+  await page.getByTestId(option).click();
+  await page.getByTestId("layout-automatic-menu-button").click();
+}
+
+/**
+ * The layout switch as the old layout-style select was used (#607): what
+ * style the model is drawn in, and picking one. `options` lists the styles
+ * Automatic ▾ offers.
+ */
+export function layoutStyleControl(page: Page) {
+  const sw = page.getByTestId("layout-switch");
+  return {
+    inputValue: async () => (await sw.getAttribute("data-style")) ?? "",
+    // As a select: picking the style already shown changes nothing (no switch to Automatic).
+    selectOption: async (style: string) => {
+      if ((await sw.getAttribute("data-style")) !== style) await pickLayoutStyle(page, style);
+    },
+    isEnabled: async () => (await sw.count()) > 0,
+    options: async () => {
+      await openGraphMenuFor(page, "layout-style-option-showgraph");
+      const ids = await page
+        .locator('[data-testid^="layout-style-option-"]')
+        .evaluateAll((els) => els.map((e) => (e.getAttribute("data-testid") ?? "").replace("layout-style-option-", "")));
+      await page.getByTestId("layout-automatic-menu-button").click();
+      return ids;
+    },
+  };
+}
+
+/**
+ * The layout switch's other half while the model is in `mode` (#607): visible
+ * only in that mode, and a click switches away from it. What a click on
+ * "Layout: Auto" (or "Layout: Custom") did before the switch.
+ */
+export function layoutSwitchFrom(page: Page, mode: "auto" | "custom") {
+  return mode === "auto"
+    ? page.locator('[data-testid="layout-switch"][data-mode="auto"] [data-testid="layout-switch-custom"]')
+    : page.locator('[data-testid="layout-switch"][data-mode="custom"] [data-testid="layout-switch-automatic"]');
+}
+
+/** The half of the layout switch that switches away from the mode shown, as the old Layout: Auto/Custom toggle did. */
+export function layoutToggle(page: Page) {
+  return page.locator(
+    '[data-testid="layout-switch"][data-mode="auto"] [data-testid="layout-switch-custom"], [data-testid="layout-switch"][data-mode="custom"] [data-testid="layout-switch-automatic"]',
+  );
+}
+
+/** Accept the question an action asks first (Custom ▾ ▸ Rearrange…, a flip; #607) while `run` runs. */
+export async function answeringOk<T>(page: Page, run: () => Promise<T>): Promise<T> {
+  const ok = (d: import("@playwright/test").Dialog) => void d.accept();
+  page.on("dialog", ok);
+  try {
+    return await run();
+  } finally {
+    page.off("dialog", ok);
+  }
+}
 
 /** Exported so a spec about folding, or about the panels, can opt out of the seeding above. */
 export {

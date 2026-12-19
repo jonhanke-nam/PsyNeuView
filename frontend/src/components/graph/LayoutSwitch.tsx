@@ -71,6 +71,7 @@ export function LayoutSwitch() {
       aria-label="Where the nodes' positions come from"
       data-testid="layout-switch"
       data-mode={auto ? "auto" : "custom"}
+      data-style={style}
       style={{ display: "inline-flex", border: "1px solid var(--pnv-border)", borderRadius: 4, overflow: "hidden" }}
     >
       <div ref={autoMenu.rootRef} style={{ display: "inline-flex" }}>

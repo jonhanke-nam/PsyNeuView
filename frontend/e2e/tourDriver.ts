@@ -126,8 +126,17 @@ async function act(page: Page, step: TourStep, untilDone: (timeout: number) => P
   // The orientation's verbs (#1310): plain UI actions on stable test ids.
   if (step.act?.click) {
     // The first, as the walkthrough's ring goes round the first: a red sign's
-    // fix shows in the node's note and in the model's (#770).
-    await page.getByTestId(step.act.click).first().click();
+    // fix shows in the node's note and in the model's (#770). A button that
+    // asks first (Custom ▾ ▸ Rearrange…, #607) is answered OK, as the learner
+    // would; Playwright would otherwise answer Cancel.
+    const ok = (d: import("@playwright/test").Dialog) => void d.accept();
+    page.on("dialog", ok);
+    try {
+      await page.getByTestId(step.act.click).first().click();
+      await untilDone(30_000);
+    } finally {
+      page.off("dialog", ok);
+    }
     return;
   }
   if (step.act?.next) {
