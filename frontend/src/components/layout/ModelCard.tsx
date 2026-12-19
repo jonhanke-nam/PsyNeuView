@@ -29,6 +29,8 @@ import { SOURCE_DESCRIPTION, abbreviateHome, type ModelIdentity } from "@/utils/
 import { pnlVersionAndSource, type PsyNeuLinkInfo } from "@/utils/pnlSources";
 import { requestSaveCopy } from "@/utils/saveRequest";
 import { useAutosaveStatus } from "./AutosaveStatus";
+import { SidecarVariantPicker } from "@/components/editor/SidecarVariantPicker";
+import { SidecarPlacementPicker } from "@/components/editor/SidecarPlacementPicker";
 
 const WIDTH = 420;
 /** The least gap between the card and the window's edges. */
@@ -197,6 +199,37 @@ function AutosaveRow() {
   );
 }
 
+/**
+ * The model's side files (#606): which element names file it uses, and where
+ * its side files are kept. They were in the code editor's header, which is
+ * about the code only now.
+ */
+function SideFileRows({ bundle }: { bundle: boolean }) {
+  const openPath = useModelStore((s) => s.filePath);
+  const sidecars = useModelStore((s) => s.sidecars);
+  if (!openPath || !sidecars) return null;
+  return (
+    <>
+      <Row name="Element names" testId="model-card-element-names">
+        <SidecarVariantPicker kind="settings" inCard />
+        <Detail>Names for the elements of a port's value, kept in a side file beside the model, never in its code.</Detail>
+      </Row>
+      {!bundle && (
+        <Row name="Side files" testId="model-card-side-files">
+          {sidecars.placement.managed ? (
+            "Kept by PsyNeuView, apart from the PsyNeuLink it installed"
+          ) : (
+            <>
+              <SidecarPlacementPicker inCard />
+              <Detail>Where its layouts and element names are kept on disk.</Detail>
+            </>
+          )}
+        </Row>
+      )}
+    </>
+  );
+}
+
 export function ModelCard({
   identity,
   bundleOrigin,
@@ -310,6 +343,7 @@ export function ModelCard({
           {bundleOrigin ? "A PsyNeuView project bundle (.pnlproject)" : SOURCE_DESCRIPTION[identity.source]}
         </Row>
         <AutosaveRow />
+        <SideFileRows bundle={!!bundleOrigin} />
         <Row name="File"><span style={{ fontFamily: "var(--pnv-font-mono)" }}>{identity.file}</span></Row>
         <Row name="Full path" testId="model-card-path">
           {abbreviateHome(path)}

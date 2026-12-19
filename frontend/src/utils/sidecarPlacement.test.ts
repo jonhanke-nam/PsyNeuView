@@ -15,9 +15,9 @@ describe("defaultHint", () => {
     // No override, so `effective` is the resolved default and is concrete even
     // when `default` is the un-actionable "auto".
     expect(defaultHint(at({ perModel: null, default: "auto", effective: "lateral" })))
-      .toBe(" (now: beside .py)");
+      .toBe(" (now: Beside the .py)");
     expect(defaultHint(at({ perModel: null, default: "auto", effective: "dotfolder" })))
-      .toBe(" (now: .psyneuview/)");
+      .toBe(" (now: Hidden .psyneuview/ folder)");
   });
 
   it("names the DEFAULT, not the override, when the two disagree", () => {
@@ -27,10 +27,10 @@ describe("defaultHint", () => {
     // ".psyneuview/", i.e. exactly the place the click moves the files *away*
     // from, one confirm before they move on disk.
     expect(defaultHint(at({ perModel: "dotfolder", default: "lateral", effective: "dotfolder" })))
-      .toBe(" (now: beside .py)");
+      .toBe(" (now: Beside the .py)");
 
     expect(defaultHint(at({ perModel: "lateral", default: "dotfolder", effective: "lateral" })))
-      .toBe(" (now: .psyneuview/)");
+      .toBe(" (now: Hidden .psyneuview/ folder)");
   });
 
   it("stays silent when an override is set and the default is 'auto'", () => {

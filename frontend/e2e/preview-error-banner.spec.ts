@@ -124,7 +124,8 @@ test("a typed line that fails when it runs shows the same banner (#1367)", { tag
   await expect(banner).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText("name 'not_defined_yet' is not defined (line 15)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Compare with that version" })).toBeVisible();
-  await expect(page.getByText("sync error")).toBeVisible();
+  // #606 B15: the header names the cause and the line, not "sync error".
+  await expect(page.getByTestId("editor-sync-status")).toContainText("Error on line 15");
   expect(readFileSync(model, "utf8")).toBe(BASE);
 
   await shot(page, "03-1367-banner-after-run-time-error");

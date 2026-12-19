@@ -29,8 +29,10 @@ test("element names and the side-file badge survive a label edit", { tag: "@ci" 
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("status-bar")).toHaveCount(0, { timeout: 30_000 });
 
-  const badge = page.getByTestId("code-editor-side-file-count");
-  await expect(badge).toHaveText("+1 file");
+  // The editor's file picker lists the code and the element names file
+  // (#606: it was a "+1 file" count beside it).
+  const badge = page.getByTestId("code-editor-header").locator("select[data-header-name] option");
+  await expect(badge).toHaveCount(2);
   await clickCanvasNode(page, "color_input");
   await page.getByTestId("tab-inspector").click();
   // #827: each name is a field now.
@@ -50,7 +52,7 @@ test("element names and the side-file badge survive a label edit", { tag: "@ci" 
   await expect(section.getByTestId("labels-input-row")).toHaveCount(3);
 
   // Still there after the reload the edit caused.
-  await expect(badge).toHaveText("+1 file");
+  await expect(badge).toHaveCount(2);
   await expect(names).toHaveValue("red_ink");
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "names-02-after-edit.png") });
 });

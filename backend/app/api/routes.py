@@ -1499,7 +1499,11 @@ async def save_sidecar(request: SaveSidecarRequest):
     can't be coaxed into writing arbitrary paths. For ``kind="labels"``
     the content is parse-checked as YAML before writing — a malformed
     save returns 400 with the parse error and the file is left untouched.
+
+    #606 B4: a read-only model's side files are read only too. The layout
+    file holds the lock itself, so typing in it must not be a way around it.
     """
+    edit_lock.guard(request.file_path)
     content = request.content
     if request.kind == "labels":
         sidecar = labels_path(request.file_path, request.variant)
