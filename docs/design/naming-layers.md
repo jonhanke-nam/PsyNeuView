@@ -89,6 +89,22 @@ something beside it. Options:
 4. **Ask upstream** for a tolerance on output labels in PsyNeuLink, so the
    answer stays PsyNeuLink's.
 
+**Decided (2026-12-19, #541): option 3.** Each node with output labels has a
+switch in its Inspector, under Output labels: "Show the nearest label (≈) for
+other values", off by default and kept in the model's layout file
+(`nearLabels`). With it on, a value that matches no label shows the nearest
+one as `≈ red`, in a fainter, italic style, in the Run results, the per-trial
+cards, Run State and the value pill. Its tooltip gives the distance and how it
+is measured (Euclidean: the square root of the summed squared differences from
+the label's value) and says it is not PsyNeuLink's label. There is no
+distance cut-off: the nearest label always shows, and the distance says how
+near it is. No hint is given for an exact match (PsyNeuLink's own label shows,
+unchanged), for a value of a different length from the labels, or for a tie
+between labels with different values (either name would claim more than the
+numbers say); labels that stand for the same value show together, `≈ red /
+warm`. With the switch off, the display is exactly what PsyNeuLink reports.
+Option 4 is on the list of requests for PsyNeuLink's maintainers.
+
 Option 2 or 3 can be done in PsyNeuView alone; option 4 would make it a
 property of the model.
 
