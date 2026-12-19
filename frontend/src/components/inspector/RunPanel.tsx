@@ -95,7 +95,7 @@ import { useRunResultsView } from "@/stores/runResultsViewStore";
 import { gridColumns, outputVectorNames, ranBeforeLearning, runTimeText, runTimeTip, stepChipText, valueParts, type GridColumn } from "@/utils/runResultsView";
 import { ColourKey, ResultsGrid, RoleSquare, StepChip, ValueParts } from "./RunResultsParts";
 
-/** A trial's rows with no time steps to put them under. */
+/** A trial's rows with no timesteps to put them under. */
 const NO_STEPS = -2;
 import { exportAndTell } from "@/utils/exportAndTell";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -3335,7 +3335,7 @@ function TrialOutputs({
     return out;
   }, [submitted, logEntries, nodeMeta, modelLabels]);
 
-  // #868: a trial's node rows, each under the last time step it ran at in
+  // #868: a trial's node rows, each under the last timestep it ran at in
   // that trial. Without a trace (a compiled mode), or when no row can be
   // placed, one group with no heading, as before.
   const timeStepGroups = (trialPos: number): { step: number; rows: typeof logEntries }[] => {

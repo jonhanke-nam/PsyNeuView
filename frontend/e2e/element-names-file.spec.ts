@@ -2,12 +2,12 @@
  * The element-names file: `.elements.yaml`, and the old `.labels.yaml` (#459).
  *
  * PsyNeuLink's labels own the word "labels", so the sidecar that names the
- * elements of a value is `<model>.elements.yaml`, and the code panel's picker
- * for it reads "Element names". A model whose file still has the old name
+ * elements of a value is `<model>.elements.yaml`, and the model card's row
+ * for it reads "Element names" (#606; it was the code editor header's picker). A model whose file still has the old name
  * keeps working: its element names show, and saving writes that same file,
  * never a new one beside it. A model with no file yet gets the new name.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, openModelCard } from "./test-base";
 import type { Page } from "@playwright/test";
 import { fixturePath } from "./fixtures";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync } from "fs";
@@ -40,9 +40,12 @@ test.describe("element-names file (#459) @ci", () => {
     copyFileSync(fixturePath("single_transfer").replace(/\.py$/, ".labels.yaml"), path.join(dir, "single_transfer.labels.yaml"));
 
     await openFromPath(page, model);
-    const pickers = page.getByTestId("sidecar-variant-button");
-    await expect(pickers.filter({ hasText: "Element names:" })).toHaveCount(1, { timeout: 30_000 });
-    await expect(pickers.filter({ hasText: /^\s*Labels:/ })).toHaveCount(0);
+    const card = await openModelCard(page);
+    const row = card.getByTestId("model-card-element-names");
+    await expect(row).toContainText("Element names", { timeout: 30_000 });
+    await expect(row.getByTestId("sidecar-variant-button")).toHaveText(/Main/);
+    await expect(card).not.toContainText("Labels");
+    await page.keyboard.press("Escape");
 
     // The old file is what the model reads ...
     const sidecar = await (

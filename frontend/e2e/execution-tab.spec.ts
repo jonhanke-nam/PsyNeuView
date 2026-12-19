@@ -2,7 +2,7 @@
  * The Execution tab (#868): Run, Learn, Execution mode and Reset in one row;
  * Inputs folded at first, with For trial set inside; after a run, the
  * controls, the results and a chart of the outputs side by side, all following
- * the trace bar; Per-trial values folds with time-step subheadings; no
+ * the trace bar; Per-trial values folds with timestep subheadings; no
  * "phase" and no "consideration" anywhere in the tab; Learn trains a model
  * with learning and is grayed out on one without; ⌘Enter (Ctrl+Enter) does
  * what Run does, but not in an ordinary field, and ⇧⌘Enter
@@ -86,7 +86,7 @@ test.describe("the Execution tab", { tag: "@ci" }, () => {
     expect(middle!.x).toBeGreaterThan(left!.x);
     expect(right!.x).toBeGreaterThan(middle!.x);
 
-    // Per-trial values folds, with time-step subheadings inside each trial.
+    // Per-trial values folds, with timestep subheadings inside each trial.
     const perTrial = panel.getByTestId("fold-execution.per-trial");
     await expect(perTrial).toHaveAttribute("aria-expanded", "true");
     const card = panel.getByTestId("run-trial-card-1");
@@ -105,17 +105,17 @@ test.describe("the Execution tab", { tag: "@ci" }, () => {
     await expect(panel.getByTestId("run-state-body")).toContainText("Trial 2");
     await shot(page, "03-after-run");
 
-    // The chart's switch: Trials by default; Time steps plots every step,
+    // The chart's switch: Trials by default; Timesteps plots every step,
     // still following the trace bar, and keeps the chart's size.
     await expect(chart).toHaveAttribute("data-scale", "trials");
     await expect(chart.getByTestId("run-output-chart-trials")).toHaveAttribute("aria-pressed", "true");
     const plotHeight = (await chart.locator(".js-plotly-plot").boundingBox())!.height;
     await chart.getByTestId("run-output-chart-steps").click();
     await expect(chart).toHaveAttribute("data-scale", "steps");
-    await expect(chart).toContainText("Outputs by time step");
+    await expect(chart).toContainText("Outputs by timestep");
     const step = Number(await chart.getAttribute("data-step"));
     expect(step).toBeGreaterThan(1);
-    await page.getByRole("button", { name: "Next step", exact: true }).click();
+    await page.getByRole("button", { name: "Next timestep", exact: true }).click();
     await expect(chart).toHaveAttribute("data-step", String(step + 1));
     expect(Math.abs((await chart.locator(".js-plotly-plot").boundingBox())!.height - plotHeight)).toBeLessThanOrEqual(1);
     await shot(page, "03b-time-steps");

@@ -128,13 +128,15 @@ settings touch different lines.
 - **PsyNeuLink version**: Latest development (recommended, the default; with when the branch last moved) or Official release, picked from every PyPI release with its date (incompatible ones greyed, old ones marked "no run stepping", kept ones marked) — the simple view of Developer's full form, same setting, same install request
   - "Custom — chosen in Developer" with the source and path when it is anything else
   - under it, how current it is ("3 commits behind · last checked 10:42", "✓ Up to date", "a newer release is available"), **Check now**, and **Keep Latest development up to date automatically** (on by default; an update installs at the next start, #1304)
-- **Model files**: **Autosave**, off by default, and when on *after N seconds without activity* (10; 2–600) (#1347, [What you can edit](what-you-can-edit.md#autosave)), and where new models' sidecar files go
+- **Model files**: **Autosave**, off by default, and when on *after N seconds without activity* (10; 2–600) (#1347, [What you can edit](what-you-can-edit.md#autosave)), and where new models' side files go (a model's own choice is the model card's Side files row, #606)
 - *Mac app only:* **Mac app**: restart PsyNeuView if it crashes, open PsyNeuView when you log in
 - **Language and region ▸ Interface language** — English (US) (default) or English (UK), applied at once; respells only PsyNeuView's own words, never PsyNeuLink names or the code it writes; search finds either spelling (#660, [design note](design/localization.md))
 
 #### Appearance (#1301)
 
 How the app looks and feels, remembered per browser:
+
+- **Text size** — the app's text size, and **Code editor text size**, 80% to 150% (100% the default) of it (#606): the same value as the − A + at the top of the code editor, which stays as its quick control; no shortcut of its own, as ⌘+ and ⌘− size the whole app
 
 - **Pointer in the graph view** — Arrow (default), our own image whose tip is the exact point that clicks, over the canvas, nodes and edges, with the grabbing hand only while a drag is in progress — or Hand, Crosshair or Circle (#40), our own images too — or System arrow and hand (#640), the computer's own pointers: the arrow on the canvas, the pointing hand over what can be clicked, the closed hand while dragging, the copy arrow while placing
   - a bend handle or attachment dot shows the arrow (or the crosshair or circle) rather than the hand, so the exact point is clear

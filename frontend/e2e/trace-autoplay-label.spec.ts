@@ -1,11 +1,11 @@
 /**
- * The trace bar's auto-play button says what it does (#338).
+ * The Run Timestep bar's Play button says what it does (#338, #609).
  *
- * It used to show only "⏵⏵", which read like fast-forward. It now reads
- * "▶ Auto-play", "⏸ Pause" while playing, and Auto-play again once paused;
- * the speed select beside it is labelled Speed; and the bar stays on one
- * row at the default window width, with the button as tall as the step
- * buttons.
+ * It used to show only "⏵⏵", which read like fast-forward, then "Auto-play".
+ * It now reads "▶ Play", "⏸ Pause" while playing, and Play again once paused;
+ * the speed select beside it is labelled Play speed and reads "1× speed";
+ * and the bar stays on one row at the default window width, with the button
+ * as tall as the step buttons.
  *
  * Set TRACE_AUTOPLAY_SHOTS to a folder to also save screenshots.
  */
@@ -14,9 +14,14 @@ import { mutatingTest as test, expect, openExecution } from "./test-base";
 
 const SHOTS = process.env.TRACE_AUTOPLAY_SHOTS;
 
-test.describe("the trace bar's auto-play button (#338)", { tag: "@ci" }, () => {
-  test("reads Auto-play, then Pause while playing, then Auto-play again", async ({ page }) => {
+test.describe("the Run Timestep bar's Play button (#338, #609)", { tag: "@ci" }, () => {
+  test("reads Play, then Pause while playing, then Play again", async ({ page }) => {
     test.setTimeout(120_000);
+    // #609: the bar's words in full ("Trial 1 of 6 · timestep 1 of 1 in this
+    // trial", "Stop stepping") need about 1050 px; a 1440 px window with the
+    // code pane open gives the bar 1120. Narrower, it wraps between controls,
+    // never inside one.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
 
     await page.getByTestId("open-menu").click();
@@ -33,16 +38,19 @@ test.describe("the trace bar's auto-play button (#338)", { tag: "@ci" }, () => {
     const play = page.getByTestId("trace-autoplay");
     const next = page.getByTestId("trace-next-step");
     await expect(play).toBeVisible({ timeout: 15_000 });
-    await expect(play).toHaveText("▶ Auto-play");
-    await expect(play).toHaveAttribute("data-tip", "Step through the run automatically. Choose the speed beside it.");
-    await expect(page.getByTestId("trace-autoplay-speed"), "the speed select is labelled Speed").toHaveAccessibleName(/^Speed/);
+    await expect(play).toHaveText("▶ Play");
+    await expect(play).toHaveAttribute("data-tip", "Step through the run by itself, at the speed beside it.");
+    const speed = page.getByTestId("trace-autoplay-speed");
+    await expect(speed, "the speed select is labelled Play speed").toHaveAccessibleName(/^Play speed/);
+    await expect(speed.locator("option:checked")).toHaveText("1× speed");
 
-    // One row at the default width, and the button as tall as the step buttons.
+    // One row at 1440 px (the code pane open beside the graph),
+    // and the button as tall as the step buttons.
     const bar = next.locator("..");
     const barBox = (await bar.boundingBox())!;
     const playBox = (await play.boundingBox())!;
     const nextBox = (await next.boundingBox())!;
-    expect(barBox.height, "the trace bar does not wrap").toBeLessThan(nextBox.height * 1.8 + 14);
+    expect(barBox.height, "the bar does not wrap").toBeLessThan(nextBox.height * 1.8);
     expect(Math.abs(playBox.y + playBox.height / 2 - (nextBox.y + nextBox.height / 2)), "same row").toBeLessThan(2);
     expect(playBox.height, "no taller than the step buttons").toBeLessThanOrEqual(nextBox.height + 0.5);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "01-auto-play.png") });
@@ -56,7 +64,7 @@ test.describe("the trace bar's auto-play button (#338)", { tag: "@ci" }, () => {
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "02-pause-while-playing.png") });
 
     await play.click();
-    await expect(play).toHaveText("▶ Auto-play");
+    await expect(play).toHaveText("▶ Play");
     await expect(play).not.toHaveAttribute("aria-pressed");
   });
 });

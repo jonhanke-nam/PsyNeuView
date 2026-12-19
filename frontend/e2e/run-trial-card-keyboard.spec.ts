@@ -19,9 +19,9 @@ const focused = (page: Page) => page.locator(":focus");
 /** The trace bar's step number, 1-based, from its accessible name. */
 async function traceStep(page: Page): Promise<number> {
   const name = await page
-    .getByRole("button", { name: /^Step \d+ of \d+\. Press Enter/ })
+    .getByRole("button", { name: /^Timestep \d+ of \d+\. Press Enter/ })
     .getAttribute("aria-label");
-  return Number(name!.match(/^Step (\d+) of/)![1]);
+  return Number(name!.match(/^Timestep (\d+) of/)![1]);
 }
 
 test.describe("trial cards from the keyboard (#413)", { tag: "@ci" }, () => {

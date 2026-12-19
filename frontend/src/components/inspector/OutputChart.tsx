@@ -2,7 +2,7 @@
  * The chart of a run's outputs (#868), the third panel after a run: each of
  * the model's outputs, element by element, over the trials, with the trial the
  * trace bar is on marked, so it follows the current step as the other two
- * panels do. A switch above it plots every time step instead, with the trials'
+ * panels do. A switch above it plots every timestep instead, with the trials'
  * edges marked.
  */
 import { useMemo, useState } from "react";
@@ -34,13 +34,13 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
   const currentX = byStep ? currentStepX : currentTrialX;
   const lineColor = paletteColor("--pnv-selection-border");
   const edgeColor = paletteColor("--pnv-border-light");
-  // By time step: a faint line where each trial after the first begins,
+  // By timestep: a faint line where each trial after the first begins,
   // named while there are few enough trials to read.
   const trialEdges = byStep ? boundaries.slice(1).filter((b) => b > 0 && b < traceLength) : [];
   const nameTrials = byStep && boundaries.length > 1 && boundaries.length <= 10;
   const options: Array<{ key: ChartScale; label: string }> = [
     { key: "trials", label: "Trials" },
-    { key: "steps", label: "Time steps" },
+    { key: "steps", label: "Timesteps" },
   ];
   return (
     <div
@@ -64,7 +64,7 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
           paddingBottom: 3,
         }}
       >
-        <span>{byStep ? "Outputs by time step" : "Outputs by trial"}</span>
+        <span>{byStep ? "Outputs by timestep" : "Outputs by trial"}</span>
         <div
           data-testid="run-output-chart-scale"
           role="group"
@@ -85,8 +85,8 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
                   o.key === "trials"
                     ? "One point per trial"
                     : disabled
-                      ? "This run didn't record values at each time step"
-                      : "Every time step within each trial, with the trials marked"
+                      ? "This run didn't record values at each timestep"
+                      : "Every timestep within each trial, with the trials marked"
                 }
                 style={{
                   fontSize: "var(--pnv-fs-11)",
@@ -123,7 +123,7 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
           layout={{
             height: 260,
             margin: { l: 50, r: 16, t: 10, b: 40 },
-            xaxis: { title: { text: byStep ? "Time step" : "Trial" }, dtick: series[0].x.length <= 20 ? 1 : undefined },
+            xaxis: { title: { text: byStep ? "Timestep" : "Trial" }, dtick: series[0].x.length <= 20 ? 1 : undefined },
             yaxis: { title: { text: "Output" } },
             legend: { orientation: "h", y: -0.3 },
             font: { size: 11 },

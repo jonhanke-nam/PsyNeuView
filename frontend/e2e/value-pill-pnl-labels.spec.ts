@@ -76,8 +76,8 @@ test("value pills show the typed input label and the response's output label", {
   const label = page.getByTestId("value-pill-label-response");
   await expect(label).toHaveText("red");
   await expect(label).toHaveAttribute("data-label-kind", "output");
-  // The numbers are still there beside it.
-  await expect(responsePill).toContainText(/red\s*\[\[?1/);
+  // The numbers are still there beside it, in plain words (#609): no brackets.
+  await expect(responsePill).toContainText(/red\s*1 · 0/);
 
   // The hover says what the label is.
   await responsePill.hover();

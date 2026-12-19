@@ -20,7 +20,7 @@ docs:
 # TASK and CONTROL with log.set_log_conditions(VALUE), printing the log as
 # run:trial:pass:time_step and value. The app keeps the same record without
 # any code: every run logs every node, the Run tab shows each trial, the
-# trace bar steps through every execution (TASK ten times a trial, as the
+# Run Timestep bar steps through every execution (TASK ten times a trial, as the
 # conditions say), Run State shows the current step, and a run record can be
 # exported as JSON or YAML (the Primer's nparray, nparray_dictionary and csv).
 # The lesson opens lesson 10's demo, runs it, and steps.
@@ -85,11 +85,11 @@ steps:
     anchor:
       testid: trace-next-step
     instruct: >-
-      The trace bar, at the top of the bottom panel, steps through the run one execution at a
-      time, the Primer's time_step, and counts the steps and the trials as
-      it goes. Press ▶ to take a step.
+      The Run Timestep bar, at the top of the bottom panel, steps through the run one
+      timestep at a time, the Primer's time_step, and counts the timesteps and the
+      trials as it goes. Press ▶ to take a step.
     say: >-
-      Press the trace bar's play button to step through the run.
+      Press ▶ on the Run Timestep bar to step through the run.
     done:
       traceStepAtLeast: 1
     act:

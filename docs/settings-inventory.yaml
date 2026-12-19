@@ -492,8 +492,8 @@ settings:
       waiting for another node; Esc cancels.
 
   - id: sidecar-placement-default
-    label: General ▸ Model files ▸ Sidecar files (new models)
-    keywords: ["sidecar", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
+    label: General ▸ Model files ▸ Side files (new models)
+    keywords: ["sidecar", "side files", "layout file", "element names", "element-names file", "elements.yaml", "labels.yaml", ".psyneuview", "beside"]
     home: settings
     section: general
     storage: backend
@@ -502,7 +502,9 @@ settings:
       Where a new model's layout (.pnlview.json) and element-names
       (.elements.yaml) files go: beside the .py or in a hidden .psyneuview
       folder. The element-names file was .labels.yaml before #459; that name
-      is still read, and an existing one is never renamed (#459).
+      is still read, and an existing one is never renamed (#459). A model's
+      own choice is in its model card (Side files), since #606; it was the
+      code editor header's Files menu.
 
   - id: run-input-cell-grid
     label: General ▸ Run inputs ▸ Edit each element in its own box
@@ -774,6 +776,21 @@ settings:
       editor's and Inspector's own − A + scales (TextSizeControl) multiply it. The graph's
       node and edge labels don't change: the canvas zoom sizes them.
 
+  - id: editor-text-size
+    label: Appearance ▸ Text size ▸ Code editor text size
+    keywords: ["font", "zoom", "bigger", "smaller", "scale", "editor", "code"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview_ui_prefs_editorFontScale)
+    control: setting-editor-text-size
+    notes: >-
+      80% to 150% in steps of 10, 100% the default, times the app's text
+      size (#503, #897). Registered in #606. The code editor's header keeps
+      its − A + (TextSizeControl), which sets the same value: the same
+      setting, not a second one, as the header has always had it. It sizes
+      the model's code and its side files. No keyboard shortcut of its own:
+      ⌘+ and ⌘− size the whole app.
+
   - id: graph-pointer
     label: Appearance ▸ Pointer ▸ Pointer in the graph view
     home: settings
@@ -935,8 +952,9 @@ settings:
     notes: >-
       Icon (default) or the word "Fit" (#289). The canvas control under +
       and − that fits the whole graph into the window, the same fit as the
-      canvas menu, the off-screen badge and the keys (⌘9 or ⇧1; ⌘0 is
-      100%). The corner-brackets icon is the default because it needs no
+      canvas menu and the keys (⌘9 or ⇧1; ⌘0 is 100%). When nodes are off
+      screen it carries a small dot, and its tooltip says how many (#609;
+      this was a separate notice at the canvas's top right). The corner-brackets icon is the default because it needs no
       translation; the word is easier to spot. Either way it is the same
       26px square as the zoom buttons, and its tooltip names the keys.
 
@@ -1046,11 +1064,45 @@ settings:
     control: setting-graph-legend-start
     notes: >-
       Starts collapsed (default) or Starts expanded (#7). Decides how the
-      graph-structure-condition legend opens, on every model opened. The
+      graph legend opens, on every model opened. Since #609 the legend is on
+      every model: it explains the role colours, the run badges, the step
+      ring and the value pill, then any scheduling arrows and unusual shapes. The
       legend's own Show/Hide folds it for the open model without changing
       this setting. Where it sits is Canvas controls ▸ Legend starts in
       (#593); a place it was dragged to is remembered by the legend
       (psyneuview.graph.legendAnchor) until View ▸ Reset panel layout.
+
+  - id: graph-mark-size
+    label: Appearance ▸ Run Timestep ▸ Badge and value pill size
+    keywords: ["badge", "run badge", "count", "1/5", "value pill", "pill", "size", "zoom", "readable", "small", "larger", "marks"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.graph.markSize); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-graph-mark-size
+    notes: >-
+      9 to 16 px, 11 px by default (#609 decision 3, B1). The on-screen size
+      of the run badges on nodes ("1/5" while stepping, the total after a
+      run) and of the value pill under the node running at the current
+      timestep. They keep this size at any zoom: each is scaled by one over
+      the canvas's zoom (CanvasZoomVar sets --pnv-canvas-zoom), so they no
+      longer shrink to 5 to 7 px when the graph is zoomed out, and don't
+      grow when it is zoomed in. The nodes' own size and layout don't change.
+      The order badges (View ▸ execution order) still follow the zoom.
+
+  - id: run-timestep-play-speed
+    label: Appearance ▸ Run Timestep ▸ Play speed
+    keywords: ["play", "auto-play", "autoplay", "speed", "stepping", "timestep", "trace", "animation"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.trace.playSpeed); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-run-timestep-play-speed
+    notes: >-
+      0.25×, 0.5×, 1× (default), 2× or 4× speed (#609 decision 9). How fast
+      the Run Timestep bar's Play steps through a run: 1× is a timestep every
+      400 ms. Remembered: it used to rest at 1× each time the bar appeared.
+      The bar's own speed menu (beside Play, trace-autoplay-speed) is an
+      in-place view of the same value, not a second setting: changing either
+      changes both.
 
   - id: tutorials-menu
     label: Appearance ▸ Toolbar ▸ Show Tutorials menu

@@ -55,6 +55,12 @@ the elements are called, which variant is open — lives in **sidecar** files
 beside it, so the model stays an ordinary PsyNeuLink script that runs without
 PsyNeuView.
 
+The interface calls them **side files**, never "sidecar" (#606); "sidecar" is
+the code's and these docs' word. The code editor's file picker shows them; the
+model card (a click on the model's name) has the two choices about them:
+*Element names* (which element names file is in use) and *Side files* (where
+they are kept, beside the `.py` or in the hidden `.psyneuview/` folder).
+
 | Suffix | Holds | Written by |
 |---|---|---|
 | `.pnlview.json` | Node positions and viewport, and per-node view settings: dragged ports, hand-shaped edges, a node's values shown as a list or a grid (`valueViews`), nodes that show the nearest output label as `≈ red` (`nearLabels`, #541) | Moving a node, or `POST /api/model/save-layout` |
@@ -73,8 +79,7 @@ lists and copies them.
 Learned weights live in the app's memory for the session: every Run and Learn
 of the model uses them until *Reset to the code's weights* or the app quits.
 *Save trained weights* in the Learn tab keeps them in `<model>.weights.yaml`,
-placed like any sidecar and shown in the code editor's file list (the "+1
-file" badge). Opening a model that has one shows a strip, "Trained weights
+placed like any sidecar and shown in the code editor's file list. Opening a model that has one shows a strip, "Trained weights
 saved on <date> (N epochs)", with *Use trained weights* and *Start from the
 code's weights*; nothing is applied without the answer. Saved weights are
 matched to the model by projection name and shape, and any that don't fit

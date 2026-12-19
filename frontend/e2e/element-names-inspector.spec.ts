@@ -92,7 +92,8 @@ test.describe("element names in the Inspector (#827)", { tag: "@ci" }, () => {
     expect(response.ok()).toBe(true);
     await expect(section.getByTestId("labels-input-row")).toHaveCount(3);
     await expect(field(page, 1)).toHaveValue("green");
-    await expect(page.getByTestId("code-editor-side-file-count")).toHaveText("+1 file");
+    // The editor's file picker lists the code and the one side file (#606: no "+1 file" count).
+    await expect(page.getByTestId("code-editor-header").locator("select[data-header-name] option")).toHaveCount(2);
     expect(portNames(names)).toEqual(["red_ink", "green"]);
   });
 

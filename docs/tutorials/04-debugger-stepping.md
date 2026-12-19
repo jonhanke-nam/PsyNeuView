@@ -6,12 +6,12 @@ How to step through a run and inspect each node's state as execution unfolds.
 > This walkthrough uses [**Stroop — Basic**](../reference-models/stroop-basic.md).
 >
 > ⚠️ **Source dependency.** The fine-grained stepping features below — value
-> pills, the within-trial **Run state**, and the `trial` step mode — are driven
+> pills, the within-trial **Run state**, and the timestep count within each trial — are driven
 > by PsyNeuLink's `_debugger` hook. That hook shipped in **PsyNeuLink 0.19.1.0**,
 > so the default PyPI install and current Princeton `devel`/`master` all include
 > it (the `jonhanke-dev` fork may carry newer additions). Only builds predating
 > 0.19.1.0 lack it. Check **⚙ Settings ▸ About** (or `/api/settings/info`) to see
-> your active source and version. On a build *without* the hook, the trace bar
+> your active source and version. On a build *without* the hook, the Run Timestep bar
 > still steps **trial-to-trial**, but within-trial values and value pills are
 > unavailable and the Run state panel says so.
 
@@ -21,23 +21,38 @@ How to step through a run and inspect each node's state as execution unfolds.
 
 Run the model as usual (Execution tab → **Run**). Once it completes, the
 Execution tab shows the finished results. Press **Step through**, above them,
-to replay the run (or click a trial's card to start at that trial). A **TRACE**
-stepper appears beneath the canvas, docked to the top of the bottom panel
-(or at the foot of the graph when the panel is folded away), so it never
+to replay the run (or click a trial's card to start at that trial). A **Run
+Timestep** bar appears beneath the canvas, docked to the top of the bottom
+panel (or at the foot of the graph when the panel is folded away), so it never
 covers a node.
 
-![The TRACE stepper after a run](assets/debugger/01-trace-bar.png)
+![The Run Timestep bar after a run](assets/debugger/01-trace-bar.png)
 
 ## 2. Step through execution
 
-Use the TRACE controls to move through the run. Two step modes:
+A **timestep** is one pass of PsyNeuLink's scheduler: the nodes that run
+together (an execution set). Each trial is a few timesteps. Use the bar to
+move through the run:
 
-- **run** — step across the whole run (trial to trial).
-- **trial** — step *within* a trial, across the scheduler's time steps
-  (PASS / TIME_STEP). _(hook-backed)_
+- **◀** and **▶** step back and forward one timestep. The bar reads
+  **Timestep 3 of 20**; click the number to type one to jump to.
+- **⏮ Trial** and **Trial ⏭** move to the previous or next trial, at the same
+  timestep within it. Beside them the bar reads, for example,
+  **Trial 1 of 5 · timestep 3 of 4 in this trial**. _(hook-backed)_
+- **▶ Play** steps by itself, at the speed beside it (**1× speed** is a
+  timestep every 400 ms). The speed is remembered; it is also in
+  **Settings ▸ Appearance ▸ Run Timestep**.
+- **Stop stepping** ends it: the step ring, value pills and run counts leave
+  the graph.
 
-As you step, each node shows a **value pill** with its current output, so you can
-watch values propagate through the graph. The nodes that run at the current step
+As you step, the node running now shows a **value pill** under it with its
+current output, such as `response_red 0.917 · response_green 0.083`, so you can
+watch values propagate through the graph. Hover the pill for the whole value.
+Each node also has a run badge, such as **1/5**: how many times it has run so
+far, of all its runs. The badges and the pill stay the same size on screen at
+any zoom (Settings ▸ Appearance ▸ Run Timestep ▸ Badge and value pill size). The
+**Legend** at the corner of the graph explains these marks and the role colors.
+The nodes that run at the current step
 are highlighted in the selection blue: on the graph they keep their role
 outline and get a pale-blue fill with a blue ring, and in the Execution tab the
 current trial's card marks their rows in the same blue and dims the rows not
@@ -62,9 +77,10 @@ redraws the cells, so you can watch a pattern settle. Run state has the same
 
 ## What you can expect
 
-- [x] After a run, the **TRACE** stepper lets you move through execution.
-- [x] **With the `_debugger` hook:** value pills on nodes, within-trial `trial`
-      stepping, and a live **Run state** of the current step.
+- [x] After a run, the **Run Timestep** bar lets you move through execution.
+- [x] **With the `_debugger` hook:** value pills on nodes, trial-by-trial
+      stepping with the timestep within each trial, and a live **Run state**
+      of the current timestep.
 - [x] **Without the hook:** trial-to-trial stepping still works; within-trial
       detail is unavailable and the UI says so (no silent wrong data).
 

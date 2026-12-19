@@ -375,7 +375,7 @@ test.describe("the Mac app's native menus (PsyNeuView-MacApp#110)", { tag: "@ci"
       page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
     await send(page, "actual-size");
     await expect.poll(zoom).toBeCloseTo(1, 2);
-    await page.locator(".react-flow__pane").hover({ position: { x: 20, y: 20 } });
+    await page.locator(".react-flow__pane").hover({ position: { x: 5, y: 5 } });
     await send(page, "apply-layout", "graph");
     await shows(page, "toggle-code", { checked: false });
     await send(page, "fit-graph");

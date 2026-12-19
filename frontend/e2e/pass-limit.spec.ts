@@ -81,9 +81,9 @@ test("a trial that never ends is stopped, says so everywhere, and can be stepped
 
     // Every pass it made is there to step through: STIM and DECISION, 20 times.
     const bar = page.getByTestId("trace-bar");
-    await expect(bar).toContainText(/\/\s*40/);
+    await expect(bar).toContainText(/of 40/);
     await page.getByTestId("trace-next-step").click();
-    await expect(bar).toContainText(/2\s*\/\s*40/);
+    await expect(bar).toContainText(/Timestep 2 of 40/);
     await openExecution(page, "run-state");
     await expect(page.getByTestId("run-state-stopped")).toContainText(said);
     await canvasNode(page, "DECISION").first().click();
