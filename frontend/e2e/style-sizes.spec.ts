@@ -56,9 +56,9 @@ const BASELINE = {
   runReset: 30,
   runModel: 30, // was 28; now matches Reset beside it
   runGrouping: 21, // #868: under Inputs, beside For trial set (was 30 in the Run row)
-  runTrialX: 13, // was an 11px bare glyph; now a 13px box, the row unchanged
+  runTrialX: 24, // was an 11px bare glyph, then a 13px box; a 24px target since #611 (B7)
   runAddTrial: 21,
-  runTrialHeaderRow: 13, // "Trial 1 ✕" in the by-trial view
+  runTrialHeaderRow: 24, // "Trial 1 ✕" in the by-trial view: as tall as its 24px ✕ (#611 B7)
 };
 
 const height = async (el: Locator) => (await el.boundingBox())!.height;
