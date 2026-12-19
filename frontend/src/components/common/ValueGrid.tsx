@@ -219,8 +219,10 @@ export function ValueViewToggle({
               }}
               style={{
                 fontSize: "var(--pnv-fs-10)",
-                lineHeight: "12px",
-                padding: "0 5px",
+                // #611 B7: a 24 px target, as the conventions ask.
+                lineHeight: "22px",
+                minWidth: 32,
+                padding: "0 6px",
                 border: "none",
                 borderLeft: o.key === "grid" ? "1px solid var(--pnv-border-faint)" : "none",
                 background: on ? "var(--pnv-primary-tint)" : "var(--pnv-surface)",

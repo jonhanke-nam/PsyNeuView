@@ -851,6 +851,10 @@ body:has([data-pnv-customized="true"]) .pnv-inspector-legend {
 .pnv-trial-jump {
   all: unset;
   cursor: pointer;
+  /* #611 B7: a 24 px target. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 /* Hovering the card looks as it did: no global button:hover dimming of the
    header text alone. */
