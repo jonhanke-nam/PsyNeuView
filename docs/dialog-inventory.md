@@ -173,8 +173,8 @@ needs a ×.
 | The GSC legend | `graph/GSCLegend.tsx` | canvas furniture with its own hide button and a remembered position |
 | The dangling-projection notice | `graph/ValidationPanel.tsx` | folds, never closes: the problems are still there |
 | The busy wheel, over the graph or the workspace | `common/BusyIndicator.tsx` | status (#38, #220); one at a time, pointer-events none, and it goes when the work is done |
-| The focus breadcrumb and the off-screen nodes button | `graph/FocusBreadcrumb.tsx`, `graph/OffscreenNodesIndicator.tsx` | canvas furniture |
-| Port and value tooltips on a node | `graph/MechanismNode.tsx` | hover tooltips, pointer-events none |
+| The focus breadcrumb | `graph/FocusBreadcrumb.tsx` | canvas furniture (the off-screen notice beside it is now a dot on the Fit button, #609) |
+| Port and value tooltips on a node | `graph/MechanismNode.tsx`, `graph/ValuePillTooltip.tsx` | hover tooltips, pointer-events none; the value pill's is drawn over the window, so the canvas never cuts it off (#609) |
 | The app's own tooltip (#608 decision 10; everywhere since #662) | `common/AppTooltip.tsx` | a tooltip for any element with a `data-tip`, on hover or keyboard focus; pointer-events none; goes on the next press, scroll or key |
 | Edge bend handles | `graph/ProjectionEdge.tsx` | parts of the edge |
 | Composition frame buttons | `graph/CompositionNode.tsx` | parts of the frame, drawn above the canvas so an edge can't lie over them |

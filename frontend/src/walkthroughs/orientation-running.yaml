@@ -81,11 +81,11 @@ steps:
     anchor:
       testid: trace-next-step
     instruct: >-
-      After a run, a trace bar appears under the canvas, at the top of the bottom
-      panel. Press its ▶ to move one
-      step forward. As you step, each node shows the value it had at that step.
+      After a run, the Run Timestep bar appears under the canvas, at the top of the
+      bottom panel. Press its ▶ to move one
+      timestep forward. As you step, the node running now shows its value under it.
     say: >-
-      The trace bar steps through the run, and the canvas shows each
+      The Run Timestep bar steps through the run, and the canvas shows each
       node's value as it goes.
     done:
       traceStepAtLeast: 1

@@ -104,11 +104,11 @@ function conventions(platform: "mac" | "other", primary: Mod) {
 
     test("the canvas has a menu: Select All, Fit, Components", async ({ page }) => {
       await openStroop(page);
-      await pane(page).click({ button: "right", position: { x: 30, y: 30 } });
+      await pane(page).click({ button: "right", position: { x: 5, y: 5 } });
       await expect(page.getByTestId("canvas-context-menu")).toBeVisible();
       await page.getByTestId("canvas-menu-select-all").click();
       expect((await selected(page)).length).toBe(7);
-      await pane(page).click({ button: "right", position: { x: 30, y: 30 } });
+      await pane(page).click({ button: "right", position: { x: 5, y: 5 } });
       await page.keyboard.press("Escape");
       await expect(page.getByTestId("canvas-context-menu")).toHaveCount(0);
     });

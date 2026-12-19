@@ -3,7 +3,7 @@
  * switches (#895): Auto/Custom both ways and Reset Custom Layout, each time.
  * `layout-switch-fits-view.spec.ts` (@ci) holds the fix on the horse race;
  * this one goes over every model in backend/reference_models, one test each.
- * Not in CI: slow: every reference model, four layout changes each (several minutes); run it before a release (the full suite, `gh workflow run e2e.yml -f mode=full`).
+ * Not in CI: slow: every reference model, four layout changes each (several minutes); release.sh runs it before each release candidate (`@release`: `gh workflow run e2e.yml --ref devel -f mode=release`).
  */
 import { mutatingTest as test, expect, closePalette } from "./test-base";
 import type { Page } from "@playwright/test";
@@ -71,7 +71,7 @@ async function switchLayout(page: Page, model: string, to: "Auto" | "Custom") {
 }
 
 for (const model of MODELS) {
-  test(`${model}: switching Layout and Reset Custom Layout keep the whole model in view (#895)`, async ({ page }) => {
+  test(`${model}: switching Layout and Reset Custom Layout keep the whole model in view (#895)`, { tag: "@release" }, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");
