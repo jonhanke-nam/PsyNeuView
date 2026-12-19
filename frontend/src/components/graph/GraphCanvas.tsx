@@ -101,7 +101,7 @@ import { graphCursorVars, graphPointerClass } from "@/utils/graphCursor";
 import { editModel, putGraphBack, type ModelEditResult } from "@/utils/modelEdit";
 import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
 import { canvasNodesChanged, ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
-import { noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
+import { layoutMoveCount, noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
 import { FIT_SETTLE_MS, noteGraphShown, noteUserViewMove, registerViewFit } from "@/utils/viewFit";
 import { LineNamePlacer } from "./LineNamePlacer";
 import { ScheduleMarks } from "./ScheduleMarks";
@@ -551,15 +551,18 @@ export function GraphCanvas() {
   // A newly shown graph can settle over the next moments (the Layered layout
   // runs again once boxes are measured, #72), so changes just after keep
   // fitting; later ones are edits and leave the view alone.
-  const fittedRef = useRef<{ key: string; at: number } | null>(null);
+  // #895: nor once the user has moved a node since: a drag just after a
+  // layout switch would otherwise be re-fitted under the pointer.
+  const fittedRef = useRef<{ key: string; at: number; moves: number } | null>(null);
   useEffect(() => {
     if (storeNodes.length === 0) return;
     const now = Date.now();
     const last = fittedRef.current;
     if (last && last.key === fitKey) {
       if (now - last.at > FIT_SETTLE_MS) return;
+      if (layoutMoveCount() !== last.moves) return;
     } else {
-      fittedRef.current = { key: fitKey, at: now };
+      fittedRef.current = { key: fitKey, at: now, moves: layoutMoveCount() };
       noteGraphShown(fitKey, now);
     }
     setTimeout(fitGraph, 50);
