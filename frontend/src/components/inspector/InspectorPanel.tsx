@@ -47,6 +47,7 @@ import type { EnumChoiceSet } from "@/constants/paramEnums";
 import { edgeOrigin, nodeOrigin, originHint, originLabel, type LayoutOrigin } from "@/utils/layoutOrigin";
 import { useEdgeAttach } from "@/stores/edgeAttachStore";
 import { Button } from "@/components/common/Button";
+import { TextSizeControl } from "@/components/common/TextSizeControl";
 import { LearningSection } from "./LearningSection";
 import { aboutThisFile, ComponentsSection } from "./ComponentsSection";
 import { compositionOf } from "@/utils/learningPathway";
@@ -277,12 +278,28 @@ export function InspectorPanel() {
     if (modelSource) void useDeclaredPorts.getState().refresh(modelSource);
   }, [modelSource]);
   const addNotification = useNotificationStore((s) => s.addNotification);
-  // #111: the app's text size multiplies the Inspector's own A− A+ scale.
+  // #111: the app's text size multiplies the Inspector's own scale (TextSizeControl).
   const fontScale = useUIStore((s) => s.inspectorFontScale) * useTextScale();
   const zoomIn = useUIStore((s) => s.zoomIn);
   const zoomOut = useUIStore((s) => s.zoomOut);
+  const resetZoom = useUIStore((s) => s.resetInspectorFontScale);
+  const inspectorScale = useUIStore((s) => s.inspectorFontScale);
 
   const s = (base: number) => Math.round(base * fontScale);
+  // #897: the one text-size control, top right in every view (model, node,
+  // composition, arrow), as tall as the small Buttons it replaced.
+  const textSizeControl = (
+    <TextSizeControl
+      panel="Inspector"
+      scale={inspectorScale}
+      onSmaller={zoomOut}
+      onLarger={zoomIn}
+      onReset={resetZoom}
+      testId="inspector-text-size"
+      fontSize={s(11)}
+      lineHeight="normal"
+    />
+  );
 
   const handleParamChange = useCallback(
     async (
@@ -517,13 +534,10 @@ export function InspectorPanel() {
           <div style={{ padding: "12px 16px", overflow: "auto", height: "100%", fontSize: s(13) }}>
             {/* #865: no heading naming the composition by its variable; Components names it. */}
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-              {diagnostics.pnlVersion && (
-                <span style={{ fontSize: s(11), color: "var(--pnv-text-faint)" }}>PsyNeuLink {diagnostics.pnlVersion}</span>
-              )}
-              <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-                <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
-                <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
-              </span>
+              {/* #896: no PsyNeuLink version here; the PsyNeuLink menu, About and
+                  the model card show it, and beside a library model it read as
+                  the version the model came from. */}
+              <span style={{ marginLeft: "auto", display: "flex" }}>{textSizeControl}</span>
             </div>
             <ComponentsSection fontPx={s} about={aboutThisFile(diagnostics)} />
             {schedule && <ScheduleOverview schedule={schedule} fontPx={s} />}
@@ -671,10 +685,7 @@ export function InspectorPanel() {
             scale={s}
           />
         )}
-        <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-          <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
-          <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
-        </span>
+        <span style={{ marginLeft: "auto", display: "flex" }}>{textSizeControl}</span>
       </div>
 
       {onRename && (problem || renameError) && (
@@ -713,10 +724,7 @@ export function InspectorPanel() {
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
           <span style={{ fontSize: s(17), fontWeight: 600 }}>{compData.label || compData.varName}</span>
           <span style={{ fontSize: s(12), color: "var(--pnv-text-hint)" }}>Composition</span>
-          <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-            <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
-            <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
-          </span>
+          <span style={{ marginLeft: "auto", display: "flex" }}>{textSizeControl}</span>
         </div>
 
         {/* #658: its controller, or a way to add one */}
@@ -757,10 +765,7 @@ export function InspectorPanel() {
             {gscType}
           </span>
           <span style={{ fontSize: s(14), fontWeight: 600 }}>Scheduling Condition</span>
-          <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
-            <Button kind="small" onClick={zoomOut} data-tip="Decrease font size">A-</Button>
-            <Button kind="small" onClick={zoomIn} data-tip="Increase font size">A+</Button>
-          </span>
+          <span style={{ marginLeft: "auto", display: "flex" }}>{textSizeControl}</span>
         </div>
 
         <OrderingArrow key={ed.gscId} id={ed.gscId} fontPx={s} />
