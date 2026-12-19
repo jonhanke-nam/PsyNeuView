@@ -78,6 +78,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   },
   "components/layout/ModelTitle.tsx": { count: 1, what: "the model title, which opens the model card (#422)" },
   "components/layout/HelpMenu.tsx": { count: 2, what: "the two toolbar menu triggers there, PsyNeuView ▾ (#729) and Help ▾ (#292); their rows are menuBar.tsx's MenuItem" },
+  "components/inspector/ChartExportMenu.tsx": { count: 1, what: "a row of a chart's Export menu: PNG, SVG, CSV (#615)" },
   "components/inspector/TrialSetBar.tsx": { count: 2, what: "Set ▾, the trial-set menu's trigger, and that menu's rows (#673)" },
   "components/layout/DeveloperModeIndicator.tsx": { count: 3, what: "the Developer badge that opens its menu, and that menu's two rows" },
   "components/layout/DiaryRecordingPill.tsx": { count: 2, what: "the diary's Recording pill: its two halves, Recording (opens the diary) and Pause, a status in the toolbar's red, not a Button kind (#616)" },
