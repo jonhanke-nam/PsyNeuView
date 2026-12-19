@@ -16,7 +16,12 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Z_MENU } from "@/constants/zLayers";
 import { useDropdownInWindow } from "@/components/common/useMenuInWindow";
 
-export function SidecarPlacementPicker() {
+/**
+ * Where this model's side files are kept on disk. A row of the model card
+ * since #606 (it was the editor header's "Files:"); `inCard` leaves out the
+ * label, which the card's row gives.
+ */
+export function SidecarPlacementPicker({ inCard = false }: { inCard?: boolean } = {}) {
   const filePath = useModelStore((s) => s.filePath);
   const sidecars = useModelStore((s) => s.sidecars);
   const setPlacement = useModelStore((s) => s.setPlacement);
@@ -66,7 +71,7 @@ export function SidecarPlacementPicker() {
           : "into a hidden .psyneuview/ folder";
       if (
         !window.confirm(
-          `Move this model's sidecar files ${dest}? Its layout and element-names files will be relocated on disk.`,
+          `Move this model's side files ${dest}? Its layout and element names files are moved on disk.`,
         )
       ) {
         return;
@@ -82,10 +87,10 @@ export function SidecarPlacementPicker() {
             `Placement changed, but ${migration.conflicts.length} file(s) already existed at the destination and were left in place: ${migration.conflicts.join(", ")}`,
           );
         } else if (migration?.moved.length) {
-          addNotification("success", `Moved ${migration.moved.length} sidecar file(s).`);
+          addNotification("success", `Moved ${migration.moved.length} side file${migration.moved.length === 1 ? "" : "s"}.`);
         }
       } catch (e: any) {
-        addNotification("error", e?.message || "Couldn't change sidecar placement");
+        addNotification("error", e?.message || "Couldn't change where the side files are kept");
       }
     })();
   };
@@ -101,7 +106,7 @@ export function SidecarPlacementPicker() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="Where this model's sidecar files (layouts, labels) are stored on disk"
+        data-tip="Where this model's side files (its layouts and element names) are kept on disk"
         style={{
           fontSize: "var(--pnv-fs-11)",
           fontFamily: "var(--pnv-font-mono)",
@@ -120,9 +125,11 @@ export function SidecarPlacementPicker() {
           maxWidth: "100%",
           minWidth: 0,
           whiteSpace: "nowrap",
+          // In the model card, the 24 px every card button has (#599).
+          ...(inCard ? { minHeight: 24, boxSizing: "border-box" as const } : {}),
         }}
       >
-        <span style={{ color: "var(--pnv-text-faint)", flexShrink: 0 }}>Files:</span>
+        {!inCard && <span style={{ color: "var(--pnv-text-faint)", flexShrink: 0 }}>Side files:</span>}
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{LOCATION_LABEL[placement.effective]}</span>
         {inheriting && <span style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-9)" }}>(default)</span>}
         <span style={{ color: "var(--pnv-text-faint)", fontSize: "var(--pnv-fs-9)" }}>▾</span>
@@ -132,6 +139,8 @@ export function SidecarPlacementPicker() {
           ref={menuRef}
           role="menu"
           data-testid="sidecar-placement-menu"
+          // In the model card: a click here is not a click outside the card.
+          data-model-card-menu
           style={{
             position: "fixed",
             top: menuPos?.top ?? 0,
@@ -158,7 +167,7 @@ export function SidecarPlacementPicker() {
               color: "var(--pnv-text-faint)",
             }}
           >
-            Sidecar files — this model
+            Side files — this model
           </div>
           <PlacementRow
             selected={placement.perModel === "lateral"}
@@ -169,8 +178,8 @@ export function SidecarPlacementPicker() {
           <PlacementRow
             selected={placement.perModel === "dotfolder"}
             onClick={() => choose("dotfolder")}
-            label="Hidden .psyneuview/"
-            hint="tucked into a dot-folder"
+            label="Hidden .psyneuview/ folder"
+            hint="in a hidden folder beside your model"
           />
           <PlacementRow
             selected={inheriting}

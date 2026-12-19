@@ -13,7 +13,8 @@
  *     header and the header's controls keep their place and size at every
  *     reading, while the error comes and goes.
  *   - With the error showing, typing more (still broken): the sync word stays
- *     "sync error" through the typing instead of blinking off at each key.
+ *     on the error through the typing instead of blinking off at each key.
+ *     Since #606 B15 it names the cause, "Error on line N", not "sync error".
  *
  * Screenshots land in `$SHOTS_DIR` when it is set.
  */
@@ -109,14 +110,15 @@ test.describe("errors while you type never move the editor (#636)", { tag: "@ci"
         await page.keyboard.press("Home");
         await page.keyboard.type("gain = not_defined_yet\n", { delay: 40 });
         await expect(banner).toBeVisible({ timeout: 60_000 });
-        await expect(sync).toHaveAttribute("data-status", "error");
+        await expect(sync).toHaveAttribute("data-status", "codeError");
+        await expect(sync).toContainText(/Error on line \d+|Code error/);
       },
       500,
     );
     await expect(banner).toContainText("not_defined_yet");
     await shot(page, "636-2-error-showing");
 
-    // More typing on a still-broken file: the sync word holds "sync error".
+    // More typing on a still-broken file: the sync word holds the error.
     const typing = await watch(
       page,
       async () => {
@@ -126,7 +128,7 @@ test.describe("errors while you type never move the editor (#636)", { tag: "@ci"
     );
     expect(typing.length, "read during the typing").toBeGreaterThan(5);
     for (const r of typing) {
-      expect(r.sync, "the sync word holds still while keys come").toBe("error");
+      expect(r.sync, "the sync word holds still while keys come").toBe("codeError");
       expect(r.banner, "the error banner holds still while keys come").toBe(true);
     }
 
@@ -146,7 +148,7 @@ test.describe("errors while you type never move the editor (#636)", { tag: "@ci"
 
     const all = [...breaking, ...typing, ...fixing];
     expect(all.some((r) => r.banner), "the error banner showed").toBe(true);
-    expect(all.some((r) => r.sync === "error"), "the sync word said sync error").toBe(true);
+    expect(all.some((r) => r.sync === "codeError"), "the sync word said there is a code error").toBe(true);
     for (const r of all) {
       expect(r.boxes, `nothing moved (sync: ${r.sync}, banner: ${r.banner})`).toEqual(start.boxes);
     }

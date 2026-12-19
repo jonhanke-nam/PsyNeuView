@@ -8,8 +8,10 @@
  * edge. A clipped menu keeps its full bounding box, so that is hit-tested:
  * the menu must be what is really on screen at its far corners.
  *
- * The model is copied into a temp dir with its two side files, so the header
- * shows the file picker and all three side-file pickers.
+ * Since option B (#606) the header is about the code: the file picker, the
+ * cursor, − A +, Insert ▾ and the sync status. Element names and Side files
+ * are in the model card. The model is copied into a temp dir with its two
+ * side files, so the header shows the file picker.
  */
 import { readOnlyTest as test, expect } from "./test-base";
 import type { Page } from "@playwright/test";
@@ -46,15 +48,17 @@ async function openWithEditorWidth(page: Page, editorPx: number) {
     .catch(() => {});
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   const header = page.getByTestId("code-editor-header");
-  await expect(header.getByTestId("sidecar-placement-button")).toBeVisible({ timeout: 15_000 });
-  await expect(header.locator("select[data-header-name]")).toBeVisible();
+  await expect(header.locator("select[data-header-name]")).toBeVisible({ timeout: 15_000 });
+  await expect(header.getByTestId("editor-cursor")).toBeVisible();
+  // Element names and Side files are not in the header (#606 option B).
+  await expect(header.getByTestId("sidecar-placement-button")).toHaveCount(0);
   const pane = (await page.getByTestId("code-editor-pane").boundingBox())!;
   expect(Math.abs(pane.width - editorPx)).toBeLessThan(40);
 }
 
 /** What is wrong with the header's layout, as plain sentences; empty when it fits. */
-function headerProblems(page: Page) {
-  return page.getByTestId("code-editor-header").evaluate((header) => {
+function headerProblems(page: Page, checkName = true) {
+  return page.getByTestId("code-editor-header").evaluate((header, checkName) => {
     const problems: string[] = [];
     const visible = (r: DOMRect) => r.width > 0 && r.height > 0;
     // Each control's extent: its own box and everything drawn inside it, so
@@ -102,7 +106,7 @@ function headerProblems(page: Page) {
     // The file name is readable: the picker is as wide as its name, its
     // padding, its border and the arrow (about 21 px; 18 allows slack).
     const select = header.querySelector<HTMLSelectElement>("select[data-header-name]");
-    if (select) {
+    if (select && checkName) {
       const cs = getComputedStyle(select);
       const ctx = document.createElement("canvas").getContext("2d")!;
       ctx.font = cs.font;
@@ -115,7 +119,7 @@ function headerProblems(page: Page) {
       if (have + 1 < need) problems.push(`the file picker is ${Math.round(have)} px, too narrow for "${text}" (${Math.round(need)} px)`);
     }
     return problems;
-  });
+  }, checkName);
 }
 
 /** Whether the menu is really drawn (not clipped or covered) near each of its corners, and inside the window. */
@@ -145,19 +149,33 @@ test.describe("Code editor header fits its pane (#606)", { tag: "@ci" }, () => {
     });
   }
 
-  test("at a 210 px editor pane the Files: and Layout: menus are wholly shown (B9)", async ({ page }) => {
+  // At the default 360 px pane a long file name gives way first (#111), by
+  // design; nothing overlaps, and the cursor reads 12:4.
+  test("at a 360 px editor pane no header control overlaps another", async ({ page }) => {
+    await openWithEditorWidth(page, 360);
+    await expect.poll(() => headerProblems(page, false), { timeout: 5000 }).toEqual([]);
+    await expect(page.getByTestId("editor-cursor")).toHaveText(/^\d+:\d+$/);
+  });
+
+  test("at a 210 px editor pane the header's menus are wholly shown (B9)", async ({ page }) => {
     await openWithEditorWidth(page, 210);
     const header = page.getByTestId("code-editor-header");
 
-    await header.getByTestId("sidecar-placement-button").click();
-    expect(await menuWhollyShown(page, "sidecar-placement-menu")).toEqual({ inside: true, hidden: [] });
+    // Insert ▾ is drawn outside the pane too.
+    await header.getByTestId("snippet-menu-button").click();
+    expect(await menuWhollyShown(page, "snippet-menu")).toEqual({ inside: true, hidden: [] });
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("sidecar-placement-menu")).toBeHidden();
+    await expect(page.getByTestId("snippet-menu")).toBeHidden();
 
-    await header.getByTestId("sidecar-variant-button").first().click();
-    expect(await menuWhollyShown(page, "sidecar-variant-menu")).toEqual({ inside: true, hidden: [] });
-    // A click inside the menu does not close it (it is drawn outside its picker now).
-    await page.getByTestId("sidecar-variant-menu").click({ position: { x: 4, y: 4 } });
-    await expect(page.getByTestId("sidecar-variant-menu")).toBeVisible();
+    // The saved-layout menu, while it is still in the header (#607 moves it
+    // to the graph toolbar's Custom ▾).
+    const layouts = header.getByTestId("sidecar-variant-button");
+    if (await layouts.count()) {
+      await layouts.first().click();
+      expect(await menuWhollyShown(page, "sidecar-variant-menu")).toEqual({ inside: true, hidden: [] });
+      // A click inside the menu does not close it (it is drawn outside its picker now).
+      await page.getByTestId("sidecar-variant-menu").click({ position: { x: 4, y: 4 } });
+      await expect(page.getByTestId("sidecar-variant-menu")).toBeVisible();
+    }
   });
 });

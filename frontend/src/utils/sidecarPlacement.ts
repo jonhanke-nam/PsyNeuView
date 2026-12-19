@@ -1,4 +1,4 @@
-// Pure helpers for the sidecar-placement control (#933).
+// Pure helpers for the side-file placement control (#933; in the model card since #606).
 //
 // Kept out of the component so the resolution rules can be unit-tested: they
 // are the part with real branching, and the part that was wrong.
@@ -7,8 +7,8 @@ import type { SidecarPlacement } from "./sidecarApi";
 
 /** Short, friendly label for a concrete placement location. */
 export const LOCATION_LABEL: Record<"lateral" | "dotfolder", string> = {
-  lateral: "beside .py",
-  dotfolder: ".psyneuview/",
+  lateral: "Beside the .py",
+  dotfolder: "Hidden .psyneuview/ folder",
 };
 
 /**

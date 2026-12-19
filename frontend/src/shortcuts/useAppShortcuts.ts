@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { applyHistoryStep } from "@/hooks/useUndoRedo";
+import { sideFileHistoryStep } from "@/components/editor/sideFileUndo";
 import { usePaletteStore } from "@/stores/paletteStore";
 import type { AnyPanel } from "@/stores/layoutStore";
 import { useModelStore } from "@/stores/modelStore";
@@ -38,8 +39,13 @@ function buildActions(): Record<string, () => boolean | void> {
     "layout.toggleBottom": () => togglePanel("bottom"),
     "layout.togglePalette": () => togglePanel("palette"),
 
-    "history.undo": () => void applyHistoryStep(false),
-    "history.redo": () => void applyHistoryStep(true),
+    // #606 B7: in a side file, its own text undo; elsewhere the model's.
+    "history.undo": () => {
+      if (!sideFileHistoryStep(false)) void applyHistoryStep(false);
+    },
+    "history.redo": () => {
+      if (!sideFileHistoryStep(true)) void applyHistoryStep(true);
+    },
 
     // Saving belongs to the editor and deleting belongs to the canvas. Both
     // register themselves while mounted; if neither is on screen the shortcut
