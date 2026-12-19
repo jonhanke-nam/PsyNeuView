@@ -139,6 +139,7 @@ import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
 import { StatusBarWarningsRow } from "./StatusBarWarningsSetting";
+import { CanvasMarkSizeRow, PlaySpeedRow } from "./RunTimestepSettings";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -206,6 +207,13 @@ export function AppearanceSection() {
       </Group>
       <Group id="graph-legend" title="Graph legend">
         <GraphLegendRow />
+      </Group>
+      {/* #609: stepping through a run (RunTimestepSettings.tsx). */}
+      <Group id="run-timestep" title="Run Timestep">
+        <CanvasMarkSizeRow />
+        <div style={{ marginTop: 14 }}>
+          <PlaySpeedRow />
+        </div>
       </Group>
       <Group id="motion" title="Motion">
         <ReduceMotionRow />
