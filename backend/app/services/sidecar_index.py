@@ -731,10 +731,11 @@ def new_layout(
     text = _clean_label(label)
     current = next((e for e in entries if e["active"]), None)
     first = _clean_label(current_label) if current_label else None
-    if first and current is not None:
+    if first:
         if first.casefold() == text.casefold():
             raise VariantError("The two layouts need different names")
-        _check_unique_label(entries, first, current["file"])
+        if current is not None:
+            _check_unique_label(entries, first, current["file"])
     _check_unique_label(entries, text, None)
     taken = {e["name"] for e in entries} | {
         e["file"][len(Path(model_path).stem) + 1 : -len(LAYOUT_SUFFIX)] for e in entries
@@ -747,11 +748,19 @@ def new_layout(
     if flat_positions:
         data["flatPositions"] = flat_positions
     ensure_parent(path).write_text(json.dumps(data, indent=2) + "\n")
-    if first and current is not None:
-        cur_path = _resolved_path(model_path, current["file"])
+    if first:
+        # None listed: a model whose positions haven't been kept yet (just
+        # switched to Custom). The positions on screen are its first layout,
+        # in the default file.
+        cur_path = (
+            _resolved_path(model_path, current["file"]) if current is not None
+            else _variant_path(model_path, LAYOUT_KIND, DEFAULT_NAME)
+        )
         if not cur_path.exists():
             # The model had no layout file yet: the positions on screen are its first layout.
-            cur = {"version": INDEX_VERSION, "positions": positions}
+            cur: dict = {"version": INDEX_VERSION, "positions": positions}
+            if flat_positions:
+                cur["flatPositions"] = flat_positions
             ensure_parent(cur_path).write_text(json.dumps(cur, indent=2) + "\n")
         _write_label(cur_path, first)
     _persist_kind(model_path, LAYOUT_KIND, list_layouts(model_path), path.name)

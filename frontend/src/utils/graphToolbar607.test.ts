@@ -24,7 +24,7 @@ vi.hoisted(() => {
   };
 });
 
-const view = (layouts: { name: string; label?: string; active?: boolean }[]) =>
+const view = (layouts: { name: string; label?: string; active?: boolean; missing?: boolean }[]) =>
   ({ layouts: layouts.map((l) => ({ active: false, ...l })), activeLayout: layouts.find((l) => l.active)?.name ?? null }) as unknown as SidecarView;
 
 describe("the switch's words", () => {
@@ -59,6 +59,9 @@ describe("the switch's words", () => {
 describe("naming custom layouts", () => {
   it("asks for the first layout's name only when the second is made", () => {
     expect(needsFirstName(view([{ name: "Default", active: true }]))).toBe(true);
+    // A fresh model whose first layout isn't listed yet: it is named too.
+    expect(needsFirstName(view([]))).toBe(true);
+    expect(needsFirstName(view([{ name: "Default", active: true, missing: true }]))).toBe(true);
     expect(needsFirstName(view([{ name: "Default", label: "Poster" }]))).toBe(false);
     expect(needsFirstName(view([{ name: "Default" }, { name: "talk", label: "Talk" }]))).toBe(false);
   });

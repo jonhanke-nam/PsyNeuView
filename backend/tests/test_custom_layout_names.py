@@ -46,6 +46,16 @@ def test_a_second_layout_names_both_and_keeps_the_file_names(model):
     assert json.loads((folder / "my_model.Talk-version.pnlview.json").read_text())["positions"] == {"A": {"x": 9, "y": 9}}
 
 
+def test_a_model_with_no_layout_file_yet_gets_both_named(model):
+    # Just switched to Custom: nothing kept yet. Both layouts are made from the
+    # positions on screen, the first under its own name (the e2e found this).
+    Path(model).with_suffix(".pnlview.json").unlink()
+    assert list_layouts(model) == []
+    view = new_layout(model, "Talk version", {"A": {"x": 9, "y": 9}}, current_label="Original")
+    assert [(e["name"], e["label"]) for e in view["layouts"]] == [("Default", "Original"), ("Talk-version", "Talk version")]
+    assert view["activeLayout"] == "Talk-version"
+
+
 def test_the_default_layout_can_be_renamed(model):
     set_layout_label(model, "Default", "Poster")
     assert list_layouts(model)[0]["label"] == "Poster"
