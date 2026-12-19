@@ -19,7 +19,9 @@ How to step through a run and inspect each node's state as execution unfolds.
 
 ## 1. Run the model
 
-Run the model as usual (Execution tab → **Run**). Once it completes, a **TRACE**
+Run the model as usual (Execution tab → **Run**). Once it completes, the
+Execution tab shows the finished results. Press **Step through**, above them,
+to replay the run (or click a trial's card to start at that trial). A **TRACE**
 stepper appears beneath the canvas, docked to the top of the bottom panel
 (or at the foot of the graph when the panel is folded away), so it never
 covers a node.

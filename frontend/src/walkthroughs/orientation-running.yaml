@@ -77,11 +77,24 @@ steps:
     act:
       next: true
 
+  - id: step-through
+    anchor:
+      testid: run-step-through
+    instruct: >-
+      The results show the finished run. Press Step through, above them, to
+      replay it one timestep at a time on the graph.
+    say: >-
+      Press Step through to replay the run one step at a time.
+    done:
+      traceStepAtLeast: 0
+    act:
+      click: run-step-through
+
   - id: step-forward
     anchor:
       testid: trace-next-step
     instruct: >-
-      After a run, a trace bar appears under the canvas, at the top of the bottom
+      With Step through, a trace bar appears under the canvas, at the top of the bottom
       panel. Press its ▶ to move one
       step forward. As you step, each node shows the value it had at that step.
     say: >-
