@@ -1,0 +1,428 @@
+/**
+ * The graph toolbar's layout switch and its two menus (#607): what each does.
+ *
+ *   Automatic   the open model's automatic style arranges the nodes.
+ *   Custom      the user's own positions, kept automatically as nodes move.
+ *               A model can have several custom layouts, each with a name.
+ *
+ * Every change here is a History step, so Undo and Redo take it back:
+ * switching between Automatic and Custom, showing another custom layout,
+ * making, renaming or deleting one, and the four actions that move nodes
+ * (Rearrange from the automatic style, the two flips, Tidy inputs and
+ * outputs). Each step remembers which layout was on screen
+ * (`Snapshot.layout`), so Undo brings that layout back before its positions:
+ * it never changes a layout that isn't showing, and switching away and back
+ * keeps a layout's history.
+ *
+ * The words ("Default" never appears; "(default)" is only ever a tag after a
+ * real name) are worked out here too, so they can be tested.
+ */
+
+import type { Node } from "@xyflow/react";
+import { useModelStore, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions } from "@/stores/modelStore";
+import { useGraphSettings, type GraphDirection, type LayoutStyle } from "@/stores/graphSettingsStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { canvasTidyHandle } from "@/stores/ioRowsStore";
+import { applyLayout } from "@/utils/layout";
+import { recordAction } from "@/utils/history";
+import { fitViewToNewLayout, rebuildGraph } from "@/utils/graphView";
+import { noteLayoutMove } from "@/utils/layoutMoves";
+import { ioRowViolations, tidyIoRows } from "@/utils/ioRows";
+import { ensureShowGraphPlacement } from "@/hooks/useShowGraphLayout";
+import { layoutStyleLabel } from "@/stores/graphLayoutDefaultStore";
+import { setModelDirection, setModelStyle } from "@/utils/modelLayoutChoice";
+import {
+  deleteVariant,
+  layoutFileText,
+  newCustomLayout,
+  setActiveVariant,
+  setLayoutLabel,
+  type SidecarVariant,
+  type SidecarView,
+} from "@/utils/sidecarApi";
+
+// ── Words ────────────────────────────────────────────────────────────────
+
+/** The name the file "Default" goes by when it has none of its own (#607: "Default" never shows). */
+export const FIRST_LAYOUT_NAME = "Original";
+
+/** A custom layout's name in the interface. */
+export function layoutName(v: Pick<SidecarVariant, "name" | "label">): string {
+  return v.label || (v.name === "Default" ? FIRST_LAYOUT_NAME : v.name);
+}
+
+/** The model's custom layouts whose files are there. */
+export function customLayouts(sidecars: SidecarView | null | undefined): SidecarVariant[] {
+  return (sidecars?.layouts ?? []).filter((v) => !v.missing);
+}
+
+/**
+ * The words on the switch's Custom half: just "Custom" with one layout (or
+ * none yet); with two or more, the one in use is named ("Custom: Talk
+ * version").
+ */
+export function customButtonText(sidecars: SidecarView | null | undefined): string {
+  const layouts = customLayouts(sidecars);
+  if (layouts.length < 2) return "Custom";
+  const active = layouts.find((v) => v.active) ?? layouts[0];
+  return `Custom: ${layoutName(active)}`;
+}
+
+/** Whether the model has a custom layout yet with a name of its own (only asked for once there are two). */
+export function needsFirstName(sidecars: SidecarView | null | undefined): boolean {
+  const layouts = customLayouts(sidecars);
+  return layouts.length === 1 && !layouts[0].label;
+}
+
+/** Why a name can't be used for a custom layout, or null. */
+export function layoutNameProblem(name: string, taken: string[], other?: string): string | null {
+  const text = name.trim();
+  if (!text) return "Give it a name";
+  if (text.length > 60) return "At most 60 characters";
+  if (taken.some((t) => t.toLowerCase() === text.toLowerCase())) return `There is already a layout called "${text}"`;
+  if (other !== undefined && other.trim().toLowerCase() === text.toLowerCase()) return "The two layouts need different names";
+  return null;
+}
+
+// ── What is on screen ──────────────────────────────────────────────────────
+
+/** The nodes as the canvas has them: the store's don't follow a drag. */
+function nodesOnScreen(): Node[] {
+  return (canvasTidyHandle()?.nodes() ?? useModelStore.getState().nodes).map((n) => ({ ...n }));
+}
+
+function positionsOf(nodes: Node[]): Record<string, { x: number; y: number }> {
+  const out: Record<string, { x: number; y: number }> = {};
+  for (const n of nodes) {
+    if (n.id.startsWith("cluster::")) continue; // #697/#713: frames are never saved
+    const vn = (n.data as { varName?: string } | undefined)?.varName || n.id;
+    out[vn] = { x: n.position.x, y: n.position.y };
+  }
+  return out;
+}
+
+/**
+ * Save the positions to the custom layout on screen (the server writes the
+ * active one), and say they moved, so a reply still out can't put them back
+ * (#607 B9). False when the save failed.
+ */
+async function savePositions(nodes: Node[]): Promise<boolean> {
+  const { filePath, lastLayoutPositions } = useModelStore.getState();
+  if (!filePath) return false;
+  noteLayoutMove(nodes);
+  // #659: over the last loaded layout, so the other view's nodes stay.
+  const merged = { ...lastLayoutPositions, ...positionsOf(nodes) };
+  // #719: the flattened and PyTorch views have their own namespace.
+  const body = usesFlatPositions() ? { file_path: filePath, flatPositions: merged } : { file_path: filePath, positions: merged };
+  try {
+    const r = await fetch("/api/model/save-layout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(r.statusText);
+    return true;
+  } catch (e) {
+    // #607 B5: say so, rather than leave the screen and the file disagreeing.
+    useNotificationStore.getState().addNotification(
+      "error",
+      `The custom layout couldn't be saved: ${e instanceof Error ? e.message : String(e)}`,
+    );
+    return false;
+  }
+}
+
+function notify(message: string) {
+  useNotificationStore.getState().addNotification("info", message, { key: "custom-layout" });
+}
+
+function failed(what: string, e: unknown) {
+  useNotificationStore
+    .getState()
+    .addNotification("error", `${what}: ${e instanceof Error ? e.message : String(e)}`, { key: "custom-layout" });
+}
+
+// ── Switching ────────────────────────────────────────────────────────────
+
+/**
+ * Show Automatic (true) or Custom (false). The graph is built again in that
+ * mode, the view fitted to it (#895), and the switch is a History step.
+ */
+export async function switchLayoutMode(auto: boolean): Promise<void> {
+  const store = useModelStore.getState();
+  if (!store.filePath || store.autoLayout === auto) return;
+  store.setAutoLayout(auto);
+  await fitViewToNewLayout(() =>
+    rebuildGraph(auto ? "Switched to Automatic" : "Switched to Custom", { yieldToMoves: true }),
+  );
+}
+
+/** Show the custom layout called `name` (by its index name), switching to Custom. */
+export async function showCustomLayout(name: string): Promise<void> {
+  const store = useModelStore.getState();
+  const filePath = store.filePath;
+  if (!filePath) return;
+  const layouts = customLayouts(store.sidecars);
+  const target = layouts.find((v) => v.name === name);
+  if (!target) return;
+  if (target.active && !store.autoLayout) return;
+  try {
+    if (!target.active) {
+      await setActiveVariant(filePath, "layout", name);
+      await useModelStore.getState().refreshSidecars();
+    }
+  } catch (e) {
+    failed("Couldn't show that layout", e);
+    return;
+  }
+  useModelStore.getState().setAutoLayout(false);
+  await fitViewToNewLayout(() => rebuildGraph(`Showed custom layout ${layoutName(target)}`, { yieldToMoves: true }));
+}
+
+/**
+ * Pick the open model's automatic style (#607): this model only; the default
+ * stays in Settings. The model switches to Automatic, to show it.
+ */
+export async function chooseAutomaticStyle(style: LayoutStyle): Promise<void> {
+  const store = useModelStore.getState();
+  if (!store.filePath) return;
+  const g = useGraphSettings.getState();
+  if (g.layoutStyle === style && store.autoLayout) return;
+  setModelStyle(store.filePath, style);
+  if (!store.autoLayout) {
+    await switchLayoutMode(true);
+    return;
+  }
+  await fitViewToNewLayout(() => rebuildGraph(`Automatic style: ${layoutStyleLabel(style)}`, { yieldToMoves: true }));
+}
+
+/** Pick the Layered direction for the open model; Automatic shows it. */
+export async function chooseDirection(direction: GraphDirection): Promise<void> {
+  const store = useModelStore.getState();
+  if (!store.filePath) return;
+  setModelDirection(store.filePath, direction);
+  if (!store.autoLayout) {
+    await switchLayoutMode(true);
+    return;
+  }
+  await fitViewToNewLayout(() => rebuildGraph("Changed the direction", { yieldToMoves: true }));
+}
+
+// ── Making, naming and deleting custom layouts ─────────────────────────────
+
+/** The layout files a change touches, by token, as they are now. */
+async function filesNow(filePath: string, tokens: string[]): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  for (const t of tokens) out[t] = await layoutFileText(filePath, t).catch(() => null);
+  return out;
+}
+
+/** Record a change to layout files as one History step. */
+async function recordFiles(description: string, filePath: string, before: Record<string, string | null>) {
+  const after = await filesNow(filePath, Object.keys(before));
+  recordAction(description, { layoutFiles: { filePath, before, after } });
+}
+
+function tokenOf(v: SidecarVariant | undefined): string | null {
+  return v?.token ?? (v?.name === "Default" ? "Default" : v?.name ?? null);
+}
+
+/**
+ * Make a new custom layout called `name` from the positions on screen, and
+ * show it. `firstName` names the layout in use first, when it has none (the
+ * owner's rule: when a second layout is made, the user names both).
+ */
+export async function makeCustomLayout(name: string, firstName?: string | null): Promise<boolean> {
+  const store = useModelStore.getState();
+  const filePath = store.filePath;
+  if (!filePath) return false;
+  const current = customLayouts(store.sidecars).find((v) => v.active);
+  const currentToken = tokenOf(current);
+  const before = await filesNow(filePath, currentToken ? [currentToken] : []);
+  const positions = positionsOf(nodesOnScreen());
+  let view: SidecarView;
+  try {
+    view = await newCustomLayout(
+      filePath,
+      name,
+      usesFlatPositions() ? {} : positions,
+      { currentLabel: firstName ?? null, flatPositions: usesFlatPositions() ? positions : undefined },
+    );
+  } catch (e) {
+    failed("Couldn't make the layout", e);
+    return false;
+  }
+  useModelStore.getState().setSidecars(view);
+  const made = customLayouts(view).find((v) => v.active);
+  const madeToken = tokenOf(made);
+  if (madeToken) before[madeToken] = null;
+  useModelStore.getState().setAutoLayout(false);
+  await recordFiles(`Made custom layout ${name}`, filePath, before);
+  return true;
+}
+
+/** Give the custom layout `name` (index name) the name `label`. */
+export async function renameCustomLayout(name: string, label: string): Promise<boolean> {
+  const store = useModelStore.getState();
+  const filePath = store.filePath;
+  if (!filePath) return false;
+  const target = customLayouts(store.sidecars).find((v) => v.name === name);
+  const token = tokenOf(target);
+  if (!target || !token) return false;
+  const before = await filesNow(filePath, [token]);
+  try {
+    useModelStore.getState().setSidecars(await setLayoutLabel(filePath, name, label));
+  } catch (e) {
+    failed("Couldn't rename the layout", e);
+    return false;
+  }
+  await recordFiles(`Renamed layout ${layoutName(target)} to ${label}`, filePath, before);
+  return true;
+}
+
+/**
+ * Delete the custom layout `name`, after asking. The first layout (the
+ * model's own layout file, which also keeps whether the model is locked) is
+ * never deleted. Deleting the one in use shows the first layout (#606 B12:
+ * the canvas used to stay on the deleted positions).
+ */
+export async function deleteCustomLayout(name: string): Promise<boolean> {
+  const store = useModelStore.getState();
+  const filePath = store.filePath;
+  if (!filePath) return false;
+  const target = customLayouts(store.sidecars).find((v) => v.name === name);
+  const token = tokenOf(target);
+  if (!target || !token || token === "Default") return false;
+  if (!window.confirm(`Delete the custom layout "${layoutName(target)}"? Undo brings it back.`)) return false;
+  const wasActive = target.active;
+  const before = await filesNow(filePath, [token]);
+  try {
+    await deleteVariant(filePath, "layout", name);
+    await useModelStore.getState().refreshSidecars();
+  } catch (e) {
+    failed("Couldn't delete the layout", e);
+    return false;
+  }
+  if (wasActive && !useModelStore.getState().autoLayout) {
+    // The positions on screen were the deleted layout's: show the one now in use.
+    await fitViewToNewLayout(() => rebuildGraph(undefined, { yieldToMoves: true }));
+  }
+  await recordFiles(`Deleted custom layout ${layoutName(target)}`, filePath, before);
+  return true;
+}
+
+// ── Actions that move nodes ────────────────────────────────────────────────
+
+/** The four actions in Custom ▾ that move every node; each asks first. */
+export type CustomAction = "rearrange" | "flipY" | "flipX" | "tidy";
+
+/** What each action asks before it runs. */
+export function confirmText(action: CustomAction, style: LayoutStyle, layout: string | null): string {
+  const which = layout ? `the custom layout "${layout}"` : "your custom layout";
+  switch (action) {
+    case "rearrange":
+      return `Rearrange ${which} in the automatic style (${layoutStyleLabel(style)})? Every node moves. Undo puts them back.`;
+    case "flipY":
+      return `Flip ${which} up–down? Undo puts it back.`;
+    case "flipX":
+      return `Flip ${which} left–right? Undo puts it back.`;
+    case "tidy":
+      return `Move each composition's inputs onto its bottom row and its outputs onto its top row, in ${which}? Undo puts them back.`;
+  }
+}
+
+/** Why Tidy has nothing to do now, or null. */
+export function tidyRefusal(): string | null {
+  const canvas = canvasTidyHandle();
+  if (!canvas) return "Show the graph to tidy its inputs and outputs";
+  if (ioRowViolations(canvas.nodes()).length === 0)
+    return "Every composition already has its inputs on the bottom row and its outputs on the top";
+  return null;
+}
+
+function sizeOf(n: Node): { w: number; h: number } {
+  const style = (n.style ?? {}) as { width?: unknown; height?: unknown };
+  const num = (v: unknown) => (typeof v === "number" ? v : 0);
+  return {
+    w: n.measured?.width ?? n.width ?? num(style.width),
+    h: n.measured?.height ?? n.height ?? num(style.height),
+  };
+}
+
+/**
+ * Mirror the graph (#607 B4): top-level nodes about the middle of the graph,
+ * nodes inside a composition frame within their frame. Positions inside a
+ * frame are relative to it, and mixing the two scrambled the nested view.
+ * Each node keeps its size, so it is its box that is mirrored.
+ */
+export function flipNodes(nodes: Node[], axis: "x" | "y"): Node[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const top = nodes.filter((n) => !n.parentId);
+  const lo = (n: Node) => (axis === "y" ? n.position.y : n.position.x);
+  const span = (n: Node) => (axis === "y" ? sizeOf(n).h : sizeOf(n).w);
+  if (top.length === 0) return nodes;
+  const min = Math.min(...top.map(lo));
+  const max = Math.max(...top.map((n) => lo(n) + span(n)));
+  return nodes.map((n) => {
+    const parent = n.parentId ? byId.get(n.parentId) : undefined;
+    const extent = parent ? span(parent) : null;
+    const at = parent && extent ? extent - lo(n) - span(n) : min + max - lo(n) - span(n);
+    return { ...n, position: axis === "y" ? { x: n.position.x, y: at } : { x: at, y: n.position.y } };
+  });
+}
+
+/**
+ * Run one of Custom ▾'s actions on the custom layout, after asking. In
+ * Automatic, the model switches to Custom first: these change the custom
+ * layout, never the automatic arrangement (#607 B2: a flip used to save a
+ * custom layout while the switch still said Automatic). Each is undoable:
+ * the positions before and after are History steps (#607 B3).
+ */
+export async function runCustomAction(action: CustomAction): Promise<void> {
+  const store = useModelStore.getState();
+  if (!store.filePath) return;
+  const layouts = customLayouts(store.sidecars);
+  const active = layouts.find((v) => v.active);
+  const style = useGraphSettings.getState().layoutStyle;
+  if (!window.confirm(confirmText(action, style, layouts.length > 1 && active ? layoutName(active) : null))) return;
+
+  if (useModelStore.getState().autoLayout) await switchLayoutMode(false);
+  if (action === "tidy") {
+    const why = tidyRefusal();
+    if (why) {
+      notify(why);
+      return;
+    }
+    canvasTidyHandle()?.tidy();
+    return;
+  }
+
+  const before = nodesOnScreen();
+  if (before.length === 0) return;
+  let after: Node[];
+  let description: string;
+  if (action === "rearrange") {
+    // #607 B8: Standard waits for show_graph's own answer rather than
+    // saving the Layered stand-in drawn until it comes.
+    if (style === "showgraph" && !(await ensureShowGraphPlacement())) {
+      notify("show_graph's arrangement couldn't be had, so nothing was rearranged");
+      return;
+    }
+    const { edges } = useModelStore.getState();
+    const { direction } = useGraphSettings.getState();
+    // Over the nodes as the canvas has them, which are the custom layout's.
+    after = applyLayout(style, nodesOnScreen(), edges, { direction });
+    description = `Rearranged in the ${layoutStyleLabel(style)} style`;
+  } else {
+    after = flipNodes(before, action === "flipY" ? "y" : "x");
+    if (usesFlatPositions()) autoSizeGroups(after);
+    else fitFramesAndMakeRoom(after);
+    description = action === "flipY" ? "Flipped up–down" : "Flipped left–right";
+  }
+  const s = useModelStore.getState();
+  s.setNodes(before);
+  recordAction("Positions before " + description.toLowerCase(), { edit: false, moves: true });
+  s.setNodes(after);
+  recordAction(description, { moves: true });
+  await fitViewToNewLayout(() => savePositions(after).then(() => null));
+}
