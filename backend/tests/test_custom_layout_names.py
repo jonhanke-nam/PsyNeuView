@@ -90,3 +90,17 @@ def test_a_version_brings_back_every_layout_and_which_was_in_use(model, tmp_path
     view = list_sidecars(model)
     assert view["activeLayout"] == "Talk"
     assert [e["label"] for e in view["layouts"]] == ["Original", "Talk"]
+
+
+def test_undo_puts_a_layout_file_back_and_redo_removes_it(model):
+    from app.services.sidecar_index import layout_file_state, put_layout_file
+
+    new_layout(model, "Talk", {"A": {"x": 0, "y": 0}}, current_label="Original")
+    before = layout_file_state(model, "Talk")
+    assert before is not None
+    view = put_layout_file(model, "Talk", None)
+    assert [e["name"] for e in view["layouts"]] == ["Default"]
+    view = put_layout_file(model, "Talk", before)
+    assert [e["label"] for e in view["layouts"]] == ["Original", "Talk"]
+    with pytest.raises(VariantError):
+        put_layout_file(model, "../evil", "{}")

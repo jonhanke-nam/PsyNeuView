@@ -84,8 +84,10 @@ from app.services.sidecar_index import (
     create_variant,
     delete_variant,
     duplicate_variant,
+    layout_file_state,
     list_sidecars,
     new_layout,
+    put_layout_file,
     other_settings_name,
     rename_variant,
     reorder,
@@ -1010,6 +1012,14 @@ class LayoutLabelRequest(BaseModel):
     label: str
 
 
+class LayoutFileRequest(BaseModel):
+    """One custom layout's file, for undo and redo (#607). ``name`` is the
+    file's token ("Default" for the default file); ``content`` None removes it."""
+    file_path: str
+    name: str
+    content: str | None = None
+
+
 class NewLayoutRequest(BaseModel):
     """Make a new custom layout from the positions on screen (#607)."""
     file_path: str
@@ -1571,6 +1581,18 @@ async def sidecars_duplicate(request: SidecarRenameRequest):
 async def sidecars_layout_label(request: LayoutLabelRequest):
     """Name a custom layout; the file keeps its name (#607)."""
     return _variant_op(set_layout_label, request.file_path, request.name, request.label)
+
+
+@router.post("/model/sidecars/layout-file")
+async def sidecars_layout_file_get(request: LayoutFileRequest):
+    """The text of one custom layout's file, or null (#607)."""
+    return {"content": _variant_op(layout_file_state, request.file_path, request.name)}
+
+
+@router.post("/model/sidecars/put-layout-file")
+async def sidecars_put_layout_file(request: LayoutFileRequest):
+    """Put one custom layout's file back as it was, or remove it (#607)."""
+    return _variant_op(put_layout_file, request.file_path, request.name, request.content)
 
 
 @router.post("/model/sidecars/new-layout")

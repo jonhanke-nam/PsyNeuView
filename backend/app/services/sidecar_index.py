@@ -181,8 +181,16 @@ def list_layouts(model_path: str) -> list[dict]:
         _discover(model_path, LAYOUT_SUFFIX, embedded_names=True),
         _active(idx, "activeLayout"),
     ))
+    stem = Path(model_path).stem
     for e in entries:
         e["label"] = None if e["missing"] else _layout_label(_resolved_path(model_path, e["file"]))
+        # The file's own token ("Default" for the unsuffixed file), what undo addresses it by.
+        f = e["file"]
+        e["token"] = (
+            DEFAULT_NAME if f == stem + LAYOUT_SUFFIX
+            else f[len(stem) + 1 : -len(LAYOUT_SUFFIX)] if f.startswith(stem + ".") and f.endswith(LAYOUT_SUFFIX)
+            else None
+        )
     return entries
 
 
@@ -747,4 +755,41 @@ def new_layout(
             ensure_parent(cur_path).write_text(json.dumps(cur, indent=2) + "\n")
         _write_label(cur_path, first)
     _persist_kind(model_path, LAYOUT_KIND, list_layouts(model_path), path.name)
+    return list_sidecars(model_path)
+
+
+def layout_file_state(model_path: str, token: str) -> str | None:
+    """The text of the layout file for ``token`` ("Default" for the default
+    file), or None when there is none: what undo puts back (#607)."""
+    if token != DEFAULT_NAME and not is_valid_variant_name(token):
+        raise VariantError(f"Invalid layout: {token!r}")
+    path = _variant_path(model_path, LAYOUT_KIND, token)
+    try:
+        return path.read_text() if path.exists() else None
+    except OSError:
+        return None
+
+
+def put_layout_file(model_path: str, token: str, content: str | None) -> dict:
+    """Undo and redo of making, naming or deleting a custom layout (#607):
+    write the layout file for ``token`` back as it was, or remove it
+    (``content`` None). The index follows: a file put back is listed again,
+    one removed is dropped. The text must be a JSON object."""
+    if token != DEFAULT_NAME and not is_valid_variant_name(token):
+        raise VariantError(f"Invalid layout: {token!r}")
+    path = _variant_path(model_path, LAYOUT_KIND, token)
+    active = _active_file_for(model_path, LAYOUT_KIND)
+    if content is None:
+        path.unlink(missing_ok=True)
+        remaining = [e for e in list_layouts(model_path) if e["file"] != path.name]
+        _persist_kind(model_path, LAYOUT_KIND, remaining, None if active == path.name else active)
+    else:
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as e:
+            raise VariantError(f"Not a layout: {e}") from e
+        if not isinstance(data, dict):
+            raise VariantError("Not a layout")
+        ensure_parent(path).write_text(content)
+        _persist_kind(model_path, LAYOUT_KIND, list_layouts(model_path), active)
     return list_sidecars(model_path)
