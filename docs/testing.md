@@ -102,9 +102,13 @@ PsyNeuView matches it, and CI holds it to that:
   Auto/Custom and presses Reset Custom Layout on the horse race, and checks
   every node is in view each time. `frontend/e2e/layout-switch-fits-every-model.spec.ts`
   does the same for every bundled reference model, one test each. It takes
-  several minutes, so it is not in the PR gate: it runs in the full suite
-  **before each release** (`gh workflow run e2e.yml --ref devel -f mode=full`,
-  or locally `npx playwright test e2e/layout-switch-fits-every-model.spec.ts`).
+  several minutes, so it is not in the PR gate. It is tagged `@release`, and
+  the release script runs it **before each release candidate**
+  (`gh workflow run e2e.yml --ref devel -f mode=release`, about 5 minutes),
+  stopping the release if it fails. Locally:
+  `npx playwright test e2e/layout-switch-fits-every-model.spec.ts`.
+  Any slow check that should guard every release can join it by carrying the
+  `@release` tag.
 
 ### Executable tutorials
 

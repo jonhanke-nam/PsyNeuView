@@ -46,9 +46,15 @@ on:
           # The PR gate's @ci suite, on any branch (#295: e.g. to try a
           # deliberately failing spec without opening a PR).
           - ci
+          # The checks run before each release candidate (tagged @release),
+          # started by release.sh: every reference model through the Layout
+          # switches (#895). About 5 minutes.
+          - release
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  # A manual run on devel (release.sh's @release run) gets its own group, so
+  # a merge to devel never cancels it and it never cancels devel's own run.
+  group: e2e-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 env:
@@ -300,6 +306,9 @@ jobs:
         env:
           SHARD_ARGS: --shard=${{ matrix.shard }}/5 --reporter=github,blob
         run: |
+          if [ "${{ matrix.shard }}" = "assistant" ] && [ "${{ inputs.mode }}" = "release" ]; then
+            exit 0
+          fi
           if [ "${{ matrix.shard }}" = "assistant" ]; then
             # Its own report only: these specs also ran (or skipped) in shards
             # 1-4, and the merged report keeps one result per test.
@@ -315,6 +324,8 @@ jobs:
             full)  npm run test:e2e -- $SHARD_ARGS ;;
             # A small set can leave a shard empty; that is not a failure.
             smoke) npm run test:e2e:smoke -- $SHARD_ARGS --pass-with-no-tests ;;
+            # Before each release candidate (release.sh): the @release specs.
+            release) npm run build && npx playwright test --grep "@release\b" $SHARD_ARGS --pass-with-no-tests ;;
             # The curated green non-tutorial specs, tagged @ci (#168 increment).
             *)     npm run test:e2e:ci -- $SHARD_ARGS ;;
           esac
