@@ -1953,7 +1953,7 @@ function SteppingRow() {
           Step through
         </Button>
       )}
-      <span data-testid="run-stepping-state" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-hint)" }}>
+      <span data-testid="run-stepping-state" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)" }}>
         {stepping ? "Stepping through the run: the trace bar moves between timesteps." : "Finished. These are the results of every trial."}
       </span>
     </div>
@@ -3360,17 +3360,23 @@ function TrialOutputs({
   const gridCols = useMemo(() => {
     if (view !== "grid") return [];
     const portNames = (ports: { name?: string }[] | undefined) => (ports ?? []).map((p) => p?.name ?? "");
+    // A one-port node's column names its elements when it has names
+    // ("red_ink · green_ink"), else its port.
+    const named = (labels: string[] | null | undefined, port: string) => (labels && labels.length > 0 ? labels.join(" · ") : port);
     const given = (submitted || []).map((s) => {
       const meta = nodeMeta.get(s.name);
       const ports = portNames(meta?.inputPorts);
-      return { name: s.name.replace(/-\d+$/, ""), roles: meta?.roles, ports: ports.length > 1 ? ports : [ports[0] ?? ""] };
+      const labels = ports[0] ? resolveInputLabels(modelLabels, s.name, ports[0], meta?.inputPorts) : null;
+      return { name: s.name.replace(/-\d+$/, ""), roles: meta?.roles, ports: ports.length > 1 ? ports : [named(labels, ports[0] ?? "")] };
     });
     const order = timeStepGroups(0).flatMap((g) => g.rows);
     const after = order.map(([name, log]) => {
       const meta = nodeMeta.get(name);
       const first = (log.values ?? []).find((v) => v !== null && v !== undefined);
       const multi = expandMultiPort(first, meta?.outputPorts, name, modelLabels);
-      const ports = multi ? multi.map((p) => p.displayName || p.portName) : [meta?.outputPorts?.[0]?.name ?? ""];
+      const ports = multi
+        ? multi.map((p) => p.displayName || p.portName)
+        : [named(resolveOutputLabels(modelLabels, name, undefined, meta?.outputPorts), meta?.outputPorts?.[0]?.name ?? "")];
       return { name: name.replace(/-\d+$/, ""), roles: meta?.roles, ports, log: name };
     });
     return gridColumns(given, after);

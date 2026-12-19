@@ -107,7 +107,7 @@ export function ValueParts({
     <span data-testid={testId} data-text={partsText(parts)} style={{ color: "var(--pnv-text-body)", minWidth: 0, overflowWrap: "anywhere" }}>
       {shown.map((p, i) => (
         <Fragment key={i}>
-          {i > 0 && (named ? <span style={{ color: "var(--pnv-text-faint)" }}> · </span> : " ")}
+          {i > 0 && (named ? <span style={{ color: "var(--pnv-text-secondary)" }}> · </span> : " ")}
           <span style={{ whiteSpace: "nowrap" }}>
             {p.name !== null && <span style={{ color: "var(--pnv-text-secondary)" }}>{p.name} </span>}
             <span style={{ fontFamily: "var(--pnv-font-mono)", fontWeight: 600 }}>{p.value}</span>
@@ -217,7 +217,7 @@ export function ResultsGrid({
         >
           Columns ▾
         </Button>
-        <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-hint)" }}>
+        <span style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)" }}>
           {extra > 0 && added.size === 0
             ? `Inputs and outputs. ${extra} internal ${extra === 1 ? "node is" : "nodes are"} under Columns.`
             : `${shown.length} of ${columns.length} columns`}
@@ -236,7 +236,7 @@ export function ResultsGrid({
                 <input type="checkbox" data-testid={`run-grid-column-${c.key}`} checked={on} onChange={(e) => toggleColumn(c, e.target.checked)} />
                 <RoleSquare color={colorOf(c)} role={c.role} />
                 <span>{c.node}</span>
-                <span style={{ color: "var(--pnv-text-hint)" }}>
+                <span style={{ color: "var(--pnv-text-secondary)" }}>
                   {c.section === "given" ? "input given" : c.role}
                 </span>
               </label>
@@ -329,7 +329,7 @@ export function ResultsGrid({
                         <DisclosureArrow open={open} small />
                         Trial {t.trial + 1}
                       </Button>
-                      {time && <span style={{ color: "var(--pnv-text-hint)" }}> · {time}</span>}
+                      {time && <span style={{ color: "var(--pnv-text-secondary)" }}> · {time}</span>}
                       {current && stepText && (
                         <div>
                           <StepChip text={stepText} testId={`run-grid-step-${pos + 1}`} />
