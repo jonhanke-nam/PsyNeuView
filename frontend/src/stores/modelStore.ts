@@ -2221,6 +2221,18 @@ export const useModelStore = create<ModelState>((set, get) => ({
       autoSizeGroups(layoutNodes);
     }
 
+    // #916: Radial and Force place a frame by an assumed size, and its members
+    // fill it in only now; a node outside it must never end up inside it,
+    // where it looks like a member. Move any such node out, the shortest way.
+    // Layered and Like show_graph keep frames clear themselves.
+    if (autoLayout && (layoutStyle === "radial" || layoutStyle === "force")) {
+      makeRoomForFrames(
+        layoutNodes.filter((n) => !n.hidden && (n.type === "mechanismNode" || n.type === "compositionNode")),
+        sizeForRoom,
+        { gap: 30, refit: () => autoSizeGroups(layoutNodes) },
+      );
+    }
+
     // #208: in a custom layout a composition keeps one saved position folded
     // or open, so a frame opened at its folded node's corner lands over the
     // neighbours arranged around that node. Move those out from under it
