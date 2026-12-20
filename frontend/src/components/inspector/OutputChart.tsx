@@ -8,8 +8,20 @@
 import { useMemo, useState } from "react";
 import Plot from "react-plotly.js";
 import { useModelStore } from "@/stores/modelStore";
-import { CHART_SERIES, paletteColor } from "@/utils/paletteColor";
+import { paletteColor } from "@/utils/paletteColor";
 import { outputSeries, outputSeriesByTimeStep, traceTrial, type ChartRun } from "@/utils/outputSeries";
+import {
+  chartFileName,
+  chartLayout,
+  exportFigure,
+  legendEntries,
+  outputPortCharts,
+  plotTraces,
+  seriesCsv,
+  type ChartNode,
+  type ChartSeries,
+} from "@/utils/chartSeries";
+import { ChartExportMenu } from "./ChartExportMenu";
 
 type ChartScale = "trials" | "steps";
 
@@ -27,6 +39,28 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
   const canShowSteps = stepSeries.length > 0;
   const byStep = scale === "steps" && canShowSteps;
   const series = byStep ? stepSeries : trialSeries;
+  // #615: each output named by its port and its elements' names, coloured in
+  // the chart order, as the Run tab's other charts are. Same order as the
+  // series: output by output, element by element.
+  const storeNodes = useModelStore((s) => s.nodes);
+  const modelLabels = useModelStore((s) => s.modelLabels);
+  const filePath = useModelStore((s) => s.filePath);
+  const named = useMemo(
+    () => outputPortCharts(results, storeNodes.map((n) => (n.data ?? {}) as ChartNode), modelLabels).flatMap((c) => c.series),
+    [results, storeNodes, modelLabels],
+  );
+  const chartSeries: ChartSeries[] = series.map((s, k) => {
+    const n = named[k];
+    return n
+      ? { ...n, x: s.x, y: s.y, colorIndex: undefined, labels: byStep ? undefined : n.labels }
+      : { name: s.name, hover: s.name, node: s.name, port: "", element: "0", x: s.x, y: s.y };
+  });
+  const xWord = byStep ? "Timestep" : "Trial";
+  const chartTitle = byStep ? "Outputs by timestep" : "Outputs by trial";
+  // By timestep a value holds until it changes: step lines, on screen and in the export.
+  const data = plotTraces(chartSeries, xWord).map((d) => (byStep ? { ...d, line: { ...d.line, shape: "hv" } } : d));
+  const n = series.reduce((m, s) => Math.max(m, s.x.length ? s.x[s.x.length - 1] : 0), 0);
+  const layout = chartLayout({ n, xTitle: xWord, yTitle: "Output", plotHeight: 200, entries: legendEntries(chartSeries) });
 
   const current = traceTrial(traceStep, boundaries);
   const currentTrialX = current !== null ? results.results[current]?.trial + 1 : undefined;
@@ -48,6 +82,8 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
       data-trial={currentTrialX ?? ""}
       data-step={currentStepX ?? ""}
       data-scale={byStep ? "steps" : "trials"}
+      data-series={chartSeries.map((s) => s.name).join("|")}
+      data-colors={data.map((d) => d.line.color ?? "").join("|")}
       className={stale ? "pnv-out-of-date" : undefined}
     >
       <div
@@ -69,7 +105,7 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
           data-testid="run-output-chart-scale"
           role="group"
           aria-label="Plot outputs by"
-          style={{ display: "inline-flex", border: "1px solid var(--pnv-border-light)", borderRadius: 4, overflow: "hidden" }}
+          style={{ marginLeft: "auto", display: "inline-flex", border: "1px solid var(--pnv-border-light)", borderRadius: 4, overflow: "hidden" }}
         >
           {options.map((o, i) => {
             const on = (byStep ? "steps" : "trials") === o.key;
@@ -106,27 +142,23 @@ export function OutputChart({ results, stale = false }: { results: ChartRun; sta
             );
           })}
         </div>
+        {series.length > 0 && (
+          <ChartExportMenu
+            what={chartTitle}
+            testId="run-output-chart"
+            fileName={(ext) => chartFileName(filePath, chartTitle, ext)}
+            figure={() => exportFigure(data, layout, chartTitle)}
+            csv={() => seriesCsv(chartSeries, byStep ? "time_step" : "trial")}
+          />
+        )}
       </div>
       {series.length === 0 ? (
         <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-hint)" }}>This run has no numeric outputs to chart.</div>
       ) : (
         <Plot
-          data={series.map((s, i) => ({
-            x: s.x,
-            y: s.y,
-            type: "scatter",
-            mode: s.x.length > 60 ? "lines" : "lines+markers",
-            name: s.name,
-            line: { color: paletteColor(CHART_SERIES[i % CHART_SERIES.length]), width: 2, ...(byStep ? { shape: "hv" } : {}) },
-            marker: { size: 5 },
-          }))}
+          data={data}
           layout={{
-            height: 260,
-            margin: { l: 50, r: 16, t: 10, b: 40 },
-            xaxis: { title: { text: byStep ? "Timestep" : "Trial" }, dtick: series[0].x.length <= 20 ? 1 : undefined },
-            yaxis: { title: { text: "Output" } },
-            legend: { orientation: "h", y: -0.3 },
-            font: { size: 11 },
+            ...layout,
             shapes: [
               ...trialEdges.map((b) => ({
                 type: "line" as const,

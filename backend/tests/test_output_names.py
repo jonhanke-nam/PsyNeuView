@@ -60,3 +60,21 @@ def test_labels_nested_composition_ego():
         "PREDICTION",
     ]
     assert len(labels) == len(r["results"][0]["output"])
+
+
+STROOP_BASIC = str(Path(__file__).parent.parent / "reference_models" / "stroop_reference_basic.py")
+
+
+def test_output_port_names_name_each_port_of_a_two_port_node():
+    """#615: the DDM's two outputs come from one node; outputPortNames tells
+    them apart, so the chart draws DECISION_VARIABLE and RESPONSE_TIME."""
+    r = run_model(
+        STROOP_BASIC,
+        "stroop_model",
+        {"color_input": [[1.0, 0.0]], "word_input": [[1.0, 0.0]], "task_input": [[1.0, 0.0]]},
+        use_sandbox=False,
+    )
+    assert "error" not in r, r
+    assert r["outputNames"] == ["decision", "decision"]
+    assert r["outputPortNames"] == ["DECISION_VARIABLE", "RESPONSE_TIME"]
+    assert len(r["outputPortNames"]) == len(r["results"][0]["output"])

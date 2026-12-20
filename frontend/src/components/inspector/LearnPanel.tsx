@@ -41,6 +41,9 @@ import { useExecutionNotice } from "@/stores/executionNoticeStore";
 import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
+import { chartFileName, chartLayout, epochCsv, exportFigure } from "@/utils/chartSeries";
+import { ChartExportMenu } from "./ChartExportMenu";
+import { CHART_TITLE_STYLE } from "./RunChartPlot";
 import { changedInputs, useInputVersions, versionOf, type ComputedFrom } from "@/stores/computedFrom";
 import { CHECK_DELAY_MS } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
@@ -956,6 +959,21 @@ export function LearnPanel() {
     progress[progress.length - 1]?.metric,
   );
   const metricWord = metric.label.toLowerCase();
+  // The metric by epoch (#615): epochs 1…N on the axis (it began at 0, where
+  // there is no epoch), ticks every 1, 5 or 10, as the run charts.
+  const learnTrace = {
+    x: progress.map((p) => p.epoch),
+    y: progress.map((p) => p.loss),
+    type: "scatter" as const,
+    mode: progress.length > 60 ? ("lines" as const) : ("lines+markers" as const),
+    name: metricWord,
+    line: { color: paletteColor("--pnv-chart-1"), width: 2 },
+    marker: { size: 5 },
+  };
+  const learnLayout = {
+    ...chartLayout({ n: progress.reduce((m, p) => Math.max(m, p.epoch), 0), xTitle: "Epoch", yTitle: metric.label, plotHeight: 200, entries: 1 }),
+    yaxis: { title: { text: metric.label }, rangemode: "tozero" as const, automargin: true },
+  };
   // #868: the mode picked can't train: say which one training uses instead.
   const modeLabel = (id: string) => executionModes.find((m) => m.id === id)?.label ?? id;
   // Nothing picked yet: the control shows the mode for running, and training
@@ -1141,12 +1159,18 @@ export function LearnPanel() {
       {/* Live loss chart */}
       {progress.length > 0 && (
         <div data-testid="learn-metric-chart" style={{ marginBottom: 12 }}>
-          <div
-            data-testid="learn-metric-title"
-            data-tip={spell(`${metric.description} (${metric.unit})`)}
-            style={{ fontSize: "var(--pnv-fs-12)", fontWeight: 600, color: "var(--pnv-text-body)", marginBottom: 4, borderBottom: "1px solid var(--pnv-border-faint)", paddingBottom: 3 }}
-          >
-            {metric.label} by Epoch
+          <div style={{ ...CHART_TITLE_STYLE, marginBottom: 4 }}>
+            <span data-testid="learn-metric-title" data-tip={spell(`${metric.description} (${metric.unit})`)}>
+              {metric.label} by Epoch
+            </span>
+            {/* #615: the chart as PNG or SVG, or its points as CSV. */}
+            <ChartExportMenu
+              what={`${metric.label} by Epoch`}
+              testId="learn-metric-chart"
+              fileName={(ext) => chartFileName(filePath, `${metric.label} by Epoch`, ext)}
+              figure={() => exportFigure([learnTrace], learnLayout, `${metric.label} by Epoch`)}
+              csv={() => epochCsv(progress, metric.label)}
+            />
           </div>
           {metric.id !== "loss" && (
             <div data-testid="learn-metric-note" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-hint)", marginBottom: 4 }}>
@@ -1154,25 +1178,8 @@ export function LearnPanel() {
             </div>
           )}
           <Plot
-            data={[
-              {
-                x: progress.map((p) => p.epoch),
-                y: progress.map((p) => p.loss),
-                type: "scatter",
-                mode: progress.length > 60 ? "lines" : "lines+markers",
-                name: metricWord,
-                line: { color: paletteColor("--pnv-chart-1"), width: 2 },
-                marker: { size: 5 },
-              },
-            ]}
-            layout={{
-              height: 220,
-              margin: { l: 55, r: 20, t: 10, b: 40 },
-              xaxis: { title: { text: "Epoch" }, rangemode: "tozero" },
-              yaxis: { title: { text: metric.label }, rangemode: "tozero" },
-              font: { size: 11 },
-              showlegend: false,
-            }}
+            data={[learnTrace]}
+            layout={learnLayout}
             config={{ responsive: true, displayModeBar: false }}
             style={{ width: "100%" }}
           />
