@@ -11,6 +11,7 @@ import Dagre from "@dagrejs/dagre";
 import type { Node, Edge } from "@xyflow/react";
 import type { LayoutStyle } from "@/stores/graphSettingsStore";
 import { acyclicEdges } from "./roleRanks";
+import { loopLevels, runsBack } from "./loopRows";
 import { applyShowGraphPlacementWithCurves, knownSize } from "./showGraphLayout";
 import { useShowGraphCurves } from "@/stores/showGraphCurvesStore";
 import { placeCims } from "./cimPlacement";
@@ -221,15 +222,26 @@ export function applyDagreLayout(
     while (shared < s.length - 1 && shared < t.length - 1 && s[shared] === t[shared]) shared++;
     return { source: s[shared], target: t[shared] };
   };
+  const ranked = edges
+    .filter((e) => e.type !== "gscEdge")
+    .map((e) => ({
+      ...rankEnds(e.source, e.target),
+      feedback: Boolean((e.data as { feedback?: boolean } | undefined)?.feedback),
+      control: (e.data as { type?: string } | undefined)?.type === "ControlProjection",
+    }));
+  // #915: a loop's nodes get rows of their own, as in Like show_graph (#860,
+  // loopRows.ts), when the layout flows up or down. PsyNeuLink marks every
+  // node of a final loop an OUTPUT; anchored to the outputs' row, the loop's
+  // arrows were ranked against each other and the rows came out scrambled
+  // (TASK on top, RESPONSE in the middle). Each loop node goes as many rows
+  // above the inputs as the fewest arrows from them; the furthest stay with
+  // the outputs, and the arrows back down the loop don't rank it.
+  const loops = direction === "TB" || direction === "BT"
+    ? loopRowsByGroup(nodes.filter((n) => g.hasNode(n.id)), ranked)
+    : { lowered: new Set<string>(), back: () => false };
   const rankable = acyclicEdges(
     nodes.filter((n) => g.hasNode(n.id)).map((n) => ({ id: n.id })),
-    edges
-      .filter((e) => e.type !== "gscEdge")
-      .map((e) => ({
-        ...rankEnds(e.source, e.target),
-        feedback: Boolean((e.data as { feedback?: boolean } | undefined)?.feedback),
-        control: (e.data as { type?: string } | undefined)?.type === "ControlProjection",
-      })),
+    ranked.filter((e) => !loops.back(e)),
   );
   // #25: an open (nested) composition is a cluster in Dagre's compound graph,
   // and Dagre can't rank an edge that ends on a cluster with members — it
@@ -283,7 +295,7 @@ export function applyDagreLayout(
         (n) => rolesOf(n).includes("INPUT") && !rolesOf(n).includes("OUTPUT"),
       );
       const outputs = members.filter(
-        (n) => rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT"),
+        (n) => rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT") && !loops.lowered.has(n.id),
       );
       if (inputs.length > 0) {
         const src = `__role_src_${anchorSeq++}`;
@@ -301,6 +313,22 @@ export function applyDagreLayout(
   }
 
   Dagre.layout(g);
+
+  // #915: Dagre orders each row without the loop's arrows that run along it
+  // (they don't rank it), so a loop node could land at the row's end, away
+  // from the nodes it trades arrows with: TASK beside WORDS HIDDEN with
+  // COLORS HIDDEN beyond, its two lines to COLORS HIDDEN forced round WORDS
+  // HIDDEN onto one course. Put each such row in the order that keeps those
+  // arrows shortest, and the rows next to it in step.
+  if (loops.lowered.size > 0) {
+    const boxes = new Map<string, LoopRowBox>();
+    for (const n of nodes) {
+      const d = g.node(n.id);
+      if (d) boxes.set(n.id, { x: d.x, y: d.y, width: d.width ?? 0, group: n.parentId ?? "" });
+    }
+    orderLoopRows(boxes, loops.lowered, ranked);
+    for (const [id, b] of boxes) g.node(id).x = b.x;
+  }
 
   // Bucket nodes by their dagre-assigned cross-axis position so we can
   // group them into ranks. For TB/BT layouts ranks are horizontal rows
@@ -347,6 +375,140 @@ export function applyDagreLayout(
       })(),
     };
   });
+}
+
+/**
+ * The loop rows for Layered (#915), composition by composition: the loop
+ * nodes PsyNeuLink marks as outputs that `loopLevels` puts below the loop's
+ * furthest nodes (so not anchored to the outputs' row), and which arrows run
+ * back down such a loop (so don't rank it). A composition whose loop has no
+ * output to lower is left as it was, as `releaseLoopOutputs` leaves it.
+ */
+export function loopRowsByGroup(
+  nodes: Node[],
+  edges: { source: string; target: string }[],
+): { lowered: Set<string>; back: (e: { source: string; target: string }) => boolean } {
+  const rolesOf = (n: Node) => (((n.data as { roles?: string[] } | undefined)?.roles) ?? []).map((r) => r.toUpperCase());
+  const group = new Map(nodes.map((n) => [n.id, n.parentId ?? ""]));
+  const byGroup = new Map<string, Node[]>();
+  for (const n of nodes) (byGroup.get(group.get(n.id)!) ?? byGroup.set(group.get(n.id)!, []).get(group.get(n.id)!)!).push(n);
+  const lowered = new Set<string>();
+  const levelsOf = new Map<string, Map<string, number>>();
+  for (const [key, members] of byGroup) {
+    const ids = members.map((n) => n.id);
+    const inputs = members.filter((n) => rolesOf(n).includes("INPUT")).map((n) => n.id);
+    const inner = edges.filter((e) => group.get(e.source) === key && group.get(e.target) === key);
+    const levels = loopLevels(ids, inputs, inner);
+    const outs = members.filter((n) => levels.has(n.id) && rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT"));
+    if (outs.length === 0) continue;
+    const top = Math.max(...outs.map((n) => levels.get(n.id)!));
+    const low = outs.filter((n) => levels.get(n.id)! < top);
+    if (low.length === 0) continue;
+    for (const n of low) lowered.add(n.id);
+    levelsOf.set(key, levels);
+  }
+  return {
+    lowered,
+    back: (e) => {
+      const key = group.get(e.source);
+      const levels = key === undefined ? undefined : levelsOf.get(key);
+      return !!levels && group.get(e.target) === key && runsBack(levels, e);
+    },
+  };
+}
+
+export interface LoopRowBox { x: number; y: number; width: number; group: string }
+
+/**
+ * Order the loop rows (#915). `boxes` are centres and widths, by node; a row
+ * is the nodes of one group sharing a centre line. In each row holding three
+ * or more `lowered` loop nodes, those nodes swap places to make the arrows
+ * between them along the row shortest (counted in places, so the order is
+ * the same whatever the widths); a tie keeps Dagre's order. The row is then
+ * packed again from its left end with the gaps it had, and each row next to
+ * it is sorted by where its nodes' neighbours in the row now are (a node with
+ * none keeps its place), packed the same way. Changes `boxes` in place.
+ */
+export function orderLoopRows(
+  boxes: Map<string, LoopRowBox>,
+  lowered: Set<string>,
+  edges: { source: string; target: string }[],
+): void {
+  const rowKey = (b: LoopRowBox) => `${b.group}\u0000${Math.round(b.y)}`;
+  const rows = new Map<string, string[]>();
+  for (const [id, b] of boxes) {
+    const k = rowKey(b);
+    (rows.get(k) ?? rows.set(k, []).get(k)!).push(id);
+  }
+  const byX = (ids: string[]) => [...ids].sort((a, b) => boxes.get(a)!.x - boxes.get(b)!.x);
+  /** Lay `order` out left to right from the row's left end, keeping its gaps. */
+  const pack = (row: string[], order: string[]) => {
+    const was = byX(row);
+    const gaps = was.slice(1).map((id, i) => {
+      const [l, r] = [boxes.get(was[i])!, boxes.get(id)!];
+      return r.x - r.width / 2 - (l.x + l.width / 2);
+    });
+    let left = boxes.get(was[0])!.x - boxes.get(was[0])!.width / 2;
+    order.forEach((id, i) => {
+      const b = boxes.get(id)!;
+      b.x = left + b.width / 2;
+      left += b.width + (gaps[i] ?? 0);
+    });
+  };
+  const neighbours = new Map<string, Set<string>>();
+  for (const e of edges) {
+    if (e.source === e.target) continue;
+    (neighbours.get(e.source) ?? neighbours.set(e.source, new Set()).get(e.source)!).add(e.target);
+    (neighbours.get(e.target) ?? neighbours.set(e.target, new Set()).get(e.target)!).add(e.source);
+  }
+  const rowYs = (group: string) =>
+    [...new Set([...boxes.values()].filter((b) => b.group === group).map((b) => Math.round(b.y)))].sort((a, b) => a - b);
+
+  for (const row of rows.values()) {
+    const order = byX(row);
+    const movable = order.filter((id) => lowered.has(id));
+    if (movable.length < 3 || movable.length > 7) continue;
+    const along = edges.filter((e) => e.source !== e.target && movable.includes(e.source) && movable.includes(e.target));
+    if (along.length === 0) continue;
+    const slots = order.map((id, i) => (lowered.has(id) ? i : -1)).filter((i) => i >= 0);
+    const cost = (perm: string[]) => {
+      const at = new Map(perm.map((id, i) => [id, slots[i]]));
+      return along.reduce((sum, e) => sum + Math.abs(at.get(e.source)! - at.get(e.target)!), 0);
+    };
+    let best = movable;
+    let bestCost = cost(movable);
+    const permute = (rest: string[], done: string[]) => {
+      if (rest.length === 0) {
+        const c = cost(done);
+        if (c < bestCost) [best, bestCost] = [done, c];
+        return;
+      }
+      rest.forEach((id, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...done, id]));
+    };
+    permute(movable, []);
+    if (best === movable) continue;
+    const next = [...order];
+    slots.forEach((slot, i) => (next[slot] = best[i]));
+    pack(row, next);
+
+    // The rows either side follow, so their lines to this row don't cross.
+    const { group, y } = boxes.get(row[0])!;
+    const ys = rowYs(group);
+    const here = ys.indexOf(Math.round(y));
+    for (const otherY of [ys[here - 1], ys[here + 1]]) {
+      if (otherY === undefined) continue;
+      const other = rows.get(`${group}\u0000${otherY}`);
+      if (!other || other.length < 2) continue;
+      const placeOf = (id: string) => {
+        const near = [...(neighbours.get(id) ?? [])].filter((n) => row.includes(n));
+        return near.length ? near.reduce((s, n) => s + boxes.get(n)!.x, 0) / near.length : boxes.get(id)!.x;
+      };
+      const places = new Map(other.map((id) => [id, placeOf(id)]));
+      const sorted = byX(other);
+      const resorted = [...other].sort((a, b) => places.get(a)! - places.get(b)! || sorted.indexOf(a) - sorted.indexOf(b));
+      if (resorted.some((id, i) => id !== sorted[i])) pack(other, resorted);
+    }
+  }
 }
 
 // Room at the top of an open frame for its label (#25).
@@ -535,6 +697,10 @@ export function applyRadialLayout(nodes: Node[], edges: Edge[]): Node[] {
       centers.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
     });
   }
+  // #916: the rings are spaced for nodes, not for a frame: on EGO the outer
+  // ring landed inside the memory composition's frame, where its nodes looked
+  // like members. Push them clear, as Force does (#35).
+  separateBoxes(top, centers);
   return repositionTopLevel(nodes, centers);
 }
 
@@ -629,7 +795,8 @@ function separateBoxes(nodes: Node[], centers: Map<string, { x: number; y: numbe
   const GAP = 30;
   // Frames last: each pass ends by clearing them, whatever else moved (#210).
   const top = [...nodes].sort((a, b) => Number(a.type === "compositionNode") - Number(b.type === "compositionNode"));
-  const size = new Map(top.map((n) => [n.id, nodeSize(n)]));
+  // The box each is drawn in, as repositionTopLevel places it (#916).
+  const size = new Map(top.map((n) => [n.id, isShapedNode(n) ? drawnBox(n) : nodeSize(n)]));
   const biggest = top.reduce((a, b) => (size.get(b.id)!.w * size.get(b.id)!.h > size.get(a.id)!.w * size.get(a.id)!.h ? b : a), top[0]);
   const anchor = biggest ? { ...centers.get(biggest.id)! } : { x: 0, y: 0 };
   for (let pass = 0; pass < 200; pass++) {
@@ -780,8 +947,9 @@ function keepIoRows(style: LayoutStyle, nodes: Node[], options: LayoutOptions): 
   // Layered's own default is top-down (applyDagreLayout); show_graph's is bottom-to-top.
   const direction = style === "showgraph" ? "BT" : options.direction ?? "TB";
   if (setting === "off" || ioRowsNotApplying(style, direction)) return nodes;
-  // #860: Like show_graph gives a loop rows of its own (loopRows.ts); Layered doesn't yet.
-  return tidyIoRows(nodes, { closeUp: true, loopsAreOutputs: style !== "showgraph" }).nodes;
+  // #860, #915: both give a loop rows of its own (loopRows.ts), so a loop's
+  // nodes aren't held to the outputs' row.
+  return tidyIoRows(nodes, { closeUp: true }).nodes;
 }
 
 function layOut(

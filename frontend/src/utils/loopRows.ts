@@ -15,8 +15,8 @@
  * holds for every node that isn't in a loop.
  *
  * `loopLevels` is the rule; `releaseLoopOutputs` applies it to show_graph's
- * description, for the automatic layout Like show_graph, the default. Layered
- * doesn't use it yet: there a loop's nodes stay on the outputs' row.
+ * description, for the automatic layout Like show_graph, the default, and
+ * layout.ts's `loopRowsByGroup` to Layered (#915).
  */
 
 export interface LoopEdge {
