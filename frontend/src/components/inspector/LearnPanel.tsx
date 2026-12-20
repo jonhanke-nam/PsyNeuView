@@ -41,9 +41,10 @@ import { useExecutionNotice } from "@/stores/executionNoticeStore";
 import { learnSettingsVersion, useTrainedWeights, type WeightsStatus } from "@/stores/trainedWeightsStore";
 import { Button } from "@/components/common/Button";
 import { paletteColor } from "@/utils/paletteColor";
-import { chartFileName, chartLayout, epochCsv, exportFigure } from "@/utils/chartSeries";
+import { chartFileName, chartLayout, epochCsv, exportFigure, seriesColorToken } from "@/utils/chartSeries";
 import { ChartExportMenu } from "./ChartExportMenu";
 import { CHART_TITLE_STYLE } from "./RunChartPlot";
+import { KEEP_TRAININGS, LearnCharts, trainingLabel, useLearnHistory } from "./LearnCharts";
 import { changedInputs, useInputVersions, versionOf, type ComputedFrom } from "@/stores/computedFrom";
 import { CHECK_DELAY_MS } from "@/stores/runStaleness";
 import { cachedSourceHash } from "@/utils/sourceHash";
@@ -103,6 +104,7 @@ interface ProgressEvent {
   epochs: number;
   loss: number | null;   // the metric's value, whatever the metric (#997)
   metric?: string;       // its id; absent from older backends (= loss)
+  outputs?: unknown[];   // #615 C: the epoch's outputs per trial, for a small training
 }
 
 interface JobResult {
@@ -273,6 +275,16 @@ export function LearnPanel() {
       inputs: submittedInputsRef.current,
     });
   }, [phase, result, recordLearn, filePath]);
+  // #615 C: keep this training, to draw beside the next few.
+  useEffect(() => {
+    if (phase !== "done" || !result || !filePath || !jobId || progress.length === 0) return;
+    useLearnHistory.getState().add(filePath, {
+      id: jobId,
+      label: trainingLabel(result.learningRate, result.epochs ?? progress.length),
+      points: progress.map((p) => ({ epoch: p.epoch, loss: p.loss })),
+    });
+  }, [phase, result, filePath, jobId, progress]);
+  const pastTrainings = useLearnHistory((s) => (filePath ? s.byFile[filePath] : undefined));
 
   const closeStream = useCallback(() => {
     if (eventSourceRef.current) {
@@ -601,7 +613,7 @@ export function LearnPanel() {
           return;
         }
         if (ev.type === "progress") {
-          setProgress((p) => [...p, { epoch: ev.epoch, epochs: ev.epochs, loss: ev.loss, metric: ev.metric }]);
+          setProgress((p) => [...p, { epoch: ev.epoch, epochs: ev.epochs, loss: ev.loss, metric: ev.metric, outputs: ev.outputs }]);
           if (typeof ev.epoch === "number" && typeof ev.epochs === "number") {
             useExecutionNotice.getState().update("learn", { progress: { done: ev.epoch, total: ev.epochs } });
           }
@@ -961,17 +973,32 @@ export function LearnPanel() {
   const metricWord = metric.label.toLowerCase();
   // The metric by epoch (#615): epochs 1…N on the axis (it began at 0, where
   // there is no epoch), ticks every 1, 5 or 10, as the run charts.
+  // #615 C: the last few trainings of this model beside this one, to compare.
+  const earlier = (pastTrainings ?? []).filter((t) => t.id !== jobId).slice(0, KEEP_TRAININGS);
   const learnTrace = {
     x: progress.map((p) => p.epoch),
     y: progress.map((p) => p.loss),
     type: "scatter" as const,
     mode: progress.length > 60 ? ("lines" as const) : ("lines+markers" as const),
-    name: metricWord,
+    name: earlier.length > 0 ? `this training (${trainingLabel(learningRate.trim() || null, epochs)})` : metricWord,
     line: { color: paletteColor("--pnv-chart-1"), width: 2 },
     marker: { size: 5 },
   };
+  const earlierTraces = earlier.map((t, k) => ({
+    x: t.points.map((p) => p.epoch),
+    y: t.points.map((p) => p.loss),
+    type: "scatter" as const,
+    mode: "lines" as const,
+    name: `${k === 0 ? "before" : `${k + 1} before`} (${t.label})`,
+    line: { color: paletteColor(seriesColorToken(k + 1)), width: 1.5 },
+  }));
+  const learnTraces = [learnTrace, ...earlierTraces];
+  const learnN = Math.max(
+    progress.reduce((m, p) => Math.max(m, p.epoch), 0),
+    ...earlier.map((t) => t.points.reduce((m, p) => Math.max(m, p.epoch), 0)),
+  );
   const learnLayout = {
-    ...chartLayout({ n: progress.reduce((m, p) => Math.max(m, p.epoch), 0), xTitle: "Epoch", yTitle: metric.label, plotHeight: 200, entries: 1 }),
+    ...chartLayout({ n: learnN, xTitle: "Epoch", yTitle: metric.label, plotHeight: 200, entries: learnTraces.length }),
     yaxis: { title: { text: metric.label }, rangemode: "tozero" as const, automargin: true },
   };
   // #868: the mode picked can't train: say which one training uses instead.
@@ -1168,7 +1195,7 @@ export function LearnPanel() {
               what={`${metric.label} by Epoch`}
               testId="learn-metric-chart"
               fileName={(ext) => chartFileName(filePath, `${metric.label} by Epoch`, ext)}
-              figure={() => exportFigure([learnTrace], learnLayout, `${metric.label} by Epoch`)}
+              figure={() => exportFigure(learnTraces, learnLayout, `${metric.label} by Epoch`)}
               csv={() => epochCsv(progress, metric.label)}
             />
           </div>
@@ -1177,13 +1204,33 @@ export function LearnPanel() {
               {spell(metric.description)} Shown as {metric.unit}.
             </div>
           )}
+          {earlier.length > 0 && (
+            <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-hint)", marginBottom: 4 }}>
+              With this model&apos;s {earlier.length === 1 ? "last training" : `last ${earlier.length} trainings`} for comparison.{" "}
+              <Button kind="link" data-testid="learn-forget-earlier" onClick={() => filePath && useLearnHistory.getState().clear(filePath)}>
+                Hide them
+              </Button>
+            </div>
+          )}
           <Plot
-            data={[learnTrace]}
+            data={learnTraces}
             layout={learnLayout}
             config={{ responsive: true, displayModeBar: false }}
             style={{ width: "100%" }}
           />
         </div>
+      )}
+      {/* #615 C: accuracy by epoch, and the outputs against their targets. */}
+      {progress.length > 0 && (
+        <LearnCharts
+          progress={progress}
+          targets={submittedTargetsRef.current}
+          finalOutputs={
+            phase === "done" && Array.isArray(result?.results)
+              ? (result!.results as unknown[]).map((r) => (r && typeof r === "object" && !Array.isArray(r) && "output" in r ? (r as { output: unknown }).output : r))
+              : null
+          }
+        />
       )}
       </div>
 
