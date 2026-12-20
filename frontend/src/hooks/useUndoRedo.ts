@@ -350,7 +350,9 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     if (rebuild) {
       if (snapshot.positions && !store.autoLayout) store.applyLayoutPositions(snapshot.positions);
     } else {
-      store.setNodes(snapshot.nodes);
+      // Copies: the step's own nodes put on screen would move with the next
+      // drag, and a later Undo to this step would put back the drag (#922).
+      store.setNodes(snapshot.nodes.map((n) => ({ ...n, position: { ...n.position } })));
       store.setEdges(snapshot.edges);
     }
     // #607/#895: another layout came on screen (Automatic ↔ Custom, or another
