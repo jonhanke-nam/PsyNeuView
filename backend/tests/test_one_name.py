@@ -4,8 +4,8 @@ The project was first spelled "PsyNewView", and that spelling was left in the
 package name, the settings file, environment variables and browser settings.
 """
 
+import importlib.util
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -13,9 +13,10 @@ import pytest
 from app.services import app_config, env_names
 
 REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "scripts"))
-
-import check_one_name  # noqa: E402  (scripts/ is not a package)
+# scripts/ is not a package: loaded from its file, as test_code_scan.py does.
+_spec = importlib.util.spec_from_file_location("check_one_name", REPO / "scripts" / "check_one_name.py")
+check_one_name = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(check_one_name)
 
 
 def test_the_old_spelling_appears_only_where_it_is_understood():
