@@ -587,6 +587,10 @@ export function applyRadialLayout(nodes: Node[], edges: Edge[]): Node[] {
       centers.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
     });
   }
+  // #916: the rings are spaced for nodes, not for a frame: on EGO the outer
+  // ring landed inside the memory composition's frame, where its nodes looked
+  // like members. Push them clear, as Force does (#35).
+  separateBoxes(top, centers);
   return repositionTopLevel(nodes, centers);
 }
 
@@ -681,7 +685,8 @@ function separateBoxes(nodes: Node[], centers: Map<string, { x: number; y: numbe
   const GAP = 30;
   // Frames last: each pass ends by clearing them, whatever else moved (#210).
   const top = [...nodes].sort((a, b) => Number(a.type === "compositionNode") - Number(b.type === "compositionNode"));
-  const size = new Map(top.map((n) => [n.id, nodeSize(n)]));
+  // The box each is drawn in, as repositionTopLevel places it (#916).
+  const size = new Map(top.map((n) => [n.id, isShapedNode(n) ? drawnBox(n) : nodeSize(n)]));
   const biggest = top.reduce((a, b) => (size.get(b.id)!.w * size.get(b.id)!.h > size.get(a.id)!.w * size.get(a.id)!.h ? b : a), top[0]);
   const anchor = biggest ? { ...centers.get(biggest.id)! } : { x: 0, y: 0 };
   for (let pass = 0; pass < 200; pass++) {
