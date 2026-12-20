@@ -22,6 +22,7 @@ import type { Node } from "@xyflow/react";
 import { useModelStore, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection, type LayoutStyle } from "@/stores/graphSettingsStore";
 import { useNotificationStore } from "@/stores/notificationStore";
+import { useLibraryLayoutStore } from "@/stores/libraryLayoutStore";
 import { canvasTidyHandle } from "@/stores/ioRowsStore";
 import { applyLayout } from "@/utils/layout";
 import { recordAction } from "@/utils/history";
@@ -325,6 +326,87 @@ export async function makeCustomLayout(
   useModelStore.getState().setAutoLayout(false);
   await recordFiles(`Made custom layout ${name}`, filePath, before);
   return true;
+}
+
+// ── The Library layout stays as it shipped (#913) ──────────────────────────
+
+/** The first "Custom N" no layout is called yet. */
+export function nextCustomName(taken: string[]): string {
+  const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+  for (let i = 1; ; i++) if (!used.has(`custom ${i}`)) return `Custom ${i}`;
+}
+
+/**
+ * Whether the custom layout on screen is the open model's Library layout: the
+ * first layout of a model PsyNeuView ships a layout for (#913).
+ */
+export function onLibraryLayout(): boolean {
+  const store = useModelStore.getState();
+  if (!store.filePath || store.autoLayout) return false;
+  const lib = useLibraryLayoutStore.getState();
+  if (lib.filePath !== store.filePath || !lib.info?.shipped) return false;
+  const active = customLayouts(store.sidecars).find((v) => v.active);
+  return !!active && tokenOf(active) === "Default";
+}
+
+type Positions = Record<string, { x: number; y: number }>;
+let leaving: Promise<boolean> | null = null;
+
+/**
+ * A move on the Library layout (owner, 2026-12-19: "if we change the layout
+ * of a library model, that becomes a custom layout"). The positions, with the
+ * move, become a new custom layout of the user's own, "Custom 1", shown at
+ * once; the Library layout keeps its positions and stays in Custom ▾. One
+ * History step, `description`, with the move: Undo takes the new layout away
+ * and shows the Library layout again.
+ *
+ * False when no layout was made: it failed (and said so), or a move before
+ * was already making one, which the caller's move then goes to.
+ */
+export async function leaveLibraryLayout(description: string, nodes: Node[]): Promise<boolean> {
+  if (leaving) {
+    await leaving;
+    return false;
+  }
+  leaving = (async () => {
+    const store = useModelStore.getState();
+    const filePath = store.filePath;
+    if (!filePath) return false;
+    // The Library layout's file, for the view not on screen (nested or flat).
+    let kept: { positions?: Positions; flatPositions?: Positions } = {};
+    try {
+      const text = await layoutFileText(filePath, "Default");
+      if (text) kept = JSON.parse(text);
+    } catch {
+      // Only the view on screen is copied.
+    }
+    const flat = usesFlatPositions();
+    const onScreen = { ...(flat ? kept.flatPositions : kept.positions), ...store.lastLayoutPositions, ...positionsOf(nodes) };
+    const name = nextCustomName(customLayouts(store.sidecars).map((v) => layoutName(v, LIBRARY_LAYOUT_NAME)));
+    let view: SidecarView;
+    try {
+      view = await newCustomLayout(filePath, name, flat ? kept.positions ?? {} : onScreen, {
+        flatPositions: flat ? onScreen : kept.flatPositions,
+      });
+    } catch (e) {
+      failed("Couldn't keep the move as a custom layout of your own", e);
+      return false;
+    }
+    noteLayoutMove(nodes);
+    useModelStore.getState().setSidecars(view);
+    const madeToken = tokenOf(customLayouts(view).find((v) => v.active));
+    const before: Record<string, string | null> = madeToken ? { [madeToken]: null } : {};
+    const after = await filesNow(filePath, Object.keys(before));
+    // The move's step, as a drag records it (the canvas's nodes), with the new file.
+    recordAction(description, { moves: true, nodes, layoutFiles: { filePath, before, after } });
+    notify(`Your move is kept in a custom layout of your own, "${name}". The ${LIBRARY_LAYOUT_NAME} is unchanged, in Custom ▾.`);
+    return true;
+  })();
+  try {
+    return await leaving;
+  } finally {
+    leaving = null;
+  }
 }
 
 /** Give the custom layout `name` (index name) the name `label`. */
