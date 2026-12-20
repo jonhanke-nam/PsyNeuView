@@ -104,7 +104,6 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
   const executionTrace = useModelStore((s) => s.executionTrace);
   const traceStep = useModelStore((s) => s.traceStep);
   const setTraceStep = useModelStore((s) => s.setTraceStep);
-  const clearTrace = useModelStore((s) => s.clearTrace);
   const trialBoundaries = useModelStore((s) => s.executionTrialBoundaries);
   const debuggerHookAvailable = useModelStore((s) => s.debuggerHookAvailable);
   const autoPlayRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -564,7 +563,7 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       <button
         type="button"
         style={BAR_BUTTON}
-        onClick={() => { record("step", "Stopped stepping"); clearTrace(); }}
+        onClick={() => { record("step", "Stopped stepping"); useModelStore.getState().stopStepping(); }}
         data-testid="trace-stop"
         data-tip={STOP_TOOLTIP}
       >{STOP_LABEL}</button>

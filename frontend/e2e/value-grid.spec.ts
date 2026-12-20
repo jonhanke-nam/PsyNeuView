@@ -60,6 +60,8 @@ test.describe("a layer's values as a grid (#1387)", { tag: "@ci" }, () => {
     await shot(page, "01-list-mode-25-numbers.png");
 
     // The value pill at step 1, as numbers: its height is the one the grid keeps.
+    // A run shows its finished results; Step through starts at step 1 (#611).
+    await panel.getByTestId("run-step-through").click();
     const pill = page.getByTestId("value-pill-hopfield");
     await expect(pill).toBeVisible({ timeout: 15_000 });
     const listPillHeight = (await pill.boundingBox())!.height;

@@ -104,6 +104,8 @@ test.describe("Run results go stale after an edit (#337)", { tag: "@ci" }, () =>
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 
     const panel = await runModel(page);
+    // A run shows its finished results; Step through brings in the trace (#611).
+    await panel.getByTestId("run-step-through").click();
     await expect(page.getByTestId("trace-next-step")).toBeVisible();
     await expect(panel.getByTestId("stale-results-warning")).toHaveCount(0);
     await expect(panel.getByTestId("run-results-body")).toHaveAttribute("data-stale", "false");

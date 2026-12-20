@@ -21,6 +21,8 @@ export interface RunRecord {
   timestamp: string; // ISO 8601
   modelPath: string;
   compositionName: string;
+  /** #611: the composition's PsyNeuLink name, which Recent runs shows; absent on older records. */
+  compositionDisplayName?: string;
   numTrials: number;
   inputs: RunRecordInput[];
   results: unknown; // RunResults shape, opaque to the store

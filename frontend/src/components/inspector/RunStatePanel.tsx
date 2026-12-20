@@ -50,6 +50,7 @@ function queueNode(schedule: Schedule, name: string): QueueNode {
 export function RunStatePanel() {
   const traceStep = useModelStore((s) => s.traceStep);
   const executionTrace = useModelStore((s) => s.executionTrace);
+  const hasRun = useModelStore((s) => s.runTrace.length > 0);
   const trialBoundaries = useModelStore((s) => s.executionTrialBoundaries);
   const snapshots = useModelStore((s) => s.debuggerSnapshots);
   const traceStepValues = useModelStore((s) => s.traceStepValues);
@@ -178,9 +179,11 @@ export function RunStatePanel() {
 
   if (totalSteps === 0) {
     return (
-      <div style={{ padding: "4px 0", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
-        Run a model and step through the trace to see what's happening at
-        each scheduler step.
+      <div data-testid="run-state-empty" style={{ padding: "4px 0", color: "var(--pnv-text-hint)", fontSize: "var(--pnv-fs-13)" }}>
+        {/* #611: a run shows finished; stepping is a choice. */}
+        {hasRun
+          ? "Press Step through, beside the results, to see what happens at each timestep."
+          : "Run a model and step through the trace to see what's happening at each scheduler step."}
       </div>
     );
   }

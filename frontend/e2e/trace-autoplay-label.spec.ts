@@ -32,6 +32,8 @@ test.describe("the Run Timestep bar's Play button (#338, #609)", { tag: "@ci" },
     await openExecution(page);
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-panel").getByText(/^Trial 6$/)).toBeVisible({ timeout: 60_000 });
+    // A run shows its finished results; Step through brings in the trace bar (#611).
+    await page.getByTestId("run-step-through").click();
 
     const play = page.getByTestId("trace-autoplay");
     const next = page.getByTestId("trace-next-step");

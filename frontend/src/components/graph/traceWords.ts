@@ -21,7 +21,7 @@ export const BAR_TOOLTIP =
 export const PLAY_TOOLTIP = "Step through the run by itself, at the speed beside it.";
 export const SPEED_TOOLTIP = "How fast Play steps: 1× is a timestep every 400 ms. Remembered (also in Settings ▸ Appearance ▸ Run Timestep).";
 export const STOP_LABEL = "Stop stepping";
-export const STOP_TOOLTIP = "Stop stepping through the run: the step ring, value pill and run counts leave the graph.";
+export const STOP_TOOLTIP = "Stop stepping through the run: the step ring and value pill leave the graph.";
 
 export function playButtonLabel(isPlaying: boolean): string {
   return isPlaying ? "⏸ Pause" : "▶ Play";

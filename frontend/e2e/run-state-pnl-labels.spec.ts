@@ -61,6 +61,8 @@ test("Run State shows the typed input labels and the response's output label", {
   await expect(panel.getByTestId("run-trial-2-label-response")).toHaveText("green", { timeout: 60_000 });
 
   // Trial 1, at its first step: the inputs, with the labels they were given.
+  // A run shows its finished results; Step through starts at step 1 (#611).
+  await panel.getByTestId("run-step-through").click();
   await openExecution(page, "run-state");
   const state = page.getByTestId("execution-run-state");
   await expect(state.getByTestId("runstate-input-label-color_input")).toHaveText("red");

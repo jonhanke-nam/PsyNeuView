@@ -83,6 +83,8 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
     await openExecution(page);
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
+    // A run shows its finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
 
     const fill = await tokenColour(page, "--pnv-selection-fill");
     const border = await tokenColour(page, "--pnv-selection-border");
@@ -187,6 +189,8 @@ test.describe("step highlight (#365)", { tag: "@ci" }, () => {
     await openExecution(page);
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 120_000 });
+    // A run shows its finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
     const border = await tokenColour(page, "--pnv-selection-border");
 
     const em = page.locator('.react-flow__node[data-id="EM"] [data-testid="mechanism-node-body"]').first();
