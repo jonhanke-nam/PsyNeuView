@@ -23,11 +23,31 @@ export function referenceGraph(name: string): any {
  * bottom-to-top (the default). Without show_graph's answers unless `showGraph`
  * is asked for, so Like show_graph falls back as it does before they arrive.
  */
-export function laidOut(name: string, style: LayoutStyle, opts: { showGraph?: boolean } = {}): Node[] {
-  const model = referenceGraph(name);
-  if (!opts.showGraph) delete model.showGraph;
-  useGraphSettings.setState({ layoutStyle: style, direction: "BT" });
-  useModelStore.setState({ nodes: [], edges: [], autoLayout: true });
-  useModelStore.getState().loadModelFromServer(model);
+export function laidOut(
+  name: string,
+  style: LayoutStyle,
+  opts: { showGraph?: boolean; nested?: "folded" | "open" | "inset" } = {},
+): Node[] {
+  const load = () => {
+    const model = referenceGraph(name);
+    if (!opts.showGraph) delete model.showGraph;
+    useModelStore.setState({ nodes: [], edges: [], autoLayout: true });
+    useModelStore.getState().loadModelFromServer(model);
+  };
+  useGraphSettings.setState({
+    layoutStyle: style, direction: "BT",
+    collapsedCompositions: new Set(), insetCompositions: new Set(), seededCollapseDefaults: new Set(),
+  });
+  load();
+  // Nested compositions open folded; unfold them as the person would (#916).
+  const nested = opts.nested ?? "folded";
+  if (nested !== "folded") {
+    const folded = useGraphSettings.getState().collapsedCompositions;
+    useGraphSettings.setState({
+      collapsedCompositions: new Set(),
+      insetCompositions: nested === "inset" ? new Set(folded) : new Set(),
+    });
+    load();
+  }
   return useModelStore.getState().nodes;
 }
