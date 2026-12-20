@@ -212,7 +212,10 @@ interface HistoryState {
   lastPushTime: number;
   /** Batch window in ms — rapid actions within this window merge */
   batchWindowMs: number;
-  /** Whether we're currently restoring (to prevent recording during undo/redo) */
+  /**
+   * An Undo or Redo is putting a step back. Loads made meanwhile are the
+   * restore's own and record no step, and a re-fit is not a view step (#922).
+   */
   isRestoring: boolean;
 
   /**
@@ -538,8 +541,9 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     const state = get();
     const future = opts?.keepRedo ? state.future : [];
 
-    // Don't record during undo/redo restore
-    if (state.isRestoring) return;
+    // Not held off while an Undo or Redo puts a step back (#922): what the
+    // user does meanwhile is a step. The restore's own loads record nothing
+    // (modelStore's loadModelFromServer knows them), so nothing else comes here.
 
     const now = Date.now();
     const lastEntry = state.past[state.past.length - 1];

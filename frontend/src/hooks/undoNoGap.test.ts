@@ -66,4 +66,11 @@ describe("no pause in recording after Undo or Redo (#922)", () => {
     await second;
     expect(useHistoryStore.getState().isRestoring).toBe(false);
   });
+
+  it("a drag made while an Undo is still putting its step back is kept too", () => {
+    useHistoryStore.getState().setRestoring(true);
+    useModelStore.setState({ nodes: [node(75)] });
+    recordAction("Moved A", { moves: true });
+    expect(useHistoryStore.getState().past.map((s) => s.description)).toEqual(["Model loaded", "Moved A"]);
+  });
 });
