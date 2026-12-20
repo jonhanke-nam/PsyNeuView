@@ -747,7 +747,8 @@ interface ModelState {
     // text; every other load is authoritative and marks the buffer clean.
     // #204: `step` names the History step the load records ("Entered EM")
     // when a frame button asked for the rebuild; otherwise "Model updated".
-    opts?: { markSaved?: boolean; step?: string },
+    // `record: false` records no step: an Undo's own rebuild (#922).
+    opts?: { markSaved?: boolean; step?: string; record?: boolean },
   ) => void;
   /**
    * Adopt a graph built from unsaved editor content, leaving it unsaved.
@@ -762,7 +763,7 @@ interface ModelState {
     previewPath: string,
     builtSource?: string,
     /** `step` names the History step; `layout` is the model's saved one, for a build in another view or layout (#780). */
-    opts?: { step?: string; layout?: any },
+    opts?: { step?: string; layout?: any; record?: boolean },
   ) => boolean;
   /**
    * Write any unsaved editor buffer to disk (#1029).
@@ -1052,6 +1053,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     get().loadModelFromServer(modelData, opts?.layout, undefined, undefined, undefined, {
       markSaved: false,
       step: opts?.step,
+      record: opts?.record,
     });
     set({ previewPath });
     // The load records the buffer *now* as the last good source; the text that
@@ -1201,7 +1203,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     sidecarLabels?: ModelLabels | null,
     bundle?: BundleEntry[],
     sidecars?: SidecarView | null,
-    opts?: { markSaved?: boolean; step?: string },
+    opts?: { markSaved?: boolean; step?: string; record?: boolean },
   ) => {
     const markSaved = opts?.markSaved !== false;
 
@@ -2476,11 +2478,14 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // the user made: the edits that lead to one are recorded where they are
     // made, and a change of view is not an edit at all.
     // setTimeout ensures set() above takes effect before snapshot capture.
-    // A named step is a frame button the user pressed: it is recorded even
-    // in the pause after an Undo or Redo, which is there for the app's own
-    // rebuild. That pause is 2 s, and a rebuild the backend answers from
-    // what it kept (#468) is back well inside it, so a frame button pressed
-    // just after an Undo used to vanish from History.
+    // A named step is a frame button the user pressed: it is always recorded.
+    // A load an Undo or Redo makes while it puts a step back is that step,
+    // not a new one (#922), so it records nothing: it is told apart by when
+    // it was made (during the restore), or by `record: false` for the rebuild
+    // that follows one. Before, History stopped recording for 2 s after every
+    // Undo instead, and whatever the user did in that time was lost.
+    const madeByRestore = opts?.record === false || useHistoryStore.getState().isRestoring;
+    if (madeByRestore && opts?.step === undefined) return;
     setTimeout(() => {
       const history = useHistoryStore.getState();
       const holding = opts?.step !== undefined && history.isRestoring;

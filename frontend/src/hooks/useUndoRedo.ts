@@ -43,11 +43,11 @@ import {
  * `keepRedo` keeps the redo steps after it (#391), for Redo: the edit goes in
  * before them, so Undo after the Redo brings back what was typed.
  *
- * It records even in the 2 s after an Undo or Redo, while History holds
- * recording off for the restored step's preview (#391): that pause is there
- * for the app's own rebuild, not for what the user typed in it. A move puts
- * its step's code in the editor before anything else can run, so code that
- * differs from the current step here was typed.
+ * It records even while an Undo or Redo is putting a step back, when History
+ * holds recording off for the app's own rebuild (#391, #922), not for what the
+ * user typed meanwhile. A move puts its step's code in the editor before
+ * anything else can run, so code that differs from the current step here was
+ * typed.
  */
 export function recordPendingCodeEdit(opts?: { keepRedo?: boolean }): void {
   const history = useHistoryStore.getState();
@@ -66,6 +66,8 @@ export function recordPendingCodeEdit(opts?: { keepRedo?: boolean }): void {
 }
 
 let historyMoves = 0;
+/** Undos and Redos putting their step back right now (#922). */
+let restoresRunning = 0;
 
 /**
  * How many times Undo or Redo has put back a step (#366). A live preview
@@ -129,7 +131,8 @@ async function moveUnderTyping(redo: boolean): Promise<void> {
     setSource(withTypedSince(before, typed, useModelStore.getState().source).text);
   });
   await move;
-  await rebuildGraphNow();
+  // The graph of the step with the typing kept: the Undo's own, not a step (#922).
+  await rebuildGraphNow(undefined, { record: false });
 }
 
 function applyHistoryStepNow(redo: boolean): Promise<void> {
@@ -307,7 +310,9 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     return;
   }
 
-  // Mark as restoring so pushSnapshot doesn't record this change
+  // Mark as restoring so pushSnapshot doesn't record this change. Counted, so
+  // a second Undo still putting its step back keeps it on when this one ends.
+  restoresRunning++;
   history.setRestoring(true);
   historyMoves++;
 
@@ -416,9 +421,11 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     // file with its graph.
     if (!rebuild && snapshot.edgeRoutes) restoreRoutes(snapshot.edgeRoutes, filePath);
   } finally {
-    // Allow recording again after a short delay
-    // (the preview's model load records a step a tick later)
-    setTimeout(() => history.setRestoring(false), 2000);
+    // Recording is back the moment the step is in place (#922). The loads
+    // made above knew they were made by the restore and record nothing, so
+    // there is no pause to wait out: whatever the user does next is a step.
+    restoresRunning--;
+    if (restoresRunning === 0) history.setRestoring(false);
   }
 }
 
