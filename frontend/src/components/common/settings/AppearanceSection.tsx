@@ -320,8 +320,15 @@ function applyToOpenModel() {
   // #914: the default may be a style of your own; this sets the style, its recipe and direction.
   applyModelLayoutChoice(filePath);
   if (!autoLayout) return;
-  const { nodes, edges, setNodes } = useModelStore.getState();
   const { direction, layoutStyle } = useGraphSettings.getState();
+  // show_graph's arrangement comes from PsyNeuLink: ask for it, with its line
+  // courses, rather than draw the stand-in (lost in #914, caught by the
+  // nothing-hidden ratchet on #947).
+  if (layoutStyle === "showgraph") {
+    void applyShowGraphLayoutNow();
+    return;
+  }
+  const { nodes, edges, setNodes } = useModelStore.getState();
   setNodes(applyLayout(layoutStyle, nodes, edges, { direction }));
 }
 
