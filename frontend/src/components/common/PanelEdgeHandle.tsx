@@ -19,7 +19,9 @@
  * `aria-controls`. It is the line's sibling, not its child, because a
  * separator's children are presentational and would hide the button.
  *
- * Tab placement (#530, the owner's request): centred along the edge, and
+ * Tab placement (#530, the owner's request): centred along the edge (or, with
+ * `tabCenterAt`, on part of it: the code editor's ‹ on the graph's segment,
+ * #933), and
  * hanging off the panel on the side it expands into, like a tab attached
  * to the panel's outer edge (`tabSide` "before" or "after"). The line runs
  * the edge's full length; the tab moves with the edge and its arrow turns
@@ -186,6 +188,12 @@ export interface PanelEdgeHandleProps {
   /** Offset of the tab from its end, in px (with tabAt "start" or "end"). */
   tabOffset?: number;
   /**
+   * The tab's centre, in px from the line's start, in place of `tabAt` (#933):
+   * for a tab centred on part of the line, such as the code editor's ‹ on the
+   * graph's segment of its divider (utils/codeHandlePlace.ts).
+   */
+  tabCenterAt?: number;
+  /**
    * Which side of the line the tab sits on: centred across it, or wholly
    * "before" (left / above) or "after" (right / below) it, so it never lies
    * over the pane on the other side (the graph canvas, #418).
@@ -214,6 +222,7 @@ export function PanelEdgeHandle({
   resize,
   tabAt,
   tabOffset = 8,
+  tabCenterAt,
   tabSide = "center",
   tabAlong,
   tabCross = 14,
@@ -299,12 +308,13 @@ export function PanelEdgeHandle({
     resize.onStep(action);
   };
 
-  const placement = tabAt ?? "center";
+  const placement = tabCenterAt !== undefined ? "at" : (tabAt ?? "center");
   // The tab's place is set in CSS from a class and a custom property, so the
   // button carries no style of its own.
   const rootStyle = { ...style, ["--handle-tab-offset" as string]: `${tabOffset}px`,
     ["--tab-along" as string]: `${tabAlong ?? (vertical ? 40 : 44)}px`,
-    ["--tab-cross" as string]: `${tabCross}px` } as CSSProperties;
+    ["--tab-cross" as string]: `${tabCross}px`,
+    ...(tabCenterAt !== undefined ? { ["--handle-tab-center" as string]: `${tabCenterAt}px` } : null) } as CSSProperties;
   const label = expanded ? collapseLabel : expandLabel;
 
   return (

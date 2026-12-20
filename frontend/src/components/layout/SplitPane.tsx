@@ -13,7 +13,7 @@
  * collapsed, so it always comes back from where it went.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
 import { noteLayoutAction } from "@/utils/viewUndo";
 
@@ -45,12 +45,20 @@ export interface SplitPaneProps {
    */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
+  /**
+   * A hook giving the tab's centre along the line, in px from its start, or
+   * undefined for the middle (#933): the code editor's ‹ on the graph's part
+   * of its divider (hooks/useCodeHandleCenter.ts). Given the split's box.
+   * Called here so only the split re-renders when it changes. Pass the same
+   * function every time.
+   */
+  useTabCenterAt?: (container: RefObject<HTMLDivElement>) => number | undefined;
   tabAlong?: number;
   tabCross?: number;
   /**
-   * The collapsible pane is the second and collapsed: leave a gutter this
-   * many px deep at the far edge to hold the tab, so it never lies over the
-   * first pane (the graph canvas, #418).
+   * The collapsible pane is collapsed: leave a gutter this many px deep at
+   * its edge of the window to hold the tab, so it never lies over the other
+   * pane (the graph canvas, #418; the Components panel beside it, #933).
    */
   collapsedGutter?: number;
   /**
@@ -80,6 +88,7 @@ export function SplitPane({
   paneName,
   tabSide,
   tabOffset,
+  useTabCenterAt = noTabCenter,
   tabAlong,
   tabCross,
   collapsedGutter,
@@ -90,6 +99,7 @@ export function SplitPane({
 }: SplitPaneProps) {
   const row = direction === "row";
   const containerRef = useRef<HTMLDivElement>(null);
+  const tabCenterAt = useTabCenterAt(containerRef);
   const firstRef = useRef<HTMLDivElement>(null);
   // The proportion on screen: the stored one until a drag changes it.
   const [live, setLive] = useState<number[]>(() => normalise(sizes));
@@ -169,7 +179,8 @@ export function SplitPane({
     },
   };
 
-  const gutter = collapsedGutter && collapsible === "second" && !secondVisible && firstVisible ? collapsedGutter : 0;
+  const collapsedNow = collapsible === "second" ? !secondVisible && firstVisible : !firstVisible && secondVisible;
+  const gutter = collapsedGutter && collapsedNow ? collapsedGutter : 0;
 
   // The tab lies outside the collapsible pane, on the side it expands into
   // (#530); on the window's own edge (the other pane hidden) it turns inward,
@@ -246,13 +257,21 @@ export function SplitPane({
           tabTestId={tabTestId}
           tabSide={side}
           tabOffset={tabOffset}
+          tabCenterAt={tabCenterAt}
           tabAlong={tabAlong}
           tabCross={tabCross}
           at={at}
           // A collapsed second pane's edge is the gutter's far side (a pixel
           // in, so its line shows): the tab hangs off it into the gutter,
           // never over the first pane.
-          style={gutter ? (row ? { left: "calc(100% - 1px)" } : { top: "calc(100% - 1px)" }) : undefined}
+          // A collapsed first pane's edge is the gutter's near side.
+          style={
+            gutter
+              ? collapsible === "second"
+                ? row ? { left: "calc(100% - 1px)" } : { top: "calc(100% - 1px)" }
+                : row ? { left: 0 } : { top: 0 }
+              : undefined
+          }
         />
       </div>
       <div id={collapsible === "second" ? paneId : undefined} style={paneStyle(secondMin, secondVisible, false)}>
@@ -277,5 +296,10 @@ function normalise(sizes: number[]): number[] {
 function edgeAt(firstVisible: boolean, secondVisible: boolean): "start" | "end" | undefined {
   if (!firstVisible) return "start";
   if (!secondVisible) return "end";
+  return undefined;
+}
+
+/** No tab centre of its own: the tab sits where `tabAt` says. */
+function noTabCenter(): number | undefined {
   return undefined;
 }
