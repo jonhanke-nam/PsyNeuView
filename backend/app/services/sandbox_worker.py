@@ -2112,7 +2112,7 @@ def task_run(params):
     # PyTorch wrappers to synthesize the same observability contract the normal
     # path produces, lighting up the stepper / Run State / value pills (#629).
     from app.services.execution_modes import stepping_support
-    from app.services.executor import _resolve_run_execution_mode, format_pnl_call
+    from app.services.executor import _resolve_run_execution_mode, call_name, format_pnl_call
 
     exec_mode, effective_mode, mode_reason = _resolve_run_execution_mode(pnl, requested_mode)
 
@@ -2132,7 +2132,7 @@ def task_run(params):
         # This path goes through the torch wrappers regardless of what was
         # asked for, so report PyTorch and say why if it differs (#764).
         result["pnlCall"] = format_pnl_call(
-            "run", comp.name, {"inputs": pnl_inputs, "execution_mode": pnl.ExecutionMode.PyTorch}
+            "run", call_name(module, comp), {"inputs": pnl_inputs, "execution_mode": pnl.ExecutionMode.PyTorch}
         )
         result["steppingSupport"] = stepping_support(effective_mode="PyTorch", is_autodiff=True)
         # #768: this path reports capture too, or the Run panel shows "?/?" for
@@ -2199,7 +2199,7 @@ def task_run(params):
     # #766: describe the call from the same kwargs the runner uses, so the
     # displayed source and the executed call cannot disagree.
     run_kwargs = {"inputs": pnl_inputs, "execution_mode": exec_mode}
-    pnl_call = format_pnl_call("run", comp.name, run_kwargs)
+    pnl_call = format_pnl_call("run", call_name(module, comp), run_kwargs)
     # #459: each trial's output labels, read in the run's own context.
     from app.services.output_labels import attach_output_labels, watch_output_labels
 
@@ -2303,6 +2303,7 @@ def task_run(params):
             },
         },
         "outputNames": _output_names(comp),
+        "outputPortNames": _output_port_names(comp),
         **output_labels,
         "logs": node_logs,
         "numTrials": len(trial_results),
@@ -2560,11 +2561,11 @@ def _task_learn_composition(comp, module, params, pnl):
         learn_base["learning_rate"] = float(learning_rate)
 
     # #766: same principle as the run path — render what we actually pass.
-    from app.services.executor import format_pnl_call
+    from app.services.executor import call_name, format_pnl_call
 
     pnl_call = format_pnl_call(
         "learn",
-        comp.name,
+        call_name(module, comp),
         {
             "inputs": {"inputs": pnl_inputs, "targets": pnl_targets, "epochs": epochs},
             **learn_base,
@@ -3243,6 +3244,32 @@ def _output_names(comp):
             label = raw or None
         labels.append(label or f"output[{i}]")
     return labels
+
+
+def _output_port_names(comp):
+    """The source port's name for each composition output vector (#615).
+
+    Parallel to ``_output_names``: that names the node an output comes from,
+    this names which of its ports, so a node with two outputs (a DDM's
+    DECISION_VARIABLE and RESPONSE_TIME) charts as two named series instead of
+    two with the same name. ``None`` where the port can't be found; a naming
+    failure must never break a run.
+    """
+    try:
+        cim = comp.output_CIM
+        ports = list(cim.output_ports)
+    except Exception:
+        return []
+    names = []
+    for port in ports:
+        name = None
+        try:
+            src_port, _src_node, _src_comp = cim._get_source_info_from_output_CIM(port)
+            name = getattr(src_port, "name", None) or None
+        except Exception:
+            name = None
+        names.append(name)
+    return names
 
 
 def _var_name_of(module, obj):
@@ -4756,6 +4783,7 @@ def _autodiff_observability(comp, pnl_inputs):
     ]
     num_trials = len(trial_results)
     output_names = _output_names(comp)
+    output_port_names = _output_port_names(comp)
     # #459: no per-trial hook under PyTorch; match the results to the labels.
     from app.services.output_labels import attach_output_labels
 
@@ -4764,6 +4792,7 @@ def _autodiff_observability(comp, pnl_inputs):
     results_only = {
         "results": trial_results,
         "outputNames": output_names,
+        "outputPortNames": output_port_names,
         "logs": {},
         "numTrials": num_trials,
         "executionTrace": [],
@@ -4866,6 +4895,7 @@ def _autodiff_observability(comp, pnl_inputs):
     return {
         "results": trial_results,
         "outputNames": output_names,
+        "outputPortNames": output_port_names,
         "logs": logs,
         "numTrials": num_trials,
         "executionTrace": execution_trace,

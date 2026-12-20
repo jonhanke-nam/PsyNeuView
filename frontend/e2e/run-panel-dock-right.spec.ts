@@ -136,6 +136,8 @@ test.describe("the Run panel docks on the right (#533)", { tag: "@ci" }, () => {
     expect(seen.smallestGap, "results below the inputs").toBeGreaterThan(0);
     const card = await box(page, "run-trial-card-1");
     expect(card.x + card.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+    // A run shows its finished results; Step through brings in the trace bar (#611).
+    await page.getByTestId("run-step-through").click();
     const bar = page.getByTestId("trace-bar");
     await expect(bar).toHaveAttribute("data-dock", "panel");
     const barBox = (await bar.boundingBox())!;

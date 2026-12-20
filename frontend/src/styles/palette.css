@@ -162,9 +162,9 @@
   --pnv-grid-mid: #a9b4c2;
   --pnv-grid-neg: #fbe3c9;
 
-  /* A chart's series, in order: the Run panel's trial-by-trial line charts
-     give each node the next one, and the Learn panel's loss line is the
-     first. Plotly needs real colours, so a chart reads these through
+  /* A chart's series colours: each series of a run chart takes the next
+     one, in the order below the list, and the Learn panel's loss line is
+     the first. Plotly needs real colours, so a chart reads these through
      utils/paletteColor.ts rather than writing var(). */
   --pnv-chart-1: #1a73e8;
   --pnv-chart-2: #e8710a;
@@ -174,6 +174,17 @@
   --pnv-chart-6: #e52592;
   --pnv-chart-7: #00796b;
   --pnv-chart-8: #c2185b;
+  /* #615: a chart draws its first five series in 1, 2, 5, 3, 6 (blue,
+     orange, purple, green, pink: CHART_SERIES in utils/paletteColor.ts),
+     an order whose neighbours stay apart for red- and green-blind viewers
+     (chartColors.test.ts), and every series after the fifth in this grey,
+     thinner. Role colours are never line colours. */
+  --pnv-chart-other: #9aa0a6;
+  /* A chart exported as PNG or SVG (#615): white paper, dark text, light
+     grid, the same in any theme, for slides and papers. */
+  --pnv-chart-export-bg: #ffffff;
+  --pnv-chart-export-text: #202124;
+  --pnv-chart-export-grid: #e0e0e0;
 
   /* The code editor's band behind the selected node's lines, and its left
      edge. (The selected parameter's line is the primary tint, an error's

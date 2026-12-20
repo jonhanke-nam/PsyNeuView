@@ -156,6 +156,7 @@ import {
 } from "@/stores/codeEditorLookStore";
 import { StatusBarWarningsRow } from "./StatusBarWarningsSetting";
 import { CanvasMarkSizeRow, PlaySpeedRow } from "./RunTimestepSettings";
+import { RunResultsFoldRow, RunResultsViewRow } from "./RunResultsSettings";
 import { useT } from "@/i18n/language";
 import { useShortcutKeys } from "@/shortcuts/useAppShortcuts";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
@@ -257,6 +258,13 @@ export function AppearanceSection() {
         </div>
         <div style={{ marginTop: 14 }}>
           <NoticeCloseAfterRow />
+        </div>
+      </Group>
+      {/* #611: how a run's results read in the Execution tab. */}
+      <Group id="run-results" title="Run results">
+        <RunResultsViewRow />
+        <div style={{ marginTop: 14 }}>
+          <RunResultsFoldRow />
         </div>
       </Group>
       <Group id="scheduling-arrows" title="Scheduling">

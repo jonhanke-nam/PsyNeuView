@@ -39,7 +39,9 @@ async function openAndRun(page: Page): Promise<Locator> {
     panel.getByTestId("execution-run").click(),
   ]);
   await expect(panel.getByTestId("run-results-body")).toBeVisible({ timeout: 30_000 });
-  // Step once, so the value pills and Run State have something to show.
+  // Step once, so the value pills and Run State have something to show. A
+  // run shows its finished results; Step through starts stepping (#611).
+  await page.getByTestId("run-step-through").click();
   await page.getByTestId("trace-next-step").click();
   return panel;
 }
@@ -138,6 +140,7 @@ test.describe("Nothing left out of sync (#674)", { tag: "@ci" }, () => {
       page.waitForResponse((r) => r.url().endsWith("/api/model/run") && r.ok(), { timeout: 60_000 }),
       panel.getByTestId("stale-results-warning").getByRole("button", { name: "Run again" }).click(),
     ]);
+    await page.getByTestId("run-step-through").click();
     await page.getByTestId("trace-next-step").click();
     await expectRunViews(page, panel, false);
   });

@@ -106,6 +106,19 @@ steps:
         name: incongruent
       runModel: true
 
+  - id: step-through
+    anchor:
+      testid: run-step-through
+    instruct: >-
+      The results show the finished run. Press Step through, above them, to
+      replay it one timestep at a time on the graph.
+    say: >-
+      Press Step through to replay the run one step at a time.
+    done:
+      traceStepAtLeast: 0
+    act:
+      click: run-step-through
+
   - id: step-the-trace
     anchor:
       testid: trace-next-step

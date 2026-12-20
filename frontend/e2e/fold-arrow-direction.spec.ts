@@ -34,6 +34,8 @@ async function runStroop(page: Page) {
   await expect(run).toBeEnabled({ timeout: 30_000 });
   await run.click();
   await expect(page.getByTestId("run-panel").getByText(/^Trial 5( · \d+\.\d\d s)?$/)).toBeVisible({ timeout: 60_000 });
+  // A run shows its finished results; Step through gives Run State a step (#611).
+  await page.getByTestId("run-step-through").click();
 }
 
 /** Select a mechanism on the graph, for the Inspector. */

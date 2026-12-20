@@ -76,3 +76,32 @@ def test_float_arguments_do_not_render_as_binary_noise():
     call = format_pnl_call("learn", "c", {"inputs": {}, "learning_rate": 0.1 + 0.2})
     assert "0.30000000000000004" not in call
     assert "learning_rate=0.3" in call
+
+
+# #611 B4: the call line calls the model's Python variable, so it can be run.
+def test_call_name_is_the_python_variable_not_a_name_with_a_space():
+    import types
+
+    from app.services.executor import call_name
+
+    comp = pnl.Composition(name="CONFLICT MONITORING_SYSTEM")
+    module = types.SimpleNamespace(System_Conflict_Monitoring=comp, other=object())
+    assert call_name(module, comp) == "System_Conflict_Monitoring"
+
+
+def test_call_name_prefers_the_variable_named_like_the_composition():
+    import types
+
+    from app.services.executor import call_name
+
+    comp = pnl.Composition(name="stroop_model")
+    module = types.SimpleNamespace(alias=comp, stroop_model=comp)
+    assert call_name(module, comp) == "stroop_model"
+
+
+def test_call_name_without_a_variable_is_still_python():
+    from app.services.executor import call_name
+
+    comp = pnl.Composition(name="CONFLICT MONITORING_SYSTEM")
+    assert call_name(None, comp) == "CONFLICT_MONITORING_SYSTEM"
+    assert call_name(None, pnl.Composition(name="2 layer")).isidentifier()

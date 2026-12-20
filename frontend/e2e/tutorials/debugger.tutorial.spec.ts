@@ -1,7 +1,8 @@
 /**
  * Tutorial capture + verification — "Stepping with the debugger" (#666, #662).
  *
- * Runs a model, then exercises the Run Timestep bar and the Run State panel.
+ * Runs a model, steps through it, then exercises the Run Timestep bar and the
+ * Run State panel.
  *
  * IMPORTANT source dependency: the fine-grained stepping features (value pills,
  * within-trial Run State, the within-trial timestep count) are driven by PsyNeuLink's
@@ -28,8 +29,10 @@ test.describe("Tutorial: Stepping with the debugger", () => {
 
     await openExecution(page);
     await page.getByTestId("execution-run").click();
+    // A run shows its finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click({ timeout: 30000 });
 
-    // The Run Timestep bar appears once a run has produced timesteps (#609).
+    // The Run Timestep bar appears once stepping through a run starts (#609, #611).
     await expect(page.getByTestId("trace-bar-label")).toHaveText("Run Timestep", { timeout: 30000 });
     await page.waitForTimeout(800);
     await page.screenshot({ path: shot("01-trace-bar.png") });

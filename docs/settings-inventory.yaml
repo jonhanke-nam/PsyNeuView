@@ -1253,6 +1253,35 @@ settings:
       not recognised read as Below the wheel. Problem reports record each
       wait's start and stop times whatever this says.
 
+  - id: run-results-view
+    label: Appearance ▸ Run results ▸ Show results as
+    keywords: ["grid", "cards", "table", "results table", "trials"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.runResults.view)
+    control: setting-run-results-view
+    notes: >-
+      Cards (default) or Grid (#611). Cards: one card per trial in the
+      Execution tab, with "Inputs given" and "Values after this trial, in
+      the order they ran", a role-color square per row and a color key
+      above. Grid: one row per trial and one column per node (inputs and
+      outputs by default; Columns adds the internal nodes), each node's
+      port names under its name and its role color along the column's top;
+      a row opens its trial's card beneath it. In Grid the grid also takes
+      the place of the separate Results table.
+
+  - id: run-results-fold-after
+    label: Appearance ▸ Run results ▸ Fold values after
+    keywords: ["vector", "long", "show all", "fold", "collapse"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.runResults.foldAfter)
+    control: setting-run-results-fold-after
+    notes: >-
+      12 values by default, 4 to 200 (#611). A longer value in a trial card
+      shows its first values and "show all N"; a grid cell shows them and
+      how many more. A vector only one over is shown whole.
+
   - id: execution-notice-show-after
     label: Appearance ▸ Execution notice ▸ Show the notice after
     keywords: ["running", "run", "learn", "status", "notice", "delay", "timer"]

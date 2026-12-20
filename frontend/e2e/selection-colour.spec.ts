@@ -4,8 +4,8 @@
  * Stepping through Stroop: the current trial's card in Per-trial values is
  * the selection blue (it was the trace green, which read as an input node's
  * green), and the same blue rings a selected node on the graph. Each node's
- * rows carry a left band in its role colour, and the labels read "Show Δ"
- * and "Results table".
+ * rows carry a square in its role colour (#611), and the labels read "Show
+ * change from previous trial" and "Results table".
  *
  * Set SELECTION_SHOTS to a folder to also save screenshots, light and dark.
  */
@@ -51,28 +51,35 @@ for (const scheme of ["light", "dark"] as const) {
       const border = await tokenColour(page, "--pnv-selection-border");
 
       // Labels.
-      await expect(page.getByTestId("run-trial-deltas")).toHaveText("Show Δ");
+      await expect(page.getByTestId("run-trial-deltas")).toHaveText("Show change from previous trial");
       await expect(page.getByTestId("run-results-table-toggle")).toHaveText("Results table");
 
-      // Step the trace: the current trial's card is the selection blue.
+      // Step the trace: the current trial's card is the selection blue. A run
+      // shows its finished results; Step through starts stepping (#611).
+      await page.getByTestId("run-step-through").click();
       await page.getByTestId("trace-next-step").click();
       const active = page.locator('[data-testid^="run-trial-card-"][data-active="true"]');
       await expect(active).toHaveCount(1);
       await expect(active).toHaveCSS("background-color", fill);
       await expect(active).toHaveCSS("border-top-color", border);
 
-      // Show Δ, on, is the selection blue too (it was warning orange).
+      // Show change from previous trial, on, is the selection blue too (it was warning orange).
       const deltas = page.getByTestId("run-trial-deltas");
       await deltas.click();
       await expect(deltas).toHaveAttribute("aria-pressed", "true");
       await expect(deltas).toHaveCSS("background-color", fill);
       await expect(deltas).toHaveCSS("border-top-color", border);
 
-      // Each node's rows carry its role colour, as on the graph.
+      // Each node's rows carry its role colour, as on the graph: a square (#611).
       const card1 = page.getByTestId("run-trial-card-1");
-      const band = (node: string) => card1.locator(`[data-testid="run-trial-node-band"][data-node="${node}"]`).first();
-      await expect(band("color_input")).toHaveCSS("border-left-color", await tokenColour(page, "--pnv-role-input"));
-      await expect(band("color_hidden")).toHaveCSS("border-left-color", await tokenColour(page, "--pnv-role-internal"));
+      const square = (node: string) =>
+        card1
+          .locator(`[data-testid="run-trial-node-band"][data-node="${node}"]`)
+          .first()
+          .locator('[data-testid="run-role-square"] > span[aria-hidden="true"]')
+          .first();
+      await expect(square("color_input")).toHaveCSS("background-color", await tokenColour(page, "--pnv-role-input"));
+      await expect(square("color_hidden")).toHaveCSS("background-color", await tokenColour(page, "--pnv-role-internal"));
       if (SHOTS) {
         await active.scrollIntoViewIfNeeded();
         await page.getByTestId("run-panel").screenshot({ path: path.join(SHOTS, `after-${scheme}-per-trial.png`) });

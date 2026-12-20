@@ -61,6 +61,8 @@ test.describe("performance smoke (#406)", { tag: "@ci" }, () => {
     await clickTimed(runButton);
     seen.stroopRunToResults = await waitSelector(page, '[data-testid="run-trial-card-1"]');
 
+    // A run shows its finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
     const next = page.getByTestId("trace-next-step");
     await expect(next).toBeVisible({ timeout: 15_000 });
     const frames: number[] = [];

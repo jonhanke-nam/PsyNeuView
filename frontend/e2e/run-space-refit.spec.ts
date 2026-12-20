@@ -117,6 +117,8 @@ test.describe("the canvas re-fits when its space changes (#533)", { tag: "@ci" }
     await openExecution(page);
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
+    // A run shows its finished results; Step through starts the trace (#611).
+    await page.getByTestId("run-step-through").click();
     await page.getByTestId("bottom-panel-collapse").click();
     await expect(page.getByTestId("trace-bar")).toHaveAttribute("data-dock", "canvas");
     const folded = await settledView(page);
