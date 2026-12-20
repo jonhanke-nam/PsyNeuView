@@ -13,7 +13,7 @@
  *    nothing and left the setting changed, so the next unrelated rebuild
  *    applied it by surprise.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -131,7 +131,7 @@ test.describe("composition frame buttons (#194)", { tag: "@ci" }, () => {
     await Promise.all([loaded(page), viewMenu(page).selectOption({ label: "outer_comp" })]);
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/model/show-graph") && r.ok(), { timeout: 60_000 }),
-      page.locator('select:has(option[value="showgraph"])').selectOption("showgraph"),
+      layoutStyleControl(page).selectOption("showgraph"),
     ]);
     await press(page, /^Expand composition inner_comp$/);
     await expect(frame(page, "inner_comp")).toBeVisible();

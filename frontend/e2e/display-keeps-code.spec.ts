@@ -13,7 +13,7 @@ import type { Page } from "@playwright/test";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect, VIEW_OPTION_IDS } from "./test-base";
+import { mutatingTest as test, expect, VIEW_OPTION_IDS, layoutSwitchFrom } from "./test-base";
 import { BACKEND_DIR, openModel, settledBoxes, viewSelect } from "./showGraphViews";
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
@@ -86,7 +86,7 @@ async function undoes(page: Page, { typed }: Opened) {
 }
 
 async function graphOption(page: Page, label: string) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   await page.getByTestId(VIEW_OPTION_IDS[label]).click();
   await page.keyboard.press("Escape");
 }
@@ -121,7 +121,7 @@ test.describe("a display choice keeps code that isn't saved (#780)", () => {
     // A node moved by hand is in the saved layout: Auto leaves it, and Custom
     // brings it back, which a build of unsaved code has to ask for.
     const decision = canvas(page).locator(".react-flow__node-mechanismNode").filter({ hasText: "DECISION" });
-    await redraws(page, () => page.getByRole("button", { name: "Layout: Auto" }).click());
+    await redraws(page, () => layoutSwitchFrom(page, "auto").click());
     await kept(page, opened, "Layout: Custom");
     const at = async () => (await decision.getAttribute("style"))!.match(/translate\(([^)]*)\)/)![1];
     const box = (await decision.boundingBox())!;
@@ -131,10 +131,10 @@ test.describe("a display choice keeps code that isn't saved (#780)", () => {
     await page.mouse.up();
     await settledBoxes(page);
     const moved = await at();
-    await redraws(page, () => page.getByRole("button", { name: "Layout: Custom" }).click());
+    await redraws(page, () => layoutSwitchFrom(page, "custom").click());
     await kept(page, opened, "Layout: Auto");
     await expect.poll(at).not.toBe(moved);
-    await redraws(page, () => page.getByRole("button", { name: "Layout: Auto" }).click());
+    await redraws(page, () => layoutSwitchFrom(page, "auto").click());
     await kept(page, opened, "Layout: Custom again");
     await expect.poll(at).toBe(moved);
     await undoes(page, opened);

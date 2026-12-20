@@ -1,5 +1,5 @@
 /**
- * Reset panel layout: the one action behind View ▸ Reset panel layout and
+ * Reset panels: the one action behind View ▸ Panels ▸ Reset panels and
  * the button in Settings ▸ Appearance ▸ Panels.
  *
  * Every panel goes back as on a new install (stores/layoutStore.ts,
@@ -23,7 +23,7 @@ export const RESET_PANEL_LAYOUT_NOTICE_KEY = "reset-panel-layout";
 export function resetPanelLayoutMessage(): string {
   const components = loadComponentsStart() === "open" ? "open" : "folded to the icon strip";
   const legend = cornerPhrase(useLegendAnchorStore.getState().startCorner);
-  return `Panel layout reset: the graph alone at the default sizes, the Legend in ${legend}, and the Components panel ${components}.`;
+  return `Panels reset: the graph alone at the default sizes, the Legend in ${legend}, and the Components panel ${components}.`;
 }
 
 export function resetPanelLayout(): void {

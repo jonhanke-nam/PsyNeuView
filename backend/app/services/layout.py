@@ -39,6 +39,28 @@ def load_layout(model_path: str, variant: str | None = None) -> dict | None:
         return None
 
 
+def active_layout_variant(model_path: str) -> str | None:
+    """The model's active custom layout (#607), as ``save_layout``'s
+    ``variant``: ``None`` for the unsuffixed default file. Best-effort: a model
+    with no index, or one that can't be read, uses the default file."""
+    try:
+        from app.services.sidecar_index import list_layouts
+
+        active = next((e for e in list_layouts(model_path) if e.get("active")), None)
+    except Exception:  # noqa: BLE001
+        return None
+    if active is None or active.get("name") == DEFAULT_NAME:
+        return None
+    return active["name"]
+
+
+def load_active_layout(model_path: str) -> dict | None:
+    """The layout on screen (#607): the active custom layout's file, so a
+    graph edit made while another layout is chosen keeps that layout's
+    positions rather than jumping to the default file's."""
+    return load_layout(model_path, active_layout_variant(model_path))
+
+
 def save_layout(
     model_path: str,
     positions: dict | None = None,
@@ -116,6 +138,12 @@ def save_layout(
     # #541: nodes that show the nearest output label (off unless listed).
     if "nearLabels" in existing:
         data["nearLabels"] = existing["nearLabels"]
+    # #607: the layout's own name ("name", a named variant's self-describing
+    # name) and the name the user gave it in Custom ▾ ("label"), which the
+    # whitelist above used to drop on the first save.
+    for key in ("name", "label"):
+        if key in existing:
+            data[key] = existing[key]
 
     if positions is not None:
         data["positions"] = positions

@@ -11,7 +11,7 @@
  * out past its node, counts too (#507): Botvinick's WORD HIDDEN loop was cut
  * off at the normal size, so that model runs in CI as well.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -50,16 +50,13 @@ async function openLikeShowGraph(page: Page, file: string) {
   await prompt.press("Enter");
   const canvas = page.getByTestId("graph-canvas");
   await expect(canvas.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-  const layout = page
-    .locator("select")
-    .filter({ has: page.locator("option", { hasText: "Like show_graph" }) })
-    .first();
+  const layout = layoutStyleControl(page);
   if ((await layout.inputValue()) !== "showgraph") {
     // Wait for show_graph's description, so its courses are what gets
     // fitted (until then the Layered layout stands in).
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/model/show-graph") && r.ok(), { timeout: 60000 }),
-      layout.selectOption({ label: "Like show_graph" }),
+      layout.selectOption("showgraph"),
     ]);
   }
   // The relayout lands a moment after the response.

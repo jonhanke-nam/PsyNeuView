@@ -89,10 +89,9 @@ test.describe("stroop_with_lc reference model", { tag: "@ci" }, () => {
       ).toHaveCount(1);
     }
 
-    // The variant picker reflects the bundled layouts with "Default" active.
-    await expect(
-      page.getByRole("button", { name: /Layout:\s*Default/ }),
-    ).toBeVisible();
+    // It opens in its bundled layout: the layout switch says Custom (#607;
+    // the editor header's layout picker until then).
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
   });
 
   // #627: LC_objective used plain Linear, leaving a 2-element OUTCOME the LC's

@@ -11,7 +11,7 @@
  * Here EGO's PyTorch view is opened three times, each after a different model,
  * and every node must be in the same place with the same size each time.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -30,8 +30,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 const loaded = (page: Page, file?: string) =>
   page.waitForResponse(
     (r) =>
@@ -102,7 +101,7 @@ test.describe("layout determinism (#432)", { tag: "@ci" }, () => {
       // Auto Layered, Bottom-Up, as the #389 check measures it.
       const layout = layoutSelect(page);
       if ((await layout.inputValue()) !== "layered") await layout.selectOption("layered");
-      await page.getByTestId("graph-view-options-button").click();
+      await page.getByTestId("layout-automatic-menu-button").click();
       await page.getByTestId("graph-view-option-direction").selectOption("BT");
       await page.keyboard.press("Escape");
       await expect(canvas(page).getByText("COMBINED SCORES", { exact: true })).toBeVisible({ timeout: 60_000 });

@@ -135,7 +135,7 @@ test.describe("the app's own tooltip everywhere (#662)", { tag: "@ci" }, () => {
     await expectTipOnFocus(page, firstTipControl(page.getByTestId("app-toolbar")), "the main toolbar");
     await expectTipOnFocus(page, page.getByTestId("settings-button"), "Settings");
     // Graph toolbar and canvas controls: zoom, Fit, lock, Legend.
-    await expectTipOnFocus(page, page.getByTestId("layout-style"), "Layout style");
+    await expectTipOnFocus(page, page.getByTestId("layout-switch-custom"), "Custom, in the layout switch");
     // Zoom in or out, whichever is not disabled (a small graph fits at the largest zoom).
     await expectTipOnFocus(page, page.locator(":is(.react-flow__controls-zoomin, .react-flow__controls-zoomout):not([disabled])").first(), "Zoom");
     await expectTipOnFocus(page, page.locator(".pnv-controls-fit"), "Fit");

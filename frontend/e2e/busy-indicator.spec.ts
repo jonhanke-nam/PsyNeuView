@@ -345,6 +345,7 @@ test.describe("Busy wheel (#38)", { tag: "@ci" }, () => {
     expect(area?.width).toBe(page.viewportSize()?.width);
     const before = centre(await box(page, "busy-wheel-box"));
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-list").getByTestId("layout-menu-panel-graph").click();
     await expect(page.getByTestId("graph-canvas")).toBeHidden();
     await expectNear(centre(await box(page, "busy-wheel-box")), before);

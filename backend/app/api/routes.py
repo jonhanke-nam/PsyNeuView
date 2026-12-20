@@ -74,7 +74,7 @@ from app.services import sandbox, worker_crashes
 from app.services import run_progress
 from app.services import model_compare
 from app.services import trained_weights
-from app.services.layout import load_layout, save_layout, stamp_demo_origin, sidecar_path
+from app.services.layout import active_layout_variant, load_active_layout, load_layout, save_layout, stamp_demo_origin, sidecar_path
 from app.services.labels import load_labels, save_labels, labels_path
 from app.services.sidecar_index import (
     INDEX_SUFFIX,
@@ -84,11 +84,15 @@ from app.services.sidecar_index import (
     create_variant,
     delete_variant,
     duplicate_variant,
+    layout_file_state,
     list_sidecars,
+    new_layout,
+    put_layout_file,
     other_settings_name,
     rename_variant,
     reorder,
     set_active,
+    set_layout_label,
     set_placement,
 )
 from app.services import app_settings
@@ -1001,6 +1005,31 @@ class SidecarRenameRequest(BaseModel):
     new_name: str
 
 
+class LayoutLabelRequest(BaseModel):
+    """Name a custom layout (#607)."""
+    file_path: str
+    name: str
+    label: str
+
+
+class LayoutFileRequest(BaseModel):
+    """One custom layout's file, for undo and redo (#607). ``name`` is the
+    file's token ("Default" for the default file); ``content`` None removes it."""
+    file_path: str
+    name: str
+    content: str | None = None
+
+
+class NewLayoutRequest(BaseModel):
+    """Make a new custom layout from the positions on screen (#607)."""
+    file_path: str
+    label: str
+    positions: dict
+    flatPositions: dict | None = None
+    # The name for the layout in use, when it has none yet.
+    current_label: str | None = None
+
+
 class SidecarReorderRequest(BaseModel):
     """Set the variant order for a kind (#482)."""
     file_path: str
@@ -1552,6 +1581,39 @@ async def sidecars_duplicate(request: SidecarRenameRequest):
     return _variant_op(duplicate_variant, request.file_path, request.kind, request.name, request.new_name)
 
 
+@router.post("/model/sidecars/layout-label")
+async def sidecars_layout_label(request: LayoutLabelRequest):
+    """Name a custom layout; the file keeps its name (#607)."""
+    return _variant_op(set_layout_label, request.file_path, request.name, request.label)
+
+
+@router.post("/model/sidecars/layout-file")
+async def sidecars_layout_file_get(request: LayoutFileRequest):
+    """The text of one custom layout's file, or null (#607)."""
+    return {"content": _variant_op(layout_file_state, request.file_path, request.name)}
+
+
+@router.post("/model/sidecars/put-layout-file")
+async def sidecars_put_layout_file(request: LayoutFileRequest):
+    """Put one custom layout's file back as it was, or remove it (#607)."""
+    return _variant_op(put_layout_file, request.file_path, request.name, request.content)
+
+
+@router.post("/model/sidecars/new-layout")
+async def sidecars_new_layout(request: NewLayoutRequest):
+    """A new custom layout, named, from the positions given, and shown (#607)."""
+    try:
+        return new_layout(
+            request.file_path,
+            request.label,
+            request.positions,
+            current_label=request.current_label,
+            flat_positions=request.flatPositions,
+        )
+    except VariantError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.post("/model/sidecars/reorder")
 async def sidecars_reorder(request: SidecarReorderRequest):
     return _variant_op(reorder, request.file_path, request.kind, request.names)
@@ -1772,7 +1834,7 @@ def update_param(request: UpdateParamRequest):
         return {"source": updated_source}
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -1801,7 +1863,7 @@ def update_function_type(request: UpdateFunctionTypeRequest):
         return {"source": updated_source}
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -1825,7 +1887,7 @@ def rename_port(request: RenamePortRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -1907,7 +1969,7 @@ def update_labels(request: UpdateLabelsRequest):
             status_code=400,
             detail=f"The labels were not written, so the model is unchanged: {problem}",
         )
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     response = LoadModelResponse(
         model=_attach_dangling(model, updated_source), source=updated_source, layout=layout,
     ).model_dump()
@@ -1947,7 +2009,7 @@ def rename_node(request: RenameNodeRequest):
         name_carryover.carry_over(request.file_path, {new_var: (request.var_name, new_var)})
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -1970,7 +2032,7 @@ def add_port(request: AddPortRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -1999,7 +2061,7 @@ def remove_port(request: RemovePortRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -2168,7 +2230,7 @@ def save_source_endpoint(request: SaveSourceRequest):
             source=request.source,
         )
 
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, request.source), source=request.source, layout=layout)
 
 
@@ -2792,7 +2854,7 @@ def undo_star_convert(request: UndoStarConvertRequest):
     backup.unlink()
     source = path.read_text()
     model = load_and_introspect(str(path), flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(str(path))
+    layout = load_active_layout(str(path))
     return LoadModelResponse(model=_attach_dangling(model, source), source=source, layout=layout)
 
 
@@ -2820,12 +2882,17 @@ class SaveLayoutRequest(BaseModel):
 
 @router.post("/model/save-layout")
 async def save_layout_endpoint(request: SaveLayoutRequest):
-    """Save node positions and viewport to the sidecar .pnlview.json file."""
+    """Save node positions and viewport to the sidecar .pnlview.json file.
+
+    #607: with no ``variant`` the positions go to the custom layout on
+    screen (the active one), not always the default file: a drag on a second
+    custom layout used to land in the first. ``"Default"`` names the
+    default file itself."""
     save_layout(
         request.file_path,
         request.positions,
         request.viewport,
-        request.variant,
+        request.variant if request.variant is not None else active_layout_variant(request.file_path),
         flat_positions=request.flatPositions,
         port_positions=request.portPositions,
         edge_routes=request.edgeRoutes,
@@ -3277,7 +3344,7 @@ def save_project(request: SaveProjectRequest):
             "mdfWarning": mdf_warning,
         }
 
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return {
         "model": _attach_dangling(model, request.source),
         "source": request.source,
@@ -3570,7 +3637,7 @@ def _structural_change(request: StructuralChangeRequest, path: Path):
             source=updated_source,
         )
 
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(model=_attach_dangling(model, updated_source), source=updated_source, layout=layout)
 
 
@@ -3645,7 +3712,7 @@ def convert_model(request: ConvertRequest):
         raise HTTPException(status_code=400, detail=f"Conversion failed: {e}")
 
     model = load_and_introspect(request.file_path, flat=request.flat, pytorch=request.pytorch)
-    layout = load_layout(request.file_path)
+    layout = load_active_layout(request.file_path)
     return LoadModelResponse(
         model=_attach_dangling(model, new_source),
         source=new_source,

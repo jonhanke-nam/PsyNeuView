@@ -1,6 +1,6 @@
 /**
  * Show ports (#112): ports are hidden by default, and the one Show ports
- * switch, in the graph toolbar's Advanced Graph View Options (#123), shows
+ * switch, in the graph toolbar's Nodes ▾ (#123, #607), shows
  * the port dots on the graph. The Components panel never lists Ports (#619).
  * The choice is remembered across a reload.
  */
@@ -12,10 +12,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MODEL = path.resolve(__dirname, "..", "..", "backend", "reference_models", "stroop_reference_with_lc.py");
 const SHOTS = process.env.PNV_SHOT_DIR;
 
-/** The Show ports switch lives in Advanced Graph View Options (#123): open it first. */
+/** The Show ports switch lives in the graph toolbar's menus (#123, #607): open it first. */
 async function showPortsSwitch(page: import("@playwright/test").Page) {
-  await page.getByTestId("graph-view-options-button").click();
-  await expect(page.getByTestId("graph-view-options-menu")).toBeVisible();
+  await page.getByTestId("graph-nodes-button").click();
+  await expect(page.getByTestId("graph-nodes-menu")).toBeVisible();
   return page.getByTestId("toolbar-show-ports");
 }
 

@@ -185,15 +185,26 @@ in both toolbars and their menus, while each control keeps the size it had:
 
 - `toggleColours(on)`: on is blue-tinted with a blue edge
   (`--pnv-primary-tint`, `--pnv-primary`), off is white with a grey edge
-  (`--pnv-surface`, `--pnv-border`). The graph toolbar's Layout: Auto and
-  Advanced Graph View Options ▾ and Graph Style ▾ while their panel is open, and
+  (`--pnv-surface`, `--pnv-border`). The graph toolbar's Show ▾, Nodes ▾,
+  Lines ▾ and Colors ▾ while their panel is open (#607; the layout switch's
+  half in use is tinted the same way), and
   the main toolbar's File ▾, Edit ▾ and View ▾ while their menu
   is open, and Tutorials ▾ when it is shown (#772; lit while a walkthrough runs too). The graph's view options themselves are checkboxes in
-  that panel (#123), not toggles.
+  those panels (#123, #607), not toggles.
 - `menuRowColours(current)`: the current row of a menu (a visible panel,
   the running walkthrough) is tinted, blue and
   bold; `MENU_ROW_HOVER` (`--pnv-surface-sunken`) is the grey under the
   pointer on any other row.
+
+**Toolbar groups (#607).** Both toolbars, the main one and the graph's,
+put related controls in groups, and set the groups apart by about 12 px of
+space, with no vertical lines (`ToolbarGroupGap`, `TOOLBAR_GROUP_GAP` in
+`stores/toolbarGroupsStore.ts`). Settings ▸ Appearance ▸ Toolbar ▸ Between
+groups can draw a thin line in that space instead (Space is the default).
+Controls inside a group keep the toolbar's own small gap. A new control
+joins the group it belongs to; a new group gets a `ToolbarGroupGap` before
+it, never a hand-drawn divider. The graph toolbar's groups are
+`[Automatic ▾ | Custom ▾]`, then `Show ▾`, then `Nodes ▾ Lines ▾ Colors ▾`.
 
 The toolbar's plain buttons (⚙, Save) are toolbar-sized, smaller than `secondary`, and are not a
 kind for the same reason: a kind would change the toolbar's height.

@@ -18,6 +18,7 @@ import { afterEdits, editsOut, historyTurn } from "@/utils/editQueue";
 import { asOneChange, textOfLastEdit, withTypedSince } from "@/utils/editorText";
 import { recordAction } from "@/utils/history";
 import { putBackSidecars, reloadSidecars } from "@/utils/checkpointSidecars";
+import { putLayoutFile, setActiveVariant } from "@/utils/sidecarApi";
 import { writeElementNames } from "@/utils/labels";
 import { applyView, captureView, rebuildGraphNow, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
@@ -317,6 +318,14 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     // goes back to Auto, redoing it to Custom. The nodes stay where the step
     // has them; Auto had laid them out so.
     if (crossed.some((s) => s.fromAuto)) store.setAutoLayout(!redo);
+    // #607: the layout the step was taken on comes back on screen first,
+    // Automatic or Custom and which custom layout, so its positions go to
+    // that layout and an undo never changes a layout that isn't showing.
+    // Only awaited when there is a file to write or another layout to show:
+    // the step's code goes in at once otherwise (#784), before any typing.
+    const shownBefore = { auto: store.autoLayout, active: store.sidecars?.activeLayout ?? null };
+    const layoutWork = layoutWorkFor(crossed, redo, snapshot, snapshot.filePath || store.filePath);
+    if (layoutWork) await layoutWork;
     store.setSource(snapshot.source);
     // The step's trial sets (#673), which only a build of its code would
     // otherwise bring back.
@@ -338,6 +347,13 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     } else {
       store.setNodes(snapshot.nodes);
       store.setEdges(snapshot.edges);
+    }
+    // #607/#895: another layout came on screen (Automatic ↔ Custom, or another
+    // custom layout), so every node moved: fit the view to it, as the switch
+    // itself does, so the undone layout never lands off-screen.
+    const shownNow = useModelStore.getState();
+    if (shownNow.autoLayout !== shownBefore.auto || (shownNow.sidecars?.activeLayout ?? null) !== shownBefore.active) {
+      useModelStore.setState((s) => ({ graphFitSeq: s.graphFitSeq + 1 }));
     }
 
     const filePath = snapshot.filePath || store.filePath;
@@ -361,7 +377,9 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     }
     if (filePath) {
       // The layout sidecar is written, as a node move is when it is made.
-      if (snapshot.positions) {
+      // Not for a step taken in Automatic (#607): its positions are the
+      // automatic style's, and writing them would overwrite the custom layout.
+      if (snapshot.positions && !snapshot.layout?.auto) {
         // Under the key of the view the positions belong to (#226), as a node
         // move saves them (#719): the flattened and PyTorch views have their
         // own, so an Undo there leaves the nested view's saved layout alone.
@@ -449,4 +467,57 @@ async function previewRestored(
   } catch {
     // The graph from the snapshot stays; the next edit previews again.
   }
+}
+
+/**
+ * Put the layout a step was taken on back on screen (#607): Automatic or
+ * Custom, and which custom layout, after putting back the custom layouts
+ * made, named or deleted in the steps crossed. A step from before #607 says
+ * nothing, and leaves the layout as it is. Returns a promise only when there
+ * is something to wait for (a file to write, another layout to show);
+ * switching between Automatic and Custom alone is done at once.
+ */
+function layoutWorkFor(crossed: Snapshot[], redo: boolean, step: Snapshot, filePath: string | null): Promise<void> | null {
+  const target = step.layout;
+  const files = crossed.some((s) => s.layoutFiles && s.layoutFiles.filePath === filePath);
+  const store = useModelStore.getState();
+  const otherLayout =
+    !!target && !target.auto && !!target.active && !!filePath && !!store.sidecars && store.sidecars.activeLayout !== target.active;
+  if (!files && !otherLayout) {
+    if (target && store.autoLayout !== target.auto) store.setAutoLayout(target.auto);
+    return null;
+  }
+  return (async () => {
+    if (files) await putBackLayoutFiles(crossed, redo, filePath);
+    if (otherLayout && useModelStore.getState().sidecars?.activeLayout !== target!.active) {
+      try {
+        await setActiveVariant(filePath!, "layout", target!.active!);
+        await useModelStore.getState().refreshSidecars();
+      } catch {
+        // The layout is gone (deleted outside PsyNeuView): the positions go to the one showing.
+      }
+    }
+    if (target && useModelStore.getState().autoLayout !== target.auto) useModelStore.getState().setAutoLayout(target.auto);
+  })();
+}
+
+/**
+ * Custom layouts made, named or deleted in the steps crossed (#607): undo
+ * puts each file back as it was before the oldest step, redo as it was after
+ * the newest.
+ */
+async function putBackLayoutFiles(crossed: Snapshot[], redo: boolean, filePath: string | null): Promise<void> {
+  const steps = crossed.filter((s) => s.layoutFiles && s.layoutFiles.filePath === filePath);
+  if (!steps.length || !filePath) return;
+  const ordered = redo ? steps : [...steps].reverse();
+  const files: Record<string, string | null> = {};
+  for (const s of ordered) Object.assign(files, redo ? s.layoutFiles!.after : s.layoutFiles!.before);
+  for (const [token, content] of Object.entries(files)) {
+    try {
+      await putLayoutFile(filePath, token, content);
+    } catch {
+      useNotificationStore.getState().addNotification("error", "A custom layout couldn't be put back in its file.");
+    }
+  }
+  await useModelStore.getState().refreshSidecars();
 }

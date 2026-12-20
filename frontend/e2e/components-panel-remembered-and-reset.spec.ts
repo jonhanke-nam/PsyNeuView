@@ -1,10 +1,10 @@
 /**
  * The Components panel starts as its setting says at every launch, and
- * Reset panel layout (#582, #858).
+ * Reset panels (#582, #858).
  *
  * Open or folded during a session, the panel starts next time as Settings ▸
  * Appearance ▸ Components panel ▸ "How the panel starts" says: closed, as
- * the icon strip, by default (#858). Reset panel layout (View ▸ Reset panel layout, or the
+ * the icon strip, by default (#858). Reset panels (View ▸ Panels ▸ Reset panels, or the
  * button in Settings ▸ Appearance ▸ Panels: one action) puts every panel back
  * as on a new install, says so in a notice, and the notice's Undo puts the
  * layout back.
@@ -49,6 +49,7 @@ async function reload(page: Page) {
 
 async function layoutMenu(page: Page, testId: string) {
   await page.getByTestId("layout-menu-button").click();
+  await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
   await page.getByTestId(testId).click();
   await expect(page.getByTestId("layout-menu-list")).toBeHidden();
 }
@@ -67,7 +68,7 @@ async function closeSettings(page: Page) {
 const opened = (page: Page) => page.getByTestId("palette-sidebar").getByTestId("palette-fold");
 const folded = (page: Page) => page.getByTestId("palette-sidebar").getByTestId("palette-strip-expand");
 
-test.describe("the Components panel starts as its setting says, and Reset panel layout (#582, #858)", { tag: "@ci" }, () => {
+test.describe("the Components panel starts as its setting says, and Reset panels (#582, #858)", { tag: "@ci" }, () => {
   test("opened during a session, it starts closed again at the next launch (#858)", async ({ page }) => {
     await openApp(page);
     // A fresh launch starts as the icon strip (the default starting setting).
@@ -89,7 +90,7 @@ test.describe("the Components panel starts as its setting says, and Reset panel 
     expect(await page.evaluate((k) => localStorage.getItem(k), START_KEY)).toBeNull();
   });
 
-  test("View ▸ Reset panel layout returns the defaults, says so, and its Undo puts them back", async ({ page }) => {
+  test("View ▸ Panels ▸ Reset panels returns the defaults, says so, and its Undo puts them back", async ({ page }) => {
     await page.addInitScript(([sizesKey, dockKey]) => {
       if (sessionStorage.getItem("seeded") === null) {
         localStorage.setItem(sizesKey, JSON.stringify([500, 700]));
@@ -100,16 +101,16 @@ test.describe("the Components panel starts as its setting says, and Reset panel 
     }, [OUTER_SIZES_KEY, DOCK_KEY]);
     await openApp(page);
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-preset-everything").click();
     await expectPanels(page, EVERYTHING);
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "right");
 
     await layoutMenu(page, "layout-menu-reset-panels");
     await expectPanels(page, GRAPH_ONLY);
-    const notice = page.getByTestId("notification-message").filter({ hasText: "Panel layout reset" });
+    const notice = page.getByTestId("notification-message").filter({ hasText: "Panels reset" });
     await expect(notice).toContainText(
-      "Panel layout reset: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel folded to the icon strip.",
+      "Panels reset: the graph alone at the default sizes, the Legend in the top-left corner, and the Components panel folded to the icon strip.",
     );
     expect(await page.evaluate((k) => localStorage.getItem(k), OUTER_SIZES_KEY)).toBeNull();
     expect(await page.evaluate((k) => localStorage.getItem(k), DOCK_KEY)).toBeNull();
@@ -128,7 +129,7 @@ test.describe("the Components panel starts as its setting says, and Reset panel 
     await expectPanels(page, GRAPH_ONLY);
     // Shown again, the Inspector panel is at the bottom.
     await page.getByTestId("layout-menu-button").click();
-    await page.getByTestId("view-menu-layouts").click(); // View ▸ Layouts (#712)
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-preset-everything").click();
     await expect(page.getByTestId("bottom-panel-dock")).toHaveAttribute("data-dock", "bottom");
   });
@@ -153,7 +154,7 @@ test.describe("the Components panel starts as its setting says, and Reset panel 
     await page.getByTestId("setting-reset-panel-layout").click();
     await closeSettings(page);
     await expect(opened(page)).toBeVisible();
-    await expect(page.getByTestId("notification-message").filter({ hasText: "Panel layout reset" })).toContainText(
+    await expect(page.getByTestId("notification-message").filter({ hasText: "Panels reset" })).toContainText(
       "the Components panel open.",
     );
     await reload(page);

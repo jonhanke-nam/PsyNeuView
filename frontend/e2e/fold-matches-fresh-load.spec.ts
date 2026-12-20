@@ -14,7 +14,7 @@
  *  - from the PyTorch view, in the Layered layout;
  *  - in the nested view, in a Custom layout with a node moved and saved.
  */
-import { mutatingTest as test, expect, closePalette, fitGraph } from "./test-base";
+import { mutatingTest as test, expect, closePalette, fitGraph, layoutToggle, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
@@ -44,7 +44,7 @@ let EGO = egoCopy();
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewMenu = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
-const layoutMenu = (page: Page) => page.locator('select:has(option[value="showgraph"])').first();
+const layoutMenu = (page: Page) => layoutStyleControl(page);
 
 /** Every model load the page sends, counted from the start of the test. */
 function countLoads(page: Page) {
@@ -74,7 +74,7 @@ async function openEgo(page: Page) {
   await settle(page);
 }
 
-async function choose(page: Page, menu: ReturnType<typeof viewMenu>, value: string) {
+async function choose(page: Page, menu: { selectOption: (value: string) => Promise<unknown> }, value: string) {
   await startClock(page);
   await menu.selectOption(value);
   await settle(page);
@@ -110,7 +110,7 @@ async function drawn(page: Page) {
       // Rounded to a tenth of a pixel: the same course, written alike.
       edges[e.getAttribute("data-id") ?? ""] = d.replace(/-?\d+\.\d+/g, (x) => Number(x).toFixed(1));
     }
-    const status = [...document.querySelectorAll("button")].map((b) => b.textContent ?? "").find((t) => /^Layout: /.test(t)) ?? "";
+    const status = document.querySelector('[data-testid="layout-switch"]')?.getAttribute("data-mode") ?? "";
     return { nodes, edges, status };
   });
 }
@@ -193,17 +193,17 @@ test.describe("folding draws the same from kept answers as from fresh builds (#4
         await press(page, "Expand composition EM");
       }
     };
-    const toggle = page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
+    const toggle = layoutToggle(page);
     // First make the layout Custom and move PREDICTION; its place is saved,
     // so each time through below opens that way.
     await openEgo(page);
     await nestedWithEmOpen(page);
-    if ((await toggle.textContent())?.includes("Auto")) {
+    if ((await page.getByTestId("layout-switch").getAttribute("data-mode")) === "auto") {
       await startClock(page);
       await toggle.click();
       await settle(page);
     }
-    await expect(toggle).toHaveText("Layout: Custom");
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
     await fitGraph(page);
     const box = (await canvas(page).locator('.react-flow__node[data-id="PREDICTION"]').boundingBox())!;
     const [gx, gy] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -231,7 +231,7 @@ test.describe("folding draws the same from kept answers as from fresh builds (#4
 
     await sameAsFresh(page, async (page) => {
       await nestedWithEmOpen(page);
-      await expect(toggle).toHaveText("Layout: Custom");
+      await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
     });
   });
 });

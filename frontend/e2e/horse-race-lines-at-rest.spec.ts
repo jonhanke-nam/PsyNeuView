@@ -18,7 +18,7 @@
 import type { Locator, Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import { readGeometry } from "./nothingHiddenRead";
 import { scoreGeometry } from "../src/utils/nothingHidden";
 
@@ -117,8 +117,8 @@ test("the horse race opens with every line at rest and no two line ends on one p
   await expect.poll(async () => (await strokes(page)).filter((l) => l.stroke.includes("--pnv-edge-hover")).length).toBe(0);
 
   // In the other layouts it shows, too.
-  const layout = page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
-  const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+  const layout = layoutStyleControl(page);
+  const custom = layoutSwitchFrom(page, "custom");
   if (await custom.isVisible().catch(() => false)) await custom.click();
   for (const style of ["layered", "showgraph"]) {
     await layout.selectOption(style);

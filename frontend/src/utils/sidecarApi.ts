@@ -18,6 +18,10 @@ export type SidecarVariant = {
   // distinctly in the dropdown rather than silently dropped.
   missing?: boolean;
   order?: number;
+  /** A custom layout's name as the user gave it (#607); layouts only. */
+  label?: string | null;
+  /** The layout file's token, "Default" for the unsuffixed file (#607); layouts only. */
+  token?: string | null;
 };
 
 // Where a model's sidecars physically live (#933). `perModel` is the explicit
@@ -157,4 +161,40 @@ export function saveLabelsVariant(
   variant?: string,
 ) {
   return post("/api/model/save-labels", { file_path: filePath, labels, variant: variant ?? null });
+}
+
+// ── Custom layouts by name (#607) ────────────────────────────────────────
+
+/** Name a custom layout. The file keeps its name; the default file can be named too. */
+export function setLayoutLabel(filePath: string, name: string, label: string): Promise<SidecarView> {
+  return post("/api/model/sidecars/layout-label", { file_path: filePath, name, label });
+}
+
+/**
+ * A new custom layout called `label`, from `positions`, shown at once.
+ * `currentLabel` names the layout in use first, when it has no name yet.
+ */
+export function newCustomLayout(
+  filePath: string,
+  label: string,
+  positions: Record<string, { x: number; y: number }>,
+  opts: { currentLabel?: string | null; flatPositions?: Record<string, { x: number; y: number }> } = {},
+): Promise<SidecarView> {
+  return post("/api/model/sidecars/new-layout", {
+    file_path: filePath,
+    label,
+    positions,
+    current_label: opts.currentLabel ?? null,
+    flatPositions: opts.flatPositions ?? null,
+  });
+}
+
+/** The text of one custom layout's file (by its token), or null: for undo. */
+export async function layoutFileText(filePath: string, token: string): Promise<string | null> {
+  return (await post<{ content: string | null }>("/api/model/sidecars/layout-file", { file_path: filePath, name: token })).content;
+}
+
+/** Put one custom layout's file back as it was, or remove it (null): undo and redo. */
+export function putLayoutFile(filePath: string, token: string, content: string | null): Promise<SidecarView> {
+  return post("/api/model/sidecars/put-layout-file", { file_path: filePath, name: token, content });
 }

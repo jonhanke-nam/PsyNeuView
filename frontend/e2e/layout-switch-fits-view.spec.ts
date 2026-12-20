@@ -1,16 +1,17 @@
 /**
- * Switching Layout between Auto and Custom, and Reset Custom Layout, fit the
- * view to the result (#895).
+ * Switching between Automatic and Custom, and Custom ▾ ▸ Rearrange from the
+ * automatic style… (Reset Custom Layout until #607), fit the view to the
+ * result (#895).
  *
  * The horse race is opened with a Custom layout far from where Auto puts it:
  * the saved positions sit tens of thousands of pixels away. Switching to Auto
  * moved every node near the origin but left the view on the old spot, so the
  * graph landed off-screen ("4 nodes off-screen · Fit"). Now each switch, and
- * Reset Custom Layout, frames the new layout: every node is in view and the
- * off-screen badge is gone. The layout style is the default, Like show_graph,
+ * Rearrange, frames the new layout: every node is in view and the
+ * off-screen badge is gone. The layout style is the default, Standard,
  * as in the report.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, answeringOk } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -36,7 +37,7 @@ function farCustomCopy(): string {
 }
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
-const toggle = (page: Page) => page.getByTestId("layout-auto-toggle");
+const mode = (page: Page) => page.getByTestId("layout-switch");
 
 /** How many nodes are wholly inside the canvas, and how many there are. */
 function nodesInView(page: Page): Promise<{ inside: number; total: number }> {
@@ -70,7 +71,7 @@ async function expectWholeGraphInView(page: Page, when: string) {
   await expect(page.getByTestId("offscreen-nodes-indicator"), `${when}: no off-screen badge`).toHaveCount(0);
 }
 
-test("switching Layout Auto/Custom and Reset Custom Layout fit the view (#895)", { tag: "@ci" }, async ({ page }) => {
+test("switching Automatic/Custom and Rearrange fit the view (#895, #607)", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
@@ -83,27 +84,28 @@ test("switching Layout Auto/Custom and Reset Custom Layout fit the view (#895)",
   await page.getByRole("button", { name: /^Skip$/ }).click({ timeout: 5000 }).catch(() => {});
   await expect(canvas(page).locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
   // It opens in its saved Custom layout, fitted.
-  await expect(toggle(page)).toHaveText("Layout: Custom");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
   await expectWholeGraphInView(page, "opened in Custom");
   const custom = await firstNodeData(page);
 
   // Custom → Auto: the graph moves near the origin, and the view follows it.
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveText("Layout: Auto");
+  await page.getByTestId("layout-switch-automatic").click();
+  await expect(mode(page)).toHaveAttribute("data-mode", "auto");
   await expect.poll(() => firstNodeData(page), { timeout: 30_000 }).not.toBe(custom);
   await expectWholeGraphInView(page, "Custom → Auto");
   const auto = await firstNodeData(page);
 
   // Auto → Custom: back to the saved positions far away, and the view goes there.
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveText("Layout: Custom");
+  await page.getByTestId("layout-switch-custom").click();
+  await expect(mode(page)).toHaveAttribute("data-mode", "custom");
   await expect.poll(() => firstNodeData(page), { timeout: 30_000 }).not.toBe(auto);
   await expectWholeGraphInView(page, "Auto → Custom");
 
-  // Reset Custom Layout lays it out near the origin again, and the view follows.
+  // Rearrange lays it out near the origin again, after asking, and the view follows.
   const backInCustom = await firstNodeData(page);
-  await page.getByTestId("layout-reset").click();
-  await expect(toggle(page)).toHaveText("Layout: Custom");
+  await page.getByTestId("layout-custom-menu-button").click();
+  await answeringOk(page, () => page.getByTestId("layout-reset").click());
+  await expect(mode(page)).toHaveAttribute("data-mode", "custom");
   await expect.poll(() => firstNodeData(page), { timeout: 30_000 }).not.toBe(backInCustom);
-  await expectWholeGraphInView(page, "Reset Custom Layout");
+  await expectWholeGraphInView(page, "Rearrange");
 });

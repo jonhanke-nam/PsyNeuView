@@ -134,9 +134,9 @@ test("toolbar row and menus, for review", async ({ page }) => {
   await page.getByTestId("layout-menu-button").hover();
   await expect(page.getByTestId("layout-menu-list")).toBeVisible();
   await shot("view-menu");
-  await page.getByTestId("view-menu-layouts").hover();
-  await expect(page.getByTestId("view-menu-layouts-list")).toBeVisible();
-  await shot("view-layouts-submenu");
+  await page.getByTestId("view-menu-panels").hover();
+  await expect(page.getByTestId("view-menu-panels-list")).toBeVisible();
+  await shot("view-panels-submenu");
   await page.getByTestId("walkthrough-menu").hover();
   await expect(page.getByTestId("walkthrough-menu-list")).toBeVisible();
   await shot("tutorials-menu");

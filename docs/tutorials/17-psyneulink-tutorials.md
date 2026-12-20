@@ -198,7 +198,7 @@ response too. With Keep placing (#696), a component stays picked up after
 it is placed, and clicking it again keeps it picked (#717). So each
 mechanism is put down with **Esc** or **Done** before it is renamed (while
 it is picked up, a click on the graph adds another), and the second
-projection is put down before the layout step. **Reset Custom Layout** then draws the model the standard way,
+projection is put down before the layout step. **Custom ▾ ▸ Rearrange from the automatic style…** then draws the model the standard way,
 `colors` and `words` at the bottom and `response` on top.
 
 Then the notebook's two trials, in the **Execution** tab. Congruent, blue ink and

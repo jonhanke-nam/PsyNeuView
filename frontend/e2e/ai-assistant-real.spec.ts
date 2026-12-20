@@ -418,9 +418,24 @@ test.describe("AI assistant, for real (#179)", { tag: ["@ci", "@assistant"] }, (
     await send(page, "take your time");
     await expect(page.getByTestId("assistant-stop")).toBeEnabled();
     await expect(page.getByTestId("assistant-turn-state")).toHaveText("Working…");
+    // "Stopping…" lasts one round trip: the server ends a stopped turn at
+    // once. Polling for it raced the next poll and lost on a slower page, so
+    // every state the line shows is recorded from before the click.
+    await page.evaluate(() => {
+      const read = () => document.querySelector('[data-testid="assistant-turn-state"]')?.textContent ?? "";
+      const seen: string[] = [read()];
+      (window as unknown as { __turnStates: string[] }).__turnStates = seen;
+      new MutationObserver(() => {
+        const now = read();
+        if (now !== seen[seen.length - 1]) seen.push(now);
+      }).observe(document.body, { childList: true, characterData: true, subtree: true });
+    });
     await page.getByTestId("assistant-stop").click();
-    await expect(page.getByTestId("assistant-turn-state")).toHaveText("Stopping…");
     await expect(page.getByTestId("assistant-turn-state")).toHaveText("Stopped.", { timeout: 15_000 });
+    const states = await page.evaluate(() => (window as unknown as { __turnStates: string[] }).__turnStates);
+    expect(states[0]).toBe("Working…");
+    expect(states, "Stopping… shows after the click").toContain("Stopping…");
+    expect(states.indexOf("Stopping…"), "Stopping… comes before Stopped.").toBeLessThan(states.lastIndexOf("Stopped."));
     await expect(page.getByTestId("assistant-stop")).toBeDisabled();
     // The reply that came back after Stop was discarded.
     await expect(page.getByTestId("assistant-reply")).toHaveCount(0);

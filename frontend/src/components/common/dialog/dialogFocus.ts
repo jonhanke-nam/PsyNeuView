@@ -17,7 +17,7 @@
  *    cycle through its controls and never reach the page behind the scrim.
  *    Only the dialog opened last traps: a dialog over Settings has the keys,
  *    Settings gets them back when it closes. A panel that is not modal
- *    (History, Advanced Graph View Options) takes the focus but does not
+ *    (History, the graph toolbar's menus) takes the focus but does not
  *    trap; the page beside it stays reachable.
  *  - **On close**, gives the focus back to what had it — or, if that has gone
  *    (a menu item that opened the dialog, and closed with its menu), to the

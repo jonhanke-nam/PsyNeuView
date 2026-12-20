@@ -11,7 +11,7 @@
  * Here the save's answer is held back, so the window is as wide as we like,
  * and the layout is asked for inside it.
  */
-import { readOnlyTest as test, expect, saveModel } from "./test-base";
+import { readOnlyTest as test, expect, saveModel, layoutStyleControl } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -51,6 +51,11 @@ test("the Like show_graph layout asked during a save still gets its answer (#160
   await page.keyboard.insertText(`${BASE}\n${ADDED_NODE}\n`);
   await expect(page.locator('.react-flow__node[data-id^="extra_mech"]')).toBeVisible({ timeout: 60_000 });
 
+  // Standard (Like show_graph) is the usual style now (#607): start from
+  // another, so picking it below asks show_graph.
+  await layoutStyleControl(page).selectOption("layered");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
+
   // The save reaches the server and is done there, but its answer waits until
   // the layout has been asked for: the page still names the preview.
   let saved!: () => void;
@@ -69,7 +74,11 @@ test("the Like show_graph layout asked during a save still gets its answer (#160
   expect(readFileSync(model, "utf8")).toContain("extra_mech");
 
   const answer = page.waitForResponse((r) => r.url().includes("/api/model/show-graph"));
-  await page.locator("select").filter({ hasText: "Like show_graph" }).first().selectOption("showgraph");
+  // The busy strip lies over the graph toolbar while the save is out, so the
+  // pick is made on the elements themselves, as the old native select was
+  // (Automatic ▾ ▸ Standard; #607).
+  await page.getByTestId("layout-automatic-menu-button").dispatchEvent("click");
+  await page.getByTestId("layout-style-option-showgraph").dispatchEvent("click");
   const graph = await answer;
   release();
 

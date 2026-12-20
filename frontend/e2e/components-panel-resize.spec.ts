@@ -10,7 +10,7 @@
  *   480 px and 40% of the window; it is remembered across a reload.
  * - Double-click the line, or Home on it, for the default 260 px. ←/→ change
  *   it by 16 px, with Shift by 64.
- * - Settings ▸ Appearance ▸ Panels ▸ Reset panel layout forgets it too.
+ * - Settings ▸ Appearance ▸ Panels ▸ Reset panels forgets it too.
  * - The graph is not re-fitted (its zoom stays), the strip keeps its own
  *   width and has no resize line, and long names re-flow at the new width.
  */
@@ -197,7 +197,7 @@ test.describe("Components panel: resizable open panel (#718)", { tag: "@ci" }, (
     await expect.poll(grip, { message: "the grip shows on hover" }).toBe("1");
   });
 
-  test("Reset panel layout forgets the width; the strip keeps its own width with no resize line", async ({ page }) => {
+  test("Reset panels forgets the width; the strip keeps its own width with no resize line", async ({ page }) => {
     await open(page);
     await dragEdge(page, 140);
     await expect.poll(() => panelWidth(page)).toBe(400);

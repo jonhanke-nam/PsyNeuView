@@ -127,6 +127,31 @@ export interface Snapshot {
    * `after`. Null is no file.
    */
   elementNames?: { filePath: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+  /**
+   * The layout on screen at this step (#607): Automatic or Custom, and which
+   * custom layout. Undo and redo bring it back on screen before its
+   * positions, so an undo never changes a layout that isn't showing, and
+   * switching layouts (or between Automatic and Custom) is a step of its own.
+   */
+  layout?: LayoutOnScreen;
+  /**
+   * The step made, named or deleted a custom layout (#607): the files it
+   * touched, by token, as they were before and after (null: no file). Undo
+   * writes `before` back, redo `after`.
+   */
+  layoutFiles?: { filePath: string; before: Record<string, string | null>; after: Record<string, string | null> };
+}
+
+/** Which layout is on screen (#607). `active` is the custom layout's name; null before the model has one. */
+export interface LayoutOnScreen {
+  auto: boolean;
+  active: string | null;
+}
+
+/** Whether two steps show the same layout; a step from before #607 has none, and matches any. */
+export function sameLayoutOnScreen(a: LayoutOnScreen | undefined, b: LayoutOnScreen | undefined): boolean {
+  if (!a || !b) return true;
+  return a.auto === b.auto && (a.auto || a.active === b.active);
 }
 
 /** How a save came about. */
@@ -526,7 +551,10 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       !(snapshot.moves && !samePositions(lastEntry, snapshot)) &&
       !(snapshot.reshapes && !sameRoutes(lastEntry.edgeRoutes, snapshot.edgeRoutes)) &&
       // Element names change no code and no graph: the step is the names (#827).
-      !snapshot.elementNames
+      !snapshot.elementNames &&
+      !snapshot.layoutFiles &&
+      // A switch of layout is a step, though the graph is the same (#607).
+      sameLayoutOnScreen(lastEntry.layout, snapshot.layout)
     ) return;
 
     // The redo steps are about to go; the current step may hold its code as a
@@ -541,7 +569,9 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
       now - state.lastPushTime < state.batchWindowMs &&
       snapshot.description &&
       lastEntry.description &&
-      getBatchKey(lastEntry.description) === getBatchKey(snapshot.description)
+      getBatchKey(lastEntry.description) === getBatchKey(snapshot.description) &&
+      // Steps on different layouts are never one step (#607).
+      sameLayoutOnScreen(lastEntry.layout, snapshot.layout)
     ) {
       // Replace the last entry instead of adding a new one. A reshape that
       // left Auto still did once merged with the next one (#164).

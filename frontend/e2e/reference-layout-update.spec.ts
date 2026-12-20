@@ -62,7 +62,7 @@ async function openReference(page: Page, title: string) {
 const notice = (page: Page) => page.getByTestId("layout-update-notice");
 
 test.describe("an older saved reference layout is pointed out (#524)", { tag: "@ci" }, () => {
-  test("Keep mine changes nothing and stops asking; Custom says the style applies in Auto", async ({ page }) => {
+  test("Keep mine changes nothing and stops asking", async ({ page }) => {
     test.setTimeout(240_000);
     await page.goto("/");
     const layoutFile = await staleWorkingCopy(page, "Botvinick_conflict_monitoring_model");
@@ -72,10 +72,9 @@ test.describe("an older saved reference layout is pointed out (#524)", { tag: "@
     await expect(page.getByTestId("layout-update-message")).toHaveText(
       "This model's layout was saved on Oct 6; the reference layout has since been updated.",
     );
-    // Custom: the layout style says it applies in Auto.
-    await expect(page.getByRole("button", { name: "Layout: Custom" })).toBeVisible();
-    await expect(page.getByTestId("layout-style-applies")).toHaveText("applies in Auto");
-    await expect(page.getByTestId("layout-style")).toHaveAttribute("data-applies", "in-auto");
+    // It opens in its saved layout: the switch says Custom (#607).
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
+    await expect(page.getByTestId("layout-switch-custom")).toHaveAttribute("aria-pressed", "true");
 
     await page.getByTestId("layout-update-keep").click();
     await expect(notice(page)).toHaveCount(0);

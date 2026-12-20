@@ -376,7 +376,7 @@ describe("the bottom panel's dock (#533)", () => {
   });
 });
 
-describe("Reset panel layout (#582)", () => {
+describe("Reset panels (#582)", () => {
   beforeEach(() => {
     const items = new Map<string, string>();
     vi.stubGlobal("localStorage", {

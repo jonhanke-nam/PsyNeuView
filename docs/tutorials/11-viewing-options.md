@@ -11,45 +11,58 @@ How to control what the graph shows — layout, nesting, and the Nested (all com
 
 The graph toolbar controls how the model is drawn:
 
-- **Layout: Auto / Custom** — auto-layout vs. your hand-arranged positions, plus
-  **Reset Custom Layout** and the layout (**Like show_graph**, **Layered**, …).
-  Bending an arrow, or dragging one of its ends, shapes that arrow only: in
-  Auto it switches the layout to Custom where it stands, and no node moves.
-  The arrow's shape is saved with the layout, and Undo takes it back.
-- **Advanced Graph View Options ▾** — one panel that stays open while you
-  change things, grouped as **Nodes** (names, type and role tags, full type
-  names, colour by role, dimensions, run order, show ports, expand or collapse
-  all), **Layout** (direction such as **Bottom-Up**, flips), **Lines** (line
-  style, direction arrows, line names, spreading shared lines) and **What the
-  graph shows** (controller, learning, interface nodes, inactive lines).
-  Escape, a click outside or its × closes it. The dashed scheduling arrows are
-  hidden by default; turn them on in Settings ▸ Appearance.
-  By default a node shows just its name, as `show_graph()` draws it, with its
-  role in the outline colour; **Type and role tags** adds each node's tags and
-  its function (for example `f: Logistic`), and is remembered once you choose.
-- **Graph Style ▾** — beside it, the graph's colors and sizes (the Style tab
-  until #863): **Node Role Colors** and **Edge Colors** (pick, then **Apply**;
-  **Reset** goes back to show_graph's colors), **Arrows** (arrowhead size and
-  placement) and **Edge Spacing**, which change the graph as you move them.
-  The line width, the gap between lines and nodes, and the node outlines are
-  in Settings ▸ Appearance; the panel links to each. It closes like Advanced
-  Graph View Options.
+- **[Automatic ▾ | Custom ▾]**, the layout switch. "Layout" means where the
+  nodes are. Click **Automatic** or **Custom** to switch; the ▾ beside each
+  opens its menu.
+  - **Automatic ▾** picks the automatic style for this model: **Standard**
+    (the arrangement PsyNeuLink's `show_graph()` draws, the default) or
+    **Layered**, and Layered's **Direction**. The button says "Automatic"
+    in the default style and "Automatic: Layered" otherwise. The default for
+    every model is in Settings ▸ Appearance. (Radial and Force are developer
+    styles, listed in Developer mode.)
+  - **Custom** is your own node positions, kept as you move nodes; switch to
+    Automatic and back without losing them. **Custom ▾** lists a model's
+    custom layouts once it has two, makes a **New custom layout…** (the
+    first time, you name both: the one you had starts as "Original"), and
+    renames or deletes them. It also holds **Rearrange from the automatic
+    style…**, **Flip up–down**, **Flip left–right** and **Tidy inputs and
+    outputs**; each asks first, and Undo puts the nodes back.
+  - Bending an arrow, or dragging one of its ends, shapes that arrow only:
+    in Automatic it switches to Custom where it stands, and no node moves.
+    The arrow's shape is saved with the layout, and Undo takes it back.
+- **Show ▾** — what the graph shows: the controller, learning, interface
+  nodes (CIMs) and inactive lines. Each rebuilds the graph.
+- **Nodes ▾** — names, type and role tags (with **Full type names** under
+  them), color by role, dimensions, run order, ports, and expand or collapse
+  all. By default a node shows just its name, as `show_graph()` draws it,
+  with its role in the outline color; **Type and role tags** adds each
+  node's tags and its function (for example `f: Logistic`).
+- **Lines ▾** — the line style (Angled, Step, Smooth), direction arrows with
+  their size and placement, line names, spreading shared lines and the gap
+  between them. The dashed scheduling arrows, the line width and the gap
+  between lines and nodes are in Settings ▸ Appearance; the menu links there.
+- **Colors ▾** — the color for each kind of node and line (pick, then
+  **Apply**; **Reset** goes back to show_graph's colors).
+
+Each menu stays open while you change several things; Escape, a click
+outside, its button or its × closes it. Every choice is remembered the next
+time PsyNeuView opens.
 - The **view selector** (the composition dropdown) — switch between one
   composition's own view (the outermost shows the whole model, with nested
   compositions folded) and the **Nested (all compositions)** view (below).
 
 ## Which panels show
 
-The **View** menu shows or hides the graph, the code editor and the
+**View ▸ Panels** shows or hides the graph, the code editor and the
 Inspector panel, and opens or folds the Components panel, and each has its own
-key (⌘1 to ⌘4). **View ▸ Layouts** sets several at once: Graph only, Code +
-Graph, Graph + Inspector, or Everything. The Components panel is never hidden: folded, it is the icon strip, and
-the arrow tab on its right edge (or ⌘4, or View ▸ Components panel (open)) opens it again. One of the graph, the
+key (⌘1 to ⌘4). Below them in the same submenu, an arrangement sets several at
+once: Graph only, Code + Graph, Graph + Inspector, or Everything. The Components panel is never hidden: folded, it is the icon strip, and
+the arrow tab on its right edge (or ⌘4, or View ▸ Panels ▸ Components panel (open)) opens it again. One of the graph, the
 code editor and the Inspector panel normally stays on screen; a notice says so
 if you try to hide the last one.
 
 Every panel opens next time as you left it, the Components panel included,
-open or folded. **View ▸ Reset panel layout** (also a button in Settings ▸
+open or folded. **View ▸ Panels ▸ Reset panels** (also a button in Settings ▸
 Appearance ▸ Panels) puts them all back as on a new install: the graph alone
 at the default sizes, and the Components panel as **How the panel starts**
 says. A notice says what was reset, with an Undo.
@@ -90,10 +103,10 @@ composition, the Inspector shows its
 
 ## What you can expect
 
-- [x] Layout can be **auto** or your **custom** arrangement, with a reset and
-      direction options.
-- [x] Advanced Graph View Options shows or hides roles, names, ports, arrows,
-      and more, and stays open while you change several.
+- [x] The layout is **Automatic** or your **Custom** arrangement, with
+      styles, direction, flips and Rearrange, all undoable.
+- [x] Show ▾, Nodes ▾, Lines ▾ and Colors ▾ show or hide roles, names,
+      ports, arrows and more, and stay open while you change several.
 - [x] **Nested (all compositions)** inlines nested compositions into one graph;
       picking a composition goes back to its own view.
 - [x] Inlined nodes carry **provenance** back to their source composition.

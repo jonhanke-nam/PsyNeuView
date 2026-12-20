@@ -28,9 +28,10 @@ export const LAYOUT_SPACING_KEY = "psyneuview.graph.layoutSpacing";
 export const DEFAULT_LAYOUT_SPACING: LayoutSpacing = "default";
 
 export const LAYOUT_SPACINGS: { id: LayoutSpacing; label: string }[] = [
-  { id: "default", label: "Compact for Layered; show_graph's own for Like show_graph" },
+  { id: "default", label: "Compact for Layered; show_graph's own for Standard" },
   { id: "compact", label: "Compact" },
-  { id: "standard", label: "Standard" },
+  // "Medium", not "Standard" (#607): Standard is the automatic style's name.
+  { id: "standard", label: "Medium" },
   { id: "roomy", label: "Roomy" },
 ];
 

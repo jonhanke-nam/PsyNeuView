@@ -9,14 +9,13 @@ import type { Page } from "@playwright/test";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
-import { mutatingTest as test, expect, closePalette, fitGraph, showSchedulingArrows } from "./test-base";
+import { mutatingTest as test, expect, closePalette, fitGraph, showSchedulingArrows, layoutStyleControl } from "./test-base";
 import { openModel, viewSelect } from "./showGraphViews";
 import { readGeometry } from "./nothingHiddenRead";
 import { LEAST_PX, MARK_SIZE, meetsSolid, toLine } from "../src/utils/scheduleMarkPlacement";
 
 const marks = (page: Page) => page.getByTestId("schedule-mark");
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 
 // Every bundled model whose code puts a condition on a node, and one with the
 // hard cases: a self-loop, a nested model, a condition on a composition.
@@ -115,7 +114,7 @@ for (const model of [...MODELS, "hard"]) {
     if (views.length === 0) views.push("one view");
     // It opens on its first composition; the outer one, then everything with it drawn.
     if (model === "hard") views.push("outer", "__flat__");
-    const layouts = await layoutSelect(page).locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+    const layouts = await layoutSelect(page).options();
     const seen: string[] = [];
     for (const view of views) {
       if (views.length > 1 && (await viewSelect(page).inputValue()) !== view) {
@@ -202,7 +201,7 @@ for (const [model, layout] of SIGNED.flatMap((m) => LAYOUTS.map((l) => [m, l] as
     await open(page, file);
     const red = page.locator('[data-testid="schedule-mark"][data-kind="error"]');
     await expect(red.first()).toBeVisible({ timeout: 30_000 });
-    await expect(layoutSelect(page).locator("option:checked")).toHaveText(layout === "layered" ? /^Layered/ : /^Like show_graph/);
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", layout === "layered" ? "layered" : "showgraph");
     await fitGraph(page);
     const zoom = () => page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
     const said: string[] = [];

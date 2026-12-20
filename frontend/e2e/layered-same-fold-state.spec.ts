@@ -14,7 +14,7 @@
  * again after an unfold, and each time every node must be where a fresh open
  * of EGO in the nested view (EM folded, Auto) puts it, with the same size.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutToggle } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -29,8 +29,7 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
 const viewSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 const loaded = (page: Page) =>
   page.waitForResponse((r) => r.url().includes("/api/model/load") && r.request().method() === "POST", {
     timeout: 60_000,
@@ -103,7 +102,7 @@ async function chooseView(page: Page, which: "nested" | "flat" | "pytorch") {
 async function layered(page: Page) {
   const layout = layoutSelect(page);
   if ((await layout.inputValue()) !== "layered") await layout.selectOption("layered");
-  await expect(layout).toHaveValue("layered");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
 }
 
 /** EGO opened afresh in the nested view, Auto Layered: EM folded, as it opens (#395). */
@@ -117,9 +116,9 @@ async function freshNestedFolded(page: Page) {
   await openPath(page, EGO);
   await expect(emFolded(page)).toBeVisible({ timeout: 60_000 });
   // EGO's nested view has a saved Custom layout, which a fresh open shows.
-  const toggle = page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
-  if ((await toggle.textContent())?.includes("Custom")) await Promise.all([loaded(page), toggle.click()]);
-  await expect(toggle).toHaveText("Layout: Auto");
+  const toggle = layoutToggle(page);
+  if ((await page.getByTestId("layout-switch").getAttribute("data-mode")) === "custom") await Promise.all([loaded(page), toggle.click()]);
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
   return settledPositions(page);
 }
 

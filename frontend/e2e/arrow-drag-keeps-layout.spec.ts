@@ -13,7 +13,7 @@
  * unsaved edit's preview), and one with nothing saved yet was laid out afresh
  * on every reload: every node moved, and shaped arrows lost their shape.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutToggle } from "./test-base";
 import { mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -156,8 +156,8 @@ test("moving an arrow, in Auto or Custom, moves no node, nor does a reload after
   test.setTimeout(180_000);
   const model = scratchModel();
   await openModel(page, model);
-  const layout = page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
-  await expect(layout).toHaveText("Layout: Auto");
+  const layout = layoutToggle(page);
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
   let start = await settled(page);
   expect(Object.keys(start).sort()).toEqual(["receiver_mech", "sender_mech", "third_mech"]);
 
@@ -165,7 +165,7 @@ test("moving an arrow, in Auto or Custom, moves no node, nor does a reload after
   // (#164), shapes the arrow, and leaves every node in place.
   const straight = await firstArrow(page);
   await dragEnd(page, 0);
-  await expect(layout).toHaveText("Layout: Custom");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
   expect(await settled(page)).toEqual(start);
   expect(await firstArrow(page)).not.toBe(straight);
 
