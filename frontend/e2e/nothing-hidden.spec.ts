@@ -240,12 +240,13 @@ async function setSpacing(page: Page, value: string) {
 /** Lay the view out afresh in `style`; Layered runs Bottom-Up, as show_graph does. */
 async function setLayout(page: Page, style: "layered" | "showgraph") {
   const sel = layoutSelect(page);
-  await setSpacing(page, SPACING[style]);
   // Always arrive from the other layout, so every measurement starts from the
   // same state whatever was open before it (Layered draws a few routed lines
   // slightly differently otherwise, and a borderline wiggle comes and goes).
   if (style === "layered" && (await sel.inputValue()) !== "showgraph") await setLayout(page, "showgraph");
   if (style === "showgraph" && (await sel.inputValue()) !== "layered") await setLayout(page, "layered");
+  // After the other layout, which set its own.
+  await setSpacing(page, SPACING[style]);
   if (style === "showgraph") {
     // show_graph's description is fetched, then the relayout lands. A view
     // drawing the same graph as the last reuses the layout and fetches nothing,
