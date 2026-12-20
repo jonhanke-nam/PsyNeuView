@@ -44,7 +44,7 @@ Huston 1994)"**. The graph above draws immediately.
 
 ![Running the model — per-trial results in the Run panel](assets/cohen-huston-1994/run.png)
 
-Open the **Execution** tab and click **Run**. The Run panel shows per-trial
+Open the **Execute** tab and click **Run**. The Run panel shows per-trial
 output across the color-naming and word-reading task conditions.
 
 ## Guarantees

@@ -39,16 +39,28 @@ steps:
     act:
       next: true
 
+  - id: open-app-menu
+    anchor:
+      testid: app-menu-button
+    instruct: >-
+      Click PsyNeuView, at the left of the toolbar.
+    say: >-
+      Settings is in the PsyNeuView menu.
+    done:
+      visible: app-menu-list
+    act:
+      click: app-menu-button
+
   - id: open-settings
     anchor:
-      testid: settings-button
-    instruct: Open Settings.
+      testid: app-menu-settings
+    instruct: Click Settings….
     say: >-
       Open Settings.
     done:
       visible: settings-panel
     act:
-      click: settings-button
+      click: app-menu-settings
 
   - id: developer-section
     anchor:

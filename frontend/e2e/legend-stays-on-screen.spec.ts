@@ -6,7 +6,7 @@
  *  - opened from each corner (sent there with the arrow keys on its title),
  *    the panel lands in that corner, where the folded button was;
  *  - the graph area shrinks (the bottom panel dragged taller, the window made
- *    smaller, the Inspector panel docked right): the Legend stays wholly on
+ *    smaller, the tabs panel docked right): the Legend stays wholly on
  *    screen at its corner, folds to its button only when the area is too
  *    small for it, and opens again when there is room;
  *  - dragged by its title to another corner, it snaps there, and after a

@@ -154,7 +154,7 @@ function StartCourse() {
             <div data-testid="start-course-consent" role="group" aria-label="What to know before you start" tabIndex={0} style={{ color: "var(--pnv-text-muted)", fontSize: "var(--pnv-fs-12)", lineHeight: 1.5 }}>
               <Fact head="Never recorded:">
                 the screen (there are no screenshots), other apps and files, what you type between saves, or anything while
-                paused. The record does show when you paused. Finished training in the Execution tab isn't recorded either, only its
+                paused. The record does show when you paused. Finished training in the Execute tab isn't recorded either, only its
                 errors.
               </Fact>
               <Fact head="Where it stays:">

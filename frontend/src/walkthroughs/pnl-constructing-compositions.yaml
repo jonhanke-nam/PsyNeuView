@@ -56,7 +56,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      In the Execution tab, the demo opens with one_two_three_four, a different
+      In the Execute tab, the demo opens with one_two_three_four, a different
       number on each unit. Run it: output_layer is [1, 2, 3, 4], the input
       unchanged. Between two layers of the same size, PsyNeuLink's default
       projection is the identity matrix: each unit to its own partner.

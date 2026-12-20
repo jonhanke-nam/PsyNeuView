@@ -79,7 +79,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      In the Execution tab, the demo opens with the notebook's input,
+      In the Execute tab, the demo opens with the notebook's input,
       notebook_input: red ink, the word blue, and Task [1, 0], name the ink.
       Run it. Output is [0.55, -0.55]: red, the right answer, but weakly,
       because the word pulls the other way.
@@ -124,7 +124,7 @@ steps:
     instruct: >-
       What this isn't: the notebook draws the model with show_graph, which
       is the canvas, and prints each mechanism's output with
-      reportOutputPref, which the Execution tab's results and trace stand in for.
+      reportOutputPref, which the Execute tab's results and trace stand in for.
       Next, the notebook's last section: constructing compositions, lesson 6.
     say: >-
       Next, building compositions of different shapes.

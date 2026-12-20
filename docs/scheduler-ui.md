@@ -1,7 +1,7 @@
 # The schedule in PsyNeuView
 
 When a node runs, in what order, and when a trial ends. All of it is read and
-changed in the **Inspector**, in plain words, with PsyNeuLink's own name for it
+changed in the **Inspect** tab, in plain words, with PsyNeuLink's own name for it
 beneath (decided in [#770](https://github.com/jonhanke-nam/PsyNeuView/issues/770),
 which removed the separate Scheduler tab).
 
@@ -36,7 +36,7 @@ node's name selects it on the graph.
 ## From the Components panel
 
 **Conditions** is the panel's last category: the conditions the PsyNeuLink in
-use has, in plain words and the Inspector's groups. Search finds one by its
+use has, in plain words and the Inspect tab's groups. Search finds one by its
 words or by PsyNeuLink's name for it, which is in its tooltip.
 
 - A condition goes on **the node that waits**: drag it there; or click it, then
@@ -66,7 +66,7 @@ the node's Scheduling section (Settings ▸ Appearance ▸ Scheduling hides it).
 Where PsyNeuLink set the condition itself, as in an episodic memory, the clock is
 a lighter gray and its sentence ends with "set by PsyNeuLink". It
 is placed clear of the nodes, lines, names and badges; a node with no clear
-place near it has no clock, and only the Inspector says it. Where a node can
+place near it has no clock, and only the Inspect tab says it. Where a node can
 never run, a yellow triangle takes the clock's place; where it is why the model
 can never finish, a red "no entry". Those two show with the clocks hidden, too.
 
@@ -120,8 +120,8 @@ and doesn't start the run (#799). Editing and saving always work.
   as it has just been built, refuses it too.
 - **What it says:** what happens, why, and what would fix it: "This model can
   never finish. A trial ends only when every node has run. B waits for the
-  first trial to end, and the first trial waits for B." The Inspector and the
-  Run tab have all three, a node's tooltip the first two, and the sign beside
+  first trial to end, and the first trial waits for B." The Inspect tab and the
+  Execute tab have all three, a node's tooltip the first two, and the sign beside
   Run the short form. Where the reason isn't a simple one, the conditions are
   shown and nothing is guessed.
 - **The fixes** are buttons, each with one Undo, such as **Change "all" to
@@ -149,7 +149,7 @@ wait for ever, and only a run can tell. So (#799):
 
 - **Before a run**, in yellow: "This trial has no limit. It ends only when
   DECISION reaches its threshold.", at the node that waits, beside Run and in
-  the Inspector. **Add a limit…** opens the trial's rule with a number of
+  the Inspect tab. **Add a limit…** opens the trial's rule with a number of
   passes beside it, whichever comes first. Nothing is changed until Save. It is
   said only where nothing else in the schedule could end the trial.
 - **During a run**, a safety limit on the passes of one trial: 1,000, in
@@ -157,7 +157,7 @@ wait for ever, and only a run can tell. So (#799):
   The most any bundled or Library model uses is 10. It is PsyNeuView's own, and
   never in the model's code; a run that ends by itself is the same with it.
 - **A run it stops** says so wherever its results are: "Stopped at 1,000 passes
-  in trial 1, waiting for RESPONSE to run." The Run tab also says why, as before
+  in trial 1, waiting for RESPONSE to run." The Execute tab also says why, as before
   a run, with **Add a limit…** and the setting. The trials that finished are its results,
   and everything recorded, the stopped trial too, can be stepped through.
   Learning that is stopped has no results, as a model half trained isn't one.
@@ -188,7 +188,7 @@ decides whether it runs on its turn.
 | Why, in words, and what would fix it | `frontend/src/utils/scheduleWhy.ts`; each reason and fix is tried on real runs in `frontend/e2e/never-finishes-why.spec.ts` |
 | The box that says so, its buttons, and the sign beside Run | `TroubleNote.tsx`, `Fixes.tsx` and `NeverFinishes.tsx` in `frontend/src/components/inspector/scheduling/` |
 | The clocks on the graph, and where they go | `frontend/src/components/graph/ScheduleMarks.tsx`, `frontend/src/utils/scheduleMarkPlacement.ts` |
-| The Inspector's sections | `frontend/src/components/inspector/scheduling/` |
+| The Inspect tab's sections | `frontend/src/components/inspector/scheduling/` |
 
 A condition the list doesn't know is shown as its code.
 

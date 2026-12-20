@@ -1,7 +1,7 @@
 # Scheduling: when each node runs, as a guided walkthrough (#770).
 #
 # Opens a three-node line whose middle node waits for the first to run twice,
-# and goes through the Inspector's Scheduling section: reading a condition,
+# and goes through the Inspect tab's Scheduling section: reading a condition,
 # seeing it in a run, adding one with the form, and a model that can never
 # finish, with its red sign and the fix the app offers. What it says about the
 # model is pinned in backend/tests/test_demo_scheduling_basics.py.
@@ -33,11 +33,11 @@ steps:
     anchor:
       node: evidence
     instruct: >-
-      Select evidence. Its Scheduling section, further down the Inspector,
+      Select evidence. Its Scheduling section, further down the Inspect tab,
       says when it runs: each time stimulus has run 2 more times. That is its
       condition. The clock on the node says it has one.
     say: >-
-      Select the evidence node. Further down, the Inspector says when it runs:
+      Select the evidence node. Further down, the Inspect tab says when it runs:
       each time the stimulus has run two more times.
     done:
       selectedNode: evidence
@@ -73,10 +73,10 @@ steps:
     anchor:
       testid: tab-inspector
     instruct: >-
-      Open the Inspector. response has no condition, so its Scheduling section
+      Open the Inspect tab. response has no condition, so its Scheduling section
       says it runs when what it receives is ready, after evidence.
     say: >-
-      Open the Inspector. The response has no condition, so it runs as soon as
+      Open the Inspect tab. The response has no condition, so it runs as soon as
       what it receives is ready.
     done:
       visible: node-condition-default

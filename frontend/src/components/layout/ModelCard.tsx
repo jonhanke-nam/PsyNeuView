@@ -100,7 +100,7 @@ export function editWords(
       return {
         answer: no,
         reason:
-          "It is locked: the graph, the Inspector and the code editor can't change it. Moving nodes is still fine." +
+          "It is locked: the graph, the Inspect tab and the code editor can't change it. Moving nodes is still fine." +
           (access.inCheckout ? " The other files in your PsyNeuLink checkout can still be edited." : ""),
       };
   }

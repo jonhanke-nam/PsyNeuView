@@ -54,11 +54,11 @@ time PsyNeuView opens.
 ## Which panels show
 
 **View ▸ Panels** shows or hides the graph, the code editor and the
-Inspector panel, and opens or folds the Components panel, and each has its own
+tabs panel, and opens or folds the Components panel, and each has its own
 key (⌘1 to ⌘4). Below them in the same submenu, an arrangement sets several at
-once: Graph only, Code + Graph, Graph + Inspector, or Everything. The Components panel is never hidden: folded, it is the icon strip, and
+once: Graph only, Code + Graph, Graph + Tabs, or Everything. The Components panel is never hidden: folded, it is the icon strip, and
 the arrow tab on its right edge (or ⌘4, or View ▸ Panels ▸ Components panel (open)) opens it again. One of the graph, the
-code editor and the Inspector panel normally stays on screen; a notice says so
+code editor and the tabs panel normally stays on screen; a notice says so
 if you try to hide the last one.
 
 Every panel opens next time as you left it, the Components panel included,
@@ -96,7 +96,7 @@ see the whole computation at once.
 
 Pick a composition from the selector again to return to that composition's own
 view, where EM is one node. When a node has been inlined from a nested
-composition, the Inspector shows its
+composition, the Inspect tab shows its
 **provenance** (which composition it came from).
 
 ---
@@ -122,7 +122,7 @@ composition, the Inspector shows its
 
 PsyNeuLink's own drawing of the model, for checking PsyNeuView's graph
 against it, is a developer's setting: with **Settings ▸ Developer ▸ Show
-PsyNeuLink's show_graph tab** on, it is the bottom panel's last tab,
+PsyNeuLink's show_graph tab** on, it is the tabs panel's last tab,
 **show_graph** (#856). It is off for a new install, and kept on for people who had the tab before.
 
 PsyNeuView visualizes the model; for the underlying concepts and full API, see the PsyNeuLink docs on [`Composition.show_graph`](https://princetonuniversity.github.io/PsyNeuLink/Composition.html) and [AutodiffComposition](https://princetonuniversity.github.io/PsyNeuLink/AutodiffComposition.html) (the PyTorch view).

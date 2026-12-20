@@ -9,7 +9,7 @@ docs:
 # Module 3 of the Cognitive Neuroscience Course, notebook 1, "Reinforcement
 # Learning" (#52): temporal-difference learning, after Montague, Dayan and
 # Sejnowski (1996). Opened rather than built: add_td_learning_pathway makes
-# the learning nodes, which the Inspector can't.
+# the learning nodes, which the Inspect tab can't.
 #
 # Source notebook:
 #   https://github.com/PrincetonUniversity/PsyNeuLink/blob/docs/refactor-documentation/docs/source/tutorials/cognitive_neuroscience_course/3_reinforcement_learning/notebooks/1_reinforcement_learning.ipynb
@@ -93,7 +93,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Go to Learning, in the Execution tab. conditioning is filled in: five trials, the cue on
+      Go to Learning, in the Execute tab. conditioning is filled in: five trials, the cue on
       throughout, and a reward of 1 in box [7]. Start learning. Over 20
       epochs the prediction error falls from about 0.06 to 0.
     say: >-

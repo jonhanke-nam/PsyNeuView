@@ -16,13 +16,13 @@ Run the model and look at the results (see [Running a model](02-running-a-model.
 
 ## 2. Change something
 
-Edit the model in place — here, the Logistic **gain** on a node, via the
-[Inspector](05-editing-inspector.md) (you could equally edit the
+Edit the model in place — here, the Logistic **gain** on a node, in the
+[Inspect tab](05-editing-inspector.md) (you could equally edit the
 [code](06-editing-code.md)). No reload required.
 
 ## 3. Run again
 
-Switch back to the **Execution** tab and **Run** again. The model runs with your
+Switch back to the **Execute** tab and **Run** again. The model runs with your
 edit applied, and your **inputs and layout persist** across the change — so you
 can tighten the edit-run loop while exploring a model's behavior.
 
@@ -33,7 +33,7 @@ can tighten the edit-run loop while exploring a model's behavior.
 ## What you can expect
 
 - [x] You can edit and re-run repeatedly **without reloading** the model.
-- [x] Edits (inspector or code) apply to the next run.
+- [x] Edits (Inspect tab or code) apply to the next run.
 - [x] Your **inputs and layout persist** across an edit.
 
 > If a new model is loaded, prior run results are cleared — live editing keeps

@@ -79,7 +79,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Open the Execution tab. b_is_7_8_9 is filled in: the notebook's b, 7, 8 and 9.
+      Open the Execute tab. b_is_7_8_9 is filled in: the notebook's b, 7, 8 and 9.
       Run it. vector_c comes out as 50 and 122.
     say: >-
       Run the notebook's vector, 7, 8, 9.
@@ -155,7 +155,7 @@ steps:
     anchor:
       testid: rf__edge-matrix_A
     instruct: >-
-      Change one weight. Click the arrow again, and in the Inspector, under
+      Change one weight. Click the arrow again, and in the Inspect tab, under
       Projection Parameters, set matrix to [[10, 4], [2, 5], [3, 6]] and press
       Enter. Only the top-left weight changed, the one from vector_b's first
       unit to vector_c's first unit. The code changes to match.

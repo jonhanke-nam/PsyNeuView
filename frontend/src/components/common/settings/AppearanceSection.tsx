@@ -53,6 +53,7 @@ import {
   useExecutionNoticeSettings,
 } from "@/stores/executionNoticeSettingsStore";
 import { useSaveButtonStore } from "@/stores/saveButtonStore";
+import { useSettingsButtonStore } from "@/stores/settingsButtonStore";
 import { useTutorialsMenuStore } from "@/stores/tutorialsMenuStore";
 import { useModelTagsStore } from "@/stores/modelTagsStore";
 import { LEGEND_STARTS, isLegendStart, useGraphLegendStore } from "@/stores/graphLegendStore";
@@ -178,6 +179,9 @@ export function AppearanceSection() {
         <TutorialsMenuRow />
         <div style={{ marginTop: 14 }}>
           <SaveButtonRow />
+        </div>
+        <div style={{ marginTop: 14 }}>
+          <SettingsButtonRow />
         </div>
         <div style={{ marginTop: 14 }}>
           <ModelTagsRow />
@@ -772,8 +776,8 @@ function BottomDockRow() {
   const setDock = useLayoutStore((s) => s.setBottomDock);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
-      <SettingLabel title="Inspector panel position" htmlFor="setting-bottom-panel-dock">
-        Where the panel with the Inspector and Execution tabs sits. On
+      <SettingLabel title="Tabs panel position" htmlFor="setting-bottom-panel-dock">
+        Where the panel with the Inspect and Execute tabs sits. On
         the right, the graph keeps the window's full height and Run's inputs
         and results stack in one column, which suits a wide screen and
         stepping through a run. Drag the line between them to resize. The dock
@@ -805,9 +809,9 @@ function CodeHandlePlaceRow() {
       <SettingLabel title="Code editor handle" htmlFor="setting-code-handle-place">
         Where the tab that folds the code editor sits on its edge. With the
         graph, it is in the middle of the graph's part of the edge and moves
-        with the Inspector panel's top edge. Middle of the window keeps it in
-        the middle of the whole edge, and moves it aside when the Inspector
-        panel's edge comes near.
+        with the tabs panel's top edge. Middle of the window keeps it in the
+        middle of the whole edge, and moves it aside when the tabs panel's
+        edge comes near.
       </SettingLabel>
       <select
         id="setting-code-handle-place"
@@ -836,8 +840,8 @@ function ResetPanelLayoutRow() {
       <span style={{ flex: 1 }}>
         Reset panels
         <span style={{ ...mutedStyle, display: "block" }}>
-          Puts every panel back as on a new install: the graph alone, the code editor and the Inspector
-          panel hidden at their default sizes with the Inspector panel at the bottom, and the
+          Puts every panel back as on a new install: the graph alone, the code editor and the tabs
+          panel hidden at their default sizes with the tabs panel at the bottom, and the
           Components panel as its starting setting says.
           Also View ▸ Panels ▸ Reset panels.
         </span>
@@ -866,7 +870,7 @@ function AllowBlankScreenRow() {
       <span>
         Allow a blank screen
         <span style={{ ...mutedStyle, display: "block" }}>
-          Normally one of the graph, the code editor and the Inspector panel always stays on screen. With
+          Normally one of the graph, the code editor and the tabs panel always stays on screen. With
           this on, you can hide them all; the toolbar stays, and a short hint says how to bring a panel
           back. Turning it off while the screen is blank brings the graph back.
         </span>
@@ -894,7 +898,7 @@ function BlankLoadPanelsRow() {
       <legend style={{ padding: 0 }}>
         <SettingLabel title="Panels to open when a model loads on a blank screen">
           Only when the screen is blank at the moment a model loads; with any panel showing, loading
-          changes nothing. One of the graph, the code editor and the Inspector panel stays ticked.
+          changes nothing. One of the graph, the code editor and the tabs panel stays ticked.
           {!allowBlank && " Available while Allow a blank screen is on."}
         </SettingLabel>
       </legend>
@@ -906,7 +910,7 @@ function BlankLoadPanelsRow() {
           return (
             <label
               key={o.id}
-              data-tip={keeps ? "One of the graph, the code editor and the Inspector panel has to stay ticked" : undefined}
+              data-tip={keeps ? "One of the graph, the code editor and the tabs panel has to stay ticked" : undefined}
               style={{ display: "flex", gap: 8, alignItems: "center", cursor: keeps || !allowBlank ? "default" : "pointer" }}
             >
               <input
@@ -940,7 +944,7 @@ function ScheduleMarksRow() {
       <SettingLabel title="Clock on nodes with a condition" htmlFor="setting-graph-schedule-marks">
         A small clock by each node whose schedule has a condition on it. Hover
         it to read the condition; click it to open the node's schedule in the
-        Inspector. PsyNeuLink's show_graph doesn't draw it. A red or yellow
+        Inspect tab. PsyNeuLink's show_graph doesn't draw it. A red or yellow
         sign, where a node can never run, always shows.
       </SettingLabel>
       <select
@@ -965,7 +969,7 @@ function SchedulingArrowsRow() {
       <SettingLabel title="Scheduling-condition arrows" htmlFor="setting-graph-scheduling-arrows">
         The dashed arrows on the canvas show a model's graph-structure
         conditions (before, after and the like). PsyNeuLink's show_graph
-        doesn't draw them, so hide them to match its picture. The Inspector
+        doesn't draw them, so hide them to match its picture. The Inspect tab
         lists the conditions either way.
       </SettingLabel>
       <select
@@ -1100,6 +1104,30 @@ function SaveButtonRow() {
   );
 }
 
+/** Show Settings button (⚙), off by default (#936). */
+function SettingsButtonRow() {
+  const shown = useSettingsButtonStore((s) => s.shown);
+  const setShown = useSettingsButtonStore((s) => s.setShown);
+  return (
+    <label style={{ fontSize: "var(--pnv-fs-13)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        data-testid="setting-settings-button"
+        checked={shown}
+        onChange={(e) => setShown(e.target.checked)}
+        style={{ marginTop: 3 }}
+      />
+      <span>
+        Show Settings button (⚙)
+        <span style={{ ...mutedStyle, display: "block" }}>
+          A ⚙ beside the PsyNeuView menu that opens Settings. Settings… is still in the PsyNeuView ▾ menu
+          {hasSettingsBridge() ? ", and ⌘, in the Mac app" : ""}.
+        </span>
+      </span>
+    </label>
+  );
+}
+
 /** Show tags beside the model name, off by default (#599). */
 function ModelTagsRow() {
   const shown = useModelTagsStore((s) => s.shown);
@@ -1135,7 +1163,7 @@ function ViewOnlyTagsRow() {
         a loop, say, or made by a learning pathway) can carry a small "view
         only" tag above its name. PsyNeuLink's show_graph doesn't draw it, so
         it is hidden to match its picture; the node's hover text and the
-        Inspector say it either way. The type and role tags have their own
+        Inspect tab say it either way. The type and role tags have their own
         switch in the graph toolbar's Nodes ▾.
       </SettingLabel>
       <select
@@ -1540,7 +1568,7 @@ function TextSizeRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Text size" htmlFor="setting-text-size">
         How big the app's text is: menus, panels, dialogs and the code editor.
-        The editor's and Inspector's own A− A+ still adjust them from here.
+        The editor's and the Inspect tab's own A− A+ still adjust them from here.
         The graph's node labels follow the canvas zoom instead.
       </SettingLabel>
       <select
@@ -1768,7 +1796,7 @@ function NoticeFinishedMinRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title={'Show "Finished" for runs of at least'} htmlFor="setting-execution-notice-finished-min">
         A run or learning that finishes sooner ends quietly; its results are in
-        the Execution tab as usual. 0 reports every run. A run you stopped, one
+        the Execute tab as usual. 0 reports every run. A run you stopped, one
         that hit its time limit or ended with an error, and one that offers
         Run the rest always say so, whatever this is. 0 to 60 seconds.
       </SettingLabel>

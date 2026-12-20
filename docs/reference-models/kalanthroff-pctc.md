@@ -45,7 +45,7 @@ the task-conflict signal that defines the theory. It's a single flat composition
 
 ![Running the model — per-trial results in the Run panel](assets/kalanthroff-pctc/run.png)
 
-Open the **Execution** tab and click **Run**. The Run panel shows per-trial
+Open the **Execute** tab and click **Run**. The Run panel shows per-trial
 output, including the task-conflict signal that is central to the PCTC account.
 
 ## Guarantees

@@ -22,7 +22,7 @@ docs:
 # mechanism its two values directly; the Run tab sets only a node's first
 # input port, so two input nodes, FREQUENCY and TIME, feed one port each.
 # See
-# backend/demos/customization.py. The Inspector lists phase and amplitude
+# backend/demos/customization.py. The Inspect tab lists phase and amplitude
 # but doesn't edit a user-defined function's parameters, so the lesson
 # changes the amplitude in the code. Every number was measured in the app;
 # backend/tests/test_demo_customization.py and the tutorial spec pin them.
@@ -57,7 +57,7 @@ steps:
       wrapped as a UserDefinedFunction. The function's first argument is the
       mechanism's input, two values, frequency and time, so the mechanism has
       two input ports, fed here by FREQUENCY and TIME. Its other arguments, phase 0 and amplitude 1, became
-      the function's parameters, listed in the Inspector.
+      the function's parameters, listed in the Inspect tab.
     say: >-
       A Python function, wrapped by PsyNeuLink. Its extra arguments became
       parameters.
@@ -70,7 +70,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      In the Execution tab, the demo opens with quarter_cycles: FREQUENCY 1, at
+      In the Execute tab, the demo opens with quarter_cycles: FREQUENCY 1, at
       TIME 0.25, 0.5 and 0.75, a quarter, a half and three quarters of a
       cycle. Run it: 1, about 0, and -1, the peak, the crossing and the
       trough of the wave.
@@ -89,7 +89,7 @@ steps:
       testid: code-editor-pane
     instruct: >-
       Change a parameter of your own function. In the code, change the
-      default amplitude=1 to amplitude=2, and the Inspector's amplitude reads
+      default amplitude=1 to amplitude=2, and the Inspect tab's amplitude reads
       2. (It lists a user-defined function's parameters but doesn't edit
       them, so this one is set in the code.)
     say: >-

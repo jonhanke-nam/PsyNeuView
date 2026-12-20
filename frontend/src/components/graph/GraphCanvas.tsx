@@ -1273,7 +1273,7 @@ export function GraphCanvas() {
       if (!edge) return;
       // #770: the Delete key doesn't remove a condition; its menu and the Inspector do.
       if (edge.type === "gscEdge") {
-        addNotification("info", "The Delete key doesn't remove scheduling conditions. Use Remove in the Inspector, or Remove condition in the arrow's menu.", 8000);
+        addNotification("info", "The Delete key doesn't remove scheduling conditions. Use Remove in the Inspect tab, or Remove condition in the arrow's menu.", 8000);
         return;
       }
       const varName = edge.type === "projectionEdge" && d.varName && d.varName in useModelStore.getState().lineMap ? d.varName : undefined;

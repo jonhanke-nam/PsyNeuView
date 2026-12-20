@@ -165,6 +165,44 @@ const THREE_DOTS_PENDING = new Set(["components/graph/GraphCanvas.tsx"]);
 const rows = scan();
 const byFile = new Map(rows.map((r) => [r.file, r]));
 
+/**
+ * The ▾ rule (#936, docs/ui-style-conventions.md "The ▾ rule"): ▾ appears
+ * only on a button that opens a menu. Each <button> or <Button> in a file,
+ * as (opening tag, children): the tag ends at the first ">" outside braces
+ * and quotes, the children at the next closing tag (buttons don't nest).
+ */
+function buttonsIn(source: string): { tag: string; children: string; at: number }[] {
+  // Comments out (they say "<button>s" and the like), lines kept for the report.
+  const blank = (s: string) => s.replace(/[^\n]/g, " ");
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/^\s*\/\/.*$/gm, blank);
+  const out: { tag: string; children: string; at: number }[] = [];
+  const open = /<(button|Button)\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = open.exec(text))) {
+    let depth = 0;
+    let quote: string | null = null;
+    let i = m.index + m[0].length;
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (quote) {
+        if (c === quote) quote = null;
+      } else if (c === "{") depth++;
+      else if (c === "}") depth--;
+      else if (depth === 0 && (c === '"' || c === "'")) quote = c;
+      else if (depth === 0 && c === ">") break;
+    }
+    const tag = text.slice(m.index, i + 1);
+    if (tag.endsWith("/>")) continue;
+    const close = text.indexOf(`</${m[1]}>`, i);
+    if (close < 0) continue;
+    out.push({ tag, children: text.slice(i + 1, close).replace(/\{\s*\}/g, ""), at: m.index });
+  }
+  return out;
+}
+
+/** A button that says it opens a menu or popover: aria-haspopup, or a menu bar trigger's props. */
+const OPENS_A_MENU = /aria-haspopup|triggerProps/;
+
 describe("style conventions (#1302)", () => {
   it("lists only files that exist", () => {
     for (const f of Object.keys(REMAINING_RAW_BUTTONS)) expect(byFile.has(f), `${f} is not under src/`).toBe(true);
@@ -259,6 +297,32 @@ describe("style conventions (#1302)", () => {
       const m = THREE_DOTS.exec(code);
       expect(m && code.slice(Math.max(0, m.index - 40), m.index + 4), `${path.relative(e2e, f)} selects "..."; the app writes "…"`).toBeNull();
     }
+  });
+
+  it("puts ▾ only on a button that opens a menu (#936)", () => {
+    const src = path.dirname(new URL(import.meta.url).pathname);
+    const bad: string[] = [];
+    let seen = 0;
+    for (const r of rows) {
+      if (!r.file.endsWith(".tsx")) continue;
+      const text = readFileSync(path.join(src, r.file), "utf8");
+      for (const b of buttonsIn(text)) {
+        if (!b.children.includes("▾")) continue;
+        seen++;
+        if (!OPENS_A_MENU.test(b.tag)) bad.push(`${r.file}:${text.slice(0, b.at).split("\n").length}`);
+      }
+    }
+    // The scan finds the menu triggers (File ▾, PsyNeuView ▾, Show ▾, …): a
+    // change that broke it would otherwise pass with nothing checked.
+    expect(seen).toBeGreaterThan(10);
+    expect(bad.join(" "), "a ▾ on a button that doesn't open a menu (add aria-haspopup, or drop the ▾)").toBe("");
+  });
+
+  it("gives the ⚙ Settings button no ▾: it opens Settings at once (#936)", () => {
+    const text = readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "components/layout/Toolbar.tsx"), "utf8");
+    const gear = buttonsIn(text).find((b) => b.tag.includes('data-testid="settings-button"'));
+    expect(gear?.children.trim()).toBe("⚙");
+    expect(OPENS_A_MENU.test(gear!.tag)).toBe(false);
   });
 
   it("defines nothing twice in palette.css", () => {

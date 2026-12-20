@@ -190,7 +190,7 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
   test("the bottom panel: its tab is centred on its edge, and it can never vanish without a handle", async ({ page }) => {
     await openStroop(page);
     const tabs = page.getByTestId("tab-inspector");
-    const line = page.getByTestId("bottom-panel-handle").getByRole("separator", { name: "Resize the Inspector panel" });
+    const line = page.getByTestId("bottom-panel-handle").getByRole("separator", { name: "Resize the tabs panel" });
     const tab = page.getByTestId("bottom-panel-collapse");
     const panel = page.getByTestId("panel-inspector");
     await expect(tab).toHaveAttribute("aria-expanded", "true");

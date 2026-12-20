@@ -41,7 +41,7 @@ test("the editor and the Inspector share one text-size control, each sizing only
   expect(await glyphs(inspector)).toEqual(["−", "A", "+"]);
   await expect(page.getByRole("button", { name: /^A[-+−]$/ })).toHaveCount(0);
   await expect(editor.getByTestId("editor-text-size-larger")).toHaveAttribute("aria-label", "Larger editor text");
-  await expect(inspector.getByTestId("inspector-text-size-smaller")).toHaveAttribute("aria-label", "Smaller Inspector text");
+  await expect(inspector.getByTestId("inspector-text-size-smaller")).toHaveAttribute("aria-label", "Smaller Inspect tab text");
 
   // #896: with nothing selected, the Inspector's top row has no PsyNeuLink version.
   const topRow = inspector.locator("xpath=../..");

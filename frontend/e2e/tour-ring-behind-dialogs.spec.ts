@@ -28,12 +28,15 @@ test.describe("Walkthrough ring and dialogs", { tag: "@ci" }, () => {
 
   test("a step inside Settings still rings its item", async ({ page }) => {
     await page.goto("/?tour=orientation-settings");
-    await page.getByTestId("settings-button").click();
-    const general = page.getByTestId("settings-section-general");
-    await expect(general).toBeVisible();
-    // Opening Settings does step 1; the walkthrough then moves to General.
+    // Steps 1 and 2: PsyNeuView ▾, then Settings… (#936); the walkthrough then moves to General.
+    await page.getByTestId("app-menu-button").click();
     await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of", { timeout: 10_000 });
+    await page.getByTestId("app-menu-settings").click();
+    const general = page.getByTestId("settings-section-general");
+    await expect(general).toBeVisible();
+    await page.getByTestId("tour-continue").click();
+    await expect(page.getByTestId("tour-bar")).toContainText("step 3 of", { timeout: 10_000 });
     const ring = page.getByTestId("tour-highlight");
     await expect(ring).toBeVisible();
     // The ring hugs the anchor: a little outside where there's room, just

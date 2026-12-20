@@ -53,10 +53,10 @@ export const FORMAT_BADGE: Record<ModelFormat, { text: string; short: string }> 
 export const FORMAT_EXPLANATION: Record<ModelFormat, string> = {
   standard:
     "This file is in PsyNeuView's standard format: it starts with the \"# PsyNeuLink Model File\" header " +
-    "and keeps its parts in sections, so every edit from the graph and the Inspector can find its line.",
+    "and keeps its parts in sections, so every edit from the graph and the Inspect tab can find its line.",
   script:
     "An ordinary PsyNeuLink Python script, not in PsyNeuView's standard format. It opens, runs and edits as " +
-    "usual. Where PsyNeuView can't follow its code, an edit from the graph or the Inspector may be view " +
+    "usual. Where PsyNeuView can't follow its code, an edit from the graph or the Inspect tab may be view " +
     "only; Model Diagnostics, under the toolbar, lists any.",
   converted:
     "An ordinary PsyNeuLink Python script, not in PsyNeuView's standard format. Its \"from psyneulink " +

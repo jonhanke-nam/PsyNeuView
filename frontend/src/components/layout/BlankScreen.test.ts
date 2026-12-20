@@ -5,14 +5,14 @@ describe("the blank-screen hint (#215)", () => {
   it("names the Layout menu and each panel's key", () => {
     expect(blankScreenHint({ graph: "⌘1", code: "⌘2", bottom: "⌘3" })).toBe(
       "Every panel is hidden. Bring one back from the View menu, or press " +
-        "⌘1 for the graph, ⌘2 for the code editor or ⌘3 for the Inspector panel.",
+        "⌘1 for the graph, ⌘2 for the code editor or ⌘3 for the tabs panel.",
     );
   });
 
   it("leaves out a key that was unbound, and still reads as a sentence", () => {
     expect(blankScreenHint({ graph: "", code: "⌘2", bottom: "⌘3" })).toBe(
       "Every panel is hidden. Bring one back from the View menu, or press " +
-        "⌘2 for the code editor or ⌘3 for the Inspector panel.",
+        "⌘2 for the code editor or ⌘3 for the tabs panel.",
     );
     expect(blankScreenHint({ graph: "⌘1", code: "", bottom: "" })).toBe(
       "Every panel is hidden. Bring one back from the View menu, or press ⌘1 for the graph.",

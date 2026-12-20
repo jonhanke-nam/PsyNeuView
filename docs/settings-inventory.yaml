@@ -1160,6 +1160,23 @@ settings:
       changes only when this is changed in Settings, never while working.
       File ▸ Save, ⌘S and the unsaved ● always remain.
 
+  - id: settings-button
+    label: Appearance ▸ Toolbar ▸ Show Settings button (⚙)
+    keywords: ["settings", "gear", "⚙", "settings button", "toolbar", "hide"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.toolbar.settingsButton); inside the Mac app, the app keeps it (PagePreferences, #218)
+    control: setting-settings-button
+    notes: >-
+      Off by default (#936, owner 2026-12-20). On, a ⚙ beside PsyNeuView ▾
+      opens Settings at once, with no ▾ (docs/ui-style-conventions.md, the ▾
+      rule); its tooltip is "Settings (⌘,)" in the Mac app, "Settings" in a
+      browser. Settings… is in PsyNeuView ▾ (and ⌘, in the Mac app) whatever
+      this says. An existing user gets a one-time note on the first launch
+      after the change, with OK and Keep the ⚙ button
+      (psyneuview.toolbar.settingsButtonNotice); a new install never does.
+      The Mac app has no toolbar mirror of it.
+
   - id: toolbar-between-groups
     label: Appearance ▸ Toolbar ▸ Between groups
     keywords: ["toolbar", "groups", "separators", "dividers", "lines", "space", "gap"]
@@ -1555,7 +1572,7 @@ settings:
     notes: >-
       With the graph (default) or Middle of the window (#933). Where the code
       editor's fold tab (‹) sits on its divider. With the graph: the middle of
-      the graph's part of the divider, from the top bar to the Inspector
+      the graph's part of the divider, from the top bar to the tabs
       panel's top edge (or the window's bottom when the panel isn't below),
       at least 24 px clear of the corner where the two dividers meet; it moves
       with the panel's edge, as the other graph handles do. Middle of the

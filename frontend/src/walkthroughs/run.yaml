@@ -21,9 +21,9 @@ steps:
     # to be reworded.
     anchor:
       testid: tab-execution
-    instruct: Open the Execution tab and press Run to execute the model.
+    instruct: Open the Execute tab and press Run to execute the model.
     say: >-
-      Open the Execution tab, and run the model.
+      Open the Execute tab, and run the model.
     done:
       trialsAtLeast: 1
     act:

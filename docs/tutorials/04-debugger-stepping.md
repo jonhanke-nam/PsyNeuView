@@ -19,8 +19,8 @@ How to step through a run and inspect each node's state as execution unfolds.
 
 ## 1. Run the model
 
-Run the model as usual (Execution tab → **Run**). Once it completes, the
-Execution tab shows the finished results. Press **Step through**, above them,
+Run the model as usual (Execute tab → **Run**). Once it completes, the
+Execute tab shows the finished results. Press **Step through**, above them,
 to replay the run (or click a trial's card to start at that trial). A **Run
 Timestep** bar appears beneath the canvas, docked to the top of the bottom
 panel (or at the foot of the graph when the panel is folded away), so it never
@@ -54,7 +54,7 @@ any zoom (Settings ▸ Appearance ▸ Run Timestep ▸ Badge and value pill size
 **Legend** at the corner of the graph explains these marks and the role colors.
 The nodes that run at the current step
 are highlighted in the selection blue: on the graph they keep their role
-outline and get a pale-blue fill with a blue ring, and in the Execution tab the
+outline and get a pale-blue fill with a blue ring, and in the Execute tab the
 current trial's card marks their rows in the same blue and dims the rows not
 reached yet. A collapsed composition shows the highlight when a node inside it
 runs.
@@ -66,7 +66,7 @@ the trace.
 
 ## 3. Inspect the current step in Run state
 
-Open the **Run state** section of the **Execution** tab to see the **current step** in detail — which nodes
+Open the **Run state** section of the **Execute** tab to see the **current step** in detail — which nodes
 are in the active execution set and their values at this point in the run.
 
 ![The Run state panel showing the current step](assets/debugger/03-run-state.png)

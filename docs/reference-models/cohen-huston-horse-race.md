@@ -43,7 +43,7 @@ responses. It's a single flat composition.
 
 ![Running the model — per-trial results in the Run panel](assets/cohen-huston-horse-race/run.png)
 
-Open the **Execution** tab and click **Run**. The Run panel shows per-trial
+Open the **Execute** tab and click **Run**. The Run panel shows per-trial
 output — this is where the SOA-dependent race between responses plays out.
 
 ## Guarantees

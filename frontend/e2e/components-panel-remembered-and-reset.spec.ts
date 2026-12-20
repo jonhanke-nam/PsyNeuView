@@ -55,7 +55,9 @@ async function layoutMenu(page: Page, testId: string) {
 }
 
 async function openAppearance(page: Page) {
-  await page.getByTestId("settings-button").click();
+  // PsyNeuView ▾ ▸ Settings…: this spec doesn't use the harness that shows the ⚙ (#936).
+  await page.getByTestId("app-menu-button").click();
+  await page.getByTestId("app-menu-settings").click();
   await expect(page.getByTestId("settings-panel")).toBeVisible();
   await page.getByTestId("settings-section-appearance").click();
 }
@@ -127,7 +129,7 @@ test.describe("the Components panel starts as its setting says, and Reset panels
     await expectPanels(page, GRAPH_ONLY);
     await reload(page);
     await expectPanels(page, GRAPH_ONLY);
-    // Shown again, the Inspector panel is at the bottom.
+    // Shown again, the tabs panel is at the bottom.
     await page.getByTestId("layout-menu-button").click();
     await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-preset-everything").click();

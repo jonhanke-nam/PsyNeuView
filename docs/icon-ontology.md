@@ -159,7 +159,7 @@ checks), give it a file under `component-icons/`, and add its line to
 ### The three signs for a schedule (#799)
 
 One component, `components/common/ScheduleSign.tsx`, draws them in all three
-places: after the Scheduling title in the Inspector, beside Run and Start
+places: after the Scheduling title in the Inspect tab, beside Run and Start
 Learning, and at the node on the graph. Beside Run there is only ever a red or
 a yellow one: a sign there means that something needs attention.
 
@@ -305,8 +305,8 @@ listed here. The standard is in
 
 | Mark | Drawn by | Means | Where |
 |---|---|---|---|
-| chevron `‹ › ˄ ˅` on a tab on a line | `PanelEdgeHandle` (`Chevron`, an SVG polyline) | collapse or restore the pane; it points the way the content will move | the code pane, the bottom panel, the Components panel's right edge |
-| chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspector, Run, Run State, Settings, Components tree, File ▸ Open and the tutorials list, Validation, Diagnostics, Developer tests, History |
+| chevron `‹ › ˄ ˅` on a tab on a line | `PanelEdgeHandle` (`Chevron`, an SVG polyline) | collapse or restore the pane; it points the way the content will move | the code pane, the tabs panel, the Components panel's right edge |
+| chevron `▸` / `▾`, the same SVG turned 90° | `DisclosureArrow` | a row or section that folds: `▸` closed, `▾` open | Inspect tab, Run, Run State, Settings, Components tree, File ▸ Open and the tutorials list, Validation, Diagnostics, Developer tests, History |
 | trailing text `▾` after a label | the label itself | opens a menu (not a fold) | PsyNeuView ▾, File ▾, Edit ▾, View ▾, Help ▾, Tutorials ▾ when shown, pickers |
 | trailing text `▸` at the right end of a menu row | `Submenu` in `layout/menuBar.tsx` | opens a submenu beside the row (not a fold) | File ▸ Open, Open Recent, Import; View ▸ Layouts; Help ▸ Tutorials (which opens to the left, at the window's edge) and PsyNeuView ▸ Tutorials |
 | `−` / `+` in a square on a composition | `CompositionNode`, `MechanismNode` | collapse the composition to a node / expand it again (graph operations) | the graph |

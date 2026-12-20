@@ -79,7 +79,7 @@ export function LearningSection({
     <>
       {meta?.isAutodiff ? (
         <div style={{ color: "var(--pnv-text-muted)" }}>
-          An AutodiffComposition: learning is built in. Train it with Learn, in the Execution tab.
+          An AutodiffComposition: learning is built in. Train it with Learn, in the Execute tab.
         </div>
       ) : (
         <>

@@ -39,7 +39,7 @@ can render it directly.
 
 ![Running the model — per-trial results in the Run panel](assets/ego/run.png)
 
-Open the **Execution** tab and click **Run**. The Run panel shows per-trial
+Open the **Execute** tab and click **Run**. The Run panel shows per-trial
 output for the model's outputs (the retrieved episodic-memory states and the
 prediction).
 

@@ -72,24 +72,24 @@ shouldn't be two entries.
 | Model name, unsaved dot, lock tag, PsyNeuLink source badge | yes (#177) | `click` · the label; a lock or unlock also `model` · `Locked (view only): ~/…` |
 | Busy wheel | not a control | its waits are the wait log |
 
-### Bottom panel
+### Tabs panel
 
 | Control | Logged? | As |
 |---|---|---|
-| Switching tabs (Inspector, Run, Learn, Run State, show_graph, with its developer's setting on, #856; Style is the graph's Graph Style ▾ menu since #863) | yes (#177) | `click` · `Bottom tabs › Run`; the current tab is also in the state |
+| Switching tabs (Inspect, Run, Learn, Run State, show_graph, with its developer's setting on, #856; Style is the graph's Graph Style ▾ menu since #863) | yes (#177) | `click` · `Bottom tabs › Run`; the current tab is also in the state |
 | Run Model | yes | `click` · `Run Model`, then `run` · `Run started: <composition>` / `Run finished` with the outcome |
 | Learn | yes | `click`, then `learn` · started / finished / failed / cancelled |
 | Trace stepping: step, trial, autoplay, clear | yes | `step` · `Step 2 of 9`, `Autoplay started at 2×`, `Trace cleared` |
-| Inspector — a parameter changed | yes (#177) | `edit` · `Modified <param> in <node>`: the name, never the value |
-| Inspector — function, conditions, projections, snippets | yes (#177) | `edit` · `Changed function of a to Linear`, `Added … condition on a`, `Added projection a → b`, `Inserted code: <label>` (Insert ▾, #606) |
-| Inspector — every other button | yes (#177) | `click` · the button's label |
+| Inspect tab — a parameter changed | yes (#177) | `edit` · `Modified <param> in <node>`: the name, never the value |
+| Inspect tab — function, conditions, projections, snippets | yes (#177) | `edit` · `Changed function of a to Linear`, `Added … condition on a`, `Added projection a → b`, `Inserted code: <label>` (Insert ▾, #606) |
+| Inspect tab — every other button | yes (#177) | `click` · the button's label |
 | Run and Learn inputs typed | no, by rule | never what is typed |
 
 ### Graph canvas
 
 | Control | Logged? | As |
 |---|---|---|
-| Selecting a node (click, Inspector, shortcut) | yes (#177) | `canvas` · `Selected node a` (the store's selection, so every route counts once) |
+| Selecting a node (click, Inspect tab, shortcut) | yes (#177) | `canvas` · `Selected node a` (the store's selection, so every route counts once) |
 | Selecting an edge | yes (#177) | `canvas` · `Selected edge a->b` |
 | Clearing the selection | yes (#177) | `canvas` · `Selection cleared` |
 | Dragging a node | yes (#177) | `edit` · `Moved node a`, once, when the drag ends (`onNodeDragStop`), not per mouse move |

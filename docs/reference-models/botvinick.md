@@ -43,7 +43,7 @@ since the whole architecture is visible at once.
 
 ![Running the model — per-trial results in the Run panel](assets/botvinick/run.png)
 
-Open the **Execution** tab and click **Run**. The Run panel shows per-trial
+Open the **Execute** tab and click **Run**. The Run panel shows per-trial
 output — this is where the conflict/energy signal the model is famous for shows
 up (highest on incongruent trials).
 

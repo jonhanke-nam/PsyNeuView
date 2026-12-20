@@ -57,7 +57,7 @@ export function setNameProblem(name: string, taken: Iterable<string>): string | 
     return "Use letters, digits and _ only, and don't start with a digit.";
   }
   if (PY_WORDS.has(n)) return `“${n}” is a Python word; choose another name.`;
-  if (n.startsWith("_")) return "A name starting with _ is hidden from the Execution tab.";
+  if (n.startsWith("_")) return "A name starting with _ is hidden from the Execute tab.";
   for (const t of taken) if (t === n) return `The code already uses the name “${n}”.`;
   return null;
 }

@@ -48,7 +48,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Teach it AND. Go to Learning, in the Execution tab: the demo declares the course's training
+      Teach it AND. Go to Learning, in the Execute tab: the demo declares the course's training
       sets, and and_gate is already filled in (the four patterns, targets 0, 0,
       0, 1, 50 epochs). Start learning. The loss falls from about 0.32 to under
       0.001: it has learned AND.
