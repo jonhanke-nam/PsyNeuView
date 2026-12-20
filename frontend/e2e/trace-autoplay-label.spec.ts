@@ -18,10 +18,10 @@ test.describe("the Run Timestep bar's Play button (#338, #609)", { tag: "@ci" },
   test("reads Play, then Pause while playing, then Play again", async ({ page }) => {
     test.setTimeout(120_000);
     // #609: the bar's words in full ("Trial 1 of 6 · timestep 1 of 1 in this
-    // trial", "Stop stepping") need about 1050 px; a 1440 px window with the
-    // code pane open gives the bar 1120. Narrower, it wraps between controls,
-    // never inside one.
-    await page.setViewportSize({ width: 1440, height: 900 });
+    // trial", "Stop stepping") need about 1050 px, more than a 1280 px window
+    // with the code pane open gives it; there the trial text drops "in this
+    // trial" (into its tooltip), so the bar stays one row.
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
 
     await page.getByTestId("open-menu").click();
@@ -42,7 +42,7 @@ test.describe("the Run Timestep bar's Play button (#338, #609)", { tag: "@ci" },
     await expect(speed, "the speed select is labelled Play speed").toHaveAccessibleName(/^Play speed/);
     await expect(speed.locator("option:checked")).toHaveText("1× speed");
 
-    // One row at 1440 px (the code pane open beside the graph),
+    // One row at 1280 px (the code pane open beside the graph),
     // and the button as tall as the step buttons.
     const bar = next.locator("..");
     const barBox = (await bar.boundingBox())!;
