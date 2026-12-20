@@ -14,7 +14,8 @@ import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import { useUIStore } from "@/stores/uiStore";
 import { hasSettingsBridge } from "@/utils/macAppSettings";
 import type { PsyNeuLinkInfo } from "@/utils/pnlSources";
-import { DEVELOPER_BADGE_COLOR, DeveloperBadge } from "../DeveloperBadge";
+import { DeveloperBadge } from "../DeveloperBadge";
+import { DeveloperText } from "../DeveloperText";
 import { MacAppInstallSwitcher, MacAppReleaseCandidates } from "../MacAppSettingsSection";
 import { AssistantModelIdSetting } from "./AssistantSection";
 import { AutomaticReportsSetting } from "./AutomaticReportsSetting";
@@ -49,7 +50,7 @@ export function DeveloperSection({
     <>
       {/* #856: what the purple means, said once, at the top. */}
       <p data-testid="developer-purple-note" style={{ ...mutedStyle, margin: "0 0 12px" }}>
-        <span style={{ color: DEVELOPER_BADGE_COLOR, fontWeight: 600 }}>Purple</span> marks developer things. Tabs and
+        <DeveloperText on="light" text="Purple marks developer things." /> Tabs and
         menu items for developers have purple names, and developer settings carry the purple{" "}
         <DeveloperBadge audience="developers" style={{ marginLeft: 0 }} /> badge. Regular users don't need them.
       </p>

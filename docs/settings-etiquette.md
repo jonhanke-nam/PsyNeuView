@@ -129,10 +129,10 @@ is marked in **purple** (`--pnv-developer`;
 - **Settings rows and group headings: the Developer badge**
   (`DeveloperBadge`), one small mark with a tooltip that explains itself. It
   has two readings:
-  - **Shown because developer mode is on** — the tooltip *"Shown because
-    developer mode is on; regular users don't see this"*. Used where
+  - **Shown because developer mode is on** — the tooltip *"Developer mode:
+    shown because developer mode is on; regular users don't see this"*. Used where
     developer mode added something in Settings, and on the toolbar indicator.
-  - **For developers** — the tooltip *"A developer's setting; regular users
+  - **For developers** — the tooltip *"Developer setting: regular users
     don't need it"*. Used on the Developer section's own groups, which are
     listed whether or not developer mode is on, and on a note that only
     applies to developer setups (the project folder fixed by an environment

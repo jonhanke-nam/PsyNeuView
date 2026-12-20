@@ -39,7 +39,8 @@ jobs:
           # backend/tests/, scripts/test_map.py and docs/testing-coverage*:
           # the What's tested pages are built from every test file and the
           # snapshots there, so a change to any of them must build them (#319).
-          PATTERN: '^(frontend/|backend/tests/|scripts/test_map\.py|docs/testing-coverage|docs/settings-inventory\.yaml|\.github/workflows/typecheck\.yml)'
+          # scripts/check_one_name.py: run below, so a change to it runs it (#940).
+          PATTERN: '^(frontend/|backend/tests/|scripts/test_map\.py|scripts/check_one_name\.py|docs/testing-coverage|docs/settings-inventory\.yaml|\.github/workflows/typecheck\.yml)'
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             # `github.sha` is the auto-generated merge commit, and its FIRST
@@ -143,6 +144,13 @@ jobs:
       - name: Style check (no hand-written colours)
         working-directory: frontend
         run: node scripts/style-report.mjs --check
+
+      # #940: the product's old spelling only where it is understood. The
+      # backend tests check this too, but they are skipped on a frontend-only
+      # PR, which is how #909 turned devel red. Standard library, a git grep:
+      # well under a second.
+      - name: One name (the old spelling only where it is understood)
+        run: python3 scripts/check_one_name.py
 
       # #319: the What's tested pages are built from the test files. They are
       # not committed (#380: every PR rewrote them, so every PR conflicted);
