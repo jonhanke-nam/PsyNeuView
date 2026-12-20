@@ -21,6 +21,7 @@ import { revealSettingWhenOpen } from "@/components/common/settings/SettingsSear
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import { useTourStore } from "@/stores/tourStore";
+import { DeveloperText } from "@/components/common/DeveloperText";
 import { readOfferChoice, shouldOfferOrientation } from "@/utils/orientationOffer";
 import { SHOW_GRAPH_NOTICE_TITLE, SHOW_GRAPH_SETTING_PATH } from "@/utils/showGraphTabSetting";
 
@@ -91,8 +92,11 @@ export function ShowGraphTabNotice() {
         <DialogHeader title={SHOW_GRAPH_NOTICE_TITLE} titleId="show-graph-tab-notice-title" onClose={close} />
         <div style={{ padding: "20px 28px", fontSize: "var(--pnv-fs-14)", color: "var(--pnv-text-body)", lineHeight: 1.55 }}>
           <p style={{ margin: "0 0 10px" }}>
-            The bottom panel's show_graph tab, PsyNeuLink's own drawing of the model, is now a developer
-            setting. It is kept on for you, with its name in purple, the color of developer things.
+            {/* "purple" and "developer things" in the purple they name (#934). */}
+            <DeveloperText
+              on="light"
+              text="The bottom panel's show_graph tab, PsyNeuLink's own drawing of the model, is now a developer setting. It is kept on for you, with its name in purple, the color of developer things."
+            />
           </p>
           <p style={{ margin: 0 }}>
             To hide it, turn off <strong data-testid="show-graph-tab-notice-setting">{SHOW_GRAPH_SETTING_PATH}</strong>.

@@ -21,10 +21,15 @@
  * The same delay everywhere: TOOLTIP_DELAY_MS after the pointer comes to rest
  * on a control; at once when the keyboard focuses it. It fades in, except
  * under Reduce motion (index.css, .pnv-tooltip).
+ *
+ * Always dark, and plain text, with one exception (#932): a developer
+ * tooltip ("Developer tab: …") draws its lead bold in a light purple
+ * (DeveloperText.tsx). docs/ui-style-conventions.md has the rule.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Z_MENU } from "@/constants/zLayers";
+import { DeveloperText, hasDeveloperLead } from "./DeveloperText";
 
 /** How long the pointer rests before the tooltip shows (keyboard focus: at once). */
 export const TOOLTIP_DELAY_MS = 450;
@@ -210,7 +215,8 @@ export function AppTooltip() {
             overflowWrap: "anywhere",
           }}
         >
-          {tip.text}
+          {/* A developer tooltip's lead is bold and light purple (#932); every other tooltip is plain text. */}
+          {hasDeveloperLead(tip.text) ? <DeveloperText text={tip.text} on="tooltip" /> : tip.text}
         </div>,
         document.body,
       )

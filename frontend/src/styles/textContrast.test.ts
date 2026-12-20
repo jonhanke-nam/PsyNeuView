@@ -217,3 +217,15 @@ describe("code editor text contrast (#612)", () => {
     check(light, "--pnv-code-docstring-calm", ["--pnv-editor-node-tint"]);
   });
 });
+
+describe("developer purple contrast (#932, #934)", () => {
+  it("--pnv-developer reads at AA on the light backgrounds its words sit on", () => {
+    // The show_graph tab's note, the upgrade notice, Settings ▸ Developer, menus.
+    check(light, "--pnv-developer", ["--pnv-surface", "--pnv-surface-muted", "--pnv-surface-sunken"]);
+  });
+
+  it("--pnv-tooltip-developer reads at AA on the dark tooltip, where --pnv-developer cannot", () => {
+    check(light, "--pnv-tooltip-developer", ["--pnv-tooltip-bg"]);
+    expect(contrast(light.get("--pnv-developer")!, light.get("--pnv-tooltip-bg")!)).toBeLessThan(AA);
+  });
+});
