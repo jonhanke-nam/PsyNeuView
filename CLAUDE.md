@@ -17,6 +17,7 @@ one level up in `../CLAUDE.md` and in auto-memory. Not repeated here.
 | File naming, sidecars, model working copies | [`docs/file-conventions.md`](docs/file-conventions.md) |
 | Python style | [`docs/python-code-conventions-peps.md`](docs/python-code-conventions-peps.md) |
 | Test layout and what CI runs | [`docs/testing.md`](docs/testing.md) |
+| Issues: decisions, Picture log, closing comment, CI catches, follow-ups | [`docs/issue-workflow.md`](docs/issue-workflow.md) |
 | Guided walkthroughs (`frontend/src/walkthroughs/`) | [`docs/guided-walkthroughs.md`](docs/guided-walkthroughs.md) |
 | **Settings, Mac app bridges, native vs React UI** | [`docs/settings-and-mac-app.md`](docs/settings-and-mac-app.md) — one control per setting, listed in `docs/settings-inventory.yaml` |
 | **Dialogs, panels and pop-up menus (how they close)** | [`docs/dialog-inventory.md`](docs/dialog-inventory.md) — every overlay uses `useDismiss` + `DialogHeader` and is listed there; a guard test fails otherwise |

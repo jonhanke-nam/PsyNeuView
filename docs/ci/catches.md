@@ -10,16 +10,31 @@ how it was fixed. Purpose:
 ## Convention
 
 When a CI failure turns out to be a real bug — or a meaningful hardening —
-**add a row below in the same PR that fixes it**. For real product bugs, also
-apply the **`ci-caught`** label to the bug issue so the live list is queryable:
+do three things **in the PR that fixes it**:
 
-```bash
-gh issue list --label ci-caught
-```
+1. **Add a row below.**
+2. **Apply the `ci-caught` label** to the issue the PR is for, so the live
+   list is queryable:
 
-The file is the narrative record; the label is the filter. (We deliberately
-don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
-format.) Tracked as a process in #709.
+   ```bash
+   gh issue list --label ci-caught
+   ```
+
+3. **Comment on that issue:** what was caught, the cause, and the fix with
+   its commit.
+
+A catch gets **its own bug issue** (also labelled `ci-caught`) only if the bug
+was already on `devel` or in a release, or if it wasn't fixed in that PR. A
+bug the PR itself made, and fixed before merging, is recorded on the PR's
+issue alone. A flake gets a `bug` + `testing` issue; a pass on re-run is not
+evidence of a flake.
+
+The file is the narrative record; the label is the filter; the comment keeps
+the issue's own history whole. (We deliberately don't use a single GitHub
+issue as the ledger — it gets noisy and is awkward to format.) The wider rules
+for keeping the record on the issue are in
+[Keeping the record on the issue](../issue-workflow.md). Tracked as a process
+in #709.
 
 ## A click on a menu's button, with another menu open, closed it again (2026-12-20)
 
