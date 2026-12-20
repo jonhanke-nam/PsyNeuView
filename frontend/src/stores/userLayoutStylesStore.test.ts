@@ -36,7 +36,7 @@ const MODEL = "/models/horse_race.py";
 
 beforeEach(() => {
   localStorage.clear();
-  useUserLayoutStylesStore.setState({ styles: [], modelStyle: null, active: null });
+  useUserLayoutStylesStore.setState({ styles: [], modelStyle: null, modelBuiltIn: null, active: null });
   useGraphLayoutDefaultStore.setState({ style: "layered", userStyle: null });
 });
 
@@ -89,6 +89,17 @@ describe("choosing a style (#914)", () => {
     // As the default for every other model.
     useGraphLayoutDefaultStore.getState().setUserStyle("wide", "layered");
     expect(layoutChoiceFor("/models/new.py").recipe?.id).toBe("wide");
+  });
+
+  it("a built-in style the model's layout names arranges it, unless one was picked (#913, EGO)", () => {
+    const ego = "/models/Giallanza2024_ego_study2.py";
+    useUserLayoutStylesStore.getState().setModelBuiltIn(ego, "showgraph");
+    expect(layoutChoiceFor(ego)).toMatchObject({ style: "showgraph", direction: "BT", recipe: null });
+    // Only that model; every other one has Settings' default.
+    expect(layoutChoiceFor("/models/other.py").style).toBe("layered");
+    // A style picked for it here wins.
+    setModelStyle(ego, "radial");
+    expect(layoutChoiceFor(ego).style).toBe("radial");
   });
 
   it("the layout uses its numbers: wider rows make a taller graph", () => {

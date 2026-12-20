@@ -17,6 +17,7 @@ import { afterEdits } from "@/utils/editQueue";
 import { recordAction } from "@/utils/history";
 import { applyModelLayoutChoice } from "@/utils/modelLayoutChoice";
 import { cleanStyle, useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
+import { isLayoutStyle } from "@/stores/graphLayoutDefaultStore";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useValueViews } from "@/stores/valueViewStore";
@@ -2161,6 +2162,16 @@ export const useModelStore = create<ModelState>((set, get) => ({
       const was = useUserLayoutStylesStore.getState().modelStyle;
       if (path && (saved ? JSON.stringify(was?.style) !== JSON.stringify(saved) || was?.filePath !== path : was)) {
         useUserLayoutStylesStore.getState().setModelStyle(path, saved);
+        applyModelLayoutChoice(path);
+      }
+    }
+    // #913: a built-in style the model's layout names for its Automatic.
+    if (modelData && "automaticBuiltIn" in modelData) {
+      const path = get().filePath;
+      const named = isLayoutStyle(modelData.automaticBuiltIn) ? modelData.automaticBuiltIn : null;
+      const was = useUserLayoutStylesStore.getState().modelBuiltIn;
+      if (path && (named ? was?.style !== named || was?.filePath !== path : was)) {
+        useUserLayoutStylesStore.getState().setModelBuiltIn(path, named);
         applyModelLayoutChoice(path);
       }
     }

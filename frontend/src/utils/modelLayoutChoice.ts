@@ -25,7 +25,8 @@ export function drawnDirection(style: LayoutStyle, chosen: GraphDirection | unde
 /**
  * The style and direction for the model at `path`, and the style of your own
  * (#914) when that is what arranges it: the model's own choice; else a style
- * saved with the model; else Settings' default.
+ * saved with the model; else a built-in style its layout names (#913); else
+ * Settings' default.
  */
 export function layoutChoiceFor(path: string | null | undefined): {
   style: LayoutStyle;
@@ -43,6 +44,11 @@ export function layoutChoiceFor(path: string | null | undefined): {
   if (choice.style) return { style: choice.style, direction: drawnDirection(choice.style, choice.direction), recipe: null };
   const saved = useUserLayoutStylesStore.getState().modelStyle;
   if (saved && path && saved.filePath === path) return fromRecipe(saved.style);
+  // #913: a built-in style the model's layout names (EGO keeps show_graph's).
+  const builtIn = useUserLayoutStylesStore.getState().modelBuiltIn;
+  if (builtIn && path && builtIn.filePath === path) {
+    return { style: builtIn.style, direction: drawnDirection(builtIn.style, choice.direction), recipe: null };
+  }
   const def = useGraphLayoutDefaultStore.getState();
   const defaultRecipe = findUserStyle(def.userStyle);
   if (defaultRecipe) return fromRecipe(defaultRecipe);

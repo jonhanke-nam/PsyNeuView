@@ -132,17 +132,21 @@ interface State {
   styles: UserLayoutStyle[];
   /** The style saved with the open model (#914 Save with this model), if any. */
   modelStyle: { filePath: string; style: UserLayoutStyle } | null;
+  /** The built-in style the open model's layout names for its Automatic (#913), if any. */
+  modelBuiltIn: { filePath: string; style: LayoutStyle } | null;
   /** The style arranging the open model, when it is one of these rather than a built-in. */
   active: UserLayoutStyle | null;
   save: (style: UserLayoutStyle) => void;
   remove: (id: string) => void;
   setModelStyle: (filePath: string, style: UserLayoutStyle | null) => void;
+  setModelBuiltIn: (filePath: string, style: LayoutStyle | null) => void;
   setActive: (style: UserLayoutStyle | null) => void;
 }
 
 export const useUserLayoutStylesStore = create<State>((set, get) => ({
   styles: loadUserStyles(),
   modelStyle: null,
+  modelBuiltIn: null,
   active: null,
   save: (style) => {
     const styles = get().styles.some((s) => s.id === style.id)
@@ -160,6 +164,7 @@ export const useUserLayoutStylesStore = create<State>((set, get) => ({
     set({ styles });
   },
   setModelStyle: (filePath, style) => set({ modelStyle: style ? { filePath, style } : null }),
+  setModelBuiltIn: (filePath, style) => set({ modelBuiltIn: style ? { filePath, style } : null }),
   setActive: (style) => set({ active: style }),
 }));
 
