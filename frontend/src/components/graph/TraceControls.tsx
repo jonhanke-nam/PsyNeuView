@@ -272,11 +272,11 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
     const full = showFullTrialWords(barEl.clientWidth, needed, showing);
     if (full !== showing) setFullTrialWords(full);
   }, [barEl]);
-  // Every render (the words, Play / Pause and the notes change the widths)...
+  // Every render (the words, Play / Pause and the notes change the widths),
   useLayoutEffect(() => {
     measureFit();
   });
-  // ...and whenever the bar's room changes.
+  // and whenever the bar's room changes.
   useEffect(() => {
     if (!barEl || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => measureFit());
