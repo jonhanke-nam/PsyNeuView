@@ -327,6 +327,10 @@
   --pnv-tooltip-bg: #1f2937;
   --pnv-tooltip-text-muted: #9ca3af;
   --pnv-tooltip-accent: #7dd3fc;
+  /* A developer tooltip's lead ("Developer tab:") and the words that name the
+     developer purple, on the dark tooltip (#932, #934). --pnv-developer is
+     1.8:1 there; this lighter purple is 6.1:1. */
+  --pnv-tooltip-developer: #ce93d8;
   /* Ports, in the Okabe-Ito colours (distinguishable with the common
      colour-vision deficiencies): a node's handles and an edge's ends. */
   --pnv-port-input: #0072b2;

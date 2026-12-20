@@ -35,8 +35,10 @@ import {
   REFERENCE_MODELS,
   drawnShapes,
   enterView,
+  modelBuildsDone,
   openModel,
   setOption,
+  settledBoxes,
   toggleOption,
   views,
 } from "./showGraphViews";
@@ -244,7 +246,11 @@ async function chooseLayout(page: Page, mode: "Auto" | "Like show_graph" | "Cust
     const style = layoutStyleControl(page);
     await style.selectOption(mode === "Auto" ? "layered" : "showgraph");
   }
-  await page.waitForTimeout(800);
+  // Each of these rebuilds the model, a style picked with show_graph's options
+  // (seconds on a cold worker): wait for that, not a fixed time. Switching to
+  // Custom while it was still out measured a graph between the two (#931).
+  await modelBuildsDone(page);
+  await settledBoxes(page);
   await drawnShapes(page);
 }
 

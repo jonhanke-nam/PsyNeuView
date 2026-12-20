@@ -33,6 +33,7 @@ import {
   drawnShapes,
   enterView,
   loaded,
+  modelBuildsDone,
   openModel,
   settledBoxes,
   toggleOption,
@@ -299,11 +300,14 @@ async function measureCurrent(
     .poll(() => captured.all.length, { timeout: 15000 })
     .toBeGreaterThan(from)
     .catch(() => {});
-  await page.waitForTimeout(1000);
+  // Picking the style also rebuilds the model with show_graph's options, and
+  // that answer can land seconds after the description: the canvas is drawn
+  // again then, its lines on show_graph's courses only once it is (#931).
+  await modelBuildsDone(page);
   await captured.settle();
-  await settledBoxes(page);
+  await settledBoxes(page, { edges: true });
   await page.getByTestId("graph-canvas").locator(".react-flow__controls-fitview").click();
-  const drawn = await settledBoxes(page);
+  const drawn = await settledBoxes(page, { edges: true });
 
   // The app keeps whichever description drew more of its nodes (it asks again
   // with learning shown when show_graph missed some); so does this, among
