@@ -45,6 +45,8 @@ export interface SplitPaneProps {
    */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
+  /** The tab's centre along the line, in px from its start (#933); default the middle. */
+  tabCenterAt?: number;
   tabAlong?: number;
   tabCross?: number;
   /**
@@ -80,6 +82,7 @@ export function SplitPane({
   paneName,
   tabSide,
   tabOffset,
+  tabCenterAt,
   tabAlong,
   tabCross,
   collapsedGutter,
@@ -246,6 +249,7 @@ export function SplitPane({
           tabTestId={tabTestId}
           tabSide={side}
           tabOffset={tabOffset}
+          tabCenterAt={tabCenterAt}
           tabAlong={tabAlong}
           tabCross={tabCross}
           at={at}

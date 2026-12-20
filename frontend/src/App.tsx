@@ -26,6 +26,7 @@ import { useAssistantStore } from "./stores/assistantStore";
 import { Toolbar } from "./components/layout/Toolbar";
 import { BlankScreen } from "./components/layout/BlankScreen";
 import { SplitPane } from "./components/layout/SplitPane";
+import { useCodeHandleCenter } from "./hooks/useCodeHandleCenter";
 import { PanelDockGrip } from "./components/layout/PanelDockDrag";
 import { BusyIndicator, BusyStatus } from "./components/common/BusyIndicator";
 import { NotificationBar } from "./components/common/NotificationBar";
@@ -96,6 +97,10 @@ export default function App() {
   const setRightSizes = useLayoutStore((s) => s.setRightSizes);
   const setBottomDock = useLayoutStore((s) => s.setBottomDock);
   const dockedRight = bottomDock === "right";
+  // #933: the work area and the graph's pane, measured for the code editor's ‹.
+  const workRef = useRef<HTMLDivElement>(null);
+  const graphPaneRef = useRef<HTMLDivElement>(null);
+  const codeTabCenter = useCodeHandleCenter(workRef, graphPaneRef, bottomVisible && graphVisible && !dockedRight);
   const { pendingChange, acceptPendingChange, dismissPendingChange } = useFileWatcher();
   useShowGraphLayout();
   useLayeredLayoutFit();
@@ -259,7 +264,7 @@ export default function App() {
         {/* #605: the app update notice's own row, with or without a model. */}
         <UpdateNoticeRow />
         <NotificationBar />
-        <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
+        <div ref={workRef} style={{ flex: 1, overflow: "hidden", position: "relative" }}>
           {/* #533: the status strip ("Saving…", "Running…") lies over the top
               of the workspace, where the panels' own headers are, and takes no
               room: as a row it shrank the canvas for the length of every save
@@ -286,8 +291,12 @@ export default function App() {
             paneName="the code editor"
             onToggle={() => setPanelVisibleOrExplain("code", !codeVisible)}
             handleTestId="code-pane-handle"
-            // Its tab hangs off the editor's right edge, centred top to bottom (#530).
+            // Its tab hangs off the editor's right edge (#530), centred on the
+            // graph's part of it, between the top bar and the bottom panel's
+            // edge, so it moves with the panel and never meets its divider
+            // (#933; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
             tabTestId="code-pane-toggle"
+            tabCenterAt={codeTabCenter}
             first={
               /* Stable handle for the editor pane: the guided walkthroughs point at it (#1310). */
               <div data-testid="code-editor-pane" style={{ height: "100%" }}>
@@ -325,7 +334,7 @@ export default function App() {
                   /* #533: with the bottom panel collapsed, the trace bar is a
                      strip at the graph pane's foot (the canvas ends above it);
                      open, it docks to the top of the panel's frame instead. */
-                  <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+                  <div ref={graphPaneRef} style={{ height: "100%", display: "flex", flexDirection: "column" }}>
                     <div style={{ flex: 1, minHeight: 0 }}>
                       <GraphCanvas />
                     </div>

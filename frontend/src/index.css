@@ -277,6 +277,9 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 /* #530: centred along the edge (the default). */
 .pnv-handle--v.pnv-handle--tab-center .pnv-handle__tab { top: calc(50% - var(--tab-along, 40px) / 2); }
 .pnv-handle--h.pnv-handle--tab-center .pnv-handle__tab { left: calc(50% - var(--tab-along, 44px) / 2); }
+/* #933: centred on a given point of the line (PanelEdgeHandle tabCenterAt). */
+.pnv-handle--v.pnv-handle--tab-at .pnv-handle__tab { top: calc(var(--handle-tab-center) - var(--tab-along, 40px) / 2); }
+.pnv-handle--h.pnv-handle--tab-at .pnv-handle__tab { left: calc(var(--handle-tab-center) - var(--tab-along, 44px) / 2); }
 /* On the window's edge (a pane hidden), the band and the tab stay inside it. */
 .pnv-handle--v[data-at="start"] { margin-left: 0; }
 .pnv-handle--v[data-at="end"] { margin-left: -8px; }

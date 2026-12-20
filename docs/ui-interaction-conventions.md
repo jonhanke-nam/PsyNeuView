@@ -184,8 +184,18 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   outer edge: its attached side is square, its outer corners round. The line
   runs the edge's full length. The tab moves with the edge and its arrow turns
   round when the panel opens. It is drawn above the canvas.
-  - the code editor's off its right edge, centred top to bottom (open or
-    collapsed);
+  - the code editor's off its right edge (open or collapsed), centred on the
+    **graph's part** of that edge (#933): from the top bar to the bottom
+    panel's top edge, or to the window's bottom when the bottom panel is
+    docked on the right or collapsed. It moves with the bottom panel's edge,
+    as the other graph handles follow the graph's edges, and keeps at least
+    24px clear of the corner where the two dividers meet. One rule for every
+    handle: a collapse tab sits on the edge of the pane it controls, centred
+    on the part of that edge you can see, clear of any place where two
+    dividers meet (as in Xcode, VS Code and Figma). Settings ▸ Appearance ▸
+    Panels ▸ Code editor handle can keep it in the middle of the whole edge
+    instead ("Middle of the window"); it then moves to the middle of the
+    longer piece when the bottom panel's edge comes within about 40px;
   - the bottom panel's off its top edge, centred left to right; when the panel
     is collapsed, a 16px gutter at the window's foot holds it, so the canvas
     ends above it. Docked on the right (Settings ▸ Appearance ▸ Panels, or
