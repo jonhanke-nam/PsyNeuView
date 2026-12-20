@@ -148,19 +148,65 @@ function settingRow(control: HTMLElement, root: HTMLElement): HTMLElement {
   return row;
 }
 
+/** How long the section must keep its size before a revealed setting is left where it is (#930). */
+export const SETTLED_MS = 600;
+/** The most a revealed setting is kept in view for, however long the section keeps changing. */
+export const KEEP_IN_VIEW_MS = 6000;
+
+/**
+ * Keep `row` in the middle of its scroll box while the section around it is
+ * still changing size (#930): details that load after it opens (the
+ * Developer section's install details) push it down, and one scroll at the
+ * start would leave it below the fold. Stops once the section has kept its
+ * size for `SETTLED_MS`, after `KEEP_IN_VIEW_MS` at most, or as soon as the
+ * user scrolls, clicks or types, so it never fights them. Returns a stop
+ * function.
+ */
+export function keepInView(row: HTMLElement, root: HTMLElement): () => void {
+  if (typeof ResizeObserver === "undefined") return () => {};
+  let stopped = false;
+  let settle = 0;
+  const center = () => {
+    if (!stopped) row.scrollIntoView({ block: "center" });
+  };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    observer.disconnect();
+    window.clearTimeout(settle);
+    window.clearTimeout(cap);
+    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) window.removeEventListener(type, stop, true);
+  };
+  const changed = () => {
+    center();
+    window.clearTimeout(settle);
+    settle = window.setTimeout(stop, SETTLED_MS);
+  };
+  const observer = new ResizeObserver(changed);
+  // The scroll box and everything in it: a section's content is its children.
+  observer.observe(root);
+  for (const child of Array.from(root.children)) observer.observe(child);
+  const cap = window.setTimeout(stop, KEEP_IN_VIEW_MS);
+  settle = window.setTimeout(stop, SETTLED_MS);
+  for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) window.addEventListener(type, stop, true);
+  return stop;
+}
+
 /**
  * Bring a setting's control into view and flash it. The section has just been
  * switched to, so the control may not be rendered yet (or may wait on data the
  * section fetches); look for it for a few seconds, then call `onMissing` (a
- * control shown only sometimes, or a simple view that isn't). Returns a
- * cancel function.
+ * control shown only sometimes, or a simple view that isn't). It is kept in
+ * view while the section is still loading (#930). Returns a cancel function.
  */
 export function revealSettingControl(
   root: HTMLElement | null,
   control: string,
   onMissing?: () => void,
+  opts: { focus?: boolean } = {},
 ): () => void {
   let cancelled = false;
+  let stopKeeping: () => void = () => {};
   const started = Date.now();
   // A folded group that holds it unfolds first.
   window.dispatchEvent(new CustomEvent(REVEAL_SETTING_EVENT, { detail: control }));
@@ -176,6 +222,8 @@ export function revealSettingControl(
     for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
     const row = settingRow(el, root);
     row.scrollIntoView({ block: "center" });
+    stopKeeping = keepInView(row, root);
+    if (opts.focus) el.focus({ preventScroll: true });
     row.classList.remove("pnv-setting-flash");
     void row.offsetWidth; // restart the animation if it is already running
     row.classList.add("pnv-setting-flash");
@@ -188,5 +236,19 @@ export function revealSettingControl(
   requestAnimationFrame(look);
   return () => {
     cancelled = true;
+    stopKeeping();
   };
+}
+
+/**
+ * Reveal a setting in Settings once it has opened (#930): for a button
+ * elsewhere that has just called `openSettings(section)`. Waits for the
+ * section's content to be drawn, then does what a search result does:
+ * scrolls the setting to the middle, keeps it there while the section
+ * loads, flashes it, and puts the keyboard on it.
+ */
+export function revealSettingWhenOpen(section: string, control: string, tries = 60): void {
+  const root = document.querySelector<HTMLElement>(`[data-testid="settings-content-${section}"]`);
+  if (root) revealSettingControl(root, control, undefined, { focus: true });
+  else if (tries > 0) requestAnimationFrame(() => revealSettingWhenOpen(section, control, tries - 1));
 }
