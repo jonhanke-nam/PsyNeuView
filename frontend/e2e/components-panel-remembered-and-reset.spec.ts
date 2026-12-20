@@ -24,15 +24,19 @@ const DOCK_KEY = "psyneuview.layout.bottomDock";
 // The seeded key makes this profile look like an existing user, who would
 // be told once that the show_graph tab is now a developer setting (#856); this is about the panels.
 const SHOW_GRAPH_NOTICE_KEY = "psyneuview.bottomTabs.showGraphNotice";
+// ...and that the ⚙ Settings button is now hidden (#936). Its note comes up
+// 1.5 s after the page, over the panels, and a panel under it reads hidden.
+const SETTINGS_BUTTON_NOTICE_KEY = "psyneuview.toolbar.settingsButtonNotice";
 
 test.beforeEach(async ({ page }) => {
   // A first run offers the orientation; this is about the panels.
   await page.addInitScript(
-    ([key, noticeKey]) => {
+    ([key, noticeKey, gearNoticeKey]) => {
       if (localStorage.getItem(key) === null) localStorage.setItem(key, "never");
       if (localStorage.getItem(noticeKey) === null) localStorage.setItem(noticeKey, "seen");
+      if (localStorage.getItem(gearNoticeKey) === null) localStorage.setItem(gearNoticeKey, "seen");
     },
-    [ORIENTATION_OFFER_KEY, SHOW_GRAPH_NOTICE_KEY] as const,
+    [ORIENTATION_OFFER_KEY, SHOW_GRAPH_NOTICE_KEY, SETTINGS_BUTTON_NOTICE_KEY] as const,
   );
 });
 
