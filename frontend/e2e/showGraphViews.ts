@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
-import { expect, VIEW_OPTION_IDS } from "./test-base";
+import { expect, VIEW_OPTION_IDS, layoutSwitchFrom } from "./test-base";
 import type { Box, ShapedBox } from "../src/utils/layoutAgreement";
 import { hexOf, type Outline } from "../src/utils/outlineAgreement";
 
@@ -93,7 +93,7 @@ export async function enterView(page: Page, view: { value: string; label: string
   await settledBoxes(page);
   // A view with saved positions opens in Custom; what's measured here is the
   // automatic layout, so switch to it (nothing is saved).
-  const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+  const custom = layoutSwitchFrom(page, "custom");
   const savedLayout = await custom.isVisible().catch(() => false);
   if (savedLayout) {
     // Switching mode reloads the view.
@@ -103,9 +103,9 @@ export async function enterView(page: Page, view: { value: string; label: string
   return savedLayout;
 }
 
-/** Flip one of the graph's show_graph options (Controller, Learning, CIMs), in Advanced Graph View Options (#123). */
+/** Flip one of the graph's show_graph options (Controller, Learning, CIMs), in the graph toolbar's menus (#123, #607). */
 export async function toggleOption(page: Page, label: string) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   const item = page.getByTestId(VIEW_OPTION_IDS[label]);
   // The load this click sends, not any load's answer: one an earlier step
   // started (a layout change) can answer just after the click, and the graph
@@ -126,7 +126,7 @@ export async function toggleOption(page: Page, label: string) {
  * changes: a spec that wants a state says which rather than flipping.
  */
 export async function setOption(page: Page, label: string, on: boolean) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   const checked = await page.getByTestId(VIEW_OPTION_IDS[label]).isChecked();
   await page.keyboard.press("Escape");
   if (checked !== on) await toggleOption(page, label);

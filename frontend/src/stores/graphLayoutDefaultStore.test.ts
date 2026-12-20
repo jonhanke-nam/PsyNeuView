@@ -24,7 +24,7 @@ describe("Appearance ▸ Automatic layout (#19)", () => {
     expect(loadLayoutDefault()).toBe("showgraph");
   });
 
-  it("defaults to Like show_graph (#24)", () => {
+  it('defaults to Standard, "Like show_graph" until #607 (#24)', () => {
     expect(DEFAULT_LAYOUT_STYLE).toBe("showgraph");
     expect(loadLayoutDefault()).toBe("showgraph");
   });

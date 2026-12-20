@@ -110,6 +110,25 @@ function reportFailure(e: unknown) {
   );
 }
 
+/**
+ * Make sure show_graph's arrangement of the graph on screen is at hand,
+ * fetching it if needed (#607 B8): Rearrange from Standard waits for it rather
+ * than saving the Layered stand-in. False when it couldn't be had.
+ */
+export async function ensureShowGraphPlacement(): Promise<boolean> {
+  const req = showGraphRequest();
+  if (!req) return false;
+  const { nodes } = useModelStore.getState();
+  const key = placementKey(nodes, req);
+  try {
+    if (getShowGraphPlacement()?.signature !== key) reportNote(await computeShowGraphPlacement(req, nodes));
+  } catch (e) {
+    reportFailure(e);
+    return false;
+  }
+  return getShowGraphPlacement()?.signature === placementKey(useModelStore.getState().nodes, req);
+}
+
 /** Lay the canvas out like show_graph now, fetching the layout if needed. */
 export async function applyShowGraphLayoutNow(): Promise<void> {
   const req = showGraphRequest();

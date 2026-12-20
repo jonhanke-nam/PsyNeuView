@@ -18,7 +18,7 @@
  * same script the app does (SettingsBridge.pageCommandScript). The native half
  * is tested in PsyNeuView-MacApp (PageMenuTests).
  */
-import { mutatingTest as test, expect, canvasNode, openTutorials, closeTutorials } from "./test-base";
+import { mutatingTest as test, expect, canvasNode, openTutorials, closeTutorials, layoutSwitchFrom } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { copyFileSync, mkdtempSync, readFileSync } from "fs";
@@ -104,8 +104,8 @@ async function typeInCode(page: Page, text: string) {
  * is measured its nodes can't be pressed, and it is fitted in the view after.
  */
 async function customLayout(page: Page) {
-  await Promise.all([loaded(page), page.getByRole("button", { name: /^Layout: Auto$/ }).click()]);
-  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+  await Promise.all([loaded(page), layoutSwitchFrom(page, "auto").click()]);
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
   await settledBoxes(page);
 }
 

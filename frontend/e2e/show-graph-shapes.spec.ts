@@ -21,7 +21,7 @@
  * mismatched node beside show_graph's drawing of it, and a table of them
  * (model, view, node, expected shape and ratio, actual), then fails.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import type { Page, TestInfo } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { writeFileSync } from "fs";
@@ -236,12 +236,12 @@ test("every reference model, every view: each node has show_graph's shape and pr
 /** Pick a layout from the toolbar's layout menu, and wait for the graph to settle. */
 async function chooseLayout(page: Page, mode: "Auto" | "Like show_graph" | "Custom") {
   if (mode === "Custom") {
-    const auto = page.getByRole("button", { name: /^Layout: Auto$/ });
+    const auto = layoutSwitchFrom(page, "auto");
     if (await auto.isVisible().catch(() => false)) await auto.click();
   } else {
-    const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+    const custom = layoutSwitchFrom(page, "custom");
     if (await custom.isVisible().catch(() => false)) await custom.click();
-    const style = page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+    const style = layoutStyleControl(page);
     await style.selectOption(mode === "Auto" ? "layered" : "showgraph");
   }
   await page.waitForTimeout(800);

@@ -1,4 +1,4 @@
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutSwitchFrom, layoutStyleControl, answeringOk, pickLayoutStyle } from "./test-base";
 import path from "path";
 import { fileURLToPath } from "url";
 import type { Page } from "@playwright/test";
@@ -24,10 +24,20 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   const edges = page.locator(".react-flow__edge");
   await expect(curved).toHaveCount(0);
 
-  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  // Stroop — Basic opens in its custom layout. Picking Standard in
+  // Automatic ▾ switches to Automatic (#607).
+  await pickLayoutStyle(page, "showgraph");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
   // Every Stroop projection is one show_graph draws.
   const total = await edges.count();
   expect(total).toBeGreaterThan(0);
+  await expect(curved).toHaveCount(total, { timeout: 30000 });
+
+  // Nodes move only in Custom: back to the custom layout, rearranged in the
+  // Standard style (Custom ▾ ▸ Rearrange, which asks first; #607).
+  await layoutSwitchFrom(page, "auto").click();
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
+  await rearrange(page);
   await expect(curved).toHaveCount(total, { timeout: 30000 });
   // #744: the view is fitted to the new layout a moment after it is drawn
   // (50 ms and a frame or two; 100-200 ms on a busy machine). A box read
@@ -45,9 +55,15 @@ test("Like show_graph draws edges along show_graph's courses until a node moves 
   await expect(curved).toHaveCount(total - 1);
 
   // Any other layout clears the courses.
-  await page.locator('select:has(option[value="showgraph"])').selectOption("layered");
+  await layoutStyleControl(page).selectOption("layered");
   await expect(curved).toHaveCount(0);
 });
+
+/** Custom ▾ ▸ Rearrange, answering its question. */
+async function rearrange(page: Page) {
+  await page.getByTestId("layout-custom-menu-button").click();
+  await answeringOk(page, () => page.getByTestId("layout-reset").click());
+}
 
 // A node's place on the canvas, in the graph's own coordinates (its drawn
 // place moves with the view; this doesn't).
@@ -58,25 +74,34 @@ async function flowPosition(page: import("@playwright/test").Page, id: string) {
   });
 }
 
-/** Open Stroop — Basic, and hold show_graph's answers until `release` is called. */
-async function openWithShowGraphHeld(page: import("@playwright/test").Page) {
+/**
+ * Open Stroop — Basic, and hold show_graph's answers until `release` is called.
+ * `standard`: with Standard as the style, so show_graph is asked as it opens,
+ * and held from the first answer.
+ */
+async function openWithShowGraphHeld(page: import("@playwright/test").Page, { standard = false } = {}) {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let answered!: () => void;
+  const ready = new Promise<void>((r) => (answered = r));
+  const hold = async () =>
+    page.route("**/api/model/show-graph", async (route) => {
+      const response = await route.fetch();
+      answered();
+      await held;
+      await route.fulfill({ response });
+    });
+  if (standard) {
+    await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutDefault", "showgraph"));
+    await hold();
+  }
   await page.goto("/");
   await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
   await page.getByTestId("open-menu").click();
   await page.getByTestId("file-menu-open").click(); // the catalogs are in File ▸ Open (#712)
   await page.getByText("Stroop — Basic", { exact: true }).first().click();
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-
-  let release!: () => void;
-  const held = new Promise<void>((r) => (release = r));
-  let answered!: () => void;
-  const ready = new Promise<void>((r) => (answered = r));
-  await page.route("**/api/model/show-graph", async (route) => {
-    const response = await route.fetch();
-    answered();
-    await held;
-    await route.fulfill({ response });
-  });
+  if (!standard) await hold();
   return { release, ready };
 }
 
@@ -88,14 +113,19 @@ async function openWithShowGraphHeld(page: import("@playwright/test").Page) {
  * others take show_graph's courses.
  */
 test("show_graph's answer arriving mid-drag doesn't cancel the drag @ci", async ({ page }) => {
-  // Held until the drag below has begun.
-  const { release, ready } = await openWithShowGraphHeld(page);
+  // Held until the drag below has begun. Standard is the style, so show_graph
+  // is asked as the model opens; its answer is held from the start.
+  const { release, ready } = await openWithShowGraphHeld(page, { standard: true });
   const curved = page.locator(".react-flow__edge path.pnv-edge-showgraph");
   const total = await page.locator(".react-flow__edge").count();
   expect(total).toBeGreaterThan(1);
 
-  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  // Stroop — Basic opens in its custom layout, where nodes move: Custom ▾ ▸
+  // Rearrange in the Standard style waits for show_graph's answer (#607).
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
   await ready;
+  await rearrange(page);
   const busy = page.getByTestId("busy-indicator");
   await expect(busy).toHaveAttribute("data-visible", "true", { timeout: 10000 });
   await expect(curved).toHaveCount(0);
@@ -151,7 +181,7 @@ test("a slow show_graph answer still shows the whole graph @ci", async ({ page }
   const curved = page.locator(".react-flow__edge path.pnv-edge-showgraph");
   const total = await page.locator(".react-flow__edge").count();
 
-  await page.locator('select:has(option[value="showgraph"])').selectOption("showgraph");
+  await layoutStyleControl(page).selectOption("showgraph");
   await ready;
   // Longer than the view keeps fitting a newly picked layout (1.5 s).
   await page.waitForTimeout(2500);
@@ -199,8 +229,8 @@ async function openInAutoWithShowGraphHeld(page: Page) {
   await prompt.fill(DEMO);
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-  await expect(page.locator('select:has(option[value="showgraph"])')).toHaveValue("showgraph");
-  await expect(page.getByRole("button", { name: "Layout: Auto" })).toBeVisible();
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
+  await expect(layoutSwitchFrom(page, "auto")).toBeVisible();
   await ready;
   return release;
 }

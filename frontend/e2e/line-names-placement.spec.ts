@@ -43,7 +43,7 @@ async function open(page: Page, model: string, names?: number) {
     prompt.press("Enter"),
   ]);
   await expect(page.getByTestId("graph-canvas").locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-lines-button").click();
   const toggle = page.getByTestId("graph-view-option-line-names");
   if (!(await toggle.isChecked())) await toggle.check();
   await page.keyboard.press("Escape");

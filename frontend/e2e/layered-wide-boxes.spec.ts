@@ -6,7 +6,7 @@
  * is laid out before it is drawn; once drawn, it is laid out again, with the
  * CIMs, when shown, put back against their frame.
  */
-import { mutatingTest as test, expect, closePalette, VIEW_OPTION_IDS } from "./test-base";
+import { mutatingTest as test, expect, closePalette, VIEW_OPTION_IDS, layoutSwitchFrom, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -38,9 +38,9 @@ const loaded = (page: Page) =>
     timeout: 60000,
   });
 
-/** Flip one of the graph's options (Learning, CIMs), in Advanced Graph View Options (#123). */
+/** Flip one of the graph's options (Learning, CIMs), in the graph toolbar's menus (#123, #607). */
 async function toggleOption(page: Page, label: string) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   await Promise.all([loaded(page), page.getByTestId(VIEW_OPTION_IDS[label]).click()]);
   await page.keyboard.press("Escape");
 }
@@ -103,10 +103,7 @@ test(
     await page.goto("/");
     await closePalette(page);
     await openModel(page, "demos/simple_stroop.py");
-    await page
-      .locator("select")
-      .filter({ has: page.locator("option", { hasText: "Like show_graph" }) })
-      .first()
+    await layoutStyleControl(page)
       .selectOption("layered");
 
     // Opened while Layered is picked: laid out before its boxes are drawn.
@@ -135,10 +132,7 @@ for (const [style, name] of [
       await page.goto("/");
       await closePalette(page);
       await openModel(page, "reference_models/Giallanza2024_ego_study2.py");
-      await page
-        .locator("select")
-        .filter({ has: page.locator("option", { hasText: "Like show_graph" }) })
-        .first()
+      await layoutStyleControl(page)
         .selectOption(style);
       await toggleOption(page, "CIMs");
       const view = page
@@ -159,7 +153,7 @@ for (const [style, name] of [
       await expect(page.locator("html.pnv-busy")).toHaveCount(0, { timeout: 30_000 });
       await settled(page, "mechanismNode");
       // A view with saved positions opens in Custom; this is about the automatic layout.
-      const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+      const custom = layoutSwitchFrom(page, "custom");
       if (await custom.isVisible().catch(() => false))
         await Promise.all([loaded(page), custom.click()]);
 

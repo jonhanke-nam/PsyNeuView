@@ -18,7 +18,7 @@
 import type { Page, Request } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import path from "path";
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, openGraphMenuFor } from "./test-base";
 import { BACKEND_DIR, openModel, settledBoxes } from "./showGraphViews";
 import { placementFromGraphviz } from "../src/utils/showGraphLayout";
 
@@ -90,7 +90,7 @@ async function reloading(page: Page, click: () => Promise<void>) {
 }
 
 async function viewOption(page: Page, testId: string): Promise<boolean> {
-  await page.getByTestId("graph-view-options-button").click();
+  await openGraphMenuFor(page, testId);
   const checked = await page.getByTestId(testId).isChecked();
   await page.keyboard.press("Escape");
   return checked;
@@ -115,7 +115,7 @@ test.describe("the canvas follows show_graph's Learning and Controller (#527)", 
     expect(withoutLearning).toEqual(["Action Selection", "SAMPLE"]);
     expect(await canvasNodes(page), "learning off: the canvas draws show_graph's nodes").toEqual(withoutLearning);
     await expect(page.locator(".react-flow__node-learnedProjectionNode")).toHaveCount(0);
-    expect(await viewOption(page, "graph-view-option-learning"), "the same value in Advanced Graph View Options").toBe(false);
+    expect(await viewOption(page, "graph-view-option-learning"), "the same value in Show ▾").toBe(false);
     // Said in one line, with the way back.
     await expect(page.getByTestId("hidden-parts-message")).toHaveText("Hidden on the graph, as in show_graph: learning parts (3 nodes).");
     const plainPlaces = await places(page);
@@ -133,9 +133,9 @@ test.describe("the canvas follows show_graph's Learning and Controller (#527)", 
     const learningPlaces = await places(page);
     for (const id of withoutLearning) expect(learningPlaces[id], `${id} stays put`).toBe(plainPlaces[id]);
 
-    // Off again from Advanced Graph View Options: the show_graph tab follows.
+    // Off again from Show ▾: the show_graph tab follows.
     asked = requests.length;
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-show-button").click();
     await reloading(page, () => page.getByTestId("graph-view-option-learning").click());
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("show-graph-option-show_learning")).not.toBeChecked();
@@ -164,8 +164,8 @@ test.describe("the canvas follows show_graph's Learning and Controller (#527)", 
     const composition = optionsOf(requests[requests.length - 1]).composition_name;
     expect(await canvasNodes(page)).toEqual(expect.arrayContaining(["CONTROL", "Conflict Monitor"]));
 
-    // Controller off from Advanced Graph View Options: the show_graph tab follows.
-    await page.getByTestId("graph-view-options-button").click();
+    // Controller off from Show ▾: the show_graph tab follows.
+    await page.getByTestId("graph-show-button").click();
     const asked = requests.length;
     await reloading(page, () => page.getByTestId("graph-view-option-controller").click());
     await page.keyboard.press("Escape");

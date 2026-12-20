@@ -15,7 +15,7 @@
  * report came from; the page's own Graphviz build, so no `dot` is needed) and
  * in Layered.
  */
-import { mutatingTest as test, expect, closePalette, canvasNode, fitGraph } from "./test-base";
+import { mutatingTest as test, expect, closePalette, canvasNode, fitGraph, layoutToggle, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { copyFileSync, mkdirSync } from "fs";
@@ -87,7 +87,7 @@ async function showNested(page: Page) {
 
 type Layout = "showgraph" | "layered";
 async function chooseLayout(page: Page, layout: Layout) {
-  const select = page.locator('select:has(option[value="showgraph"])');
+  const select = layoutStyleControl(page);
   if ((await select.inputValue()) === layout) return;
   if (layout === "showgraph") {
     await Promise.all([
@@ -107,11 +107,11 @@ async function chooseLayout(page: Page, layout: Layout) {
  * press), and a press waits for the reload the switch starts.
  */
 async function ensureCustomLayout(page: Page) {
-  const button = page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
+  const button = layoutToggle(page);
   // Switching reloads the graph: wait for it, so the steps that follow don't
   // race the reload. A fold in the flattened view keeps Auto (#323).
-  if ((await button.textContent())?.includes("Auto")) await Promise.all([loaded(page), button.click()]);
-  await expect(button).toHaveText("Layout: Custom");
+  if ((await page.getByTestId("layout-switch").getAttribute("data-mode")) === "auto") await Promise.all([loaded(page), button.click()]);
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
 }
 
 /**
@@ -336,12 +336,14 @@ test.describe("expanding a folded, moved composition (#208, #209)", { tag: "@ci"
     await drag(page, "EM", { dx: 30, dy: 20 });
     await expectAllGood(page, "after moving the open frame");
 
-    // Undo back to the folded state, and redo forward again. (A move made
-    // right after a frame button is not a step of its own: History counts a
-    // step by its code, view and node count, so Undo goes to "Expanded EM".)
+    // Undo back to the folded state, and redo forward again. Moving a node
+    // is a step of its own (#607: every layout change can be undone), so the
+    // frame's move goes first.
+    await step(page, "undo", "Moved node EM", false);
     await step(page, "undo", "Expanded EM", true);
     await expect(page.getByTestId("graph-canvas").locator('.react-flow__node-mechanismNode[data-id="EM"]')).toBeVisible({ timeout: 15_000 });
     await step(page, "redo", "Expanded EM", true);
+    await step(page, "redo", "Moved node EM", false);
     await expectAllGood(page, "after undo and redo");
 
     // Opened afresh, with the positions saved along the way.

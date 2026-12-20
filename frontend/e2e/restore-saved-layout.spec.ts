@@ -8,7 +8,7 @@
  * model carries saved positions. Asserting the toolbar opens in "Layout: Custom"
  * is a precise regression guard.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutSwitchFrom } from "./test-base";
 import path from "path";
 import { fileURLToPath } from "url";
 
@@ -45,7 +45,7 @@ test.describe("restore saved layout on open (#614)", { tag: "@ci" }, () => {
 
     // The toolbar layout toggle reads "Layout: Custom" because the model's
     // saved sidecar was restored on open (vs the old default of "Layout: Auto").
-    await expect(page.getByText(/^Layout: Custom$/)).toBeVisible({
+    await expect(layoutSwitchFrom(page, "custom")).toBeVisible({
       timeout: 15000,
     });
   });
@@ -55,18 +55,18 @@ test.describe("restore saved layout on open (#614)", { tag: "@ci" }, () => {
   }) => {
     await page.goto("/");
     await openFromPath(page);
-    await expect(page.getByText(/^Layout: Custom$/)).toBeVisible({ timeout: 15000 });
+    await expect(layoutSwitchFrom(page, "custom")).toBeVisible({ timeout: 15000 });
 
     // Switch to Auto by hand. The toggle is a single button that flips modes.
-    await page.getByRole("button", { name: /^Layout: Custom$/ }).click();
-    await expect(page.getByText(/^Layout: Auto$/)).toBeVisible({ timeout: 15000 });
+    await layoutSwitchFrom(page, "custom").click();
+    await expect(layoutSwitchFrom(page, "auto")).toBeVisible({ timeout: 15000 });
 
     // Re-open the *same* path. Before #906 the layout mode was sticky — the
     // model stayed in Auto and its curated sidecar was ignored, because the
     // fresh-open flag was only set when the file path actually changed.
     await openFromPath(page);
     await expect(
-      page.getByText(/^Layout: Custom$/),
+      layoutSwitchFrom(page, "custom"),
       "re-opening the model kept the stale Auto mode instead of re-reading its sidecar (#906)",
     ).toBeVisible({ timeout: 15000 });
   });

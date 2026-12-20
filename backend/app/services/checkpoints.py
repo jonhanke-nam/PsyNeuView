@@ -262,9 +262,12 @@ class Created:
 
 #: The kinds of sidecar a version keeps, by suffix. Restore brings back the
 #: layout and the element names; trained weights only when asked (#722,
-#: owner decision 1). The variant index is kept but not restored.
+#: owner decision 1). Every named custom layout is a layout file of its own,
+#: so a version keeps them all; since #607 the variant index (which layout
+#: and element names were in use, and their order) comes back with them.
 SIDECAR_KINDS: dict[str, tuple[str, ...]] = {
     "layout": (".pnlview.json",),
+    "index": (".psyneuview.json",),
     "names": (".elements.yaml", ".labels.yaml"),
     "weights": (".weights.yaml", ".weights.npz"),
 }
@@ -987,7 +990,7 @@ def restore_sidecars(
             plan: dict[str, Optional[str]] = dict(stash["files"])
         else:
             entry = _find(index, checkpoint_id or "")
-            kinds = {"layout", "names"} | ({"weights"} if weights else set())
+            kinds = {"layout", "index", "names"} | ({"weights"} if weights else set())
             plan = {rel: h for rel, h in (entry.get("extras") or {}).items() if sidecar_kind(rel) in kinds}
         undo = _stash(d, index, base, plan)
         written: list[str] = []

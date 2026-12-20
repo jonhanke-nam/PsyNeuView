@@ -8,7 +8,7 @@
  * was never applied there. Switching views now re-picks the mode from that
  * view's saved positions, as a fresh open does.
  */
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, layoutSwitchFrom } from "./test-base";
 import { fixturePath } from "./fixtures";
 import { mkdtempSync, copyFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -41,18 +41,18 @@ test("switching to a view with nothing saved goes back to Auto (#47)", { tag: "@
   // Opens flattened (#48), where nothing is saved: Auto.
   const canvas = page.getByTestId("graph-canvas");
   await expect(canvas.getByText("inner_a", { exact: true })).toBeVisible({ timeout: 30000 });
-  await expect(page.getByText(/^Layout: Auto$/)).toBeVisible({ timeout: 15000 });
+  await expect(layoutSwitchFrom(page, "auto")).toBeVisible({ timeout: 15000 });
 
   // The nested view has saved positions: Custom.
   await viewSelect(page).selectOption("nested_minimal");
   await expect(canvas.getByText("inner_comp").first()).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText(/^Layout: Custom$/)).toBeVisible({ timeout: 15000 });
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible({ timeout: 15000 });
 
   // And back: the flat view still has nothing saved, so Auto again.
   await viewSelect(page).selectOption("__flat__");
   await expect(canvas.getByText("inner_a", { exact: true })).toBeVisible({ timeout: 15000 });
   await expect(
-    page.getByText(/^Layout: Auto$/),
+    layoutSwitchFrom(page, "auto"),
     "the flat view has no saved positions, so it should use the automatic layout",
   ).toBeVisible({ timeout: 15000 });
 });

@@ -20,7 +20,7 @@ function extent(laid: Node[]) {
 describe("Spacing between nodes (#278)", () => {
   beforeEach(() => useLayoutSpacingStore.setState({ spacing: DEFAULT_LAYOUT_SPACING }));
 
-  it("defaults to Compact for Layered and show_graph's own for Like show_graph", () => {
+  it("defaults to Compact for Layered and show_graph's own for Standard", () => {
     expect(DEFAULT_LAYOUT_SPACING).toBe("default");
     expect(spacingFactor("layered", "default")).toBeLessThan(1);
     expect(spacingFactor("showgraph", "default")).toBe(1);

@@ -17,7 +17,7 @@
  */
 import type { Page } from "@playwright/test";
 import path from "path";
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import { openModel, settledBoxes } from "./showGraphViews";
 import { readGeometry } from "./nothingHiddenRead";
 import { scoreGeometry } from "../src/utils/nothingHidden";
@@ -27,8 +27,7 @@ test.use({ viewport: { width: 1500, height: 950 } });
 const TD = "reference_models/MontagueDayanSejnowski96.py";
 const SHOTS = process.env.PNV_DIAMOND_SHOTS;
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 
 async function settledLines(page: Page) {
   await settledBoxes(page);
@@ -60,7 +59,7 @@ test("TD Learning with learning shown: no line through or beside the learning di
   await openModel(page, TD);
 
   // Show learning (it starts hidden, #527).
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("/api/model/load") && r.request().method() === "POST" && r.ok(), { timeout: 60_000 }),
     page.getByTestId("graph-view-option-learning").click(),
@@ -70,7 +69,7 @@ test("TD Learning with learning shown: no line through or beside the learning di
   await settledLines(page);
 
   const results: Record<string, ReturnType<typeof scoreGeometry>> = {};
-  const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+  const custom = layoutSwitchFrom(page, "custom");
   if (await custom.isVisible().catch(() => false)) {
     results.Custom = (await scoreNow(page, "custom")).s;
     await custom.click();

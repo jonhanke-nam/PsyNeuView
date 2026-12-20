@@ -1,4 +1,4 @@
-import { readOnlyTest as test, expect, canvasNode, closePalette, fitGraph } from "./test-base";
+import { readOnlyTest as test, expect, canvasNode, closePalette, fitGraph, layoutSwitchFrom } from "./test-base";
 import { copyFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -132,8 +132,8 @@ test("an edge routes around a node moved onto it", { tag: "@ci" }, async ({ page
   await prompt.press("Enter");
   const node = canvasNode(page, "output_layer").first();
   await expect(node).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
-  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+  await layoutSwitchFrom(page, "auto").click();
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
   await fitGraph(page);
 
   const moveTo = async (name: string, to: { x: number; y: number }) => {
@@ -219,8 +219,8 @@ test("a node dragged while the layout switch reloads stays where it was dropped 
     await route.continue();
   });
   const reloaded = page.waitForResponse((r) => r.url().endsWith("/api/model/load"));
-  await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
-  await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+  await layoutSwitchFrom(page, "auto").click();
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
   await expect.poll(() => reloads).toBe(1);
 
   const box = (await node.boundingBox())!;

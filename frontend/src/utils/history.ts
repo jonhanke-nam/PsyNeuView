@@ -48,6 +48,8 @@ export interface RecordActionOptions {
   sidecarStash?: Snapshot["sidecarStash"];
   /** Element names given in the Inspector (#827). See `Snapshot.elementNames`. */
   elementNames?: Snapshot["elementNames"];
+  /** Custom layout files made, named or deleted (#607). See `Snapshot.layoutFiles`. */
+  layoutFiles?: Snapshot["layoutFiles"];
 }
 
 /**
@@ -94,6 +96,9 @@ export function recordAction(description: string, opts?: RecordActionOptions) {
     ...(opts?.fromAuto ? { fromAuto: true } : {}),
     ...(opts?.sidecarStash ? { sidecarStash: opts.sidecarStash } : {}),
     ...(opts?.elementNames ? { elementNames: opts.elementNames } : {}),
+    ...(opts?.layoutFiles ? { layoutFiles: opts.layoutFiles } : {}),
+    // #607: which layout is on screen, so undo brings it back first.
+    layout: { auto: store.autoLayout, active: store.sidecars?.activeLayout ?? null },
   };
 
   useHistoryStore.getState().pushSnapshot(snapshot, opts?.keepRedo ? { keepRedo: true } : undefined);

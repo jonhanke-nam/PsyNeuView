@@ -26,8 +26,8 @@ docs:
 # the first projection, colors to response, drawn with a MappingProjection
 # from the palette; then words, with two units and slope 1.5, and the second
 # projection, words to response. Each projection is drawn once both of its
-# ends have two units, so it is written as the 2 by 2 identity. Then Reset
-# Custom Layout puts the inputs at the bottom and the response on top (#212).
+# ends have two units, so it is written as the 2 by 2 identity. Then Custom ▾
+# ▸ Rearrange puts the inputs at the bottom and the response on top (#212).
 # Then the notebook's two trials: a congruent one (blue ink, the word "blue")
 # and an incongruent one (red ink, the word "blue"). Every number below was
 # measured in the app, and the tutorial spec asserts them.
@@ -299,11 +299,13 @@ steps:
   - id: inputs-below
     anchor:
       testid: layout-reset
+    within: layout-custom-menu-button
     instruct: >-
       Tidy the graph the way PsyNeuView draws every model: inputs at the
-      bottom, outputs on top. Press Reset Custom Layout above the graph, and
-      colors and words move below, with response above them. Dragging
-      response above the other two does the same.
+      bottom, outputs on top. Above the graph, open Custom ▾, choose
+      Rearrange from the automatic style…, and press OK: colors and words
+      move below, with response above them. Dragging response above the
+      other two does the same.
     say: >-
       Tidy the graph: the inputs go below, the response on top.
     done:

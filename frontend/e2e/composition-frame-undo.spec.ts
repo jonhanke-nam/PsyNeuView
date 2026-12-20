@@ -131,6 +131,7 @@ test.describe("undo after a composition frame button (#194)", { tag: "@ci" }, ()
     const ego = egoCopy();
     // The nested view's saved layout, before anything is done in this view.
     const nestedBefore = readLayout(ego.layout).positions;
+    const flatBefore = readLayout(ego.layout).flatPositions;
     expect(Object.keys(nestedBefore)).toContain("EM");
     await openFromPath(page, ego.model);
     await expect(canvasText(page, "COMBINED SCORES")).toBeVisible();
@@ -151,14 +152,13 @@ test.describe("undo after a composition frame button (#194)", { tag: "@ci" }, ()
     await expect(viewMenu(page)).toHaveValue("__flat__");
     await expectTooltips(page, null, "Collapsed EM");
 
-    // The Undo saved the flattened view's positions under its own key, and
-    // left the nested view's saved layout as it was (#226). Before, they went
-    // under the nested view's key, frames and all. The save is made before
-    // the rebuild `step` waits for, so the file is written by now.
+    // The Undo left the saved layout alone: the nested view's as it was
+    // (#226), and the flattened view's too, as that view is Automatic. A step
+    // taken in Automatic never writes the custom layout (#607: undo never
+    // changes a layout that isn't on screen).
     const after = readLayout(ego.layout);
     expect(after.positions).toEqual(nestedBefore);
-    expect(Object.keys(after.flatPositions ?? {})).toContain("prediction_layer");
-    expect(Object.keys(after.flatPositions).some((k) => k.startsWith("cluster::"))).toBe(false);
+    expect(after.flatPositions).toEqual(flatBefore);
 
     await step(page, "redo");
     await expect(folded).toBeVisible({ timeout: 15_000 });

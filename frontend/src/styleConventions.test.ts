@@ -81,17 +81,13 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/inspector/TrialSetBar.tsx": { count: 2, what: "Set ▾, the trial-set menu's trigger, and that menu's rows (#673)" },
   "components/layout/DeveloperModeIndicator.tsx": { count: 3, what: "the Developer badge that opens its menu, and that menu's two rows" },
   "components/layout/DiaryRecordingPill.tsx": { count: 2, what: "the diary's Recording pill: its two halves, Recording (opens the diary) and Pause, a status in the toolbar's red, not a Button kind (#616)" },
-  "components/graph/GraphToolbar.tsx": {
+  "components/graph/LayoutSwitch.tsx": {
     count: 2,
-    what: "Layout: Auto/Custom, Reset Custom Layout (the palette ◧ toggle went, #608 decision 2)",
+    what: "one half of the layout switch, Automatic ▾ or Custom ▾: its word, which switches, and its ▾, which opens its menu, joined in one box (#607)",
   },
-  "components/graph/GraphViewOptionsMenu.tsx": {
-    count: 1,
-    what: "Advanced Graph View Options ▾, a toolbar menu trigger (its rows are checkboxes, selects and Button kinds; #123)",
-  },
-  "components/graph/GraphStyleMenu.tsx": {
-    count: 1,
-    what: "Graph Style ▾, a toolbar menu trigger beside Advanced Graph View Options ▾ (#863; its body is GraphStylePanel)",
+  "components/graph/graphMenuParts.tsx": {
+    count: 3,
+    what: "a graph toolbar menu's trigger (Show ▾, Nodes ▾, …, at the toolbar's size, #607); a menu's pick row (a style, a custom layout) and action row (Rearrange…, a flip), full-width rows as menuBar.tsx's MenuItem",
   },
   "components/editor/CodeEditor.tsx": { count: 2, what: "the + Snippet menu trigger and a snippet menu row" },
   "components/common/TextSizeControl.tsx": {

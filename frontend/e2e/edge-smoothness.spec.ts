@@ -13,7 +13,7 @@
  *
  * The loading helpers follow show-graph-agreement.spec.ts's.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import type { Page, Response } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import path from "path";
@@ -39,8 +39,7 @@ const REFERENCE_MODELS = [
   "stroop_reference_with_lc.py",
 ].map((f) => `reference_models/${f}`);
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 const viewSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const loaded = (page: Page) =>
@@ -185,7 +184,7 @@ test("lines are smooth in every reference model, Layered and Like show_graph (#4
       await settled(page);
       // A view with saved positions opens in Custom; what's measured is the
       // automatic layout, so switch to it (nothing is saved).
-      const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+      const custom = layoutSwitchFrom(page, "custom");
       if (await custom.isVisible().catch(() => false)) {
         await Promise.all([loaded(page), custom.click()]);
         await settled(page);

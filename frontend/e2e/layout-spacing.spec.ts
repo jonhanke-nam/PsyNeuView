@@ -4,7 +4,7 @@
  * default; Like show_graph keeps show_graph's own spacing by default; no
  * spacing makes nodes overlap.
  */
-import { readOnlyTest as test, expect, closePalette } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, layoutStyleControl } from "./test-base";
 import path from "path";
 import { fileURLToPath } from "url";
 import { copyFileSync } from "fs";
@@ -81,7 +81,7 @@ async function expectNoOverlap(page: Page) {
 test.describe("Spacing between nodes (#278)", { tag: "@ci" }, () => {
   test("Layered: Compact by default, closer than Roomy, and nothing overlaps", async ({ page }) => {
     await openPath(page, freshCopy());
-    await expect(page.locator('select:has(option[value="layered"])')).toHaveValue("layered");
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
     await page.waitForTimeout(400);
     const byDefault = await positions(page);
     await expectNoOverlap(page);

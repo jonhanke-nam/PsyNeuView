@@ -4,7 +4,7 @@
  * A user asked that clicking a component not create it at once, wherever the
  * layout put it (sometimes off-screen), but work like a drawing app's palette.
  */
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, layoutSwitchFrom } from "./test-base";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -79,8 +79,8 @@ test.describe("pick a component, then click where it goes (#252)", { tag: "@ci" 
         await open(page, file);
         await page.waitForTimeout(1500);
         if (start === "Custom") {
-          await page.getByRole("button", { name: /^Layout: Auto$/ }).click();
-          await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+          await layoutSwitchFrom(page, "auto").click();
+          await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
         }
         const tm = await item(page, "ProcessingMechanism");
         await tm.click();
@@ -99,7 +99,7 @@ test.describe("pick a component, then click where it goes (#252)", { tag: "@ci" 
         const zoom = await page.evaluate(() => new DOMMatrixReadOnly(getComputedStyle(document.querySelector(".react-flow__viewport")!).transform).a);
         expect(Math.hypot(centre.x - clickedAt.x, centre.y - clickedAt.y), JSON.stringify({ centre, clickedAt })).toBeLessThan(Math.max(box.width, box.height) / zoom);
         // Putting it somewhere, like dragging, makes the layout Custom.
-        await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+        await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
       });
     }
   }

@@ -501,7 +501,7 @@ export function ShowGraphPanel({ active }: ShowGraphPanelProps) {
           const tip =
             why ??
             (SHARED_OPTIONS.has(key)
-              ? "Shared with the graph's Advanced Graph View Options: changes both views"
+              ? "Shared with the graph toolbar's Show ▾: changes both views"
               : undefined);
           return (
             <label

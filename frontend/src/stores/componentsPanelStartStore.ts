@@ -4,7 +4,7 @@
  * Closed, as the narrow icon strip, by default (#345), or open, as the word
  * list (the search box and the sections, folded closed). A stored choice is
  * kept. This setting decides how the panel starts at every launch (#858), and
- * after Reset panel layout (#582); opening or folding it during a session
+ * after Reset panels (#582); opening or folding it during a session
  * isn't carried over (paletteStore.ts). The panel's own ◀/› tab (and ⌘4)
  * opens or folds it without changing the setting (one control per setting). Remembered per
  * browser; inside the Mac app the app keeps `psyneuview.` keys across

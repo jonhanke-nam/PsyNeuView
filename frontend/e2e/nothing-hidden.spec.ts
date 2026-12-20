@@ -51,7 +51,7 @@
  *
  *   PNV_NH_STUDY=1 npx playwright test e2e/nothing-hidden.spec.ts
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl, layoutSwitchFrom } from "./test-base";
 import type { Page, Response } from "@playwright/test";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { execSync } from "child_process";
@@ -132,8 +132,7 @@ const SEPARATION_BUDGET_MS = 200;
 // Under 10 ms on EGO's views; this only catches a pass gone badly wrong.
 const LINE_NAMES_BUDGET_MS = 30;
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 const viewSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 const loaded = (page: Page) =>
@@ -195,7 +194,7 @@ async function openModel(page: Page, model: string) {
 
 /** Show learning (#527: it starts hidden); the model reloads with it. */
 async function showLearning(page: Page) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   const box = page.getByTestId("graph-view-option-learning");
   if (!(await box.isChecked())) await Promise.all([loaded(page), box.click()]);
   await page.keyboard.press("Escape");
@@ -205,7 +204,7 @@ async function showLearning(page: Page) {
 
 /** #508: the names are scored with Line names on. */
 async function namesOn(page: Page) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-lines-button").click();
   const box = page.getByTestId("graph-view-option-line-names");
   if (!(await box.isChecked())) await box.check();
   await page.keyboard.press("Escape");
@@ -241,7 +240,7 @@ async function setLayout(page: Page, style: "layered" | "showgraph") {
     await page.waitForTimeout(500);
   } else {
     await sel.selectOption(style);
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("layout-automatic-menu-button").click();
     await page.getByTestId("graph-view-option-direction").selectOption("BT");
     await page.keyboard.press("Escape");
   }
@@ -355,7 +354,7 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
       }
       await settled(page);
       // A view with saved positions opens in Custom: score that, then go to Auto.
-      const custom = page.getByRole("button", { name: /^Layout: Custom$/ });
+      const custom = layoutSwitchFrom(page, "custom");
       if (await custom.isVisible().catch(() => false)) {
         record(key("Custom"), await measure(page));
         await Promise.all([loaded(page), custom.click()]);
