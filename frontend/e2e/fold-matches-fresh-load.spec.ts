@@ -188,8 +188,12 @@ test.describe("folding draws the same from kept answers as from fresh builds (#4
     const nestedWithEmOpen = async (page: Page) => {
       await choose(page, layoutMenu(page), "layered");
       await choose(page, viewMenu(page), await optionValue(page, "nested"));
-      // EM opens folded in the nested view (#395).
-      if (await canvas(page).getByRole("button", { name: "Expand composition EM", exact: true }).isVisible().catch(() => false)) {
+      // EM opens folded in the nested view (#395). Wait for its button, folded
+      // or open, before asking which: a look the moment the view's load
+      // answered found neither, so EM stayed folded (#920).
+      const emButton = canvas(page).getByRole("button", { name: /^(Expand|Collapse) composition EM$/ }).first();
+      await expect(emButton).toBeVisible({ timeout: 30_000 });
+      if ((await emButton.getAttribute("aria-label")) === "Expand composition EM") {
         await press(page, "Expand composition EM");
       }
     };
