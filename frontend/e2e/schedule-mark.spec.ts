@@ -129,10 +129,22 @@ for (const model of [...MODELS, "hard"]) {
         await test.step(`${view}, ${layout}`, async () => {
           // Settled: the marks are placed after the lines and the names.
           await expect.poll(() => covered(page), { timeout: 15_000, message: `${view}, ${layout}` }).toEqual([]);
-          const drawn = await page.locator(".react-flow__node-mechanismNode, .react-flow__node-compositionNode")
-            .evaluateAll((els) => els.map((el) => el.getAttribute("data-id")!));
-          expect((await marks(page).evaluateAll((els) => els.map((el) => el.getAttribute("data-node-id")!))).sort(), "every node with a condition has one")
-            .toEqual(drawn.filter((id) => owners.has(id.replace("cluster::", ""))).sort());
+          // Every node with a condition has one, once the layout is drawn: a
+          // switch of layout can still be rebuilding the graph, with no clocks
+          // yet, and "none covered" holds then too.
+          const clocksAndOwners = async () => {
+            const drawn = await page.locator(".react-flow__node-mechanismNode, .react-flow__node-compositionNode")
+              .evaluateAll((els) => els.map((el) => el.getAttribute("data-id")!));
+            const have = (await marks(page).evaluateAll((els) => els.map((el) => el.getAttribute("data-node-id")!))).sort();
+            return { have, want: drawn.filter((id) => owners.has(id.replace("cluster::", ""))).sort() };
+          };
+          await expect.poll(async () => {
+            const { have, want } = await clocksAndOwners();
+            return want.length > 0 && JSON.stringify(have) === JSON.stringify(want);
+          }, { timeout: 30_000, message: `${view}, ${layout}: every node with a condition has one` }).toBe(true);
+          const { have, want } = await clocksAndOwners();
+          expect(have, "every node with a condition has one").toEqual(want);
+          await expect.poll(() => covered(page), { timeout: 15_000, message: `${view}, ${layout}` }).toEqual([]);
           seen.push(`${view} ${layout}: ${await marks(page).count()}`);
         });
       }
