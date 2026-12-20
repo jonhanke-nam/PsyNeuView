@@ -4,10 +4,13 @@ import {
   BAR_TOOLTIP,
   PLAY_TOOLTIP,
   STOP_LABEL,
+  TRIAL_WORDS_HYSTERESIS_PX,
   playButtonLabel,
+  showFullTrialWords,
   timestepCounter,
   trialOf,
   trialPosition,
+  trialPositionParts,
 } from "./traceWords";
 
 describe("the Run Timestep bar's words (#609)", () => {
@@ -49,5 +52,28 @@ describe("the Run Timestep bar's words (#609)", () => {
     expect(trialOf(19, boundaries)).toBe(4);
     expect(trialOf(null, boundaries)).toBeNull();
     expect(trialOf(3, [])).toBeNull();
+  });
+
+  it("splits the trial text so a narrow bar can drop \"in this trial\"", () => {
+    expect(trialPositionParts(0, 5, 2, 4)).toEqual({ short: "Trial 1 of 5 · timestep 3 of 4", suffix: " in this trial" });
+    expect(trialPositionParts(0, 5, null, 4)).toEqual({ short: "Trial 1 of 5", suffix: "" });
+    expect(trialPositionParts(0, 1, 2, 4)).toBeNull();
+  });
+
+  it("shows the full trial words when they fit, the short ones when they don't, with hysteresis", () => {
+    // A 1280 × 800 window with the code editor open gives the bar about 960 px;
+    // the full words need about 1050.
+    expect(showFullTrialWords(960, 1050, true)).toBe(false);
+    expect(showFullTrialWords(960, 1050, false)).toBe(false);
+    // A wide window: full words.
+    expect(showFullTrialWords(1300, 1050, true)).toBe(true);
+    expect(showFullTrialWords(1300, 1050, false)).toBe(true);
+    // Exactly enough room keeps the full words...
+    expect(showFullTrialWords(1050, 1050, true)).toBe(true);
+    // ...but once shortened, they come back only with room to spare, so a
+    // width at the edge doesn't flicker between the two.
+    expect(showFullTrialWords(1050, 1050, false)).toBe(false);
+    expect(showFullTrialWords(1050 + TRIAL_WORDS_HYSTERESIS_PX - 1, 1050, false)).toBe(false);
+    expect(showFullTrialWords(1050 + TRIAL_WORDS_HYSTERESIS_PX, 1050, false)).toBe(true);
   });
 });
