@@ -45,6 +45,19 @@ describe("Layered on a model with a loop (#915)", () => {
     ]);
   });
 
+  // The loop's arrows along the middle row stay short: TASK sits between the
+  // two layers it trades arrows with, not at the end, where its two lines to
+  // the far layer took one course round the near one (nothing-hidden, #389).
+  it.each([
+    ["Cohen_Huston1994_horse_race", ["WORDS HIDDEN", "TASK", "COLORS HIDDEN"]],
+    ["Botvinick_conflict_monitoring_model", ["WORD HIDDEN", "TASK DEMAND", "COLOR HIDDEN"]],
+  ])("%s: the task node sits between the two layers", (name, middle) => {
+    const nodes = laidOut(name, "layered");
+    const x = (l: string) => nodes.find((n) => label(n) === l)!.position.x;
+    const order = [...middle].sort((a, b) => x(a) - x(b));
+    expect([order, [...order].reverse()]).toContainEqual(middle);
+  });
+
   it.each(REFERENCE_MODELS)("%s: Layered keeps inputs on the bottom and outputs on top", (name) => {
     expect(ioRowViolations(laidOut(name, "layered"))).toEqual([]);
   });

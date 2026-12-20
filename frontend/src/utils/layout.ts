@@ -314,6 +314,22 @@ export function applyDagreLayout(
 
   Dagre.layout(g);
 
+  // #915: Dagre orders each row without the loop's arrows that run along it
+  // (they don't rank it), so a loop node could land at the row's end, away
+  // from the nodes it trades arrows with: TASK beside WORDS HIDDEN with
+  // COLORS HIDDEN beyond, its two lines to COLORS HIDDEN forced round WORDS
+  // HIDDEN onto one course. Put each such row in the order that keeps those
+  // arrows shortest, and the rows next to it in step.
+  if (loops.lowered.size > 0) {
+    const boxes = new Map<string, LoopRowBox>();
+    for (const n of nodes) {
+      const d = g.node(n.id);
+      if (d) boxes.set(n.id, { x: d.x, y: d.y, width: d.width ?? 0, group: n.parentId ?? "" });
+    }
+    orderLoopRows(boxes, loops.lowered, ranked);
+    for (const [id, b] of boxes) g.node(id).x = b.x;
+  }
+
   // Bucket nodes by their dagre-assigned cross-axis position so we can
   // group them into ranks. For TB/BT layouts ranks are horizontal rows
   // distinguished by Y; for LR/RL they're vertical columns distinguished
@@ -399,6 +415,100 @@ export function loopRowsByGroup(
       return !!levels && group.get(e.target) === key && runsBack(levels, e);
     },
   };
+}
+
+export interface LoopRowBox { x: number; y: number; width: number; group: string }
+
+/**
+ * Order the loop rows (#915). `boxes` are centres and widths, by node; a row
+ * is the nodes of one group sharing a centre line. In each row holding three
+ * or more `lowered` loop nodes, those nodes swap places to make the arrows
+ * between them along the row shortest (counted in places, so the order is
+ * the same whatever the widths); a tie keeps Dagre's order. The row is then
+ * packed again from its left end with the gaps it had, and each row next to
+ * it is sorted by where its nodes' neighbours in the row now are (a node with
+ * none keeps its place), packed the same way. Changes `boxes` in place.
+ */
+export function orderLoopRows(
+  boxes: Map<string, LoopRowBox>,
+  lowered: Set<string>,
+  edges: { source: string; target: string }[],
+): void {
+  const rowKey = (b: LoopRowBox) => `${b.group}\u0000${Math.round(b.y)}`;
+  const rows = new Map<string, string[]>();
+  for (const [id, b] of boxes) {
+    const k = rowKey(b);
+    (rows.get(k) ?? rows.set(k, []).get(k)!).push(id);
+  }
+  const byX = (ids: string[]) => [...ids].sort((a, b) => boxes.get(a)!.x - boxes.get(b)!.x);
+  /** Lay `order` out left to right from the row's left end, keeping its gaps. */
+  const pack = (row: string[], order: string[]) => {
+    const was = byX(row);
+    const gaps = was.slice(1).map((id, i) => {
+      const [l, r] = [boxes.get(was[i])!, boxes.get(id)!];
+      return r.x - r.width / 2 - (l.x + l.width / 2);
+    });
+    let left = boxes.get(was[0])!.x - boxes.get(was[0])!.width / 2;
+    order.forEach((id, i) => {
+      const b = boxes.get(id)!;
+      b.x = left + b.width / 2;
+      left += b.width + (gaps[i] ?? 0);
+    });
+  };
+  const neighbours = new Map<string, Set<string>>();
+  for (const e of edges) {
+    if (e.source === e.target) continue;
+    (neighbours.get(e.source) ?? neighbours.set(e.source, new Set()).get(e.source)!).add(e.target);
+    (neighbours.get(e.target) ?? neighbours.set(e.target, new Set()).get(e.target)!).add(e.source);
+  }
+  const rowYs = (group: string) =>
+    [...new Set([...boxes.values()].filter((b) => b.group === group).map((b) => Math.round(b.y)))].sort((a, b) => a - b);
+
+  for (const row of rows.values()) {
+    const order = byX(row);
+    const movable = order.filter((id) => lowered.has(id));
+    if (movable.length < 3 || movable.length > 7) continue;
+    const along = edges.filter((e) => e.source !== e.target && movable.includes(e.source) && movable.includes(e.target));
+    if (along.length === 0) continue;
+    const slots = order.map((id, i) => (lowered.has(id) ? i : -1)).filter((i) => i >= 0);
+    const cost = (perm: string[]) => {
+      const at = new Map(perm.map((id, i) => [id, slots[i]]));
+      return along.reduce((sum, e) => sum + Math.abs(at.get(e.source)! - at.get(e.target)!), 0);
+    };
+    let best = movable;
+    let bestCost = cost(movable);
+    const permute = (rest: string[], done: string[]) => {
+      if (rest.length === 0) {
+        const c = cost(done);
+        if (c < bestCost) [best, bestCost] = [done, c];
+        return;
+      }
+      rest.forEach((id, i) => permute([...rest.slice(0, i), ...rest.slice(i + 1)], [...done, id]));
+    };
+    permute(movable, []);
+    if (best === movable) continue;
+    const next = [...order];
+    slots.forEach((slot, i) => (next[slot] = best[i]));
+    pack(row, next);
+
+    // The rows either side follow, so their lines to this row don't cross.
+    const { group, y } = boxes.get(row[0])!;
+    const ys = rowYs(group);
+    const here = ys.indexOf(Math.round(y));
+    for (const otherY of [ys[here - 1], ys[here + 1]]) {
+      if (otherY === undefined) continue;
+      const other = rows.get(`${group}\u0000${otherY}`);
+      if (!other || other.length < 2) continue;
+      const placeOf = (id: string) => {
+        const near = [...(neighbours.get(id) ?? [])].filter((n) => row.includes(n));
+        return near.length ? near.reduce((s, n) => s + boxes.get(n)!.x, 0) / near.length : boxes.get(id)!.x;
+      };
+      const places = new Map(other.map((id) => [id, placeOf(id)]));
+      const sorted = byX(other);
+      const resorted = [...other].sort((a, b) => places.get(a)! - places.get(b)! || sorted.indexOf(a) - sorted.indexOf(b));
+      if (resorted.some((id, i) => id !== sorted[i])) pack(other, resorted);
+    }
+  }
 }
 
 // Room at the top of an open frame for its label (#25).
