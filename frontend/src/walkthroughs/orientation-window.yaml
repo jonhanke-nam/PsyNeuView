@@ -24,7 +24,7 @@ steps:
       testid: app-toolbar
     pointer: true
     instruct: >-
-      This is the toolbar: the PsyNeuView menu, Settings (the gear), the File,
+      This is the toolbar: the PsyNeuView menu (Settings is in it), the File,
       Edit and View menus, undo and redo, the name of the open model, and the
       Help menu at the far end. Press Next to go on.
     say: >-
@@ -85,10 +85,10 @@ steps:
     anchor:
       node: color_hidden
     instruct: >-
-      Click color_hidden on the canvas (ringed) to select it. The Inspector
+      Click color_hidden on the canvas (ringed) to select it. The Inspect tab
       below the canvas shows its parameters.
     say: >-
-      Select a node, and the Inspector shows what it is made of.
+      Select a node, and the Inspect tab shows what it is made of.
     done:
       selectedNode: color_hidden
     act:
@@ -98,10 +98,11 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      The bottom panel has tabs. Click Execution: it is where you give the model its
-      inputs under Inputs, and run it with Run.
+      Below the canvas, the tabs panel has tabs. Click Execute: it is the tab for run
+      settings, results and stepping. You give the model its inputs under Inputs,
+      and run it with Run.
     say: >-
-      Run is where the model runs.
+      The Execute tab is where the model runs.
     done:
       visible: panel-execution
     act:
@@ -137,11 +138,11 @@ steps:
     anchor:
       testid: tab-inspector
     instruct: >-
-      Click Inspector to come back to it. The Inspector is the tab you will use
+      Click Inspect to come back to it. The Inspect tab is the tab you will use
       most: it is where a selected node's parameters are read and changed. Its
       Scheduling section shows when each node runs, and in what order.
     say: >-
-      And back to the Inspector, the tab you will use most. It shows the order
+      And back to the Inspect tab, the one you will use most. It shows the order
       things run in, too.
     done:
       visible: panel-inspector

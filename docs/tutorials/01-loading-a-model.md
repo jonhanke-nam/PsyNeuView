@@ -14,7 +14,7 @@ How to get a PsyNeuLink model onto the PsyNeuView canvas.
 ## 1. Open the app
 
 When PsyNeuView starts with no model, the canvas is empty and prompts you to
-load one. Only the canvas shows at first: the code editor and the Inspector
+load one. Only the canvas shows at first: the code editor and the tabs panel
 are a key away (⌘2 and ⌘3; Ctrl outside a Mac) or in the **View** menu, and
 the later tutorials bring them in as they need them.
 

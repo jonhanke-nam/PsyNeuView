@@ -61,7 +61,7 @@ steps:
     instruct: >-
       Select output_node. It is a TransferMechanism, the basic unit of
       computation: it takes an input, applies its function, and passes the
-      result on. The Inspector shows its function is Linear, with slope 1 and
+      result on. The Inspect tab shows its function is Linear, with slope 1 and
       intercept 0: the notebook's y = ax + b, with a = 1 and b = 0.
     say: >-
       A transfer mechanism applies its function to its input. This one is
@@ -75,7 +75,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      The notebook executes the mechanism with 2. In the Execution tab, set
+      The notebook executes the mechanism with 2. In the Execute tab, set
       input_node's one trial to 2 and press Run. output_node gives 2:
       slope 1 times 2, plus intercept 0.
     say: >-
@@ -93,7 +93,7 @@ steps:
       node: output_node
     instruct: >-
       The notebook's first exercise: change the slope to 3. Select output_node
-      and, in the Inspector, set slope to 3. The code changes to match.
+      and, in the Inspect tab, set slope to 3. The code changes to match.
     say: >-
       Now change the slope to 3.
     done:
@@ -183,7 +183,7 @@ steps:
       node: output_node
     instruct: >-
       Other transfer functions are Exponential, Logistic and SoftMax. In the
-      Inspector, change output_node's Function from Linear to Logistic: an
+      Inspect tab, change output_node's Function from Linear to Logistic: an
       S-shaped curve whose output stays between 0 and 1. Its parameters are
       the notebook's gain 1, bias 0 and offset 0.
     say: >-

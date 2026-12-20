@@ -126,7 +126,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   {
     id: "inspector.focus",
-    label: "Show Inspector",
+    label: "Show the Inspect tab",
     group: "View",
     defaultBinding: "Mod+i",
     // Works from the code editor too — reading source is exactly when you want
@@ -155,7 +155,7 @@ export const SHORTCUTS: Shortcut[] = [
   },
   {
     id: "layout.toggleBottom",
-    label: "Show or hide the Inspector panel",
+    label: "Show or hide the tabs panel",
     group: "View",
     defaultBinding: "Mod+3",
     scope: "codeEditorToo",

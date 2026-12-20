@@ -231,7 +231,7 @@ than auto-advancing. Node names match exactly, or with a session suffix
 | `nodeExists: <name>` | a node of that name exists, e.g. it was just added |
 | `trialsAtLeast: <n>` | the latest run produced at least *n* trials |
 | `runsAtLeast: <n>` | the model has run *n* times this session. Use this for "run it again": a second run has the same trial count as the first |
-| `paramEquals: { node, param, value }` | the Inspector shows that value. Mechanism and function parameters both count, and so do a projection's (`node` is then its name); numbers compare numerically, and so do matrices written as JSON |
+| `paramEquals: { node, param, value }` | the Inspect tab shows that value. Mechanism and function parameters both count, and so do a projection's (`node` is then its name); numbers compare numerically, and so do matrices written as JSON |
 | `functionIs: { node, type }` | the node's function class is `type`, e.g. `Logistic` |
 | `lastRunInputs: { <node>: [trials…] }` | the **latest finished run** used exactly these per-trial inputs. One-unit nodes can be plain numbers, `[2, 0, 0]` |
 | `lastTraining: { targets?, inputs?, epochsAtLeast? }` | the **latest finished training** used exactly these targets and/or inputs (at least one named), for at least that many epochs. A model that learns without targets (Hebbian) is checked on its inputs |
@@ -240,7 +240,7 @@ than auto-advancing. Node names match exactly, or with a session suffix
 | `next: true` | the learner pressed **Next** in the bar. For a step that only explains; the bar shows the button only for such a step. Use sparingly — a step that can turn on an action should |
 | `traceStepAtLeast: <n>` | the trace bar is on at least step *n* (0-based) |
 | `fileNamed: <name.py>` | the open model's file has that name, wherever it is: a new model was started, or a particular file opened |
-| `inputShape: { node, shape }` | the node's one input port has that shape, `[2]` for two units, as the model has been parsed. A mechanism with several input ports isn't judged (the Inspector doesn't edit those shapes yet) |
+| `inputShape: { node, shape }` | the node's one input port has that shape, `[2]` for two units, as the model has been parsed. A mechanism with several input ports isn't judged (the Inspect tab doesn't edit those shapes yet) |
 | `projectionExists: { sender, receiver }` | a projection runs from `sender` to `receiver`, by node name: the learner joined them on the canvas, or wrote it into the code |
 | `above: { node, over: [ … ] }` | `node` is drawn above every one of `over` on the canvas (#704): inputs at the bottom, outputs on top (#212), however the learner got there (Custom ▾ ▸ Rearrange from the automatic style…, `layout-reset` inside `within: layout-custom-menu-button`, or a drag) |
 
@@ -258,11 +258,11 @@ feeds it inputs that stay different).
 | `newModel: <name>` | **File ▸ New Model…**, names it |
 | `addFromPalette: <Type>` | searches the Components palette and clicks that type |
 | `selectNode: <name>` | clicks the node on the canvas, or the projection's arrow when no node has that name |
-| `setParameter: { node, param, value }` | selects the node (or projection) and types into its Inspector row (`param-<name>`); for a projection, the row under **Projection Parameters**, the one that edits the code |
-| `setFunction: { node, type }` | selects the node and picks the class in the Inspector's **Change function class** dropdown |
-| `setInputShape: { node, shape }` | selects the node and types the shape into the Inspector's **Inputs** row (`port-shape-<port>`), which rewrites `input_shapes=` in the code |
+| `setParameter: { node, param, value }` | selects the node (or projection) and types into its row in the Inspect tab (`param-<name>`); for a projection, the row under **Projection Parameters**, the one that edits the code |
+| `setFunction: { node, type }` | selects the node and picks the class in the Inspect tab's **Change function class** dropdown |
+| `setInputShape: { node, shape }` | selects the node and types the shape into the Inspect tab's **Inputs** row (`port-shape-<port>`), which rewrites `input_shapes=` in the code |
 | `connect: { sender, receiver }` | fits the graph, opens the Components palette if it is folded to the icon strip, drags **MappingProjection** onto the receiver and clicks the sender (#311), which writes a new `MappingProjection` into the code. The app's default floating ports hide the port dots, so this, not a port-to-port drag, is the gesture a learner has |
-| `renameNode: { node, name }` | selects the node, double-clicks its name in the Inspector's header, types the new one and presses Enter. That changes the node's `name=`, not the Python variable that holds it |
+| `renameNode: { node, name }` | selects the node, double-clicks its name in the Inspect tab's header, types the new one and presses Enter. That changes the node's `name=`, not the Python variable that holds it |
 | `runModel: true` | clicks **Run** and waits for the results |
 | `setTrialInputs: { <node>: [trials…] }` | fills each node's Run-panel **Paste CSV** box. Combine with `runModel: true` in the same step |
 | `train: { inputs, targets?, epochs }` | sets the Learning section's trial count, fills every cell, sets epochs, starts learning, and waits for the step's own `done`. Leave `targets` out for a model with none |
@@ -356,7 +356,7 @@ before comes back when the walkthrough ends, finished or stopped, and is kept
 in the browser (`psyneuview_layout_before_walkthrough`) meanwhile, so a reload
 mid-walkthrough puts it back too rather than leaving the tutorial's layout
 behind as a choice. The e2e fixture (`test-base.ts`) turns the code editor and
-the bottom panel on for every spec, as the suite was written; a spec about the
+the tabs panel on for every spec, as the suite was written; a spec about the
 default sets those keys itself.
 
 ### The first-launch offer
@@ -474,7 +474,7 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
 - **Instructions may name the model.** `openModel` clicks the menu *button*
   with that exact label. It used to match any text, so an instruction reading
   "Open the Bistable Attractor demo" matched itself.
-- **A set over 100 trials isn't preloaded.** The Execution tab fills in a model's
+- **A set over 100 trials isn't preloaded.** The Execute tab fills in a model's
   first declared set only up to `MAX_PRELOAD_TRIALS`; a longer one is in the
   Trial set selector but has to be picked (`pickSet`). The Conflict Monitoring sets are
   150 trials, so that walkthrough picks them.
@@ -525,18 +525,18 @@ page and `shots/`, then `audio/`), since one publish takes at most 255.
   layer) and say in their last step what stays in the notebook. Two things
   made the Hopfield demo work. Each trial is one update: the cue goes in on the
   first, zeros after, and the recurrent projection carries each output into
-  the next trial, so the Execution tab's trials are the notebook's loop. And a
+  the next trial, so the Execute tab's trials are the notebook's loop. And a
   recurrent layer's first trial adds in its *starting* output, which is its
   function at 0: a Logistic with a bias starts every unit at +1, not 0, and
   the cue came back wrong. A steep `Tanh` would be the obvious step function,
   but PsyNeuLink's overflows to NaN on large negative inputs at that gain; a
   Logistic with scale 2 and offset −1 is the same curve and doesn't.
-- **An Inspector edit of a list goes to the backend.** The Inspector rewrites
+- **An edit of a list in the Inspect tab goes to the backend.** The Inspect tab rewrites
   the code at once, before the backend answers; that rewrite stopped at the
   first comma, so editing a projection's matrix broke the file (#45). List,
   tuple and dict values now skip it. A walkthrough that edits a matrix types
-  it as the Inspector shows it, `[[10,4],[2,5],[3,6]]`.
-- **An input node can be the answer.** The Execution tab hides an input node's
+  it as the Inspect tab shows it, `[[10,4],[2,5],[3,6]]`.
+- **An input node can be the answer.** The Execute tab hides an input node's
   logged value as a repeat of its input. A Hopfield layer is both input and
   output, and its result was hidden; now the row is hidden only when it
   really repeats the input (#49).

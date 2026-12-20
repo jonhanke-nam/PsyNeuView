@@ -119,6 +119,7 @@ import { HOSTED_NOTE, useCheckpointsStore } from "@/stores/checkpointsStore";
 import { DIARY_HOSTED_NOTE, useDiaryStore } from "@/stores/diaryStore";
 import { DiaryRecordingPill } from "./DiaryRecordingPill";
 import { useSaveButtonStore } from "@/stores/saveButtonStore";
+import { useSettingsButtonStore } from "@/stores/settingsButtonStore";
 import { useAutosaveStore } from "@/stores/autosaveStore";
 import { stripProtectionLine } from "@/utils/protectionLine";
 import { AutosaveStatus } from "./AutosaveStatus";
@@ -1904,6 +1905,8 @@ export function Toolbar() {
 
   // Show Save button (#722), off by default (#772).
   const saveButton = useSaveButtonStore((s) => s.shown);
+  // Show Settings button (⚙) (#936), off by default: Settings… is in PsyNeuView ▾.
+  const settingsButton = useSettingsButtonStore((s) => s.shown);
   // Said aloud as a model gets unsaved changes; not while autosave is on,
   // which writes them by itself every few seconds.
   const autosaveOn = useAutosaveStore((s) => s.enabled);
@@ -1943,30 +1946,34 @@ export function Toolbar() {
 
       {/* Settings (gear icon) — opens sectioned settings panel (#119). Next to
           the name, where nothing a model adds to the toolbar can push it off
-          the edge; the Mac app's ⌘, opens it too (#1279). Not in the Layout menu
-          as well: one obvious way in (#109). */}
-      <button
-        onClick={() => openSettingsAt(null)}
-        data-testid="settings-button"
-        style={{
-          fontSize: "var(--pnv-fs-14)",
-          padding: "2px 8px",
-          border: "1px solid var(--pnv-border)",
-          borderRadius: 4,
-          background: "var(--pnv-surface)",
-          color: "var(--pnv-text-secondary)",
-          cursor: "pointer",
-          lineHeight: 1,
-          flexShrink: 0,
-          // #109: as tall as its neighbours (Layout ▾, Open ▾), the glyph
-          // keeping its size: the toolbar's controls stand level.
-          alignSelf: "stretch",
-        }}
-        data-tip="Settings"
-        aria-label="Settings"
-      >
-        ⚙
-      </button>
+          the edge; the Mac app's ⌘, opens it too (#1279). Only when Settings ▸
+          Appearance ▸ Toolbar shows it (#936): PsyNeuView ▾ ▸ Settings… is
+          always there. No ▾: it opens Settings at once (ui-style-conventions.md). */}
+      {settingsButton && (
+        <button
+          onClick={() => openSettingsAt(null)}
+          data-testid="settings-button"
+          style={{
+            fontSize: "var(--pnv-fs-14)",
+            padding: "2px 8px",
+            border: "1px solid var(--pnv-border)",
+            borderRadius: 4,
+            background: "var(--pnv-surface)",
+            color: "var(--pnv-text-secondary)",
+            cursor: "pointer",
+            lineHeight: 1,
+            flexShrink: 0,
+            // #109: as tall as its neighbours (Layout ▾, Open ▾), the glyph
+            // keeping its size: the toolbar's controls stand level.
+            alignSelf: "stretch",
+          }}
+          // ⌘, is the Mac app's menu key; a browser keeps ⌘, for its own settings.
+          data-tip={hasSettingsBridge() ? "Settings (⌘,)" : "Settings"}
+          aria-label="Settings"
+        >
+          ⚙
+        </button>
+      )}
 
       {/* Developer mode, visible whenever it is on (#1291). */}
       <DeveloperModeIndicator />
@@ -3894,7 +3901,7 @@ function FormatBadge() {
 const LAYOUT_PRESETS: { id: LayoutPreset; label: string; title: string }[] = [
   { id: "graph", label: "Graph only", title: "Show only the graph canvas" },
   { id: "code-graph", label: "Code + Graph", title: "Python editor beside the graph" },
-  { id: "graph-inspector", label: "Graph + Inspector", title: "Graph above the inspector/run tabs" },
+  { id: "graph-inspector", label: "Graph + Tabs", title: "Graph above the tabs panel (Inspect, Execute…)" },
   { id: "everything", label: "Everything", title: "Show all panels (code, graph, tabs, palette)" },
 ];
 
@@ -4061,7 +4068,7 @@ function LayoutMenu() {
   const panels: { id: AnyPanel; label: string; visible: boolean; locked: boolean; shortcut: string; onToggle: () => void }[] = [
     { id: "graph", label: "Graph canvas", visible: graphVisible, locked: lastTopLevel && graphVisible, shortcut: keyFor("layout.toggleGraph"), onToggle: () => setPanelVisibleOrExplain("graph", !graphVisible) },
     { id: "code", label: "Code editor", visible: codeVisible, locked: lastTopLevel && codeVisible, shortcut: keyFor("layout.toggleCode"), onToggle: () => setPanelVisibleOrExplain("code", !codeVisible) },
-    { id: "bottom", label: "Inspector / tabs", visible: bottomVisible, locked: lastTopLevel && bottomVisible, shortcut: keyFor("layout.toggleBottom"), onToggle: () => setPanelVisibleOrExplain("bottom", !bottomVisible) },
+    { id: "bottom", label: "Tabs panel", visible: bottomVisible, locked: lastTopLevel && bottomVisible, shortcut: keyFor("layout.toggleBottom"), onToggle: () => setPanelVisibleOrExplain("bottom", !bottomVisible) },
     // #553: ticked while open; unticking folds it to the icon strip, as its edge tab does.
     // #608 decision 14: the tick means open; the strip, its folded state, is always there.
     { id: "palette", label: "Components panel (open)", visible: paletteOpen, locked: false, shortcut: keyFor("layout.togglePalette"), onToggle: () => usePaletteStore.getState().toggleOpen() },
@@ -4196,8 +4203,8 @@ function LayoutMenu() {
               close();
             }}
           />
-          {/* #109: no Settings… here. One obvious way in: the ⚙ beside the
-              app name (and ⌘, in the Mac app). */}
+          {/* #109: no Settings… here. One obvious way in: PsyNeuView ▾ ▸
+              Settings… (and ⌘, in the Mac app; the ⚙ too, if shown, #936). */}
           </SubmenuScope>
         </div>
       )}

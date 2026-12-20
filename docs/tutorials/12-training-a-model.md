@@ -16,7 +16,7 @@ How to *train* a model — distinct from running it — using the Learn panel.
 
 ## 1. Open the Learning section
 
-With an autodiff model loaded, open the **Learning** section of the **Execution** tab. It lets you set the
+With an autodiff model loaded, open the **Learning** section of the **Execute** tab. It lets you set the
 training **inputs** and **targets**, the number of **epochs**, and the
 **learning rate**, and pick the **Execution mode** (PsyNeuLink's
 `ExecutionMode`). The list of modes is the model's own: an

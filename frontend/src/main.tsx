@@ -4,6 +4,8 @@ import "./migrateStorageNames";
 // Second: new install or existing user, for the show_graph tab's notice
 // (#856), decided before this launch's stores save anything.
 import "./stores/showGraphTabStore";
+// Third, the same for the ⚙ Settings button's one-time note (#936).
+import "./stores/settingsButtonStore";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";

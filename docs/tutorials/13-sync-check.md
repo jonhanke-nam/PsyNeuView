@@ -54,7 +54,7 @@ soon as the file is valid again.
 
 Now the other direction.
 
-1. In **PsyNeuView**, change a parameter on any node through the inspector.
+1. In **PsyNeuView**, change a parameter on any node through the Inspect tab.
 2. Look at **PyCharm**.
 
 **Pass:** PyCharm shows the file has changed on disk, and the new value is in

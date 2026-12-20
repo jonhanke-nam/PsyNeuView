@@ -102,6 +102,12 @@ function panelIn(root: HTMLElement | null): HTMLElement | null {
   return root?.querySelector<HTMLElement>(':scope [role="menu"]') ?? null;
 }
 
+/**
+ * The menu the pointer opened by moving onto its button from another open
+ * menu, until the pointer leaves or clicks: a click then keeps it open.
+ */
+let hoverOpened: MenuBarId | null = null;
+
 /** Open the menu `step` places along the bar, focusing its first row, or just its button. */
 function moveAlongBar(from: MenuBarId, step: 1 | -1, openIt: boolean) {
   // A menu that isn't on the bar (Tutorials, unless Settings shows it) is passed over.
@@ -170,13 +176,28 @@ export function useMenuBarMenu(id: MenuBarId, onOpen?: () => void) {
     "aria-haspopup": "menu" as const,
     "aria-expanded": open,
     onClick: (e: ReactMouseEvent<HTMLButtonElement>) => {
+      // The pointer's arrival already opened it, moving over from another
+      // open menu: this click is the same reach, not a second press. Without
+      // this, clicking PsyNeuView ▾ with File ▾ open opened it on hover and
+      // closed it on the click (caught by the tutorials gate, #936).
+      if (hoverOpened === id && open) {
+        hoverOpened = null;
+        return;
+      }
+      hoverOpened = null;
       // detail 0: pressed with Enter or Space, so the rows get the focus.
       if (!open && e.detail === 0) focusFirstOnOpen.add(id);
       setOpen(!open);
     },
     onMouseEnter: () => {
       const current = useMenuBarStore.getState().open;
-      if (current !== null && current !== id) setOpen(true);
+      if (current !== null && current !== id) {
+        setOpen(true);
+        hoverOpened = id;
+      }
+    },
+    onMouseLeave: () => {
+      if (hoverOpened === id) hoverOpened = null;
     },
     onKeyDown: (e: ReactKeyboardEvent<HTMLButtonElement>) => {
       if (e.key === "ArrowDown") {

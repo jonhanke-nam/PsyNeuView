@@ -61,7 +61,7 @@ test.describe("naming a node and setting its size in the Inspector (#699)", { ta
     await page.mouse.click(pane.x + pane.width * 0.2, pane.y + pane.height * 0.8);
     await added;
     // The notice after placing says where to name and size it.
-    await expect(page.getByText(/Name it and set its size in the Inspector/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Name it and set its size in the Inspect tab/).first()).toBeVisible({ timeout: 15_000 });
     await expect(node(page, "New_TransferMechanism_1")).toBeVisible({ timeout: 30_000 });
     // It is kept picked up until Esc (#696), so the click on the canvas below
     // would put down another, and Undo would be for that one (#784).

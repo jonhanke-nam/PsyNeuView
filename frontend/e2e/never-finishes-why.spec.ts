@@ -101,7 +101,7 @@ for (const [name, reason] of Object.entries(REASONS)) {
     const look = async () => {
       if (reason.node) {
         await page.locator(`.react-flow__node[data-id="${reason.node}"]`).click();
-        return tab(page, "Inspector");
+        return tab(page, "Inspect");
       }
       await openExecution(page);
       await expect(page.getByTestId("execution-run")).toBeVisible();

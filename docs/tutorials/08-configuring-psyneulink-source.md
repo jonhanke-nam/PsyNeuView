@@ -11,7 +11,7 @@ How to see — and change — which PsyNeuLink build PsyNeuView runs against.
 
 ## 1. Open Settings
 
-Click the **⚙** button in the toolbar, next to the app name (in the Mac app,
+Choose **PsyNeuView ▾ ▸ Settings…** in the toolbar (in the Mac app,
 **Settings… ⌘,** opens the same panel). Settings
 has a sidebar of sections; **About** says in one line which PsyNeuLink is
 installed and where it comes from, and **Developer ▸ PsyNeuLink details**

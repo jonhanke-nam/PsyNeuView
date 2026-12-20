@@ -41,9 +41,9 @@ rows with a `?tour=` are built.
 | 6 | Constructing compositions — lines, a loop, and parallel layers | Tutorial: *Constructing Compositions* | `pnl-constructing-compositions` | **Open** the Constructing Compositions demo and **reshape** its one composition in the code: a line of two, of three, a **loop**, three **parallel** layers; **run** [1, 2, 3, 4] through each (unchanged; the loop's [1, 1, 1, 1] then [2, 3, 4, 5]; [3, 6, 9, 12]) |
 | 7 | Simple configurations — a network from a pathway | Primer: *Simple Configurations* | `pnl-simple-configurations` | **Open** the Simple Configurations demo, the Primer's 5-2-5 network from a pathway; click the arrow **PsyNeuLink made** (full connectivity, all 1s); **run** the Primer's input and five zeros; write a **matrix into the pathway** and run again |
 | 8 | More elaborate configurations — the Stroop model | Primer: *More Elaborate Configurations* | `pnl-elaborate-configurations` | **Open** the Elaborate Configurations demo, the Primer's Stroop model from five pathway lists; click the **color** and **word** arrows (weights 2 and 3); see how the **task** input's 4 cancels the hidden layers' bias; **run** the Primer's congruent and incongruent trials (decision times 1.41 and 2.75), then **read the word** green in red ink (1.38) |
-| 9 | Dynamics of execution — time scales and conditions | Primer: *Dynamics of Execution* | `pnl-dynamics-of-execution` | **Open** the Dynamics of Execution demo, the Stroop model with a step-by-step decision; see in the Inspector's **Scheduling** section that a trial ends when the decision is finished; **run** with noise (a different step count each time), then without (59 incongruent, 25 congruent); make the task an **LCAMechanism** the hidden layers **wait** 10 executions for, and watch the word win (−20 in 57) |
+| 9 | Dynamics of execution — time scales and conditions | Primer: *Dynamics of Execution* | `pnl-dynamics-of-execution` | **Open** the Dynamics of Execution demo, the Stroop model with a step-by-step decision; see in the Inspect tab's **Scheduling** section that a trial ends when the decision is finished; **run** with noise (a different step count each time), then without (59 incongruent, 25 congruent); make the task an **LCAMechanism** the hidden layers **wait** 10 executions for, and watch the word win (−20 in 57) |
 | 10 | Control — a model that monitors its own conflict | Primer: *Control* | `pnl-control` | **Open** the Stroop With Control demo; see the **task** layer and the **Conflict Monitor** CONTROL listens to; **run** four incongruent trials (the chance of red creeps from 0.024 to 0.088), then **double** the conflict weight and run again (0.024, 0.136, 0.462, 0.682) |
-| 11 | Parameters — a mechanism's, its function's, and modulated ones | Primer: *Parameters* (accessing, setting, function and modulable parameters) | `pnl-parameters` | **Open** Stroop With Control again; see a mechanism's parameters and its **function's**; **run** and read every trial; set OUTPUT's **gain** to 2 in the Inspector and run again (conflict 0.26, control does less); see TASK's **base** gain |
+| 11 | Parameters — a mechanism's, its function's, and modulated ones | Primer: *Parameters* (accessing, setting, function and modulable parameters) | `pnl-parameters` | **Open** Stroop With Control again; see a mechanism's parameters and its **function's**; **run** and read every trial; set OUTPUT's **gain** to 2 in the Inspect tab and run again (conflict 0.26, control does less); see TASK's **base** gain |
 | 12 | Displaying and logging values — every execution, step by step | Primer: *Displaying and Logging Values* | `pnl-displaying-and-logging` | **Open** Stroop With Control; **run** the four trials and read each trial's values; **step** the trace through every execution (TASK ten times a trial); open **Run state**; see the run record's **JSON/YAML** export |
 | 13 | Learning — a network learns XOR by backpropagation | Primer: *Learning*, *LearningMechanisms* | `pnl-learning` | **Open** the XOR Learning demo; see the **learning components** one call made; **train** 250 epochs at the default rate (outputs stay near 0.5), raise the **learning rate** to 3 and train 300 (0.035, 0.96, 0.963, 0.044) |
 | 14 | Customization — a Python function as a mechanism's function | Primer: *Customization* | `pnl-customization` | **Open** the Customization demo; see the Primer's `my_sinusoidal_fct` wrapped as a **UserDefinedFunction**; **run** three points of the wave (1, 0, −1); set **amplitude=2** in the code and run again (2, 0, −2) |
@@ -65,11 +65,11 @@ walkthrough starts a **new model**, `first_mechanism`, from the **Simple pathway
 `input_node` feeding `output_node`: `input_node` passes the number through
 unchanged, and `output_node` plays the notebook's mechanism. Select
 `output_node`: a TransferMechanism takes an input, applies its function, and
-passes the result on; the Inspector shows Linear, slope 1, intercept 0, the
+passes the result on; the Inspect tab shows Linear, slope 1, intercept 0, the
 notebook's y = ax + b.
 
-Then the notebook's executions, each in the **Execution** tab: an input of **2**
-gives **2**. Set slope to **3** in the Inspector (the code changes to match)
+Then the notebook's executions, each in the **Execute** tab: an input of **2**
+gives **2**. Set slope to **3** in the Inspect tab (the code changes to match)
 and run **4**: **12**. The second exercise, slope **4** and intercept **5**
 with an input of **3**: **17**, since 4 × 3 + 5. Last, change the function
 from Linear to **Logistic**, an S-shaped curve between 0 and 1, and run the
@@ -100,16 +100,16 @@ The notebook puts its mechanism in a `Composition` with
 composition. Here a model is always a composition, so the walkthrough starts a
 **new model**, `first_composition`, from the **Simple pathway** starter, and points at what the starter already
 is: `input_node`, `output_node`, and the projection `input_to_output` between
-them. Click the arrow: the Inspector shows the projection, and in the code
+them. Click the arrow: the Inspect tab shows the projection, and in the code
 the pathway is `add_node` twice and `add_projection` once; the canvas is the
 notebook's `show_graph`, redrawn on every edit.
 
-Then the notebook's runs, in the **Execution** tab. An input of **4** gives **4**:
+Then the notebook's runs, in the **Execute** tab. An input of **4** gives **4**:
 two Linear nodes pass it straight through. The notebook's 51-point sweep
 from −3 to 3 becomes one run of five trials, **−3, −1.5, 0, 1.5, 3**, whose
 outputs equal their inputs, five points of the straight line it plots. Next
 the notebook's two-unit mechanism, `default_variable=[0, 0]`: in the
-Inspector's **Ports**, set `input_node`'s **Size** to **2**, then
+Inspect tab's **Ports**, set `input_node`'s **Size** to **2**, then
 `output_node`'s. The code changes to `input_shapes=[2]`, today's name for
 that size, and the projection between them resizes to a 2 × 2 identity
 matrix. Change `output_node`'s function to **Logistic** and run two trials,
@@ -123,10 +123,10 @@ below the step and just above it. The tutorial spec asserts all four runs.
 ![The two-unit model after the sweep, with input_node's shape set to [2]](assets/tour/pnl-composition-step-6.png)
 
 **What stays in the notebook.** `show_graph()`, which the canvas does all
-the time; `reportOutputPref`, whose printout is the Execution tab's results table;
+the time; `reportOutputPref`, whose printout is the Execute tab's results table;
 the 51-point loops and their plots, which here are trials in one run with no
 curve drawn; and `default_variable` as the input used when none is given,
-which has no counterpart because the Execution tab always sends inputs. The step
+which has no counterpart because the Execute tab always sends inputs. The step
 mechanism's `Logistic(gain=100, offset=100)` was written for the older
 Logistic that added `offset` inside the exponent; PsyNeuLink now adds it to
 the output, so the step at an input of 1 is `x_0=1` today, as the walkthrough
@@ -152,7 +152,7 @@ projection is already the notebook's explicit form, a `MappingProjection`
 with its sender and receiver; the identity is its default, so no matrix is
 written.
 
-Then the sweep, in the **Execution** tab: five trials, **−3, −1.5, 0, 1.5, 3**,
+Then the sweep, in the **Execute** tab: five trials, **−3, −1.5, 0, 1.5, 3**,
 give **0.018, 0.269, 0.881, 0.993, 1.000**, the Logistic curve with its
 midpoint at −1 (where 2x + 2 = 0) and twice as steep. The notebook keeps the
 matrix at 1, so its two compositions draw the same curve; to see the matrix
@@ -186,7 +186,7 @@ calls. It models the Stroop task, where naming a word's ink colour is slowed
 when the word names a different colour. The walkthrough starts a **new
 model**, `mini_stroop`, from **Blank**, and builds all three mechanisms
 (#704). It places a **TransferMechanism** from the Components palette and
-**renames** it `colors` (click the name in the Inspector's header; its
+**renames** it `colors` (click the name in the Inspect tab's header; its
 variable in the code becomes `colors` too), with a **Size** of **2**; places
 a second, **renames** it `response`, gives it a Size of 2 and makes it
 **Logistic**; and joins them: click **MappingProjection** in the palette,
@@ -201,7 +201,7 @@ it is picked up, a click on the graph adds another), and the second
 projection is put down before the layout step. **Custom ▾ ▸ Rearrange from the automatic style…** then draws the model the standard way,
 `colors` and `words` at the bottom and `response` on top.
 
-Then the notebook's two trials, in the **Execution** tab. Congruent, blue ink and
+Then the notebook's two trials, in the **Execute** tab. Congruent, blue ink and
 the word "blue" (`colors` **[0, 1]**, `words` **[0, 1]**): **0.5** and
 **0.924**. The red unit gets nothing and sits at the Logistic's midpoint; the
 blue unit gets 1 from the ink and 1.5 from the word. Incongruent, red ink and
@@ -215,7 +215,7 @@ both trials and both `MappingProjection`s into `response`.
 **What stays in the notebook.** `add_linear_processing_pathway`, which makes
 each projection for you; here every projection is written out as a
 `MappingProjection`. `show_graph()` is the canvas. The names are the
-notebook's: renaming a node in the Inspector renames its Python variable as
+notebook's: renaming a node in the Inspect tab renames its Python variable as
 well as its `name=`, so the code says `colors`, `response` and `words`
 throughout. The pre-trained Stroop model that follows in the
 notebook is lesson 5.
@@ -245,7 +245,7 @@ gets in the way of the ink, not the reverse. The tutorial spec and
 ![All eight combinations, run](assets/tour/pnl-pretrained-stroop-step-6.png)
 
 **What stays in the notebook.** `show_graph` (the canvas) and
-`reportOutputPref` (the Execution tab's results and trace).
+`reportOutputPref` (the Execute tab's results and trace).
 
 ### 6. Constructing compositions — lines, a loop, and parallel layers
 
@@ -288,13 +288,13 @@ you, so the walkthrough opens a bundled demo, **Simple Configurations**,
 which is that code with the Primer's names, rather than building it: a model
 built in the app always writes its projections out. Select `Input` and
 `hidden` to see their units and functions, and the code's one-line pathway.
-Then click the arrow from `Input` to `hidden`: the Inspector marks it
+Then click the arrow from `Input` to `hidden`: the Inspect tab marks it
 *routed automatically*, and under **Projection Parameters** its matrix is
 five rows of **[1, 1]**, one row per input unit and one column per hidden
 unit, the Primer's `FULL_CONNECTIVITY_MATRIX`. The arrow on to `output` is
 two rows of five 1s.
 
-Then the runs, in the **Execution** tab. The demo opens with the Primer's input,
+Then the runs, in the **Execute** tab. The demo opens with the Primer's input,
 `primer_input`, **[1, 4.7, 3.2, 6, 2]**: each hidden unit gets the sum,
 16.9, so both are about **1**, and every output is **0.881**, as the Primer
 prints. Five **zeros** give **0.5** on both hidden units and **0.731** on
@@ -348,7 +348,7 @@ practised skill. `TASK INPUT`'s arrows, **[[4, 4], [0, 0]]** to color and
 **[[0, 0], [4, 4]]** to word, add 4 to the hidden layer of the task asked
 for, cancelling its bias: the task says which pathway to use. `DECISION`
 accumulates the difference between `OUTPUT`'s two units to a threshold, and
-reports the choice, 1 or −1, and the decision time. (The Inspector shows its
+reports the choice, 1 or −1, and the decision time. (The Inspect tab shows its
 `input_format` as SCALAR, though the code says ARRAY: PsyNeuLink keeps the
 default in that parameter, and the ARRAY shows as its input port's name.)
 
@@ -386,7 +386,7 @@ stopped and how many steps it took; the other mechanisms each finish in one
 execution, so the model runs on two time scales. The Primer ends a trial
 with `termination_processing={TimeScale.TRIAL: WhenFinished(decision)}` in
 its call to `run`; a model file has no `run` call, so the demo sets the
-scheduler's `termination_conds`, which the Inspector's **Scheduling**
+scheduler's `termination_conds`, which the Inspect tab's **Scheduling**
 section shows: *A trial ends when DECISION has finished*.
 
 The Primer's trial, `primer_trial`, is red ink with the word green, naming
@@ -444,7 +444,7 @@ follows, does not.) The tutorial spec and
 ![The Conflict Monitor, selected](assets/tour/pnl-control-step-4.png)
 
 **What stays in the Primer.** The `call_after_trial` printout and the
-animation, which the Execution tab's results and trace stand in for, and control
+animation, which the Execute tab's results and trace stand in for, and control
 that simulates to choose its allocation (the expected value of control).
 
 ### 11. Parameters — a mechanism's, its function's, and modulated ones
@@ -456,16 +456,16 @@ With Control** again. Select `OUTPUT`: its own parameters are under
 **Mechanism Parameters**, and its function's, the `Logistic`'s **gain** 1 and
 **bias** 0, sit by the Function menu; the Primer reaches the second kind as
 `output.function.gain.base`. A parameter's value is its latest, but the
-**Execution** tab keeps every trial: `OUTPUT` is [0.267, 0.733] on the first of the
+**Execute** tab keeps every trial: `OUTPUT` is [0.267, 0.733] on the first of the
 four and [0.354, 0.646] on the last, what the Primer reaches with
 `get_previous` and `history_max_length`.
 
-Set `OUTPUT`'s gain to **2** in the Inspector, and the code becomes
+Set `OUTPUT`'s gain to **2** in the Inspect tab, and the code becomes
 `function=pnl.Logistic(gain=2)`. Run again: `OUTPUT` is more decisive, the
 wrong way, [0.118, 0.882]; with one unit near 0 the Conflict Monitor reads
 less conflict, **0.26** instead of 0.49, so control raises the task's gain
 less and the chance of red stays near **0.002**. One function parameter
-changed what control does. Last, `TASK`'s gain reads 1 in the Inspector: its
+changed what control does. Last, `TASK`'s gain reads 1 in the Inspect tab: its
 **base** value. The gain actually used is the one `CONTROL` sets, the
 *modulated* value, which the Primer reads as `task.parameter_ports[GAIN].value`
 and the app doesn't show.
@@ -485,7 +485,7 @@ The Primer prints values after each trial with a `call_after_trial`
 function, and logs `TASK` and `CONTROL` with `log.set_log_conditions(VALUE)`,
 printing the log as `run:trial:pass:time_step` and value. The app keeps that
 record with no code: every run logs every node. The walkthrough opens **Stroop
-With Control** and runs the four trials; the **Execution** tab lists each trial's
+With Control** and runs the four trials; the **Execute** tab lists each trial's
 values for every node. The **Run Timestep** bar under the canvas steps through every
 execution, counting timesteps and trials: `TASK` runs ten times a trial before
 the hidden layers run once, `CONTROL` once at the end, as in the Primer's log.
@@ -516,7 +516,7 @@ argument is `pathways`); the call returns a `Pathway`, not a dict, and the
 Learning section finds the target for you; and the starting weights come from a
 seeded generator, where the Primer's are random.
 
-In the **Learning** section of the **Execution** tab, `xor_training` holds the four XOR cases and targets for
+In the **Learning** section of the **Execute** tab, `xor_training` holds the four XOR cases and targets for
 250 epochs. At the default learning rate, 0.05, every output stays near 0.5
 (error at target **0.255**). Add `learning_rate=3` to the call and train 300
 epochs: the error falls to about **0.0015** and the outputs are **0.035**,
@@ -540,14 +540,14 @@ the function of `my_wave_mech`, a `ProcessingMechanism` with
 `default_variable=[[0], [0]]`. PsyNeuLink wraps it as a
 **UserDefinedFunction**: its first argument is the mechanism's input, two
 input ports for frequency and time, and its other arguments, `phase` and
-`amplitude`, become the function's parameters, listed in the Inspector. The
-Primer gives the mechanism its two values directly; the Execution tab sets only a
+`amplitude`, become the function's parameters, listed in the Inspect tab. The
+Primer gives the mechanism its two values directly; the Execute tab sets only a
 node's first input port, so two input nodes, `FREQUENCY` and `TIME`, feed one
 port each.
 
-The Execution tab opens with `quarter_cycles`: frequency 1 at times 0.25, 0.5 and
+The Execute tab opens with `quarter_cycles`: frequency 1 at times 0.25, 0.5 and
 0.75, giving **1**, about **0** and **−1**: the peak, the crossing and the
-trough. The Inspector lists a user-defined function's parameters but doesn't
+trough. The Inspect tab lists a user-defined function's parameters but doesn't
 edit them, so the amplitude is changed in the code, `amplitude=2`; the run
 then gives **2**, 0 and **−2**. The tutorial spec and
 `backend/tests/test_demo_customization.py` assert both runs.
@@ -569,7 +569,7 @@ here) and the User's Guide.
       which captures the screenshots on this page and asserts the outputs the
       steps quote (2, 12, 17, 0.119).
 - [x] Lesson 2 is built the same way (`pnl-composition.tutorial.spec.ts`):
-      it gives both nodes two units through the Inspector's Size field and
+      it gives both nodes two units through the Inspect tab's Size field and
       asserts the four runs (4; the sweep; 0.269/0.047 and 0.731/0.953; the
       step's 0.00005/0.99995).
 - [x] Lesson 3 is built the same way (`pnl-projections.tutorial.spec.ts`):
@@ -607,7 +607,7 @@ here) and the User's Guide.
       both runs' conflict and chance of red (0.024 … 0.088; with the weight
       doubled, 0.024 … 0.682).
 - [x] Lesson 11 reuses that demo (`pnl-parameters.tutorial.spec.ts`): it
-      sets OUTPUT's Logistic gain through the Inspector and asserts both
+      sets OUTPUT's Logistic gain through the Inspect tab and asserts both
       runs (OUTPUT 0.267/0.733 and conflict 0.49 …; with gain 2, 0.118/0.882,
       conflict 0.26 …, chance of red 0.002).
 - [x] Lesson 12 reuses it again (`pnl-displaying-and-logging.tutorial.spec.ts`):

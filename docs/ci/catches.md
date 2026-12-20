@@ -10,16 +10,45 @@ how it was fixed. Purpose:
 ## Convention
 
 When a CI failure turns out to be a real bug — or a meaningful hardening —
-**add a row below in the same PR that fixes it**. For real product bugs, also
-apply the **`ci-caught`** label to the bug issue so the live list is queryable:
+do three things **in the PR that fixes it**:
 
-```bash
-gh issue list --label ci-caught
-```
+1. **Add a row below.**
+2. **Apply the `ci-caught` label** to the issue the PR is for, so the live
+   list is queryable:
 
-The file is the narrative record; the label is the filter. (We deliberately
-don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
-format.) Tracked as a process in #709.
+   ```bash
+   gh issue list --label ci-caught
+   ```
+
+3. **Comment on that issue:** what was caught, the cause, and the fix with
+   its commit.
+
+A catch gets **its own bug issue** (also labelled `ci-caught`) only if the bug
+was already on `devel` or in a release, or if it wasn't fixed in that PR. A
+bug the PR itself made, and fixed before merging, is recorded on the PR's
+issue alone. A flake gets a `bug` + `testing` issue; a pass on re-run is not
+evidence of a flake.
+
+The file is the narrative record; the label is the filter; the comment keeps
+the issue's own history whole. (We deliberately don't use a single GitHub
+issue as the ledger — it gets noisy and is awkward to format.) The wider rules
+for keeping the record on the issue are in
+[Keeping the record on the issue](../issue-workflow.md).
+
+## A click on a menu's button, with another menu open, closed it again (2026-12-20)
+
+**Caught by:** the `tutorials` gate on PR #945 (#936), in
+`orientation.tutorial.spec.ts`. Part 4 (Saving) now reaches Settings through
+PsyNeuView ▾ ▸ Settings…, straight after steps inside the File menu. The next
+step's ring never appeared, because the PsyNeuView menu was closed.
+
+**Real bug, not a flaky test.** With one toolbar menu open, moving the
+pointer onto another menu's button opens that menu, as a menu bar should.
+The click that follows then toggled it, so it closed again. Anyone who
+clicked PsyNeuView ▾ (or Edit ▾, View ▾…) while File ▾ was open saw nothing
+happen. The fix is in `menuBar.tsx`: a click on a button the pointer has just
+opened by hovering keeps the menu open. `toolbar-menu-bar.spec.ts` now
+checks it: with File ▾ open, a click on PsyNeuView ▾ opens it.
 
 ## A deleted review record and backup read as "not broken" (2026-12-17)
 
@@ -1115,3 +1144,4 @@ kept here so the cost/value of standing up CI is visible too.
 | 2026-12-19 | E2E (shard 1) | On [#925](https://github.com/jonhanke-nam/PsyNeuView/pull/925), `code-editor-look.spec.ts` found the Find panel's × with no tooltip. The plugin that gives it one (`editorLook.ts`) looked for the panel in the update that opens it, before CodeMirror's panels plugin had put the panel in the page. It now looks once that update has run. (The same run's step-band failure was the test's: a node's text runs its badge and name together; the band itself was right.) |
 | 2026-12-20 | E2E (shard 4) | On [#938](https://github.com/jonhanke-nam/PsyNeuView/pull/938), which gives a loop's nodes rows of their own in Layered (#915), the nothing-hidden ratchet found the same pair of opposite arrows on top of each other as on #877: TASK→COLORS HIDDEN and back in the horse race (124 units), TASK DEMAND→COLOR HIDDEN and back in Botvinick (132). Dagre orders a row without the loop's arrows along it, so the task node landed at the row's end and its two lines to the far layer went round the near one on a single course. The local run had checked only which row each node is in. | Layered orders each loop row to keep its arrows shortest, the task node between the two layers, and the rows beside it follow; a unit test checks the order on both models (#915) |
 | 2026-12-20 | Backend tests (all three jobs) | On [#941](https://github.com/jonhanke-nam/PsyNeuView/pull/941), `test_dependencies_listed.py` found `test_one_name.py` importing `check_one_name` by name (from a `sys.path` entry for `scripts/`), which it reads as a package missing from `backend/pyproject.toml`. Locally only `test_one_name.py` ran. | The test loads the script from its file, as `test_code_scan.py` does (#940) |
+| 2026-12-20 | E2E (shard 5) | On [#935](https://github.com/jonhanke-nam/PsyNeuView/pull/935), the new `undo-no-pause.spec.ts` found that after an Undo, a drag, and another Undo, the node stayed where it was dragged though History and the saved layout said otherwise. Undo put the step's own node objects on screen, and code that sets a node's position on the node object (the overlap and row tidying after a drag) then changed the step kept in History too. Before #922 a drag soon after an Undo was never recorded, which hid it. The first CI run's failure was the spec's own: its drag was in an Automatic layout, where nodes don't move. | Undo puts copies on screen, and a step keeps copies of the positions (#922) |

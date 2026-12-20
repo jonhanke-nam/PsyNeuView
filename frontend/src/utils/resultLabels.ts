@@ -205,7 +205,7 @@ export function nearLabelTitle(near: NearLabel): string {
     `Closest label: ${first}, distance ${distanceText(near.distance)}${also}. ` +
     `The distance is Euclidean: the square root of the summed squared differences from ${first}'s value ${value}. ` +
     "Not PsyNeuLink's label: PsyNeuLink names a value only when it matches a label exactly. " +
-    "Shown because \"Show the nearest label\" is on for this node, in its Inspector."
+    "Shown because \"Show the nearest label\" is on for this node, in the Inspect tab."
   );
 }
 

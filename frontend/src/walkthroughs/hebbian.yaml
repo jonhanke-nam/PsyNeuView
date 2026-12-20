@@ -9,7 +9,7 @@ docs:
 
 # Module 1 of the Cognitive Neuroscience Course, notebook 1, "Hebbian
 # Learning" (#48). Opened rather than built: the model is one layer, but its
-# learning comes from enable_learning=True, which the Inspector can't set.
+# learning comes from enable_learning=True, which the Inspect tab can't set.
 #
 # Source notebook:
 #   https://github.com/PrincetonUniversity/PsyNeuLink/blob/docs/refactor-documentation/docs/source/tutorials/cognitive_neuroscience_course/1_dynamics_in_perception/notebooks/1_hebbian_learning.ipynb
@@ -83,7 +83,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Before it learns anything, give it part of an object. Open the Execution tab
+      Before it learns anything, give it part of an object. Open the Execute tab
       and run a triangle alone: 1 in box [8], 0 everywhere else. Only the
       triangle comes on. Nothing is wired to it yet.
     say: >-
@@ -102,7 +102,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Go to Learning, in the Execution tab. three_objects is filled in: a small red circle, a
+      Go to Learning, in the Execute tab. three_objects is filled in: a small red circle, a
       medium yellow rectangle and a large blue triangle. Set Trials to 4, and
       make the new fourth row a triangle alone: [3] to 0 and [8] to 1. Then
       start learning, 20 epochs.

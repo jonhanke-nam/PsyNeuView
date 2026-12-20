@@ -89,7 +89,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Open the Execution tab. The demo declares questions as input sets, and
+      Open the Execute tab. The demo declares questions as input sets, and
       robin_is is filled in: the robin unit and the is unit, each with its
       bias. Run it. Untrained, every output is about 1.0: the network says
       yes to everything.
@@ -106,7 +106,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Go to Learning, in the Execution tab. all_relations is filled in: all 24 noun-relation
+      Go to Learning, in the Execute tab. all_relations is filled in: all 24 noun-relation
       pairs, the asked-about relation's true answers as targets and zeros for
       the other two, 100 epochs. Start learning. The loss falls from about
       3.5 to about 0.04.

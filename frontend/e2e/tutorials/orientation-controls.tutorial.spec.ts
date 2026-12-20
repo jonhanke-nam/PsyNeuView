@@ -161,7 +161,7 @@ test.describe("The walkthrough bar's controls", () => {
     await expect(page.getByTestId("tour-continue")).toHaveCount(0);
 
     // Do the step: it is marked done, its words stay, and it waits.
-    await page.getByTestId("settings-button").click();
+    await page.getByTestId("app-menu-button").click();
     await expect(page.getByTestId("tour-done")).toBeVisible();
     await expect(bar).toHaveAttribute("data-done", "true");
     await page.waitForTimeout(2000);
@@ -193,26 +193,30 @@ test.describe("The walkthrough bar's controls", () => {
     await page.getByTestId("tour-pause").click();
     await expect(page.getByTestId("tour-pause")).toHaveText("Resume");
     await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-paused", "true");
-    await page.getByTestId("settings-button").click();
+    await page.getByTestId("app-menu-button").click();
     await expect(instruction).toHaveText("✓ Done.");
     await page.waitForTimeout(2000);
     await expect(instruction).toHaveText("✓ Done.");
     await expect(page.getByTestId("tour-bar")).toContainText("step 1 of");
 
-    // Resume: it moves on.
+    // Resume: it moves on, to PsyNeuView ▾ ▸ Settings… (#936).
     await page.getByTestId("tour-pause").click();
     await expect(instruction).toHaveText(part.steps[1].instruct, { timeout: 5_000 });
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of");
+    // Open Settings: the later steps point inside it. Moving on is on, so it goes on by itself.
+    await page.getByTestId("app-menu-settings").click();
+    await expect(instruction).toHaveText(part.steps[2].instruct, { timeout: 5_000 });
+    await expect(page.getByTestId("tour-bar")).toContainText("step 3 of");
 
-    // Skip: on to step 3 without clicking General.
+    // Skip: on to step 4 without clicking General.
     await page.getByTestId("tour-skip").click();
-    await expect(instruction).toHaveText(part.steps[2].instruct);
+    await expect(instruction).toHaveText(part.steps[3].instruct);
     await expect(page.getByTestId("settings-content-general")).toHaveCount(0);
 
     // Replay on a pointer step: the pointer glides again, and the words come back.
     const pointerStep = part.steps.findIndex((s) => s.pointer);
-    expect(pointerStep, "part 7 has a pointer step").toBeGreaterThan(2);
-    for (let i = 2; i < pointerStep; i++) await page.getByTestId("tour-skip").click();
+    expect(pointerStep, "part 7 has a pointer step").toBeGreaterThan(3);
+    for (let i = 3; i < pointerStep; i++) await page.getByTestId("tour-skip").click();
     await expect(instruction).toHaveText(part.steps[pointerStep].instruct, { timeout: 5_000 });
     await expect(page.getByTestId("tour-pointer")).toBeVisible();
     await page.getByTestId("tour-replay").click();
@@ -237,20 +241,20 @@ test.describe("The walkthrough bar's controls", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate((k) => localStorage.getItem(k), NARRATION_KEY)).toBe("on");
-    await expect.poll(() => spoken(page)).toEqual([part.steps[0].say]);
+    // Spoken with pronunciations.yaml's respellings (#1407); the caption on screen keeps the real word.
+    const said = (text: string) => text.replace(/PsyNeuLink/g, "Sigh-new-link").replace(/PsyNeuView/g, "Sigh-new-view");
+    await expect.poll(() => spoken(page)).toEqual([said(part.steps[0].say!)]);
 
     // The next step's caption is read as it shows.
-    await page.getByTestId("settings-button").click();
+    await page.getByTestId("app-menu-button").click();
     await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-instruction")).toHaveText(part.steps[1].instruct, { timeout: 5_000 });
-    // Spoken with pronunciations.yaml's respellings (#1407); the caption on screen keeps the real word.
-    const said = (text: string) => text.replace(/PsyNeuLink/g, "Sigh-new-link");
     await expect.poll(() => spoken(page)).toEqual([said(part.steps[0].say!), said(part.steps[1].say!)]);
 
     // Remembered: the next walkthrough starts with narration on.
     await page.reload();
     await expect(page.getByTestId("tour-narration")).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(() => spoken(page)).toEqual([part.steps[0].say]);
+    await expect.poll(() => spoken(page)).toEqual([said(part.steps[0].say!)]);
 
     await page.getByTestId("tour-narration").click();
     expect(await page.evaluate((k) => localStorage.getItem(k), NARRATION_KEY)).toBe("off");

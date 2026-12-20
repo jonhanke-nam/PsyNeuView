@@ -78,6 +78,7 @@ type Dialog =
   | { kind: "name"; title: string; message: string; initial: string; confirm: string; run: (name: string) => Promise<string | null> }
   | { kind: "import"; parsed: ParsedTrials };
 
+// For the activity log only; people read "the Execute tab" (#937).
 const TAB = { run: "Run", learn: "Learn" } as const;
 const SHAPE = { run: "Composition.run", learn: "Composition.learn" } as const;
 
@@ -147,7 +148,7 @@ export function TrialSetBar(props: Props) {
         notify("error", payload);
         return;
       }
-      askName("Save these trials as a set", `The trials in the ${TAB[kind]} tab, kept under a name. ${where}`, freeName("my_trials", takenNames()), "Save", (name) =>
+      askName("Save these trials as a set", `The trials in the Execute tab, kept under a name. ${where}`, freeName("my_trials", takenNames()), "Save", (name) =>
         saveAs(payload, name, `Saved trials as set ${name}`),
       );
     },
@@ -172,7 +173,7 @@ export function TrialSetBar(props: Props) {
         if (hasFileBridge()) {
           const path = await pickOpenPath({
             extensions: ["csv", "tsv", "txt", "yaml", "yml", "json"],
-            message: `Choose a CSV, YAML or JSON file of trials for the ${TAB[kind]} tab`,
+            message: `Choose a CSV, YAML or JSON file of trials for the Execute tab`,
           });
           if (!path) return;
           setDialog({ kind: "import", parsed: await parseTrialsFile({ path, nodes, kind }) });
@@ -331,7 +332,7 @@ export function TrialSetBar(props: Props) {
         <TrialImportDialog
           parsed={dialog.parsed}
           nodes={nodes}
-          tabName={TAB[kind]}
+          tabName="Execute"
           taken={takenNames()}
           canWrite={canWrite}
           onLoad={() => {

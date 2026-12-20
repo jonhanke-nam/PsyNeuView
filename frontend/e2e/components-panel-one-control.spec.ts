@@ -148,7 +148,7 @@ test.describe("the Components panel has one control, like the other panels (#553
   test("the layout presets fold it, never hide it, and Everything opens it", async ({ page }) => {
     await openStroop(page);
     const palette = page.getByTestId("palette-sidebar");
-    for (const label of ["Graph only", "Code + Graph", "Graph + Inspector"]) {
+    for (const label of ["Graph only", "Code + Graph", "Graph + Tabs"]) {
       await preset(page, label);
       await expect(palette).toBeVisible();
       await expectOnScreen(palette.getByTestId("palette-strip-expand"));

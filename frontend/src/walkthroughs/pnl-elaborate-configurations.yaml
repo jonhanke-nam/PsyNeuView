@@ -136,7 +136,7 @@ steps:
       accumulates it to a threshold, upward for red, downward for green. It
       reports the decision, 1 or -1, and how long it took, the decision time,
       among other values. DECISION is the model's only output. (Its
-      input_format reads SCALAR in the Inspector, though the code says
+      input_format reads SCALAR in the Inspect tab, though the code says
       ARRAY: PsyNeuLink keeps the default in that parameter. The ARRAY took
       effect, as its input port, named ARRAY, which takes both of OUTPUT's
       units.)
@@ -152,7 +152,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      In the Execution tab, the demo opens with the Primer's run, primer_trials:
+      In the Execute tab, the demo opens with the Primer's run, primer_trials:
       two trials of naming the ink color. In the first the ink is red and the
       word is red, congruent; in the second the ink is red and the word is
       green, incongruent. Press Run. Both should answer red, but the

@@ -41,7 +41,7 @@ docs:
 # starting a projection. The test driver presses Esc exactly where a step
 # says to.
 #
-# Renaming a placed node in the Inspector renames its Python variable as
+# Renaming a placed node in the Inspect tab renames its Python variable as
 # well as its name= (#699), so the code reads colors, response and words,
 # and each new mechanism arrives as New_TransferMechanism_1 again.
 #
@@ -92,7 +92,7 @@ steps:
       node: New_TransferMechanism_1
     instruct: >-
       Name it as the notebook does. Select New_TransferMechanism_1, click
-      its name at the top of the Inspector, type colors and press Enter.
+      its name at the top of the Inspect tab, type colors and press Enter.
       Its variable in the code becomes colors too.
     say: >-
       Name it colors.
@@ -109,7 +109,7 @@ steps:
     instruct: >-
       Each of the notebook's mechanisms has two units, one for red and one
       for blue: its default_variable=[0, 0]. With colors selected, change
-      its Size in the Inspector's Ports from 1 to 2. An input of [1, 0] is
+      its Size in the Inspect tab's Ports from 1 to 2. An input of [1, 0] is
       red ink, and [0, 1] is blue ink.
     say: >-
       Give the colours two units, one for red and one for blue.
@@ -143,7 +143,7 @@ steps:
       node: New_TransferMechanism_1
     instruct: >-
       Select New_TransferMechanism_1, click its name at the top of the
-      Inspector, type response and press Enter.
+      Inspect tab, type response and press Enter.
     say: >-
       Name it response.
     done:
@@ -175,7 +175,7 @@ steps:
       node: response
     instruct: >-
       The notebook's Response is Logistic. With response selected, change
-      its Function from Linear to Logistic in the Inspector.
+      its Function from Linear to Logistic in the Inspect tab.
     say: >-
       Make the response Logistic.
     done:
@@ -228,7 +228,7 @@ steps:
       node: New_TransferMechanism_1
     instruct: >-
       Select New_TransferMechanism_1, click its name at the top of the
-      Inspector, type words and press Enter.
+      Inspect tab, type words and press Enter.
     say: >-
       Name it words.
     done:
@@ -261,7 +261,7 @@ steps:
     instruct: >-
       The notebook's Words is Linear with slope 1.5, so a word counts one
       and a half times as much as an ink color: reading is the stronger
-      habit. In the Inspector, set slope to 1.5.
+      habit. In the Inspect tab, set slope to 1.5.
     say: >-
       Set its slope to one and a half: reading is the stronger habit.
     done:
@@ -319,7 +319,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      A congruent trial: blue ink, and the word "blue". In the Execution tab, set
+      A congruent trial: blue ink, and the word "blue". In the Execute tab, set
       colors to [0, 1] and words to [0, 1], and press Run. response
       gives about 0.5 and 0.924: the red unit gets nothing, so it sits at
       the Logistic's midpoint, and the blue unit gets 1 from the ink and 1.5
@@ -364,7 +364,7 @@ steps:
       What this isn't: the notebook builds each pathway with
       add_linear_processing_pathway, and here every projection is written
       out as a MappingProjection. Its show_graph() is the canvas. The names
-      are the notebook's: renaming a node in the Inspector renamed its
+      are the notebook's: renaming a node in the Inspect tab renamed its
       variable too, so the code says colors, response and words throughout.
     say: >-
       The notebook's pathway calls stay in the notebook. Its names are

@@ -409,7 +409,7 @@ async function placeNode(
     // A model it broke says so instead (#353).
     if (editBroke(edit.reply.model)) return false;
     // #699: say where it is named and sized.
-    addNotification("success", `Added ${mechType} "${varName}". ${/Mechanism$/.test(mechType) ? "Name it and set its size" : "Name it"} in the Inspector.`);
+    addNotification("success", `Added ${mechType} "${varName}". ${/Mechanism$/.test(mechType) ? "Name it and set its size" : "Name it"} in the Inspect tab.`);
     return true;
   } catch (e) {
     addNotification("error", `Failed to add node: ${e}`);

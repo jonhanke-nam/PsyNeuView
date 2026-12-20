@@ -21,14 +21,14 @@ docs:
 # mechanism's own parameters and its function's, separately, in the
 # Inspector; every trial's values in the run's results, which is what the
 # Primer reaches with get_previous and history; and a function parameter,
-# OUTPUT's Logistic gain, set in the Inspector and written into the code.
+# OUTPUT's Logistic gain, set in the Inspect tab and written into the code.
 # Raising it to 2 makes OUTPUT more decisive, so the Conflict Monitor reads
 # less conflict (0.26 to 0.29 instead of 0.49 to 0.57), control does less,
 # and the chance of red stays near 0.002. Every number below was measured in
 # the app; backend/tests/test_demo_stroop_with_control.py and the tutorial
 # spec pin them.
 #
-# What the app doesn't show is a modulated value: the Inspector shows TASK's
+# What the app doesn't show is a modulated value: the Inspect tab shows TASK's
 # gain as its base, 1, while the gain used on each trial is the one CONTROL
 # sets (the Primer reads it with task.parameter_ports[GAIN].value). Nor
 # contexts, get and set with a context, or history_max_length. The last
@@ -72,7 +72,7 @@ steps:
       testid: tab-execution
     instruct: >-
       Run the four trials, stimuli. A parameter's value is its latest one,
-      but the Execution tab keeps every trial: OUTPUT is [0.267, 0.733] on the
+      but the Execute tab keeps every trial: OUTPUT is [0.267, 0.733] on the
       first and [0.354, 0.646] on the last. The Primer reaches earlier values
       with get_previous, and keeps more of them with history_max_length.
     say: >-
@@ -93,7 +93,7 @@ steps:
     anchor:
       node: OUTPUT
     instruct: >-
-      Now set a function parameter: in the Inspector, change OUTPUT's gain
+      Now set a function parameter: in the Inspect tab, change OUTPUT's gain
       from 1 to 2. The code changes to match, function=pnl.Logistic(gain=2).
       A steeper Logistic pushes each response unit nearer 0 or 1.
     say: >-
@@ -133,14 +133,14 @@ steps:
     anchor:
       node: TASK
     instruct: >-
-      Select TASK. Its Logistic gain reads 1 in the Inspector: that is the
+      Select TASK. Its Logistic gain reads 1 in the Inspect tab: that is the
       base value. The gain actually used on each trial is the one CONTROL
       sets, the modulated value, through a ParameterPort; the Primer reads it
-      with task.parameter_ports[GAIN].value. The Inspector shows base values
+      with task.parameter_ports[GAIN].value. The Inspect tab shows base values
       only.
     say: >-
       TASK's gain reads 1, its base. The gain control sets is the modulated
-      value, which the Inspector doesn't show.
+      value, which the Inspect tab doesn't show.
     done:
       selectedNode: TASK
     act:

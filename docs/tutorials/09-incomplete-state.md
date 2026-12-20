@@ -32,7 +32,7 @@ PsyNeuView builds what it can. It:
 - **surfaces the problem** — a "1 dangling projection, 1 broken connection"
   callout that names the line and says why: "couldn't be made: name 'b' is
   not defined",
-- and **stays fully usable** — the editor, canvas, and inspector keep working.
+- and **stays fully usable** — the editor, canvas, and Inspect tab keep working.
 
 ![An incomplete model: node a, a phantom missing b, and a dangling projection](assets/incomplete/01-incomplete.png)
 

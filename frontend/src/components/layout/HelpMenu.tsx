@@ -178,7 +178,7 @@ export function AppMenu() {
             label="Settings…"
             // ⌘, is the Mac app's menu key; a browser keeps ⌘, for its own settings.
             keys={inMacApp ? "⌘," : undefined}
-            tip="PsyNeuView's Settings (the ⚙ beside this menu too)"
+            tip="PsyNeuView's Settings"
             onSelect={choose("Settings…", () => openSettings())}
           />
           <MenuSeparator />

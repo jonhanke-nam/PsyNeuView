@@ -59,12 +59,12 @@ Every row uses the mechanism.
 | Run State | ✓ | ✓ | ✓ | ✓ | ✓ | | | Marked out of date, **Run again** |
 | Trace bar (stepping) | ✓ | ✓ | ✓ | ✓ | ✓ | | | Stays, dimmed, with the note; stepping still works |
 | Value pills and run badges on the graph | ✓ | ✓ | ✓ | ✓ | ✓ | | | Dimmed, "out of date" on hover |
-| Inspector's Trajectory card | ✓ | ✓ | ✓ | ✓ | ✓ | | | Dimmed, "out of date" on hover |
-| Inspector ▸ Scheduling ▸ Last run ([#770](https://github.com/jonhanke-nam/PsyNeuView/issues/770)) | ✓ | ✓ | ✓ | ✓ | ✓ | | | Marked out of date, **Run again** |
+| Inspect tab's Trajectory card | ✓ | ✓ | ✓ | ✓ | ✓ | | | Dimmed, "out of date" on hover |
+| Inspect tab ▸ Scheduling ▸ Last run ([#770](https://github.com/jonhanke-nam/PsyNeuView/issues/770)) | ✓ | ✓ | ✓ | ✓ | ✓ | | | Marked out of date, **Run again** |
 | Learn results and the loss chart | ✓ | ✓ | | | | ✓ | | Marked out of date, **Learn again** (never automatic) |
 | Trained-weights status ([#672](https://github.com/jonhanke-nam/PsyNeuView/issues/672)) | ✓ | ✓ | | | | ✓ | | "· since this training, …" on the weights line |
 | show_graph picture | ✓ | ✓ | | | | | ✓ | Recomputed while the tab is showing; otherwise marked out of date and redrawn on opening (or by Bring up to date) |
-| Inspector's shown parameter values | ✓ | | | | | | | Recomputed: read from the rebuilt model |
+| Inspect tab's shown parameter values | ✓ | | | | | | | Recomputed: read from the rebuilt model |
 | Validation and diagnostics (load messages, gap warnings) | ✓ | | | | | | | Recomputed on every rebuild |
 | Recent runs: "matches the open file" | ✓ | | | | | | | Recomputed after edits pause |
 | Labels and element names on results | names and labels only | | | | | | | Recomputed: resolved at draw time from the current labels |
@@ -115,7 +115,7 @@ marks the view (or recomputes it) and that going back makes it current.
 |---|---|---|---|
 | Trained weights ([#672](https://github.com/jonhanke-nam/PsyNeuView/issues/672)) | A Learn, or Reset to the code's weights, changes the weights a run used: the run is out of date ("the trained weights changed"). Going back to the weights it used makes it current. | **Newly fixed**: the run now records `weights` | `out-of-sync-summary.spec.ts`, trained weights |
 | Trial sets ([#673](https://github.com/jonhanke-nam/PsyNeuView/issues/673)) | Choosing another set, editing a trial or importing changes **inputs**; choosing the set that ran makes it current | Already covered; confirmed | `trial-sets.spec.ts`, `out-of-sync.spec.ts`, and `out-of-sync-summary.spec.ts`, trial sets |
-| Inspector rename and Size ([#699](https://github.com/jonhanke-nam/PsyNeuView/issues/699)/[#705](https://github.com/jonhanke-nam/PsyNeuView/pull/705)) | Both rewrite the code, so the run is marked out of date; its results stay on screen, dimmed. Undo makes it current | Already covered by **code**; confirmed | `out-of-sync-summary.spec.ts`, rename and Size |
+| Inspect tab rename and Size ([#699](https://github.com/jonhanke-nam/PsyNeuView/issues/699)/[#705](https://github.com/jonhanke-nam/PsyNeuView/pull/705)) | Both rewrite the code, so the run is marked out of date; its results stay on screen, dimmed. Undo makes it current | Already covered by **code**; confirmed | `out-of-sync-summary.spec.ts`, rename and Size |
 | Keep placing and structural edits ([#696](https://github.com/jonhanke-nam/PsyNeuView/issues/696)/[#717](https://github.com/jonhanke-nam/PsyNeuView/issues/717)) | Adding or removing a node rewrites the code: marked; Undo makes it current | Already covered by **code**; confirmed | `out-of-sync-summary.spec.ts`, structural edits |
 | Versions ([#722](https://github.com/jonhanke-nam/PsyNeuView/issues/722)) | Restore puts other code in the editor: everything computed from it is out of date, and Recent runs says "From an earlier version"; one Undo of the Restore makes both current. Crash recovery is offered as a model opens, before anything is computed from it | Already covered by **code**; confirmed | `out-of-sync-summary.spec.ts`, Versions |
 | Recent runs | "Matches the open file" after a Restore, and again after its Undo | Already covered; confirmed | the same test |

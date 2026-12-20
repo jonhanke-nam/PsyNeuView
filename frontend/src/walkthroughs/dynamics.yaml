@@ -43,7 +43,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Open the Execution tab. The demo declares the course's experiment as kick, so
+      Open the Execute tab. The demo declares the course's experiment as kick, so
       its inputs are already filled in: 2 and 6 on the first of ten trials,
       then nothing. Run it.
     say: >-
@@ -75,7 +75,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Now pick steady_difference in the Execution tab's Trial set menu (0 to node_attract1
+      Now pick steady_difference in the Execute tab's Trial set menu (0 to node_attract1
       and 1 to node_attract2 on every trial) and run again. This time
       they pull apart. node_attract2 wins, and the gap is still widening at
       the tenth trial.

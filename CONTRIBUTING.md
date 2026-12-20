@@ -16,6 +16,12 @@ issue → branch → pull request → devel
 - **One branch per issue**, named for what it does (`fix/…`, `feature/…`,
   `docs/…`). Reference the issue in commits and the PR (`Refs #123`).
 - **Small, focused commits** with messages that say what changed and why.
+- **The record lives on the issue.** Decisions, the Picture log of reviewed
+  designs, the closing comment, CI catches and follow-up issues all go on the
+  issue. See [docs/issue-workflow.md](docs/issue-workflow.md).
+- **The PR checklist** (in the pull request template) repeats what a PR needs:
+  `Refs #N`, a test, CI catches, the closing comment and pictures. Only the
+  owner closes issues.
 
 See [BRANCHING.md](BRANCHING.md) for the full branch model.
 

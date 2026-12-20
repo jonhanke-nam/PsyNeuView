@@ -36,12 +36,12 @@ elements are `red_ink = 1` and `green_ink = 0`.
 
 | Where | Port names | Labels | Element names |
 |---|---|---|---|
-| **Inspector** (02–05) | **Ports** lists `COLOR`, `CHOICE`; the labels sections are headed by the port name | **Input labels** / **Output labels**: `red = [1, 0]` | **Ports** → `elements: red_ink green_ink` |
-| **Run tab inputs** (06–09) | not shown: fields are named by node (`color_input`) | typed into the field; `= [1, 0]` shown beside it; unknown words flagged | not shown |
+| **Inspect tab** (02–05) | **Ports** lists `COLOR`, `CHOICE`; the labels sections are headed by the port name | **Input labels** / **Output labels**: `red = [1, 0]` | **Ports** → `elements: red_ink green_ink` |
+| **Execute tab inputs** (06–09) | not shown: fields are named by node (`color_input`) | typed into the field; `= [1, 0]` shown beside it; unknown words flagged | not shown |
 | **Results**, trial cards and table (10, 11) | not shown | `response [1, 0]  red` | `color_input {red_ink:1, green_ink:0}` |
 | **Run State** (12, 12b, 12c) | not shown | **not shown**: `response {say_red:1, say_green:0}` with no `red` | shown, as in results |
 | **show_graph** (13) | not in the default drawing (its Node Structure option, which draws ports, was not tried) | not drawn | not drawn: it is PsyNeuLink's own drawing |
-| **Editing** (14–18) | in the code | Inspector **+ Add label**, ✎, ✕; written into the Python (16, 17) | in the side file |
+| **Editing** (14–18) | in the code | Inspect tab **+ Add label**, ✎, ✕; written into the Python (16, 17) | in the side file |
 
 ## The gaps
 
@@ -51,7 +51,7 @@ Element names live only in PsyNeuView's side file. So they are lost when a
 model is shared without the side file, they can fall out of step with the
 model (a layer resized in the code keeps its old list of names), and nothing in
 PsyNeuLink can check them. The review also found that, in the app, they stop
-being shown after a label is edited in the Inspector, until the model is opened
+being shown after a label is edited in the Inspect tab, until the model is opened
 again (screenshot 19 against 10): a separate bug, drafted as a candidate issue.
 
 ### Output labels work on port 0 only (an upstream bug)
@@ -90,7 +90,7 @@ something beside it. Options:
    answer stays PsyNeuLink's.
 
 **Decided (2026-12-19, #541): option 3.** Each node with output labels has a
-switch in its Inspector, under Output labels: "Show the nearest label (≈) for
+switch in the Inspect tab, under Output labels: "Show the nearest label (≈) for
 other values", off by default and kept in the model's layout file
 (`nearLabels`). With it on, a value that matches no label shows the nearest
 one as `≈ red`, in a fainter, italic style, in the Run results, the per-trial
@@ -154,8 +154,8 @@ response.output_port.value_by_name     # {"say_red": 0.98, "say_green": 0.02}
 
 ## Screenshots
 
-01 loaded · 02–05 Inspector for `color_input`, `word_input`, `task_input`,
-`response` · 06 Run tab before typing · 07 typing a label · 08 inputs by label
+01 loaded · 02–05 Inspect tab for `color_input`, `word_input`, `task_input`,
+`response` · 06 Execute tab before typing · 07 typing a label · 08 inputs by label
 · 09 an unknown label flagged · 10 results with `response` as a label · 11
 Results table · 12, 12b, 12c Run State (inputs step, values, response step) ·
 13 show_graph · 14 a value of the wrong size refused · 15 adding `blue` · 16
