@@ -11,6 +11,7 @@ import Dagre from "@dagrejs/dagre";
 import type { Node, Edge } from "@xyflow/react";
 import type { LayoutStyle } from "@/stores/graphSettingsStore";
 import { acyclicEdges } from "./roleRanks";
+import { loopLevels, runsBack } from "./loopRows";
 import { applyShowGraphPlacementWithCurves, knownSize } from "./showGraphLayout";
 import { useShowGraphCurves } from "@/stores/showGraphCurvesStore";
 import { placeCims } from "./cimPlacement";
@@ -221,15 +222,26 @@ export function applyDagreLayout(
     while (shared < s.length - 1 && shared < t.length - 1 && s[shared] === t[shared]) shared++;
     return { source: s[shared], target: t[shared] };
   };
+  const ranked = edges
+    .filter((e) => e.type !== "gscEdge")
+    .map((e) => ({
+      ...rankEnds(e.source, e.target),
+      feedback: Boolean((e.data as { feedback?: boolean } | undefined)?.feedback),
+      control: (e.data as { type?: string } | undefined)?.type === "ControlProjection",
+    }));
+  // #915: a loop's nodes get rows of their own, as in Like show_graph (#860,
+  // loopRows.ts), when the layout flows up or down. PsyNeuLink marks every
+  // node of a final loop an OUTPUT; anchored to the outputs' row, the loop's
+  // arrows were ranked against each other and the rows came out scrambled
+  // (TASK on top, RESPONSE in the middle). Each loop node goes as many rows
+  // above the inputs as the fewest arrows from them; the furthest stay with
+  // the outputs, and the arrows back down the loop don't rank it.
+  const loops = direction === "TB" || direction === "BT"
+    ? loopRowsByGroup(nodes.filter((n) => g.hasNode(n.id)), ranked)
+    : { lowered: new Set<string>(), back: () => false };
   const rankable = acyclicEdges(
     nodes.filter((n) => g.hasNode(n.id)).map((n) => ({ id: n.id })),
-    edges
-      .filter((e) => e.type !== "gscEdge")
-      .map((e) => ({
-        ...rankEnds(e.source, e.target),
-        feedback: Boolean((e.data as { feedback?: boolean } | undefined)?.feedback),
-        control: (e.data as { type?: string } | undefined)?.type === "ControlProjection",
-      })),
+    ranked.filter((e) => !loops.back(e)),
   );
   // #25: an open (nested) composition is a cluster in Dagre's compound graph,
   // and Dagre can't rank an edge that ends on a cluster with members — it
@@ -283,7 +295,7 @@ export function applyDagreLayout(
         (n) => rolesOf(n).includes("INPUT") && !rolesOf(n).includes("OUTPUT"),
       );
       const outputs = members.filter(
-        (n) => rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT"),
+        (n) => rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT") && !loops.lowered.has(n.id),
       );
       if (inputs.length > 0) {
         const src = `__role_src_${anchorSeq++}`;
@@ -347,6 +359,46 @@ export function applyDagreLayout(
       })(),
     };
   });
+}
+
+/**
+ * The loop rows for Layered (#915), composition by composition: the loop
+ * nodes PsyNeuLink marks as outputs that `loopLevels` puts below the loop's
+ * furthest nodes (so not anchored to the outputs' row), and which arrows run
+ * back down such a loop (so don't rank it). A composition whose loop has no
+ * output to lower is left as it was, as `releaseLoopOutputs` leaves it.
+ */
+export function loopRowsByGroup(
+  nodes: Node[],
+  edges: { source: string; target: string }[],
+): { lowered: Set<string>; back: (e: { source: string; target: string }) => boolean } {
+  const rolesOf = (n: Node) => (((n.data as { roles?: string[] } | undefined)?.roles) ?? []).map((r) => r.toUpperCase());
+  const group = new Map(nodes.map((n) => [n.id, n.parentId ?? ""]));
+  const byGroup = new Map<string, Node[]>();
+  for (const n of nodes) (byGroup.get(group.get(n.id)!) ?? byGroup.set(group.get(n.id)!, []).get(group.get(n.id)!)!).push(n);
+  const lowered = new Set<string>();
+  const levelsOf = new Map<string, Map<string, number>>();
+  for (const [key, members] of byGroup) {
+    const ids = members.map((n) => n.id);
+    const inputs = members.filter((n) => rolesOf(n).includes("INPUT")).map((n) => n.id);
+    const inner = edges.filter((e) => group.get(e.source) === key && group.get(e.target) === key);
+    const levels = loopLevels(ids, inputs, inner);
+    const outs = members.filter((n) => levels.has(n.id) && rolesOf(n).includes("OUTPUT") && !rolesOf(n).includes("INPUT"));
+    if (outs.length === 0) continue;
+    const top = Math.max(...outs.map((n) => levels.get(n.id)!));
+    const low = outs.filter((n) => levels.get(n.id)! < top);
+    if (low.length === 0) continue;
+    for (const n of low) lowered.add(n.id);
+    levelsOf.set(key, levels);
+  }
+  return {
+    lowered,
+    back: (e) => {
+      const key = group.get(e.source);
+      const levels = key === undefined ? undefined : levelsOf.get(key);
+      return !!levels && group.get(e.target) === key && runsBack(levels, e);
+    },
+  };
 }
 
 // Room at the top of an open frame for its label (#25).
@@ -780,8 +832,9 @@ function keepIoRows(style: LayoutStyle, nodes: Node[], options: LayoutOptions): 
   // Layered's own default is top-down (applyDagreLayout); show_graph's is bottom-to-top.
   const direction = style === "showgraph" ? "BT" : options.direction ?? "TB";
   if (setting === "off" || ioRowsNotApplying(style, direction)) return nodes;
-  // #860: Like show_graph gives a loop rows of its own (loopRows.ts); Layered doesn't yet.
-  return tidyIoRows(nodes, { closeUp: true, loopsAreOutputs: style !== "showgraph" }).nodes;
+  // #860, #915: both give a loop rows of its own (loopRows.ts), so a loop's
+  // nodes aren't held to the outputs' row.
+  return tidyIoRows(nodes, { closeUp: true }).nodes;
 }
 
 function layOut(

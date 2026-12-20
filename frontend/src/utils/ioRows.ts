@@ -11,8 +11,8 @@
  * anyone's way. A node in a loop (role CYCLE) is not held to the outputs' row
  * either: PsyNeuLink marks every node of a model's final loop as an output,
  * and the loop's own structure places them (#860, loopRows.ts); it still
- * keeps above the inputs. (Layered, which doesn't place loops that way yet,
- * still puts them on the outputs' row: `loopsAreOutputs`.) Composition frames
+ * keeps above the inputs. (`loopsAreOutputs` holds them to the outputs' row
+ * all the same; Layered places loops that way too since #915.) Composition frames
  * are not judged, and are only kept clear of.
  *
  * "Below" and "above" are by position, as the #217 test measures them: two
@@ -306,8 +306,8 @@ function makeRoom(frame: Node, siblings: Node[], old: Box, by: { dw: number; dh:
 export interface TidyOptions {
   /**
    * Put a loop's nodes on the outputs' row too, as PsyNeuLink marks them
-   * (#860): for Layered, which doesn't give a loop rows of its own. Like
-   * show_graph does (loopRows.ts), so there they are left where it puts them.
+   * (#860). The automatic layouts give a loop rows of its own (loopRows.ts,
+   * #915), so they leave this off.
    */
   loopsAreOutputs?: boolean;
   /**

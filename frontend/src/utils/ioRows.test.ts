@@ -60,7 +60,7 @@ describe("ioRowViolations", () => {
     ];
     expect(ioRowViolations(nodes)).toEqual([]);
     expect(tidyIoRows(nodes, { closeUp: true }).moved).toEqual([]);
-    // Layered, which doesn't give a loop rows of its own, still puts them on the outputs' row.
+    // Asked to, tidying still puts them on the outputs' row.
     const layered = tidyIoRows(nodes, { closeUp: true, loopsAreOutputs: true }).nodes;
     expect(at(layered, "response").y).toBe(at(layered, "words").y);
     // A loop node still keeps above the inputs.
