@@ -30,8 +30,48 @@ export const REFERENCE_MODELS = [
 export const viewSelect = (page: Page) =>
   page.locator("select").filter({ has: page.locator("option", { hasText: "Nested (all compositions)" }) }).first();
 
+/** The page's model builds (#931): how many are out, and when one last started or ended. */
+const builds = new WeakMap<Page, { out: number; last: number }>();
+const isBuild = (url: string) => /\/api\/model\/(load|preview|show-graph)\b/.test(url);
+
+/** Count the page's model builds from now on (openModel does it). */
+export function trackModelBuilds(page: Page) {
+  if (builds.has(page)) return;
+  const b = { out: 0, last: Date.now() };
+  builds.set(page, b);
+  const end = (r: { url(): string }) => {
+    if (!isBuild(r.url())) return;
+    b.out = Math.max(0, b.out - 1);
+    b.last = Date.now();
+  };
+  page.on("request", (r) => {
+    if (!isBuild(r.url())) return;
+    b.out++;
+    b.last = Date.now();
+  });
+  page.on("requestfinished", end);
+  page.on("requestfailed", end);
+}
+
+/**
+ * Wait until no model build is out and none has started or ended for
+ * `quietMs` (#931). Picking a layout style rebuilds the model with show_graph's
+ * options, and that answer can take seconds on a cold worker (2.4 s for the
+ * Stroop model on CI) while show_graph's own description came back at once.
+ * The graph drawn from the description looks settled, then the rebuild lands
+ * and the canvas is drawn again. A fixed wait measured it in between.
+ */
+export async function modelBuildsDone(page: Page, quietMs = 500) {
+  const b = builds.get(page);
+  if (!b) throw new Error("trackModelBuilds(page) wasn't called");
+  await expect
+    .poll(() => b.out === 0 && Date.now() - b.last >= quietMs, { timeout: 90_000, intervals: [100] })
+    .toBe(true);
+}
+
 /** Open a model by its path relative to backend/, or by an absolute path (a Library model's, #425). */
 export async function openModel(page: Page, model: string) {
+  trackModelBuilds(page);
   const file = path.basename(model);
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();
@@ -59,26 +99,37 @@ export async function views(page: Page): Promise<{ value: string; label: string 
   );
 }
 
-/** Canvas node boxes, read until two reads a moment apart agree. */
-export async function settledBoxes(page: Page): Promise<Map<string, Box>> {
+/**
+ * Canvas node boxes, read until two reads a moment apart agree. With
+ * `edges`, each line's course and whether it follows show_graph's must
+ * agree too: a rebuild can leave every node where it was and redraw only
+ * the lines (#931).
+ */
+export async function settledBoxes(page: Page, { edges = false }: { edges?: boolean } = {}): Promise<Map<string, Box>> {
+  const canvas = page.getByTestId("graph-canvas");
   const read = () =>
-    page
-      .getByTestId("graph-canvas")
-      .locator(".react-flow__node-mechanismNode")
-      .evaluateAll((els) =>
-        els.map((el) => {
-          const r = el.getBoundingClientRect();
-          return [el.getAttribute("data-id") ?? "", { x: r.left, y: r.top, w: r.width, h: r.height }] as const;
-        }),
-      );
-  let last = JSON.stringify(await read());
+    canvas.locator(".react-flow__node-mechanismNode").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [el.getAttribute("data-id") ?? "", { x: r.left, y: r.top, w: r.width, h: r.height }] as const;
+      }),
+    );
+  const lines = () =>
+    edges
+      ? canvas
+          .locator("path.react-flow__edge-path")
+          .evaluateAll((els) => els.map((el) => `${el.getAttribute("class")} ${el.getAttribute("d")}`).join("|"))
+      : Promise.resolve("");
+  const both = async () => ({ boxes: await read(), lines: await lines() });
+  let last = await both();
   for (let i = 0; i < 25; i++) {
     await page.waitForTimeout(400);
-    const now = JSON.stringify(await read());
-    if (now === last) break;
+    const now = await both();
+    const same = JSON.stringify(now) === JSON.stringify(last);
     last = now;
+    if (same) break;
   }
-  return new Map(JSON.parse(last));
+  return new Map(last.boxes);
 }
 
 export const loaded = (page: Page) =>
