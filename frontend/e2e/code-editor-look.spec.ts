@@ -149,6 +149,8 @@ test.describe("the code editor's text area (#612)", { tag: "@ci" }, () => {
     await expect(page.locator(".pnv-step-line")).toHaveCount(0);
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
+    // A run shows its finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
 
     const ring = await page.evaluate(() => {
       const probe = document.createElement("div");
@@ -165,10 +167,9 @@ test.describe("the code editor's text area (#612)", { tag: "@ci" }, () => {
       await expect(page.locator(".pnv-step-line").first()).toBeVisible();
       await expect(page.locator(".pnv-step-line").first()).toHaveCSS("border-left-color", ring);
       // The marked lines are the declarations of what fires: one of them
-      // names a node the graph marks.
-      // (A node's text runs its badge, name and value together, so take the
-      // identifiers out of it.)
-      const names = await active.evaluateAll((ns) => ns.map((n) => (n.textContent ?? "").toLowerCase()));
+      // names a node the graph marks. (Its name from its id: the node's text
+      // runs its name into its badge and its value's labels, #609.)
+      const names = await active.evaluateAll((ns) => ns.map((n) => (n.getAttribute("data-id") ?? "").toLowerCase()));
       const words = names.flatMap((n) => n.match(/[a-z_][a-z0-9_]{3,}/g) ?? []);
       const marked = (await page.locator(".pnv-step-line").allTextContents()).join("\n").toLowerCase();
       expect(words.some((w) => marked.includes(`${w} =`)), `step ${i + 1}: ${words} in ${marked}`).toBe(true);
@@ -176,7 +177,7 @@ test.describe("the code editor's text area (#612)", { tag: "@ci" }, () => {
     // Stepping keeps the keys where they were: the code isn't focused.
     await expect(content(page)).not.toBeFocused();
 
-    await page.getByRole("button", { name: "Clear trace" }).click();
+    await page.getByTestId("trace-stop").click(); // "Stop stepping" (#609)
     await expect(page.locator(".pnv-step-line")).toHaveCount(0);
   });
 
