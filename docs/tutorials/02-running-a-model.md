@@ -97,6 +97,15 @@ every step** (every step the scheduler took, for checking it), then **Recent
 runs**. A recent run made before a learning says **before learning**: run
 again to use the learned weights.
 
+The trial-by-trial charts start with the **Composition Output**, one chart
+per output port. Where an output has PsyNeuLink labels, **Answers by trial**
+shows each trial's answer, and picking an input as the **Expected answer**
+marks each one ✓ or ✗. **Plot nodes** lets you pick nodes, and anything the
+model logs itself (such as Botvinick's DECISION ENERGY), to plot each on its
+own scale; a node with more than ten elements is drawn as a heatmap. Every
+chart's **Export ▾** saves it as PNG, SVG, CSV or YAML, or copies the
+PsyNeuLink code that reads the same values.
+
 If you edit the model after a run, a note above the results says they
 are from an earlier version of the model, with a **Run again** button.
 

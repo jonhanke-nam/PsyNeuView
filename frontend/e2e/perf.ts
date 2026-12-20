@@ -153,6 +153,12 @@ export async function waitGraph(
         let first: number | null = null;
         let last = sig();
         let lastChange = performance.now();
+        // Quiet counts from the last change or the last moment a model
+        // request was out, whichever is later (#920): a load that took
+        // seconds left the canvas unchanged all that time, so it counted as
+        // quiet already, and this resolved as the answer arrived, before the
+        // page had drawn it.
+        let quietSince = lastChange;
         const tick = () => {
           const now = performance.now();
           if (now - t0 > timeoutMs) {
@@ -163,6 +169,7 @@ export async function waitGraph(
           if (s !== last) {
             last = s;
             lastChange = now;
+            quietSince = now;
           }
           if (first == null) {
             const cur = ids();
@@ -172,7 +179,8 @@ export async function waitGraph(
             }
           }
           const busy = document.documentElement.classList.contains("pnv-busy") || w.__pnvInflight > 0;
-          if (first != null && !busy && now - lastChange >= quietMs) {
+          if (busy) quietSince = now;
+          if (first != null && !busy && now - quietSince >= quietMs) {
             resolve({ firstPaint: first - t0, settled: Math.max(first, lastChange) - t0 });
             return;
           }
