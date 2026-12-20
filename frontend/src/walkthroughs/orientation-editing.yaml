@@ -66,10 +66,10 @@ steps:
     anchor:
       node: output_node
     instruct: >-
-      Click output_node on the canvas. The Inspector shows its Logistic
+      Click output_node on the canvas. The Inspect tab shows its Logistic
       function and the function's parameters.
     say: >-
-      Select the node to see its parameters in the Inspector.
+      Select the node to see its parameters in the Inspect tab.
     done:
       selectedNode: output_node
     act:
@@ -79,11 +79,11 @@ steps:
     anchor:
       testid: param-gain
     instruct: >-
-      In the Inspector, set gain to 2 and press Enter. Watch the code: the
+      In the Inspect tab, set gain to 2 and press Enter. Watch the code: the
       line that builds output_node now says gain=2. An edit on either side
       lands in the one file.
     say: >-
-      Change a parameter in the Inspector, and the code changes to match.
+      Change a parameter in the Inspect tab, and the code changes to match.
     done:
       paramEquals:
         node: output_node
@@ -99,7 +99,7 @@ steps:
     anchor:
       testid: undo-button
     instruct: >-
-      Press Undo (or {key:history.undo}). The gain goes back to 1, in the Inspector and in the
+      Press Undo (or {key:history.undo}). The gain goes back to 1, in the Inspect tab and in the
       code. Every edit, from either side, can be undone.
     say: >-
       Undo takes the last change back, wherever you made it.
@@ -149,11 +149,11 @@ steps:
       Two kinds of edit, two rules. A change typed in the code is only
       previewed: the canvas follows, an orange dot shows here by the model's
       name, and nothing is written until you save, with File ▸ Save or
-      {key:model.save}. A change made in the Inspector or on the canvas, and an
+      {key:model.save}. A change made in the Inspect tab or on the canvas, and an
       undo or redo, is written to the file straight away, so there is no dot.
       The next part is about where that file lives.
     say: >-
-      Typed code is previewed until you save. Inspector and canvas changes are written at once.
+      Typed code is previewed until you save. Changes in the Inspect tab or on the canvas are written at once.
       Next: where files live.
     done:
       next: true

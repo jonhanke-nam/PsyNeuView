@@ -51,7 +51,7 @@ to find text in the code (and, in a model you can edit, to replace it).
 - [x] If your edit has a problem, PsyNeuView surfaces it rather than failing
       silently (see [Incomplete / broken state handling](09-incomplete-state.md)).
 
-> The Code Editor and the [Inspector](05-editing-inspector.md) edit the *same*
+> The Code Editor and the [Inspect tab](05-editing-inspector.md) edit the *same*
 > model from two directions — use whichever fits the change.
 
 ---

@@ -30,7 +30,7 @@ While automatic versions are on:
   changed since the last version. Code that doesn't build is kept too, and
   marked "didn't build".
 - **Just before anything replaces the file**: Save and autosave, Revert to
-  a save, a change made from the graph or the Inspector (adding or removing
+  a save, a change made from the graph or the Inspect tab (adding or removing
   a node, a projection, learning, a controller or a port, a parameter, a
   name), a change the assistant makes, resetting a demo or reference model,
   converting the file, and reloading a file that changed on disk.

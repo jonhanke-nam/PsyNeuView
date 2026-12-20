@@ -70,7 +70,7 @@ qualified names to know what it's looking at.
 
 **Standardizing is available, and optional.** PsyNeuView has an internal "standard
 format" that some editing features work best against. If you want it, it's in
-the Inspector as **Convert to Standard Format** — and it backs your file up as
+the Inspect tab as **Convert to Standard Format** — and it backs your file up as
 `model.original.py` first. You never have to. It adds a header at the
 top and section headings (Mechanisms, Projections, Compositions) and leaves your
 code, comments and functions as they are. PsyNeuView checks first that the model is
@@ -81,7 +81,7 @@ still the same, and changes nothing if it isn't.
 Building on the canvas and moving to an IDE later is the same workflow entered
 from the other end.
 
-1. Build the model in PsyNeuView — palette, canvas, inspector.
+1. Build the model in PsyNeuView — palette, canvas, Inspect tab.
 2. **Save** it somewhere inside a folder you want as a PyCharm project.
 3. In PyCharm, **File ▸ Open** that *folder* (not the file).
 4. Set the interpreter —

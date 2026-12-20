@@ -29,9 +29,9 @@ steps:
     # suffixed ids ("color_hidden-7") match.
     anchor:
       node: color_hidden
-    instruct: Select color_hidden (ringed in blue) to see its parameters in the Inspector.
+    instruct: Select color_hidden (ringed in blue) to see its parameters in the Inspect tab.
     say: >-
-      Select the colour hidden layer. The Inspector shows its parameters.
+      Select the colour hidden layer. The Inspect tab shows its parameters.
     # How the app knows the learner did it — read from app state, never the DOM.
     done:
       selectedNode: color_hidden

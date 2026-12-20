@@ -63,7 +63,7 @@ steps:
       testid: rf__edge-input_to_output
     instruct: >-
       Click the arrow between the two nodes. It is the projection
-      input_to_output, the composition's one edge, and the Inspector shows
+      input_to_output, the composition's one edge, and the Inspect tab shows
       its matrix. In the code, the notebook's add_linear_processing_pathway
       is three lines: add_node for each mechanism, and add_projection for
       the edge. The canvas is the notebook's show_graph, redrawn whenever
@@ -80,7 +80,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      The notebook runs the composition with 4. In the Execution tab, set
+      The notebook runs the composition with 4. In the Execute tab, set
       input_node's one trial to 4 and press Run. output_node gives 4:
       both nodes are Linear with slope 1, so the number goes in, along the
       projection, and out unchanged. The notebook's reporting printout is
@@ -121,7 +121,7 @@ steps:
     instruct: >-
       The notebook's second composition has a mechanism with two units,
       made with default_variable=[0, 0]. Select input_node and, in the
-      Inspector's Ports, change its Size from 1 to 2. The code
+      Inspect tab's Ports, change its Size from 1 to 2. The code
       changes to input_shapes=[2], today's name for that size.
     say: >-
       Give the input node two units: set its input shape to two.
@@ -158,7 +158,7 @@ steps:
       node: output_node
     instruct: >-
       The notebook's two-unit mechanism is Logistic, with gain 1 and bias 0.
-      In the Inspector, change output_node's Function from Linear to
+      In the Inspect tab, change output_node's Function from Linear to
       Logistic.
     say: >-
       Change the output node's function to Logistic.
@@ -257,7 +257,7 @@ steps:
       the time; its reportOutputPref printout is the results table; its
       51-point loops are trials in one run, with no curve drawn; and
       default_variable as the input used when none is given has no
-      counterpart, since the Execution tab always sends inputs. Its step
+      counterpart, since the Execute tab always sends inputs. Its step
       mechanism's offset=100 was written for an older Logistic; today the
       step's position is x_0.
     say: >-

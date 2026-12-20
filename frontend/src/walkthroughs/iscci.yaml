@@ -129,7 +129,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Open the Execution tab, pick owl_falcon_test and run it: the notebook's test.
+      Open the Execute tab, pick owl_falcon_test and run it: the notebook's test.
       The supports are an owl and a falcon; the query is a cat, then a
       penguin. Untrained, context_label gives every feature 0.1 and response
       says 0.5 and 0.5 both times. It knows nothing yet.
@@ -147,7 +147,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Go to Learning, in the Execution tab. episodes is filled in: 24 episodes made by the
+      Go to Learning, in the Execute tab. episodes is filled in: 24 episodes made by the
       notebook's recipe. Pick a feature, two objects that have it, and a
       query that does or doesn't, with the answer as the target. Start
       learning. In 30 epochs the loss falls from about 0.34 to about 0.08.

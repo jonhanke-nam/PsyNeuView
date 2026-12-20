@@ -38,7 +38,7 @@ This is also the rule that keeps the two from duplicating or drifting:
   primitives (Mechanisms, Compositions, learning, EM). Answers *"what is X / the
   full API."*
 - **PsyNeuView owns:** Tutorials + How-to guides + Explanation of the **app**
-  (the flat / PyTorch views, the inspector, the debugger). Answers *"how do I do
+  (the flat / PyTorch views, the Inspect tab, the debugger). Answers *"how do I do
   X in the app."*
 - **Cross-link, never duplicate.** PsyNeuView never re-documents what a
   Composition *is* — it links to the [PsyNeuLink

@@ -21,19 +21,19 @@ walkthrough: **Help ▾ ▸ Tutorials ▸ Scheduling: when each node runs**, or
 Open **Scheduling Basics**, under **File ▸ Open ▸ Demo Models** (shown while
 the walkthrough runs; otherwise tick **show** for Demo Models in ⚙ Settings ▸
 Open menu). Select `evidence`. A
-clock on the node says it has a condition. The Inspector's **Scheduling**
+clock on the node says it has a condition. The Inspect tab's **Scheduling**
 section, further down, says it in words: *Runs each time stimulus has run 2
 more times*, with PsyNeuLink's own `pnl.EveryNCalls(stimulus, 2)` beneath.
 
 ## 2. See it in a run
 
-Run the model (the **Execution** tab, **Run**). In each trial `stimulus` runs
+Run the model (the **Execute** tab, **Run**). In each trial `stimulus` runs
 twice, then `evidence`, then `response`: the counts on the nodes say so. A trial ends once every node
 has run.
 
 ## 3. A node with no condition
 
-Select `response` and open the **Inspector**. It has no condition, so it runs
+Select `response` and open the **Inspect** tab. It has no condition, so it runs
 when what it receives is ready, which is after `evidence`.
 
 ## 4. Add a condition

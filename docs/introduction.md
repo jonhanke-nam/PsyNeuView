@@ -42,7 +42,7 @@ After a run you can move through it one execution step at a time and watch each
 node's value as it is computed. When a model does something unexpected, you can
 usually see *where* rather than inferring it.
 
-**Edit and re-run.** Change a parameter in the inspector, or edit the source
+**Edit and re-run.** Change a parameter in the Inspect tab, or edit the source
 directly, and the canvas rebuilds to match. You do not reload or restart — the
 model updates and you run it again.
 
@@ -67,21 +67,21 @@ you can look at a working model before building one.
 |---|---|
 | **Canvas** | The network. Nodes and projections, laid out top-down or bottom-up. |
 | **Code editor** | The model's Python source, alongside the picture. |
-| **Execution tab** | Run, Learn, the execution mode and Reset in one row; Inputs, Learning and Run state below, each a section that folds; after a run, the results and a chart of the outputs beside them. |
-| **Inspector** | Parameters of whatever you have selected, editable in place. With nothing selected, the model: its Components (compositions, mechanisms, projections), Scheduling, Learning and Controller, each a section that folds. |
+| **Execute tab** | Run settings, results and stepping: Run, Learn, the execution mode and Reset in one row; Inputs, Learning and Run state below, each a section that folds; after a run, the results and a chart of the outputs beside them. |
+| **Inspect tab** | Parameters of whatever you have selected, editable in place. With nothing selected, the model: its Components (compositions, mechanisms, projections), Scheduling, Learning and Controller, each a section that folds. |
 | **Trace bar** | Step through a completed run one execution step at a time. |
-| **Run state** | In the Execution tab: what every node held at the step you are looking at. |
+| **Run state** | In the Execute tab: what every node held at the step you are looking at. |
 
 The window opens with the canvas alone. The **View** menu brings the others
-in, and so does a key each: ⌘2 for the code editor, ⌘3 for the Inspector and
-the other bottom tabs (Execution), ⌘4 for the
+in, and so does a key each: ⌘2 for the code editor, ⌘3 for the tabs panel
+(the Inspect tab, the Execute tab and the rest), ⌘4 for the
 Components panel, and ⌘1 for the canvas itself while another panel is showing
 (Ctrl in place of ⌘ outside a Mac). The keys are listed under Settings ▸
 Keyboard shortcuts, where they can be changed; a browser keeps ⌘1 to ⌘9 for
 its own tabs, so there the View menu is the way. Whatever you choose is
-remembered. One of the canvas, the code editor and the Inspector always stays
+remembered. One of the canvas, the code editor and the tabs panel always stays
 on screen: try to hide the last of them, from the menu, its key or the
-Inspector's collapse button, and it stays, with a notice naming the panels to
+tabs panel's collapse button, and it stays, with a notice naming the panels to
 show first. If you would rather be able to clear the window, turn on
 **Allow a blank screen** under Settings ▸ Appearance ▸ Panels: then the last
 panel goes too, the toolbar stays, and a short hint says how to bring a panel

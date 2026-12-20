@@ -26,9 +26,9 @@ steps:
       testid: tab-execution
     instruct: >-
       This is the Bistable Attractor demo: two units that inhibit each other.
-      Click the Execution tab.
+      Click the Execute tab.
     say: >-
-      Two units that inhibit each other. Open the Execution tab.
+      Two units that inhibit each other. Open the Execute tab.
     done:
       visible: panel-execution
     act:
@@ -95,7 +95,7 @@ steps:
       testid: trace-next-step
     instruct: >-
       With Step through, the Run Timestep bar appears under the canvas, at the top of the
-      bottom panel. Press its ▶ to move one
+      tabs panel. Press its ▶ to move one
       timestep forward. As you step, the node running now shows its value under it.
     say: >-
       The Run Timestep bar steps through the run, and the canvas shows each

@@ -16,7 +16,7 @@ PsyNeuView last opened or saved. If another editor (PyCharm) changed it in
 the meantime, nothing is written: you are asked whether to keep your changes
 or take the version on disk.
 
-Edits made **on the canvas or in the inspector** are different: they are
+Edits made **on the canvas or in the Inspect tab** are different: they are
 written to the file as you make them, with no Save needed.
 
 The layout (where the nodes sit) is saved as it changes, in the model's
@@ -79,7 +79,7 @@ More on [What you can edit](what-you-can-edit.md#seeing-what-changed-since-the-l
 ## Undo, and how deep it goes
 
 **Undo** (↩ in the toolbar, Edit ▸ Undo, or ⌘Z) and **Redo** (↪, Edit ▸ Redo, or ⌘⇧Z) step through
-everything you have done in this session: code edits, canvas and inspector
+everything you have done in this session: code edits, canvas and Inspect tab
 edits, parameter changes and node moves. Quick repeated changes to the same
 thing (dragging a node, nudging one parameter) count as one step.
 
@@ -191,7 +191,7 @@ Revert isn't offered for a model you can't save: a locked (view only) model,
 or a PsyNeuLink file that can't be edited here. History says why.
 
 Writing to the file is always your choice: Save, autosave if you turned it
-on, an edit on the canvas or in the inspector, or Revert. Undo, redo,
+on, an edit on the canvas or in the Inspect tab, or Revert. Undo, redo,
 typing, and looking at changes never write it.
 
 ![The revert confirm: "Revert the file to the save of" a time, the file on disk now beside the saved version, Cancel and Revert the file](assets/saving-autosave-and-undo/revert-confirm.png)

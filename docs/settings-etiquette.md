@@ -152,7 +152,7 @@ opened, is shown for a different reason and is not marked
 The developer-only things outside Settings that a setting of their own
 adds, independent of developer mode:
 
-- **The bottom panel's show_graph tab**, PsyNeuLink's own drawing of the
+- **The tabs panel's show_graph tab**, PsyNeuLink's own drawing of the
   model, with **Settings ▸ Developer ▸ PsyNeuLink's show_graph tab** on (#856;
   off for a new install, kept on for an existing user, who is told once).
 

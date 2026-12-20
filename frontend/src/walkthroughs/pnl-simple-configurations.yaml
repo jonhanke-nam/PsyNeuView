@@ -118,7 +118,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      In the Execution tab, the demo opens with the Primer's input, primer_input:
+      In the Execute tab, the demo opens with the Primer's input, primer_input:
       1, 4.7, 3.2, 6 and 2. Press Run. Each hidden unit gets the sum of
       all five, 16.9, so both are about 1, and each output unit gets 1 plus
       1: every output is about 0.881, as the Primer prints.

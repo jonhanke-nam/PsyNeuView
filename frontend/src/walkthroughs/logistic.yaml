@@ -51,7 +51,7 @@ steps:
     anchor:
       node: output_node
     instruct: >-
-      In the Inspector, change output_node's Function from Linear to Logistic:
+      In the Inspect tab, change output_node's Function from Linear to Logistic:
       an S-shaped curve that squashes any input into the range 0 to 1.
     say: >-
       Make its function Logistic: an S-shaped curve between 0 and 1.

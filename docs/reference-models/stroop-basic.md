@@ -18,7 +18,7 @@ Per-mechanism element labels (each 2-unit layer's index 0 = "red" / first
 response channel, index 1 = "green" / second) live in the sidecar
 `stroop_reference_basic.elements.yaml`, so the model file stays compatible with
 stock PsyNeuLink while PsyNeuView surfaces the labels through the pill, Run State,
-and Inspector.
+and the Inspect tab.
 
 ## Structure
 
@@ -43,7 +43,7 @@ graph above draws immediately.
 
 ![Running the model — per-trial results in the Run panel](assets/stroop-basic/run.png)
 
-Open the **Execution** tab and click **Run**. The Run panel shows per-trial output
+Open the **Execute** tab and click **Run**. The Run panel shows per-trial output
 as the color and word pathways compete at the DDM decision stage.
 
 ## Guarantees

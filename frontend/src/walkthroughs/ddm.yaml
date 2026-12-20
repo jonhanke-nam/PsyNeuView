@@ -56,7 +56,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Open the Execution tab and press Run. The DDM decides on every trial.
+      Open the Execute tab and press Run. The DDM decides on every trial.
     say: >-
       Run the model. The DDM makes a decision on every trial.
     done:

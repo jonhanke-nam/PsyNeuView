@@ -13,9 +13,9 @@ How to run a loaded model and read its per-trial output.
 
 ---
 
-## 1. Open the Execution tab
+## 1. Open the Execute tab
 
-With a model loaded, click the **Execution** tab in the bottom panel. PsyNeuView shows
+With a model loaded, click the **Execute** tab in the tabs panel (run settings, results and stepping). PsyNeuView shows
 the **Inputs**, pre-filled with default trials you can edit, an **Execution
 mode** menu (how PsyNeuLink runs it, for example Python or PyTorch), and a
 **Run** button.
@@ -34,7 +34,7 @@ paste a CSV. The defaults run as-is, so you can skip this step the first time.
 ### Labels instead of numbers
 
 A node can name whole input values with PsyNeuLink **labels**, set in the model
-with `params={pnl.INPUT_LABELS_DICT: {"red": [1, 0, 0], ...}}` (the Inspector
+with `params={pnl.INPUT_LABELS_DICT: {"red": [1, 0, 0], ...}}` (the Inspect tab
 lists them under **Input labels**). Each port's field then also takes one of
 that port's labels: it suggests them as you type, and shows the value a label
 stands for beside the field, `= [1, 0, 0]`. A word that isn't one of the port's
@@ -48,10 +48,10 @@ to try them on: **Stroop With Labels**, under **File ▸ Open ▸ Demo Models �
 
 ### Trial sets
 
-The **Trial set** selector at the top of the Execution tab lists the trial sets in
+The **Trial set** selector at the top of the Execute tab lists the trial sets in
 the model's code, and **Typed trials (not saved)**. A trial set is any
 module-level dict in the shape `Composition.run` takes, `{input_node: [trial,
-…]}`, named by its variable, and the Execution tab opens with the first one. The
+…]}`, named by its variable, and the Execute tab opens with the first one. The
 Bistable Attractor demo, for example, declares the course's `kick` and
 `steady_difference`:
 
@@ -126,7 +126,7 @@ The same flow runs Stroop — with LC:
 
 A node with PsyNeuLink **output labels**
 (`params={pnl.OUTPUT_LABELS_DICT: {"red": [1, 0, 0], ...}}`, listed in the
-Inspector under **Output labels**) shows the matching label beside each of its
+Inspect tab under **Output labels**) shows the matching label beside each of its
 values, in the trial cards and the **Results table**: `1 0 0  red`. The label
 is read after each trial with PsyNeuLink's own `get_output_labels`, in the run's
 context, so it always belongs to the value beside it. A value that matches no
