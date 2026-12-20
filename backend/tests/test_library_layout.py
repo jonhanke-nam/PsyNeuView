@@ -106,3 +106,24 @@ def test_an_automatic_style_saved_with_the_model_survives_layout_saves(tmp_path)
     set_automatic_style(str(model), None)
     assert automatic_style(str(model)) is None
     assert load_layout(str(model))["positions"] == {"a": {"x": 1, "y": 2}}
+
+
+def test_ego_keeps_show_graph_for_its_automatic(tmp_path):
+    """The owner's choice 2 (#913): EGO's shipped layout names show_graph's
+    arrangement for its Automatic, so the inline view, where the layout's
+    nested positions don't apply, opens as it did before Standard. No other
+    shipped layout names one; a position save keeps it."""
+    from app.services.layout import automatic_builtin, save_layout
+
+    ref = Path(__file__).resolve().parent.parent / "reference_models"
+    named = {p.name: json.loads(p.read_text()).get("automaticBuiltIn") for p in ref.glob("*.pnlview.json")}
+    assert {k: v for k, v in named.items() if v} == {"Giallanza2024_ego_study2.pnlview.json": "showgraph"}
+
+    model = tmp_path / "m.py"
+    model.write_text("")
+    (tmp_path / "m.pnlview.json").write_text(json.dumps({"version": 1, "positions": {}, "automaticBuiltIn": "showgraph"}))
+    assert automatic_builtin(str(model)) == "showgraph"
+    save_layout(str(model), positions={"a": {"x": 1, "y": 2}})
+    assert automatic_builtin(str(model)) == "showgraph"
+    (tmp_path / "m.pnlview.json").write_text(json.dumps({"version": 1, "automaticBuiltIn": "sideways"}))
+    assert automatic_builtin(str(model)) is None

@@ -1444,11 +1444,13 @@ def load_model(request: LoadModelRequest):
     layout, labels, bundle, sidecars = _sidecar_payload(path)
     # #914: an automatic style saved with the model.
     try:
-        from app.services.layout import automatic_style
+        from app.services.layout import automatic_builtin, automatic_style
 
         model["automaticStyle"] = automatic_style(str(path))
+        model["automaticBuiltIn"] = automatic_builtin(str(path))
     except Exception:  # noqa: BLE001 — never fails an open
         model["automaticStyle"] = None
+        model["automaticBuiltIn"] = None
     standardized = is_standardized_format(source)
     issues = detect_format_issues(source) if not standardized else []
     t3 = time.time()

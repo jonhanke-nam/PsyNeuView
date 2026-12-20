@@ -147,6 +147,10 @@ def save_layout(
     # #914: an automatic style saved with the model ("Save with this model").
     if "automaticStyle" in existing:
         data["automaticStyle"] = existing["automaticStyle"]
+    # #913: a built-in automatic style the layout names for the model (EGO's
+    # shipped layout keeps show_graph's arrangement, the owner's choice 2).
+    if "automaticBuiltIn" in existing:
+        data["automaticBuiltIn"] = existing["automaticBuiltIn"]
 
     if positions is not None:
         data["positions"] = positions
@@ -207,3 +211,13 @@ def automatic_style(model_path: str) -> dict | None:
     """The automatic style saved with the model, if any (#914)."""
     style = (load_layout(model_path) or {}).get("automaticStyle")
     return style if isinstance(style, dict) else None
+
+
+BUILT_IN_STYLES = ("showgraph", "layered", "radial", "force")
+
+
+def automatic_builtin(model_path: str) -> str | None:
+    """The built-in automatic style the model's layout names, if any (#913):
+    the style its Automatic uses unless one was picked for it here."""
+    style = (load_layout(model_path) or {}).get("automaticBuiltIn")
+    return style if style in BUILT_IN_STYLES else None
