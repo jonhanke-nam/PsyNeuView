@@ -68,3 +68,26 @@ def test_a_run_reports_an_item_the_model_logs(tmp_path):
     assert len(b["items"]["ENERGY"]) == 2
     assert all(v is not None for v in b["items"]["ENERGY"])
     assert b["passes"] == [0, 0]
+
+
+@pytest.mark.parametrize("demo, comp, inputs, targets", [
+    ("xor_learning.py", "xor_comp", {"input": [[0, 0], [0, 1], [1, 0], [1, 1]]}, {"output": [[0], [1], [1], [0]]}),
+])
+def test_a_streamed_training_sends_each_epochs_outputs(demo, comp, inputs, targets, capsys):
+    pytest.importorskip("psyneulink")
+    import json
+    from pathlib import Path
+
+    from app.services.jobs import PROGRESS_MARKER
+    from app.services.sandbox_worker import task_learn
+
+    path = Path(__file__).parent.parent / "demos" / demo
+    result = task_learn({
+        "file_path": str(path), "composition_name": comp, "inputs": inputs, "targets": targets,
+        "epochs": 2, "stream_progress": True,
+    })
+    assert "error" not in result, result
+    events = [json.loads(line[len(PROGRESS_MARKER):]) for line in capsys.readouterr().out.splitlines()
+              if line.startswith(PROGRESS_MARKER) and '"epoch"' in line]
+    assert [e["epoch"] for e in events] == [1, 2]
+    assert all(len(e["outputs"]) == 4 for e in events)

@@ -2627,7 +2627,8 @@ def _task_learn_composition(comp, module, params, pnl):
             from app.services.pathway_learning import epoch_outputs
 
             event = {"epoch": e + 1, "epochs": epochs, "loss": loss, "metric": "loss"}
-            outputs = epoch_outputs(list(comp.results)[:: _optimizations_per_minibatch(comp)], num_trials)
+            stride = _optimizations_per_minibatch(comp)
+            outputs = epoch_outputs(list(comp.results[-num_trials * stride:])[::stride], num_trials)
             if outputs is not None:
                 event["outputs"] = outputs
             print(PROGRESS_MARKER + json.dumps(event), flush=True)

@@ -290,7 +290,7 @@ def epoch_outputs(results, num_trials: int):
     """
     if num_trials < 1:
         return None
-    last = list(results)[-num_trials:]
+    last = list(results[-num_trials:])  # the tail only: results grows every epoch
     if len(last) != num_trials:
         return None
     out = []
