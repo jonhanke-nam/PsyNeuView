@@ -41,6 +41,9 @@ export interface ChartSeries {
   labels?: (string | null)[];
   /** The colour's place in the order, when not the series' own place. */
   colorIndex?: number;
+  /** PsyNeuLink's Pass and Time_step of each point within its trial (#615, rc5). */
+  passes?: number[];
+  timeSteps?: number[];
 }
 
 /** A port the store knows for a node: its name, size and model-intrinsic element names. */
@@ -53,6 +56,8 @@ export interface ChartPort {
 /** What a chart needs of a graph node. */
 export interface ChartNode {
   label?: string;
+  /** PsyNeuLink's roles in the composition (INPUT, OUTPUT, …). */
+  roles?: string[];
   varName?: string;
   outputPorts?: ChartPort[];
 }
@@ -242,6 +247,21 @@ function formatValue(v: number): string {
 }
 
 /**
+ * When within its trial a point was logged, in PsyNeuLink's words (", Pass 2,
+ * Timestep 1"), for a node that ran more than once in that trial; else "".
+ */
+export function withinTrial(s: ChartSeries, k: number): string {
+  if (!s.passes && !s.timeSteps) return "";
+  const t = s.x[k];
+  if (s.x[k - 1] !== t && s.x[k + 1] !== t) return "";
+  const parts = [
+    s.passes?.[k] !== undefined ? `Pass ${s.passes[k]}` : null,
+    s.timeSteps?.[k] !== undefined ? `Timestep ${s.timeSteps[k]}` : null,
+  ].filter(Boolean);
+  return parts.length ? `, ${parts.join(", ")}` : "";
+}
+
+/**
  * The Plotly traces for some series: the first five in the chart colours, the
  * rest thin and grey under one legend entry ("12 more"), which hides and shows
  * them together. The hover names the series, its point and its label.
@@ -267,7 +287,7 @@ export function plotTraces(series: readonly ChartSeries[], xWord = "Trial"): any
       cliponaxis: false,
       customdata: s.y.map((y, k) => {
         const label = s.labels?.[k];
-        return `${s.hover}<br>${xWord} ${s.x[k]}: ${y === null ? "no value" : formatValue(y)}${label ? `<br>PsyNeuLink label: ${label}` : ""}`;
+        return `${s.hover}<br>${xWord} ${s.x[k]}${withinTrial(s, k)}: ${y === null ? "no value" : formatValue(y)}${label ? `<br>PsyNeuLink label: ${label}` : ""}`;
       }),
       hovertemplate: "%{customdata}<extra></extra>",
     };

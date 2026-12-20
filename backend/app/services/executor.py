@@ -281,14 +281,11 @@ def _run_model_inprocess(
                 try:
                     # log_dict is {context: {Run, Trial, Pass, Time_step, value}};
                     # the run's own context's entry, as in the sandbox (#514).
-                    from app.services.sandbox_worker import run_log_entry
+                    from app.services.sandbox_worker import node_log_reply, run_log_entry
 
                     context_data = run_log_entry(node.log.nparray_dictionary(), comp.default_execution_id)
                     if context_data is not None:
-                        node_logs[node.name] = {
-                            "trials": [int(t[0]) for t in context_data.get("Trial", [])],
-                            "values": _to_list(context_data.get("value", np.array([]))),
-                        }
+                        node_logs[node.name] = node_log_reply(context_data, _to_list)
                 except Exception:
                     pass
 

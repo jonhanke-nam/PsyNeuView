@@ -14,13 +14,14 @@ import { Z_MENU } from "@/constants/zLayers";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { exportAndTell } from "@/utils/exportAndTell";
 import { record as recordActivity } from "@/utils/activityLog";
+import { copyToClipboard } from "@/utils/revealPath";
 
 export interface ChartFigure {
   data: any[];
   layout: Record<string, any>;
 }
 
-type Format = "png" | "svg" | "csv";
+type Format = "png" | "svg" | "csv" | "yaml" | "snippet";
 
 /** A data URL as a Blob, for the export (Plotly hands back data URLs). */
 export function dataUrlBlob(url: string): Blob {
@@ -51,6 +52,8 @@ export function ChartExportMenu({
   fileName,
   figure,
   csv,
+  yaml,
+  snippet,
   testId,
 }: {
   /** The chart's name, for messages: "Composition Output". */
@@ -60,6 +63,10 @@ export function ChartExportMenu({
   /** The figure as exported: see exportFigure in utils/chartSeries.ts. */
   figure: () => ChartFigure;
   csv: () => string;
+  /** The data in PsyNeuLink's own shape, with the model, version and run call (#615, rc5). */
+  yaml?: () => string;
+  /** A PsyNeuLink snippet that reads the same values from the nodes' logs, to copy. */
+  snippet?: () => string;
   testId: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -82,13 +89,26 @@ export function ChartExportMenu({
 
   const run = async (format: Format) => {
     close();
-    recordActivity("menu", `${what} ▸ Export ▸ ${format.toUpperCase()}`);
+    recordActivity("menu", `${what} ▸ Export ▸ ${format === "snippet" ? "PsyNeuLink code" : format.toUpperCase()}`);
     if (format === "csv") {
       await exportAndTell(`the ${what} data`, fileName("csv"), csv(), "text/csv");
       return;
     }
+    if (format === "yaml" && yaml) {
+      await exportAndTell(`the ${what} data`, fileName("yaml"), yaml(), "application/yaml");
+      return;
+    }
+    if (format === "snippet" && snippet) {
+      try {
+        await copyToClipboard(snippet());
+        useNotificationStore.getState().addNotification("success", `Copied the PsyNeuLink code that reads the ${what} values.`);
+      } catch (e) {
+        useNotificationStore.getState().addNotification("error", `Couldn't copy the PsyNeuLink code: ${e instanceof Error ? e.message : e}`);
+      }
+      return;
+    }
     try {
-      const blob = await figureImage(figure(), format);
+      const blob = await figureImage(figure(), format as "png" | "svg");
       await exportAndTell(`the ${what} chart`, fileName(format), blob);
     } catch (e) {
       useNotificationStore
@@ -101,6 +121,12 @@ export function ChartExportMenu({
     { id: "png", label: "PNG image", tip: "The chart at twice its size, on white, for slides" },
     { id: "svg", label: "SVG image", tip: "The chart as a vector image whose text stays editable, for papers" },
     { id: "csv", label: "CSV data", tip: "What the chart plots, one row per point: trial, node, port, element, value" },
+    ...(yaml
+      ? [{ id: "yaml" as const, label: "YAML data", tip: "What the chart plots in PsyNeuLink's own shape (Trial, Pass, Time_step, value), with the model, PsyNeuLink version and run call" }]
+      : []),
+    ...(snippet
+      ? [{ id: "snippet" as const, label: "Copy PsyNeuLink code", tip: "Copy the PsyNeuLink code that logs these values and reads them back with log.nparray_dictionary()" }]
+      : []),
   ];
 
   return (
