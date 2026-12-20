@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { DialogHeader } from "@/components/common/dialog/DialogHeader";
+import { DeveloperLabel } from "@/components/common/DeveloperBadge";
 import { toggleColours } from "@/components/common/toolbarStyles";
 import { Z_MENU } from "@/constants/zLayers";
 
@@ -359,11 +360,12 @@ export function PickRow({
             style={{
               display: "block",
               fontSize: "var(--pnv-fs-12)",
-              color: developer ? "var(--pnv-developer)" : "var(--pnv-text)",
+              color: "var(--pnv-text)",
               fontWeight: picked ? 600 : 400,
             }}
           >
-            {label}
+            {/* A developer-only choice (Radial, Force): its name in purple (#856). */}
+            {developer ? <DeveloperLabel>{label}</DeveloperLabel> : label}
             {tag && <span style={{ fontWeight: 400, color: "var(--pnv-text-hint)" }}> {tag}</span>}
           </span>
           {hint && <span style={hintStyle}>{hint}</span>}

@@ -42,6 +42,7 @@ import {
 } from "react";
 
 import { Z_MENU } from "@/constants/zLayers";
+import { DEVELOPER_LABEL_STYLE } from "@/components/common/DeveloperBadge";
 import { menuRowColours } from "@/components/common/toolbarStyles";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { neighbourMenu, useMenuBarStore, type MenuBarId } from "@/stores/menuBarStore";
@@ -383,7 +384,7 @@ export function MenuItem({ label, onSelect, testId, tip, keys, checked, disabled
         gap: 16,
         cursor: looksDisabled ? "not-allowed" : "pointer",
         opacity: looksDisabled ? 0.5 : 1,
-        color: tone === "primary" ? "var(--pnv-primary)" : tone === "developer" ? "var(--pnv-developer)" : "var(--pnv-text-body)",
+        color: tone === "primary" ? "var(--pnv-primary)" : tone === "developer" ? DEVELOPER_LABEL_STYLE.color : "var(--pnv-text-body)",
         ...style,
       }}
     >

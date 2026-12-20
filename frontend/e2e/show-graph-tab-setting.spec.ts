@@ -149,10 +149,33 @@ test("an existing user keeps the tab, and is told once it is now a developer set
     "Settings ▸ Developer ▸ Show PsyNeuLink's show_graph tab",
   );
 
+  // #930: the Developer section's install details arrive late and load above
+  // the setting. Made slow here (they once arrived just after the scroll on
+  // CI, and pushed the setting below the fold), in a short window.
+  await page.setViewportSize({ width: 1280, height: 640 });
+  let slowed = 0;
+  const slow = async (route: import("@playwright/test").Route) => {
+    slowed++;
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  };
+  await page.route("**/api/settings/info", slow);
+  await page.route("**/api/locations", slow);
+  const details = page.waitForResponse((r) => r.url().includes("/api/locations"), { timeout: 30_000 });
+
   await page.getByTestId("show-graph-tab-notice-open").click();
   await expect(notice).toHaveCount(0);
   await expect(page.getByTestId("settings-content-developer")).toBeVisible();
+  // Flashed, as a search result is.
+  await expect(page.locator(".pnv-setting-flash [data-testid='setting-show-graph-tab']")).toHaveCount(1);
+  await details;
+  expect(slowed, "the install details were slowed").toBeGreaterThan(0);
+  // Once the details are in and the section has settled, it is still in view.
+  await page.waitForTimeout(800);
   await expect(page.getByTestId("setting-show-graph-tab")).toBeInViewport();
+  await expect(page.getByTestId("setting-show-graph-tab")).toBeFocused();
+  await page.unroute("**/api/settings/info");
+  await page.unroute("**/api/locations");
   await expect(page.getByTestId("setting-show-graph-tab")).toBeChecked();
   expect(await page.evaluate((k) => localStorage.getItem(k), SHOW_GRAPH_NOTICE_KEY)).toBe("seen");
 

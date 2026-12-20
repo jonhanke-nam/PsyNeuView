@@ -55,8 +55,8 @@ export function DeveloperLabel({ children }: { children: ReactNode }) {
 }
 
 const TITLES = {
-  "developer-mode": "Shown because developer mode is on; regular users don't see this",
-  developers: "A developer's setting; regular users don't need it",
+  "developer-mode": "Developer mode: shown because developer mode is on; regular users don't see this",
+  developers: "Developer setting: regular users don't need it",
 } as const;
 
 export function DeveloperBadge({
