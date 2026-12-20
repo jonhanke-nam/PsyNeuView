@@ -1,7 +1,7 @@
 /**
  * A blank screen by choice (#215): Settings ▸ Appearance ▸ Panels.
  *
- * Off by default, one of the graph, the code editor and the Inspector panel
+ * Off by default, one of the graph, the code editor and the tabs panel
  * always stays, with the notice (#213). On, the last one can go too: the
  * toolbar stays and a hint says how to bring a panel back. A model opened
  * onto a blank screen brings the chosen panels (the graph by default); with
@@ -157,7 +157,7 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("blank-screen")).toBeVisible();
     await expect(hint(page)).toHaveText(
       `Every panel is hidden. Bring one back from the View menu, or press ${modLabel("1")} for the graph, ` +
-        `${modLabel("2")} for the code editor or ${modLabel("3")} for the Inspector panel.`,
+        `${modLabel("2")} for the code editor or ${modLabel("3")} for the tabs panel.`,
     );
     // The Layout menu's rows are all available: nothing is locked.
     await page.getByTestId("layout-menu-button").click();
@@ -202,13 +202,13 @@ test.describe("a blank screen by choice (#215)", { tag: "@ci" }, () => {
     await expectPanels(page, GRAPH_ONLY);
     await expectGraphDrawnInView(page);
 
-    // A chosen set: the code editor and the Inspector panel, not the graph.
+    // A chosen set: the code editor and the tabs panel, not the graph.
     await openAppearance(page);
     await page.getByTestId("blank-load-panel-code").check();
     await page.getByTestId("blank-load-panel-bottom").check();
     await page.getByTestId("blank-load-panel-graph").uncheck();
     await expect(page.getByTestId("blank-load-panel-graph")).not.toBeChecked();
-    // One of the three has to stay ticked: untick the code editor and the Inspector panel locks.
+    // One of the three has to stay ticked: untick the code editor and the tabs panel locks.
     await page.getByTestId("blank-load-panel-code").uncheck();
     await expect(page.getByTestId("blank-load-panel-bottom")).toBeDisabled();
     await page.getByTestId("blank-load-panel-code").check();

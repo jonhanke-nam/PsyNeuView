@@ -127,7 +127,7 @@ test.describe("the Components panel starts as its setting says, and Reset panels
     await expectPanels(page, GRAPH_ONLY);
     await reload(page);
     await expectPanels(page, GRAPH_ONLY);
-    // Shown again, the Inspector panel is at the bottom.
+    // Shown again, the tabs panel is at the bottom.
     await page.getByTestId("layout-menu-button").click();
     await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     await page.getByTestId("layout-menu-preset-everything").click();

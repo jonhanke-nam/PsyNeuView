@@ -48,7 +48,7 @@ test.describe("Tutorial: Live editing", () => {
     // node leaves the viewport — now live in clickCanvasNode (#999, #160).
     await clickCanvasNode(page, "color_hidden");
     // After a run the bottom panel is on the Run tab; bring the Inspector forward.
-    await page.getByText("Inspector", { exact: true }).first().click();
+    await page.getByTestId("tab-inspector").click();
     await expect(page.getByText("gain", { exact: true }).first()).toBeVisible({ timeout: 10000 });
     const gain = await findInputByValue(page, "1.1");
     expect(gain, "gain input should be present").not.toBeNull();

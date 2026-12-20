@@ -117,11 +117,11 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
     expect((await rowsOf(page.getByTestId("view-menu-panels-list"))).map(label)).toEqual([
       "Graph canvas",
       "Code editor",
-      "Inspector / tabs",
+      "Tabs panel",
       "Components panel (open)",
       "Graph only",
       "Code + Graph",
-      "Graph + Inspector",
+      "Graph + Tabs",
       "Everything",
       "Reset panels",
     ]);
