@@ -69,6 +69,7 @@ import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
 import { DEFAULT_RECENT_RULE, RECENT_WITHIN_MAX, isRecentMode, isRecentUnit, type RecentMode } from "@/utils/recents";
 import { resetPanelLayout } from "@/utils/resetPanelLayout";
 import { Button } from "../Button";
+import { DEVELOPER_LABEL_STYLE } from "../DeveloperBadge";
 import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
 import {
   DEFAULT_SCHEDULING_ARROWS,
@@ -355,7 +356,7 @@ function AutomaticLayoutRow() {
         style={selectStyle}
       >
         {listed.map((o) => (
-          <option key={o.id} value={o.id} style={o.developer ? { color: "var(--pnv-developer)" } : undefined}>
+          <option key={o.id} value={o.id} style={o.developer ? DEVELOPER_LABEL_STYLE : undefined}>
             {o.label}
             {o.id === DEFAULT_LAYOUT_STYLE ? " (default)" : ""}
           </option>
