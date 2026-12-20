@@ -23,6 +23,7 @@ import { useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import {
   automaticButtonText,
   listedLayoutStyles,
@@ -177,7 +178,8 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
   const direction = useGraphSettings((s) => s.direction);
   const defaultStyle = useGraphLayoutDefaultStore((s) => s.style);
   const developerMode = useUIStore((s) => s.developerMode);
-  const styles = listedLayoutStyles(developerMode, [style, defaultStyle]);
+  const showGraphTab = useShowGraphTabStore((s) => s.shown);
+  const styles = listedLayoutStyles(developerMode, [style, defaultStyle], showGraphTab);
   const layered = style === "layered";
   return (
     <>
@@ -198,7 +200,7 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
       <Group>
         <Choice
           label="Direction"
-          hint={layered ? "Which way the Layered style runs" : "For the Layered style only"}
+          hint={layered ? "Which way the Standard style runs" : "For the Standard style only"}
           htmlFor="graph-view-option-direction"
         >
           <select

@@ -29,9 +29,9 @@ const view = (layouts: { name: string; label?: string; active?: boolean; missing
 
 describe("the switch's words", () => {
   it("Automatic alone in the default style, named otherwise", () => {
-    expect(automaticButtonText("showgraph", "showgraph")).toBe("Automatic");
-    expect(automaticButtonText("layered", "showgraph")).toBe("Automatic: Layered");
-    expect(automaticButtonText("showgraph", "layered")).toBe("Automatic: Standard");
+    expect(automaticButtonText("layered", "layered")).toBe("Automatic");
+    expect(automaticButtonText("radial", "layered")).toBe("Automatic: Radial");
+    expect(automaticButtonText("layered", "radial")).toBe("Automatic: Standard");
   });
 
   it("Custom names the layout in use only once there are two", () => {
@@ -49,9 +49,9 @@ describe("the switch's words", () => {
   });
 
   it("Radial and Force are listed only in Developer mode, or while in use", () => {
-    expect(listedLayoutStyles(false).map((s) => s.id)).toEqual(["showgraph", "layered"]);
-    expect(listedLayoutStyles(true).map((s) => s.id)).toEqual(["showgraph", "layered", "radial", "force"]);
-    expect(listedLayoutStyles(false, ["force"]).map((s) => s.id)).toEqual(["showgraph", "layered", "force"]);
+    expect(listedLayoutStyles(false).map((s) => s.id)).toEqual(["layered"]);
+    expect(listedLayoutStyles(true).map((s) => s.id)).toEqual(["layered", "showgraph", "radial", "force"]);
+    expect(listedLayoutStyles(false, ["force"]).map((s) => s.id)).toEqual(["layered", "force"]);
     expect(listedLayoutStyles(true).filter((s) => s.developer).every((s) => s.hint.startsWith("Developer:"))).toBe(true);
   });
 });

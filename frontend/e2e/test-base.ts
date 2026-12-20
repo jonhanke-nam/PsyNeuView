@@ -54,6 +54,19 @@ const TUTORIALS_FOLDED_KEY = "psyneuview.tutorials.foldedSections";
  */
 const LAYOUT_DEFAULT_KEY = "psyneuview.graph.layoutDefault";
 /**
+ * The one-time move of show_graph choices to Standard (#913): the harness's
+ * seeded keys make every test look like an existing user, so it is marked
+ * done, and specs that pick show_graph's arrangement (a developer style now)
+ * keep it. A spec about the move clears the key in its own `addInitScript`.
+ */
+const STANDARD_MIGRATED_KEY = "psyneuview.graph.standardMigrated";
+/**
+ * Spacing between nodes (#278). Standard's default spacing became show_graph's
+ * (Medium) in #913; the suite's positions were written against Layered's
+ * compact default, so it keeps Compact unless a spec asks otherwise.
+ */
+const LAYOUT_SPACING_KEY = "psyneuview.graph.layoutSpacing";
+/**
  * Keep inputs on the bottom and outputs on top (#219). On in automatic
  * layouts by default, which moves nodes in Layered layouts the suite's
  * positions were written against, so the suite has it off unless a spec asks
@@ -134,6 +147,14 @@ async function expandOpenMenuSections(page: import("@playwright/test").Page) {
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "layered");
   }, LAYOUT_DEFAULT_KEY);
+  // #913: the move to Standard already done, and the suite's spacing (see above).
+  await page.addInitScript(
+    ([migratedKey, spacingKey]) => {
+      if (localStorage.getItem(migratedKey) === null) localStorage.setItem(migratedKey, "1");
+      if (localStorage.getItem(spacingKey) === null) localStorage.setItem(spacingKey, "compact");
+    },
+    [STANDARD_MIGRATED_KEY, LAYOUT_SPACING_KEY] as const,
+  );
   // #219: inputs and outputs left where the layout puts them (see above).
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "off");

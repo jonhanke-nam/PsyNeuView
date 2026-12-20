@@ -17,7 +17,8 @@ export const DEVELOPER_STYLES_NOTICE_KEY = "psyneuview.graph.developerStylesNoti
 
 /** The notice's words for the developer styles in use, or null when none are. */
 export function developerStylesNoticeText(inUse: LayoutStyle[]): string | null {
-  const used = [...new Set(inUse.filter(isDeveloperLayoutStyle))].map(layoutStyleLabel);
+  // show_graph's arrangement has its own notice (#913, layoutStandardNotice.ts).
+  const used = [...new Set(inUse.filter((s) => isDeveloperLayoutStyle(s) && s !== "showgraph"))].map(layoutStyleLabel);
   if (used.length === 0) return null;
   const which = used.length === 1 ? `${used[0]}, the automatic style you use, is` : `${used.join(" and ")}, automatic styles you use, are`;
   return `${which} now under Developer mode. It keeps working where you chose it; to pick it again elsewhere, turn on Developer mode in Settings.`;

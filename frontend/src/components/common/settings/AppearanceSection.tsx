@@ -137,6 +137,7 @@ import {
 } from "@/utils/graphCursor";
 import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSizeStore } from "@/stores/textSizeStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import { TEXT_SCALE_MAX, TEXT_SCALE_MIN, TEXT_SCALE_STEP } from "@/utils/textScaleSteps";
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
@@ -317,12 +318,6 @@ function applyToOpenModel(style: (typeof LAYOUT_STYLES)[number]["id"]) {
   if (modelHasOwnStyle(filePath)) return;
   useGraphSettings.getState().setLayoutStyle(style);
   if (!autoLayout) return;
-  if (style === "showgraph") {
-    // show_graph flows bottom-to-top; turn the ports to match.
-    useGraphSettings.getState().setDirection("BT");
-    void applyShowGraphLayoutNow();
-    return;
-  }
   const { nodes, edges, setNodes } = useModelStore.getState();
   const { direction } = useGraphSettings.getState();
   setNodes(applyLayout(style, nodes, edges, { direction }));
@@ -334,14 +329,16 @@ function AutomaticLayoutRow() {
   const developerMode = useUIStore((s) => s.developerMode);
   const hint = LAYOUT_STYLES.find((o) => o.id === style)?.hint;
   // #607: Radial and Force are developer-only; the current choice still shows.
-  const listed = listedLayoutStyles(developerMode, [style]);
+  const showGraphTab = useShowGraphTabStore((s) => s.shown);
+  const listed = listedLayoutStyles(developerMode, [style], showGraphTab);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="How models are arranged" htmlFor="setting-graph-layout-default">
         The automatic style a model gets when you open it, unless you picked
-        another for it in the graph toolbar's Automatic ▾. Standard places
-        every node where PsyNeuLink's show_graph() draws it, at the size it
-        draws it.
+        another for it in the graph toolbar's Automatic ▾. Standard is
+        PsyNeuView's own arrangement in rows: inputs on the bottom, outputs
+        on top, a loop's nodes in rows of their own. For show_graph's
+        arrangement, use Custom ▾ ▸ New custom layout from show_graph.
       </SettingLabel>
       <select
         id="setting-graph-layout-default"
@@ -375,9 +372,8 @@ function LayoutSpacingRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Spacing between nodes" htmlFor="setting-graph-layout-spacing">
         How far apart an automatic layout puts nodes, so how long the lines
-        between them are. By default Layered is compact, and Standard
-        keeps show_graph's own spacing so its picture matches show_graph's.
-        Nodes never overlap at any spacing. Radial and Force are left alone.
+        between them are. By default Standard spaces its rows as
+        show_graph does. Nodes never overlap at any spacing. Radial and Force are left alone.
       </SettingLabel>
       <select
         id="setting-graph-layout-spacing"
@@ -418,7 +414,7 @@ function IoRowsRow() {
         or output slides along its row, and other nodes stay between the two
         rows. A custom layout never moves by itself: the graph toolbar's
         Custom ▾ ▸ Tidy inputs and outputs does it, and can be undone. Radial and Force
-        have no direction, and a top-down Layered layout wins, so it doesn't
+        have no direction, and a top-down or sideways Standard wins, so it doesn't
         apply to them.
       </SettingLabel>
       <select
@@ -1438,9 +1434,8 @@ function LineNodeGapRow() {
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Gap between lines and other nodes" htmlFor="setting-line-node-gap">
         How close a line may pass to a node it doesn't connect. Routed lines in
-        Auto Layered and Custom keep at least their usual spacing, more if this
-        is larger; in Standard, a line that comes this close is bent
-        away in one smooth curve, or routed around the node.
+        Automatic and Custom layouts keep at least their usual spacing, more if
+        this is larger.
       </SettingLabel>
       <select
         id="setting-line-node-gap"

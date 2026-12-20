@@ -85,19 +85,21 @@ test.describe("the layout switch (#607)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom");
     await expect(page.getByTestId("layout-switch-custom")).toHaveAttribute("data-tip", /^Your own node positions\. Kept automatically as you move nodes/);
 
-    // Automatic ▾: the styles, the default tagged after its name, no developer styles.
+    // Automatic ▾: the styles, the default tagged after its name, no developer
+    // styles but show_graph's arrangement (#913), listed because the suite has
+    // the show_graph tab on.
     await page.getByTestId("layout-automatic-menu-button").click();
     const menu = page.getByTestId("layout-automatic-menu");
     await expect(menu).toBeVisible();
-    await expect(page.getByTestId("layout-style-option-showgraph")).toContainText("Standard");
-    await expect(page.getByTestId("layout-style-option-layered")).toContainText("Layered (default)");
+    await expect(page.getByTestId("layout-style-option-layered")).toContainText("Standard (default)");
+    await expect(page.getByTestId("layout-style-option-showgraph")).toContainText("show_graph");
     await expect(page.getByTestId("layout-style-option-radial")).toHaveCount(0);
     await expect(page.getByTestId("layout-style-option-force")).toHaveCount(0);
     await expect(page.getByTestId("graph-view-option-direction")).toBeVisible();
     // Picking a style keeps the menu open, and the button names it.
     await page.getByTestId("layout-style-option-showgraph").click();
     await expect(menu).toBeVisible();
-    await expect(page.getByTestId("layout-switch-automatic")).toHaveText("Automatic: Standard");
+    await expect(page.getByTestId("layout-switch-automatic")).toHaveText("Automatic: show_graph");
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
 
@@ -110,7 +112,7 @@ test.describe("the layout switch (#607)", { tag: "@ci" }, () => {
     }
     await page.keyboard.press("Escape");
 
-    // The style is this model's own: Settings' default is still Layered.
+    // The style is this model's own: Settings' default is still Standard.
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
     await expect(page.getByTestId("setting-graph-layout-default")).toHaveValue("layered");

@@ -4,7 +4,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 /**
- * #55: a fresh install opens models Like show_graph.
+ * #55: a fresh install opens models in the default automatic style: Standard
+ * since #913 (show_graph's arrangement before).
  *
  * A screenshot capture once opened EGO in Layered. The cause was the capture's
  * setup, not the app: the shared e2e setup (`test-base.ts`) stores Layered as
@@ -21,7 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EGO = path.resolve(__dirname, "../../backend/demos/ego_coffee_shop.py");
 const KEY = "psyneuview.graph.layoutDefault";
 
-test("an empty browser profile opens EGO Like show_graph @ci", async ({ page }) => {
+test("an empty browser profile opens EGO in Standard @ci", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("app-toolbar")).toBeVisible({ timeout: 30000 });
   // Nothing stored: this really is a first run.
@@ -38,12 +39,8 @@ test("an empty browser profile opens EGO Like show_graph @ci", async ({ page }) 
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 90000 });
 
-  // The toolbar's layout menu says Like show_graph, and show_graph's own edge
-  // courses are drawn (they appear only once its layout arrived).
-  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph"); // Standard (#607)
-  // Attached, not visible: a straight up-and-down line has an empty box,
-  // which Playwright counts as hidden (#694).
-  await expect(page.locator(".react-flow__edge path.pnv-edge-showgraph").first()).toBeAttached({ timeout: 60000 });
+  // The layout switch says Standard (#913: "layered" is its id).
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
   // Opening the model didn't store a layout choice either.
   expect(await page.evaluate((k) => localStorage.getItem(k), KEY)).toBeNull();
 });

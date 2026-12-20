@@ -1,8 +1,9 @@
 /**
  * Spacing between nodes (#278): Settings ▸ Appearance ▸ Automatic layout.
- * Compact draws a Layered layout's rows closer than Roomy, and is Layered's
- * default; Like show_graph keeps show_graph's own spacing by default; no
- * spacing makes nodes overlap.
+ * Compact draws a Standard layout's rows closer than Roomy (the suite keeps
+ * Compact; the default is show_graph's spacing since #913); show_graph's
+ * arrangement keeps show_graph's own spacing by default; no spacing makes
+ * nodes overlap.
  */
 import { readOnlyTest as test, expect, closePalette, layoutStyleControl } from "./test-base";
 import path from "path";
@@ -79,7 +80,7 @@ async function expectNoOverlap(page: Page) {
 }
 
 test.describe("Spacing between nodes (#278)", { tag: "@ci" }, () => {
-  test("Layered: Compact by default, closer than Roomy, and nothing overlaps", async ({ page }) => {
+  test("Standard: Compact (the suite's), closer than Roomy, and nothing overlaps", async ({ page }) => {
     await openPath(page, freshCopy());
     await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
     await page.waitForTimeout(400);
@@ -96,16 +97,20 @@ test.describe("Spacing between nodes (#278)", { tag: "@ci" }, () => {
   });
 
   test("Settings says what the default is", async ({ page }) => {
+    await page.addInitScript(() => localStorage.removeItem("psyneuview.graph.layoutSpacing"));
     await page.goto("/");
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
     const setting = page.getByTestId("setting-graph-layout-spacing");
     await expect(setting).toHaveValue("default");
-    await expect(setting.locator('option[value="default"]')).toContainText("Compact for Layered");
+    await expect(setting.locator('option[value="default"]')).toContainText("as show_graph spaces them");
   });
 
   test("Like show_graph keeps show_graph's own spacing by default", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutDefault", "showgraph"));
+    await page.addInitScript(() => {
+      localStorage.setItem("psyneuview.graph.layoutDefault", "showgraph");
+      localStorage.setItem("psyneuview.graph.layoutSpacing", "default");
+    });
     await openPath(page, freshCopy());
     // Attached, not visible: a straight up-and-down line has an empty box,
     // which Playwright counts as hidden (#694).
