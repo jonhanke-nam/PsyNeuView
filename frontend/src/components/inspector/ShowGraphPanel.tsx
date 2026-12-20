@@ -27,6 +27,7 @@ import { rebuildGraph } from "@/utils/graphView";
 import { errorDetail } from "@/utils/errorDetail";
 import { Button } from "@/components/common/Button";
 import { SHOW_GRAPH_TAB_NOTE } from "@/utils/showGraphTabSetting";
+import { DeveloperText } from "@/components/common/DeveloperText";
 import {
   centredPan,
   fitPlacement,
@@ -50,7 +51,8 @@ function TabNote() {
         flexShrink: 0,
       }}
     >
-      {SHOW_GRAPH_TAB_NOTE}
+      {/* The lead and the words that name the purple, in it (#934). */}
+      <DeveloperText text={SHOW_GRAPH_TAB_NOTE} on="light" />
     </div>
   );
 }

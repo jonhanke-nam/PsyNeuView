@@ -34,7 +34,7 @@ names.
 | Over the page | `--pnv-scrim`, `--pnv-shadow-dialog`, `--pnv-shadow-popover`, `--pnv-shadow-float`, `--pnv-shadow-flyout` | the dim behind a dialog; a dialog's and a pop-up's shadow (the node menu's too); a small thing floating over the page (a toast, a combobox's list, the focus breadcrumb, the dangling-projection list); the Components palette's flyout |
 | Node roles | `--pnv-role-input` green, `--pnv-role-output` red, `--pnv-role-control` blue, `--pnv-role-learning` orange, `--pnv-role-probe` pink, `--pnv-role-internal` black, `--pnv-role-singleton` brown, `--pnv-role-controller` purple, `--pnv-role-feedback-sender` black, `--pnv-role-cycle` black; `--pnv-role-input-text`, `-output-text`, `-learning-text`, `-probe-text` darker, same hue; `--pnv-role-no-gradient` brown (+ `-tint`, `-border`) | a mechanism's role, in **exactly** the colours PsyNeuLink's own `show_graph` draws (its X11 values; see [icon ontology](icon-ontology.md)) — `ROLE_COLORS` in `constants/pnlTypes.ts` names them, and `ROLE_TEXT_COLORS` the darker ones for a role whose outline colour is too light as text (#190, #306); a node the PyTorch view leaves out of the gradient |
 | Graph conditions | `--pnv-gsc-before` blue, `--pnv-gsc-after` orange, `--pnv-gsc-add-edge` green, `--pnv-gsc-remove-edge` red, `--pnv-gsc-with` purple, `--pnv-gsc-other` grey; `--pnv-gsc-badge-edge`, `--pnv-gsc-badge-hover-ring` | the badge for each kind of ordering condition (Inspector) and its dashed edge on the canvas; the edge of the badge on the canvas and the ring round it under the pointer |
-| Graph canvas | `--pnv-node-*` (border, tag, divider, three text greys), `--pnv-count-badge`, `--pnv-order-badge`; `--pnv-cursor-highlight` cyan (+ `-glow`); `--pnv-tooltip-bg`, `-text-muted`, `-accent`; `--pnv-port-input`, `-output`, `-parameter` (Okabe-Ito); `--pnv-composition*` (a frame's tag, edges, tints, and its ⛶ ▣ − controls); `--pnv-edge-default`, `-hover`, `-bend-forced`, `-label-bg`, `-legend`; `--pnv-projection-mapping`, `-control`, `-learning`, `-autoassociative`, `-inactive`, `-cim`, `-dangling`; `--pnv-gesture-condition`, `-projection`; `--pnv-shadow-node`, `-node-raised`, `-cim`, `-dangling`, `-frame`, `-badge`, `-tooltip`, `-chip`, `-banner` | the rest of what the canvas draws, each at the value it had when the graph was swept, so the canvas looks exactly as it did: a node's outline and badges, the node or edge the editor cursor is in, the dark port tooltip, port handles and an edge's ends, a composition's frame, an edge under the pointer and a bend the router placed, a projection's line and arrowhead by its type, the banner while you pick a node, and the canvas's shadows |
+| Graph canvas | `--pnv-node-*` (border, tag, divider, three text greys), `--pnv-count-badge`, `--pnv-order-badge`; `--pnv-cursor-highlight` cyan (+ `-glow`); `--pnv-tooltip-bg`, `-text-muted`, `-accent`, `-developer`; `--pnv-port-input`, `-output`, `-parameter` (Okabe-Ito); `--pnv-composition*` (a frame's tag, edges, tints, and its ⛶ ▣ − controls); `--pnv-edge-default`, `-hover`, `-bend-forced`, `-label-bg`, `-legend`; `--pnv-projection-mapping`, `-control`, `-learning`, `-autoassociative`, `-inactive`, `-cim`, `-dangling`; `--pnv-gesture-condition`, `-projection`; `--pnv-shadow-node`, `-node-raised`, `-cim`, `-dangling`, `-frame`, `-badge`, `-tooltip`, `-chip`, `-banner` | the rest of what the canvas draws, each at the value it had when the graph was swept, so the canvas looks exactly as it did: a node's outline and badges, the node or edge the editor cursor is in, the dark port tooltip, port handles and an edge's ends, a composition's frame, an edge under the pointer and a bend the router placed, a projection's line and arrowhead by its type, the banner while you pick a node, and the canvas's shadows |
 | Code editor | `--pnv-editor-node-tint` `#fef6e4`, `--pnv-editor-node-accent` `#e8a317`; `--pnv-editor-step-tint`, `--pnv-editor-step-accent` (the step blue, from `--pnv-step-active-row` and `-ring`) | the band behind the selected node's lines and its left edge (the selected parameter's line is the primary tint, an error's line the danger tint); the band behind the code of the node firing at the current step while stepping a run (#612) |
 | Code editor text | `--pnv-code-comment` `#940`, `--pnv-code-docstring` `#a11`, `--pnv-code-string` `#a11`, `--pnv-code-keyword` `#708`, `--pnv-code-number` `#164`, `--pnv-code-atom`, `-string-special`, `-definition`, `-local`, `-type`, `-class`, `-special-name`, `-property-definition`, `-meta`, `-invalid`; `--pnv-code-editor-bg`, `-cursor`, `-gutter-bg`, `-gutter-text`, `-gutter-border`, `-active-line`, `-active-line-gutter`, `-selection`, `-selection-unfocused`, `-search-match`, `-search-match-current`; Calm: `--pnv-code-comment-calm` `#6a737d`, `--pnv-code-docstring-calm` `#3c6e47` | the code editor's syntax colors and surroundings (#612). The Classic set (the default) is exactly CodeMirror's own light style, rule for rule (`components/editor/editorLook.ts`; `editorLook.test.ts` compares them). Docstrings have their own token, the string red in Classic. Settings ▸ Appearance ▸ Code editor ▸ Code colors ▸ Calm swaps in the two Calm tokens (gray comments, green italic docstrings); `textContrast.test.ts` checks both at AA on the editor background. The Find panel (⌘F) uses the app's surface, border and text tokens, with 24 px targets. (`--pnv-code-bg` and `--pnv-code-text` are the install log's terminal, not the editor.) |
 | Walkthrough | `--pnv-walkthrough-bg`, `-border`, `-text`, `-label`, `-caption`, `-docs`; `--pnv-walkthrough-current` `#1565c0`, `-done` `#2e7d32`, `-todo`; `--pnv-shadow-pointer` | the guided walkthrough's bar, in its own pale blue, with its title, caption and "Based on:"; the step under way (its dot, the ring round what it points at, the pointer, Next ▸), a finished step, a step to come; the pointer's drop shadow (a `filter`, not a `box-shadow`) |
@@ -98,6 +98,30 @@ or `DEVELOPER_LABEL_STYLE` where the whole row is the label, both in
 starts "Developer:" and its accessible name ends ", developer". A **Settings
 row or group heading** carries the `DeveloperBadge` instead. The rule and the
 list are in [settings-etiquette.md](settings-etiquette.md) §5.
+
+The developer purple also shows in two kinds of text (#932, #934), drawn by
+`DeveloperText` (`common/DeveloperText.tsx`):
+- **A developer tooltip's lead** ("Developer:", "Developer tab:",
+  "Developer setting:") is bold and purple. The rest of the tooltip is
+  plain.
+- **The sentence that explains the purple** ("Purple marks developer
+  things", "…with its name in purple, the color of developer things") has
+  "purple" and "developer things" in purple, at the normal weight. No other
+  words are coloured.
+
+On a light background the purple is `--pnv-developer`; in the dark tooltip it
+is `--pnv-tooltip-developer` (#ce93d8), because `--pnv-developer` is 1.8:1
+there. Both are checked in `styles/textContrast.test.ts`.
+
+**Tooltips are dark; anything you click into is light** (#932). A tooltip
+(shown on hover or keyboard focus, says what something is, goes away on its
+own) is always the dark `--pnv-tooltip-bg` with white text: `AppTooltip`, and
+the canvas's port and value-pill tooltips. It is one short paragraph of plain
+text: no headings and no colours, except a developer tooltip's lead (above)
+and the canvas tooltips' muted and accent tokens. Anything you click to open
+and that stays until dismissed (a menu, a pop-over, the Legend, a dialog) is
+light. There is no dark mode yet; if one comes, every `--pnv-tooltip-*` token
+gets a dark-mode value of its own.
 
 **Adding a colour.** First look for the token that means the same thing; a
 new grey between two existing greys is not a new meaning. If there is a
