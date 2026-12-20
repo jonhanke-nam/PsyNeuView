@@ -182,7 +182,7 @@ function InputCellGridRow() {
           <span style={{ fontWeight: 500 }}>Edit each element in its own box</span>
           <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", marginTop: 2, maxWidth: 560 }}>
             {t(
-              "Off, each trial's input in the Execution tab is one field written as an array, such as [0, 1], the way " +
+              "Off, each trial's input in the Execute tab is one field written as an array, such as [0, 1], the way " +
                 "PsyNeuLink's Composition.run takes it. On, each element of the array has its own labeled box instead. " +
                 "What runs is the same either way.",
             )}
@@ -791,7 +791,7 @@ function RunTimeLimitRow() {
       limits={t.limits}
       about={
         "Close to the limit, a notice asks whether to keep going. A run nobody answers for is stopped at it, keeping " +
-        "the trials that finished, and the Execution tab says which trial was running and why it may never have " +
+        "the trials that finished, and the Execute tab says which trial was running and why it may never have " +
         "finished, such as a decision that never reaches its threshold. You can also stop a run yourself with Stop " +
         "run (⌘.)."
       }

@@ -28,12 +28,12 @@ names.
 | Primary | `--pnv-primary` `#1a73e8`, `--pnv-primary-deep` `#1565c0`, `--pnv-primary-tint` `#e8f0fe`, `--pnv-primary-tint-border`, `--pnv-primary-text-on-tint`, `--pnv-primary-ring` | links, the one filled button, the selected row; text on a tint; the tint behind a selected item, a note or a condition; the glow round a focused field. There is one blue: the Inspector's `#2563eb` became this one |
 | Status | `--pnv-success` `#2e7d32`, `--pnv-danger` `#c62828`, `--pnv-warning` `#b26a00`, each with a `-tint` (and `--pnv-success-border`, `--pnv-warning-border`, `--pnv-danger-border`); `--pnv-warning-text-on-tint` `#5a3e00`; `--pnv-warning-tag-text` `#8a6d00`, `--pnv-warning-tag-border` `#e0c060` | a status line, an error, a caution, and the box behind one; "placed by you" is success, the EXACT_TIME badge and the YAML-cursor row are warning; a note in an amber box (Save a copy's MDF warnings, the Tutorials reminder); an amber tag (view only, protected, read only beside the model name) |
 | Marks | `--pnv-developer` `#7b1fa2`; `--pnv-unsaved` `#e65100`; `--pnv-favorite` `#f9a825`; `--pnv-code-bg`, `--pnv-code-text` | developer things: the Developer badge, purple names of developer tabs and menu items (#1291, #856); the unsaved-changes dot beside the model name (#1348); a favourite's star in the Components palette; a terminal's output |
-| Values | `--pnv-customized` `#9333ea` (+ `-tint`, `-border`); `--pnv-trace-value` `#1b5e20` (+ `-tint`, `-border`); `--pnv-step-active-fill`, `-ring`, `-text`, `-glow`, `-row` (defined from the selection tokens) and `--pnv-step-pending-text` | a parameter changed from its default (the Inspector's purple bar and legend); a value at the current trace step (the value pill, Run State, "Value at this step"), the trial the trace is on in the Run panel (its card, its debugger-snapshot row, "● stepping"), and a node's output in a trial card; the nodes active at the current step (#365), in the selection blue and never a role colour: on the canvas their fill, ring outside the role outline, glow, count badge and value pill; in the current trial card their rows (rows not reached yet are all in the pending grey, a colour that still reads at AA on the card, never an opacity: #412); in Run State the "running now" chips; and the Inspector's "Value at this step" |
+| Values | `--pnv-customized` `#9333ea` (+ `-tint`, `-border`); `--pnv-trace-value` `#1b5e20` (+ `-tint`, `-border`); `--pnv-step-active-fill`, `-ring`, `-text`, `-glow`, `-row` (defined from the selection tokens) and `--pnv-step-pending-text` | a parameter changed from its default (the Inspect tab's purple bar and legend); a value at the current trace step (the value pill, Run State, "Value at this step"), the trial the trace is on in the Run panel (its card, its debugger-snapshot row, "● stepping"), and a node's output in a trial card; the nodes active at the current step (#365), in the selection blue and never a role colour: on the canvas their fill, ring outside the role outline, glow, count badge and value pill; in the current trial card their rows (rows not reached yet are all in the pending grey, a colour that still reads at AA on the card, never an opacity: #412); in Run State the "running now" chips; and the Inspect tab's "Value at this step" |
 | Value grid | `--pnv-grid-low` `#f4f6f9`, `--pnv-grid-high` `#1d3557`, `--pnv-grid-mid` `#a9b4c2`, `--pnv-grid-neg` `#fbe3c9` | a layer's values drawn as shaded cells (#1387: Run results, Run State, the value pill): low to high from light to dark; values that go negative are centred on 0 (`mid`), the negative side running to a pale warm tint. A cell's colour is a `color-mix` of two of these, from `utils/valueGrid.ts` |
 | Charts | `--pnv-chart-1` … `--pnv-chart-8` | a chart's series in order: each node's line in the Run panel's trial-by-trial charts, the Learn panel's loss line (the first). Plotly cannot read `var()`, so a chart takes these through `paletteColor()` in `frontend/src/utils/paletteColor.ts` |
 | Over the page | `--pnv-scrim`, `--pnv-shadow-dialog`, `--pnv-shadow-popover`, `--pnv-shadow-float`, `--pnv-shadow-flyout` | the dim behind a dialog; a dialog's and a pop-up's shadow (the node menu's too); a small thing floating over the page (a toast, a combobox's list, the focus breadcrumb, the dangling-projection list); the Components palette's flyout |
 | Node roles | `--pnv-role-input` green, `--pnv-role-output` red, `--pnv-role-control` blue, `--pnv-role-learning` orange, `--pnv-role-probe` pink, `--pnv-role-internal` black, `--pnv-role-singleton` brown, `--pnv-role-controller` purple, `--pnv-role-feedback-sender` black, `--pnv-role-cycle` black; `--pnv-role-input-text`, `-output-text`, `-learning-text`, `-probe-text` darker, same hue; `--pnv-role-no-gradient` brown (+ `-tint`, `-border`) | a mechanism's role, in **exactly** the colours PsyNeuLink's own `show_graph` draws (its X11 values; see [icon ontology](icon-ontology.md)) — `ROLE_COLORS` in `constants/pnlTypes.ts` names them, and `ROLE_TEXT_COLORS` the darker ones for a role whose outline colour is too light as text (#190, #306); a node the PyTorch view leaves out of the gradient |
-| Graph conditions | `--pnv-gsc-before` blue, `--pnv-gsc-after` orange, `--pnv-gsc-add-edge` green, `--pnv-gsc-remove-edge` red, `--pnv-gsc-with` purple, `--pnv-gsc-other` grey; `--pnv-gsc-badge-edge`, `--pnv-gsc-badge-hover-ring` | the badge for each kind of ordering condition (Inspector) and its dashed edge on the canvas; the edge of the badge on the canvas and the ring round it under the pointer |
+| Graph conditions | `--pnv-gsc-before` blue, `--pnv-gsc-after` orange, `--pnv-gsc-add-edge` green, `--pnv-gsc-remove-edge` red, `--pnv-gsc-with` purple, `--pnv-gsc-other` grey; `--pnv-gsc-badge-edge`, `--pnv-gsc-badge-hover-ring` | the badge for each kind of ordering condition (Inspect tab) and its dashed edge on the canvas; the edge of the badge on the canvas and the ring round it under the pointer |
 | Graph canvas | `--pnv-node-*` (border, tag, divider, three text greys), `--pnv-count-badge`, `--pnv-order-badge`; `--pnv-cursor-highlight` cyan (+ `-glow`); `--pnv-tooltip-bg`, `-text-muted`, `-accent`; `--pnv-port-input`, `-output`, `-parameter` (Okabe-Ito); `--pnv-composition*` (a frame's tag, edges, tints, and its ⛶ ▣ − controls); `--pnv-edge-default`, `-hover`, `-bend-forced`, `-label-bg`, `-legend`; `--pnv-projection-mapping`, `-control`, `-learning`, `-autoassociative`, `-inactive`, `-cim`, `-dangling`; `--pnv-gesture-condition`, `-projection`; `--pnv-shadow-node`, `-node-raised`, `-cim`, `-dangling`, `-frame`, `-badge`, `-tooltip`, `-chip`, `-banner` | the rest of what the canvas draws, each at the value it had when the graph was swept, so the canvas looks exactly as it did: a node's outline and badges, the node or edge the editor cursor is in, the dark port tooltip, port handles and an edge's ends, a composition's frame, an edge under the pointer and a bend the router placed, a projection's line and arrowhead by its type, the banner while you pick a node, and the canvas's shadows |
 | Code editor | `--pnv-editor-node-tint` `#fef6e4`, `--pnv-editor-node-accent` `#e8a317`; `--pnv-editor-step-tint`, `--pnv-editor-step-accent` (the step blue, from `--pnv-step-active-row` and `-ring`) | the band behind the selected node's lines and its left edge (the selected parameter's line is the primary tint, an error's line the danger tint); the band behind the code of the node firing at the current step while stepping a run (#612) |
 | Code editor text | `--pnv-code-comment` `#940`, `--pnv-code-docstring` `#a11`, `--pnv-code-string` `#a11`, `--pnv-code-keyword` `#708`, `--pnv-code-number` `#164`, `--pnv-code-atom`, `-string-special`, `-definition`, `-local`, `-type`, `-class`, `-special-name`, `-property-definition`, `-meta`, `-invalid`; `--pnv-code-editor-bg`, `-cursor`, `-gutter-bg`, `-gutter-text`, `-gutter-border`, `-active-line`, `-active-line-gutter`, `-selection`, `-selection-unfocused`, `-search-match`, `-search-match-current`; Calm: `--pnv-code-comment-calm` `#6a737d`, `--pnv-code-docstring-calm` `#3c6e47` | the code editor's syntax colors and surroundings (#612). The Classic set (the default) is exactly CodeMirror's own light style, rule for rule (`components/editor/editorLook.ts`; `editorLook.test.ts` compares them). Docstrings have their own token, the string red in Classic. Settings ▸ Appearance ▸ Code editor ▸ Code colors ▸ Calm swaps in the two Calm tokens (gray comments, green italic docstrings); `textContrast.test.ts` checks both at AA on the editor background. The Find panel (⌘F) uses the app's surface, border and text tokens, with 24 px targets. (`--pnv-code-bg` and `--pnv-code-text` are the install log's terminal, not the editor.) |
@@ -119,7 +119,7 @@ padding, font size or colour of its own.
 | `secondary` | outlined `--pnv-border` on `--pnv-surface` | the same | Cancel, the other answer (Maybe later, Keep my changes), Choose… beside a path field in a form; Reset and Learn beside Run (Stop learning while training, #882) |
 | `small` | outlined `--pnv-border-light` on `--pnv-surface-muted` | 11px, 1×8 padding, radius 3 | an action in a row: Rename, Show in Finder, Copy path, Check now, Choose…, Reset…, Download diagnostics, Not now; + Add trial, Undo, Apply to cells, Import, Clear, Re-run |
 | `link` | text only, `--pnv-primary`, no border | inherits | a cross-reference that acts: Change in Developer, Keep your checkouts current; a fold toggle written as a sentence |
-| `danger` | outlined `--pnv-danger`, red text | as `small` | any button labelled Remove or Delete: Remove in Settings (a catalog, a known source, a managed copy, a kept release, and the confirming press), Remove Condition in the Inspector |
+| `danger` | outlined `--pnv-danger`, red text | as `small` | any button labelled Remove or Delete: Remove in Settings (a catalog, a known source, a managed copy, a kept release, and the confirming press), Remove Condition in the Inspect tab |
 
 **Sizes.** A kind's own size is in the table. Where a swept place had
 another size before its sweep, the button keeps it through `size`, which
@@ -129,8 +129,8 @@ changes only the box; the colours, border and radius stay the kind's:
 |---|---|---|---|
 | (none) | the kind's | 34px (primary, secondary), 17px (small, danger) | a dialog that always had 34px buttons (New model, Save a copy as…, Convert, the file-changed dialog); every row action |
 | `compact` | 13px, 6×14 | 30px | Settings' Close and every Settings button that was 30px (Apply & restart, Choose…), Move…, the orientation offer, the file browser's Open and Cancel; Reset, Run (Stop run while running), Learn (Stop learning while training); Remove Condition; the error page's Reload |
-| `slim` | 13px, 3×14 | 24px | (none since #868: Learn is compact, in the Execution tab's row) |
-| `tall` | 11px, 3×10 | 21px | a row of actions under a list: + Add trial, Import, Clear, Re-run, + Add Execution / Graph / Termination Condition; the Inspector's inline Save and Cancel (primary and secondary at row size); the Mac app's Browse… and Apply & restart, beside a 22px field; Convert to Standard Format and Revert to Original in Model Diagnostics |
+| `slim` | 13px, 3×14 | 24px | (none since #868: Learn is compact, in the Execute tab's row) |
+| `tall` | 11px, 3×10 | 21px | a row of actions under a list: + Add trial, Import, Clear, Re-run, + Add Execution / Graph / Termination Condition; the Inspect tab's inline Save and Cancel (primary and secondary at row size); the Mac app's Browse… and Apply & restart, beside a 22px field; Convert to Standard Format and Revert to Original in Model Diagnostics |
 | `line` | 11px, line 18px, 0×6 | 20px | a button inside a condition's line (its ✕, Edit, a child's ✕) |
 | `icon` | 11px, line-height 1, 0×5 | 13px | the row × or + on a line of 11–13px text: a port header's + and ×, a trial's ✕, a recent run's ✕, a termination condition's ✕ |
 
@@ -149,7 +149,7 @@ the others fade. Hover comes from `index.css`'s global `button:hover`, as
 for every button (see the interaction conventions).
 
 **Small or danger?** A button that says **Remove** or **Delete** is
-`danger`, red, wherever it is: in Settings, in the Inspector, as the first
+`danger`, red, wherever it is: in Settings, in the Inspect tab, as the first
 press or the confirming one. It doesn't matter whether the thing goes from
 disk, from a list or from the model; a red Remove is the one signal a user
 reads at a glance, and it means "pay attention". Warnings are red or orange
@@ -212,7 +212,18 @@ Every button on the main toolbar stands level, at one height (#109): the
 icon buttons (⚙, the ↩ ↪ pair) stretch to it with their glyphs unchanged,
 and File ▾, Edit ▾, View ▾, and Tutorials ▾ when shown, are menu triggers drawn alike
 (`toggleColours`).
-`style-sizes.spec.ts` checks it.
+`style-sizes.spec.ts` checks it. The ⚙ is shown only when Settings ▸
+Appearance ▸ Toolbar ▸ Show Settings button is on (off by default, #936);
+Settings… is always in PsyNeuView ▾, and ⌘, in the Mac app.
+
+**The ▾ rule (#936).** ▾ appears only on a button that opens a menu (or a
+menu-like panel: Show ▾, Columns ▾). Such a button says so with
+`aria-haspopup` (a menu bar trigger gets it from `triggerProps`). An icon
+button that acts at once has no ▾: ⚙ opens Settings directly, ↩ and ↪
+undo and redo. So the gear gets no ▾; making it open a small menu instead
+was considered and declined, since every visit to Settings would take two
+clicks. A button that switches something in place ("Use keyword") has no ▾
+either. `styleConventions.test.ts` checks every ▾ button in the source.
 
 **The ×.** The icon-only close is `DialogCloseButton` in
 `dialog/DialogHeader.tsx`, the one icon button, and every dialog gets it
@@ -226,7 +237,7 @@ full-size × is for places that had none ([dialog inventory](dialog-inventory.md
 
 ## Text size in a panel
 
-A panel that sizes its own text (the code editor, the Inspector) uses the
+A panel that sizes its own text (the code editor, the Inspect tab) uses the
 one control, `TextSizeControl` (`components/common/TextSizeControl.tsx`,
 #897), and nothing of its own:
 
@@ -244,10 +255,10 @@ one control, `TextSizeControl` (`components/common/TextSizeControl.tsx`,
   text: 120%. Click for normal size"), and it is bold while the size isn't
   100%.
 - **Tooltips and labels name the panel**: pass `panel` ("editor",
-  "Inspector"), and they read "Smaller editor text", "Larger Inspector text".
+  "Inspect tab"), and they read "Smaller editor text", "Larger Inspect tab text".
 - **One place per panel**: the top right of the panel's header, in the same
   spot in every view the panel has, as tall as the buttons beside it (pass
-  `fontSize` / `lineHeight` to match them; the Inspector passes `s(11)` and
+  `fontSize` / `lineHeight` to match them; the Inspect tab passes `s(11)` and
   `normal`, its small Buttons').
 - **Settings ▸ Text size** (the whole app) is separate; a panel's scale
   multiplies it.
@@ -292,7 +303,8 @@ Settings). Escape and the × are the other way out, always
   exceptions), for any file whose count of non-kind `<button>`s changes
   without the table there (`REMAINING_RAW_BUTTONS`) being updated, for any
   file using a token the palette does not define, and for a component type
-  or node role without its token.
+  or node role without its token, and for a ▾ on a button without
+  `aria-haspopup` (the ▾ rule, #936).
 - **`frontend/src/styles/showGraphColours.test.ts`** (vitest) holds every
   role token to a checked-in copy of show_graph's colours, and the text
   variants to the same hue as their role. Its partner,
@@ -303,7 +315,7 @@ Settings). Escape and the × are the other way out, always
 - **`frontend/e2e/style-sizes.spec.ts`** (Playwright, in the CI list) holds
   the heights of the swept areas' buttons and rows — Settings' footer,
   Move…, the file browser, the orientation offer, both toolbars, the
-  Inspector's port header and condition line, the Run panel's Run row,
+  Inspect tab's port header and condition line, the Run panel's Run row,
   trial × and Trial header, Learn's Start — to the numbers measured on the
   builds before each sweep, within 2px, and checks side-by-side buttons are
   level. A sweep that grows a row fails it.
@@ -330,8 +342,8 @@ the SVG that PsyNeuLink's own `show_graph` returns, drawn in its colours.
 
 ## New code
 
-Every area is swept (#1302): Settings and the dialogs, the Inspector, the
-Run and Learn panels, the toolbars, the code editor's header, Run State,
+Every area is swept (#1302): Settings and the dialogs, the Inspect tab, the
+Execute tab, the toolbars, the code editor's header, Run State,
 the graph, and the rest — the Components palette, Model
 Diagnostics, Graph ▸ Style, show_graph, the walkthrough bar, toasts, the
 combobox, the component types and projection edges, and `index.css`. In
@@ -340,7 +352,7 @@ buttons are kinds at the size the place needs, and a control that is not a
 kind keeps its own style on tokens and is named in `REMAINING_RAW_BUTTONS`
 in `styleConventions.test.ts`.
 
-**The Inspector's zoom.** The Inspector scales its text with its `TextSizeControl`, and
+**The Inspect tab's zoom.** The Inspect tab scales its text with its `TextSizeControl`, and
 its buttons scale with it: a `Button` there passes
 `style={{ fontSize: s(11) }}` (row-sized kinds, and the `tall`, `line`
 and `icon` sizes) or `s(13)` (primary and secondary, and `compact`) — the

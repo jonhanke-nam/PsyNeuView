@@ -16,6 +16,7 @@ import { sectionKey, useSectionFolds } from "./stores/sectionFoldsStore";
 import { useTrialSetRequest } from "./utils/trialSets";
 import { ShowGraphPanel } from "./components/inspector/ShowGraphPanel";
 import { ShowGraphTabNotice } from "./components/common/ShowGraphTabNotice";
+import { SettingsButtonNotice } from "./components/common/SettingsButtonNotice";
 import { useShowGraphTabStore } from "./stores/showGraphTabStore";
 import { SHOW_GRAPH_TAB_NOTE } from "./utils/showGraphTabSetting";
 import { DEVELOPER_LABEL_STYLE } from "./components/common/DeveloperBadge";
@@ -310,7 +311,7 @@ export default function App() {
                 secondMin={dockedRight ? 300 : 100}
                 collapsible="second"
                 paneId="pnv-pane-bottom"
-                paneName="the Inspector panel"
+                paneName="the tabs panel"
                 onToggle={() => setPanelVisibleOrExplain("bottom", !bottomVisible)}
                 handleTestId="bottom-panel-handle"
                 // Its tab hangs off the panel's top edge, centred left to right
@@ -355,14 +356,19 @@ export default function App() {
                               background: "var(--pnv-surface-muted)",
                             }}
                           >
+                            {/* #937: the tabs read Inspect and Execute; their test ids keep the code names. */}
                             <TabButton
-                              label="Inspector"
+                              label="Inspect"
+                              id="inspector"
+                              tip="Inspect tab: the selected node's or arrow's parameters, ports and scheduling"
                               active={bottomTab === "inspector"}
                               onClick={() => setBottomTab("inspector")}
                             />
                             {/* #868: Run, Learn and Run State, in one tab. */}
                             <TabButton
-                              label="Execution"
+                              label="Execute"
+                              id="execution"
+                              tip="Execute tab: run settings, results and stepping"
                               active={bottomTab === "execution"}
                               outOfDate={outOfDateTabs.has("execution")}
                               onClick={() => setBottomTab("execution")}
@@ -467,6 +473,8 @@ export default function App() {
         <OrientationOffer />
         {/* #856: once, for an existing user: where the show_graph tab went. */}
         <ShowGraphTabNotice />
+        {/* #936: once, for an existing user: the ⚙ is hidden now, and where Settings is. */}
+        <SettingsButtonNotice />
       </div>
     </ReactFlowProvider>
   );
@@ -521,6 +529,7 @@ function TabButton({
   tip,
   secondary = false,
   developer = false,
+  id,
 }: {
   label: string;
   active: boolean;
@@ -535,8 +544,10 @@ function TabButton({
   secondary?: boolean;
   /** #856: a tab there because of a developer's setting, drawn as DEVELOPER_LABEL_STYLE says. */
   developer?: boolean;
+  /** #937: the test id's name when the label was reworded (Inspect: tab-inspector). */
+  id?: string;
 }) {
-  const testId = `tab-${label.toLowerCase().replace(/\s+/g, "-")}`;
+  const testId = `tab-${(id ?? label).toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <button
       onClick={onClick}

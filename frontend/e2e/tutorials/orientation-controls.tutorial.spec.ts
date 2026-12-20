@@ -161,7 +161,7 @@ test.describe("The walkthrough bar's controls", () => {
     await expect(page.getByTestId("tour-continue")).toHaveCount(0);
 
     // Do the step: it is marked done, its words stay, and it waits.
-    await page.getByTestId("settings-button").click();
+    await page.getByTestId("app-menu-button").click();
     await expect(page.getByTestId("tour-done")).toBeVisible();
     await expect(bar).toHaveAttribute("data-done", "true");
     await page.waitForTimeout(2000);
@@ -193,7 +193,7 @@ test.describe("The walkthrough bar's controls", () => {
     await page.getByTestId("tour-pause").click();
     await expect(page.getByTestId("tour-pause")).toHaveText("Resume");
     await expect(page.getByTestId("tour-bar")).toHaveAttribute("data-paused", "true");
-    await page.getByTestId("settings-button").click();
+    await page.getByTestId("app-menu-button").click();
     await expect(instruction).toHaveText("✓ Done.");
     await page.waitForTimeout(2000);
     await expect(instruction).toHaveText("✓ Done.");
@@ -204,7 +204,7 @@ test.describe("The walkthrough bar's controls", () => {
     await expect(instruction).toHaveText(part.steps[1].instruct, { timeout: 5_000 });
     await expect(page.getByTestId("tour-bar")).toContainText("step 2 of");
 
-    // Skip: on to step 3 without clicking General.
+    // Skip: on to step 3 without opening Settings.
     await page.getByTestId("tour-skip").click();
     await expect(instruction).toHaveText(part.steps[2].instruct);
     await expect(page.getByTestId("settings-content-general")).toHaveCount(0);
@@ -240,7 +240,7 @@ test.describe("The walkthrough bar's controls", () => {
     await expect.poll(() => spoken(page)).toEqual([part.steps[0].say]);
 
     // The next step's caption is read as it shows.
-    await page.getByTestId("settings-button").click();
+    await page.getByTestId("app-menu-button").click();
     await page.getByTestId("tour-continue").click(); // a finished step waits for Next (#569)
     await expect(page.getByTestId("tour-instruction")).toHaveText(part.steps[1].instruct, { timeout: 5_000 });
     // Spoken with pronunciations.yaml's respellings (#1407); the caption on screen keeps the real word.

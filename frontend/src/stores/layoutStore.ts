@@ -144,7 +144,7 @@ export function isAnyPanel(v: unknown): v is AnyPanel {
 export const BLANK_LOAD_PANEL_OPTIONS: { id: AnyPanel; label: string }[] = [
   { id: "graph", label: "The graph" },
   { id: "code", label: "The code editor" },
-  { id: "bottom", label: "The Inspector panel" },
+  { id: "bottom", label: "The tabs panel" },
   { id: "palette", label: "The Components panel" },
 ];
 

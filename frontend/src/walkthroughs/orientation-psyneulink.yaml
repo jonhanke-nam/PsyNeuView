@@ -15,18 +15,28 @@ docs:
 view: nested                    # the view it was written for (#428)
 
 steps:
-  - id: open-settings
+  - id: open-app-menu
     anchor:
-      testid: settings-button
+      testid: app-menu-button
     instruct: >-
-      PsyNeuView runs your models with one PsyNeuLink at a time. Open Settings
-      (the gear) to see which.
+      PsyNeuView runs your models with one PsyNeuLink at a time. Click PsyNeuView, at the left of the toolbar, to find Settings, which says which.
     say: >-
       PsyNeuView uses one PsyNeuLink at a time. Settings says which.
     done:
+      visible: app-menu-list
+    act:
+      click: app-menu-button
+
+  - id: open-settings
+    anchor:
+      testid: app-menu-settings
+    instruct: Click Settings….
+    say: >-
+      Open Settings.
+    done:
       visible: settings-panel
     act:
-      click: settings-button
+      click: app-menu-settings
 
   - id: general
     anchor:

@@ -292,7 +292,7 @@ export function InspectorPanel() {
   // composition, arrow), as tall as the small Buttons it replaced.
   const textSizeControl = (
     <TextSizeControl
-      panel="Inspector"
+      panel="Inspect tab"
       scale={inspectorScale}
       onSmaller={zoomOut}
       onLarger={zoomIn}
@@ -2705,7 +2705,8 @@ function EnumParamRow({
             onClick={() => setCustomMode(false)}
             data-tip={choiceSet.help ?? "Switch to keyword dropdown"}
           >
-            ▾ Use keyword
+            {/* No ▾: it switches back to the keyword list, opening no menu (#936). */}
+            Use keyword
           </Button>
         )}
       </div>

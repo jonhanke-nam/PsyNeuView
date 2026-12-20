@@ -16,18 +16,28 @@ docs:
 view: nested                    # the view it was written for (#428)
 
 steps:
+  - id: open-app-menu
+    anchor:
+      testid: app-menu-button
+    instruct: >-
+      Settings is in the PsyNeuView menu, at the left of the toolbar: click PsyNeuView. In the Mac app, ⌘, opens the same window; there is only one.
+    say: >-
+      There is one Settings window, and the PsyNeuView menu opens it.
+    done:
+      visible: app-menu-list
+    act:
+      click: app-menu-button
+
   - id: open-settings
     anchor:
-      testid: settings-button
-    instruct: >-
-      Open Settings with the gear. In the Mac app, ⌘, opens the same window;
-      there is only one.
+      testid: app-menu-settings
+    instruct: Click Settings….
     say: >-
-      There is one Settings window, and the gear opens it.
+      Open Settings.
     done:
       visible: settings-panel
     act:
-      click: settings-button
+      click: app-menu-settings
 
   - id: general
     anchor:

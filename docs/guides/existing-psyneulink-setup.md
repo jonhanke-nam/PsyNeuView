@@ -55,7 +55,7 @@ one.
 
 Point **PsyNeuView** at the PsyNeuLink you already have.
 
-1. In PsyNeuView, click the **⚙** button in the toolbar.
+1. In PsyNeuView, choose **PsyNeuView ▾ ▸ Settings…** in the toolbar.
 2. The **Environment** section shows which PsyNeuLink is currently active — repo,
    branch, commit, path, version.
 3. Under **Change install**, choose the **editable local checkout** source and

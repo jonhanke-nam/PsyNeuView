@@ -52,12 +52,15 @@ function safeStorage(): Storage | null {
   }
 }
 
-/** Whether PsyNeuView saved anything here before: an existing user, not a new install. */
-export function hasEarlierPsyNeuViewKeys(storage: Reader): boolean {
+/**
+ * Whether PsyNeuView saved anything here before: an existing user, not a new
+ * install. `alsoIgnore`: keys a later once-only start (#936) writes itself.
+ */
+export function hasEarlierPsyNeuViewKeys(storage: Reader, alsoIgnore: readonly string[] = []): boolean {
   try {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key || key === SHOW_GRAPH_TAB_KEY || key === SHOW_GRAPH_NOTICE_KEY) continue;
+      if (!key || key === SHOW_GRAPH_TAB_KEY || key === SHOW_GRAPH_NOTICE_KEY || alsoIgnore.includes(key)) continue;
       if (PSYNEUVIEW_KEY_PREFIXES.some((p) => key.startsWith(p))) return true;
     }
   } catch {

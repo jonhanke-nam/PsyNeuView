@@ -372,7 +372,7 @@ export async function addLearning(opts: {
     },
     done,
   );
-  if (!err) useNotificationStore.getState().addNotification("success", `${done}. The Execution tab can train it now.`);
+  if (!err) useNotificationStore.getState().addNotification("success", `${done}. The Execute tab can train it now.`);
   return err;
 }
 

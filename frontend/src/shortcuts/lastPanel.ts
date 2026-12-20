@@ -29,7 +29,7 @@ export const LAST_PANEL_NOTICE_MS = 6000;
 const PANEL_NAMES: Record<LayoutPanel, string> = {
   graph: "the graph",
   code: "the code editor",
-  bottom: "the Inspector panel",
+  bottom: "the tabs panel",
 };
 
 const SHORTCUT_IDS: Record<LayoutPanel, string> = {
