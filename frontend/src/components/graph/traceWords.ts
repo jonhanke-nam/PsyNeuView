@@ -42,9 +42,42 @@ export function trialPosition(
   stepInTrial: number | null,
   stepsThisTrial: number,
 ): string | null {
+  const parts = trialPositionParts(trial, trials, stepInTrial, stepsThisTrial);
+  return parts && parts.short + parts.suffix;
+}
+
+/**
+ * The trial text in two parts, so the bar can drop the second when it has no
+ * room (#609): `short` is "Trial 1 of 5 · timestep 3 of 4", `suffix` is
+ * " in this trial" (empty when there is no timestep within the trial to count).
+ */
+export function trialPositionParts(
+  trial: number | null,
+  trials: number,
+  stepInTrial: number | null,
+  stepsThisTrial: number,
+): { short: string; suffix: string } | null {
   if (trials <= 1 || trial === null) return null;
-  const within = stepInTrial !== null ? `timestep ${stepInTrial + 1} of ${stepsThisTrial} in this trial` : null;
-  return `Trial ${trial + 1} of ${trials}` + (within ? ` · ${within}` : "");
+  const head = `Trial ${trial + 1} of ${trials}`;
+  if (stepInTrial === null) return { short: head, suffix: "" };
+  return { short: `${head} · timestep ${stepInTrial + 1} of ${stepsThisTrial}`, suffix: " in this trial" };
+}
+
+/**
+ * How much more room than the full words need the bar must have before it
+ * goes back from the short trial text to the full one (#609). Without it a
+ * width near the edge would flip the words back and forth.
+ */
+export const TRIAL_WORDS_HYSTERESIS_PX = 24;
+
+/**
+ * Whether the bar shows the trial text in full (#609). `available` is the
+ * bar's width; `neededFull` is the width one row needs with the full words.
+ * Full words stay while they fit; once shortened, they come back only with
+ * TRIAL_WORDS_HYSTERESIS_PX to spare.
+ */
+export function showFullTrialWords(available: number, neededFull: number, showingFull: boolean): boolean {
+  return showingFull ? neededFull <= available : neededFull + TRIAL_WORDS_HYSTERESIS_PX <= available;
 }
 
 /** The trial a timestep is in: the last boundary at or before it (boundaries rise). */
