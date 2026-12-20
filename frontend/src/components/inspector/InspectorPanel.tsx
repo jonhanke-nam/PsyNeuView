@@ -33,6 +33,7 @@ import { nodeNameProblem, sizeProblem, sizeText } from "@/utils/nodeNameSize";
 import { formatTraceValue } from "@/utils/traceValues";
 import {
   resolveOutputLabels,
+  resolveValueLabel,
   resolveInputLabels,
   labeledValueLines,
   expandMultiPort,
@@ -57,6 +58,7 @@ import { recordAction } from "@/utils/history";
 import { useModelAccess } from "@/hooks/useModelAccess";
 import type { EditGroup, LabelKind } from "@/utils/labelEdits";
 import { logSeries } from "@/utils/logSeries";
+import { portElementNames } from "@/utils/chartSeries";
 
 /**
  * Scroll the code editor to the line where a parameter is defined.
@@ -1423,14 +1425,23 @@ function TrajectoryCard({
     );
   }
 
-  // Per-dim series — same shape logic as ResultsChart so multi-row values
-  // ([[x,y]]) and flat ([x,y]) both work.
+  // Per-element series of every port (#615: it kept only the first, so the
+  // DDM's response time never showed) — the same series as the run charts.
   const series: number[][] = traj.series.map((vals) => vals.filter((v): v is number => v !== null));
 
-  // Element labels via #361 Layer 3 resolver (same source as the value pill).
-  const labels =
-    resolveOutputLabels(modelLabels, varName, undefined, outputPorts) ??
-    resolveOutputLabels(modelLabels, label, undefined, outputPorts);
+  // Element names via #361 Layer 3 resolver (same source as the value pill),
+  // per port; a node with several ports names each row by its port too.
+  const keys = [varName, label];
+  const portName = (p: number) =>
+    resolveValueLabel(modelLabels, varName, p) ?? resolveValueLabel(modelLabels, label, p) ?? outputPorts?.[p]?.name ?? `value[${p}]`;
+  const rowLabel = (k: number) => {
+    const { port, element, width } = traj.places[k];
+    const names = portElementNames(modelLabels, keys, outputPorts, port, width);
+    const name = names?.[element]?.trim() || null;
+    if (traj.ports === 1) return name ?? `[${element}]`;
+    const base = portName(port);
+    return width > 1 ? `${base} · ${name ?? `[${element}]`}` : name ? `${base} · ${name}` : base;
+  };
 
   return (
     <>
@@ -1456,10 +1467,11 @@ function TrajectoryCard({
         </span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        {series.map((vals, dim) => (
+        {/* A port element with no number in any trial has no line to draw. */}
+        {series.map((vals, dim) => vals.length > 0 && (
           <TrajectoryRow
             key={dim}
-            label={labels?.[dim] ?? `[${dim}]`}
+            label={rowLabel(dim)}
             values={vals}
             sFn={sFn}
           />

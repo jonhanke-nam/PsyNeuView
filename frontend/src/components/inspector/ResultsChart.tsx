@@ -1,149 +1,67 @@
 /**
- * Plotly charts for model execution results.
- * Shows per-node values across trials as line plots.
+ * The Run tab's trial-by-trial line charts (#615): every logged node's value
+ * by trial, and the Composition Output, one chart per output port.
+ *
+ * What they draw, and how, is utils/chartSeries.ts: every port of a node
+ * (Stroop's decision gives DECISION_VARIABLE and RESPONSE_TIME), element names
+ * and PsyNeuLink labels, the colour-blind-safe chart colours then grey, trials
+ * 1…N, and an Export ▾ menu on each chart.
  */
 
 import { useMemo } from "react";
-import Plot from "react-plotly.js";
-import { CHART_SERIES, paletteColor } from "@/utils/paletteColor";
-import { logSeries } from "@/utils/logSeries";
+import { useModelStore } from "@/stores/modelStore";
+import { nodeValueSeries, outputPortCharts, type ChartNode } from "@/utils/chartSeries";
+import { RunChartPlot } from "./RunChartPlot";
 
 interface NodeLog {
   trials: number[];
-  values: number[][][]; // trials × rows × cols
+  values: unknown[]; // per trial: a value, one row per port, or null
 }
 
 interface RunResults {
-  results: { trial: number; output: number[][] }[];
+  results: { trial: number; output: unknown; labels?: string[][] }[];
   outputNames?: string[]; // one name per output vector (#632)
+  outputPortNames?: (string | null)[]; // and the port it comes from (#615)
+  nodeOutputLabels?: Record<string, string[][][]>;
   logs: Record<string, NodeLog>;
   numTrials: number;
 }
 
-// Each node's line takes the next chart series colour (styles/palette.css).
-
 export function ResultsChart({ results }: { results: RunResults }) {
-  const traces = useMemo(() => {
-    const allTraces: any[] = [];
-    let colorIdx = 0;
-
-    for (const [nodeName, log] of Object.entries(results.logs)) {
-      const cleanName = nodeName.replace(/-\d+$/, "");
-      const color = paletteColor(CHART_SERIES[colorIdx % CHART_SERIES.length]);
-      colorIdx++;
-
-      // Each value is trials × [rows] × [cols]; a trial with no value is a
-      // gap, not a 0, and a log with no values at all draws nothing (#514).
-      const ls = logSeries(log.values);
-      if (!ls) continue;
-      const numDims = ls.dims;
-
-      for (let dim = 0; dim < numDims; dim++) {
-        const yValues = ls.series[dim];
-
-        allTraces.push({
-          // 1-indexed trial labels on the chart so "Trial 1" matches the
-          // trial nav button and pill tooltip; raw trial_num lives on the
-          // hover (Plotly's default hover prints x verbatim, which is what
-          // we want for cross-referencing PsyNeuLink state). #336 gap 5.
-          x: log.trials.map((t: number) => t + 1),
-          y: yValues,
-          type: "scatter",
-          mode: "lines+markers",
-          name: numDims > 1 ? `${cleanName}[${dim}]` : cleanName,
-          line: { color, width: 2, dash: dim > 0 ? "dot" : "solid" },
-          marker: { size: 5 },
-        });
-      }
-    }
-
-    return allTraces;
-  }, [results]);
-
-  // Also add output traces
-  const outputTraces = useMemo(() => {
-    if (!results.results || results.results.length === 0) return [];
-
-    const firstVector = (r: { output: unknown }) => (Array.isArray(r.output) ? r.output[0] : null);
-    const firstWithOutput = results.results.map(firstVector).find((v) => Array.isArray(v)) as unknown[] | undefined;
-    const numDims = firstWithOutput?.length ?? 1;
-    const outTraces: any[] = [];
-    // The chart plots the first output vector; name it by its source (#632).
-    const outLabel = results.outputNames?.[0] ?? "output";
-
-    for (let dim = 0; dim < numDims; dim++) {
-      outTraces.push({
-        // 1-indexed trial labels — see comment on the upper chart. #336 gap 5.
-        x: results.results.map((r) => r.trial + 1),
-        y: results.results.map((r) => {
-          const row = firstVector(r);
-          return Array.isArray(row) ? (row[dim] as number) ?? null : null;
-        }),
-        type: "scatter",
-        mode: "lines+markers",
-        name: numDims > 1 ? `${outLabel}[${dim}]` : outLabel,
-        line: { color: paletteColor("--pnv-text-body"), width: 3 },
-        marker: { size: 6 },
-      });
-    }
-
-    return outTraces;
-  }, [results]);
+  const storeNodes = useModelStore((s) => s.nodes);
+  const modelLabels = useModelStore((s) => s.modelLabels);
+  const nodes = useMemo(() => storeNodes.map((n) => (n.data ?? {}) as ChartNode), [storeNodes]);
+  const nodeSeries = useMemo(() => nodeValueSeries(results, nodes, modelLabels), [results, nodes, modelLabels]);
+  const outputCharts = useMemo(() => outputPortCharts(results, nodes, modelLabels), [results, nodes, modelLabels]);
 
   return (
-    <div>
-      <div
-        style={{
-          fontSize: "var(--pnv-fs-12)",
-          fontWeight: 600,
-          color: "var(--pnv-text-body)",
-          marginBottom: 6,
-          borderBottom: "1px solid var(--pnv-border-faint)",
-          paddingBottom: 3,
-        }}
-      >
-        Node Values by Trial
-      </div>
-      <Plot
-        data={traces}
-        layout={{
-          height: 250,
-          margin: { l: 50, r: 20, t: 10, b: 40 },
-          xaxis: { title: { text: "Trial" }, dtick: 1 },
-          yaxis: { title: { text: "Value" } },
-          legend: { orientation: "h", y: -0.3 },
-          font: { size: 11 },
-        }}
-        config={{ responsive: true, displayModeBar: false }}
-        style={{ width: "100%" }}
-      />
+    <div data-testid="results-charts">
+      <RunChartPlot title="Node Values by Trial" series={nodeSeries} yTitle="Value" testId="node-values-chart" plotHeight={220} />
 
-      <div
-        style={{
-          fontSize: "var(--pnv-fs-12)",
-          fontWeight: 600,
-          color: "var(--pnv-text-body)",
-          marginTop: 12,
-          marginBottom: 6,
-          borderBottom: "1px solid var(--pnv-border-faint)",
-          paddingBottom: 3,
-        }}
-      >
-        Composition Output
+      <div style={{ marginTop: 12 }} data-testid="composition-output-charts">
+        <div
+          style={{
+            fontSize: "var(--pnv-fs-12)",
+            fontWeight: 600,
+            color: "var(--pnv-text-body)",
+            marginBottom: 6,
+          }}
+        >
+          Composition Output
+        </div>
+        {outputCharts.map((chart, i) => (
+          <div key={i} style={{ marginBottom: 8 }}>
+            <RunChartPlot
+              title={`Composition Output · ${chart.title}`}
+              heading={<span style={{ fontWeight: 500 }}>{chart.title}</span>}
+              series={chart.series}
+              yTitle="Output"
+              testId={`composition-output-chart-${i}`}
+              plotHeight={150}
+            />
+          </div>
+        ))}
       </div>
-      <Plot
-        data={outputTraces}
-        layout={{
-          height: 200,
-          margin: { l: 50, r: 20, t: 10, b: 40 },
-          xaxis: { title: { text: "Trial" }, dtick: 1 },
-          yaxis: { title: { text: "Output" } },
-          legend: { orientation: "h", y: -0.3 },
-          font: { size: 11 },
-        }}
-        config={{ responsive: true, displayModeBar: false }}
-        style={{ width: "100%" }}
-      />
     </div>
   );
 }

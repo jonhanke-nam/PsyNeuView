@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logSeries, trialRow } from "./logSeries";
+import { logSeries, trialPorts } from "./logSeries";
 
 // #514: a run's log can hold a trial with no value (null). The chart read
 // null[0] and the page crashed to "Something went wrong".
@@ -27,10 +27,30 @@ describe("logSeries", () => {
     expect(logSeries([null, [[1, 2, 3]]])?.dims).toBe(3);
   });
 
-  it("trialRow", () => {
-    expect(trialRow(null)).toBeNull();
-    expect(trialRow(7)).toEqual([7]);
-    expect(trialRow([[1, 2]])).toEqual([1, 2]);
-    expect(trialRow([1, 2])).toEqual([1, 2]);
+  it("trialPorts", () => {
+    expect(trialPorts(null)).toBeNull();
+    expect(trialPorts(7)).toEqual([[7]]);
+    expect(trialPorts([[1, 2]])).toEqual([[1, 2]]);
+    expect(trialPorts([1, 2])).toEqual([[1, 2]]);
+    expect(trialPorts([[0.5], [12]])).toEqual([[0.5], [12]]);
+  });
+
+  // #615: a node with several ports kept only the first; Stroop's DDM logs
+  // [[decision_variable], [response_time]] and the response time was lost.
+  it("keeps every port of a multi-port value, port by port", () => {
+    const s = logSeries([[[0.5], [12]], [[-0.25], [30]]]);
+    expect(s?.ports).toBe(2);
+    expect(s?.dims).toBe(2);
+    expect(s?.series).toEqual([[0.5, -0.25], [12, 30]]);
+    expect(s?.places).toEqual([
+      { port: 0, element: 0, width: 1 },
+      { port: 1, element: 0, width: 1 },
+    ]);
+  });
+
+  it("keeps ports of different widths", () => {
+    const s = logSeries([[[1, 2], [3]]]);
+    expect(s?.series).toEqual([[1], [2], [3]]);
+    expect(s?.places.map((p) => [p.port, p.element, p.width])).toEqual([[0, 0, 2], [0, 1, 2], [1, 0, 1]]);
   });
 });
