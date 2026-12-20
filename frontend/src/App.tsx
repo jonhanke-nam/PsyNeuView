@@ -297,6 +297,10 @@ export default function App() {
             // (#933; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
             tabTestId="code-pane-toggle"
             tabCenterAt={codeTabCenter}
+            // Collapsed, a 16px gutter at the window's left holds the tab, so
+            // it never lies over the Components panel beside it (#933), as
+            // the bottom panel's gutter does at the foot (#418).
+            collapsedGutter={16}
             first={
               /* Stable handle for the editor pane: the guided walkthroughs point at it (#1310). */
               <div data-testid="code-editor-pane" style={{ height: "100%" }}>
