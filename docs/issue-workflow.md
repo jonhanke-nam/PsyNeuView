@@ -10,7 +10,7 @@ This page is the single source of truth for how that works. It applies to
 everyone who works on the project: people, Claude sessions and builders
 alike. The Mac app
 ([PsyNeuView-MacApp](https://github.com/jonhanke-nam/PsyNeuView-MacApp))
-follows the same rules. Tracked as a process in #709.
+follows the same rules.
 
 ## 1. Decisions
 

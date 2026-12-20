@@ -33,8 +33,7 @@ The file is the narrative record; the label is the filter; the comment keeps
 the issue's own history whole. (We deliberately don't use a single GitHub
 issue as the ledger — it gets noisy and is awkward to format.) The wider rules
 for keeping the record on the issue are in
-[Keeping the record on the issue](../issue-workflow.md). Tracked as a process
-in #709.
+[Keeping the record on the issue](../issue-workflow.md).
 
 ## A click on a menu's button, with another menu open, closed it again (2026-12-20)
 
