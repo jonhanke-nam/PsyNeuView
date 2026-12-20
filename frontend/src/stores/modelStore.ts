@@ -1314,21 +1314,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
       (c: any) => (c.childCompositions || []).length > 0,
     );
     const isFlatView = usesFlatPositions();
-    // #913: a layout made in the nested view only (EGO's shipped Library
-    // layout, hand-tuned in #385) also places the inlined view, which is the
-    // default: the outer nodes where it puts them, and each nested
-    // composition's frame where it puts the composition (keyed to the frame
-    // once the frames are made, below). Without this a model with a nested
-    // composition opened in Automatic even though it ships a layout. Not the
-    // PyTorch view, whose clusters are not the model's compositions.
-    const nestedForInlined =
-      isFlatView &&
-      !useGraphSettings.getState().pytorch &&
-      Object.keys(layout?.flatPositions ?? {}).length === 0 &&
-      Object.keys(layout?.positions ?? {}).length > 0;
-    const savedPositions: Record<string, { x: number; y: number }> = nestedForInlined
-      ? { ...layout!.positions }
-      : (isFlatView ? layout?.flatPositions : layout?.positions) || {};
+    const savedPositions = (isFlatView ? layout?.flatPositions : layout?.positions) || {};
 
     // #614: on a genuinely fresh open, restore the model's saved layout —
     // open in Custom when the sidecar carries positions, Auto otherwise. Only
@@ -2121,20 +2107,6 @@ export const useModelStore = create<ModelState>((set, get) => ({
       if (framed !== nodes) {
         nodes.length = 0;
         nodes.push(...framed);
-      }
-    }
-    // #913: a nested-view layout read for the inlined view puts each frame
-    // where it put the composition. The members keep the layout's own
-    // arrangement inside their frame (their positions are frame-relative).
-    if (nestedForInlined) {
-      for (const n of nodes) {
-        if (!n.id.startsWith("cluster::")) continue;
-        const comp = n.id.slice("cluster::".length).split("\u241f").pop()!.replace(/-\d+$/, "");
-        const at = savedPositions[comp];
-        if (at) {
-          savedPositions[n.id] = at;
-          delete savedPositions[comp];
-        }
       }
     }
 
