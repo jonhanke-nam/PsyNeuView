@@ -55,7 +55,9 @@ async function layoutMenu(page: Page, testId: string) {
 }
 
 async function openAppearance(page: Page) {
-  await page.getByTestId("settings-button").click();
+  // PsyNeuView ▾ ▸ Settings…: this spec doesn't use the harness that shows the ⚙ (#936).
+  await page.getByTestId("app-menu-button").click();
+  await page.getByTestId("app-menu-settings").click();
   await expect(page.getByTestId("settings-panel")).toBeVisible();
   await page.getByTestId("settings-section-appearance").click();
 }

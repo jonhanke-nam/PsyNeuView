@@ -212,6 +212,15 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("open-menu-list")).toBeHidden();
 
+    // With one menu open, a click on another menu's button opens that one:
+    // the pointer's arrival opens it, and the click must not close it again.
+    await page.getByTestId("open-menu").click();
+    await expect(page.getByTestId("open-menu-list")).toBeVisible();
+    await page.getByTestId("app-menu-button").click();
+    await expect(page.getByTestId("app-menu-list")).toBeVisible();
+    await expect(page.getByTestId("open-menu-list")).toBeHidden();
+    await page.keyboard.press("Escape");
+
     // A second click on the open menu's button closes it.
     await page.getByTestId("layout-menu-button").click();
     await expect(page.getByTestId("layout-menu-list")).toBeVisible();
