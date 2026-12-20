@@ -58,6 +58,9 @@ outline and get a pale-blue fill with a blue ring, and in the Execution tab the
 current trial's card marks their rows in the same blue and dims the rows not
 reached yet. A collapsed composition shows the highlight when a node inside it
 runs.
+With the code editor open, the code of the nodes that run at the step is
+marked in the same blue, and scrolled into view; the mark goes when you clear
+the trace.
 
 ![Node value pills on the canvas while stepping](assets/debugger/02-graph-values.png)
 
