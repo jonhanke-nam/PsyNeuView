@@ -643,8 +643,9 @@ first: pixel noise alone changes most of them.
   `graph-click-conventions.spec.ts` and `narration-voice-setting.spec.ts` do.
   `host-platform.spec.ts` fails if the mismatch comes back.
 - **Log what CI catches** — when a CI failure turns out to be a real bug, add a
-  row to [ci/catches.md](ci/catches.md) in the fixing PR and apply the
-  `ci-caught` label (`gh issue list --label ci-caught`).
+  row to [ci/catches.md](ci/catches.md) in the fixing PR, apply the
+  `ci-caught` label (`gh issue list --label ci-caught`) and comment on the
+  issue. See [Keeping the record on the issue](issue-workflow.md).
 - **Keep this doc current** when suites or workflows change.
 
 ## Current footprint
