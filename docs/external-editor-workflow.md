@@ -119,7 +119,7 @@ before you rely on them:
 - **Typing in PsyNeuView does not write your file.** The canvas follows what you
   type, but the graph is built from a private copy — your `.py` changes when you
   Save, and not before ([#1029](https://github.com/jonhanke-nam/PsyNeuView/issues/1029)).
-  Inspector and canvas edits are the exception: those are deliberate actions and
+  Edits in the Inspect tab and on the canvas are the exception: those are deliberate actions and
   are written straight away, committing any unsaved code-editor text with them.
 
 Together those make the round trip safe, but the habit that avoids all surprises

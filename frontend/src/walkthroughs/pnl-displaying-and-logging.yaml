@@ -85,7 +85,7 @@ steps:
     anchor:
       testid: trace-next-step
     instruct: >-
-      The Run Timestep bar, at the top of the bottom panel, steps through the run one
+      The Run Timestep bar, at the top of the tabs panel, steps through the run one
       timestep at a time, the Primer's time_step, and counts the timesteps and the
       trials as it goes. Press ▶ to take a step.
     say: >-
@@ -129,7 +129,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Back in the Execution tab, each run is kept as a record under the results,
+      Back in the Execute tab, each run is kept as a record under the results,
       with Re-run, and export as JSON or YAML: every node's value on every
       trial, in a file. The Primer gets the same from its log as a numpy
       array, a dictionary, or CSV.

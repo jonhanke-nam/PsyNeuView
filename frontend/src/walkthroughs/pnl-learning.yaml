@@ -71,7 +71,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Under Learning, in the Execution tab, the demo opens with xor_training: the four XOR cases
+      Under Learning, in the Execute tab, the demo opens with xor_training: the four XOR cases
       and their targets, for 250 epochs. Train it. At the default learning
       rate, 0.05, the outputs hardly move: all four end near 0.5, and the
       error at target is about 0.255. The network hasn't learned XOR yet.

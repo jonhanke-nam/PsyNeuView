@@ -134,7 +134,7 @@ for (const model of MODELS) {
     expect(fitted.zoom).toBe(first.zoom);
 
     // Make the bottom panel taller: it re-fits to the new size.
-    const line = page.getByTestId("bottom-panel-handle").getByRole("separator", { name: "Resize the Inspector panel" });
+    const line = page.getByTestId("bottom-panel-handle").getByRole("separator", { name: "Resize the tabs panel" });
     await line.focus();
     for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowUp");
     await expect.poll(async () => (await placement(page)).panel.height).toBeGreaterThan(fitted.panel.height + 20);

@@ -41,7 +41,7 @@ save it.
 
 1. **Open or create.** Open a reference model, open a `.py` from a path, or
    start building on the canvas.
-2. **Edit** — through the inspector, the canvas, or the built-in code editor.
+2. **Edit** — through the Inspect tab, the canvas, or the built-in code editor.
    All three change the same underlying source.
 3. **Run**, look at the results, adjust, run again.
 4. **Save.** Your `.py` is written, and the layout and element-names files land beside
@@ -104,7 +104,7 @@ untouched, and PsyNeuView simply won't notice changes until it reconnects.
 | Change | Made in PyCharm | Made in PsyNeuView |
 | --- | --- | --- |
 | Add or remove a mechanism | Appears on the canvas | Written into your `.py` |
-| Change a parameter | Appears in the inspector | Written into your `.py` |
+| Change a parameter | Appears in the Inspect tab | Written into your `.py` |
 | Move a node, save a layout | — | Companion file only; PyCharm's `.py` untouched |
 | Name a vector dimension | — | Companion file only |
 
@@ -127,7 +127,7 @@ a mechanism in PyCharm and it appears where the layout engine thinks it belongs,
 among the nodes you positioned — and an unrelated edge may take a new route
 around it. Nothing you touched moved, but the picture did.
 
-Select anything and the inspector says which kind it is — *placed by you* or
+Select anything and the Inspect tab says which kind it is — *placed by you* or
 *placed automatically*, *shaped by you* or *routed automatically*. Dragging
 something is what turns the second into the first.
 
@@ -143,11 +143,11 @@ from a private copy of what you've typed. Your file changes when you **Save**
 (⌘S, or File ▸ Save), and not before. So PsyNeuView never writes the file
 PyCharm has open unless you asked it to.
 
-**Inspector and canvas edits do write, immediately.** Changing a parameter or
+**Edits in the Inspect tab and on the canvas do write, immediately.** Changing a parameter or
 renaming a node is a deliberate action, so it goes straight to the `.py` — and
 it commits any unsaved code-editor text along with it, since the change is
 applied to the file. If you have unfinished edits in the code panel, finish them
-before reaching for the inspector.
+before reaching for the Inspect tab.
 
 **If you edit both at once, you'll be asked.** When the file changes on disk
 while you have unsaved changes in PsyNeuView, the two versions have genuinely

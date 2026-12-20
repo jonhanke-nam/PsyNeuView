@@ -19,7 +19,7 @@ The short version:
   a **working copy**. You edit the copy; the bundled original is never
   touched.
 - Any model can be **locked** so that nothing in PsyNeuView changes it — not
-  the graph, not the inspector, not the code editor — which is for teaching
+  the graph, not the Inspect tab, not the code editor — which is for teaching
   and for curated models. Moving nodes around is still fine. That includes a
   model in your own PsyNeuLink checkout, so you can protect one model while
   the rest of the checkout stays editable.
@@ -34,7 +34,7 @@ The short version:
 `.py` you open with **Open from path…** are ordinary files of yours. They open
 in place, so the file in the editor *is* the file on disk.
 
-- **Can you edit it?** Yes: on the canvas, in the inspector, and in the code
+- **Can you edit it?** Yes: on the canvas, in the Inspect tab, and in the code
   editor.
 - **What Save does:** writes your changes back to that file, then reloads the
   model. Save is greyed out until there is something unsaved; the orange dot
@@ -70,7 +70,7 @@ activity**, 10 by default, from 2 to 600
 
 - **When it saves:** N seconds after your last edit to the code, if there
   are unsaved changes. Each edit starts the wait over. (Edits made from the
-  graph or the inspector are written when you make them, with or without
+  graph or the Inspect tab are written when you make them, with or without
   autosave, as before.) It is exactly a press of
   Save: the same check that the file hasn't changed on disk, the same error
   messages if it fails.
@@ -243,7 +243,7 @@ it by accident: a model used in a class, a curated reference model, a
 colleague's file you opened to read. For that, a model can be **locked**.
 
 - **What it does:** while locked, nothing in PsyNeuView changes the model.
-  The graph and the inspector can't — no adding, deleting or connecting
+  The graph and the Inspect tab can't — no adding, deleting or connecting
   nodes, no parameter or function edits, no renames, no port or condition
   changes — and neither can the **code editor**: it goes read only, and
   [says why if you try to type](#when-you-try-to-type-in-a-read-only-file),
@@ -306,7 +306,7 @@ every computer and everyone who opens it in PsyNeuView.
 There are two levels:
 
 - **`# PsyNeuView: protected`** — the model opens **read only**, as a locked
-  one does: the graph, the inspector and the code editor can't change it, and
+  one does: the graph, the Inspect tab and the code editor can't change it, and
   PsyNeuView refuses a write from any of them. The line under the model's
   name says **read only**, and the editor says why if you try to type. The
   usual unlock works — click the model's name and choose **Unlock this
@@ -439,14 +439,14 @@ against.
 
 | What you opened | Can you edit it? | What Save does | How to change the rule |
 |---|---|---|---|
-| A file of yours: My Project Folder, a catalog, Open from path… | Yes | Writes the file | Lock it (File ▸ Lock this model) to keep the graph and inspector from changing it |
+| A file of yours: My Project Folder, a catalog, Open from path… | Yes | Writes the file | Lock it (File ▸ Lock this model) to keep the graph and the Inspect tab from changing it |
 | PsyNeuLink Library or Examples, from **your own checkout** | Yes, by default | Writes the file in your checkout | Click the model's name and choose Turn off edits to this checkout, or Allow edits to this checkout; lock one model with File ▸ Lock this model. The checkout's rule comes first, then the lock |
 | PsyNeuLink Library, from a **managed** PsyNeuLink (Latest development, Official release, kept release) | No: read only | Nothing to save; a write is refused | Select your own checkout in Settings ▸ Developer, or Save a copy as… `.py` |
 | PsyNeuLink Examples, from a managed PsyNeuLink | Yes, in a fresh working copy | Writes the working copy, which the next open replaces | Save a copy as… `.py` to keep it |
 | A Reference Model | Yes, in a working copy that keeps your edits | Writes the working copy; the bundled original is never written | Delete the working copy to start over from the bundle |
 | A Demo Model | Yes, in a working copy that starts fresh each open | Writes the working copy; File ▸ Reset this demo model restores it | Save a copy as… `.py` to keep it |
 | A `.pnlproject` bundle | Yes | Writes back into the bundle | Save a copy as… to make another bundle |
-| Any of the above, locked (except a managed PsyNeuLink, which is read only already) | No: not the graph, the inspector or the code editor. Moving nodes is still fine | Nothing to save; a write is refused. Save a copy as… still works | Unlock this model in the model card (click the name), File ▸ Unlock this model, or the Unlock button in the editor (in a protected checkout, allow edits to the checkout first) |
+| Any of the above, locked (except a managed PsyNeuLink, which is read only already) | No: not the graph, the Inspect tab or the code editor. Moving nodes is still fine | Nothing to save; a write is refused. Save a copy as… still works | Unlock this model in the model card (click the name), File ▸ Unlock this model, or the Unlock button in the editor (in a protected checkout, allow edits to the checkout first) |
 | A file whose header says `# PsyNeuView: protected` | No, until you unlock it; then yes, on this computer | Nothing to save while protected; a write is refused | Unlock it like a locked model; PsyNeuView remembers that per file on this computer. The line stays in the file |
 | A file whose header says `# PsyNeuView: protected permanently` | No, and PsyNeuView offers no unlock | Nothing to save; a write is refused. Save a copy as… writes an unprotected copy | Remove the line outside PsyNeuView (another editor, git) |
 

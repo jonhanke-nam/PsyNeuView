@@ -67,7 +67,7 @@ press and no import step.
 ## 4. Arrange and label — and notice what *doesn't* change
 
 Drag the nodes into an arrangement you like. Name a few vector dimensions in the
-inspector.
+Inspect tab.
 
 Look at `model.py` in PyCharm: **unchanged.** Layout and element names went to
 companion files beside it (`model.pnlview.json`, `model.elements.yaml`). This is
@@ -76,7 +76,7 @@ touches the file PyCharm is editing.
 
 ## 5. Edit in PsyNeuView, and see it in PyCharm
 
-Now the other direction. Change something here — a parameter in the inspector,
+Now the other direction. Change something here — a parameter in the Inspect tab,
 or the source in the code panel.
 
 ![After editing in PsyNeuView, the change is in the file on disk](assets/two-headed/03-edited-here.png)
@@ -86,8 +86,8 @@ assuming it has no unsaved changes of its own — if it does, it asks you first
 ("File Cache Conflict").
 
 > **Worth knowing:** typing in PsyNeuView's code panel updates the canvas but
-> does **not** write your file — that happens when you Save. An inspector or
-> canvas edit does write immediately, and commits any unsaved code-panel text
+> does **not** write your file — that happens when you Save. An edit in the Inspect tab or
+> on the canvas does write immediately, and commits any unsaved code-panel text
 > along with it, because the change is applied to the file itself.
 
 ## 6. Run it

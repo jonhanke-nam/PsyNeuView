@@ -210,6 +210,8 @@ export function ResultsGrid({
           kind="small"
           size="tall"
           data-testid="run-grid-columns"
+          // It opens the column list: the ▾ rule (#936).
+          aria-haspopup="dialog"
           aria-expanded={choosing}
           onClick={() => setChoosing((o) => !o)}
           data-tip="Choose which nodes are columns"

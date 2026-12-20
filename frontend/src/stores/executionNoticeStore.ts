@@ -183,6 +183,6 @@ export function summary(e: Ended): string {
     case "stopped":
       return `Stopped at ${clockTime(e.endedAt)} after ${duration(e.elapsedS)}${of}.`;
     default:
-      return `Ended with an error at ${clockTime(e.endedAt)}, after ${duration(e.elapsedS)}. The Execution tab says why.`;
+      return `Ended with an error at ${clockTime(e.endedAt)}, after ${duration(e.elapsedS)}. The Execute tab says why.`;
   }
 }

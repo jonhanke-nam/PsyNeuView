@@ -28,7 +28,8 @@ come to show different things. These rules keep that from happening again
    shows the server's own log; Open API docs; Copy backend URL), and on a
    hosted PsyNeuView none of the server's log.
 6. **The menu bars match** (owner, 2026-12-11): the page's toolbar reads
-   `PsyNeuView ▾ ⚙ File ▾ Edit ▾ View ▾ … Help ▾`. PsyNeuView ▾ is
+   `PsyNeuView ▾ File ▾ Edit ▾ View ▾ … Help ▾` (a ⚙ after PsyNeuView ▾ only when
+   Settings ▸ Appearance ▸ Toolbar ▸ Show Settings button is on, #936). PsyNeuView ▾ is
    About PsyNeuView (with the versions), Check for Updates… (Mac app),
    Settings… ⌘,, a divider, Tutorials ▸, a divider, Restart PsyNeuView (Mac app; asks first about
    unsaved changes) and Restart model engine; Help ▾ is Tutorials ▸,
@@ -77,9 +78,9 @@ come to show different things. These rules keep that from happening again
 
 ## Settings
 
-1. **One Settings surface:** PsyNeuView's Settings. The ⚙ button (next to the
-   app name) and, in the Mac app, **Settings… ⌘,** open it (#109: not a menu row as
-   well, one obvious way in). The Mac app has no settings UI of its own.
+1. **One Settings surface:** PsyNeuView's Settings. **PsyNeuView ▾ ▸ Settings…** (and, in the Mac app,
+   **Settings… ⌘,**) opens it; the ⚙ beside the app name does too when
+   Appearance ▸ Toolbar ▸ Show Settings button is on (off by default, #936). The Mac app has no settings UI of its own.
 2. **One control per setting.** A setting has exactly one home and one
    control. A second way to change it is a bug. The one allowed exception is
    a *simple view* of a Developer setting, which edits the same value
@@ -147,7 +148,7 @@ How the app looks and feels, remembered per browser:
 - **Show tags beside the model name** (#599) — off by default: the toolbar shows the model's name and one quiet line (file, source, "read only"), and a click on the name shows the rest; on, the format, the lock, the PsyNeuLink source and autosave are tags beside the name
   - the unsaved dot, "read only", autosave that isn't saving and editing your own PsyNeuLink checkout show either way
 - **Node tags** — whether a node whose declaration can't be edited shows its small "view only" tag: Hidden, as in show_graph (default) or Shown (#211)
-  - the node's hover text and the Inspector's notice say it either way; the type and role tags are the graph toolbar's Nodes ▾ ▸ Type and role tags (#122, #607)
+  - the node's hover text and the Inspect tab's notice say it either way; the type and role tags are the graph toolbar's Nodes ▾ ▸ Type and role tags (#122, #607)
 - **Automatic layout** — how models are arranged when they have no layout of your own: Standard (default; "Like show_graph" until #607: where PsyNeuLink's show_graph() puts each node, with its edges, #24; edges show_graph draws on top of each other are nudged apart by a few units, #389), Layered, and in Developer mode Radial or Force (#19, #607). A style picked in the graph toolbar's Automatic ▾ is for that model only
   - Smooth is the default line style (#41); picking a style no longer changes the line style chosen in Lines ▾ (#607)
   - the toolbar's layout menu switches the open model
@@ -158,8 +159,8 @@ How the app looks and feels, remembered per browser:
 - **Components panel** — how the panel starts, at every launch (#858): Closed (icon strip) (default since #345) or Open (word list) (#113)
   - the arrow tab on the panel's right edge (‹ folds it to the strip, › opens the full panel, #418) switches it for the session only
   - **Show favorite and recently used components in the icon strip**, off by default: the strip shows the category menus under an "All" heading, and with this on, your favourites and recent picks below them under "Recent" (#372)
-- **Panels** (#215) — **Allow a blank screen**, off by default: on, the graph, the code editor and the Inspector panel can all be hidden, with a hint on the blank screen saying how to bring one back; off, the last of them stays, with the notice (#213), and turning it off while blank brings the graph back
-  - **Panels to open when a model loads on a blank screen** — the graph (default), the code editor, the Inspector panel, the Components panel; greyed out while the first is off; one of the first three stays ticked
+- **Panels** (#215) — **Allow a blank screen**, off by default: on, the graph, the code editor and the tabs panel can all be hidden, with a hint on the blank screen saying how to bring one back; off, the last of them stays, with the notice (#213), and turning it off while blank brings the graph back
+  - **Panels to open when a model loads on a blank screen** — the graph (default), the code editor, the tabs panel, the Components panel; greyed out while the first is off; one of the first three stays ticked
 - *Not here:* **Learning** and **Controller** (#527) — what the graph shows — are one value each for the canvas and the show_graph tab: the graph toolbar's **Show ▾** and the show_graph tab's checkboxes both change it. Learning starts hidden and the controller shown, as in show_graph; with either off, a one-line notice above the canvas says what is hidden, with a button to show it
   - listed under `elsewhere` in the inventory
 - *Not here:* **Show ports** (#112) is the one switch in the graph toolbar's **Nodes ▾** (#123, #607) — off by default, it shows the port dots on the graph and the Ports section in Components, and is remembered per browser

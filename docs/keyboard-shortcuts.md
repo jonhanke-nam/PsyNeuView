@@ -69,14 +69,14 @@ Canvas controls, #289), not a shortcut.
 | Save model | `model.save` | ⌘S | Ctrl+S | File | Apple HIG: File ▸ Save |
 | Undo | `history.undo` | ⌘Z | Ctrl+Z | Edit | Apple HIG: Edit ▸ Undo. Covers the whole model, so it also wins inside the code editor |
 | Redo | `history.redo` | ⇧⌘Z | Ctrl+Shift+Z | Edit | Apple HIG: Edit ▸ Redo |
-| Stop the run, the learning or the assistant | `app.stop` | ⌘. | Ctrl+. | Edit | Apple HIG: ⌘. cancels an operation in progress. Stops a model run or a training in the Execution tab, as Stop run and Stop learning do ([#681](https://github.com/jonhanke-nam/PsyNeuView/issues/681), [#882](https://github.com/jonhanke-nam/PsyNeuView/issues/882)), or else, with the experimental AI assistant on, its answer ([#179](https://github.com/jonhanke-nam/PsyNeuView/issues/179)). Works while typing; passes the key on when nothing is running |
-| Run the model | `execution.run` | ⌘Enter | Ctrl+Enter | Edit | RStudio, Jupyter and MATLAB run on ⌘Enter. Does what the Execution tab's Run button does, and shows that tab; passes the key on when Run is grayed out. Not in ordinary fields (the diary's note box sends on it); in the code editor it replaces "insert blank line" (End then Enter still does that). Its tooltip names the key ([#885](https://github.com/jonhanke-nam/PsyNeuView/issues/885)) |
-| Learn (train the model) | `execution.learn` | ⇧⌘Enter | Ctrl+Shift+Enter | Edit | RStudio: ⌘Enter runs, ⇧⌘Enter runs the whole script; Jupyter and MATLAB run on ⌘Enter too, so the shifted key is the heavier run. Does what the Execution tab's Learn button does, and shows that tab; passes the key on when Learn is grayed out. Not in ordinary fields; works in the code editor. Its tooltip names the key ([#868](https://github.com/jonhanke-nam/PsyNeuView/issues/868)) |
+| Stop the run, the learning or the assistant | `app.stop` | ⌘. | Ctrl+. | Edit | Apple HIG: ⌘. cancels an operation in progress. Stops a model run or a training in the Execute tab, as Stop run and Stop learning do ([#681](https://github.com/jonhanke-nam/PsyNeuView/issues/681), [#882](https://github.com/jonhanke-nam/PsyNeuView/issues/882)), or else, with the experimental AI assistant on, its answer ([#179](https://github.com/jonhanke-nam/PsyNeuView/issues/179)). Works while typing; passes the key on when nothing is running |
+| Run the model | `execution.run` | ⌘Enter | Ctrl+Enter | Edit | RStudio, Jupyter and MATLAB run on ⌘Enter. Does what the Execute tab's Run button does, and shows that tab; passes the key on when Run is grayed out. Not in ordinary fields (the diary's note box sends on it); in the code editor it replaces "insert blank line" (End then Enter still does that). Its tooltip names the key ([#885](https://github.com/jonhanke-nam/PsyNeuView/issues/885)) |
+| Learn (train the model) | `execution.learn` | ⇧⌘Enter | Ctrl+Shift+Enter | Edit | RStudio: ⌘Enter runs, ⇧⌘Enter runs the whole script; Jupyter and MATLAB run on ⌘Enter too, so the shifted key is the heavier run. Does what the Execute tab's Learn button does, and shows that tab; passes the key on when Learn is grayed out. Not in ordinary fields; works in the code editor. Its tooltip names the key ([#868](https://github.com/jonhanke-nam/PsyNeuView/issues/868)) |
 | Start or stop voice input | `voice.dictate` | ⇧⌘D | Ctrl+Shift+D | Edit | macOS keeps its own dictation key (the microphone key, or Fn twice), so this is PsyNeuView's: D for dictate ([#617](https://github.com/jonhanke-nam/PsyNeuView/issues/617)). Works while typing, into the box that has focus; passes the key on when voice input is off (Settings ▸ General ▸ Voice input) |
-| Show Inspector | `inspector.focus` | ⌘I | Ctrl+I | View | Apple HIG: Show Inspector (Xcode, Pages, Keynote) |
+| Show the Inspect tab | `inspector.focus` | ⌘I | Ctrl+I | View | Apple HIG: Show Inspector (Xcode, Pages, Keynote) |
 | Show or hide the graph | `layout.toggleGraph` | ⌘1 | Ctrl+1 | View | Xcode: ⌘1–⌘9 show its navigators ([#191](https://github.com/jonhanke-nam/PsyNeuView/issues/191)). A browser keeps it |
 | Show or hide the code editor | `layout.toggleCode` | ⌘2 | Ctrl+2 | View | As above |
-| Show or hide the Inspector panel | `layout.toggleBottom` | ⌘3 | Ctrl+3 | View | As above |
+| Show or hide the tabs panel | `layout.toggleBottom` | ⌘3 | Ctrl+3 | View | As above |
 | Open or fold the Components panel | `layout.togglePalette` | ⌘4 | Ctrl+4 | View | As above. Does what the panel's edge tab does: opens it, or folds it to the icon strip; it never hides it ([#553](https://github.com/jonhanke-nam/PsyNeuView/issues/553)) |
 | Fit the graph to the window | `view.fitGraph` | ⌘9 | Ctrl+9 | View | Preview: View ▸ Zoom to Fit ([#289](https://github.com/jonhanke-nam/PsyNeuView/issues/289)). A browser keeps it |
 | Fit the graph to the window (second key) | `view.fitGraphShift` | ⇧1 | Shift+1 | View | Figma, Sketch: the key that reaches the page in a browser. Matches the physical 1 key; never while typing |
@@ -93,7 +93,7 @@ does:
 
 - **File ▸ Save**: ⌘S.
 - **Edit ▸ Undo**: ⌘Z. **Edit ▸ Redo**: ⇧⌘Z.
-- **View ▸ Graph canvas, Code editor, Inspector / tabs, Components panel
+- **View ▸ Graph canvas, Code editor, Tabs panel, Components panel
   (open)**: ⌘1 to ⌘4.
 - **View ▸ Fit the graph**: ⌘9 and ⇧1. **View ▸ Actual size**: ⌘0.
 

@@ -25,7 +25,7 @@ Under the name, **Start from** picks what the model begins as:
   model* rather than showing an error.
 - **Simple pathway (input → output)**: two `TransferMechanism`s,
   **input_node → output_node**, wired by a `MappingProjection`. Runnable at
-  once — switch to the **Execution** tab and run it (see
+  once — switch to the **Execute** tab and run it (see
   [Running a model](02-running-a-model.md)).
 
 The canvas shows the graph and the **Code Editor** shows the generated
@@ -83,7 +83,7 @@ component…** opens the panel with its search box ready to type in.
 > finds it even though the list says `Transfer`.
 
 New components arrive under a generated name — `New_TransferMechanism_1`, and so
-on — which you can change in the [inspector](05-editing-inspector.md). The
+on — which you can change in the [Inspect tab](05-editing-inspector.md). The
 canvas and the Code Editor update together: the node appears, its declaration is
 written into the source, and it's added to the composition.
 
@@ -98,7 +98,7 @@ written into the source, and it's added to the composition.
   parameter to control or which port to gate, and a learning mechanism is
   dropped on an arrow.
 - **Customize** any node's parameters, ports, or function — see
-  [Editing via the inspector](05-editing-inspector.md) and
+  [Editing in the Inspect tab](05-editing-inspector.md) and
   [Editing via the code editor](06-editing-code.md).
 
 ---

@@ -11,7 +11,7 @@ file and no new format: the code stays the one place your model lives, and
 the same sets work when you run the file outside PsyNeuView.
 ([#673](https://github.com/jonhanke-nam/PsyNeuView/issues/673))
 
-## A trial set for the Execution tab
+## A trial set for the Execute tab
 
 A Run set is a dictionary in the shape `Composition.run` takes: each input
 node, then its list of trials.
@@ -106,7 +106,7 @@ app it opens the Mac's own file picker. Before anything changes you see a
 preview: the trials by node, or, when something is wrong, the file's rows
 with each problem marked by its row and column. Then you choose:
 
-- **Load into the Execution tab** (or Learning section): the trials become the tab's
+- **Load into the Execute tab** (or Learning section): the trials become the tab's
   typed trials. Nothing is written into the code.
 - **Save as a set in the code**: the trials are written as a set, named as
   you choose.
@@ -155,15 +155,15 @@ task_input: [color naming, color naming]
 **Export as YAML** and **Export as CSV** write these same shapes, so an
 exported file imports again unchanged.
 
-## In the Inspector
+## In the Inspect tab
 
-Select an input node and the Inspector's **Trial sets** card lists the sets
-that give it values, with how many trials each. **Open in the Execution tab** (or
+Select an input node and the Inspect tab's **Trial sets** card lists the sets
+that give it values, with how many trials each. **Open in the Execute tab** (or
 the Learning section, for a training set) shows that tab with the set chosen.
 
 ## Results and changed trials
 
-The results in the Execution tab are from the trials that ran. If you choose
+The results in the Execute tab are from the trials that ran. If you choose
 another set, or change a trial, after a run, the results are dimmed and
 marked out of date, as they are when you edit the model's code. **Run
 again** runs the trials shown; putting the same trials back makes the

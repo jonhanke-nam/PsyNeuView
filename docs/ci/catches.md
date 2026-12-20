@@ -21,6 +21,21 @@ The file is the narrative record; the label is the filter. (We deliberately
 don't use a single GitHub issue as the ledger — it gets noisy and is awkward to
 format.) Tracked as a process in #709.
 
+## A click on a menu's button, with another menu open, closed it again (2026-12-20)
+
+**Caught by:** the `tutorials` gate on PR #945 (#936), in
+`orientation.tutorial.spec.ts`. Part 4 (Saving) now reaches Settings through
+PsyNeuView ▾ ▸ Settings…, straight after steps inside the File menu. The next
+step's ring never appeared, because the PsyNeuView menu was closed.
+
+**Real bug, not a flaky test.** With one toolbar menu open, moving the
+pointer onto another menu's button opens that menu, as a menu bar should.
+The click that follows then toggled it, so it closed again. Anyone who
+clicked PsyNeuView ▾ (or Edit ▾, View ▾…) while File ▾ was open saw nothing
+happen. The fix is in `menuBar.tsx`: a click on a button the pointer has just
+opened by hovering keeps the menu open. `toolbar-menu-bar.spec.ts` now
+checks it: with File ▾ open, a click on PsyNeuView ▾ opens it.
+
 ## A deleted review record and backup read as "not broken" (2026-12-17)
 
 **Caught by:** `backend pytest (assistant on)` on PR #841, the sandboxed

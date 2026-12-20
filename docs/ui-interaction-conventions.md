@@ -186,7 +186,7 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   round when the panel opens. It is drawn above the canvas.
   - the code editor's off its right edge, centred top to bottom (open or
     collapsed);
-  - the bottom panel's off its top edge, centred left to right; when the panel
+  - the tabs panel's off its top edge, centred left to right; when the panel
     is collapsed, a 16px gutter at the window's foot holds it, so the canvas
     ends above it. Docked on the right (Settings ▸ Appearance ▸ Panels, or
     the dock button on its tab bar, or dragging the tab bar's empty part to
@@ -206,7 +206,7 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   gets a 2px `--pnv-primary` ring. Its target is the tab itself: 24px or more
   along the line (28 or 36 on a vertical edge, 40 on a horizontal one), and as
   thick as the room on its side allows (7 to 14px).
-- Used on: the code pane, the bottom (Inspector) panel, and the Components
+- Used on: the code pane, the tabs panel, and the Components
   panel's right edge (fold to the icon strip; that edge only folds, so only
   the tab acts). The two splits are `components/layout/SplitPane.tsx`, which
   replaced Allotment; stored sizes keep their proportions, rounded to a whole
@@ -225,7 +225,7 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
 - **The whole row is the target**, and it is a real `<button>` (or a
   `<summary>`) with `aria-expanded`. Hover tints it `--pnv-selection-hover`;
   focus gets the 2px primary ring.
-- Used on: Inspector and Run panel sections, Run State, Settings sections and
+- Used on: Inspect tab and Run panel sections, Run State, Settings sections and
   lists, the Components tree, File ▸ Open and the tutorials list, Validation, Model
   Diagnostics, Developer tests and History steps.
 

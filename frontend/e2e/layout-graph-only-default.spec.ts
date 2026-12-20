@@ -105,7 +105,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     for (const label of [
       "Show or hide the graph",
       "Show or hide the code editor",
-      "Show or hide the Inspector panel",
+      "Show or hide the tabs panel",
       "Open or fold the Components panel",
     ]) {
       await expect(list.getByText(label)).toBeVisible();
@@ -172,7 +172,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await page.keyboard.press("ControlOrMeta+1");
     await expectPanels(page, GRAPH_ONLY);
     await expect(graphStays).toBeVisible();
-    await expect(graphStays).toContainText(`Show the code editor (${modLabel("2")}) or the Inspector panel (${modLabel("3")}) first`);
+    await expect(graphStays).toContainText(`Show the code editor (${modLabel("2")}) or the tabs panel (${modLabel("3")}) first`);
     await expect(graphStays).toContainText("from the View menu");
 
     // Trying again doesn't stack a second notice.
@@ -198,14 +198,14 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await expect(menu).toBeHidden();
 
     // The bottom panel's collapse button, once it is the last one: the same
-    // notice, naming the Inspector panel and the other two.
+    // notice, naming the tabs panel and the other two.
     await page.keyboard.press("ControlOrMeta+3");
     await expectPanels(page, { ...GRAPH_ONLY, bottom: true });
     await page.keyboard.press("ControlOrMeta+1");
     await expectPanels(page, { code: false, graph: false, bottom: true, palette: false });
     await page.getByTestId("bottom-panel-collapse").click();
     await expectPanels(page, { code: false, graph: false, bottom: true, palette: false });
-    const inspectorStays = notice("PsyNeuView can't hide the Inspector panel.");
+    const inspectorStays = notice("PsyNeuView can't hide the tabs panel.");
     await expect(inspectorStays).toBeVisible();
     await expect(inspectorStays).toContainText(`Show the graph (${modLabel("1")}) or the code editor (${modLabel("2")}) first`);
     // ...and the collapse works again once the graph is back.

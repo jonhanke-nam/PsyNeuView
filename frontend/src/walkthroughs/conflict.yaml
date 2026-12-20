@@ -92,7 +92,7 @@ steps:
     anchor:
       testid: tab-execution
     instruct: >-
-      Open the Execution tab. The demo declares the three trial types of the
+      Open the Execute tab. The demo declares the three trial types of the
       color-naming task; pick incongruent from the Trial set menu. It is 50
       trials of the task cue alone to settle, then 100 trials of red ink
       under the word GREEN. Run it.

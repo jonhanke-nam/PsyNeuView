@@ -155,7 +155,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     // The menu, from the one click listener, with the menu's name.
     expect(texts).toContain("menu: File › Open from path…");
     // A bottom tab, and a node selected on the canvas.
-    expect(texts).toContain("click: Bottom tabs › Execution");
+    expect(texts).toContain("click: Bottom tabs › Execute");
     expect(texts.some((t) => /^canvas: Selected node /.test(t))).toBe(true);
     // Where this page load began, for the saved copy.
     expect(texts).toContain("logging: Page loaded");
@@ -168,7 +168,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     expect(snap.timeline.map((l) => line(l))).toEqual(
       expect.arrayContaining([
         "action: File › Open from path…",
-        "action: Bottom tabs › Execution",
+        "action: Bottom tabs › Execute",
         expect.stringMatching(/^wait: start · POST \/api\/model\/load · (likely )?from: File › Open from path/),
         expect.stringMatching(/^wait: stop · POST \/api\/model\/load · [\d.]+ s · ok$/),
         expect.stringMatching(/^event: Opened .*single_transfer\.py$/),
@@ -188,7 +188,7 @@ test.describe("Diagnostics", { tag: "@ci" }, () => {
     expect(snap.savedActivityError).toBeNull();
     await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     const savedTexts = async () => ((await (await page.request.get("/api/activity-log")).json()).current as any[]).map((e) => e.text);
-    await expect.poll(savedTexts, { timeout: 10_000 }).toEqual(expect.arrayContaining(["Page loaded", "File › Open from path…", "Bottom tabs › Execution"]));
+    await expect.poll(savedTexts, { timeout: 10_000 }).toEqual(expect.arrayContaining(["Page loaded", "File › Open from path…", "Bottom tabs › Execute"]));
     const saved = await (await page.request.get("/api/activity-log")).json();
     expect(saved.current.every((e: any) => typeof e.page === "string" && e.page.length > 0)).toBe(true);
 

@@ -37,7 +37,7 @@ DOCS_SHOTS=1 DOCS_SHOTS_DIR=../docs/assets/what-you-can-edit \
 | 02 | [Running a model](02-running-a-model.md) | #664 |
 | 03 | [Building a model](03-building-a-model.md) | #665 |
 | 04 | [Stepping with the debugger](04-debugger-stepping.md) | #666 |
-| 05 | [Editing via the inspector](05-editing-inspector.md) | #667 |
+| 05 | [Editing in the Inspect tab](05-editing-inspector.md) | #667 |
 | 06 | [Editing via the code editor](06-editing-code.md) | #668 |
 | 07 | [Live editing (edit + re-run)](07-live-editing.md) | #669 |
 | 08 | [Configuring the PsyNeuLink source](08-configuring-psyneulink-source.md) | #670 |

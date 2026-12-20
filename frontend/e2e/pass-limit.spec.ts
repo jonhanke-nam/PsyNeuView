@@ -87,7 +87,7 @@ test("a trial that never ends is stopped, says so everywhere, and can be stepped
     await openExecution(page, "run-state");
     await expect(page.getByTestId("run-state-stopped")).toContainText(said);
     await canvasNode(page, "DECISION").first().click();
-    await tab(page, "Inspector");
+    await tab(page, "Inspect");
     await expect(page.getByTestId("trajectory-stopped")).toContainText(said);
   } finally {
     await setLimit(page, 1000);

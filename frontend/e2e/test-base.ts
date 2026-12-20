@@ -44,6 +44,14 @@ const SHOW_GRAPH_TAB_KEY = "psyneuview.bottomTabs.showGraph";
  * seen; a spec about the notice sets the key to "pending" itself.
  */
 const SHOW_GRAPH_NOTICE_KEY = "psyneuview.bottomTabs.showGraphNotice";
+/**
+ * The ⚙ Settings button (#936), off by default now, and its one-time note for
+ * existing users. Over a hundred specs open Settings with the gear, so the
+ * harness shows it and marks the note seen; a spec about the default or the
+ * note removes the keys in its own `addInitScript`.
+ */
+const SETTINGS_BUTTON_KEY = "psyneuview.toolbar.settingsButton";
+const SETTINGS_BUTTON_NOTICE_KEY = "psyneuview.toolbar.settingsButtonNotice";
 /** Folded Tutorials-menu sections (#8). Kept literal, like the keys above. */
 const TUTORIALS_FOLDED_KEY = "psyneuview.tutorials.foldedSections";
 /**
@@ -129,6 +137,14 @@ async function expandOpenMenuSections(page: import("@playwright/test").Page) {
       if (localStorage.getItem(noticeKey) === null) localStorage.setItem(noticeKey, "seen");
     },
     [SHOW_GRAPH_TAB_KEY, SHOW_GRAPH_NOTICE_KEY] as const,
+  );
+  // #936: the ⚙ shown, and its note already answered (see above).
+  await page.addInitScript(
+    ([buttonKey, noticeKey]) => {
+      if (localStorage.getItem(buttonKey) === null) localStorage.setItem(buttonKey, "shown");
+      if (localStorage.getItem(noticeKey) === null) localStorage.setItem(noticeKey, "seen");
+    },
+    [SETTINGS_BUTTON_KEY, SETTINGS_BUTTON_NOTICE_KEY] as const,
   );
   // #24: the suite's layouts are Layered unless a spec chooses (see above).
   await page.addInitScript((key) => {
@@ -404,6 +420,8 @@ export {
   ORIENTATION_OFFER_KEY,
   SHOW_GRAPH_TAB_KEY,
   SHOW_GRAPH_NOTICE_KEY,
+  SETTINGS_BUTTON_KEY,
+  SETTINGS_BUTTON_NOTICE_KEY,
   TUTORIALS_FOLDED_KEY,
   LAYOUT_CODE_VISIBLE_KEY,
   LAYOUT_BOTTOM_VISIBLE_KEY,

@@ -65,7 +65,7 @@ steps:
       node: input_node
     instruct: >-
       The notebook's first unit is Linear with slope 2 and intercept 2.
-      Select input_node and, in the Inspector, set slope to 2.
+      Select input_node and, in the Inspect tab, set slope to 2.
     say: >-
       Make the input node the notebook's linear unit: set its slope to 2.
     done:
@@ -103,7 +103,7 @@ steps:
       node: output_node
     instruct: >-
       The notebook's second unit is Logistic. Select output_node and, in
-      the Inspector, change its Function from Linear to Logistic.
+      the Inspect tab, change its Function from Linear to Logistic.
     say: >-
       Make the output node Logistic.
     done:
@@ -138,7 +138,7 @@ steps:
       testid: tab-execution
     instruct: >-
       The notebook sweeps the composition from -3 to 3 and plots the curve.
-      In the Execution tab, give input_node five trials, -3, -1.5, 0, 1.5 and 3,
+      In the Execute tab, give input_node five trials, -3, -1.5, 0, 1.5 and 3,
       and press Run. output_node gives about 0.018, 0.269, 0.881,
       0.993 and 1.000: the Logistic curve, but with its midpoint at -1,
       where 2 times the input plus 2 is 0, and twice as steep, since the

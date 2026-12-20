@@ -52,7 +52,7 @@ test.describe("Colors ▾ (#607; Graph Style ▾ until then, #863)", { tag: "@ci
 
     // No Style tab in the lower panel any more.
     const tabs = page.locator('[data-pnv-where="Bottom tabs"]');
-    await expect(tabs.getByRole("button", { name: "Inspector", exact: true })).toBeVisible();
+    await expect(tabs.getByRole("button", { name: "Inspect", exact: true })).toBeVisible();
     await expect(tabs.getByRole("button", { name: "Style", exact: true })).toHaveCount(0);
 
     // The menu sits in the graph's bar, and holds colors only.
