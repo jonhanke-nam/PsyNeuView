@@ -7,9 +7,10 @@
  *
  * Each opens in Custom, with every node of the shipped file where the file
  * puts it (relative to the first, as the view may be fitted anywhere).
+ * Every other reference model that ships a layout is checked the same way.
  */
 import type { Page } from "@playwright/test";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { mutatingTest as test, expect, canvasNode, closePalette } from "./test-base";
@@ -24,7 +25,17 @@ function placeOf(page: Page, name: string) {
   });
 }
 
-for (const model of ["Giallanza2024_ego_study2", "Kalanthroff_PCTC_2018"]) {
+// Every reference model that ships a layout (its default one; named variants
+// such as `stroop_reference_with_lc.1` are picked by hand). EGO is the one with
+// a nested composition: its layout was made in the nested view and opens the
+// inlined view, the default, too (CI run 50651653963 caught it opening in
+// Automatic).
+const SHIPPED = readdirSync(REFERENCE_DIR)
+  .filter((f) => /^[^.]+\.pnlview\.json$/.test(f))
+  .map((f) => f.slice(0, -".pnlview.json".length))
+  .sort();
+
+for (const model of SHIPPED) {
   test(`${model} opens on its shipped Library layout, with Standard in Automatic ▾ (#913 C)`, { tag: "@ci" }, async ({ page }) => {
     test.setTimeout(120_000);
     const shipped = JSON.parse(readFileSync(path.join(REFERENCE_DIR, `${model}.pnlview.json`), "utf8")).positions as Record<
@@ -58,7 +69,7 @@ for (const model of ["Giallanza2024_ego_study2", "Kalanthroff_PCTC_2018"]) {
     const names = (body.model.compositions[0].nodes ?? [])
       .filter((m) => m.kind === "mechanism" && m.varName && shipped[m.varName])
       .map((m) => ({ name: m.name, key: m.varName! }));
-    expect(names.length, "nodes the shipped layout places").toBeGreaterThan(3);
+    expect(names.length, "nodes the shipped layout places").toBeGreaterThanOrEqual(2);
     const [first] = names;
     const want = names.map((m) => ({ name: m.name, dx: shipped[m.key].x - shipped[first.key].x, dy: shipped[m.key].y - shipped[first.key].y }));
     await expect
