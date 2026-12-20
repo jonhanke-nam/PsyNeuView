@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useGraphSettings } from "./graphSettingsStore";
 
-// #41: Like show_graph draws curves, so it brings Smooth edges with it, and
-// Smooth is the default alongside the Like show_graph default layout (#31).
-describe("edge style follows Like show_graph", () => {
+// #41: Smooth edges are the default, alongside the Standard ("Like
+// show_graph") default layout (#31), which draws curves. #607 B6: picking a
+// style no longer overrides the line style someone chose in Lines ▾.
+describe("edge style and the automatic style", () => {
   const initial = useGraphSettings.getState();
   beforeEach(() => useGraphSettings.setState(initial, true));
 
@@ -12,17 +13,11 @@ describe("edge style follows Like show_graph", () => {
     expect(initial.avoidNodes).toBe(true);
   });
 
-  it("choosing Like show_graph switches edges to Smooth", () => {
-    useGraphSettings.getState().setEdgeRouting("straight");
-    useGraphSettings.getState().setLayoutStyle("showgraph");
-    expect(useGraphSettings.getState().layoutStyle).toBe("showgraph");
-    expect(useGraphSettings.getState().edgeRouting).toBe("spline");
-  });
-
-  it("other layouts keep the edge style chosen", () => {
+  it("every style keeps the line style chosen, Standard included (#607 B6)", () => {
     useGraphSettings.getState().setEdgeRouting("smoothstep");
-    for (const style of ["layered", "radial", "force"] as const) {
+    for (const style of ["showgraph", "layered", "radial", "force"] as const) {
       useGraphSettings.getState().setLayoutStyle(style);
+      expect(useGraphSettings.getState().layoutStyle).toBe(style);
       expect(useGraphSettings.getState().edgeRouting).toBe("smoothstep");
     }
   });

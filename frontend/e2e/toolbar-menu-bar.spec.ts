@@ -110,28 +110,24 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
 
     await page.getByTestId("layout-menu-button").hover();
     const view = page.getByTestId("layout-menu-list");
-    expect((await rowsOf(view)).map(label)).toEqual([
+    // "Layout" is the graph's node positions only (#607): the panels, the
+    // arrangements and Reset panels are one submenu, View ▸ Panels.
+    expect((await rowsOf(view)).map(label)).toEqual(["Panels", "Fit the graph", "Actual size", "Model diagnostics"]);
+    await page.getByTestId("view-menu-panels").hover();
+    expect((await rowsOf(page.getByTestId("view-menu-panels-list"))).map(label)).toEqual([
       "Graph canvas",
       "Code editor",
       "Inspector / tabs",
       "Components panel (open)",
-      "Layouts",
-      "Reset panel layout",
-      "Fit the graph",
-      "Actual size",
-      "Tidy inputs and outputs",
-      "Model diagnostics",
-    ]);
-    // The panels tick, with their keys on the right.
-    await expect(page.getByTestId("layout-menu-panel-graph")).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByTestId("layout-menu-panel-graph")).toContainText(/⌘1|Ctrl\+1/);
-    await page.getByTestId("view-menu-layouts").hover();
-    expect((await rowsOf(page.getByTestId("view-menu-layouts-list"))).map(label)).toEqual([
       "Graph only",
       "Code + Graph",
       "Graph + Inspector",
       "Everything",
+      "Reset panels",
     ]);
+    // The panels tick, with their keys on the right.
+    await expect(page.getByTestId("layout-menu-panel-graph")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("layout-menu-panel-graph")).toContainText(/⌘1|Ctrl\+1/);
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(view).toBeHidden();
@@ -277,7 +273,7 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
     await page.getByTestId("layout-menu-button").focus();
     await page.keyboard.press("ArrowDown");
     await expect(page.getByTestId("layout-menu-list")).toBeVisible();
-    await expect(page.getByTestId("layout-menu-panel-graph")).toBeFocused();
+    await expect(page.getByTestId("view-menu-panels")).toBeFocused();
     await page.keyboard.press("Escape");
   });
 
@@ -354,14 +350,15 @@ test.describe("the toolbar's menu bar (#712)", { tag: "@ci" }, () => {
       [["open-menu"], "layout-menu-lock-model"],
       [["edit-menu-button"], "edit-menu-redo"],
       [["edit-menu-button"], "history-button"],
-      [["layout-menu-button"], "layout-menu-panel-code"],
-      [["layout-menu-button"], "layout-menu-panel-bottom"],
-      [["layout-menu-button"], "layout-menu-panel-palette"],
-      [["layout-menu-button", "view-menu-layouts"], "layout-menu-preset-code-graph"],
-      [["layout-menu-button"], "layout-menu-reset-panels"],
+      [["layout-menu-button", "view-menu-panels"], "layout-menu-panel-code"],
+      [["layout-menu-button", "view-menu-panels"], "layout-menu-panel-bottom"],
+      [["layout-menu-button", "view-menu-panels"], "layout-menu-panel-palette"],
+      [["layout-menu-button", "view-menu-panels"], "layout-menu-preset-code-graph"],
+      [["layout-menu-button", "view-menu-panels"], "layout-menu-reset-panels"],
       [["layout-menu-button"], "layout-menu-fit"],
       [["layout-menu-button"], "layout-menu-actual-size"],
-      [["layout-menu-button"], "layout-menu-tidy-io-rows"],
+      // Tidy moved to the graph toolbar's Custom ▾ (#607).
+      [["layout-custom-menu-button"], "layout-menu-tidy-io-rows"],
       [["walkthrough-menu"], "walkthrough-menu-list"],
       [["help-menu-button"], "help-menu-list"],
       // #729: a browser's View Logs, and the app menu's About (with the

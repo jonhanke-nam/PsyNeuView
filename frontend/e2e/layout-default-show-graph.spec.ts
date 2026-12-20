@@ -11,7 +11,7 @@ import { fileURLToPath } from "url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO = path.resolve(__dirname, "../../backend/demos/feedforward_network.py");
 
-test("a first run opens models Like show_graph, the default in Settings @ci", async ({ page }) => {
+test("a first run opens models in Standard (Like show_graph), the default in Settings @ci", async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem("psyneuview.graph.layoutDefault"));
   const asked: string[] = [];
   page.on("request", (r) => {
@@ -29,9 +29,11 @@ test("a first run opens models Like show_graph, the default in Settings @ci", as
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60000 });
 
-  // The toolbar's layout menu shows the model was laid out like show_graph,
-  // and show_graph was asked for its arrangement.
-  await expect(page.locator('select:has(option[value="showgraph"])')).toHaveValue("showgraph");
+  // The layout switch shows the model was laid out in Standard, show_graph's
+  // arrangement (#607: the button says just "Automatic" in the default
+  // style), and show_graph was asked for its arrangement.
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
+  await expect(page.getByTestId("layout-switch-automatic")).toHaveText("Automatic");
   await expect.poll(() => asked.length, { timeout: 30000 }).toBeGreaterThan(0);
   // …and its edges follow show_graph's own courses (#23).
   // Attached, not visible: a straight up-and-down line has an empty box,
@@ -44,5 +46,5 @@ test("a first run opens models Like show_graph, the default in Settings @ci", as
   await page.getByTestId("settings-section-appearance").click();
   const setting = page.getByTestId("setting-graph-layout-default");
   await expect(setting).toHaveValue("showgraph");
-  await expect(setting.locator('option[value="showgraph"]')).toHaveText("Like show_graph (default)");
+  await expect(setting.locator('option[value="showgraph"]')).toHaveText("Standard (default)");
 });

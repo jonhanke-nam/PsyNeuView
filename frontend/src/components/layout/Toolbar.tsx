@@ -130,6 +130,7 @@ import { beginModelOpen, isNewestModelOpen, mayShowOpened, reportFailedOpen } fr
 import { mayDiscard } from "@/utils/discardQuestion";
 import { ioRowViolations } from "@/utils/ioRows";
 import { canvasTidyHandle, onCanvasNodesChanged } from "@/stores/ioRowsStore";
+import { ToolbarGroupGap } from "@/components/common/ToolbarGroupGap";
 
 /** Opening the File menu (the Open menu until #712), in the activity log and as the cause of its requests (#176). */
 const OPEN_MENU_OPENED = "File menu opened";
@@ -1976,6 +1977,9 @@ export function Toolbar() {
           goes only with Stop; Pause and Resume keep its width. */}
       <DiaryRecordingPill />
 
+      {/* #607: groups are set apart by space (or a line, as Settings says). */}
+      <ToolbarGroupGap rowGap={8} />
+
       <div ref={dropdownRef} style={{ position: "relative" }}>
         <button
           {...fileMenu.triggerProps}
@@ -2663,6 +2667,7 @@ export function Toolbar() {
 
       {/* One click each, as before the menus (#712): also in Edit and, for
           Save, which is hidden by default (#772), in File. */}
+      <ToolbarGroupGap rowGap={8} />
       <UndoRedoButtons />
       {saveButton && (
       <button
@@ -2691,6 +2696,7 @@ export function Toolbar() {
       )}
 
 
+      <ToolbarGroupGap rowGap={8} />
       {/* Composition selector — lists top-level AND nested compositions (#426).
           Picking a nested one focuses it full-canvas (with breadcrumb to climb
           back out); picking a top-level one activates it and clears focus. */}
@@ -3487,8 +3493,9 @@ function tidyRefusal(autoLayout: boolean): string | null {
 const TIDY_LOOK_MS = 400;
 
 /**
- * Whether Tidy has anything to do, kept current for the Mac app's native View
- * menu, which can't ask as it opens the way the page's row does. Looked at
+ * Whether Tidy has anything to do, kept current for the native View menu of
+ * Mac app builds from before #607 (Tidy is in the graph toolbar's Custom ▾
+ * now, and the native menu no longer lists it), which can't ask as it opens the way the page's row does. Looked at
  * once the canvas has settled after any change to what it shows. (Not after
  * each step of History, as it was: one drag after another is often no step of
  * its own there, and the item stayed grey, #767.)
@@ -3513,35 +3520,6 @@ function useMacTidyState(): boolean {
     };
   }, [filePath, autoLayout]);
   return canTidy;
-}
-
-/**
- * Tidy inputs and outputs, as a row of the View menu (#219; the Layout menu until #712).
- *
- * A layout you saved never moves by itself, whatever Settings ▸ Appearance ▸
- * Keep inputs on the bottom and outputs on top says. Where one breaks the
- * rule (utils/ioRows.ts), this puts each composition's inputs on its bottom
- * row and its outputs on its top row, as a History step that Undo takes back.
- * Shown while a model is open; greyed out, saying why, when the layout is
- * automatic (the setting looks after that) or there is nothing to tidy.
- */
-function TidyIoRowsMenuItem({ onDone }: { onDone: () => void }) {
-  const filePath = useModelStore((s) => s.filePath);
-  const autoLayout = useModelStore((s) => s.autoLayout);
-  if (!filePath) return null;
-  const why = tidyRefusal(autoLayout);
-  return (
-    <MenuItem
-      label="Tidy inputs and outputs"
-      testId="layout-menu-tidy-io-rows"
-      disabledReason={why}
-      tip="Move each composition's inputs onto its bottom row and its outputs onto its top row. Undo puts them back."
-      onSelect={() => {
-        onDone();
-        canvasTidyHandle()?.tidy();
-      }}
-    />
-  );
 }
 
 /**
@@ -4118,7 +4096,7 @@ function LayoutMenu() {
       <button
         {...menu.triggerProps}
         style={menuTriggerStyle(menu.open)}
-        data-tip="Panels, layouts, fitting the graph, and the model's diagnostics"
+        data-tip="Panels, fitting the graph, and the model's diagnostics"
         data-testid="layout-menu-button"
       >
         View {"▾"}
@@ -4140,25 +4118,28 @@ function LayoutMenu() {
           }}
         >
           <SubmenuScope gutter>
-          {panels.map((panel) => (
-            <MenuItem
-              key={panel.id}
-              testId={`layout-menu-panel-${panel.id}`}
-              label={panel.label}
-              keys={panel.shortcut}
-              checked={panel.visible}
-              // Greyed, but a click still explains why it can't go (#213).
-              explainOnClick={panel.locked}
-              tip={
-                panel.locked
-                  ? "One panel has to stay open: show another panel before hiding this one"
-                  : `Show/hide ${panel.label}`
-              }
-              onSelect={panel.onToggle}
-            />
-          ))}
-          <MenuSeparator />
-          <Submenu id="layouts" label="Layouts" testId="view-menu-layouts" listTestId="view-menu-layouts-list" tip="Arrange the panels in one of the standard layouts">
+          {/* #607: "layout" means the graph's node positions only, so the
+              panels have a submenu of their own: which panels show, the
+              standard arrangements, and Reset panels. */}
+          <Submenu id="panels" label="Panels" testId="view-menu-panels" listTestId="view-menu-panels-list" tip="Which panels show, the standard arrangements, and resetting them">
+            {panels.map((panel) => (
+              <MenuItem
+                key={panel.id}
+                testId={`layout-menu-panel-${panel.id}`}
+                label={panel.label}
+                keys={panel.shortcut}
+                checked={panel.visible}
+                // Greyed, but a click still explains why it can't go (#213).
+                explainOnClick={panel.locked}
+                tip={
+                  panel.locked
+                    ? "One panel has to stay open: show another panel before hiding this one"
+                    : `Show/hide ${panel.label}`
+                }
+                onSelect={panel.onToggle}
+              />
+            ))}
+            <MenuSeparator />
             {LAYOUT_PRESETS.map((p) => (
               <MenuItem
                 key={p.id}
@@ -4171,17 +4152,18 @@ function LayoutMenu() {
                 }}
               />
             ))}
+            <MenuSeparator />
+            {/* Every panel back as on a new install; the notice says what and can undo it. */}
+            <MenuItem
+              label="Reset panels"
+              testId="layout-menu-reset-panels"
+              tip="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
+              onSelect={() => {
+                resetPanelLayout();
+                close();
+              }}
+            />
           </Submenu>
-          {/* Every panel back as on a new install; the notice says what and can undo it. */}
-          <MenuItem
-            label="Reset panel layout"
-            testId="layout-menu-reset-panels"
-            tip="Put every panel back as on a new install: the graph alone at the default sizes, the Legend in the corner it starts in, and the Components panel as its starting setting says"
-            onSelect={() => {
-              resetPanelLayout();
-              close();
-            }}
-          />
           <MenuSeparator />
           {/* #289: recentring the graph, with the keys that do it. The same fit
               as the canvas's Fit button; nothing to fit while the graph is hidden. */}
@@ -4202,7 +4184,6 @@ function LayoutMenu() {
               }}
             />
           ))}
-          <TidyIoRowsMenuItem onDone={close} />
           <MenuSeparator />
           <MenuItem
             label="Model diagnostics"

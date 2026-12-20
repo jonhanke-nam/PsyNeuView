@@ -6,7 +6,7 @@
  * (Settings ▸ Appearance ▸ Gap between lines and other nodes, 8 by default).
  * A bigger gap in Settings moves them further, and is remembered.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutStyleControl } from "./test-base";
 import { copyFileSync, mkdtempSync, realpathSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -63,7 +63,7 @@ test("lines keep a clear gap from nodes they don't connect; the gap is a setting
   await prompt.fill(model);
   await prompt.press("Enter");
   await expect(page.locator(".react-flow__edge").first()).toBeVisible({ timeout: 60_000 });
-  const layout = page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+  const layout = layoutStyleControl(page);
   if ((await layout.inputValue()) !== "showgraph") {
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/model/show-graph") && r.request().method() === "POST", { timeout: 60_000 }),

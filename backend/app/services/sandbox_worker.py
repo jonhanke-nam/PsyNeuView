@@ -2303,8 +2303,6 @@ def task_run(params):
             },
         },
         "outputNames": _output_names(comp),
-        # #611 B1: the port each output vector comes from, so a node with
-        # several output ports reads by port, not its name twice.
         "outputPortNames": _output_port_names(comp),
         **output_labels,
         "logs": node_logs,
@@ -3249,19 +3247,28 @@ def _output_names(comp):
 
 
 def _output_port_names(comp):
-    """The source port's name for each composition output vector (#611 B1),
-    parallel to ``_output_names``; None where it can't be traced."""
+    """The source port's name for each composition output vector (#615).
+
+    Parallel to ``_output_names``: that names the node an output comes from,
+    this names which of its ports, so a node with two outputs (a DDM's
+    DECISION_VARIABLE and RESPONSE_TIME) charts as two named series instead of
+    two with the same name. ``None`` where the port can't be found; a naming
+    failure must never break a run.
+    """
     try:
-        ports = list(comp.output_CIM.output_ports)
+        cim = comp.output_CIM
+        ports = list(cim.output_ports)
     except Exception:
         return []
     names = []
     for port in ports:
+        name = None
         try:
-            src_port, _node, _comp = comp.output_CIM._get_source_info_from_output_CIM(port)
-            names.append(getattr(src_port, "name", None))
+            src_port, _src_node, _src_comp = cim._get_source_info_from_output_CIM(port)
+            name = getattr(src_port, "name", None) or None
         except Exception:
-            names.append(None)
+            name = None
+        names.append(name)
     return names
 
 
@@ -4776,6 +4783,7 @@ def _autodiff_observability(comp, pnl_inputs):
     ]
     num_trials = len(trial_results)
     output_names = _output_names(comp)
+    output_port_names = _output_port_names(comp)
     # #459: no per-trial hook under PyTorch; match the results to the labels.
     from app.services.output_labels import attach_output_labels
 
@@ -4784,6 +4792,7 @@ def _autodiff_observability(comp, pnl_inputs):
     results_only = {
         "results": trial_results,
         "outputNames": output_names,
+        "outputPortNames": output_port_names,
         "logs": {},
         "numTrials": num_trials,
         "executionTrace": [],
@@ -4886,6 +4895,7 @@ def _autodiff_observability(comp, pnl_inputs):
     return {
         "results": trial_results,
         "outputNames": output_names,
+        "outputPortNames": output_port_names,
         "logs": logs,
         "numTrials": num_trials,
         "executionTrace": execution_trace,

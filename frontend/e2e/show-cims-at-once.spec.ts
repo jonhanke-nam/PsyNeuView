@@ -21,7 +21,7 @@ async function openStroop(page: Page) {
 }
 
 async function setCims(page: Page, on: boolean) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-show-button").click();
   const box = page.getByTestId("graph-view-option-cims");
   if ((await box.isChecked()) !== on) await box.click();
   await expect(box).toBeChecked({ checked: on });

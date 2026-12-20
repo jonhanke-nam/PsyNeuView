@@ -10,7 +10,7 @@
  * Also in a graph with no other line: there a loop was placed by a first
  * guess that looked at nothing, and LATER's went on the plain node.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutSwitchFrom } from "./test-base";
 import { openModel, settledBoxes } from "./showGraphViews";
 import { LOOP_LINE_CLEARANCE, pathPoints } from "../src/utils/selfLoop";
 import type { Page } from "@playwright/test";
@@ -83,7 +83,7 @@ for (const [graph, MODEL] of [["with another line in the graph", WITH_A_LINE], [
       }),
     );
     await openModel(page, placed);
-    await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+    await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
     await settledBoxes(page);
 
     const drawn = await loops(page);

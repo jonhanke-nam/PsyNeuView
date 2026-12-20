@@ -200,7 +200,7 @@ never questioned. Nothing changes without an answer:
 - × hides it until the model is next opened.
 
 The answer is for the offer the user saw (its fingerprint comes back with it),
-so a drag or Reset Custom Layout in between doesn't refuse it; if the shipped
+so a drag or Custom ▾ ▸ Rearrange in between doesn't refuse it; if the shipped
 layout changed since, the app says so. It isn't asked while a named layout is
 the active one (`backend/app/services/reference_layout.py`). **When you change
 a shipped layout**, add the one it replaces to `previous-layouts.json`.

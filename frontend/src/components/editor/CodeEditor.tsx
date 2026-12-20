@@ -54,7 +54,6 @@ import { useStatusStore } from "@/stores/statusStore";
 import { parseYamlMapping, findEntryAtLine, findLineFor } from "@/utils/yamlMapping";
 import { ReadOnlyBox, readOnlyTries, type EditTry } from "./ReadOnlyBox";
 import { SourceMirror } from "./SourceMirror";
-import { SidecarVariantPicker } from "./SidecarVariantPicker";
 import { usePnlSourceStore } from "@/stores/pnlSourceStore";
 import { useEditLockStore } from "@/stores/editLockStore";
 import { useModelAccess } from "@/hooks/useModelAccess";
@@ -1125,21 +1124,9 @@ export function CodeEditor() {
               {sourceName}
             </span>
           )}
-          {/* #483: named layout / settings-profile variant pickers. Each
-              shows the active variant and offers switch + add / duplicate /
-              rename / delete / reorder. Hidden until a model is loaded. */}
-          {/* #606 B16: in the full row the pickers neither wrap nor shrink,
-              so a row too narrow for them overflows the left cluster, which
-              the check above sees and folds, rather than "Element names:"
-              wrapping and the Files: picker drawing under the cursor text. */}
-          {/* #606 option B: element names and where the side files live
-              are in the model card now. The saved-layout choice stays here
-              until the graph toolbar's Custom ▾ takes it (#607). */}
-          {filePath && !headerCompact && (
-            <span style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0, whiteSpace: "nowrap" }}>
-              <SidecarVariantPicker kind="layout" />
-            </span>
-          )}
+          {/* #606 option B: element names and where the side files live are
+              in the model card now; the custom layouts are in the graph
+              toolbar's Custom ▾ (#607). */}
           {/* #635: the unsaved mark keeps its place when saved, unseen, so
               the line and column count beside it doesn't move on each save. */}
           {/* #606: a read-only model says so here, where the unsaved mark goes. */}
@@ -1220,19 +1207,6 @@ export function CodeEditor() {
           )}
         </span>
         </div>
-        {/* #630: when narrow, the sidecar pickers drop to a second row as a
-            unit (instead of clipping the top row), and snap back inline when
-            there's room. #1211: the placement picker comes too — it used to be
-            left out, so in compact mode it vanished entirely. The row wraps:
-            with a long placement label (`.psyneuview/ (default)`) the three
-            pickers don't fit a 450px pane, and a picker running off the pane's
-            edge is clipped by the divider, which is the overflow this row
-            exists to avoid. */}
-        {headerCompact && filePath && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 8px", alignItems: "center" }}>
-            <SidecarVariantPicker kind="layout" />
-          </div>
-        )}
       </div>
       {/* #636: the error banner lies over the foot of the editor, so the
           editor never moves when an error comes or goes while you type. */}

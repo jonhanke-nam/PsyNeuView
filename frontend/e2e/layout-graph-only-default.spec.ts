@@ -50,6 +50,7 @@ freshProfileTest.describe("the default layout (#189)", { tag: "@ci" }, () => {
 
     // The View menu (Layout until #712) agrees, and still offers each panel.
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     const menu = page.getByTestId("layout-menu-list");
     await expect(menu.getByTestId("layout-menu-panel-code")).toHaveAttribute("aria-checked", "false");
     await expect(menu.getByTestId("layout-menu-panel-bottom")).toHaveAttribute("aria-checked", "false");
@@ -87,6 +88,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
   readOnlyTest("the Layout menu shows each panel's shortcut", async ({ page }) => {
     await openApp(page);
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     const menu = page.getByTestId("layout-menu-list");
     // ⌘ on a Mac, Ctrl elsewhere; the number is what matters.
     await expect(menu.getByTestId("layout-menu-panel-graph")).toContainText("1");
@@ -182,6 +184,7 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     // the same notice. (Playwright treats aria-disabled as not clickable, so
     // the click is forced; a person's click lands as usual.)
     await page.getByTestId("layout-menu-button").click();
+    await page.getByTestId("view-menu-panels").click(); // View ▸ Panels (#607)
     const menu = page.getByTestId("layout-menu-list");
     const graphRow = menu.getByTestId("layout-menu-panel-graph");
     await expect(graphRow).toHaveAttribute("aria-disabled", "true");
@@ -189,6 +192,8 @@ readOnlyTest.describe("one key per panel (#191)", { tag: "@ci" }, () => {
     await expectPanels(page, GRAPH_ONLY);
     await expect(graphStays).toBeVisible();
     await expect(graphStays).toHaveCount(1);
+    // Escape closes Panels ▸, then the View menu (#607).
+    await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
 

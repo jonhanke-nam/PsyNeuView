@@ -5,7 +5,7 @@
  * this one goes over every model in backend/reference_models, one test each.
  * Not in CI: slow: every reference model, four layout changes each (several minutes); release.sh runs it before each release candidate (`@release`: `gh workflow run e2e.yml --ref devel -f mode=release`).
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, answeringOk } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readdirSync } from "fs";
 import { tmpdir } from "os";
@@ -29,7 +29,7 @@ function copyOf(name: string): string {
 }
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
-const toggle = (page: Page) => page.getByTestId("layout-auto-toggle");
+const mode = (page: Page) => page.getByTestId("layout-switch");
 const rebuilt = (page: Page) =>
   page.waitForResponse((r) => /\/api\/model\/(load|preview)\b/.test(r.url()), { timeout: 60_000 });
 
@@ -61,11 +61,11 @@ async function expectWholeModelInView(page: Page, model: string, when: string) {
   await expect(page.getByTestId("offscreen-nodes-indicator"), `${model}, ${when}: no off-screen badge`).toHaveCount(0);
 }
 
-/** Press the Layout switch, wait for its rebuild, and check the view. */
+/** Press a half of the layout switch (#607), wait for its rebuild, and check the view. */
 async function switchLayout(page: Page, model: string, to: "Auto" | "Custom") {
   const done = rebuilt(page);
-  await toggle(page).click();
-  await expect(toggle(page)).toHaveText(`Layout: ${to}`);
+  await page.getByTestId(to === "Auto" ? "layout-switch-automatic" : "layout-switch-custom").click();
+  await expect(mode(page)).toHaveAttribute("data-mode", to === "Auto" ? "auto" : "custom");
   await done;
   await expectWholeModelInView(page, model, `switched to ${to}`);
 }
@@ -86,15 +86,16 @@ for (const model of MODELS) {
     await expectWholeModelInView(page, model, "opened");
 
     // Auto → Custom → Auto, from whichever it opens in, so both ways are tried.
-    const opened = (await toggle(page).textContent())?.includes("Auto") ? "Auto" : "Custom";
+    const opened = (await mode(page).getAttribute("data-mode")) === "auto" ? "Auto" : "Custom";
     if (opened === "Custom") await switchLayout(page, model, "Auto");
     await switchLayout(page, model, "Custom");
     await switchLayout(page, model, "Auto");
 
-    // Reset Custom Layout lays it out anew in Custom.
-    await page.getByTestId("layout-reset").click();
-    await expect(toggle(page)).toHaveText("Layout: Custom");
-    await expectWholeModelInView(page, model, "Reset Custom Layout");
+    // Custom ▾ ▸ Rearrange (Reset Custom Layout until #607) lays it out anew in Custom, after asking.
+    await page.getByTestId("layout-custom-menu-button").click();
+    await answeringOk(page, () => page.getByTestId("layout-reset").click());
+    await expect(mode(page)).toHaveAttribute("data-mode", "custom");
+    await expectWholeModelInView(page, model, "Rearrange");
 
     // And back to Auto once more.
     await switchLayout(page, model, "Auto");

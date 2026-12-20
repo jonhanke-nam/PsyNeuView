@@ -7,7 +7,7 @@
  * (#464). Botvinick's conflict-monitoring model and Cohen & Huston (1994),
  * in Custom (their saved layouts), Auto Layered and Like show_graph.
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, layoutStyleControl } from "./test-base";
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -81,8 +81,7 @@ function expectDirection(ls: Loop[], way: "down" | "up", where: string) {
   }
 }
 
-const layoutSelect = (page: Page) =>
-  page.locator("select").filter({ has: page.locator("option", { hasText: "Like show_graph" }) }).first();
+const layoutSelect = (page: Page) => layoutStyleControl(page);
 
 async function setDirection(page: Page, value: "down" | "up") {
   await page.getByTestId("settings-button").click();

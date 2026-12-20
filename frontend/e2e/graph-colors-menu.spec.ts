@@ -1,11 +1,12 @@
 /**
- * Graph Style ▾ (#863): the lower panel's Style tab became a menu in the bar
- * above the graph, beside Advanced Graph View Options ▾.
+ * Colors ▾ (#607): the graph's colors, in the bar above the graph. It was
+ * Graph Style ▾ (#863), and before that the lower panel's Style tab; the
+ * arrowheads and the gap between lines moved to Lines ▾.
  *
- * The lower panel has no Style tab. The menu opens under its button, holds
- * the tab's controls in the same groups, and they still change the graph: a
- * role color (with Apply) and the arrowhead size (live). It closes on Escape,
- * its × and a click on its button, and a link to Settings closes it first.
+ * The lower panel has no Style tab. The menu opens under its button, and its
+ * colors still change the graph (with Apply); the arrowhead size, in Lines ▾,
+ * applies live. It closes on Escape, its × and a click on its button, and a
+ * link to Settings closes its menu first.
  */
 import { readOnlyTest as test, expect } from "./test-base";
 
@@ -19,10 +20,10 @@ async function openStroop(page: Page) {
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
 }
 
-const menu = (page: Page) => page.getByTestId("graph-style-menu");
+const menu = (page: Page) => page.getByTestId("graph-colors-menu");
 
 async function openMenu(page: Page) {
-  await page.getByTestId("graph-style-button").click();
+  await page.getByTestId("graph-colors-button").click();
   await expect(menu(page)).toBeVisible();
 }
 
@@ -44,7 +45,7 @@ const slide = (slider: import("@playwright/test").Locator, value: number) =>
     input.dispatchEvent(new Event("input", { bubbles: true }));
   }, value);
 
-test.describe("Graph Style menu (#863)", { tag: "@ci" }, () => {
+test.describe("Colors ▾ (#607; Graph Style ▾ until then, #863)", { tag: "@ci" }, () => {
   test("replaces the Style tab, and its controls still change the graph", async ({ page }) => {
     test.setTimeout(120_000);
     await openStroop(page);
@@ -54,13 +55,14 @@ test.describe("Graph Style menu (#863)", { tag: "@ci" }, () => {
     await expect(tabs.getByRole("button", { name: "Inspector", exact: true })).toBeVisible();
     await expect(tabs.getByRole("button", { name: "Style", exact: true })).toHaveCount(0);
 
-    // The menu sits in the graph's bar, beside Advanced Graph View Options ▾.
-    const button = page.getByTestId("graph-style-button");
-    await expect(button).toHaveText("Graph Style ▾");
+    // The menu sits in the graph's bar, and holds colors only.
+    const button = page.getByTestId("graph-colors-button");
+    await expect(button).toHaveText("Colors ▾");
     await openMenu(page);
-    for (const heading of ["Node Role Colors", "Edge Colors", "Arrows", "Edge Spacing", "Nodes"]) {
+    for (const heading of ["Node colors, by role", "Line colors"]) {
       await expect(menu(page).getByText(heading, { exact: true })).toBeVisible();
     }
+    await expect(menu(page).getByTestId("style-arrowhead-size")).toHaveCount(0);
     for (const role of ["INPUT", "OUTPUT", "SINGLETON", "PROBE", "CONTROL", "CONTROLLER", "LEARNING", "INTERNAL"]) {
       await expect(page.getByTestId(`style-role-color-${role}`)).toBeAttached();
     }
@@ -75,7 +77,8 @@ test.describe("Graph Style menu (#863)", { tag: "@ci" }, () => {
     await expect.poll(() => nodesIn(page, "rgb(18,52,86)")).toBeGreaterThan(0);
     await expect(menu(page)).toBeVisible();
 
-    // The arrowhead size applies live.
+    // The arrowhead size, in Lines ▾ now, applies live.
+    await page.getByTestId("graph-lines-button").click();
     const head = page.getByTestId("edge-arrowhead").first();
     await expect(head).toBeAttached();
     const before = Number(await head.getAttribute("data-head-size"));
@@ -84,10 +87,13 @@ test.describe("Graph Style menu (#863)", { tag: "@ci" }, () => {
     await slide(slider, was === 12 ? 3 : 12);
     await expect.poll(async () => Number(await head.getAttribute("data-head-size"))).not.toBe(before);
 
+    await slide(slider, was);
+    await page.getByTestId("graph-lines-button").click();
+
     // Reset puts the colors back.
+    await openMenu(page);
     await page.getByTestId("style-reset").click();
     await expect.poll(() => nodesIn(page, "rgb(18,52,86)")).toBe(0);
-    await slide(slider, was);
 
     // Escape closes it; so do its × and its button.
     await page.keyboard.press("Escape");
@@ -100,10 +106,10 @@ test.describe("Graph Style menu (#863)", { tag: "@ci" }, () => {
     await button.click();
     await expect(menu(page)).toHaveCount(0);
 
-    // A link to Settings closes the menu, then opens Settings ▸ Appearance.
-    await openMenu(page);
+    // A link to Settings (in Lines ▾) closes its menu, then opens Settings ▸ Appearance.
+    await page.getByTestId("graph-lines-button").click();
     await page.getByTestId("style-edge-line-link").click();
-    await expect(menu(page)).toHaveCount(0);
+    await expect(page.getByTestId("graph-lines-menu")).toHaveCount(0);
     await expect(page.getByTestId("setting-edge-line-width")).toBeVisible();
   });
 

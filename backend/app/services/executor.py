@@ -303,7 +303,7 @@ def _run_model_inprocess(
             "executionMode": effective_mode,
             "executionModeReason": mode_reason,
             "outputNames": _output_names(comp),
-            "outputPortNames": _output_port_names(comp),  # #611 B1
+            "outputPortNames": _output_port_names(comp),
             **output_labels,
             "logs": node_logs,
             "numTrials": len(trial_results),

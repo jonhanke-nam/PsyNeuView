@@ -48,7 +48,7 @@ async function open(page: Page, file: string) {
 }
 
 async function showPorts(page: Page) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-nodes-button").click();
   const box = page.getByTestId("toolbar-show-ports");
   if (!(await box.isChecked())) await box.click();
   await page.keyboard.press("Escape");
@@ -142,7 +142,7 @@ test.describe("a click never connects (#317)", { tag: "@ci" }, () => {
 
     // Showing interface nodes reloads the model and rebuilds the graph; click
     // the handles where they were, over and over, while it does.
-    await page.getByTestId("graph-view-options-button").click();
+    await page.getByTestId("graph-show-button").click();
     const reloaded = page.waitForResponse((r) => r.url().includes("/api/model/load") && r.request().method() === "POST", { timeout: 60_000 });
     await page.getByTestId(VIEW_OPTION_IDS.CIMs).click();
     await page.keyboard.press("Escape");

@@ -13,7 +13,7 @@
  * edge-bend-drag.spec.ts covers bending in depth; arrow-drag-keeps-layout
  * covers the arrow's ends and reloads.
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutToggle } from "./test-base";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -106,8 +106,8 @@ test("a drag on an arrow in Auto makes the layout Custom and bends it; saved, an
   test.setTimeout(120_000);
   const model = scratchModel();
   await openModel(page, model);
-  const layout = page.getByRole("button", { name: /^Layout: (Auto|Custom)$/ });
-  await expect(layout).toHaveText("Layout: Auto");
+  const layout = layoutToggle(page);
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
   // The arrow says what a drag will do.
   await expect(hitPath(page)).toHaveAttribute("data-tip", /the layout becomes Custom/);
   const start = await settled(page);
@@ -117,7 +117,7 @@ test("a drag on an arrow in Auto makes the layout Custom and bends it; saved, an
   // Auto: the drag bends the arrow and makes the layout Custom. No node
   // moves, and the canvas does not pan.
   await dragEdge(page);
-  await expect(layout).toHaveText("Layout: Custom");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
   await expect.poll(() => drawnPath(page).getAttribute("d")).not.toBe(straight);
   const bent = await drawnPath(page).getAttribute("d");
   expect(await settled(page)).toEqual(start);
@@ -138,18 +138,18 @@ test("a drag on an arrow in Auto makes the layout Custom and bends it; saved, an
   // is Auto again, as it was. Nodes stay.
   await page.getByTestId("undo-button").click();
   await expect.poll(() => drawnPath(page).getAttribute("d")).toBe(straight);
-  await expect(layout).toHaveText("Layout: Auto");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
   await expect.poll(savedRoutes(model), { timeout: 10_000 }).toEqual({});
   expect((await settled(page)).nodes).toEqual(start.nodes);
 
   // Redo: bent again, and saved again.
   await page.getByTestId("redo-button").click();
   await expect.poll(() => drawnPath(page).getAttribute("d")).toBe(bent);
-  await expect(layout).toHaveText("Layout: Custom");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
   await expect.poll(() => Object.keys(savedRoutes(model)() ?? {}).length, { timeout: 10_000 }).toBe(1);
 
   // Opened again, the model is in Custom, with the arrow as shaped.
   await openModel(page, model);
-  await expect(layout).toHaveText("Layout: Custom");
+  await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
   await expect.poll(() => drawnPath(page).getAttribute("d")).toBe(bent);
 });

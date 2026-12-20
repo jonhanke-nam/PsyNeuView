@@ -86,6 +86,9 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/sidecar_index.py", "create_variant", "write_text"): "layout or labels variant",
     ("services/sidecar_index.py", "duplicate_variant", "write_text"): "layout or labels variant",
     ("services/sidecar_index.py", "rename_variant", "write_text"): "layout or labels variant",
+    ("services/sidecar_index.py", "_write_label", "write_text"): "a custom layout's name, inside its layout file (#607)",
+    ("services/sidecar_index.py", "new_layout", "write_text"): "a new custom layout file, and the current one's name (#607)",
+    ("services/sidecar_index.py", "put_layout_file", "write_text"): "a layout file put back by Undo (#607); the token is validated to a .pnlview.json",
     # #524: the answer to "use the updated reference layout?", and the layout
     # sidecars it writes (the updated layout, and the user's kept as a variant).
     ("services/reference_layout.py", "_record", "write_text"): "layout-update answers file",

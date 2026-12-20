@@ -13,7 +13,7 @@
  * their members sit inside them by design, and a frame's room among its
  * neighbours is #208's (composition-expand-geometry.spec.ts).
  */
-import { mutatingTest as test, expect } from "./test-base";
+import { mutatingTest as test, expect, layoutSwitchFrom } from "./test-base";
 import type { Page } from "@playwright/test";
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
@@ -71,7 +71,7 @@ async function openSaved(page: Page, file: string) {
     await Promise.all([loaded(page), view.selectOption(outer!)]);
   }
   // A model with a saved layout opens in Custom (#614).
-  await expect(page.getByText(/^Layout: Custom$/)).toBeVisible({ timeout: 15000 });
+  await expect(layoutSwitchFrom(page, "custom")).toBeVisible({ timeout: 15000 });
   // Drawn sizes, and a nudge, settle a moment after the first paint.
   await page.waitForTimeout(800);
 }

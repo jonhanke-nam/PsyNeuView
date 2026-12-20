@@ -10,7 +10,7 @@
  * Custom layouts, each pair must stay a minimum distance apart over most of
  * its length, and each arrow must be selectable on its own.
  */
-import { readOnlyTest as test, expect } from "./test-base";
+import { readOnlyTest as test, expect, layoutSwitchFrom, layoutStyleControl } from "./test-base";
 import { writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
@@ -150,9 +150,9 @@ test.describe("a second arrow between connected nodes is drawn apart (#388)", { 
     await made2;
     await expect(page.locator(".react-flow__edge")).toHaveCount(before + 1, { timeout: 30_000 });
 
-    const layout = page.locator('select:has(option[value="showgraph"])');
+    const layout = layoutStyleControl(page);
     await layout.selectOption("layered");
-    await expect(page.getByText(/^Layout: Auto$/)).toBeVisible({ timeout: 15_000 });
+    await expect(layoutSwitchFrom(page, "auto")).toBeVisible({ timeout: 15_000 });
     await checkPairs(page, "Auto");
 
     await layout.selectOption("showgraph");
@@ -166,9 +166,9 @@ test.describe("a second arrow between connected nodes is drawn apart (#388)", { 
     // Switching reloads the graph: wait for it, so the drag below isn't lost.
     await Promise.all([
       page.waitForResponse((r) => r.url().endsWith("/api/model/load") && r.ok(), { timeout: 30_000 }),
-      page.getByRole("button", { name: /^Layout: Auto$/ }).click(),
+      layoutSwitchFrom(page, "auto").click(),
     ]);
-    await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible({ timeout: 15_000 });
+    await expect(layoutSwitchFrom(page, "custom")).toBeVisible({ timeout: 15_000 });
     await page.locator(".react-flow__controls-fitview").click();
     const box = (await node(page, "d").boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

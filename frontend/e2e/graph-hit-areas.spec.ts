@@ -16,7 +16,7 @@
  *     interface node, every arrow along its line, and every open frame (its
  *     header is the frame; its inside is not).
  */
-import { readOnlyTest as test, expect, closePalette, fitGraph, VIEW_OPTION_IDS } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, fitGraph, VIEW_OPTION_IDS, layoutSwitchFrom } from "./test-base";
 import { readdirSync, readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { fixturePath } from "./fixtures";
@@ -52,7 +52,7 @@ async function openModel(page: Page, file: string) {
 }
 
 async function showPorts(page: Page, on: boolean) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-nodes-button").click();
   const box = page.getByTestId("toolbar-show-ports");
   if ((await box.isChecked()) !== on) await box.click();
   await page.keyboard.press("Escape");
@@ -78,7 +78,7 @@ async function waitForSettledGraph(page: Page) {
   }, { timeout: 30_000, intervals: [150] }).toBeGreaterThanOrEqual(3);
 }
 
-const layoutIsAuto = (page: Page) => page.getByRole("button", { name: /^Layout: Auto$/ });
+const layoutIsAuto = (page: Page) => layoutSwitchFrom(page, "auto");
 
 test.describe("graph hit areas (#250)", { tag: "@ci" }, () => {
   for (const ports of [false, true]) {
@@ -144,7 +144,7 @@ test.describe("graph hit areas (#250)", { tag: "@ci" }, () => {
     await page.mouse.down();
     await page.mouse.move(x + 30, y + 10, { steps: 5 });
     await page.mouse.up();
-    await expect(page.getByRole("button", { name: /^Layout: Custom$/ })).toBeVisible();
+    await expect(layoutSwitchFrom(page, "custom")).toBeVisible();
   });
 
   for (const file of MODELS) {
@@ -184,7 +184,7 @@ test.describe("graph hit areas (#250)", { tag: "@ci" }, () => {
     test(`the sweep, at three zooms with interface nodes: ${file}`, async ({ page }) => {
       test.setTimeout(240_000);
       await openModel(page, file);
-      await page.getByTestId("graph-view-options-button").click();
+      await page.getByTestId("graph-show-button").click();
       const cims = page.getByTestId(VIEW_OPTION_IDS.CIMs);
       if (!(await cims.isChecked())) {
         // Showing interface nodes reloads the model (POST /api/model/load),

@@ -1,6 +1,6 @@
 /**
  * A node shows just its name by default, as PsyNeuLink's show_graph() draws
- * it (#122). Type and role tags, in Advanced Graph View Options, brings back the type and
+ * it (#122). Type and role tags, in Nodes ▾, brings back the type and
  * role tags and the function line, and the choice is remembered across a
  * reload. The role is still shown by the outline colour either way.
  */
@@ -21,9 +21,9 @@ comp.add_linear_processing_pathway([colour, hidden, response])
 
 type Page = import("@playwright/test").Page;
 
-/** "Type and role tags" in Advanced Graph View Options (#123): open the panel, flip it, close it. */
+/** "Type and role tags" in the graph toolbar's menus (#123, #607): open the panel, flip it, close it. */
 async function toggleElements(page: Page) {
-  await page.getByTestId("graph-view-options-button").click();
+  await page.getByTestId("graph-nodes-button").click();
   await page.getByTestId("graph-view-option-elements").click();
   await page.keyboard.press("Escape");
 }
