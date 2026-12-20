@@ -277,6 +277,36 @@ def _finite(x):
     return float(x) if x is not None and np.isfinite(x) else None
 
 
+# #615: the most numbers a progress line carries as the epoch's outputs; a
+# bigger training streams only its metric (the outputs are for small, course
+# sized models: accuracy by epoch, outputs against targets).
+EPOCH_OUTPUTS_LIMIT = 400
+
+
+def epoch_outputs(results, num_trials: int):
+    """The outputs of an epoch's trials, the last ``num_trials`` of
+    ``results``, as plain lists of numbers: one list of output vectors per
+    trial. None when they are too many to stream or not numbers.
+    """
+    if num_trials < 1:
+        return None
+    last = list(results)[-num_trials:]
+    if len(last) != num_trials:
+        return None
+    out = []
+    total = 0
+    for r in last:
+        try:
+            rows = [np.asarray(v, dtype=float).ravel() for v in r]
+        except (TypeError, ValueError):
+            return None
+        total += sum(len(v) for v in rows)
+        if total > EPOCH_OUTPUTS_LIMIT or not all(np.all(np.isfinite(v)) for v in rows):
+            return None
+        out.append([[float(x) for x in v] for v in rows])
+    return out
+
+
 def train(
     comp,
     pnl_inputs: dict,
@@ -380,6 +410,9 @@ def train(
             )
         epoch_values.append(value)
         if on_epoch is not None:
+            outputs = epoch_outputs(comp.results, len(next(iter(pnl_inputs.values()), [])))
+            if outputs is not None:
+                extra["outputs"] = outputs
             on_epoch(e + 1, value, extra)
         if diverged is not None:
             break

@@ -2249,10 +2249,7 @@ def task_run(params):
             try:
                 context_data = run_log_entry(node.log.nparray_dictionary(), comp.default_execution_id)
                 if context_data is not None:
-                    node_logs[node.name] = {
-                        "trials": [int(t[0]) for t in context_data.get("Trial", [])],
-                        "values": to_json(context_data.get("value", np.array([]))),
-                    }
+                    node_logs[node.name] = node_log_reply(context_data, to_json)
             except Exception:
                 pass
 
@@ -2387,6 +2384,40 @@ def run_log_entry(log_dict, execution_id):
             return log_dict[key]
     with_trials = [d for d in log_dict.values() if len(d.get("Trial", [])) > 0]
     return with_trials[-1] if with_trials else None
+
+
+# The keys of a log entry that say when, not what (PsyNeuLink's own words).
+_LOG_TIME_KEYS = ("Run", "Trial", "Pass", "Time_step", "Index")
+
+
+def node_log_reply(entry, serialize):
+    """A node's log entry for the run reply (#514, #615).
+
+    ``trials`` and ``values`` as before; ``passes`` and ``timeSteps`` say
+    when within a trial each value was logged (PsyNeuLink's Pass and
+    Time_step), so a node that runs several times in a trial can be plotted
+    against them; and ``items`` holds what the model logs itself besides
+    ``value`` (Botvinick logs ``DECISION ENERGY``), aligned with the trials,
+    None where an item has no value at that time.
+    """
+    def counts(key):
+        return [int(np.asarray(t).ravel()[0]) for t in entry.get(key, [])]
+
+    reply = {
+        "trials": counts("Trial"),
+        "values": serialize(entry.get("value", np.array([]))),
+    }
+    if len(entry.get("Pass", [])) == len(reply["trials"]) and reply["trials"]:
+        reply["passes"] = counts("Pass")
+    if len(entry.get("Time_step", [])) == len(reply["trials"]) and reply["trials"]:
+        reply["timeSteps"] = counts("Time_step")
+    items = {
+        str(k): serialize(v) for k, v in entry.items()
+        if k not in _LOG_TIME_KEYS and k != "value"
+    }
+    if items:
+        reply["items"] = items
+    return reply
 
 
 def task_learn(params):
@@ -2592,11 +2623,14 @@ def _task_learn_composition(comp, module, params, pnl):
             loss = float(chunk.mean()) if len(chunk) else None
             epoch_losses.append(loss)
             learn_stop.epoch_done(e + 1, loss, comp)  # #882: kept if stopped
-            print(
-                PROGRESS_MARKER
-                + json.dumps({"epoch": e + 1, "epochs": epochs, "loss": loss, "metric": "loss"}),
-                flush=True,
-            )
+            # #615: the epoch's outputs, for accuracy by epoch in Learn.
+            from app.services.pathway_learning import epoch_outputs
+
+            event = {"epoch": e + 1, "epochs": epochs, "loss": loss, "metric": "loss"}
+            outputs = epoch_outputs(list(comp.results)[:: _optimizations_per_minibatch(comp)], num_trials)
+            if outputs is not None:
+                event["outputs"] = outputs
+            print(PROGRESS_MARKER + json.dumps(event), flush=True)
             if loss is not None and not np.isfinite(loss):
                 # Diverged (#683): later epochs can only stay NaN or infinite,
                 # so stop here; the job layer reports the epoch.
