@@ -89,3 +89,20 @@ def test_the_route_writes_only_psyneuviews_file(tmp_path, monkeypatch):
     assert json.loads(bundled.read_text())["positions"] == {"a": {"x": 3, "y": 4}}
     assert sorted(p.name for p in clone.iterdir()) == before
     assert model.read_text() == "# a model\n"
+
+
+def test_an_automatic_style_saved_with_the_model_survives_layout_saves(tmp_path):
+    """#914 Save with this model: kept in the model's layout file, and a drag
+    (which rewrites the file from a whitelist) doesn't drop it."""
+    from app.services.layout import automatic_style, load_layout, save_layout, set_automatic_style
+
+    model = tmp_path / "m.py"
+    model.write_text("# a model\n")
+    style = {"id": "s1", "name": "Wide", "basedOn": "layered", "rowGap": 200}
+    set_automatic_style(str(model), style)
+    save_layout(str(model), {"a": {"x": 1, "y": 2}})
+    assert automatic_style(str(model)) == style
+    assert load_layout(str(model))["positions"] == {"a": {"x": 1, "y": 2}}
+    set_automatic_style(str(model), None)
+    assert automatic_style(str(model)) is None
+    assert load_layout(str(model))["positions"] == {"a": {"x": 1, "y": 2}}

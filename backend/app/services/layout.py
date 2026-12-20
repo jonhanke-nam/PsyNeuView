@@ -144,6 +144,9 @@ def save_layout(
     for key in ("name", "label"):
         if key in existing:
             data[key] = existing[key]
+    # #914: an automatic style saved with the model ("Save with this model").
+    if "automaticStyle" in existing:
+        data["automaticStyle"] = existing["automaticStyle"]
 
     if positions is not None:
         data["positions"] = positions
@@ -185,3 +188,22 @@ def stamp_demo_origin(model_path: str, demo_name: str) -> None:
     path = sidecar_path(model_path)
     data = {"version": SIDECAR_VERSION, "demo_origin": demo_name}
     ensure_parent(path).write_text(json.dumps(data, indent=2) + "\n")
+
+
+def set_automatic_style(model_path: str, style: dict | None) -> None:
+    """Keep an automatic style with the model (#914 Save with this model), in
+    its first layout file, so people the model is shared with see the same
+    arrangement; ``None`` takes it away. Everything else in the file stays."""
+    path = sidecar_path(model_path)
+    existing = load_layout(model_path) or {"version": SIDECAR_VERSION}
+    if style is None:
+        existing.pop("automaticStyle", None)
+    else:
+        existing["automaticStyle"] = style
+    ensure_parent(path).write_text(json.dumps(existing, indent=2) + "\n")
+
+
+def automatic_style(model_path: str) -> dict | None:
+    """The automatic style saved with the model, if any (#914)."""
+    style = (load_layout(model_path) or {}).get("automaticStyle")
+    return style if isinstance(style, dict) else None
