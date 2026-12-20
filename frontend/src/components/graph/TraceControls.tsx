@@ -22,7 +22,7 @@
 import { useRunResults } from "@/stores/runResultsStore";
 import { OutOfDateNote } from "@/components/common/OutOfDateNote";
 import { StoppedNote } from "@/components/common/StoppedNote";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { record } from "@/utils/activityLog";
 import { PLAY_BASE_MS, PLAY_SPEEDS, playSpeedLabel, usePlaySpeedStore } from "@/stores/playSpeedStore";
@@ -34,9 +34,10 @@ import {
   STOP_LABEL,
   STOP_TOOLTIP,
   playButtonLabel,
+  showFullTrialWords,
   timestepCounter,
   trialOf,
-  trialPosition,
+  trialPositionParts,
 } from "./traceWords";
 
 export interface TraceControlsProps {
@@ -228,7 +229,60 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       : totalSteps;
   const stepInTrial = traceStep !== null ? traceStep - trialStart : null;
   const stepsThisTrial = trialEnd - trialStart;
-  const position = hasTrialNav ? trialPosition(currentTrial, totalTrials, stepInTrial, stepsThisTrial) : null;
+  const position = hasTrialNav ? trialPositionParts(currentTrial, totalTrials, stepInTrial, stepsThisTrial) : null;
+
+  // #609: when the bar has too little room for one row (a 1280 px window with
+  // the code editor open gives it about 960 px; the full words need about
+  // 1050), the trial text drops " in this trial" and keeps it in its
+  // tooltip. Decided from the bar's own measured width, not the window's:
+  // the width one row needs with the full words is the controls' widths, the
+  // gaps and the padding, plus the dropped words' width (measured while they
+  // were shown) when they are hidden. Hysteresis in showFullTrialWords keeps
+  // it from flickering. Still too narrow after that, it wraps between controls.
+  const [fullTrialWords, setFullTrialWords] = useState(true);
+  const fullTrialWordsRef = useRef(true);
+  fullTrialWordsRef.current = fullTrialWords;
+  const suffixWidthRef = useRef<number | null>(null);
+  const measureFit = useCallback(() => {
+    if (!barEl) return;
+    const suffixEl = barEl.querySelector<HTMLElement>("[data-trial-suffix]");
+    if (suffixEl) suffixWidthRef.current = suffixEl.getBoundingClientRect().width;
+    const showing = fullTrialWordsRef.current;
+    // Nothing to shorten (no trial text, or no "in this trial" in it): no decision.
+    if (!barEl.querySelector("[data-trial-droppable]")) return;
+    const cs = getComputedStyle(barEl);
+    const gap = parseFloat(cs.columnGap) || 0;
+    const padding = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const items = [...barEl.children].filter(
+      (c) => getComputedStyle(c).position !== "absolute" && getComputedStyle(c).display !== "none",
+    );
+    let needed = padding + gap * Math.max(0, items.length - 1);
+    for (const c of items) {
+      if (!(c as HTMLElement).hasAttribute("data-bar-spacer")) needed += c.getBoundingClientRect().width;
+    }
+    if (!showing) {
+      // The dropped words never measured yet: show them once to measure them
+      // (a layout effect, so before the screen is painted).
+      if (suffixWidthRef.current === null) {
+        setFullTrialWords(true);
+        return;
+      }
+      needed += suffixWidthRef.current;
+    }
+    const full = showFullTrialWords(barEl.clientWidth, needed, showing);
+    if (full !== showing) setFullTrialWords(full);
+  }, [barEl]);
+  // Every render (the words, Play / Pause and the notes change the widths)...
+  useLayoutEffect(() => {
+    measureFit();
+  });
+  // ...and whenever the bar's room changes.
+  useEffect(() => {
+    if (!barEl || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => measureFit());
+    ro.observe(barEl);
+    return () => ro.disconnect();
+  }, [barEl, measureFit]);
 
   // Click-to-edit on the timestep number. While `editValue` is a string, the
   // span swaps for an input; Enter commits, Escape cancels, blur commits.
@@ -446,17 +500,21 @@ export function TraceControls({ dock, onHeight }: TraceControlsProps) {
       {position && (
         <span
           data-testid="trace-trial-position"
+          data-full={fullTrialWords || !position.suffix ? "true" : "false"}
+          data-trial-droppable={position.suffix ? "" : undefined}
+          data-tip={fullTrialWords || !position.suffix ? undefined : position.short + position.suffix}
           style={{
             color: "var(--pnv-text-muted)",
             fontVariantNumeric: "tabular-nums",
           }}
         >
-          {position}
+          {position.short}
+          {fullTrialWords && position.suffix && <span data-trial-suffix>{position.suffix}</span>}
         </span>
       )}
 
       {/* Play and Stop stepping at the bar's right end. */}
-      <span aria-hidden style={{ flex: "1 1 0", minWidth: 0 }} />
+      <span aria-hidden data-bar-spacer style={{ flex: "1 1 0", minWidth: 0 }} />
 
       {/* #338: says Play in words (it was a bare ⏵⏵, then Auto-play), and
           Pause while playing. A minimum width keeps the bar from shifting
