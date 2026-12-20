@@ -98,10 +98,6 @@ export default function App() {
   const setRightSizes = useLayoutStore((s) => s.setRightSizes);
   const setBottomDock = useLayoutStore((s) => s.setBottomDock);
   const dockedRight = bottomDock === "right";
-  // #933: the work area and the graph's pane, measured for the code editor's ‹.
-  const workRef = useRef<HTMLDivElement>(null);
-  const graphPaneRef = useRef<HTMLDivElement>(null);
-  const codeTabCenter = useCodeHandleCenter(workRef, graphPaneRef, bottomVisible && graphVisible && !dockedRight);
   const { pendingChange, acceptPendingChange, dismissPendingChange } = useFileWatcher();
   useShowGraphLayout();
   useLayeredLayoutFit();
@@ -265,7 +261,7 @@ export default function App() {
         {/* #605: the app update notice's own row, with or without a model. */}
         <UpdateNoticeRow />
         <NotificationBar />
-        <div ref={workRef} style={{ flex: 1, overflow: "hidden", position: "relative" }}>
+        <div style={{ flex: 1, overflow: "hidden", position: "relative" }}>
           {/* #533: the status strip ("Saving…", "Running…") lies over the top
               of the workspace, where the panels' own headers are, and takes no
               room: as a row it shrank the canvas for the length of every save
@@ -297,7 +293,7 @@ export default function App() {
             // edge, so it moves with the panel and never meets its divider
             // (#933; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
             tabTestId="code-pane-toggle"
-            tabCenterAt={codeTabCenter}
+            useTabCenterAt={useCodeHandleCenter}
             // Collapsed, a 16px gutter at the window's left holds the tab, so
             // it never lies over the Components panel beside it (#933), as
             // the bottom panel's gutter does at the foot (#418).
@@ -339,7 +335,7 @@ export default function App() {
                   /* #533: with the bottom panel collapsed, the trace bar is a
                      strip at the graph pane's foot (the canvas ends above it);
                      open, it docks to the top of the panel's frame instead. */
-                  <div ref={graphPaneRef} style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+                  <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
                     <div style={{ flex: 1, minHeight: 0 }}>
                       <GraphCanvas />
                     </div>

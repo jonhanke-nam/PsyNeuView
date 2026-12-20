@@ -13,7 +13,7 @@
  * collapsed, so it always comes back from where it went.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
 import { noteLayoutAction } from "@/utils/viewUndo";
 
@@ -45,8 +45,14 @@ export interface SplitPaneProps {
    */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
-  /** The tab's centre along the line, in px from its start (#933); default the middle. */
-  tabCenterAt?: number;
+  /**
+   * A hook giving the tab's centre along the line, in px from its start, or
+   * undefined for the middle (#933): the code editor's ‹ on the graph's part
+   * of its divider (hooks/useCodeHandleCenter.ts). Given the split's box.
+   * Called here so only the split re-renders when it changes. Pass the same
+   * function every time.
+   */
+  useTabCenterAt?: (container: RefObject<HTMLDivElement>) => number | undefined;
   tabAlong?: number;
   tabCross?: number;
   /**
@@ -82,7 +88,7 @@ export function SplitPane({
   paneName,
   tabSide,
   tabOffset,
-  tabCenterAt,
+  useTabCenterAt = noTabCenter,
   tabAlong,
   tabCross,
   collapsedGutter,
@@ -93,6 +99,7 @@ export function SplitPane({
 }: SplitPaneProps) {
   const row = direction === "row";
   const containerRef = useRef<HTMLDivElement>(null);
+  const tabCenterAt = useTabCenterAt(containerRef);
   const firstRef = useRef<HTMLDivElement>(null);
   // The proportion on screen: the stored one until a drag changes it.
   const [live, setLive] = useState<number[]>(() => normalise(sizes));
@@ -289,5 +296,10 @@ function normalise(sizes: number[]): number[] {
 function edgeAt(firstVisible: boolean, secondVisible: boolean): "start" | "end" | undefined {
   if (!firstVisible) return "start";
   if (!secondVisible) return "end";
+  return undefined;
+}
+
+/** No tab centre of its own: the tab sits where `tabAt` says. */
+function noTabCenter(): number | undefined {
   return undefined;
 }
