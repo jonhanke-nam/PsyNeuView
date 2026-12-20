@@ -19,10 +19,11 @@
  * What each does is in utils/customLayouts.ts.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useLibraryLayoutStore } from "@/stores/libraryLayoutStore";
 import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import {
   automaticButtonText,
@@ -35,8 +36,12 @@ import {
   customButtonText,
   customLayouts,
   deleteCustomLayout,
+  FIRST_LAYOUT_NAME,
+  LIBRARY_LAYOUT_NAME,
   layoutName,
   makeCustomLayout,
+  makeShowGraphLayout,
+  saveLibraryLayout,
   needsFirstName,
   renameCustomLayout,
   runCustomAction,
@@ -52,7 +57,17 @@ import { CustomLayoutNameDialog } from "./CustomLayoutNameDialog";
 
 const CUSTOM_TIP = "Your own node positions. Kept automatically as you move nodes; switch to Automatic and back without losing them.";
 
+/** What the model's first custom layout is called until named: "Library layout" for one PsyNeuView ships (#913). */
+function useFirstLayoutName(): string {
+  return useLibraryLayoutStore((s) => s.info?.shipped) ? LIBRARY_LAYOUT_NAME : FIRST_LAYOUT_NAME;
+}
+
 export function LayoutSwitch() {
+  const filePath = useModelStore((s) => s.filePath);
+  useEffect(() => {
+    void useLibraryLayoutStore.getState().refresh(filePath);
+  }, [filePath]);
+  const first = useFirstLayoutName();
   const auto = useModelStore((s) => s.autoLayout);
   const sidecars = useModelStore((s) => s.sidecars);
   const style = useGraphSettings((s) => s.layoutStyle);
@@ -64,7 +79,7 @@ export function LayoutSwitch() {
   const autoHalf = useRef<HTMLDivElement | null>(null);
   const customHalf = useRef<HTMLDivElement | null>(null);
   const autoText = automaticButtonText(style, defaultStyle);
-  const customText = customButtonText(sidecars);
+  const customText = customButtonText(sidecars, first);
 
   return (
     <div
@@ -236,14 +251,17 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
   );
 }
 
-type Naming = { mode: "new"; nameFirst: boolean } | { mode: "rename"; name: string; current: string };
+type Naming = { mode: "new" | "showgraph"; nameFirst: boolean } | { mode: "rename"; name: string; current: string };
 
 function CustomMenuBody({ close }: { close: () => void }) {
   const auto = useModelStore((s) => s.autoLayout);
   const sidecars = useModelStore((s) => s.sidecars);
   const [naming, setNaming] = useState<Naming | null>(null);
+  const developerMode = useUIStore((s) => s.developerMode);
+  const library = useLibraryLayoutStore((s) => s.info);
+  const first = useFirstLayoutName();
   const layouts = customLayouts(sidecars);
-  const names = layouts.map(layoutName);
+  const names = layouts.map((v) => layoutName(v, first));
   // In Custom, Tidy can say now whether it has anything to do; in Automatic
   // it switches to the custom layout first, and says then.
   const tidyWhy = auto ? null : tidyRefusal();
@@ -259,7 +277,7 @@ function CustomMenuBody({ close }: { close: () => void }) {
             <PickRow
               key={v.name}
               testId={`custom-layout-option-${v.name}`}
-              label={layoutName(v)}
+              label={layoutName(v, first)}
               picked={!auto && v.active}
               onPick={() => void showCustomLayout(v.name)}
               after={
@@ -267,8 +285,8 @@ function CustomMenuBody({ close }: { close: () => void }) {
                   <Button
                     kind="small"
                     data-testid={`custom-layout-rename-${v.name}`}
-                    data-tip={`Rename "${layoutName(v)}"`}
-                    onClick={() => setNaming({ mode: "rename", name: v.name, current: layoutName(v) })}
+                    data-tip={`Rename "${layoutName(v, first)}"`}
+                    onClick={() => setNaming({ mode: "rename", name: v.name, current: layoutName(v, first) })}
                   >
                     Rename…
                   </Button>
@@ -276,7 +294,7 @@ function CustomMenuBody({ close }: { close: () => void }) {
                     <Button
                       kind="small"
                       data-testid={`custom-layout-delete-${v.name}`}
-                      data-tip={`Delete "${layoutName(v)}" (Undo brings it back)`}
+                      data-tip={`Delete "${layoutName(v, first)}" (Undo brings it back)`}
                       onClick={() => void deleteCustomLayout(v.name)}
                     >
                       Delete…
@@ -295,6 +313,25 @@ function CustomMenuBody({ close }: { close: () => void }) {
           hint="Another layout of this model's nodes, starting where they are now"
           onClick={() => setNaming({ mode: "new", nameFirst: needsFirstName(sidecars) })}
         />
+        <ActionRow
+          testId="custom-layout-from-show-graph"
+          label="New custom layout from show_graph…"
+          hint="Another layout, with every node where PsyNeuLink's show_graph places it"
+          onClick={() => setNaming({ mode: "showgraph", nameFirst: needsFirstName(sidecars) })}
+        />
+        {developerMode && library?.shipped && (
+          <ActionRow
+            testId="layout-save-library-layout"
+            label="Save as this model's Library layout…"
+            hint={`Developer: write this arrangement into ${library.file}, the layout PsyNeuView ships for this model; asks first`}
+            developer
+            disabledReason={library.canSave ? null : `Developer: ${library.reason}`}
+            onClick={() => {
+              close();
+              void saveLibraryLayout(library.file!);
+            }}
+          />
+        )}
       </Group>
       <Group title="Change this layout" note="Each asks first; Undo puts it back">
         <ActionRow
@@ -317,11 +354,16 @@ function CustomMenuBody({ close }: { close: () => void }) {
         <CustomLayoutNameDialog
           mode={naming.mode}
           current={naming.mode === "rename" ? naming.current : undefined}
-          nameFirst={naming.mode === "new" && naming.nameFirst}
+          nameFirst={naming.mode !== "rename" && naming.nameFirst}
+          firstDefault={first}
           taken={names}
           onCancel={() => setNaming(null)}
-          onSubmit={(name, first) =>
-            naming.mode === "new" ? makeCustomLayout(name, first) : renameCustomLayout(naming.name, name)
+          onSubmit={(name, firstName) =>
+            naming.mode === "rename"
+              ? renameCustomLayout(naming.name, name)
+              : naming.mode === "showgraph"
+                ? makeShowGraphLayout(name, firstName)
+                : makeCustomLayout(name, firstName)
           }
         />
       )}

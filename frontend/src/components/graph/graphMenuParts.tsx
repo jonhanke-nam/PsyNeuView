@@ -381,12 +381,15 @@ export function ActionRow({
   hint,
   onClick,
   disabledReason,
+  developer = false,
 }: {
   testId: string;
   label: string;
   hint: string;
   onClick: () => void;
   disabledReason?: string | null;
+  /** A developer-only action: in Developer mode's purple, its tip starting "Developer:" (#856). */
+  developer?: boolean;
 }) {
   const disabled = !!disabledReason;
   return (
@@ -410,7 +413,7 @@ export function ActionRow({
         opacity: disabled ? 0.55 : 1,
       }}
     >
-      <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text)" }}>{label}</span>
+      <span style={{ display: "block", fontSize: "var(--pnv-fs-12)", color: developer ? "var(--pnv-developer)" : "var(--pnv-text)" }}>{label}</span>
       <span style={hintStyle}>{disabledReason ?? hint}</span>
     </button>
   );

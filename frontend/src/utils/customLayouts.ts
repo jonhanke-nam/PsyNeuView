@@ -29,6 +29,7 @@ import { fitViewToNewLayout, rebuildGraph } from "@/utils/graphView";
 import { afterDrag, layoutMoveCount, movedSince, noteLayoutMove } from "@/utils/layoutMoves";
 import { ioRowViolations, tidyIoRows } from "@/utils/ioRows";
 import { ensureShowGraphPlacement } from "@/hooks/useShowGraphLayout";
+import { useShowGraphCurves } from "@/stores/showGraphCurvesStore";
 import { layoutStyleLabel } from "@/stores/graphLayoutDefaultStore";
 import { setModelDirection, setModelStyle } from "@/utils/modelLayoutChoice";
 import {
@@ -45,10 +46,14 @@ import {
 
 /** The name the file "Default" goes by when it has none of its own (#607: "Default" never shows). */
 export const FIRST_LAYOUT_NAME = "Original";
+/** …for a model PsyNeuView ships a layout for, which it opens on (#913). */
+export const LIBRARY_LAYOUT_NAME = "Library layout";
+/** The name a custom layout made from show_graph's arrangement starts with (#913). */
+export const SHOW_GRAPH_LAYOUT_NAME = "show_graph";
 
-/** A custom layout's name in the interface. */
-export function layoutName(v: Pick<SidecarVariant, "name" | "label">): string {
-  return v.label || (v.name === "Default" ? FIRST_LAYOUT_NAME : v.name);
+/** A custom layout's name in the interface; `first` is what "Default" goes by. */
+export function layoutName(v: Pick<SidecarVariant, "name" | "label">, first: string = FIRST_LAYOUT_NAME): string {
+  return v.label || (v.name === "Default" ? first : v.name);
 }
 
 /** The model's custom layouts whose files are there. */
@@ -61,11 +66,11 @@ export function customLayouts(sidecars: SidecarView | null | undefined): Sidecar
  * none yet); with two or more, the one in use is named ("Custom: Talk
  * version").
  */
-export function customButtonText(sidecars: SidecarView | null | undefined): string {
+export function customButtonText(sidecars: SidecarView | null | undefined, first: string = FIRST_LAYOUT_NAME): string {
   const layouts = customLayouts(sidecars);
   if (layouts.length < 2) return "Custom";
   const active = layouts.find((v) => v.active) ?? layouts[0];
-  return `Custom: ${layoutName(active)}`;
+  return `Custom: ${layoutName(active, first)}`;
 }
 
 /** Whether the model has a custom layout yet with a name of its own (only asked for once there are two). */
@@ -244,7 +249,11 @@ function tokenOf(v: SidecarVariant | undefined): string | null {
  * show it. `firstName` names the layout in use first, when it has none (the
  * owner's rule: when a second layout is made, the user names both).
  */
-export async function makeCustomLayout(name: string, firstName?: string | null): Promise<boolean> {
+export async function makeCustomLayout(
+  name: string,
+  firstName?: string | null,
+  positions: Record<string, { x: number; y: number }> = positionsOf(nodesOnScreen()),
+): Promise<boolean> {
   const store = useModelStore.getState();
   const filePath = store.filePath;
   if (!filePath) return false;
@@ -254,7 +263,6 @@ export async function makeCustomLayout(name: string, firstName?: string | null):
   // None listed yet: the backend writes the default file, named.
   const currentToken = current ? tokenOf(current) : firstName ? "Default" : null;
   const before = await filesNow(filePath, currentToken ? [currentToken] : []);
-  const positions = positionsOf(nodesOnScreen());
   let view: SidecarView;
   try {
     view = await newCustomLayout(
@@ -323,6 +331,65 @@ export async function deleteCustomLayout(name: string): Promise<boolean> {
     await fitViewToNewLayout(() => rebuildGraph(undefined, { yieldToMoves: true }));
   }
   await recordFiles(`Deleted custom layout ${layoutName(target)}`, filePath, before);
+  return true;
+}
+
+/**
+ * Custom ▾ ▸ New custom layout from show_graph (#913): ask PsyNeuLink's
+ * show_graph for its arrangement of the graph on screen, and keep it as a new
+ * custom layout called `name`, shown at once. Since #913 show_graph's
+ * arrangement is a saved layout rather than an automatic style.
+ */
+export async function makeShowGraphLayout(name: string, firstName?: string | null): Promise<boolean> {
+  const store = useModelStore.getState();
+  if (!store.filePath || nodesOnScreen().length === 0) return false;
+  if (!(await ensureShowGraphPlacement())) {
+    notify("show_graph's arrangement couldn't be had, so no layout was made");
+    return false;
+  }
+  const { edges } = useModelStore.getState();
+  const copies = nodesOnScreen().map((n) => ({ ...n, position: { ...n.position } }));
+  const laid = applyLayout("showgraph", copies, edges, { direction: "BT" });
+  // Its line courses belong to the automatic show_graph style only.
+  if (useGraphSettings.getState().layoutStyle !== "showgraph") useShowGraphCurves.getState().clear();
+  if (!(await makeCustomLayout(name, firstName, positionsOf(laid)))) return false;
+  await fitViewToNewLayout(() => rebuildGraph(undefined, { yieldToMoves: true }));
+  return true;
+}
+
+/**
+ * Custom ▾ ▸ Save as this model's Library layout… (#913, Developer mode):
+ * write the arrangement on screen into the layout PsyNeuView ships for the
+ * model (`file`, in the checkout it runs from), after asking. A developer
+ * commits it in a pull request. Never writes into PsyNeuLink's files.
+ */
+export async function saveLibraryLayout(file: string): Promise<boolean> {
+  const { filePath } = useModelStore.getState();
+  if (!filePath) return false;
+  if (usesFlatPositions()) {
+    notify("Switch to the nested view to save the Library layout: it keeps the nested view's positions");
+    return false;
+  }
+  if (
+    !window.confirm(
+      `Save the arrangement on screen as this model's Library layout? This writes ${file} in the PsyNeuView ` +
+        "checkout you are running, which you then commit. The layout it replaces is kept, so people who have it " +
+        "are offered the new one.",
+    )
+  )
+    return false;
+  try {
+    const r = await fetch("/api/model/save-library-layout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_path: filePath, positions: positionsOf(nodesOnScreen()) }),
+    });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { detail?: string }).detail ?? r.statusText);
+  } catch (e) {
+    failed("Couldn't save the Library layout", e);
+    return false;
+  }
+  notify(`Saved the Library layout to ${file}. Commit it to ship it.`);
   return true;
 }
 
