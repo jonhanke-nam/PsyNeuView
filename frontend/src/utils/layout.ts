@@ -21,6 +21,7 @@ import { nodeShapeFor } from "./nodeShape";
 import { tidyIoRows } from "./ioRows";
 import { ioRowsNotApplying, useIoRowsStore, type IoRows } from "@/stores/ioRowsStore";
 import { currentSpacingFactor } from "@/stores/layoutSpacingStore";
+import { activeRecipe } from "@/stores/userLayoutStylesStore";
 
 interface LayoutOptions {
   direction?: "TB" | "BT" | "LR" | "RL";
@@ -38,6 +39,9 @@ interface LayoutOptions {
   // Settings ▸ Appearance ▸ Spacing between nodes (#278): the factor the gaps
   // are scaled by. applyDagreLayout alone takes 1; applyLayout reads the setting.
   spacingFactor?: number;
+  // A loop's nodes in rows of their own (#915); on unless a style of your own
+  // turns it off (#914).
+  loopRows?: boolean;
 }
 
 /** Height of one edge label including padding and buffer. */
@@ -236,7 +240,7 @@ export function applyDagreLayout(
   // (TASK on top, RESPONSE in the middle). Each loop node goes as many rows
   // above the inputs as the fewest arrows from them; the furthest stay with
   // the outputs, and the arrows back down the loop don't rank it.
-  const loops = direction === "TB" || direction === "BT"
+  const loops = (direction === "TB" || direction === "BT") && options.loopRows !== false
     ? loopRowsByGroup(nodes.filter((n) => g.hasNode(n.id)), ranked)
     : { lowered: new Set<string>(), back: () => false };
   const rankable = acyclicEdges(
@@ -813,8 +817,21 @@ export function applyLayout(
   style: LayoutStyle,
   nodes: Node[],
   edges: Edge[],
-  options: LayoutOptions = {},
+  given: LayoutOptions = {},
 ): Node[] {
+  // #914: a style of your own arranging the model, based on this one, brings
+  // its own numbers; what the caller gives still wins.
+  const recipe = activeRecipe(style);
+  const options: LayoutOptions = recipe
+    ? {
+        nodeSep: recipe.nodeGap,
+        rankSep: recipe.rowGap,
+        spacingFactor: 1,
+        ioRows: recipe.ioRows ? "layouts" : "off",
+        loopRows: recipe.loopRows,
+        ...given,
+      }
+    : given;
   const cims = new Set(nodes.filter((n) => n.type === "cimNode").map((n) => n.id));
   if (cims.size === 0) return keepIoRows(style, layOut(style, nodes, edges, options), options);
   const laid = layOut(
@@ -838,8 +855,8 @@ function keepIoRows(style: LayoutStyle, nodes: Node[], options: LayoutOptions): 
   const direction = style === "showgraph" ? "BT" : options.direction ?? "TB";
   if (setting === "off" || ioRowsNotApplying(style, direction)) return nodes;
   // #860, #915: both give a loop rows of its own (loopRows.ts), so a loop's
-  // nodes aren't held to the outputs' row.
-  return tidyIoRows(nodes, { closeUp: true }).nodes;
+  // nodes aren't held to the outputs' row, unless a style turned that off (#914).
+  return tidyIoRows(nodes, { closeUp: true, loopsAreOutputs: options.loopRows === false }).nodes;
 }
 
 function layOut(

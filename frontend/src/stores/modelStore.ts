@@ -16,6 +16,7 @@ import { useHistoryStore } from "./historyStore";
 import { afterEdits } from "@/utils/editQueue";
 import { recordAction } from "@/utils/history";
 import { applyModelLayoutChoice } from "@/utils/modelLayoutChoice";
+import { cleanStyle, useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useValueViews } from "@/stores/valueViewStore";
@@ -2149,6 +2150,18 @@ export const useModelStore = create<ModelState>((set, get) => ({
     // edges where the backend read them, else by show_graph's rule for its
     // type and sender.
     applyProjectionLooks(nodes, edges, showGraphLearning?.edges ?? modelData.showGraphEdges);
+
+    // #914: a style saved with the model arranges it, unless a style was
+    // picked for it here. Only a load from the file says (a preview doesn't).
+    if (modelData && "automaticStyle" in modelData) {
+      const path = get().filePath;
+      const saved = cleanStyle(modelData.automaticStyle);
+      const was = useUserLayoutStylesStore.getState().modelStyle;
+      if (path && (saved ? JSON.stringify(was?.style) !== JSON.stringify(saved) || was?.filePath !== path : was)) {
+        useUserLayoutStylesStore.getState().setModelStyle(path, saved);
+        applyModelLayoutChoice(path);
+      }
+    }
 
     let layoutNodes: Node[];
     if (autoLayout) {

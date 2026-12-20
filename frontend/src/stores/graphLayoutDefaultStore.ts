@@ -130,20 +130,46 @@ export function loadLayoutDefault(): LayoutStyle {
   }
 }
 
+/** The default for new models when it is a style of your own (#914): its id. */
+export const LAYOUT_DEFAULT_USER_KEY = "psyneuview.graph.layoutDefaultUserStyle";
+
+function loadDefaultUserStyle(): string | null {
+  try {
+    return localStorage.getItem(LAYOUT_DEFAULT_USER_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
 interface GraphLayoutDefaultState {
   style: LayoutStyle;
+  /** A style of your own as the default (#914), drawn in `style`, the built-in it is based on. */
+  userStyle: string | null;
   setStyle: (style: LayoutStyle) => void;
+  setUserStyle: (id: string, basedOn: LayoutStyle) => void;
+}
+
+function remember(style: LayoutStyle, userStyle: string | null) {
+  try {
+    localStorage.setItem(LAYOUT_DEFAULT_KEY, style);
+    if (userStyle) localStorage.setItem(LAYOUT_DEFAULT_USER_KEY, userStyle);
+    else localStorage.removeItem(LAYOUT_DEFAULT_USER_KEY);
+  } catch {
+    // Storage blocked: the choice holds for this page.
+  }
 }
 
 export const useGraphLayoutDefaultStore = create<GraphLayoutDefaultState>((set) => ({
   style: loadLayoutDefault(),
+  userStyle: loadDefaultUserStyle(),
   setStyle: (style) => {
-    try {
-      localStorage.setItem(LAYOUT_DEFAULT_KEY, style);
-    } catch {
-      // Storage blocked: the choice holds for this page.
-    }
+    remember(style, null);
     recordSettingChanged("graph-layout-default", style);
-    set({ style });
+    set({ style, userStyle: null });
+  },
+  setUserStyle: (id, basedOn) => {
+    remember(basedOn, id);
+    recordSettingChanged("graph-layout-default", "user style");
+    set({ style: basedOn, userStyle: id });
   },
 }));
