@@ -24,6 +24,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useLibraryLayoutStore } from "@/stores/libraryLayoutStore";
+import { useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import {
   automaticButtonText,
@@ -32,6 +33,7 @@ import {
 } from "@/stores/graphLayoutDefaultStore";
 import {
   chooseAutomaticStyle,
+  chooseUserStyle,
   chooseDirection,
   customButtonText,
   customLayouts,
@@ -54,6 +56,7 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { openSettings } from "@/components/common/settings/sections";
 import { ActionRow, Choice, GraphMenuPanel, Group, PickRow, hintStyle, selectStyle, useGraphMenu, type GraphMenuState } from "./graphMenuParts";
 import { CustomLayoutNameDialog } from "./CustomLayoutNameDialog";
+import { AutomaticStyleDialog } from "./AutomaticStyleDialog";
 
 const CUSTOM_TIP = "Your own node positions. Kept automatically as you move nodes; switch to Automatic and back without losing them.";
 
@@ -78,7 +81,14 @@ export function LayoutSwitch() {
   useDismiss(customMenu.open, customMenu.close);
   const autoHalf = useRef<HTMLDivElement | null>(null);
   const customHalf = useRef<HTMLDivElement | null>(null);
-  const autoText = automaticButtonText(style, defaultStyle);
+  // #914: a style of your own is named, unless it is the default.
+  const activeOwn = useUserLayoutStylesStore((s) => s.active);
+  const defaultOwn = useGraphLayoutDefaultStore((s) => s.userStyle);
+  const autoText = activeOwn
+    ? activeOwn.id === defaultOwn
+      ? "Automatic"
+      : `Automatic: ${activeOwn.name}`
+    : automaticButtonText(style, defaultOwn ? "" as typeof defaultStyle : defaultStyle);
   const customText = customButtonText(sidecars, first);
 
   return (
@@ -192,7 +202,14 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
   const style = useGraphSettings((s) => s.layoutStyle);
   const direction = useGraphSettings((s) => s.direction);
   const defaultStyle = useGraphLayoutDefaultStore((s) => s.style);
+  const defaultUserStyle = useGraphLayoutDefaultStore((s) => s.userStyle);
   const developerMode = useUIStore((s) => s.developerMode);
+  // #914: your own styles, and one saved with this model.
+  const mine = useUserLayoutStylesStore((s) => s.styles);
+  const modelStyle = useUserLayoutStylesStore((s) => s.modelStyle);
+  const active = useUserLayoutStylesStore((s) => s.active);
+  const [editing, setEditing] = useState<{ startWith: string | null } | null>(null);
+  const withModel = modelStyle && modelStyle.filePath === filePath && !mine.some((m) => m.id === modelStyle.style.id) ? modelStyle.style : null;
   const showGraphTab = useShowGraphTabStore((s) => s.shown);
   const styles = listedLayoutStyles(developerMode, [style, defaultStyle], showGraphTab);
   const layered = style === "layered";
@@ -207,24 +224,63 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
             tag={s.id === defaultStyle ? "(default)" : undefined}
             hint={s.hint}
             developer={s.developer}
-            picked={s.id === style}
+            picked={!active && s.id === style}
             onPick={() => void chooseAutomaticStyle(s.id)}
           />
         ))}
       </Group>
+      {(mine.length > 0 || withModel) && (
+        <Group title="My styles">
+          {[...mine, ...(withModel ? [withModel] : [])].map((u) => (
+            <PickRow
+              key={u.id}
+              testId={`layout-user-style-option-${u.id}`}
+              label={u.name}
+              tag={
+                u === withModel
+                  ? "(saved with this model)"
+                  : u.id === defaultUserStyle
+                    ? "(default)"
+                    : modelStyle?.filePath === filePath && modelStyle?.style.id === u.id
+                      ? "(saved with this model)"
+                      : undefined
+              }
+              hint={`Your style, based on ${u.basedOn === "layered" ? "Standard" : u.basedOn === "radial" ? "Radial" : "Force"}`}
+              picked={active?.id === u.id}
+              onPick={() => void chooseUserStyle(u.id)}
+            />
+          ))}
+        </Group>
+      )}
+      <Group>
+        <ActionRow
+          testId="layout-style-new"
+          label="New automatic style…"
+          hint="Your own recipe: Standard's settings, changed where you want"
+          onClick={() => setEditing({ startWith: null })}
+        />
+        <ActionRow
+          testId="layout-style-edit"
+          label="Edit automatic styles…"
+          hint="Change, rename or delete your styles"
+          disabledReason={mine.length === 0 ? "You have no styles of your own yet" : null}
+          onClick={() => setEditing({ startWith: active && mine.some((m) => m.id === active.id) ? active.id : mine[0]?.id ?? null })}
+        />
+      </Group>
+      {editing && <AutomaticStyleDialog startWith={editing.startWith} onClose={() => setEditing(null)} />}
       <Group>
         <Choice
           label="Direction"
-          hint={layered ? "Which way the Standard style runs" : "For the Standard style only"}
+          hint={active ? `Set by your style "${active.name}"` : layered ? "Which way the Standard style runs" : "For the Standard style only"}
           htmlFor="graph-view-option-direction"
         >
           <select
             id="graph-view-option-direction"
             data-testid="graph-view-option-direction"
-            value={direction}
-            disabled={!layered || !filePath}
+            value={active?.direction ?? direction}
+            disabled={!layered || !filePath || !!active}
             onChange={(e) => void chooseDirection(e.target.value as GraphDirection)}
-            style={selectStyle(layered)}
+            style={selectStyle(layered && !active)}
           >
             <option value="TB">{"↓"} Top-down</option>
             <option value="BT">{"↑"} Bottom-up</option>

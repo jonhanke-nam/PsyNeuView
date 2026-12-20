@@ -1033,20 +1033,24 @@ settings:
     keywords: ["layout", "arrange", "layered"]
     home: settings
     section: appearance
-    storage: browser localStorage (psyneuview.graph.layoutDefault); inside the Mac app, the app keeps it (PagePreferences, #218)
+    storage: browser localStorage (psyneuview.graph.layoutDefault, and psyneuview.graph.layoutDefaultUserStyle for a style of your own); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-graph-layout-default
     notes: >-
-      Standard (default, #24; "Standard" until #607) or Layered;
-      Radial and Force (#19) are listed only in Developer mode (#607), and
-      someone already using one keeps it, told once. The arrangement a model
-      gets in Automatic; changing it re-arranges the open model too if its
-      layout is automatic and it has no style of its own (graph-layout-style-per-model). Standard
-      places each node where PsyNeuLink's show_graph() draws it
-      (Graphviz in the page, so nothing to install), and draws each edge on
-      show_graph's course; where show_graph runs edges on top of each
-      other, they are nudged apart by up to about 12 units (#389). The graph
-      toolbar's Automatic ▾ picks a style for the open model only, without
-      changing this setting.
+      Standard (default since #913, decision B): PsyNeuView's own
+      arrangement in rows, inputs on the bottom, outputs on top, a loop's
+      nodes in rows of their own (#915), spaced as show_graph spaces them.
+      Your own styles (graph-user-layout-styles, #914) are listed too.
+      show_graph's arrangement, the default until #913, is now a saved
+      layout (Custom ▾ ▸ New custom layout from show_graph); it is still a
+      developer style, listed in Developer mode or with the show_graph tab
+      on. A default or model choice of it moved to Standard once, with a
+      one-time notice (psyneuview.graph.standardMigrated,
+      psyneuview.graph.standardNotice). Radial and Force (#19) are listed
+      only in Developer mode (#607), and someone already using one keeps
+      it, told once. Changing this re-arranges the open model too if its
+      layout is automatic and it has no style of its own
+      (graph-layout-style-per-model). The graph toolbar's Automatic ▾ picks
+      a style for the open model only, without changing this setting.
 
   - id: graph-layout-spacing
     label: Appearance ▸ Automatic layout ▸ Spacing between nodes
@@ -2104,3 +2108,16 @@ elsewhere:
       stays Settings ▸ Appearance ▸ How models are arranged
       (graph-layout-default). The button reads "Automatic" in the default
       style and "Automatic: <style>" otherwise.
+
+  - id: graph-user-layout-styles
+    label: Your own automatic styles
+    home: graph toolbar ▸ Automatic ▾ ▸ New automatic style… / Edit automatic styles… (data-testid layout-style-new, layout-style-edit; #914)
+    storage: browser localStorage (psyneuview.graph.userLayoutStyles); a style saved with a model is also in its layout file (automaticStyle)
+    notes: >-
+      Named recipes based on a built-in style: direction, space between
+      rows and between nodes in a row, inputs on the bottom and outputs on
+      top, loops in rows of their own, line style. Every value starts at
+      Standard's; settings that don't apply to the base style are greyed out
+      with the reason. Yours in every model; "Save with this model" also
+      keeps it beside the model, and a model with one opens in it unless
+      another style was picked for it.

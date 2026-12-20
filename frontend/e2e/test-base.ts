@@ -341,7 +341,7 @@ export function graphMenuButtonFor(optionTestId: string): string {
   if (["names", "elements", "types", "roles", "dims", "order", "expand-all", "collapse-all", "style-node-outlines-link", "toolbar-show-ports"].includes(id))
     return "graph-nodes-button";
   if (["edge-style", "arrows", "line-names", "bundle-edges", "scheduling-arrows"].includes(id) || (id.startsWith("style-") && id !== "style-node-outlines-link")) return "graph-lines-button";
-  if (id === "direction" || id.startsWith("layout-style-option-")) return "layout-automatic-menu-button";
+  if (id === "direction" || id.startsWith("layout-style-option-") || id.startsWith("layout-user-style-option-") || id === "layout-style-new" || id === "layout-style-edit") return "layout-automatic-menu-button";
   if (["flip-x", "flip-y", "layout-reset", "layout-menu-tidy-io-rows", "custom-layout-new", "custom-layout-from-show-graph", "layout-save-library-layout"].includes(id)) return "layout-custom-menu-button";
   throw new Error(`no graph toolbar menu holds ${optionTestId}`);
 }

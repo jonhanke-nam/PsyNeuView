@@ -40,6 +40,8 @@ const READS = [
   "weights/reset", "weights/keep", "weights/go-back", "weights/save", "weights/saved", "show-graph", "mdf-gaps",
   "learning-calls", "declared-ports", "connection-options", "connection-targets",
   "pnl-source", "pnl-source/protect",
+  // #913, #914: the shipped Library layout, and a style kept in the layout file.
+  "save-library-layout", "automatic-style",
 ];
 
 function sourceFiles(dir: string): string[] {

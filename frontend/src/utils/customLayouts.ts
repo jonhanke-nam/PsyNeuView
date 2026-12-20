@@ -31,7 +31,8 @@ import { ioRowViolations, tidyIoRows } from "@/utils/ioRows";
 import { ensureShowGraphPlacement } from "@/hooks/useShowGraphLayout";
 import { useShowGraphCurves } from "@/stores/showGraphCurvesStore";
 import { layoutStyleLabel } from "@/stores/graphLayoutDefaultStore";
-import { setModelDirection, setModelStyle } from "@/utils/modelLayoutChoice";
+import { setModelDirection, setModelStyle, setModelUserStyle } from "@/utils/modelLayoutChoice";
+import { findUserStyle, useUserLayoutStylesStore, type UserLayoutStyle } from "@/stores/userLayoutStylesStore";
 import {
   deleteVariant,
   layoutFileText,
@@ -211,6 +212,48 @@ export async function chooseAutomaticStyle(style: LayoutStyle): Promise<void> {
     return;
   }
   await fitViewToNewLayout(() => rebuildGraph(`Automatic style: ${layoutStyleLabel(style)}`, { yieldToMoves: true }));
+}
+
+/**
+ * Pick a style of your own for the open model (#914): this model only. The
+ * model switches to Automatic, to show it.
+ */
+export async function chooseUserStyle(id: string): Promise<void> {
+  const store = useModelStore.getState();
+  if (!store.filePath) return;
+  const recipe = findUserStyle(id, store.filePath);
+  if (!recipe) return;
+  const sameStyle = useUserLayoutStylesStore.getState().active?.id === id;
+  setModelUserStyle(store.filePath, id);
+  if (!store.autoLayout) {
+    await switchLayoutMode(true);
+    return;
+  }
+  if (sameStyle && JSON.stringify(useUserLayoutStylesStore.getState().active) === JSON.stringify(recipe)) return;
+  await fitViewToNewLayout(() => rebuildGraph(`Automatic style: ${recipe.name}`, { yieldToMoves: true }));
+}
+
+/**
+ * Keep the style `style` with the open model (#914 Save with this model), or
+ * stop keeping one (null), so people it is shared with see the same
+ * arrangement. False when it couldn't be saved.
+ */
+export async function saveStyleWithModel(style: UserLayoutStyle | null): Promise<boolean> {
+  const { filePath } = useModelStore.getState();
+  if (!filePath) return false;
+  try {
+    const r = await fetch("/api/model/automatic-style", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file_path: filePath, style }),
+    });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { detail?: string }).detail ?? r.statusText);
+  } catch (e) {
+    failed("Couldn't save the style with the model", e);
+    return false;
+  }
+  useUserLayoutStylesStore.getState().setModelStyle(filePath, style);
+  return true;
 }
 
 /** Pick the Layered direction for the open model; Automatic shows it. */

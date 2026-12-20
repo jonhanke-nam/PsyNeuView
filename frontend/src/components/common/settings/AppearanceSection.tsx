@@ -138,6 +138,7 @@ import {
 import { TEXT_SIZES, TEXT_SIZE_LABELS, DEFAULT_TEXT_SIZE, isTextSize, useTextSizeStore } from "@/stores/textSizeStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
+import { USER_STYLE_PREFIX, useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { TEXT_SCALE_MAX, TEXT_SCALE_MIN, TEXT_SCALE_STEP } from "@/utils/textScaleSteps";
 import { BUSY_STYLES, BUSY_TIMER_PLACES, DEFAULT_BUSY_STYLE, DEFAULT_BUSY_TIMER_PLACE, useBusyStore } from "@/stores/busyStore";
 import { BusyGraphic } from "@/components/common/BusyIndicator";
@@ -145,7 +146,7 @@ import { useReduceMotionStore } from "@/stores/reduceMotionStore";
 import { DEFAULT_REDUCE_MOTION, REDUCE_MOTION_CHOICES, isReduceMotion } from "@/utils/reduceMotion";
 import { Group, SettingLabel, mutedStyle } from "./shared";
 import { DEFAULT_TOOLBAR_GROUPS, TOOLBAR_GROUP_CHOICES, isToolbarGroups, useToolbarGroupsStore } from "@/stores/toolbarGroupsStore";
-import { modelHasOwnStyle } from "@/utils/modelLayoutChoice";
+import { applyModelLayoutChoice, modelHasOwnStyle } from "@/utils/modelLayoutChoice";
 import {
   CODE_COLOR_CHOICES,
   DEFAULT_CODE_COLORS,
@@ -313,21 +314,26 @@ export function AppearanceSection() {
 // Switching the setting also re-arranges the model you have open, if its
 // layout is automatic and it has no style of its own (#607: a style picked
 // for a model on the graph toolbar stays); a custom layout is left alone.
-function applyToOpenModel(style: (typeof LAYOUT_STYLES)[number]["id"]) {
+function applyToOpenModel() {
   const { filePath, autoLayout } = useModelStore.getState();
   if (modelHasOwnStyle(filePath)) return;
-  useGraphSettings.getState().setLayoutStyle(style);
+  // #914: the default may be a style of your own; this sets the style, its recipe and direction.
+  applyModelLayoutChoice(filePath);
   if (!autoLayout) return;
   const { nodes, edges, setNodes } = useModelStore.getState();
-  const { direction } = useGraphSettings.getState();
-  setNodes(applyLayout(style, nodes, edges, { direction }));
+  const { direction, layoutStyle } = useGraphSettings.getState();
+  setNodes(applyLayout(layoutStyle, nodes, edges, { direction }));
 }
 
 function AutomaticLayoutRow() {
   const style = useGraphLayoutDefaultStore((s) => s.style);
+  const userStyle = useGraphLayoutDefaultStore((s) => s.userStyle);
   const setStyle = useGraphLayoutDefaultStore((s) => s.setStyle);
+  const setUserStyle = useGraphLayoutDefaultStore((s) => s.setUserStyle);
+  const mine = useUserLayoutStylesStore((s) => s.styles);
   const developerMode = useUIStore((s) => s.developerMode);
-  const hint = LAYOUT_STYLES.find((o) => o.id === style)?.hint;
+  const ownDefault = mine.find((m) => m.id === userStyle) ?? null;
+  const hint = ownDefault ? "Your own style (Automatic ▾ ▸ Edit automatic styles…)" : LAYOUT_STYLES.find((o) => o.id === style)?.hint;
   // #607: Radial and Force are developer-only; the current choice still shows.
   const showGraphTab = useShowGraphTabStore((s) => s.shown);
   const listed = listedLayoutStyles(developerMode, [style], showGraphTab);
@@ -337,17 +343,25 @@ function AutomaticLayoutRow() {
         The automatic style a model gets when you open it, unless you picked
         another for it in the graph toolbar's Automatic ▾. Standard is
         PsyNeuView's own arrangement in rows: inputs on the bottom, outputs
-        on top, a loop's nodes in rows of their own. For show_graph's
+        on top, a loop's nodes in rows of their own. Your own styles, made in
+        Automatic ▾ ▸ New automatic style…, are listed too. For show_graph's
         arrangement, use Custom ▾ ▸ New custom layout from show_graph.
       </SettingLabel>
       <select
         id="setting-graph-layout-default"
         data-testid="setting-graph-layout-default"
-        value={style}
+        value={ownDefault ? `${USER_STYLE_PREFIX}${ownDefault.id}` : style}
         onChange={(e) => {
-          if (!isLayoutStyle(e.target.value)) return;
-          setStyle(e.target.value);
-          applyToOpenModel(e.target.value);
+          const v = e.target.value;
+          if (v.startsWith(USER_STYLE_PREFIX)) {
+            const own = mine.find((m) => m.id === v.slice(USER_STYLE_PREFIX.length));
+            if (!own) return;
+            setUserStyle(own.id, own.basedOn);
+          } else {
+            if (!isLayoutStyle(v)) return;
+            setStyle(v);
+          }
+          applyToOpenModel();
         }}
         style={selectStyle}
       >
@@ -357,6 +371,15 @@ function AutomaticLayoutRow() {
             {o.id === DEFAULT_LAYOUT_STYLE ? " (default)" : ""}
           </option>
         ))}
+        {mine.length > 0 && (
+          <optgroup label="My styles">
+            {mine.map((m) => (
+              <option key={m.id} value={`${USER_STYLE_PREFIX}${m.id}`}>
+                {m.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
       </select>
       {hint && <div style={{ ...mutedStyle, marginTop: 4 }}>{hint}</div>}
     </div>
@@ -382,7 +405,7 @@ function LayoutSpacingRow() {
         onChange={(e) => {
           if (!isLayoutSpacing(e.target.value)) return;
           setSpacing(e.target.value);
-          applyToOpenModel(useGraphSettings.getState().layoutStyle);
+          applyToOpenModel();
         }}
         style={selectStyle}
       >
@@ -424,7 +447,7 @@ function IoRowsRow() {
         onChange={(e) => {
           if (!isIoRows(e.target.value)) return;
           setIoRows(e.target.value);
-          applyToOpenModel(useGraphSettings.getState().layoutStyle);
+          applyToOpenModel();
         }}
         style={selectStyle}
       >
