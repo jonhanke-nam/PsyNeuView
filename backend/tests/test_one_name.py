@@ -4,7 +4,7 @@ The project was first spelled "PsyNewView", and that spelling was left in the
 package name, the settings file, environment variables and browser settings.
 """
 
-import os
+import importlib.util
 import subprocess
 from pathlib import Path
 
@@ -13,34 +13,24 @@ import pytest
 from app.services import app_config, env_names
 
 REPO = Path(__file__).resolve().parents[2]
-
-#: Where the old spelling is allowed: the code that understands it.
-ALLOWED = {
-    "backend/app/services/env_names.py",
-    "backend/app/services/app_config.py",
-    "backend/app/services/settings_info.py",
-    "backend/tests/test_one_name.py",
-    "frontend/src/migrateStorageNames.ts",
-    "frontend/src/migrateStorageNames.test.ts",
-    # The code scan's old-name check looks for it, and its tests write it (#243).
-    "scripts/code_scan.py",
-    "backend/tests/test_code_scan.py",
-    # The e2e harness guards the old preferences file too, which the app
-    # still reads and moves (#738), and the testing doc says so.
-    "frontend/playwright.config.ts",
-    "docs/testing.md",
-    # The show_graph tab setting counts the old storage-key prefixes when it
-    # decides who is an existing user (#856), and its tests write them.
-    "frontend/src/utils/showGraphTabSetting.ts",
-    "frontend/src/utils/showGraphTabSetting.test.ts",
-}
+# scripts/ is not a package: loaded from its file, as test_code_scan.py does.
+_spec = importlib.util.spec_from_file_location("check_one_name", REPO / "scripts" / "check_one_name.py")
+check_one_name = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(check_one_name)
 
 
 def test_the_old_spelling_appears_only_where_it_is_understood():
-    tracked = subprocess.run(
-        ["git", "grep", "-l", "-i", "psynewview"], cwd=REPO, capture_output=True, text=True
-    ).stdout.split()
-    assert sorted(set(tracked) - ALLOWED) == []
+    # The search and its allowed list live in scripts/check_one_name.py, so the
+    # frontend CI job runs the same check without the backend (#940).
+    assert check_one_name.offenders() == []
+
+
+def test_the_check_finds_a_new_file_with_the_old_spelling(tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "ok.py").write_text("PsyNeuView\n")
+    (tmp_path / "bad.ts").write_text("const key = 'psy" + "newview-x';\n")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    assert check_one_name.offenders(tmp_path) == ["bad.ts"]
 
 
 # ── Environment variables ────────────────────────────────────────────────
