@@ -4372,6 +4372,38 @@ def _layout_update(file_path: str | Path) -> dict | None:
         return None
 
 
+@router.get("/model/library-layout")
+def get_library_layout(file_path: str):
+    """Whether the model has a Library layout PsyNeuView ships, its file, and
+    whether a developer can save one here (#913)."""
+    from app.services import library_layout
+
+    return library_layout.status(_bundled_layout_for(file_path))
+
+
+class SaveLibraryLayoutRequest(BaseModel):
+    file_path: str
+    positions: dict[str, dict[str, float]]
+
+
+@router.post("/model/save-library-layout")
+def save_library_layout(request: SaveLibraryLayoutRequest):
+    """Custom ▾ ▸ Save as this model's Library layout… (#913, Developer mode):
+    write the arrangement into PsyNeuView's own shipped file for the model, in
+    the checkout it runs from. Never into PsyNeuLink's files."""
+    from app.services import library_layout
+
+    bundled = _bundled_layout_for(request.file_path)
+    if bundled is None or not bundled.is_file():
+        raise HTTPException(status_code=409, detail="This model has no Library layout.")
+    try:
+        return library_layout.save(bundled, request.positions)
+    except PermissionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except (OSError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=f"Couldn't save the Library layout: {e}")
+
+
 class ReferenceLayoutAnswer(BaseModel):
     file_path: str
     choice: Literal["keep", "use"]
