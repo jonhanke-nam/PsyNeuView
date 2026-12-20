@@ -76,7 +76,9 @@ export function recordAction(description: string, opts?: RecordActionOptions) {
 
   const snapshot: Snapshot = {
     source,
-    nodes: nodes.map((n) => ({ ...n })), // shallow copy
+    // A copy, its positions too: a node on screen is moved in place by some
+    // paths, and the step would move with it (#922).
+    nodes: nodes.map((n) => ({ ...n, position: { ...n.position } })),
     edges: edges.map((e) => ({ ...e })),
     filePath,
     description,

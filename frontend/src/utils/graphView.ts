@@ -141,7 +141,10 @@ export async function fitViewToNewLayout(
 }
 
 /** `rebuildGraph` for an edit or an Undo, whose turn it already is (#784). */
-export async function rebuildGraphNow(step?: string, opts: { yieldToMoves?: boolean } = {}): Promise<string | null> {
+export async function rebuildGraphNow(
+  step?: string,
+  opts: { yieldToMoves?: boolean; record?: boolean } = {},
+): Promise<string | null> {
   const { filePath, source, savedSource } = useModelStore.getState();
   if (!filePath) return null;
   const movesBefore = layoutMoveCount();
@@ -167,13 +170,14 @@ export async function rebuildGraphNow(step?: string, opts: { yieldToMoves?: bool
       const built = now.applyPreviewModel(data.model, data.preview_path, source, {
         step,
         layout: sidecars?.layout ?? undefined,
+        record: opts.record,
       });
       return built ? null : useModelStore.getState().modelError || "the code doesn't build as it stands";
     }
     if (data.source) now.setSource(data.source);
     // The labels, bundle and sidecars too: leaving them out clears the
     // sidecar's port labels on every rebuild (#611).
-    now.loadModelFromServer(data.model, data.layout, data.labels, data.bundle, data.sidecars, { step });
+    now.loadModelFromServer(data.model, data.layout, data.labels, data.bundle, data.sidecars, { step, record: opts.record });
     return null;
   } catch (e) {
     return (e as Error).message || "the server could not be reached";
