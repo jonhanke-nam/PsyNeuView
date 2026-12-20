@@ -7,7 +7,7 @@
  * of its full words, whatever the fonts: there the trial text shortens from
  * "Trial 1 of 5 · timestep 3 of 4 in this trial" to "Trial 1 of 5 · timestep
  * 3 of 4", with the full words in its tooltip, and the bar stays one row.
- * Given the room back, the full words return. In a 1600 px window the full
+ * Given a wider window, the full words return. In a 1600 px window the full
  * words show.
  *
  * Set TRACE_FIT_SHOTS to a folder to also save screenshots.
@@ -68,6 +68,8 @@ async function stepStroop(page: Page) {
   await openExecution(page);
   await page.getByTestId("execution-run").click();
   await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
+  // A run shows its finished results; Step through starts stepping (#611).
+  await page.getByTestId("run-step-through").click();
   await page.getByTestId("trace-next-step").click();
   await page.getByTestId("trace-next-step").click();
   await expect(page.getByTestId("trace-step-counter")).toHaveText(/^Timestep 3 of \d+$/);
@@ -111,20 +113,13 @@ test.describe("the Run Timestep bar fits one row (#609)", { tag: "@ci" }, () => 
     await page.getByTestId("trace-prev-step").click();
     await expect(page.getByTestId("trace-step-counter")).toHaveText(/^Timestep 3 of \d+$/);
 
-    // Given the room back (when there was room for them), the full words return.
-    const shortNeeds = await rowNeeds(bar);
-    const suffix = await page.evaluate(() => {
-      const c = document.createElement("canvas").getContext("2d")!;
-      c.font = getComputedStyle(document.querySelector("[data-testid='trace-trial-position']")!).font;
-      return c.measureText(" in this trial").width;
-    });
-    if (roomy >= shortNeeds + suffix + 24 + 4) {
-      await dragCodeEdge(page, (await barWidth(bar)) - roomy);
-      await expect(position).toHaveText(full);
-      await expect(position).toHaveAttribute("data-full", "true");
-      await expect(position).not.toHaveAttribute("data-tip", /.+/);
-      expect(await rowSpread(bar), "one row with the full words").toBeLessThan(4);
-    }
+    // Given room (a wider window), the full words return, from the bar's
+    // own width changing.
+    await page.setViewportSize({ width: 1600, height: 800 });
+    await expect(position).toHaveText(full);
+    await expect(position).toHaveAttribute("data-full", "true");
+    await expect(position).not.toHaveAttribute("data-tip", /.+/);
+    expect(await rowSpread(bar), "one row with the full words").toBeLessThan(4);
   });
 
   test("at 1600 px the full words show", async ({ page }) => {
