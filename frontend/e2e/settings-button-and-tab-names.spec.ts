@@ -25,9 +25,10 @@ test.describe("the ⚙ Settings button (#936)", { tag: "@ci" }, () => {
       if (sessionStorage.getItem("pnv-936-new")) return;
       sessionStorage.setItem("pnv-936-new", "1");
       localStorage.clear();
-      localStorage.setItem("psyneuview.orientation.offer", "never");
     });
     await page.goto("/");
+    // A new install is offered the orientation first; decline it.
+    await page.getByTestId("orientation-offer-never").click({ timeout: 15_000 });
     await expect(page.getByTestId("app-menu-button")).toBeVisible();
     const gear = page.getByTestId("settings-button");
     await expect(gear).toHaveCount(0);

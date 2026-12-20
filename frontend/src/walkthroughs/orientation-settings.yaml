@@ -22,7 +22,7 @@ steps:
     instruct: >-
       Settings is in the PsyNeuView menu, at the left of the toolbar: click PsyNeuView. In the Mac app, ⌘, opens the same window; there is only one.
     say: >-
-      There is one Settings window, and the PsyNeuView menu opens it.
+      There is one Settings window, in the menu at the left of the toolbar.
     done:
       visible: app-menu-list
     act:

@@ -38,10 +38,10 @@ async function freezeSoon(page: import("@playwright/test").Page, ms: number) {
 test("a 20 s stall between steps is waited out, not read as a step done on arrival", async ({ page }) => {
   test.setTimeout(240_000);
   await page.goto(`/?tour=${part.id}`);
-  // Just before step 3's Next: the bar keeps step 3's "✓ Done." for the
-  // whole stall, where step 4's words should be.
+  // Just before step 4's Next: the bar keeps step 4's "✓ Done." for the
+  // whole stall, where step 5's words should be.
   await runWalkthrough(page, part, async (_step, index) => {
-    if (index === 2) await freezeSoon(page, 20_000);
+    if (index === 3) await freezeSoon(page, 20_000);
   });
 });
 
@@ -49,11 +49,11 @@ test("a stall longer than a check's budget is reported as the page not respondin
   test.setTimeout(180_000);
   await page.goto(`/?tour=${part.id}`);
   const failure = await runWalkthrough(page, part, async (_step, index) => {
-    if (index === 2) await freezeSoon(page, 45_000);
+    if (index === 3) await freezeSoon(page, 45_000);
   }).then(
     () => null,
     (e: Error) => e,
   );
   expect(failure, "the walkthrough should not finish on a frozen page").not.toBeNull();
-  expect(failure!.message).toMatch(/^walkthrough step "developer-section" \(3 of \d+\), [^:]+: the page stopped responding for \d+ s/);
+  expect(failure!.message).toMatch(/^walkthrough step "developer-section" \(4 of \d+\), [^:]+: the page stopped responding for \d+ s/);
 });
