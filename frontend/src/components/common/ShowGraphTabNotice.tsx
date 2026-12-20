@@ -3,7 +3,8 @@
  * updating, to someone who had the bottom panel's show_graph tab before it
  * became a developer's setting; it is kept on for them. Nothing changes silently (docs/design-principles.md).
  *
- * Two answers: Open the setting (Settings ▸ Developer, scrolled to it) and
+ * Two answers: Open the setting (Settings ▸ Developer, scrolled to it and
+ * kept in view while the section loads, #930) and
  * OK. Either, the ×, Escape or a click outside ends it for good; a new
  * install never sees it (utils/showGraphTabSetting.ts decides). It waits
  * while the first-launch orientation offer is still to be answered, so the
@@ -16,6 +17,7 @@ import { Button } from "@/components/common/Button";
 import { DialogHeader } from "@/components/common/dialog/DialogHeader";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { openSettings } from "@/components/common/settings/sections";
+import { revealSettingWhenOpen } from "@/components/common/settings/SettingsSearch";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
 import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import { useTourStore } from "@/stores/tourStore";
@@ -24,17 +26,6 @@ import { SHOW_GRAPH_NOTICE_TITLE, SHOW_GRAPH_SETTING_PATH } from "@/utils/showGr
 
 /** A moment after the page is up, as the orientation offer does. */
 const NOTICE_DELAY_MS = 1500;
-
-/** Bring the setting's checkbox into view once Settings has drawn it. */
-function scrollToSetting(tries = 20) {
-  const el = document.getElementById("show-graph-tab-toggle");
-  if (el) {
-    el.scrollIntoView({ block: "center" });
-    el.focus();
-  } else if (tries > 0) {
-    requestAnimationFrame(() => scrollToSetting(tries - 1));
-  }
-}
 
 export function ShowGraphTabNotice() {
   const pending = useShowGraphTabStore((s) => s.notice === "pending");
@@ -57,7 +48,9 @@ export function ShowGraphTabNotice() {
   const openSetting = () => {
     close();
     openSettings("developer");
-    requestAnimationFrame(() => scrollToSetting());
+    // Kept in view while the section's install details load above it, and
+    // flashed, as a search result is (#930).
+    revealSettingWhenOpen("developer", "setting-show-graph-tab");
   };
 
   useDismiss(show && pending, close);
