@@ -13,8 +13,8 @@
  * Run panel: "Arrange inputs" is a named group; a bad bracket input is marked
  * invalid and points at its error message; each trial's ✕ says which trial it
  * removes; a run's trial count goes to a live region and the notices stack is
- * a live region; Show Δ reads at WCAG AA. After a run, the current trial card
- * and the active step's rows carry aria-current (so the step isn't told by
+ * a live region; "Show change from previous trial" reads at WCAG AA. Stepping
+ * through a run (#611), the current trial card and the active step's rows carry aria-current (so the step isn't told by
  * colour alone), and the trace bar's arrow buttons and step number have
  * names and work from the keyboard.
  *
@@ -251,10 +251,12 @@ test.describe("accessibility: Run panel, trace bar, icon strip, notices (#410)",
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
 
-    expect(await contrast(page.getByTestId("run-trial-deltas")), "Show Δ, off").toBeGreaterThanOrEqual(4.5);
+    expect(await contrast(page.getByTestId("run-trial-deltas")), "Show change from previous trial, off").toBeGreaterThanOrEqual(4.5);
 
     // The trace bar's arrows have names; stepping marks the current card and
-    // the active rows with aria-current, not colour alone.
+    // the active rows with aria-current, not colour alone. A run shows its
+    // finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
     const next = page.getByRole("button", { name: "Next timestep" });
     await expect(page.getByRole("button", { name: "Previous timestep" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Stop stepping" })).toBeVisible();

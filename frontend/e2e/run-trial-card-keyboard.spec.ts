@@ -4,9 +4,10 @@
  *
  * Runs Stroop, then, by keyboard alone: Tab reaches the cards' list as one
  * tab stop (the first card's "Trial 1" button), the down arrow moves to
- * trial 3, and Enter jumps the trace to trial 3's first step, as a click
- * does. The card is then the current one (aria-current), the trace bar's step
- * number is that step, the focused card shows a focus ring, and Tab leaves
+ * trial 3, and Enter starts stepping through trial 3 from its first step, as
+ * a click does (#611: a run itself no longer starts stepping). The card is
+ * then the current one (aria-current), the trace bar's step number is that
+ * step, the focused card shows a focus ring, and Tab leaves
  * the list in one press while Shift+Tab comes back to trial 3. Space jumps
  * too, and Home and End go to the first and last cards.
  */
@@ -43,20 +44,23 @@ test.describe("trial cards from the keyboard (#413)", { tag: "@ci" }, () => {
     expect(await cards.count()).toBeGreaterThanOrEqual(3);
     await expect(page.getByRole("list", { name: "Trials" })).toBeVisible();
 
-    // From Show Δ, the control just above the cards, one Tab reaches the list.
+    // From "Show change from previous trial", the control just above the cards, one Tab reaches the list.
     await page.getByTestId("run-trial-deltas").focus();
     await page.keyboard.press("Tab");
-    await expect(focused(page)).toHaveAccessibleName(/^Trial 1: jump the trace to step \d+$/);
+    await expect(focused(page)).toHaveAccessibleName(/^Trial 1: step through it, from timestep \d+ of the run$/);
     // Only one card's button is a tab stop.
     await expect(page.locator('[data-testid="run-trial-header"][tabindex="0"]')).toHaveCount(1);
 
-    // Arrow down twice: trial 3. Moving focus alone doesn't jump the trace.
-    const stepBefore = await traceStep(page).catch(() => null);
+    // Arrow down twice: trial 3. Moving focus alone doesn't jump the trace
+    // (#611: after a run nothing is stepping, so there is no trace bar, and
+    // moving focus mustn't start stepping either).
+    await expect(page.getByTestId("trace-bar")).toHaveCount(0);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
     const jump3 = focused(page);
-    await expect(jump3).toHaveAccessibleName(/^Trial 3: jump the trace to step \d+$/);
-    expect(await traceStep(page).catch(() => null)).toBe(stepBefore);
+    await expect(jump3).toHaveAccessibleName(/^Trial 3: step through it, from timestep \d+ of the run$/);
+    await expect(page.getByTestId("trace-bar")).toHaveCount(0);
+    await expect(page.locator('[data-testid^="run-trial-card-"][aria-current="true"]')).toHaveCount(0);
 
     // The focused card shows a ring, drawn in a colour token's colour.
     const card3 = page.getByTestId("run-trial-card-3");
@@ -74,7 +78,7 @@ test.describe("trial cards from the keyboard (#413)", { tag: "@ci" }, () => {
     expect(ring.color).toBe(ring.primary);
 
     // Enter jumps the trace to trial 3's first step.
-    const target = Number((await jump3.getAttribute("aria-label"))!.match(/step (\d+)$/)![1]);
+    const target = Number((await jump3.getAttribute("aria-label"))!.match(/timestep (\d+) of the run$/)![1]);
     await page.keyboard.press("Enter");
     await expect(card3).toHaveAttribute("aria-current", "true");
     await expect(page.locator('[data-testid^="run-trial-card-"][aria-current="true"]')).toHaveCount(1);

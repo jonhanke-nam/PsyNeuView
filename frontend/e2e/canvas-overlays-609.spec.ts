@@ -11,7 +11,7 @@
  *  - zoomed in past the graph, the Fit button carries the off-screen dot,
  *    and Fit takes it away;
  *  - the Legend is there on Stroop and explains the colours and marks (B6);
- *  - "Stop stepping", a full-size target (B2), ends stepping.
+ *  - "Stop stepping", a full-size target (B2), ends stepping; the run badges stay (#611).
  *
  * Set CANVAS_609_SHOTS to a folder to also save screenshots.
  */
@@ -69,6 +69,8 @@ test.describe("graph canvas overlays (#609)", { tag: "@ci" }, () => {
     await openExecution(page);
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 60_000 });
+    // A run shows its finished results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
 
     // The bar, in plain words.
     const bar = page.getByTestId("trace-bar");
@@ -142,10 +144,10 @@ test.describe("graph canvas overlays (#609)", { tag: "@ci" }, () => {
     await fit.click();
     await expect(page.getByTestId("offscreen-nodes-indicator")).toHaveCount(0);
 
-    // Stop stepping ends it: the bar, the badges and the pill go.
+    // Stop stepping ends it: the bar and the pill go; the run's badges stay (#611).
     await stop.click();
     await expect(bar).toHaveCount(0);
-    await expect(page.locator('[data-testid^="run-badge-"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="run-badge-"]').first()).toBeVisible();
     await expect(page.locator('[data-testid^="value-pill-"]')).toHaveCount(0);
   });
 });

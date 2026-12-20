@@ -91,6 +91,9 @@ import { GridLegend, ValueGrid, ValueViewToggle, poolValues, useNodeGrid } from 
 import { MIN_GRID_SIZE, numericVector } from "@/utils/valueGrid";
 import { roleColorFor, roleNameFor } from "@/constants/pnlTypes";
 import { byTimeStep, classifyStepRow, lastTimeStepIn, type StepStatus } from "@/utils/stepHighlight";
+import { useRunResultsView } from "@/stores/runResultsViewStore";
+import { gridColumns, outputVectorNames, ranBeforeLearning, runTimeText, runTimeTip, stepChipText, valueParts, type GridColumn } from "@/utils/runResultsView";
+import { ColourKey, ResultsGrid, RoleSquare, StepChip, ValueParts } from "./RunResultsParts";
 
 /** A trial's rows with no timesteps to put them under. */
 const NO_STEPS = -2;
@@ -215,6 +218,8 @@ interface RunResults {
   results: TrialResult[];
   // One name per output vector (output_CIM port), same across trials (#632).
   outputNames?: string[];
+  // #611 B1: the port each output vector comes from, parallel to outputNames.
+  outputPortNames?: (string | null)[];
   // #459: each labelled node's output labels, per trial and output port.
   nodeOutputLabels?: Record<string, string[][][]>;
   logs: Record<string, { trials: number[]; values: number[][][] }>;
@@ -487,6 +492,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
   const [runProgress, setRunProgress] = useState<RunProgress | null>(null);
   // #894: the last completed run's timing, for the "· ran in X.Xs" record.
   const lastRunTiming = useRunTimingStore((s) => s.last);
+  const resultsView = useRunResultsView((s) => s.view);
 
   // "Reset run state" clears every visible artifact of the previous run in a
   // single click: the local results (chart + table) and the trace stepper bar
@@ -697,9 +703,11 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
       const last = useRunRecords.getState().records.find(
         (r) => r.modelPath === filePath && r.compositionName === compositionName && r.runMs != null,
       );
+      // #611: everything but the call line names the composition by its PsyNeuLink name.
+      const displayName = useModelStore.getState().compositionDisplayNames[compositionName] ?? compositionName;
       notice.start({
         kind: "run",
-        name: compositionName,
+        name: displayName,
         startedAt: Date.now(),
         progress: { done: 0, total: trialsOf(inputs) ?? 0 },
         estimateS: last?.runMs != null ? last.runMs / 1000 : null,
@@ -724,7 +732,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
       });
       let ending: Parameters<ReturnType<typeof useExecutionNotice.getState>["end"]>[0] = {
         kind: "run",
-        name: compositionName,
+        name: displayName,
         outcome: "error",
       };
 
@@ -766,7 +774,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
             setRunWarnings(null);
             ending = {
               kind: "run",
-              name: compositionName,
+              name: displayName,
               outcome: stopped.reason === "time" ? "limit" : "stopped",
               done: stopped.partial.length,
               total: stopped.total || undefined,
@@ -814,8 +822,8 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
         if (atLimit) reason = data.stopped.message;
         else outcome = "ok";
         ending = atLimit
-          ? { kind: "run", name: compositionName, outcome: "stopped", note: data.stopped.message }
-          : { kind: "run", name: compositionName, outcome: "finished" };
+          ? { kind: "run", name: displayName, outcome: "stopped", note: data.stopped.message }
+          : { kind: "run", name: displayName, outcome: "finished" };
         if (rest) setRestNote(rest);
         // #672: say which weights this run used.
         const openPath = useModelStore.getState().filePath;
@@ -884,6 +892,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
           timestamp: new Date().toISOString(),
           modelPath: filePath,
           compositionName,
+          compositionDisplayName: displayName,
           numTrials: data.numTrials ?? frozen[0]?.trials.length ?? 0,
           inputs: inputNodes.map((n) => ({
             name: n.name,
@@ -1411,10 +1420,9 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                 <label
                   data-testid="run-backend"
                   style={{ ...RUN_ROW_LABEL }}
-                  data-tip={
-                    executionModes.find((m) => m.id === executionMode)?.reason ??
-                    "The execution mode Run and Learn use"
-                  }
+                  // #611 B5: what the mode does for a run; why a mode can't
+                  // train is the Learn button's to say.
+                  data-tip={executionModeTip(executionModes.find((m) => m.id === executionMode), runnableOf)}
                 >
                   Execution mode
                   <select
@@ -1430,7 +1438,7 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                         key={m.id}
                         value={m.id}
                         disabled={!runnableOf(m)}
-                        title={m.reason ?? undefined}
+                        title={runnableOf(m) ? undefined : m.reason ?? undefined}
                       >
                         {m.label}
                         {runnableOf(m) ? "" : !m.available ? " — unavailable" : " — not supported"}
@@ -1744,19 +1752,21 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
               )}
               {/* #894: a muted record of how long the last run took, mirroring
                   the "loaded in X.Xs" figure the load path shows. */}
+              {/* #611 B6: one wording for the time, and what each part is. */}
               {lastRunTiming && (
                 <span
+                  data-testid="run-time"
                   style={{ fontWeight: 400, color: "var(--pnv-text-faint)", marginLeft: 6 }}
-                  data-tip={
-                    lastRunTiming.backend?.run_ms != null
-                      ? `server run ${(lastRunTiming.backend.run_ms / 1000).toFixed(1)}s`
-                      : undefined
-                  }
+                  data-tip={runTimeTip(lastRunTiming.total, lastRunTiming.backend?.run_ms)}
                 >
-                  · ran in {(lastRunTiming.total / 1000).toFixed(1)}s
+                  · {runTimeText(lastRunTiming.total, lastRunTiming.backend?.run_ms)}
                 </span>
               )}
             </div>
+
+            {/* #611: a run shows its finished results first; stepping through
+                it is a choice. */}
+            <SteppingRow />
 
             <RunStopped current={!resultsStale} />
 
@@ -1800,33 +1810,9 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
             )}
             <TrialOutputs results={results} submitted={submitted} />
 
-            {/* #467: Plotly trial-by-trial line charts are no longer the
-                default view. They conflate every (node × element) onto a
-                single axis and answer "value as a function of trial number,"
-                which isn't the question most users are asking after a run.
-                Until the new defaults (#462 per-trial labeled outputs,
-                #465 per-node trajectories) land, the line charts remain
-                reachable behind this collapsed section so existing users
-                aren't cut off. */}
-            <DisclosureDetails
-              style={{ marginTop: 12 }}
-              summaryStyle={{
-                fontSize: "var(--pnv-fs-12)",
-                color: "var(--pnv-text-muted)",
-                cursor: "pointer",
-                fontWeight: 500,
-              }}
-              summary="Trial-by-trial line charts"
-            >
-              <ResultsChart results={results} />
-            </DisclosureDetails>
-
-            {/* Live debugger snapshots (Phase 2B of #247). Visible only when
-                the run actually captured any — keeps the UI clean for older
-                PsyNeuLink builds that don't ship the `_debugger` hook. */}
-            <DebuggerSnapshotTable />
-
-            {/* Collapsible table of the results (#335: was "Raw data", then "Results") */}
+            {/* Collapsible table of the results (#335: was "Raw data", then
+                "Results"). #611: in Grid the grid stands in for it. */}
+            {resultsView === "cards" && (
             <DisclosureDetails
               style={{ marginTop: 12 }}
               summaryTestId="run-results-table-toggle"
@@ -1866,10 +1852,11 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                           so multi-output models (e.g. EGO) read clearly instead
                           of as one anonymous nested array. #632. */}
                       <td style={{ padding: "2px 6px" }}>
-                        {toOutputVectors(r.output).map((row, i) => (
+                        {toOutputVectors(r.output).map((row, i, rows) => (
                           <div key={i} style={{ whiteSpace: "nowrap" }}>
-                            <span style={{ color: "var(--pnv-text-hint)" }}>
-                              {results.outputNames?.[i] ?? `output[${i}]`}:
+                            {/* #611 B1: a node with several output ports reads by port. */}
+                            <span style={{ color: "var(--pnv-text-hint)" }} data-testid="run-results-table-name">
+                              {outputVectorNames(results.outputNames, rows.length, results.outputPortNames, (node) => outputPortsOf(storeNodes, node))[i]}:
                             </span>{" "}
                             {formatTensor(row, 4)}
                             {/* #459: the value's PsyNeuLink output label. */}
@@ -1886,6 +1873,34 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
                 </tbody>
               </table>
             </DisclosureDetails>
+            )}
+
+            {/* #467: Plotly trial-by-trial line charts are no longer the
+                default view. They conflate every (node × element) onto a
+                single axis and answer "value as a function of trial number,"
+                which isn't the question most users are asking after a run.
+                Until the new defaults (#462 per-trial labeled outputs,
+                #465 per-node trajectories) land, the line charts remain
+                reachable behind this collapsed section so existing users
+                aren't cut off. */}
+            <DisclosureDetails
+              style={{ marginTop: 12 }}
+              summaryStyle={{
+                fontSize: "var(--pnv-fs-12)",
+                color: "var(--pnv-text-muted)",
+                cursor: "pointer",
+                fontWeight: 500,
+              }}
+              summary="Trial-by-trial line charts"
+            >
+              <ResultsChart results={results} />
+            </DisclosureDetails>
+
+            {/* Live debugger snapshots (Phase 2B of #247). Visible only when
+                the run actually captured any — keeps the UI clean for older
+                PsyNeuLink builds that don't ship the `_debugger` hook. */}
+            <DebuggerSnapshotTable />
+
             </div>
           </div>
         )}
@@ -1902,6 +1917,75 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
     </div>
     </LabelTypingContext.Provider>
   );
+}
+
+/**
+ * #611: after a run the results show finished; "Step through" replays the run
+ * a timestep at a time on the graph (the trace bar appears), and "Back to the
+ * finished results" ends that, keeping the results.
+ */
+function SteppingRow() {
+  const runSteps = useModelStore((s) => s.runTrace.length);
+  const stepping = useModelStore((s) => s.executionTrace.length > 0);
+  if (runSteps === 0) return null;
+  return (
+    <div data-testid="run-stepping-row" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "2px 0 6px" }}>
+      {stepping ? (
+        <Button
+          kind="small"
+          size="tall"
+          data-testid="run-stop-stepping"
+          onClick={() => useModelStore.getState().stopStepping()}
+          data-tip="Stop stepping and show the finished results again"
+          style={{ minHeight: 24 }}
+        >
+          Back to the finished results
+        </Button>
+      ) : (
+        <Button
+          kind="small"
+          size="tall"
+          data-testid="run-step-through"
+          onClick={() => useModelStore.getState().startStepping()}
+          data-tip={`Replay this run on the graph one timestep at a time (${runSteps} timesteps)`}
+          style={{ minHeight: 24 }}
+        >
+          Step through
+        </Button>
+      )}
+      <span data-testid="run-stepping-state" style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-secondary)" }}>
+        {stepping ? "Stepping through the run: the trace bar moves between timesteps." : "Finished. These are the results of every trial."}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * #611 B5: the Run tab's Execution mode tooltip says how the chosen mode
+ * runs the model. Why a mode can't train is the Learn button's to say.
+ */
+function executionModeTip(
+  mode: (ExecutionModeInfo & { runnable?: boolean }) | undefined,
+  runnable: (m: ExecutionModeInfo & { runnable?: boolean }) => boolean,
+): string {
+  const base = "The execution mode Run and Learn use";
+  if (!mode) return base;
+  if (!runnable(mode)) return mode.reason ?? `${base}. ${mode.label} can't run this model.`;
+  const how: Record<string, string> = {
+    Python: "runs the model in Python, as written",
+    LLVM: "compiles the model first, then runs it",
+    PyTorch: "runs the model through PyTorch",
+  };
+  return `${base}. ${mode.label} ${how[mode.id] ?? "runs the model"}.`;
+}
+
+/** #611 B1: a node's output port names, for a saved run without them. */
+function outputPortsOf(nodes: { data?: unknown }[], name: string): string[] | undefined {
+  const d = nodes
+    .map((n) => n.data as { label?: string; varName?: string; outputPorts?: { name?: string }[] } | undefined)
+    .find((x) => x && [x.label, x.varName].some((k) => typeof k === "string" && k.replace(/-\d+$/, "") === name));
+  const ports = d?.outputPorts?.map((p) => p?.name ?? "");
+  return ports && ports.length > 0 ? ports : undefined;
 }
 
 /**
@@ -2162,6 +2246,9 @@ function RecentRunsList({
   const openSourceHash = useOpenSourceHash(records.length > 0);
   const openPath = useModelStore((s) => s.filePath);
   const fileRef = useRef<HTMLInputElement>(null);
+  // #611: after a learning, the runs made with the weights before it say so.
+  const weights = useTrainedWeights((s) => (s.path === openPath ? s.status : null));
+  const weightsNow = { version: weightsVersion(weights), learned: !!weights && weights.inUse !== "code" };
 
   return (
     <div data-testid="run-recent" style={{ marginTop: 16, paddingTop: 8, borderTop: "1px solid var(--pnv-border-faint)" }}>
@@ -2218,7 +2305,7 @@ function RecentRunsList({
             return (
               <div
                 key={r.id}
-                data-tip={`Saved run — ${r.compositionName}`}
+                data-tip={`Saved run of ${r.compositionDisplayName ?? r.compositionName}`}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -2231,7 +2318,8 @@ function RecentRunsList({
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-body)" }}>
-                    {r.compositionName}{" "}
+                    {/* #611: the composition's PsyNeuLink name, as everywhere but the call line. */}
+                    {r.compositionDisplayName ?? r.compositionName}{" "}
                     <span style={{ color: "var(--pnv-text-faint)" }}>
                       · {r.numTrials} trial{r.numTrials === 1 ? "" : "s"}
                       {stoppedIn(r) && (
@@ -2241,15 +2329,9 @@ function RecentRunsList({
                       )}
                       {/* #894: per-run duration, preserved across reruns. */}
                       {typeof r.runMs === "number" && (
-                        <span
-                          data-tip={
-                            typeof r.serverRunMs === "number"
-                              ? `server run ${(r.serverRunMs / 1000).toFixed(1)}s`
-                              : undefined
-                          }
-                        >
+                        <span data-tip={runTimeTip(r.runMs, r.serverRunMs)}>
                           {" "}
-                          · {(r.runMs / 1000).toFixed(1)}s
+                          · {(r.runMs / 1000).toFixed(1)} s
                         </span>
                       )}
                     </span>
@@ -2270,6 +2352,16 @@ function RecentRunsList({
                     openPath={openPath}
                     openSourceHash={openSourceHash}
                   />
+                  {r.modelPath === openPath &&
+                    ranBeforeLearning((r.results as { computedFrom?: { weights?: string | null } } | null)?.computedFrom?.weights, weightsNow) && (
+                      <div
+                        data-testid="run-record-before-learning"
+                        data-tip="This run used the weights from before the latest learning. Run again to use the learned weights."
+                        style={{ fontSize: "var(--pnv-fs-10)", color: "var(--pnv-warning-text)" }}
+                      >
+                        before learning
+                      </div>
+                    )}
                 </div>
                 <Button
                   kind="small" size="tall"
@@ -2281,7 +2373,7 @@ function RecentRunsList({
                   Re-run
                 </Button>
                 <div
-                  data-tip="Export this run — JSON (re-import / fitting ingestion) or YAML (human-readable)"
+                  data-tip="Export this run: JSON, for re-import or model fitting; YAML, to read; CSV, the results as a table"
                   style={{
                     display: "inline-flex",
                     border: "1px solid var(--pnv-border-light)",
@@ -2300,6 +2392,7 @@ function RecentRunsList({
                     style={{
                       fontSize: "var(--pnv-fs-11)",
                       padding: "3px 8px",
+                      minHeight: 24,
                       border: "none",
                       borderLeft: "1px solid var(--pnv-border-faint)",
                       background: "var(--pnv-surface)",
@@ -2316,6 +2409,7 @@ function RecentRunsList({
                     style={{
                       fontSize: "var(--pnv-fs-11)",
                       padding: "3px 8px",
+                      minHeight: 24,
                       border: "none",
                       borderLeft: "1px solid var(--pnv-border-faint)",
                       background: "var(--pnv-surface)",
@@ -2332,6 +2426,7 @@ function RecentRunsList({
                     style={{
                       fontSize: "var(--pnv-fs-11)",
                       padding: "3px 8px",
+                      minHeight: 24,
                       border: "none",
                       borderLeft: "1px solid var(--pnv-border-faint)",
                       background: "var(--pnv-surface)",
@@ -2346,6 +2441,7 @@ function RecentRunsList({
                 <Button
                   kind="small" size="icon"
                   className="pnv-remove-x"
+            style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
                   onClick={() => removeRecord(r.id)}
                   data-tip="Remove this run from history"
                   aria-label="Remove this run from history"
@@ -2464,6 +2560,7 @@ function InputNodeEditor({
           <Button
             kind="small" size="icon"
             className="pnv-remove-x"
+            style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
             onClick={() => onRemoveTrial(t)}
             disabled={cells.length <= 1}
             data-tip="Remove this trial"
@@ -2957,6 +3054,7 @@ function TrialGroupedEditor({
             <Button
               kind="small" size="icon"
               className="pnv-remove-x"
+            style={{ minWidth: 24, minHeight: 24 }} // #611 B7: a 24 px target
               onClick={() => onRemoveTrial(t)}
               disabled={trialCount <= 1}
               data-tip="Remove this trial"
@@ -3029,7 +3127,12 @@ function TrialOutputs({
   const traceStepValues = useModelStore((s) => s.traceStepValues);
   // #365: the trace step's active nodes, the one source of truth the graph
   // also reads, so the card's highlighted rows match the graph's step ring.
-  const executionTrace = useModelStore((s) => s.executionTrace);
+  // #611: the run's whole trace, whether or not it is being stepped through,
+  // for each card's timesteps; the current step comes from traceStep.
+  const runTrace = useModelStore((s) => s.runTrace);
+  // #611: Cards or Grid, and how many values show before "show all".
+  const view = useRunResultsView((s) => s.view);
+  const foldAfter = useRunResultsView((s) => s.foldAfter);
   // #786: trial-to-trial Δ diff is opt-in (off by default).
   const showTrialDeltas = useUIStore((s) => s.showTrialDeltas);
   const toggleTrialDeltas = useUIStore((s) => s.toggleTrialDeltas);
@@ -3118,6 +3221,25 @@ function TrialOutputs({
     }
     card.scrollIntoView({ block: "start", behavior: motionReduced() ? "auto" : "smooth" }); // #637
   }, [activeTrialIdx]);
+
+  // #611: a run no longer starts stepping by itself, so the effect above no
+  // longer brings a finished run's results into view. Bring the first result
+  // (the first card, or the grid) to the top of the panel when new results
+  // arrive and nothing is being stepped through, unless it is already in view.
+  useEffect(() => {
+    if (useModelStore.getState().traceStep !== null) return;
+    const frame = requestAnimationFrame(() => {
+      const panel = document.querySelector('[data-testid="run-panel"]');
+      const first =
+        panel?.querySelector('[data-testid="run-trial-card-1"]') ?? panel?.querySelector('[data-testid="run-per-trial"]');
+      if (!panel || !first) return;
+      const c = first.getBoundingClientRect();
+      const p = panel.getBoundingClientRect();
+      if (c.top >= p.top && c.bottom <= p.bottom) return;
+      first.scrollIntoView({ block: "start", behavior: motionReduced() ? "auto" : "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [results]);
 
   // #413: the cards' "Trial N" buttons are one tab stop (roving tabindex):
   // Tab lands on the last one focused, else the current trial's, else the
@@ -3218,28 +3340,387 @@ function TrialOutputs({
   // placed, one group with no heading, as before.
   const timeStepGroups = (trialPos: number): { step: number; rows: typeof logEntries }[] => {
     const start = boundaries[trialPos];
-    if (start === undefined || executionTrace.length === 0) return [{ step: NO_STEPS, rows: logEntries }];
-    const end = boundaries[trialPos + 1] ?? executionTrace.length;
+    if (start === undefined || runTrace.length === 0) return [{ step: NO_STEPS, rows: logEntries }];
+    const end = boundaries[trialPos + 1] ?? runTrace.length;
     const groups = byTimeStep(logEntries, ([name]) => {
       const meta = nodeMeta.get(name);
-      return lastTimeStepIn(executionTrace, start, end, [name, meta?.label, meta?.varName]);
+      return lastTimeStepIn(runTrace, start, end, [name, meta?.label, meta?.varName]);
     });
     return groups.every((g) => g.step === -1) ? [{ step: NO_STEPS, rows: logEntries }] : groups;
+  };
+
+  // #611: the current trial's chip, "Timestep 3 of 4 in this trial".
+  const stepText =
+    activeTrialIdx !== null && activeTrialIdx >= 0 && traceStep !== null
+      ? stepChipText(
+          traceStep - boundaries[activeTrialIdx],
+          (boundaries[activeTrialIdx + 1] ?? runTrace.length) - boundaries[activeTrialIdx],
+        )
+      : null;
+
+  // #611: the color key lists the roles of the nodes the results show.
+  const keyEntries = useMemo(() => {
+    const seen = new Map<string, string>();
+    const names = [...(submitted || []).map((s) => s.name), ...logEntries.map(([n]) => n)];
+    for (const n of names) {
+      const role = bandRole(n);
+      if (!seen.has(role)) seen.set(role, bandFor(n));
+    }
+    return [...seen.entries()].map(([role, color]) => ({ role, color }));
+    // bandFor/bandRole read nodeMeta and the custom colors.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitted, logEntries, nodeMeta, customRoleColors]);
+
+  const trialTime = (trialPos: number): string | null =>
+    results.trial_seconds?.[trialPos] !== undefined ? `${results.trial_seconds[trialPos].toFixed(2)} s` : null;
+
+  // #611 B: the grid's columns. The inputs given, then the nodes in the order
+  // they ran in the first trial, each with its port names.
+  const gridCols = useMemo(() => {
+    if (view !== "grid") return [];
+    const portNames = (ports: { name?: string }[] | undefined) => (ports ?? []).map((p) => p?.name ?? "");
+    // A one-port node's column names its elements when it has names
+    // ("red_ink · green_ink"), else its port.
+    const named = (labels: string[] | null | undefined, port: string) => (labels && labels.length > 0 ? labels.join(" · ") : port);
+    const given = (submitted || []).map((s) => {
+      const meta = nodeMeta.get(s.name);
+      const ports = portNames(meta?.inputPorts);
+      const labels = ports[0] ? resolveInputLabels(modelLabels, s.name, ports[0], meta?.inputPorts) : null;
+      return { name: s.name.replace(/-\d+$/, ""), roles: meta?.roles, ports: ports.length > 1 ? ports : [named(labels, ports[0] ?? "")] };
+    });
+    const order = timeStepGroups(0).flatMap((g) => g.rows);
+    const after = order.map(([name, log]) => {
+      const meta = nodeMeta.get(name);
+      const first = (log.values ?? []).find((v) => v !== null && v !== undefined);
+      const multi = expandMultiPort(first, meta?.outputPorts, name, modelLabels);
+      const ports = multi
+        ? multi.map((p) => p.displayName || p.portName)
+        : [named(resolveOutputLabels(modelLabels, name, undefined, meta?.outputPorts), meta?.outputPorts?.[0]?.name ?? "")];
+      return { name: name.replace(/-\d+$/, ""), roles: meta?.roles, ports, log: name };
+    });
+    return gridColumns(given, after);
+    // timeStepGroups reads the trace, boundaries and logEntries.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, submitted, logEntries, nodeMeta, modelLabels, runTrace, boundaries]);
+
+  const gridCell = (col: GridColumn, trialPos: number, port: number): unknown => {
+    if (col.section === "given") {
+      const s = (submitted || []).find((x) => x.name.replace(/-\d+$/, "") === col.node);
+      const v = s?.trials[trialPos];
+      return col.ports.length > 1 && Array.isArray(v) ? v[port] : v;
+    }
+    const entry = logEntries.find(([n]) => n.replace(/-\d+$/, "") === col.node);
+    if (!entry) return undefined;
+    const [name, log] = entry;
+    const idx = log.trials.indexOf(results.results[trialPos]?.trial);
+    if (idx < 0) return undefined;
+    const value = log.values[idx];
+    if (col.ports.length <= 1) return value;
+    const meta = nodeMeta.get(name);
+    return expandMultiPort(value, meta?.outputPorts, name, modelLabels)?.[port]?.value;
+  };
+
+  const sectionHeading = (text: string, testId: string) => (
+    <div
+      data-testid={testId}
+      style={{ fontSize: "var(--pnv-fs-11)", fontWeight: 600, color: "var(--pnv-text-secondary)", margin: "4px 0 2px" }}
+    >
+      {text}
+    </div>
+  );
+
+  // One trial's card (#611 A): "Inputs given", then "Values after this
+  // trial, in the order they ran", each row with its role color's square.
+  // In the grid, a row opens the same card beneath it.
+  const renderCard = (trialPos: number, inGrid = false) => {
+    const r = results.results[trialPos];
+    const active = activeTrialIdx === trialPos;
+    const stepTarget = boundaries[trialPos];
+    // #365: within the current trial card only, each node's rows say
+    // where it stands at the step: active (blue), done, or pending (dim).
+    const stepOf = (...names: (string | undefined)[]): StepStatus | undefined =>
+      active && traceStep !== null ? classifyStepRow(runTrace, traceStep, stepTarget ?? 0, names) : undefined;
+    const clickable = stepTarget !== undefined;
+    const time = trialTime(trialPos);
+    const prevTrialNum = trialPos > 0 ? results.results[trialPos - 1].trial : null;
+    return (
+      <div
+        key={r.trial}
+        ref={active && !inGrid ? activeCardRef : undefined}
+        role={inGrid ? undefined : "listitem"}
+        className="pnv-trial-card"
+        data-testid={`run-trial-card-${trialPos + 1}`}
+        data-active={active ? "true" : "false"}
+        aria-current={active ? "true" : undefined}
+        onClick={clickable ? () => setTraceStep(stepTarget) : undefined}
+        data-tip={clickable ? `Step through trial ${r.trial + 1}, from its timestep 1 (timestep ${stepTarget + 1} of the run)` : `trial_num=${r.trial}`}
+        style={{
+          // #335: the current trial is the one selection blue, not the
+          // trace green (which read as an input node's green).
+          border: `1px solid ${active ? "var(--pnv-selection-border)" : "var(--pnv-border-faint)"}`,
+          borderRadius: 6,
+          background: active ? "var(--pnv-selection-fill)" : "var(--pnv-surface-muted)",
+          padding: "8px 10px",
+          cursor: clickable ? "pointer" : "default",
+          fontSize: "var(--pnv-fs-11)",
+        }}
+      >
+        {/* 1-indexed for display, raw trial_num on hover. #336 gap 5. */}
+        <div
+          style={{
+            fontWeight: 600,
+            color: "var(--pnv-text-body)",
+            marginBottom: 4,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+          }}
+        >
+          {clickable ? (
+            // #413: the trial number is the card's keyboard handle. A
+            // button inside the card, not the card itself, so the
+            // card's own controls aren't nested in a button. Its click
+            // bubbles to the card's, so mouse and keyboard jump alike.
+            <button
+              type="button"
+              ref={(el) => {
+                if (!inGrid) jumpRefs.current[trialPos] = el;
+              }}
+              className="pnv-trial-jump"
+              data-testid="run-trial-header"
+              tabIndex={inGrid || trialPos === tabStop ? 0 : -1}
+              aria-label={`Trial ${r.trial + 1}: step through it, from timestep ${stepTarget + 1} of the run`}
+              onFocus={() => !inGrid && setRovingIdx(trialPos)}
+              onKeyDown={(e) => !inGrid && onJumpKey(e, trialPos)}
+            >
+              Trial {r.trial + 1}
+              {time && ` · ${time}`}
+            </button>
+          ) : (
+            <span data-testid="run-trial-header">
+              Trial {r.trial + 1}
+              {time && ` · ${time}`}
+            </span>
+          )}
+          {active && stepText && <StepChip text={stepText} testId="run-trial-step-chip" />}
+        </div>
+
+        {/* Inputs submitted for this trial */}
+        {submitted && submitted.length > 0 && (
+          <div style={{ marginBottom: 4 }} data-testid="run-trial-inputs">
+            {sectionHeading("Inputs given", "run-trial-inputs-heading")}
+            {submitted.map((s) => {
+              const meta = nodeMeta.get(s.name);
+              const value = s.trials[trialPos];
+              if (value === undefined) return null;
+              const portName = meta?.inputPorts?.[0]?.name;
+              const labels = portName ? resolveInputLabels(modelLabels, s.name, portName, meta?.inputPorts) : null;
+              const text = formatLabeledValue(value, labels, { maxLen: 1000 });
+              const valueEl = (
+                <ValueParts parts={valueParts(value, labels)} text={text} foldAfter={foldAfter} testId={`run-trial-${trialPos + 1}-in-${s.name.replace(/-\d+$/, "")}`} />
+              );
+              return (
+                <NodeBand key={`in-${s.varName}`} node={s.name} step={stepOf(s.name, s.varName, meta?.label, meta?.varName)}>
+                  <ValueRow
+                    node={s.name.replace(/-\d+$/, "")}
+                    color={bandFor(s.name)}
+                    role={bandRole(s.name)}
+                    value={valueEl}
+                    grid={
+                      <TrialGrid
+                        names={[s.name, s.varName]}
+                        value={value}
+                        declared={meta?.inputPorts?.[0]?.shape}
+                        scaleFrom={pooled.get(s.name.replace(/-\d+$/, ""))}
+                        fallback={valueEl}
+                        testId={`run-trial-${trialPos + 1}-in-grid-${s.name.replace(/-\d+$/, "")}`}
+                      />
+                    }
+                  />
+                </NodeBand>
+              );
+            })}
+          </div>
+        )}
+
+        {/* #658: what the controller chose for this trial */}
+        {results.controlAllocations?.values[trialPos] && (
+          <div data-testid={`run-trial-${trialPos + 1}-control`} style={{ marginBottom: 4 }}>
+            {results.controlAllocations.signals.map((sig, si) => {
+              const v = results.controlAllocations!.values[trialPos][si];
+              const text = v === null ? "?" : Array.isArray(v) ? v.map((x) => +x.toPrecision(4)).join(" ") : String(+v.toPrecision(4));
+              return (
+                <div
+                  key={sig.name + si}
+                  data-tip={`The controller set ${sig.parameter} on ${sig.node} to ${text} for this trial (control signal ${sig.name})`}
+                  style={{ display: "flex", gap: 6, color: "var(--pnv-text-secondary)" }}
+                >
+                  <span style={{ color: "var(--pnv-role-controller)" }}>controller</span>
+                  <span>
+                    {(sig.node ?? "").replace(/-\d+$/, "")} {sig.parameter}
+                  </span>
+                  <span style={{ marginLeft: "auto", color: "var(--pnv-text-body)", fontFamily: "var(--pnv-font-mono)", fontWeight: 600 }}>{text}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {sectionHeading("Values after this trial, in the order they ran", "run-trial-values-heading")}
+        {/* Every node's recorded value for this trial, under the time
+            step it last ran at (#868). */}
+        {timeStepGroups(trialPos).map((group) => (
+          <div key={group.step} data-testid="run-trial-time-step" data-step={group.step}>
+            {group.step !== NO_STEPS && (
+              <div
+                data-testid="run-trial-time-step-heading"
+                style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-hint)", margin: "4px 0 2px" }}
+              >
+                {group.step >= 0 ? `Timestep ${group.step + 1}` : "Other nodes"}
+              </div>
+            )}
+            {group.rows.map(([nodeName, log]) => {
+              const idx = log.trials.indexOf(r.trial);
+              if (idx < 0) return null;
+              const value = log.values[idx];
+              const meta = nodeMeta.get(nodeName);
+              const short = nodeName.replace(/-\d+$/, "");
+              // #524: a node that executed at more than one scheduler step
+              // within this trial gets an expandable step-by-step detail.
+              const series = withinTrial.get(r.trial)?.get(short);
+              const detail = series && series.length > 1 ? <WithinTrialSteps series={series} onJump={setTraceStep} /> : null;
+              // #466: the same node's value in the previous displayed trial,
+              // for the change from it. undefined on the first trial.
+              const prevIdx = prevTrialNum !== null ? log.trials.indexOf(prevTrialNum) : -1;
+              const prevValue = prevIdx >= 0 ? log.values[prevIdx] : undefined;
+              const changeFrom = prevTrialNum !== null ? prevTrialNum + 1 : null;
+              const step = stepOf(nodeName, meta?.label, meta?.varName);
+              const ports = expandMultiPort(value, meta?.outputPorts, nodeName, modelLabels);
+              if (ports) {
+                const prevPorts = prevValue ? expandMultiPort(prevValue, meta?.outputPorts, nodeName, modelLabels) : null;
+                const portLabels = nodeTrialLabels(results, nodeName, trialPos);
+                const portParts = ports.map((p) => valueParts(p.value, p.labels));
+                const portTags = ports.map((p, pi) => (
+                  <OutputLabelTag
+                    key={pi}
+                    labels={portLabels?.[pi]}
+                    testId={`run-trial-${trialPos + 1}-label-${short}-${pi}`}
+                    nearFrom={{ node: meta, names: [nodeName], value: p.value, port: pi }}
+                  />
+                ));
+                // #611: ports of one number each read on one row, named by
+                // port, like any other node: "DECISION_VARIABLE 100 · RESPONSE_TIME 120".
+                if (portParts.every((pp) => pp && pp.length === 1)) {
+                  const parts = ports.map((p, pi) => ({ name: p.displayName || p.portName, value: portParts[pi]![0].value }));
+                  const deltas = showTrialDeltas
+                    ? ports
+                        .map((p, pi) => {
+                          const d = formatDelta(prevPorts?.[pi]?.value, p.value, null);
+                          return d ? `${p.displayName || p.portName} ${d.replace(/^\[0\] /, "")}` : null;
+                        })
+                        .filter(Boolean)
+                        .join(", ") || null
+                    : null;
+                  return (
+                    <NodeBand key={`out-${nodeName}`} node={nodeName} step={step}>
+                      <ValueRow
+                        node={short}
+                        color={bandFor(nodeName)}
+                        role={bandRole(nodeName)}
+                        value={<ValueParts parts={parts} text="" foldAfter={foldAfter} testId={`run-trial-${trialPos + 1}-out-${short}`} />}
+                        tags={portTags}
+                        delta={deltas}
+                        changeFrom={changeFrom}
+                      />
+                      {detail}
+                    </NodeBand>
+                  );
+                }
+                return (
+                  <NodeBand key={`out-${nodeName}`} node={nodeName} step={step} style={{ marginBottom: 2 }}>
+                    <ValueRow node={short} color={bandFor(nodeName)} role={bandRole(nodeName)} value={null} />
+                    {ports.map((p, pi) => (
+                      <ValueRow
+                        key={`out-${nodeName}-${p.portName}`}
+                        node={p.displayName || p.portName}
+                        indent
+                        value={
+                          <ValueParts
+                            parts={portParts[pi]}
+                            text={formatLabeledValue(p.value, p.labels, { maxLen: 1000 })}
+                            foldAfter={foldAfter}
+                            testId={`run-trial-${trialPos + 1}-out-${short}-${pi}`}
+                          />
+                        }
+                        delta={showTrialDeltas ? formatDelta(prevPorts?.[pi]?.value, p.value, p.labels) : null}
+                        changeFrom={changeFrom}
+                        tags={portTags[pi]}
+                      />
+                    ))}
+                    {detail}
+                  </NodeBand>
+                );
+              }
+              const labels = resolveOutputLabels(modelLabels, nodeName, undefined, meta?.outputPorts);
+              // #459: one output port, one row: its PsyNeuLink output label.
+              const outLabels = nodeTrialLabels(results, nodeName, trialPos);
+              const valueEl = (
+                <ValueParts
+                  parts={valueParts(value, labels)}
+                  text={formatLabeledValue(value, labels, { maxLen: 1000 })}
+                  foldAfter={foldAfter}
+                  testId={`run-trial-${trialPos + 1}-out-${short}`}
+                />
+              );
+              return (
+                <NodeBand key={`out-${nodeName}`} node={nodeName} step={step}>
+                  <ValueRow
+                    node={short}
+                    color={bandFor(nodeName)}
+                    role={bandRole(nodeName)}
+                    value={valueEl}
+                    delta={showTrialDeltas ? formatDelta(prevValue, value, labels) : null}
+                    changeFrom={changeFrom}
+                    tags={
+                      <OutputLabelTag
+                        labels={outLabels && outLabels.length === 1 ? outLabels[0] : null}
+                        testId={`run-trial-${trialPos + 1}-label-${short}`}
+                        nearFrom={{ node: meta, names: [nodeName], value, port: 0 }}
+                      />
+                    }
+                    grid={
+                      <TrialGrid
+                        names={[nodeName, meta?.label, meta?.varName]}
+                        value={value}
+                        declared={meta?.outputPorts?.[0]?.shape}
+                        scaleFrom={pooled.get(short)}
+                        fallback={valueEl}
+                        testId={`run-trial-${trialPos + 1}-grid-${short}`}
+                      />
+                    }
+                  />
+                  {detail}
+                </NodeBand>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    );
   };
 
   return (
     // #868: Per-trial values folds, in the same style as the other sections.
     <FoldSection section="execution.per-trial" title="Per-trial values" testId="run-per-trial" style={{ marginTop: 12 }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 6 }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginBottom: 6 }}>
         <button
           data-testid="run-trial-deltas"
           onClick={toggleTrialDeltas}
-          data-tip={
-            showTrialDeltas
-              ? "Hide trial-to-trial Δ (change from the previous trial)"
-              : "Show trial-to-trial Δ (change from the previous trial)"
-          }
+          data-tip={showTrialDeltas ? "Hide each value's change from the previous trial" : "Show each value's change from the previous trial"}
           style={{
+            minHeight: 24,
             padding: "2px 8px",
             fontSize: "var(--pnv-fs-11)",
             fontWeight: 500,
@@ -3253,260 +3734,39 @@ function TrialOutputs({
           }}
           aria-pressed={showTrialDeltas}
         >
-          Show Δ
+          Show change from previous trial
         </button>
       </div>
+      <ColourKey entries={keyEntries} />
       {gridNodes.length > 0 && (
         <div
           data-testid="run-value-views"
           style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: 8, fontSize: "var(--pnv-fs-11)" }}
         >
           {gridNodes.map((g) => (
-            <GridNodeControls
-              key={g.name}
-              node={g.name}
-              size={g.size}
-              first={g.first}
-              declared={g.declared}
-              scaleFrom={pooled.get(g.name)}
-            />
+            <GridNodeControls key={g.name} node={g.name} size={g.size} first={g.first} declared={g.declared} scaleFrom={pooled.get(g.name)} />
           ))}
         </div>
       )}
-      {/* #497: one full-width card per trial, stacked vertically. A wrapping
-          row forced each card narrow (maxWidth 320), which wrapped the labeled
-          element values awkwardly; a single column lets them breathe and keeps
-          all trials visible for cross-trial comparison. */}
-      <div role="list" aria-label="Trials" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {results.results.map((r, trialPos) => {
-          const active = activeTrialIdx === trialPos;
-          const stepTarget = boundaries[trialPos];
-          // #365: within the current trial card only, each node's rows say
-          // where it stands at the step: active (blue), done, or pending (dim).
-          const stepOf = (...names: (string | undefined)[]): StepStatus | undefined =>
-            active && traceStep !== null
-              ? classifyStepRow(executionTrace, traceStep, stepTarget ?? 0, names)
-              : undefined;
-          const clickable = stepTarget !== undefined;
-          return (
-            <div
-              key={r.trial}
-              ref={active ? activeCardRef : undefined}
-              role="listitem"
-              className="pnv-trial-card"
-              data-testid={`run-trial-card-${trialPos + 1}`}
-              data-active={active ? "true" : "false"}
-              aria-current={active ? "true" : undefined}
-              onClick={clickable ? () => setTraceStep(stepTarget) : undefined}
-              data-tip={
-                clickable
-                  ? `Jump trace to trial ${r.trial + 1} (step ${stepTarget + 1})`
-                  : `trial_num=${r.trial}`
-              }
-              style={{
-                // #335: the current trial is the one selection blue, not the
-                // trace green (which read as an input node's green).
-                border: `1px solid ${active ? "var(--pnv-selection-border)" : "var(--pnv-border-faint)"}`,
-                borderRadius: 6,
-                background: active ? "var(--pnv-selection-fill)" : "var(--pnv-surface-muted)",
-                padding: "8px 10px",
-                cursor: clickable ? "pointer" : "default",
-                fontSize: "var(--pnv-fs-11)",
-              }}
-            >
-              {/* 1-indexed for display, raw trial_num on hover. #336 gap 5. */}
-              <div
-                style={{
-                  fontWeight: 600,
-                  color: "var(--pnv-text-body)",
-                  marginBottom: 4,
-                  display: "flex",
-                  justifyContent: "space-between",
-                }}
-              >
-                {clickable ? (
-                  // #413: the trial number is the card's keyboard handle. A
-                  // button inside the card, not the card itself, so the
-                  // card's own controls aren't nested in a button. Its click
-                  // bubbles to the card's, so mouse and keyboard jump alike.
-                  <button
-                    type="button"
-                    ref={(el) => {
-                      jumpRefs.current[trialPos] = el;
-                    }}
-                    className="pnv-trial-jump"
-                    data-testid="run-trial-header"
-                    tabIndex={trialPos === tabStop ? 0 : -1}
-                    aria-label={`Trial ${r.trial + 1}: jump the trace to step ${stepTarget + 1}`}
-                    onFocus={() => setRovingIdx(trialPos)}
-                    onKeyDown={(e) => onJumpKey(e, trialPos)}
-                  >
-                    Trial {r.trial + 1}
-                    {results.trial_seconds?.[trialPos] !== undefined &&
-                      ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
-                  </button>
-                ) : (
-                  <span data-testid="run-trial-header">
-                    Trial {r.trial + 1}
-                    {results.trial_seconds?.[trialPos] !== undefined &&
-                      ` · ${results.trial_seconds[trialPos].toFixed(2)} s`}
-                  </span>
-                )}
-                {active && (
-                  <span style={{ color: "var(--pnv-selection-text)", fontSize: "var(--pnv-fs-10)" }}>● stepping</span>
-                )}
-              </div>
-
-              {/* Inputs submitted for this trial */}
-              {submitted && submitted.length > 0 && (
-                <div style={{ marginBottom: 4 }}>
-                  {submitted.map((s) => {
-                    const meta = nodeMeta.get(s.name);
-                    const value = s.trials[trialPos];
-                    if (value === undefined) return null;
-                    const portName = meta?.inputPorts?.[0]?.name;
-                    const labels = portName
-                      ? resolveInputLabels(modelLabels, s.name, portName, meta?.inputPorts)
-                      : null;
-                    return (
-                      <NodeBand key={`in-${s.varName}`} color={bandFor(s.name)} role={bandRole(s.name)} node={s.name} step={stepOf(s.name, s.varName, meta?.label, meta?.varName)}>
-                      <ValueRow
-                        kind="in"
-                        node={s.name}
-                        text={formatLabeledValue(value, labels, { maxLen: 1000 })}
-                        grid={
-                          <TrialGrid
-                            names={[s.name, s.varName]}
-                            value={value}
-                            declared={meta?.inputPorts?.[0]?.shape}
-                            scaleFrom={pooled.get(s.name.replace(/-\d+$/, ""))}
-                            text={formatLabeledValue(value, labels, { maxLen: 1000 })}
-                            testId={`run-trial-${trialPos + 1}-in-grid-${s.name.replace(/-\d+$/, "")}`}
-                          />
-                        }
-                      />
-                      </NodeBand>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* #658: what the controller chose for this trial */}
-              {results.controlAllocations?.values[trialPos] && (
-                <div data-testid={`run-trial-${trialPos + 1}-control`} style={{ marginBottom: 4 }}>
-                  {results.controlAllocations.signals.map((sig, si) => {
-                    const v = results.controlAllocations!.values[trialPos][si];
-                    const text = v === null ? "?" : Array.isArray(v) ? `[${v.map((x) => +x.toPrecision(4)).join(", ")}]` : String(+v.toPrecision(4));
-                    return (
-                      <div
-                        key={sig.name + si}
-                        data-tip={`The controller set ${sig.parameter} on ${sig.node} to ${text} for this trial (control signal ${sig.name})`}
-                        style={{ display: "flex", gap: 6, color: "var(--pnv-text-secondary)", fontFamily: "var(--pnv-font-mono)" }}
-                      >
-                        <span style={{ color: "var(--pnv-role-controller)" }}>controller</span>
-                        <span>{(sig.node ?? "").replace(/-\d+$/, "")} {sig.parameter}</span>
-                        <span style={{ marginLeft: "auto", color: "var(--pnv-text-body)" }}>{text}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <div style={{ borderTop: "1px dashed var(--pnv-border-light)", margin: "4px 0" }} />
-
-              {/* Every node's recorded value for this trial, under the time
-                  step it last ran at (#868). */}
-              {timeStepGroups(trialPos).map((group) => (
-                <div key={group.step} data-testid="run-trial-time-step" data-step={group.step}>
-                  {group.step !== NO_STEPS && (
-                    <div
-                      data-testid="run-trial-time-step-heading"
-                      style={{ fontSize: "var(--pnv-fs-10)", fontWeight: 600, color: "var(--pnv-text-hint)", margin: "4px 0 2px" }}
-                    >
-                      {group.step >= 0 ? `Timestep ${group.step + 1}` : "Other nodes"}
-                    </div>
-                  )}
-              {group.rows.map(([nodeName, log]) => {
-                const idx = log.trials.indexOf(r.trial);
-                if (idx < 0) return null;
-                const value = log.values[idx];
-                const meta = nodeMeta.get(nodeName);
-                // #524: a node that executed at more than one scheduler step
-                // within this trial gets an expandable step-by-step detail.
-                const series = withinTrial.get(r.trial)?.get(nodeName.replace(/-\d+$/, ""));
-                const detail =
-                  series && series.length > 1 ? (
-                    <WithinTrialSteps series={series} onJump={setTraceStep} />
-                  ) : null;
-                // #466: the same node's value in the previous displayed trial,
-                // for the consecutive-Δ annotation. null on the first trial.
-                const prevTrialNum =
-                  trialPos > 0 ? results.results[trialPos - 1].trial : null;
-                const prevIdx =
-                  prevTrialNum !== null ? log.trials.indexOf(prevTrialNum) : -1;
-                const prevValue = prevIdx >= 0 ? log.values[prevIdx] : undefined;
-                const ports = expandMultiPort(value, meta?.outputPorts, nodeName, modelLabels);
-                if (ports) {
-                  const prevPorts = prevValue
-                    ? expandMultiPort(prevValue, meta?.outputPorts, nodeName, modelLabels)
-                    : null;
-                  const portLabels = nodeTrialLabels(results, nodeName, trialPos);
-                  return (
-                    <NodeBand key={`out-${nodeName}`} color={bandFor(nodeName)} role={bandRole(nodeName)} node={nodeName} step={stepOf(nodeName, meta?.label, meta?.varName)} style={{ marginBottom: 2 }}>
-                      <div style={{ color: "var(--pnv-text-hint)", fontFamily: "var(--pnv-font-mono)" }}>
-                        {nodeName.replace(/-\d+$/, "")}
-                      </div>
-                      {ports.map((p, pi) => (
-                        <ValueRow
-                          key={`out-${nodeName}-${p.portName}`}
-                          kind="out"
-                          node={p.displayName || p.portName}
-                          indent
-                          text={formatLabeledValue(p.value, p.labels, { maxLen: 1000 })}
-                          delta={showTrialDeltas ? formatDelta(prevPorts?.[pi]?.value, p.value, p.labels) : null}
-                          labels={portLabels?.[pi]}
-                          labelTestId={`run-trial-${trialPos + 1}-label-${nodeName.replace(/-\d+$/, "")}-${pi}`}
-                          nearFrom={{ node: meta, names: [nodeName], value: p.value, port: pi }}
-                        />
-                      ))}
-                      {detail}
-                    </NodeBand>
-                  );
-                }
-                const labels = resolveOutputLabels(modelLabels, nodeName, undefined, meta?.outputPorts);
-                // #459: one output port, one row: its PsyNeuLink output label.
-                const outLabels = nodeTrialLabels(results, nodeName, trialPos);
-                return (
-                  <NodeBand key={`out-${nodeName}`} color={bandFor(nodeName)} role={bandRole(nodeName)} node={nodeName} step={stepOf(nodeName, meta?.label, meta?.varName)}>
-                    <ValueRow
-                      kind="out"
-                      node={nodeName.replace(/-\d+$/, "")}
-                      text={formatLabeledValue(value, labels, { maxLen: 1000 })}
-                      delta={showTrialDeltas ? formatDelta(prevValue, value, labels) : null}
-                      labels={outLabels && outLabels.length === 1 ? outLabels[0] : null}
-                      labelTestId={`run-trial-${trialPos + 1}-label-${nodeName.replace(/-\d+$/, "")}`}
-                      nearFrom={{ node: meta, names: [nodeName], value, port: 0 }}
-                      grid={
-                        <TrialGrid
-                          names={[nodeName, meta?.label, meta?.varName]}
-                          value={value}
-                          declared={meta?.outputPorts?.[0]?.shape}
-                          scaleFrom={pooled.get(nodeName.replace(/-\d+$/, ""))}
-                          text={formatLabeledValue(value, labels, { maxLen: 1000 })}
-                          testId={`run-trial-${trialPos + 1}-grid-${nodeName.replace(/-\d+$/, "")}`}
-                        />
-                      }
-                    />
-                    {detail}
-                  </NodeBand>
-                );
-              })}
-                </div>
-              ))}
-            </div>
-          );
-        })}
-      </div>
+      {view === "grid" ? (
+        <ResultsGrid
+          trials={results.results}
+          columns={gridCols}
+          cell={gridCell}
+          colorOf={(c) => bandFor(c.node)}
+          activeTrial={activeTrialIdx}
+          stepText={stepText}
+          foldAfter={foldAfter}
+          trialTime={trialTime}
+          renderCard={(pos) => renderCard(pos, true)}
+        />
+      ) : (
+        // #497: one full-width card per trial, stacked vertically, so all
+        // trials stay visible for comparing them.
+        <div role="list" aria-label="Trials" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {results.results.map((_, trialPos) => renderCard(trialPos))}
+        </div>
+      )}
     </FoldSection>
   );
 }
@@ -3646,64 +3906,45 @@ function GridNodeControls({
 }
 
 // #1387: a node's value in a trial card: a grid when the node is shown as
-// one, else its text as before.
+// one, else its value as written (#611: "port value", folded when long).
 function TrialGrid({
   names,
   value,
   declared,
   scaleFrom,
-  text,
+  fallback,
   testId,
 }: {
   names: (string | undefined)[];
   value: unknown;
   declared?: number[];
   scaleFrom?: number[];
-  text: string;
+  fallback: ReactNode;
   testId: string;
 }) {
   const { grid } = useNodeGrid(names, value, declared, scaleFrom);
-  if (!grid) return <ValueText text={text} />;
+  if (!grid) return <>{fallback}</>;
   return <ValueGrid grid={grid} cell={10} node={names[0] ?? ""} testId={testId} />;
 }
 
-function ValueText({ text }: { text: string }) {
-  return (
-    <span style={{ color: "var(--pnv-text-body)", fontFamily: "var(--pnv-font-mono)", wordBreak: "break-all" }}>
-      {text}
-    </span>
-  );
-}
-
-// One labeled value line inside a trial card. `kind` tints the node name so
-// inputs and outputs read apart at a glance. `delta` (#466), when present,
-// renders a small amber "Δ …" line naming the elements that moved since the
-// previous trial; converged values pass null and show nothing.
-// #335: a node's rows in a Per-trial values card, with a left band in the
-// node's role colour so it can be followed from trial to trial. The band sits
-// in the card's padding (negative margin), so the rows don't move.
-// #365: in the current trial card, `step` says where the node stands at the
-// trace step: "active" rows get the selection-blue highlight the graph's step
-// ring uses, "pending" rows (not reached yet this trial) are in a grey that still
-// reads at AA (.pnv-step-pending, #412), "done"
-// rows read normally. The highlight is a background and an inset ring, so the
-// rows don't move. The band itself stays the role colour, and says so.
+// #335, #365: a node's rows in a trial card. In the current trial card,
+// `step` says where the node stands at the timestep: "active" rows get the
+// selection-blue highlight the graph's step ring uses, "pending" rows (not
+// reached yet this trial) are in a grey that still reads at AA
+// (.pnv-step-pending, #412), "done" rows read normally. The highlight is a
+// background and an inset ring, so the rows don't move. #611: the role is a
+// colored square on each row, explained by the color key above the cards.
 function NodeBand({
-  color,
-  role,
   node,
   step,
   style,
   children,
 }: {
-  color: string;
-  role: string;
   node: string;
   step?: StepStatus;
   style?: CSSProperties;
   children: ReactNode;
 }) {
-  const t = useT();
   return (
     <div
       data-testid="run-trial-node-band"
@@ -3713,17 +3954,15 @@ function NodeBand({
       // marks it on screen, and aria-current names it to assistive tech.
       aria-current={step === "active" ? "step" : undefined}
       className={step === "active" ? "pnv-step-active" : step === "pending" ? "pnv-step-pending" : undefined}
-      data-tip={t(`Band: role color (${role}), as on the graph. The current step is shown in blue.`)}
       style={{
         ...style,
-        borderLeft: `3px solid ${color}`,
-        marginLeft: -7,
+        marginLeft: -4,
         paddingLeft: 4,
         ...(step === "active"
           ? {
               background: "var(--pnv-step-active-row)",
               boxShadow: "inset 0 0 0 1px var(--pnv-step-active-ring)",
-              borderRadius: "0 3px 3px 0",
+              borderRadius: 3,
             }
           : {}),
       }}
@@ -3733,70 +3972,74 @@ function NodeBand({
   );
 }
 
+// One node's (or port's) line in a trial card (#611): the role's square, the
+// name in the body's type, then the value, "red_word 1 · green_word 0".
+// `delta` (#466), when present, adds a line naming the elements that changed
+// since the previous trial; unchanged values pass null and show nothing.
 function ValueRow({
-  kind,
   node,
-  text,
+  color,
+  role,
+  value,
   indent,
   delta,
+  changeFrom,
   grid,
-  labels,
-  labelTestId,
-  nearFrom,
+  tags,
 }: {
-  kind: "in" | "out";
   node: string;
-  text: string;
+  color?: string;
+  role?: string;
+  /** The value, as ValueParts writes it; null for a heading row. */
+  value: ReactNode;
   indent?: boolean;
   delta?: string | null;
-  /** #459: the value's PsyNeuLink output labels, shown beside it. */
-  labels?: string[] | null;
-  labelTestId?: string;
-  /** #541: where the nearest label comes from, when the node's switch is on. */
-  nearFrom?: NearFrom | null;
-  /** #1387: drawn in place of the text: a TrialGrid, which falls back to
-      the text itself when the node is shown as a list. */
+  /** The trial the change is from, 1-based. */
+  changeFrom?: number | null;
+  /** #1387: drawn in place of the value: a TrialGrid, which falls back to
+      the value itself when the node is shown as a list. */
   grid?: ReactNode;
+  /** #459, #541: the value's PsyNeuLink output labels, beside it. */
+  tags?: ReactNode;
 }) {
   return (
-    <div style={{ paddingLeft: indent ? 10 : 0 }}>
-      <div style={{ display: "flex", gap: 6, lineHeight: 1.5 }}>
-        <span
-          style={{
-            color: kind === "in" ? "var(--pnv-primary-text)" : "var(--pnv-trace-value)",
-            fontFamily: "var(--pnv-font-mono)",
-            flexShrink: 0,
-          }}
-        >
+    <div style={{ paddingLeft: indent ? 16 : 0 }}>
+      <div style={{ display: "flex", gap: 6, lineHeight: 1.5, alignItems: "baseline", flexWrap: "wrap" }}>
+        {color && role !== undefined && (
+          <span style={{ alignSelf: "center", display: "inline-flex" }}>
+            <RoleSquare color={color} role={role} />
+          </span>
+        )}
+        <span style={{ color: indent ? "var(--pnv-text-secondary)" : "var(--pnv-text-body)", fontWeight: indent ? 400 : 500, flexShrink: 0 }}>
           {node}
         </span>
-        {grid ?? <ValueText text={text} />}
-        <OutputLabelTag labels={labels} testId={labelTestId} nearFrom={nearFrom} />
+        {grid ?? value}
+        {tags}
       </div>
       {delta && (
         <div
           style={{
             color: "var(--pnv-warning-text)",
-            fontFamily: "var(--pnv-font-mono)",
             fontSize: "var(--pnv-fs-10)",
             lineHeight: 1.4,
-            paddingLeft: 12,
+            paddingLeft: 16,
           }}
           data-tip="Change from the previous trial"
           data-testid="run-trial-delta"
         >
-          Δ {delta}
+          change from trial {changeFrom ?? "before"}: <span style={{ fontFamily: "var(--pnv-font-mono)" }}>{delta}</span>
         </div>
       )}
     </div>
   );
 }
-
 function DebuggerSnapshotTable() {
   const snapshots = useModelStore((s) => s.debuggerSnapshots);
   const traceStep = useModelStore((s) => s.traceStep);
   const setTraceStep = useModelStore((s) => s.setTraceStep);
-  const traceLength = useModelStore((s) => s.executionTrace.length);
+  const traceLength = useModelStore((s) => s.runTrace.length);
+  // #611 B3: why there are no snapshots: the build, or a cleared trace.
+  const hookAvailable = useModelStore((s) => s.debuggerHookAvailable);
 
   // Map each snapshot to its corresponding scheduler step (index into
   // executionTrace). EXECUTION_SET bumps the running counter; NODE_EXECUTION
@@ -3891,10 +4134,11 @@ function DebuggerSnapshotTable() {
   return (
     <DisclosureDetails
       style={{ marginTop: 12 }}
+      summaryTestId="run-every-step-toggle"
       summaryStyle={{ fontSize: "var(--pnv-fs-12)", color: "var(--pnv-text-muted)", cursor: "pointer" }}
       summary={
         <>
-          Debugger snapshots {snapshots.length > 0 && (
+          Every node, every step {snapshots.length > 0 && (
             <span style={{ color: "var(--pnv-text-faint)" }}>
               ({filterActive ? `${visibleCount} of ${snapshots.length} shown` : snapshots.length})
             </span>
@@ -3904,8 +4148,16 @@ function DebuggerSnapshotTable() {
     >
       {snapshots.length === 0 ? (
         <div style={{ fontSize: "var(--pnv-fs-11)", color: "var(--pnv-text-faint)", padding: "6px 0" }}>
-          No snapshots captured. The PsyNeuLink build in use does not include
-          the <code>_debugger</code> hook yet.
+          {hookAvailable === false ? (
+            <>
+              No steps were recorded. The PsyNeuLink in use does not include the <code>_debugger</code> hook
+              that records them (0.19.1.0 or later has it).
+            </>
+          ) : hookAvailable === null ? (
+            "Cleared with the trace. Run again to see them."
+          ) : (
+            "This run recorded no steps."
+          )}
         </div>
       ) : (
         <>
@@ -3959,8 +4211,9 @@ function DebuggerSnapshotTable() {
             >
               <option value="all">All trials</option>
               {trials.map((t) => (
+                // #611 B2: counted from 1, as the table's trial column is.
                 <option key={t} value={String(t)}>
-                  Trial {t}
+                  Trial {t + 1}
                 </option>
               ))}
             </select>

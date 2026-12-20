@@ -96,7 +96,9 @@ test.describe("the Execution tab", { tag: "@ci" }, () => {
     await perTrial.click();
     await expect(card).toBeVisible();
 
-    // Stepping moves the three panels together.
+    // Stepping moves the three panels together. A run shows its finished
+    // results; Step through starts stepping (#611).
+    await page.getByTestId("run-step-through").click();
     await page.getByRole("button", { name: "Next trial", exact: true }).click();
     await expect(panel.getByTestId("run-trial-card-2")).toHaveAttribute("data-active", "true");
     await expect(chart).toHaveAttribute("data-trial", "2");

@@ -54,7 +54,7 @@ const REMAINING_RAW_BUTTONS: Record<string, { count: number; what: string }> = {
   "components/inspector/RunPanel.tsx": {
     count: 8,
     what:
-      "the Node / Trial grouping segments; the Export JSON, YAML and CSV segments; the Show Δ toggle; " +
+      "the Node / Trial grouping segments; the Export JSON, YAML and CSV segments; the Show change from previous trial toggle; " +
       "the Show N warnings fold on a failed run; a trial card's ×N steps fold; a debugger-snapshot category chip",
   },
   "components/graph/ScheduleMarks.tsx": { count: 1, what: "the clock on a node with a scheduling condition, part of the graph's picture (#770)" },

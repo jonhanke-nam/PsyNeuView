@@ -69,11 +69,33 @@ sets](../trials-and-trial-sets.md) has the details and examples.
 
 While it runs, the button counts the seconds and, beside it, says which trial
 has finished (for example "Trial 3 of 10"). PsyNeuView then shows **Results (N
-trials)** with a **Per-trial values** breakdown: the input and the computed
-output of every node, for each trial, with how long the trial took (for example
-"Trial 1 · 0.04 s"). Each node's rows carry its role colour. **Show Δ** adds
-each value's change from the previous trial, and **Results table** opens the
-same numbers as a table.
+trials)**, with how long the run took ("ran in 0.6 s (0.1 s in PsyNeuLink)"),
+and the finished results. Nothing steps until you ask: **Step through** replays
+the run one timestep at a time on the graph (see [Stepping through a
+model](04-debugger-stepping.md)).
+
+**Per-trial values** has one card per trial, with how long the trial took (for
+example "Trial 1 · 0.04 s"). Each card has two parts: **Inputs given**, and
+**Values after this trial, in the order they ran**. A value reads as each port
+or element and its number, "red_word 1 · green_word 0"; a long list of numbers
+shows its first 12 and **show all**. A colored square on each row is the node's
+role, as on the graph, and the key above the cards says which color is which:
+input, output, or internal (PsyNeuLink's name for a node that is neither).
+**Show change from previous trial** adds each value's change from the trial
+before, and **Results table**, below the cards, has the outputs as a table.
+
+**A grid instead of cards.** Settings ▸ Appearance ▸ Run results ▸ **Show
+results as** ▸ **Grid** shows one row per trial and one column per node, with
+each node's port names under its name and its role color along the top of its
+column. Inputs and outputs are columns to begin with; **Columns ▾** adds the
+internal nodes. A row's **▸ Trial N** opens that trial's card beneath it. In
+Grid, the grid takes the place of the Results table. **Fold values after**, in
+the same place, sets how many values show before **show all**.
+
+Below the results are the **Trial-by-trial line charts**, then **Every node,
+every step** (every step the scheduler took, for checking it), then **Recent
+runs**. A recent run made before a learning says **before learning**: run
+again to use the learned weights.
 
 If you edit the model after a run, a note above the results says they
 are from an earlier version of the model, with a **Run again** button.
@@ -105,7 +127,7 @@ The same flow runs Stroop — with LC:
 A node with PsyNeuLink **output labels**
 (`params={pnl.OUTPUT_LABELS_DICT: {"red": [1, 0, 0], ...}}`, listed in the
 Inspector under **Output labels**) shows the matching label beside each of its
-values, in the trial cards and the **Results table**: `[1, 0, 0]  red`. The label
+values, in the trial cards and the **Results table**: `1 0 0  red`. The label
 is read after each trial with PsyNeuLink's own `get_output_labels`, in the run's
 context, so it always belongs to the value beside it. A value that matches no
 label shows just its numbers. When two labels stand for the same value, both are

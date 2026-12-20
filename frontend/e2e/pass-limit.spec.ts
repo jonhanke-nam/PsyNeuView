@@ -74,6 +74,8 @@ test("a trial that never ends is stopped, says so everywhere, and can be stepped
     await expect(note.getByTestId("trouble-cause")).toContainText(/^The trial ends only .*DECISION/);
     await expect(note.getByRole("button")).toHaveText(["Add a limit…", "Change the limit in Settings…"]);
     await expect(page.getByText(/^Results \(stopped: 0 of \d+ trials finished\)/)).toBeVisible();
+    // A run shows its finished results; Step through brings in the trace bar (#611).
+    await page.getByTestId("run-step-through").click();
     await expect(page.getByTestId("trace-stopped")).toContainText("Stopped in trial 1");
     await expect(page.getByTestId("trace-stopped")).toContainText(said);
 
@@ -113,6 +115,9 @@ test("the limit can be raised or turned off in Settings @ci", async ({ page }) =
     await page.keyboard.press("Escape");
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-stopped-at-limit")).toContainText("Stopped at 1,000 passes", { timeout: 60_000 });
+    // A run shows its finished results; Step through brings in the trace, and
+    // with it the "n/1000" counts (#611).
+    await page.getByTestId("run-step-through").click();
     // A count this long stands clear of the node's name.
     for (const name of ["STIM", "DECISION"]) {
       const badge = page.getByTestId(`run-badge-${name}`);

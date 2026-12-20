@@ -495,7 +495,14 @@ interface ModelState {
   schedules: Schedule[];
 
   // Execution trace (from model runs)
+  /** #611: the trace being stepped through; [] while not stepping (the trace bar is hidden). */
   executionTrace: string[][];
+  /**
+   * #611: the last run's whole trace, kept whether or not it is being stepped
+   * through. A run shows its finished results first; "Step through" (or any
+   * setTraceStep) copies this into `executionTrace` to start stepping.
+   */
+  runTrace: string[][];
   executionCounts: Record<string, number>;
   traceStep: number | null;  // null = no trace active, number = current step
 
@@ -680,7 +687,12 @@ interface ModelState {
   setFocusedComposition: (name: string | null) => void;
   setAutoLayout: (on: boolean) => void;
   setExecutionTrace: (trace: string[][], counts: Record<string, number>, boundaries?: number[], numTrials?: number) => void;
+  /** Go to a step; from the finished view this starts stepping (#611). */
   setTraceStep: (step: number | null) => void;
+  /** #611: start stepping through the last run, at `step` (default the first). */
+  startStepping: (step?: number) => void;
+  /** #611: stop stepping and go back to the finished results, keeping them. */
+  stopStepping: () => void;
   setDebuggerSnapshots: (snapshots: DebuggerSnapshot[]) => void;
   setDebuggerHookAvailable: (available: boolean | null) => void;
   setSteppingSupport: (support: { level: string; reason: string | null } | null) => void;
@@ -850,6 +862,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
   yamlScrollIntent: null,
   schedules: [],
   executionTrace: [],
+  runTrace: [],
   executionCounts: {},
   traceStep: null,
   executionTrialBoundaries: [],
@@ -1070,16 +1083,32 @@ export const useModelStore = create<ModelState>((set, get) => ({
   setActiveComposition: (name) => set({ activeComposition: name }),
   setFocusedComposition: (name) => set({ focusedComposition: name }),
   setAutoLayout: (on) => set({ autoLayout: on }),
+  // #611: a run shows its finished results first. Stepping starts only when
+  // asked for ("Step through", a trial card, a step in a table or a chart).
   setExecutionTrace: (trace, counts, boundaries, numTrials) => set({
-    executionTrace: trace,
+    runTrace: trace,
+    executionTrace: [],
     executionCounts: counts,
-    traceStep: trace.length > 0 ? 0 : null,
+    traceStep: null,
     // #470: on builds without the `_debugger` hook the backend can't supply
     // per-trial boundaries, so derive them from numTrials to keep trial-level
     // stepping working instead of silently vanishing.
     executionTrialBoundaries: deriveTrialBoundaries(trace.length, numTrials, boundaries),
   }),
-  setTraceStep: (step) => set({ traceStep: step }),
+  setTraceStep: (step) => {
+    const { executionTrace, runTrace } = get();
+    if (step !== null && executionTrace.length === 0 && runTrace.length > 0) {
+      set({ executionTrace: runTrace, traceStep: Math.max(0, Math.min(step, runTrace.length - 1)) });
+      return;
+    }
+    set({ traceStep: step });
+  },
+  startStepping: (step = 0) => {
+    const { runTrace } = get();
+    if (runTrace.length === 0) return;
+    set({ executionTrace: runTrace, traceStep: Math.max(0, Math.min(step, runTrace.length - 1)) });
+  },
+  stopStepping: () => set({ executionTrace: [], traceStep: null }),
   setDebuggerSnapshots: (snapshots) => set({ debuggerSnapshots: snapshots, traceStepValues: buildStepNodeValues(snapshots) }),
   setDebuggerHookAvailable: (available) => set({ debuggerHookAvailable: available }),
   setSteppingSupport: (support) => set({ steppingSupport: support }),
@@ -1163,7 +1192,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
     else useNotificationStore.getState().addNotification("error", "The code from before the edit couldn't be written back.");
     return ok;
   }),
-  clearTrace: () => set({ executionTrace: [], executionCounts: {}, traceStep: null, executionTrialBoundaries: [], debuggerSnapshots: [], traceStepValues: new Map(), debuggerHookAvailable: null, steppingSupport: null }),
+  clearTrace: () => set({ executionTrace: [], runTrace: [], executionCounts: {}, traceStep: null, executionTrialBoundaries: [], debuggerSnapshots: [], traceStepValues: new Map(), debuggerHookAvailable: null, steppingSupport: null }),
   setWebSocket: (ws) => set({ ws }),
 
   loadModelFromServer: (

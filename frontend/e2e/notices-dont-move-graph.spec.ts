@@ -1,7 +1,7 @@
 /**
  * Notices never move the graph, and never cover a node (#533).
  *
- * A scratch copy of Botvinick at 1440 px, run once so its trace bar is in
+ * A scratch copy of Botvinick at 1440 px, run once so its results are in
  * (that is a real change of space, and re-fits). Saving shows the status
  * strip ("Saving code and re-introspecting model…"); running again shows it
  * too ("Running…"); Redo with nothing to redo shows a toast. Through both, the graph's zoom and pan stay
@@ -99,12 +99,13 @@ test.describe("notices never move the graph (#533)", { tag: "@ci" }, () => {
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.insertText("\n# an edit to save\n");
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled({ timeout: 30_000 });
-    // A first run brings in the trace bar, a real change of space (the panel
-    // grows by it and the graph re-fits); the run watched below only shows
-    // notices.
+    // A first run brings in the results, a real change of space (the panel
+    // grows by them and the graph re-fits); the run watched below only shows
+    // notices. (#611: a run no longer starts stepping, so neither run brings
+    // in the trace bar.)
     await openExecution(page);
     await page.getByTestId("execution-run").click();
-    await expect(page.getByTestId("trace-bar")).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
     await page.locator(".react-flow__controls-fitview").click();
     await page.waitForTimeout(1500);
     const start = (await read(page)).view;

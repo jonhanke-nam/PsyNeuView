@@ -105,6 +105,8 @@ test.describe("nothing covers the model while running (#533)", { tag: "@ci" }, (
     const runTabBefore = (await page.getByTestId("panel-execution").boundingBox())!.height;
     await page.getByTestId("execution-run").click();
     await expect(page.getByTestId("run-trial-card-1")).toBeVisible({ timeout: 90_000 });
+    // A run shows its finished results; Step through brings in the trace bar (#611).
+    await page.getByTestId("run-step-through").click();
 
     // Docked to the top of the panel's frame.
     const bar = page.getByTestId("trace-bar");
