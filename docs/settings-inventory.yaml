@@ -1566,6 +1566,23 @@ settings:
       not second settings. The dock button is the keyboard way. Only
       "right" counts as Right.
 
+  - id: code-handle-place
+    label: Appearance ▸ Panels ▸ Code editor handle
+    keywords: ["code editor", "handle", "tab", "fold", "collapse", "arrow", "divider", "middle", "centre", "center"]
+    home: settings
+    section: appearance
+    storage: browser localStorage (psyneuview.layout.codeHandlePlace); inside the Mac app, the app keeps psyneuview. keys
+    control: setting-code-handle-place
+    notes: >-
+      With the graph (default) or Middle of the window (#933). Where the code
+      editor's fold tab (‹) sits on its divider. With the graph: the middle of
+      the graph's part of the divider, from the top bar to the tabs
+      panel's top edge (or the window's bottom when the panel isn't below),
+      at least 24 px clear of the corner where the two dividers meet; it moves
+      with the panel's edge, as the other graph handles do. Middle of the
+      window: the middle of the whole divider, moving to the middle of the
+      longer piece when the panel's edge comes within about 40 px.
+
   - id: allow-blank-screen
     label: Appearance ▸ Panels ▸ Allow a blank screen
     home: settings

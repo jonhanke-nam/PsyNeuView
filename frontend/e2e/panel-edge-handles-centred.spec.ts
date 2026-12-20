@@ -6,7 +6,9 @@
  * the outside, on the side the panel expands into, like a tab attached to
  * the panel's frame. This reads where the browser draws each tab, open and
  * collapsed: centred on the edge within 2px, outside the panel's box, and
- * on top where it is drawn (not hidden under the canvas).
+ * on top where it is drawn (not hidden under the canvas). The code editor's
+ * tab is centred on the graph's part of its edge, above the bottom panel
+ * (#933).
  */
 import type { Locator, Page } from "@playwright/test";
 import { readOnlyTest as test, expect } from "./test-base";
@@ -67,16 +69,21 @@ test.describe("panel-edge tabs: centred and hanging off the panel (#530)", { tag
   test("the code editor, the bottom panel and the Components panel, open and collapsed", async ({ page }) => {
     await openStroop(page);
 
-    // The code editor: off its right edge.
+    // The code editor: off its right edge, centred on the graph's part of it,
+    // from the top bar to the bottom panel's top edge (#933).
     const code = page.getByTestId("code-pane-toggle");
     await expect(code).toHaveAttribute("aria-expanded", "true");
-    await expectHangsRight(code, await rect(page, "#pnv-pane-code"));
+    const graphPart = async (pane: Box): Promise<Box> => {
+      const below = await rect(page, "#pnv-pane-bottom");
+      return { ...pane, height: below.y - pane.y };
+    };
+    await expectHangsRight(code, await graphPart(await rect(page, "#pnv-pane-code")));
     await code.click();
     await expect(code).toHaveAttribute("aria-expanded", "false");
     // Collapsed, the editor is a zero-width box on the window's left edge; the tab hangs off it.
     const codeCollapsed = await rect(page, "#pnv-pane-code");
     expect(codeCollapsed.width).toBe(0);
-    await expectHangsRight(code, codeCollapsed);
+    await expectHangsRight(code, await graphPart(codeCollapsed));
     await code.click();
     await expect(code).toHaveAttribute("aria-expanded", "true");
 

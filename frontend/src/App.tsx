@@ -27,6 +27,7 @@ import { useAssistantStore } from "./stores/assistantStore";
 import { Toolbar } from "./components/layout/Toolbar";
 import { BlankScreen } from "./components/layout/BlankScreen";
 import { SplitPane } from "./components/layout/SplitPane";
+import { useCodeHandleCenter } from "./hooks/useCodeHandleCenter";
 import { PanelDockGrip } from "./components/layout/PanelDockDrag";
 import { BusyIndicator, BusyStatus } from "./components/common/BusyIndicator";
 import { NotificationBar } from "./components/common/NotificationBar";
@@ -287,8 +288,16 @@ export default function App() {
             paneName="the code editor"
             onToggle={() => setPanelVisibleOrExplain("code", !codeVisible)}
             handleTestId="code-pane-handle"
-            // Its tab hangs off the editor's right edge, centred top to bottom (#530).
+            // Its tab hangs off the editor's right edge (#530), centred on the
+            // graph's part of it, between the top bar and the bottom panel's
+            // edge, so it moves with the panel and never meets its divider
+            // (#933; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
             tabTestId="code-pane-toggle"
+            useTabCenterAt={useCodeHandleCenter}
+            // Collapsed, a 16px gutter at the window's left holds the tab, so
+            // it never lies over the Components panel beside it (#933), as
+            // the bottom panel's gutter does at the foot (#418).
+            collapsedGutter={16}
             first={
               /* Stable handle for the editor pane: the guided walkthroughs point at it (#1310). */
               <div data-testid="code-editor-pane" style={{ height: "100%" }}>

@@ -24,8 +24,8 @@ const DOCK_KEY = "psyneuview.layout.bottomDock";
 // The seeded key makes this profile look like an existing user, who would
 // be told once that the show_graph tab is now a developer setting (#856); this is about the panels.
 const SHOW_GRAPH_NOTICE_KEY = "psyneuview.bottomTabs.showGraphNotice";
-// ...and that the ⚙ Settings button is now hidden (#936). Its note comes up
-// 1.5 s after the page, over the panels, and a panel under it reads hidden.
+// And that the ⚙ Settings button is now hidden (#936): its note, over the
+// whole window, would cover the graph a check looks for after the reload.
 const SETTINGS_BUTTON_NOTICE_KEY = "psyneuview.toolbar.settingsButtonNotice";
 
 test.beforeEach(async ({ page }) => {

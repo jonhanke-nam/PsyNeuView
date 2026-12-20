@@ -69,6 +69,7 @@ import { usePaletteStore } from "@/stores/paletteStore";
 import { RECENT_DEFAULT, RECENT_MAX, RECENT_MIN } from "@/utils/menuSections";
 import { DEFAULT_RECENT_RULE, RECENT_WITHIN_MAX, isRecentMode, isRecentUnit, type RecentMode } from "@/utils/recents";
 import { resetPanelLayout } from "@/utils/resetPanelLayout";
+import { CODE_HANDLE_PLACES, isCodeHandlePlace, useCodeHandlePlaceStore } from "@/stores/codeHandlePlaceStore";
 import { Button } from "../Button";
 import { DEVELOPER_LABEL_STYLE } from "../DeveloperBadge";
 import { BLANK_LOAD_PANEL_OPTIONS, isBottomDock, isLayoutPanel, useLayoutStore } from "@/stores/layoutStore";
@@ -301,6 +302,9 @@ export function AppearanceSection() {
       </Group>
       <Group id="panels" title="Panels">
         <BottomDockRow />
+        <div style={{ marginTop: 14 }}>
+          <CodeHandlePlaceRow />
+        </div>
         <div style={{ marginTop: 14 }}>
           <AllowBlankScreenRow />
         </div>
@@ -817,6 +821,38 @@ function BottomDockRow() {
       >
         <option value="bottom">Bottom (default)</option>
         <option value="right">Right</option>
+      </select>
+    </div>
+  );
+}
+
+// #933: where the code editor's fold tab (‹) sits on its divider.
+function CodeHandlePlaceRow() {
+  const place = useCodeHandlePlaceStore((s) => s.place);
+  const setPlace = useCodeHandlePlaceStore((s) => s.setPlace);
+  return (
+    <div style={{ fontSize: "var(--pnv-fs-13)" }}>
+      <SettingLabel title="Code editor handle" htmlFor="setting-code-handle-place">
+        Where the tab that folds the code editor sits on its edge. With the
+        graph, it is in the middle of the graph's part of the edge and moves
+        with the tabs panel's top edge. Middle of the window keeps it in the
+        middle of the whole edge, and moves it aside when the tabs panel's
+        edge comes near.
+      </SettingLabel>
+      <select
+        id="setting-code-handle-place"
+        data-testid="setting-code-handle-place"
+        value={place}
+        onChange={(e) => {
+          if (isCodeHandlePlace(e.target.value)) setPlace(e.target.value);
+        }}
+        style={selectStyle}
+      >
+        {CODE_HANDLE_PLACES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
       </select>
     </div>
   );
