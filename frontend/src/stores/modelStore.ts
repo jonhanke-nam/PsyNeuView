@@ -18,6 +18,7 @@ import { recordAction } from "@/utils/history";
 import { applyModelLayoutChoice } from "@/utils/modelLayoutChoice";
 import { cleanStyle, useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { isLayoutStyle } from "@/stores/graphLayoutDefaultStore";
+import { placeUnplacedClear } from "@/utils/clearSpot";
 import { compositionMemberNames } from "@/utils/stepHighlight";
 import { usePortLayout } from "@/stores/portLayoutStore";
 import { useValueViews } from "@/stores/valueViewStore";
@@ -2177,6 +2178,8 @@ export const useModelStore = create<ModelState>((set, get) => ({
     }
 
     let layoutNodes: Node[];
+    // Nodes a custom layout has no position for (#913): placed clear of the rest below.
+    const unplaced = new Set<string>();
     if (autoLayout) {
       // Auto layout: compute positions via the active layout engine (#415).
       try {
@@ -2206,6 +2209,7 @@ export const useModelStore = create<ModelState>((set, get) => ({
             (varName && placed[varName]) || placed[n.id];
           if (saved) return { ...n, position: saved };
           fresh.push(n);
+          unplaced.add(n.id);
           return n;
         });
         // #659: flat-view nodes hoisted out of a nested composition have no
@@ -2271,6 +2275,10 @@ export const useModelStore = create<ModelState>((set, get) => ({
 
     // #469: no layout saves a learned projection's diamond, so in a custom
     // layout it goes midway between its ends, wherever they were saved.
+    // #913: a node the custom layout has no position for goes next to the
+    // nodes it is connected to, clear of every other node (#389), rather than
+    // where the layout engine put it among nodes that have since moved.
+    if (!autoLayout && hasPlaced && unplaced.size) placeUnplacedClear(layoutNodes, edges, unplaced, drawnBox);
     if (!autoLayout && hasPlaced) placeLearnedProjections(layoutNodes, edges, drawnBox);
 
     // Add CIM nodes AFTER layout so the main graph stays connected.
