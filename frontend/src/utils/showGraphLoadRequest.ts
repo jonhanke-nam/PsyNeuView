@@ -33,15 +33,20 @@ export function showGraphLoadRequestFor(
   };
 }
 
-/** The request for the current settings and the composition open now. */
-export function showGraphLoadRequest(): ShowGraphLoadRequest {
+/**
+ * The request for the current settings and the composition open now.
+ *
+ * `filePath` is the file being loaded. The open composition is sent only when
+ * it is that file's (a reload of the model on screen): opening another model,
+ * it is the previous model's, and sent EGO's load Stroop's `stroop_model`
+ * (#965). The load then asks about the new model's outermost composition,
+ * which is the one it opens in.
+ */
+export function showGraphLoadRequest(filePath?: string): ShowGraphLoadRequest {
   const { layoutStyle, showController, showLearning } = useGraphSettings.getState();
-  return showGraphLoadRequestFor(
-    layoutStyle,
-    showController,
-    showLearning,
-    useModelStore.getState().activeComposition,
-  );
+  const { activeComposition, filePath: open } = useModelStore.getState();
+  const sameModel = filePath === undefined || filePath === open;
+  return showGraphLoadRequestFor(layoutStyle, showController, showLearning, sameModel ? activeComposition : null);
 }
 
 /**
@@ -71,7 +76,8 @@ export function appendModelView(form: FormData): FormData {
   return form;
 }
 
-export function modelLoadOptions(): ShowGraphLoadRequest & { flat: boolean; pytorch: boolean } {
+/** `filePath`: the file being loaded, when it may not be the one on screen (see showGraphLoadRequest). */
+export function modelLoadOptions(filePath?: string): ShowGraphLoadRequest & { flat: boolean; pytorch: boolean } {
   const { flat, pytorch } = useGraphSettings.getState();
-  return { flat, pytorch, ...showGraphLoadRequest() };
+  return { flat, pytorch, ...showGraphLoadRequest(filePath) };
 }
