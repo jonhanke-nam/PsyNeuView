@@ -5,7 +5,7 @@
  * only show_graph's options rebuilt the graph nested, so the view switched
  * under the user, and Interface nodes (CIMs) appeared only after whichever
  * load happened to be nested. Each `fetch("/api/model/load")` and
- * `fetch("/api/model/preview")` must send `modelLoadOptions()`, or at least
+ * `fetch("/api/model/preview")` must send `modelLoadOptions()` (given the path of a file being opened, #965), or at least
  * `flat`, within its request.
  */
 import { readFileSync, readdirSync, statSync } from "fs";
@@ -37,7 +37,7 @@ function loadsWithoutTheView(): string[] {
     lines.forEach((line, i) => {
       if (!/fetch\(\s*["'`]\/api\/model\/(load|preview)["'`]/.test(line)) return;
       const request = lines.slice(i, i + 12).join("\n");
-      if (!/modelLoadOptions\(\)|\bflat\b/.test(request)) missing.push(`${rel}:${i + 1}`);
+      if (!/modelLoadOptions\([^)]*\)|\bflat\b/.test(request)) missing.push(`${rel}:${i + 1}`);
     });
   }
   return missing;
