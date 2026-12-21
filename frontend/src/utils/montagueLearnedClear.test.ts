@@ -23,6 +23,7 @@ import { referenceGraph } from "./__fixtures__/referenceGraphs";
 import { drawnBox } from "./layout";
 import { placeLearnedProjections } from "./learnedProjections";
 import { boxesMeet, placeUnplacedClear } from "./clearSpot";
+import { settleSavedLayout } from "./settleSavedLayout";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const shipped = JSON.parse(readFileSync(path.join(HERE, "../../../backend/reference_models/MontagueDayanSejnowski96.pnlview.json"), "utf8"));
@@ -92,3 +93,47 @@ describe("Montague with learning shown, in Custom (#389, #913)", () => {
     expect(overlaps(nodes, drawn)).toEqual([]);
   });
 });
+
+/**
+ * The real cause (#952): the canvas placed the diamond among its own copy of
+ * the nodes, which right after a switch from Like show_graph to Custom still
+ * held show_graph's positions, and wrote only the diamond back onto the
+ * custom layout. The positions are the ones drawn in Like show_graph in CI
+ * runs 50783496672 and 50841589137, just before the switch.
+ */
+const SHOW_GRAPH_PLACES: Record<string, { x: number; y: number }> = {
+  SAMPLE: { x: 495.833, y: 439.5 },
+  "TARGET for Action Selection": { x: 641.556, y: 438.5 },
+  "Action Selection": { x: 604.5, y: 338.5 },
+  PredictionError: { x: 1064.5, y: 40 },
+  "Learning Mechanism for MappingProjection from SAMPLE[RESULT] to Action Selection[InputPort-0]": { x: 117.833, y: 239.5 },
+};
+
+describe("settling a custom layout after a switch from Like show_graph (#952)", () => {
+  it("placed among the layout shown before, the diamond lands exactly where CI drew it, on the Learning Mechanism", () => {
+    const { nodes, edges } = openCustom();
+    const before = nodes.map((n) => ({ ...n, position: { ...(SHOW_GRAPH_PLACES[n.id] ?? n.position) } }));
+    placeLearnedProjections(before, edges, drawn);
+    const spot = before.find((n) => n.type === "learnedProjectionNode")!.position;
+    expect(spot.x).toBeCloseTo(AS_CI_DREW.x, 2);
+    expect(spot.y).toBeCloseTo(AS_CI_DREW.y, 2);
+    // Written back onto the custom layout: on the Learning Mechanism.
+    const written = nodes.map((n) => (n.type === "learnedProjectionNode" ? { ...n, position: spot } : n));
+    expect(overlaps(written, drawn).length).toBeGreaterThan(0);
+  });
+
+  it("settles the store's nodes, wherever the canvas's copy still has them: the diamond is on no node", () => {
+    openCustom();
+    // The diamond where the copy of show_graph's layout put it.
+    useModelStore.setState({
+      nodes: useModelStore.getState().nodes.map((n) => (n.type === "learnedProjectionNode" ? { ...n, position: { ...AS_CI_DREW } } : n)),
+    });
+    settleSavedLayout(drawn);
+    const settled = useModelStore.getState().nodes;
+    expect(overlaps(settled, drawn)).toEqual([]);
+    // Every other node stays at its saved place.
+    const sample = settled.find((n) => n.id === "SAMPLE")!;
+    expect(sample.position).toEqual(shipped.positions.sample_mechanism);
+  });
+});
+
