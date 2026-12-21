@@ -324,6 +324,9 @@ async function measureAll(page: Page, models: string[], options: MeasureOptions 
     // the default, show_graph's arrangement.
     const custom = layoutSwitchFrom(page, "custom");
     const saved = await custom.isVisible().catch(() => false);
+    // EGO's own Automatic is show_graph's arrangement (its shipped layout
+    // names it, #913 choice 2): pick the style under test for it.
+    if (!saved && (await layoutSelect(page).inputValue()) !== auto) await layoutSelect(page).selectOption(auto);
     if (!saved) await landed(page);
     if (!saved || !autoOnly) {
       await judgeNow(file, saved ? "as opened (saved layout)" : `as opened (${autoName})`, loadsBefore, dotsBefore);

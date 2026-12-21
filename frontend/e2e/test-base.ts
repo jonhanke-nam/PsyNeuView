@@ -385,6 +385,16 @@ export async function pickLayoutStyle(page: Page, style: string) {
  * style the model is drawn in, and picking one. `options` lists the styles
  * Automatic ▾ offers.
  */
+/**
+ * In Automatic, arrange in Standard (#913). EGO's own Automatic is show_graph's
+ * arrangement (its shipped layout names it, the owner's choice 2); a spec about
+ * Standard picks it. A Custom layout is left as it is.
+ */
+export async function standardIfAutomatic(page: Page) {
+  const sw = page.getByTestId("layout-switch");
+  if ((await sw.getAttribute("data-mode")) === "auto") await layoutStyleControl(page).selectOption("layered");
+}
+
 export function layoutStyleControl(page: Page) {
   const sw = page.getByTestId("layout-switch");
   return {

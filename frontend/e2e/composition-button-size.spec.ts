@@ -23,7 +23,7 @@
  *    Expand may lie over part of its own node's name (shortened with an
  *    ellipsis, and in full in the tooltip).
  */
-import { mutatingTest as test, expect, closePalette } from "./test-base";
+import { mutatingTest as test, expect, closePalette, standardIfAutomatic } from "./test-base";
 import type { Locator, Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -45,6 +45,7 @@ async function openEgo(page: Page) {
   await prompt.fill(EGO);
   await Promise.all([loaded(page), prompt.press("Enter")]);
   await expect(canvas(page).locator(".react-flow__node").first()).toBeVisible({ timeout: 60_000 });
+  await standardIfAutomatic(page);
 }
 
 const canvas = (page: Page) => page.getByTestId("graph-canvas");
