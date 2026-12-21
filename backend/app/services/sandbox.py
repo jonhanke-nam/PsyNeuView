@@ -52,7 +52,7 @@ STOP_GRACE_SECONDS = 2
 
 # Tasks that run the model rather than only build it: they keep RUN_TIMEOUT
 # and are never stopped by Cancel on an open (#509).
-_RUN_TASKS = ("run", "learn")
+_RUN_TASKS = ("run", "learn", "run_script")
 
 # Path to the worker script
 WORKER_PATH = str(Path(__file__).parent / "sandbox_worker.py")
@@ -392,7 +392,7 @@ class WarmWorker:
         cancellable = _cancellable_now()
         if cancellable:
             _open_started(self)
-        stoppable = task == "run"
+        stoppable = task in ("run", "run_script")  # Stop ends a script run too (#969)
         if stoppable:
             _run_started(self)
         watch = run_limits.Watch(self._task_pid, self._end_task)
@@ -1494,7 +1494,7 @@ def _run_in_sandbox(task: str, params: dict, timeout: int | None, on_progress) -
     if timeout is None:
         # introspect with developer_mode=True actually runs the script's
         # .run/.learn calls (#273 / #249), so it needs the longer run-timeout.
-        if task == "run":
+        if task in ("run", "run_script"):  # a model's script as written too (#969)
             timeout = run_time_limit.run_seconds()  # a setting (#681)
         elif task in _RUN_TASKS or (task == "introspect" and params.get("developer_mode")):
             timeout = RUN_TIMEOUT

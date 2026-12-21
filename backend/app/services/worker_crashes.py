@@ -74,7 +74,7 @@ def crash_signal(returncode: int | None) -> int | None:
 
 
 #: What a task was doing, in a message.
-_DOING = {"run": "running the model", "learn": "learning", "introspect": "opening the model",
+_DOING = {"run": "running the model", "run_script": "running the model's script", "learn": "learning", "introspect": "opening the model",
           "show_graph": "drawing show_graph", "model_facts": "converting the model",
           "mdf_script": "importing the MDF file"}
 

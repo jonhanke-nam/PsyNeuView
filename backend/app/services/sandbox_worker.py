@@ -99,6 +99,11 @@ try:
     from app.services import error_details
 except ModuleNotFoundError:
     import error_details  # script context: sibling module
+# A model's own matplotlib figures, when its script is run as written (#969).
+try:
+    from app.services import model_figures
+except ModuleNotFoundError:
+    import model_figures  # script context: sibling module
 
 # #448: Stock-PsyNeuLink compatibility shim for EMComposition.
 # Some upstream ``PrincetonUniversity/PsyNeuLink`` versions ship an
@@ -433,7 +438,7 @@ def _guard_pytorch():
 
 
 def load_module(file_path, run_user_code=False, reset_registry=False,
-                tolerate_exec_error=False, text=None):
+                tolerate_exec_error=False, text=None, figures=None):
     """Load and execute a .py file as a module.
 
     Clears sys.argv before execution so that scripts using argparse
@@ -468,6 +473,12 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
 
     ``text`` builds the model as if its file held that text (#806). Never for
     a file the AI assistant wrote: what was reviewed is what's on disk.
+
+    ``figures`` (a ``model_figures.FigureCapture``) keeps the figures the
+    script draws instead of no-op'ing matplotlib (#969); the figures still
+    open when it ends are captured too. Such a load is never kept as the
+    model's build: it ran the script's own code, so its state is the
+    script's, not a fresh build's.
     """
     if reset_registry:
         try:
@@ -496,7 +507,7 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
     saved_argv = sys.argv
     sys.argv = [file_path]
 
-    patches = _apply_graphics_patches()
+    patches = _apply_graphics_patches(figures)
     patches += _apply_stdout_redirect()
     if not run_user_code:
         patches += _apply_execution_patches()
@@ -525,11 +536,13 @@ def load_module(file_path, run_user_code=False, reset_registry=False,
         # module handle; bind it so the run path can resolve it by name (#859).
         _materialize_gc_compositions(module, comps_before)
     finally:
+        if figures is not None:
+            figures.capture_open(close=True)  # what the script left open (#969)
         sys.argv = saved_argv
         for restore_fn in patches:
             restore_fn()
 
-    if text is not None:
+    if text is not None or figures is not None:
         return module  # not what the file holds, so never kept as its model
     try:
         _built_model_cache().loaded(module, file_path)  # #468, #476
@@ -658,7 +671,7 @@ def _suppress_show_graph_fallback(root):
     return restore_fns
 
 
-def _apply_graphics_patches():
+def _apply_graphics_patches(figures=None):
     """Suppress graphics side effects during module load (#608).
 
     Patches ``Composition.show_graph`` to a no-op and forces matplotlib into
@@ -667,6 +680,9 @@ def _apply_graphics_patches():
     during a programmatic load the former renders a graphviz PDF that macOS
     opens in Preview, and the latter pops a plot window. The app renders graphs
     on demand via ``task_show_graph`` (``output_fmt='source'`` → SVG) instead.
+
+    With ``figures`` (#969), matplotlib still draws, under Agg, and its
+    figures are captured as images in memory instead (``model_figures``).
 
     Returns a list of callables that restore the original behavior.
     """
@@ -691,6 +707,10 @@ def _apply_graphics_patches():
         except ImportError:
             suppress_show_graph = _suppress_show_graph_fallback
         restore_fns.extend(suppress_show_graph(pnl.Composition))
+
+    if figures is not None:
+        restore_fns.extend(figures.install())
+        return restore_fns
 
     # Force a non-interactive backend and no-op the common plotting calls
     try:
@@ -2418,6 +2438,38 @@ def node_log_reply(entry, serialize):
     if items:
         reply["items"] = items
     return reply
+
+
+def task_run_script(params):
+    """Run a model's script as written, keeping the figures it draws (#969).
+
+    The script's own code runs, its ``run``/``learn`` calls included, as
+    ``python model.py`` would, in the same sandbox as every other task:
+    nothing about what it may read, write, import or reach changes. Its
+    matplotlib figures are drawn into memory and returned as PNG images
+    (``model_figures``); ``show_graph`` stays suppressed. An error in the
+    script ends it, and the figures drawn before it are still returned.
+    """
+    file_path = params["file_path"]
+    capture = model_figures.FigureCapture()
+    t0 = time.time()
+    script_error = None
+    try:
+        load_module(file_path, run_user_code=True, reset_registry=True, figures=capture)
+    except _guard.UnreviewedImport:
+        raise
+    except SystemExit as e:  # a script may end itself with sys.exit()
+        if e.code not in (None, 0):
+            script_error = {"type": "SystemExit", "message": str(e.code), "line": None, "code": ""}
+    except Exception as e:
+        script_error = describe_load_error(e, file_path)
+    # Never kept as a build (load_module), so a Run after it builds afresh
+    # or reuses a build kept before, never this one's script-run state.
+    return {
+        **capture.result(),
+        "scriptError": script_error,
+        "seconds": round(time.time() - t0, 3),
+    }
 
 
 def task_learn(params):
@@ -6262,6 +6314,7 @@ def _handle_one_task(payload_str: str) -> str:
     TASKS = {
         "introspect": _introspect_kept,
         "run": task_run,
+        "run_script": task_run_script,
         "learn": task_learn,
         "weights_shapes": task_weights_shapes,
         "get_input_nodes": task_get_input_nodes,
