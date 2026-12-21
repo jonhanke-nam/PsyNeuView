@@ -117,9 +117,10 @@ test.describe("the Run panel docks on the right (#533)", { tag: "@ci" }, () => {
     expect(panel.x).toBeGreaterThanOrEqual(pane.x + pane.width - 1);
     expect(Math.abs(pane.height - inner.height)).toBeLessThanOrEqual(2);
     expect(Math.abs(panel.height - inner.height)).toBeLessThanOrEqual(2);
-    // The edge tab sits on the panel's left edge, centred top to bottom.
+    // The edge tab sits on the divider at the panel's left edge, half on
+    // each side (#980), centred top to bottom.
     const tab = await box(page, "bottom-panel-collapse");
-    expect(Math.abs(tab.x + tab.width - panel.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tab.x + tab.width / 2 - panel.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(tab.y + tab.height / 2 - (panel.y + panel.height / 2))).toBeLessThanOrEqual(2);
 
     // Run: the inputs and results stack in one column; stepping works.
