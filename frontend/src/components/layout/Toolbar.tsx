@@ -909,7 +909,7 @@ export function Toolbar() {
           file_path: path,
           flat: useGraphSettings.getState().flat,
           pytorch: useGraphSettings.getState().pytorch,
-        ...showGraphLoadRequest(),
+          ...showGraphLoadRequest(path), // #965: not the previous model's composition
         }),
       });
       const t1 = performance.now();

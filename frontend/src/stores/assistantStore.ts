@@ -683,7 +683,7 @@ export async function openModelPath(path: string): Promise<boolean> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     // The view on screen, nested or not (#257), as the Open menu sends it.
-    body: JSON.stringify({ file_path: path, ...modelLoadOptions() }),
+    body: JSON.stringify({ file_path: path, ...modelLoadOptions(path) }),
   });
   if (!resp.ok) {
     if (resp.status !== 409) {
