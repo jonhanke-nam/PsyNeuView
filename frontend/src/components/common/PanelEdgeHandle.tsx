@@ -19,14 +19,16 @@
  * `aria-controls`. It is the line's sibling, not its child, because a
  * separator's children are presentational and would hide the button.
  *
- * Tab placement (#530, the owner's request): centred along the edge (or, with
- * `tabCenterAt`, on part of it: the code editor's ‹ on the graph's segment,
- * #933), and
- * hanging off the panel on the side it expands into, like a tab attached
- * to the panel's outer edge (`tabSide` "before" or "after"). The line runs
+ * Tab placement: centred along the edge (#530; or, with `tabCenterAt`, on
+ * part of it: the code editor's ‹ on the graph's segment, #933). Across the
+ * line, between two panes it is centred on the divider, half on each side
+ * (`tabSide` "center", #980); against the window's edge or a narrow rail,
+ * where there is no second pane, it hangs off the panel on the side it
+ * expands into, like a tab on the panel's outer edge ("before" or "after",
+ * #530). SplitPane's splitTabPlacement chooses. The line runs
  * the edge's full length; the tab moves with the edge and its arrow turns
  * round when the panel opens. The visible tab is 14×40 or 44×14; its hit
- * area is at least 24 along the line, wide rather than tall.
+ * area is the tab itself, at least 24 along the line.
  * Styling is in index.css (`.pnv-handle…`), all colour tokens.
  *
  * docs/ui-interaction-conventions.md ("Expand and collapse") is the standard.
@@ -194,9 +196,9 @@ export interface PanelEdgeHandleProps {
    */
   tabCenterAt?: number;
   /**
-   * Which side of the line the tab sits on: centred across it, or wholly
-   * "before" (left / above) or "after" (right / below) it, so it never lies
-   * over the pane on the other side (the graph canvas, #418).
+   * Which side of the line the tab sits on: centred across it, on the divider
+   * between two panes (#980), or wholly "before" (left / above) or "after"
+   * (right / below) it, hanging off a panel with no second pane beside it.
    */
   tabSide?: "center" | "before" | "after";
   /** The tab's length along the line (at least 24) and its thickness across it, in px. */
@@ -324,6 +326,8 @@ export function PanelEdgeHandle({
       data-pnv-panel-handle={orientation}
       data-expanded={expanded ? "true" : "false"}
       data-at={at}
+      // Where the tab sits across the line: on the divider ("center", #980) or hanging off one side.
+      data-tab-side={tabSide}
       className={`pnv-handle pnv-handle--${vertical ? "v" : "h"} pnv-handle--tab-${placement} pnv-handle--side-${tabSide}${canResize ? " pnv-handle--resizable" : ""}${className ? ` ${className}` : ""}`}
       style={rootStyle}
       onPointerDown={onPointerDown}

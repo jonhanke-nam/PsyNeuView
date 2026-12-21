@@ -293,11 +293,17 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-handle__tab::before { content: ""; position: absolute; }
 .pnv-handle--v .pnv-handle__tab::before { inset: 0 -5px; }
 .pnv-handle--h .pnv-handle__tab::before { inset: -5px 0; }
+/* #980: between two panes the tab is centred on the divider, half over each
+   (SplitPane, splitTabPlacement), and rounded all round. Its target is the
+   tab itself, 24px or more along the line, as for a hanging tab. */
+.pnv-handle--side-center .pnv-handle__tab::before { inset: 0; }
 /* A tab on one side of its line hangs off the panel there (#418, #530): it
    lies wholly outside the panel, on the side the panel expands into, like a
-   tab on the panel's outer edge. Its target is the tab itself, 24px or more
-   along the line. Its attached side is square and its outer corners round,
-   so it reads as part of the panel's frame, not as something on the canvas. */
+   tab on the panel's outer edge. Only where there is no second pane to
+   straddle: the window's edge, and the Components panel's edge (#980). Its
+   target is the tab itself, 24px or more along the line. Its attached side
+   is square and its outer corners round, so it reads as part of the panel's
+   frame, not as something on the canvas. */
 .pnv-handle.pnv-handle--v.pnv-handle--side-after .pnv-handle__tab { left: 50%; right: auto; margin-left: 0; }
 .pnv-handle.pnv-handle--v.pnv-handle--side-before .pnv-handle__tab { left: auto; right: 50%; margin-left: 0; }
 .pnv-handle.pnv-handle--h.pnv-handle--side-after .pnv-handle__tab { top: 50%; bottom: auto; margin-top: 0; }
@@ -343,7 +349,7 @@ body.pnv-panel-dragging, body.pnv-panel-dragging * { cursor: move !important; us
 .pnv-handle--wide.pnv-handle--resizable[data-expanded="true"]:hover .pnv-handle__line::after,
 .pnv-handle--wide.pnv-handle--dragging .pnv-handle__line::after,
 .pnv-handle--wide .pnv-handle__line:focus-visible::after { opacity: 1; }
-/* A collapsed bottom panel leaves a slim gutter at the window's foot for its tab (SplitPane). */
+/* A collapsed pane leaves a slim gutter at its window edge, the divider its tab sits on (SplitPane, #980). */
 .pnv-split-gutter {
   background: var(--pnv-surface-muted);
 }
