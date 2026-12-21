@@ -10,11 +10,14 @@ import { mutatingTest as test, expect, closePalette, VIEW_OPTION_IDS, layoutSwit
 import type { Page } from "@playwright/test";
 import path from "path";
 import { fileURLToPath } from "url";
+import { afterRebuild, trackModelBuilds } from "./showGraphViews";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND_DIR = path.resolve(__dirname, "..", "..", "backend");
 
 async function openModel(page: Page, model: string) {
+  // Every build from the first open on is counted, so a step waits for its own (#964).
+  trackModelBuilds(page);
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
@@ -33,15 +36,10 @@ async function openModel(page: Page, model: string) {
   ).toBeVisible({ timeout: 60000 });
 }
 
-const loaded = (page: Page) =>
-  page.waitForResponse((r) => r.url().includes("/api/model/load") && r.ok(), {
-    timeout: 60000,
-  });
-
 /** Flip one of the graph's options (Learning, CIMs), in the graph toolbar's menus (#123, #607). */
 async function toggleOption(page: Page, label: string) {
   await page.getByTestId("graph-show-button").click();
-  await Promise.all([loaded(page), page.getByTestId(VIEW_OPTION_IDS[label]).click()]);
+  await afterRebuild(page, () => page.getByTestId(VIEW_OPTION_IDS[label]).click());
   await page.keyboard.press("Escape");
 }
 
@@ -132,8 +130,9 @@ for (const [style, name] of [
       await page.goto("/");
       await closePalette(page);
       await openModel(page, "reference_models/Giallanza2024_ego_study2.py");
-      await layoutStyleControl(page)
-        .selectOption(style);
+      // Picking a style rebuilds the graph (#931); EGO may open in it already.
+      if ((await layoutStyleControl(page).inputValue()) !== style)
+        await afterRebuild(page, () => layoutStyleControl(page).selectOption(style));
       await toggleOption(page, "CIMs");
       const view = page
         .locator("select")
@@ -143,29 +142,28 @@ for (const [style, name] of [
           }),
         })
         .first();
-      await Promise.all([loaded(page), view.selectOption("EGO_comp")]);
-      // The load's answer lands before the graph is rebuilt from it, and
-      // whether the view opens in Custom (it has saved positions) is decided
-      // in that rebuild. Asked straight away, "is it Custom?" could still see
-      // the view before, say no, and leave the saved positions in place, with
-      // EGO's Output_CIM where it was saved, above the EM frame (#317). So ask
-      // once the graph has settled.
-      await expect(page.locator("html.pnv-busy")).toHaveCount(0, { timeout: 30_000 });
+      // Whether the view opens in Custom (it has saved positions) is decided
+      // in the rebuild this load starts. Asked before it lands, "is it
+      // Custom?" saw the view before, said no, and left the saved positions
+      // in place, with EGO's Output_CIM where it was saved, above the EM
+      // frame (#317). Waiting for "a load answered" wasn't enough: the style
+      // and CIMs loads were still out, and one of their answers was taken for
+      // this one's (#964). So wait for this step's own rebuild.
+      await afterRebuild(page, () => view.selectOption("EGO_comp"));
       await settled(page, "mechanismNode");
       // A view with saved positions opens in Custom; this is about the automatic layout.
       const custom = layoutSwitchFrom(page, "custom");
       if (await custom.isVisible().catch(() => false))
-        await Promise.all([loaded(page), custom.click()]);
+        await afterRebuild(page, () => custom.click());
 
       // Opening EM adds its members, laid out before they are drawn.
-      await Promise.all([
-        loaded(page),
+      await afterRebuild(page, () =>
         page
           .getByTestId("graph-canvas")
           .getByRole("button", { name: /^Expand composition / })
           .first()
           .click(),
-      ]);
+      );
       expect(await overlaps(page), "EM opened").toEqual([]);
 
       // The CIMs are back against the EM frame: Input above it, Output below it,
