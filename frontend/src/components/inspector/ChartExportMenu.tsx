@@ -2,7 +2,8 @@
  * Export ▾ on a chart (#615): the chart as a PNG (2×, on white, no app
  * chrome), as an SVG whose text stays editable, or the data it plots as CSV
  * in long format. The images are Plotly's own, from the bundle the charts
- * already load; the CSV is ours. A pop-up menu: its button toggles it, and
+ * already load; the CSV is ours. A picture that is already an image (a
+ * model's own matplotlib figure, #969) exports as that PNG only. A pop-up menu: its button toggles it, and
  * Escape or a click outside closes it (docs/dialog-inventory.md).
  */
 
@@ -52,6 +53,7 @@ export function ChartExportMenu({
   fileName,
   figure,
   csv,
+  png,
   yaml,
   snippet,
   testId,
@@ -61,8 +63,10 @@ export function ChartExportMenu({
   /** The file name for a format: `stroop.node-values-by-trial.png`. */
   fileName: (ext: Format) => string;
   /** The figure as exported: see exportFigure in utils/chartSeries.ts. */
-  figure: () => ChartFigure;
-  csv: () => string;
+  figure?: () => ChartFigure;
+  csv?: () => string;
+  /** The picture as a PNG already drawn (#969): the menu then offers PNG only. */
+  png?: () => Blob;
   /** The data in PsyNeuLink's own shape, with the model, version and run call (#615, rc5). */
   yaml?: () => string;
   /** A PsyNeuLink snippet that reads the same values from the nodes' logs, to copy. */
@@ -90,7 +94,11 @@ export function ChartExportMenu({
   const run = async (format: Format) => {
     close();
     recordActivity("menu", `${what} ▸ Export ▸ ${format === "snippet" ? "PsyNeuLink code" : format.toUpperCase()}`);
-    if (format === "csv") {
+    if (format === "png" && png) {
+      await exportAndTell(`the ${what} plot`, fileName("png"), png());
+      return;
+    }
+    if (format === "csv" && csv) {
       await exportAndTell(`the ${what} data`, fileName("csv"), csv(), "text/csv");
       return;
     }
@@ -107,6 +115,7 @@ export function ChartExportMenu({
       }
       return;
     }
+    if (!figure) return;
     try {
       const blob = await figureImage(figure(), format as "png" | "svg");
       await exportAndTell(`the ${what} chart`, fileName(format), blob);
@@ -118,9 +127,15 @@ export function ChartExportMenu({
   };
 
   const items: { id: Format; label: string; tip: string }[] = [
-    { id: "png", label: "PNG image", tip: "The chart at twice its size, on white, for slides" },
-    { id: "svg", label: "SVG image", tip: "The chart as a vector image whose text stays editable, for papers" },
-    { id: "csv", label: "CSV data", tip: "What the chart plots, one row per point: trial, node, port, element, value" },
+    png
+      ? { id: "png", label: "PNG image", tip: "The plot as your model drew it, as a PNG image" }
+      : { id: "png", label: "PNG image", tip: "The chart at twice its size, on white, for slides" },
+    ...(figure
+      ? [{ id: "svg" as const, label: "SVG image", tip: "The chart as a vector image whose text stays editable, for papers" }]
+      : []),
+    ...(csv
+      ? [{ id: "csv" as const, label: "CSV data", tip: "What the chart plots, one row per point: trial, node, port, element, value" }]
+      : []),
     ...(yaml
       ? [{ id: "yaml" as const, label: "YAML data", tip: "What the chart plots in PsyNeuLink's own shape (Trial, Pass, Time_step, value), with the model, PsyNeuLink version and run call" }]
       : []),
@@ -137,7 +152,7 @@ export function ChartExportMenu({
         data-testid={`${testId}-export`}
         aria-haspopup="menu"
         aria-expanded={open}
-        data-tip="Export this chart as an image, or its data as CSV"
+        data-tip={csv ? "Export this chart as an image, or its data as CSV" : "Export this plot as a PNG image"}
         onClick={() => setOpen((o) => !o)}
       >
         Export ▾
