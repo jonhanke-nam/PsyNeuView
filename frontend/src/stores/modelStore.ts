@@ -812,6 +812,11 @@ export function keepAutoLayoutAcrossFold(on: boolean): void {
 // doesn't changes nothing, so it keeps the nested view's saved positions.
 let loadedModelHasNesting = false;
 
+/** Whether the loaded model nests a composition, so it has a nested and an inline view (#976). */
+export function modelHasNesting(): boolean {
+  return loadedModelHasNesting;
+}
+
 /** Whether saved positions and edge routes go in the flat/PyTorch namespace (#719). */
 export function usesFlatPositions(): boolean {
   const gs = useGraphSettings.getState();

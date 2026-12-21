@@ -5,7 +5,10 @@ of its own, the *Library layout*: ``backend/reference_models/<name>.pnlview.json
 in PsyNeuView's own code. Custom ▾ ▸ Save as this model's Library layout… (a
 Developer mode action) writes the arrangement on screen into that file, in
 the checkout PsyNeuView is running from; a developer then commits it in a
-pull request. It never writes into a PsyNeuLink download or clone, and is
+pull request. Each view has its own: saved in the nested view it is the
+file's ``positions``, in the inline view (nested compositions drawn open, the
+default for nested models) its ``flatPositions`` (#719, #976), and saving one
+leaves the other as it is. It never writes into a PsyNeuLink download or clone, and is
 refused when PsyNeuView isn't running from a checkout (the installed app).
 
 The layout it replaces is added to ``previous-layouts.json`` beside it, so a
@@ -57,27 +60,41 @@ def _dump(data: object) -> str:
     return json.dumps(data, indent=2) + "\n"
 
 
-def save(bundled: Path, positions: dict[str, dict[str, float]]) -> dict:
-    """Write ``positions`` as the Library layout in ``bundled``; the placement
-    it replaces goes into ``previous-layouts.json``. Raises PermissionError
-    when the file can't be written here, ValueError for bad positions."""
+#: What each view's Library layout is made of (#719, #976): the nested view's
+#: positions and lines, and the inline view's (nested compositions drawn open).
+VIEW_KEYS = {
+    "nested": ("positions", "edgeRoutes", "portPositions"),
+    "inline": ("flatPositions", "flatEdgeRoutes"),
+}
+
+
+def save(bundled: Path, positions: dict[str, dict[str, float]], view: str = "nested") -> dict:
+    """Write ``positions`` as the Library layout of ``view`` ("nested", or
+    "inline" for the view that draws nested compositions open, kept as
+    ``flatPositions``, #976) in ``bundled``. The other view's layout is kept
+    as it is. The placement it replaces goes into ``previous-layouts.json``.
+    Raises PermissionError when the file can't be written here, ValueError
+    for bad positions or an unknown view."""
     problem = checkout_problem(bundled.parent)
     if problem:
         raise PermissionError(problem)
+    if view not in VIEW_KEYS:
+        raise ValueError(f"Unknown view: {view}")
     if not positions or not all(
         isinstance(p, dict) and isinstance(p.get("x"), (int, float)) and isinstance(p.get("y"), (int, float))
         for p in positions.values()
     ):
         raise ValueError("Every node needs a position")
     old = json.loads(bundled.read_text()) if bundled.is_file() else {"version": 1}
-    new = {**old, "positions": {k: {"x": round(v["x"]), "y": round(v["y"])} for k, v in positions.items()}}
-    # Screen-only placement that no longer matches the nodes is dropped with the old positions.
-    for key in PLACEMENT_KEYS:
-        if key != "positions":
-            new.pop(key, None)
+    key, *dropped = VIEW_KEYS[view]
+    new = {**old, key: {k: {"x": round(v["x"]), "y": round(v["y"])} for k, v in positions.items()}}
+    # This view's screen-only placement (its lines, its ports) no longer
+    # matches the nodes, so it goes with the old positions. The other view's stays.
+    for k in dropped:
+        new.pop(k, None)
     placement = {k: old[k] for k in PLACEMENT_KEYS if old.get(k)}
     recorded = False
-    if placement and placement.get("positions") != new["positions"]:
+    if placement and placement != {k: new[k] for k in PLACEMENT_KEYS if new.get(k)}:
         previous_file = bundled.parent / PREVIOUS_FILE
         previous = json.loads(previous_file.read_text()) if previous_file.is_file() else {}
         name = bundled.name.split(".", 1)[0]
