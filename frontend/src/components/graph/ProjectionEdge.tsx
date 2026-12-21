@@ -41,6 +41,7 @@ import { useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { routerClearance, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useNodeBoxes } from "@/hooks/useNodeBoxes";
+import { lineObstacles, ROUTES_AROUND_FRAMES, type LookupNode } from "@/utils/lineObstacles";
 import {
   SOFT_TENSION, anchorHandles, handlePath, handleTip, hasPinnedHandles, pinFromDrag, type Anchor,
 } from "@/utils/curveHandles";
@@ -182,6 +183,10 @@ export function ProjectionEdge({
   // route again; useNodeBoxes does, whenever any node moves or changes size.
   useNodeBoxes();
   const avoidNodes = useGraphSettings((s) => s.avoidNodes);
+  // #967: Force and Radial place frames freely, so their lines route around
+  // the frames they don't belong to (Layered and Like show_graph keep clear by
+  // laying frames out as clusters).
+  const aroundFrames = useGraphSettings((s) => ROUTES_AROUND_FRAMES.has(s.layoutStyle));
   const floatingPorts = useGraphSettings((s) => s.floatingPorts);
   const showPortDots = useGraphSettings((s) => s.showPortDots);
   const bundleEdges = useGraphSettings((s) => s.bundleEdges);
@@ -306,17 +311,10 @@ export function ProjectionEdge({
   // handle coords React Flow provides. Falls back to handles if a node box
   // isn't measured yet.
   // Node boxes a line between `a` and `b` treats as obstacles: every node but
-  // its own two, and no composition frame (the same set the router uses).
-  const obstaclesBetween = (a: string, b: string): Rect[] => {
-    const obstacles: Rect[] = [];
-    nodeLookup.forEach((n: any, nid: string) => {
-      if (nid === a || nid === b || n.type === "compositionNode") return;
-      const pos = n.internals?.positionAbsolute ?? n.position;
-      if (!pos) return;
-      obstacles.push({ x: pos.x, y: pos.y, w: n.measured?.width ?? 150, h: n.measured?.height ?? 60 });
-    });
-    return obstacles;
-  };
+  // its own two, and no composition frame it has an end in. In Force and
+  // Radial, the frames it doesn't belong to too (#967; utils/lineObstacles.ts).
+  const obstaclesBetween = (a: string, b: string): Rect[] =>
+    lineObstacles(nodeLookup as unknown as Map<string, LookupNode>, a, b, { foreignFrames: aroundFrames });
   // #587: every line's end on a node, by the per-line rules, so this line
   // can keep its ends apart from theirs. A line following show_graph's own
   // course (#23) ends where that course does, and is left out.
@@ -428,8 +426,8 @@ export function ProjectionEdge({
 
   // #951: a manually-shaped edge routes through the user's waypoints in the
   // current style, with NO obstacle avoidance (Replace — manual means manual).
-  // Node boxes this edge treats as obstacles (excludes its own endpoints and
-  // composition frames) — same set the router uses; for manual routing + promote.
+  // Node boxes this edge treats as obstacles (obstaclesBetween above) — same
+  // set the router uses; for manual routing + promote.
   const collectObstacles = (): Rect[] => obstaclesBetween(source, target);
 
   // #39: a pinned handle shapes the curve, as a bend does.
@@ -519,22 +517,10 @@ export function ProjectionEdge({
   // offset, so their separate courses still avoid every node (1c — never pass
   // behind a node). Returns null when the straight line is clear and unbowed.
   if (avoidNodes && !manual && !curve && !loop) {
-    const obstacles: Rect[] = [];
-    nodeLookup.forEach((n, nid) => {
-      if (nid === source || nid === target) return;
-      // Composition frames are containers, not obstacles — edges legitimately
-      // cross their boundary to reach nodes inside (#914).
-      if (n.type === "compositionNode") return;
-      // Absolute position (nested nodes are positioned relative to their frame;
-      // edge endpoints are in absolute flow coords, so we must match).
-      const pos = n.internals?.positionAbsolute ?? n.position;
-      if (!pos) return;
-      obstacles.push({
-        x: pos.x, y: pos.y,
-        w: n.measured?.width ?? 150,
-        h: n.measured?.height ?? 60,
-      });
-    });
+    // Composition frames are containers, not obstacles, for a line with an
+    // end inside them (#914); in Force and Radial a frame the line doesn't
+    // belong to is one (#967).
+    const obstacles = collectObstacles();
     // #939: render the detour in the *selected* edge style, so a routed edge
     // obeys the dropdown exactly like a clear one (straight = hard polyline,
     // spline = smooth curve, smooth-step = rounded-corner polyline).
