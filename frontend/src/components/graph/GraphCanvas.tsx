@@ -51,7 +51,7 @@ import { CompositionNode } from "./CompositionNode";
 import { CIMNode } from "./CIMNode";
 import { DanglingNode } from "./DanglingNode";
 import { LearnedProjectionNode } from "./LearnedProjectionNode";
-import { LEARNED_PROJECTION_NODE, isLearnedProjectionNode, placeLearnedProjections, type LearnedProjectionData } from "@/utils/learnedProjections";
+import { LEARNED_PROJECTION_NODE, isLearnedProjectionNode, placeLearnedProjections, placedByDrawnSize, type LearnedProjectionData } from "@/utils/learnedProjections";
 import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
@@ -503,9 +503,8 @@ export function GraphCanvas() {
         const m = getInternalNode(n.id)?.measured;
         return m?.width && m?.height ? { w: m.width, h: m.height } : null;
       };
-      const unsized = onScreen.some(
-        (n) => !n.hidden && (n.type === "mechanismNode" || n.type === "compositionNode") && !sized(n),
-      );
+      // Diamonds too: placed by their drawn size below (#952).
+      const unsized = onScreen.some((n) => placedByDrawnSize(n) && !sized(n));
       // Two frames for React Flow to measure what was just drawn; more only
       // while some node still has no size.
       if (++frames < 2 || (unsized && frames < 30)) {
