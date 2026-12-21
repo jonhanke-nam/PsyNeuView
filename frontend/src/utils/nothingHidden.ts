@@ -283,6 +283,32 @@ export function courseTotals(edges: NEdge[]): { lineLength: number; controlPoint
 }
 
 /**
+ * #967: "S→T behind FRAME" for each line that runs across a composition's
+ * frame it doesn't belong to, where the frame hides it. A line belongs to a
+ * frame when either end is the frame or a node drawn inside it (an outside
+ * node is never drawn over a frame, #916, so a node inside the frame's box is
+ * its member). It counts when more than SUBSTANTIVE of its course runs
+ * further than NODE_INSET inside the frame's edge.
+ */
+export function linesBehindFrames(g: Geometry): string[] {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const inside = (p: P, b: NBox, by: number) => p.x > b.x0 + by && p.x < b.x1 - by && p.y > b.y0 + by && p.y < b.y1 - by;
+  const centre = (b: NBox): P => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
+  const out: string[] = [];
+  for (const f of g.nodes.filter((n) => n.frame)) {
+    for (const e of g.edges) {
+      const belongs = [e.s, e.t].some((id) => {
+        const n = byId.get(id);
+        return id === f.id || (!!n && inside(centre(n), f, 0));
+      });
+      if (belongs) continue;
+      if (e.pts.filter((p) => inside(p, f, NODE_INSET)).length * STEP > SUBSTANTIVE) out.push(`${e.s}→${e.t} behind ${f.id}`);
+    }
+  }
+  return out;
+}
+
+/**
  * Map show_graph's picture (points) onto the canvas's scale (flow units), by
  * fitting each axis from the centres of the nodes both draw (least squares),
  * so the two are scored in one unit: Like show_graph's canvas is show_graph's

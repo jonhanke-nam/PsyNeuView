@@ -152,6 +152,16 @@ scored in flow units, so zoom doesn't matter. The scoring is `src/utils/nothingH
 | Line names on names (#508) | Pairs of line-name boxes that intersect. **May not go up** (0 in every view today). Placing the names must take under 30 ms (under 5 ms on EGO). |
 | Standard | The canvas may draw show_graph's own overlaps but may not add any. It nudges show_graph's overlapping lines apart (#389), so its baseline can be below show_graph's own, and keeps every course the gap clear of nodes it doesn't join (#525); the two passes together must take under 200 ms (about 53 ms on EGO's largest views on a Mac since #694 straightens nearly straight lines; 100 to 126 ms on CI). show_graph's picture comes from the same Graphviz, using the description the app fetched. It is mapped to the canvas's scale and scored at twice the tolerance. Every pair of lines on lines on the canvas must be one that picture has too. Lines on lines may rise above the baseline only as far as show_graph's own. |
 
+**Force (#967).** A second test opens the models with a nested composition
+(EGO and `demos/nested_compositions.py`) in the developer-only Force style,
+with every composition unfolded, and holds one rule: no line runs behind a
+frame it doesn't belong to (more than 30 units of it inside the frame's edge,
+where neither end is the frame or a node inside it). **Must be 0.** Layered
+and Like show_graph keep this by laying frames out as clusters; Force and
+Radial route their lines around such frames (`src/utils/lineObstacles.ts`,
+unit-tested on EGO in `lineObstacles.test.ts`). The rest of Force's score is
+printed, not held: Force has no baseline.
+
 The baseline is `docs/testing-coverage/nothing-hidden-baseline.json`, keyed by
 `model | view | layout`. It also records how many nodes and lines each view
 drew, and how many line names, so a view that stops drawing can't pass by

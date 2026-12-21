@@ -3,7 +3,7 @@
  * Wiggles and hooks are curveSmoothness.ts's, tested in curveSmoothness.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { addedOverlaps, fitToCanvas, ratchet, resample, scoreGeometry, smoothnessOf, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
+import { addedOverlaps, fitToCanvas, linesBehindFrames, ratchet, resample, scoreGeometry, smoothnessOf, type Measured, type NBox, type NEdge, type P } from "./nothingHidden";
 
 const line = (id: string, s: string, t: string, pts: P[]): NEdge => ({ id, s, t, pts: resample(pts) });
 const box = (id: string, x: number, y: number, w = 60, h = 30, frame = false): NBox => ({
@@ -273,5 +273,26 @@ describe("line ends sharing a point (#587)", () => {
     expect(ratchet({ k: bad }, { k: bad }).failures).toHaveLength(1);
     expect(ratchet({ k: { ...bad, showGraphSharedEndPairs: 1 } }, { k: base }).failures).toEqual([]);
     expect(ratchet({ k: { ...bad, sharedEndPairs: 2, showGraphSharedEndPairs: 1 } }, { k: base }).failures).toHaveLength(1);
+  });
+});
+
+describe("lines behind frames (#967)", () => {
+  // A frame from x = 100 to 300 with a member M; A and B outside it.
+  const nodes = [box("F", 200, 0, 200, 200, true), box("M", 200, 0), box("A", 0, 0), box("B", 400, 0)];
+  it("counts a line across a frame neither end is in", () => {
+    const g = { nodes, edges: [line("1", "A", "B", [{ x: 30, y: 0 }, { x: 370, y: 0 }])] };
+    expect(linesBehindFrames(g)).toEqual(["A→B behind F"]);
+  });
+
+  it("doesn't count a line to a member or to the frame, or one only touching its edge", () => {
+    const g = {
+      nodes,
+      edges: [
+        line("1", "A", "M", [{ x: 30, y: 0 }, { x: 170, y: 0 }]),
+        line("2", "F", "B", [{ x: 300, y: 0 }, { x: 370, y: 0 }]),
+        line("3", "A", "B", [{ x: 30, y: -101 }, { x: 370, y: -101 }]),
+      ],
+    };
+    expect(linesBehindFrames(g)).toEqual([]);
   });
 });
