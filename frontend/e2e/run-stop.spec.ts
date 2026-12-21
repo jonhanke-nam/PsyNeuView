@@ -7,7 +7,7 @@
  * Stop run (the Run button, turned into Stop while it runs, #882) ends the run, and the Run tab says it was stopped during
  * the added trial, with the finished trials' outputs kept; ⌘. (Ctrl+. elsewhere) stops the next
  * one; after 10 seconds the status bar says "Still running" with Stop, which
- * stops it too; and a 5-second time limit stops it, saying which trial and
+ * stops it too; and a 10-second time limit stops it, saying which trial and
  * why. Then, with the added trial fixed, a run finishes: a fresh engine, not
  * one left waiting behind the stuck run. Last, a reload during a stuck run
  * stops it, so the model opens again at once.
@@ -72,6 +72,12 @@ async function expectStopped(panel: Locator, trials: number) {
   await expect(panel.getByTestId("execution-run")).toHaveText("Run");
 }
 
+// The limit is the backend's, shared by the shard's tests and this test's
+// retry: put it back however the test ends.
+test.afterEach(async ({ page }) => {
+  await page.request.post("/api/settings/run-time-limit", { data: { seconds: 120 } }).catch(() => {});
+});
+
 test("Add trial copies the last trial; Stop run, ⌘. and Still running's Stop and the time limit end a run that never finishes, and the next run works", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   await loadStroop(page);
@@ -119,10 +125,12 @@ test("Add trial copies the last trial; Stop run, ⌘. and Still running's Stop a
 
   // 4. The time limit (Settings ▸ General ▸ Running models) stops it and
   //    says which trial and why.
-  expect((await page.request.post("/api/settings/run-time-limit", { data: { seconds: 5 } })).ok()).toBe(true);
+  // Long enough for the finished trials on a slow runner: at 5 seconds CI
+  // once stopped the run during trial 5, before the stuck one.
+  expect((await page.request.post("/api/settings/run-time-limit", { data: { seconds: 10 } })).ok()).toBe(true);
   await startRun(panel, added);
   const alert = panel.getByRole("alert");
-  await expect(alert).toContainText(`Stopped at the 5-second limit for a run, during trial ${added} of ${added}; ${had} of ${added} trials finished.`, { timeout: 30_000 });
+  await expect(alert).toContainText(`Stopped at the 10-second limit for a run, during trial ${added} of ${added}; ${had} of ${added} trials finished.`, { timeout: 30_000 });
   await expect(alert).toContainText(`Every input on trial ${added} is zero.`);
   await expect(alert).toContainText("'decision' (a DDM) keeps going until its evidence reaches its threshold of 100.");
   await shot(page, "05-time-limit-says-which-trial-and-why", panel);
