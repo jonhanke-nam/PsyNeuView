@@ -85,9 +85,8 @@ test.describe("the layout switch (#607)", { tag: "@ci" }, () => {
     await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom");
     await expect(page.getByTestId("layout-switch-custom")).toHaveAttribute("data-tip", /^Your own node positions\. Kept automatically as you move nodes/);
 
-    // Automatic ▾: the styles, the default tagged after its name, no developer
-    // styles but show_graph's arrangement (#913), listed because the suite has
-    // the show_graph tab on.
+    // Automatic ▾: the styles, the default tagged after its name (the suite's
+    // is Standard), show_graph's arrangement for everyone (#913), no developer styles.
     await page.getByTestId("layout-automatic-menu-button").click();
     const menu = page.getByTestId("layout-automatic-menu");
     await expect(menu).toBeVisible();

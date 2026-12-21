@@ -278,7 +278,7 @@ async function layeredLanded(page: Page) {
 interface MeasureOptions {
   /** Judge each model once, arranged by this instead. */
   flip?: (page: Page) => Promise<void>;
-  /** The automatic layout the models open in: Standard (the default since #913, id "layered") or Like show_graph. */
+  /** The automatic layout the models open in: Like show_graph (the default; for rc5 still, #913) or Standard (id "layered"). */
   auto?: "showgraph" | "layered";
   /** Judge only the automatic layout, not a saved layout a model opens on. */
   autoOnly?: boolean;
@@ -290,7 +290,7 @@ interface MeasureOptions {
  * `auto` says Layered. With `flip`, judge it once, arranged by `flip` instead.
  */
 async function measureAll(page: Page, models: string[], options: MeasureOptions = {}): Promise<Measured[]> {
-  const { flip, auto = "layered", autoOnly = false } = options;
+  const { flip, auto = "showgraph", autoOnly = false } = options;
   const landed = auto === "layered" ? layeredLanded : showGraphLanded;
   const autoName = auto === "layered" ? "Standard" : "Like show_graph";
   const gv = await Graphviz.load();
@@ -353,17 +353,19 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
     await closePalette(page);
   });
 
-  test("the default layout is Standard, bottom-to-top (#913)", { tag: "@ci" }, async ({ page }) => {
+  test("the default layout is Like show_graph, bottom-to-top (for rc5, #913)", { tag: "@ci" }, async ({ page }) => {
     await openModel(page, "stroop_reference_basic.py");
-    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "layered");
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
     await page.getByTestId("layout-automatic-menu-button").click();
     const direction = page.getByTestId("graph-view-option-direction");
     await expect(direction).toHaveValue("BT");
+    // Like show_graph always flows bottom-to-top: the direction is not a choice there.
+    await expect(direction).toBeDisabled();
     await page.keyboard.press("Escape");
     // The setting says so too.
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
-    await expect(page.getByTestId("setting-graph-layout-default")).toHaveValue("layered");
+    await expect(page.getByTestId("setting-graph-layout-default")).toHaveValue("showgraph");
     // #219: inputs kept on the bottom and outputs on top, in automatic layouts.
     await expect(page.getByTestId("setting-graph-io-rows")).toHaveValue("layouts");
     await expect(page.getByTestId("io-rows-not-applying")).toHaveCount(0);
