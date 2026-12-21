@@ -38,7 +38,7 @@ import { useExpandRoom } from "@/hooks/useExpandRoom";
 import { layoutSizeOverride, withRoom, withoutRoom } from "@/utils/expandRoom";
 
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT, selectExecPath } from "@/stores/modelStore";
-import { clearDroppedNodes, dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
+import { clearDroppedNodes, dropOverlapNotice, overlapNotice } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
 import { leaveLibraryLayout, onLibraryLayout } from "@/utils/customLayouts";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -51,7 +51,8 @@ import { CompositionNode } from "./CompositionNode";
 import { CIMNode } from "./CIMNode";
 import { DanglingNode } from "./DanglingNode";
 import { LearnedProjectionNode } from "./LearnedProjectionNode";
-import { LEARNED_PROJECTION_NODE, isLearnedProjectionNode, placeLearnedProjections, placedByDrawnSize, type LearnedProjectionData } from "@/utils/learnedProjections";
+import { LEARNED_PROJECTION_NODE, placedByDrawnSize, type LearnedProjectionData } from "@/utils/learnedProjections";
+import { settleSavedLayout } from "@/utils/settleSavedLayout";
 import { EDGE_MENU_EVENT, GSCEdge } from "./GSCEdge";
 import { ProjectionEdge } from "./ProjectionEdge";
 import { GSCLegend } from "./GSCLegend";
@@ -498,36 +499,28 @@ export function GraphCanvas() {
     let frame = 0;
     let frames = 0;
     const settle = () => {
-      const onScreen = nodesRef.current;
+      // The store's nodes, not the canvas's copy: that can still hold the
+      // layout shown before, and placing among it put Montague's diamond on
+      // its Learning Mechanism after a switch to Custom (#952).
+      const stored = useModelStore.getState().nodes;
       const sized = (n: Node) => {
         const m = getInternalNode(n.id)?.measured;
         return m?.width && m?.height ? { w: m.width, h: m.height } : null;
       };
       // Diamonds too: placed by their drawn size below (#952).
-      const unsized = onScreen.some((n) => placedByDrawnSize(n) && !sized(n));
+      const unsized = stored.some((n) => placedByDrawnSize(n) && !sized(n));
       // Two frames for React Flow to measure what was just drawn; more only
       // while some node still has no size.
       if (++frames < 2 || (unsized && frames < 30)) {
         frame = requestAnimationFrame(settle);
         return;
       }
-      const copies = onScreen.map((n) => ({ ...n }));
-      const sizeOf = drawnSize;
-      const moved = separateOverlappingNodes(copies, sizeOf);
       // #469: a learned projection's diamond isn't saved; it goes between its
       // ends as they now are, clear of every node, at its drawn size.
-      const before = new Map(copies.filter(isLearnedProjectionNode).map((n) => [n.id, n.position]));
-      placeLearnedProjections(copies, useModelStore.getState().edges, sizeOf);
-      const shifted = copies.filter(
-        (n) => before.has(n.id) && (before.get(n.id)!.x !== n.position.x || before.get(n.id)!.y !== n.position.y),
-      );
-      if (moved.length === 0 && shifted.length === 0) return;
-      const at = new Map(copies.filter((n) => moved.includes(n.id) || shifted.includes(n)).map((n) => [n.id, n.position]));
+      const moved = settleSavedLayout(drawnSize);
+      if (!moved || moved.length === 0) return;
       const store = useModelStore.getState();
-      useModelStore.setState({
-        nodes: store.nodes.map((n) => (at.has(n.id) ? { ...n, position: at.get(n.id)! } : n)),
-      });
-      if (moved.length === 0) return;
+      const copies = store.nodes;
       const labels = moved.map((id) => {
         const n = copies.find((c) => c.id === id);
         return String((n?.data as { label?: string } | undefined)?.label || id);
