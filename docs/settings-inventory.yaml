@@ -1282,7 +1282,7 @@ settings:
     control: setting-run-results-view
     notes: >-
       Cards (default) or Grid (#611). Cards: one card per trial in the
-      Execution tab, with "Inputs given" and "Values after this trial, in
+      Execute tab, with "Inputs given" and "Values after this trial, in
       the order they ran", a role-color square per row and a color key
       above. Grid: one row per trial and one column per node (inputs and
       outputs by default; Columns adds the internal nodes), each node's
@@ -1360,7 +1360,7 @@ settings:
       Shown (default, the owner's decision on #770) or Hidden. A small clock
       by each node whose schedule has a condition on it, placed clear of the
       nodes, lines and names; hovering reads the condition, a click opens the
-      node's Scheduling section in the Inspector. The red and yellow signs
+      node's Scheduling section in the Inspect tab. The red and yellow signs
       that take its place (#799) always show.
 
   - id: graph-scheduling-arrows
@@ -1549,7 +1549,8 @@ settings:
       hint gives the shown name and the class name.
 
   - id: bottom-panel-dock
-    label: Appearance ▸ Panels ▸ Inspector panel position
+    label: Appearance ▸ Panels ▸ Tabs panel position
+    keywords: ["inspector", "inspect", "execute", "bottom panel", "dock"]
     home: settings
     section: appearance
     storage: browser localStorage (psyneuview.layout.bottomDock; the right-hand split in psyneuview_layout_right_sizes); inside the Mac app, the app keeps psyneuview. keys
@@ -1590,7 +1591,7 @@ settings:
     control: setting-allow-blank-screen
     notes: >-
       Off by default (#215): one of the graph, the code editor and the
-      Inspector panel always stays, and hiding the last is refused with a
+      tabs panel always stays, and hiding the last is refused with a
       notice (#213). On, all three can be hidden; the toolbar stays and a
       hint on the blank screen says how to bring a panel back (the View
       menu and each panel's key, as bound). Turning it off while the screen
@@ -1607,7 +1608,7 @@ settings:
       The graph by default (#215). Depends on allow-blank-screen: greyed out
       while that is off. One tick box per panel inside the one control
       (blank-load-panel-<graph|code|bottom|palette>); one of the graph, the
-      code editor and the Inspector panel stays ticked. Applies only when
+      code editor and the tabs panel stays ticked. Applies only when
       the screen is blank at the moment a model is opened, by any route;
       with panels showing, opening changes nothing. The Components panel
       opens only when ticked, otherwise it stays as it was; it is drawn
@@ -2053,14 +2054,14 @@ settings:
 # settingsInventory.test.ts reads only `settings` above.
 elsewhere:
   - id: panel-layout
-    label: Which panels show (graph, code editor, Inspector panel, Components panel)
+    label: Which panels show (graph, code editor, tabs panel, Components panel)
     home: toolbar ▸ View menu ▸ Panels (data-testid layout-menu-panel-<graph|code|bottom|palette>), and the keyboard (Mod+1 to Mod+4, listed under Settings ▸ Keyboard shortcuts, #191)
     storage: browser localStorage (psyneuview_layout_graph_visible, psyneuview_layout_code_visible, psyneuview_layout_bottom_visible; the Mac app keeps psyneuview_ keys). The Components panel is not remembered; it starts as components-start says at every launch (#858)
     notes: >-
-      The graph alone by default (#189): the code editor and the Inspector
+      The graph alone by default (#189): the code editor and the tabs
       panel start hidden, and come back from View ▸ Panels, or
       their keys. A choice already stored wins over the default. At least one
-      of graph, code and Inspector panel always stays; hiding the last is
+      of graph, code and tabs panel always stays; hiding the last is
       refused and the key says so, unless Settings ▸ Appearance ▸ Allow a
       blank screen is on (allow-blank-screen, #215). How the Components panel
       starts is its own setting (components-start, #113); it is never hidden,
