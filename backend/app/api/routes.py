@@ -67,7 +67,7 @@ def _attach_dangling(model: dict, source: str) -> dict:
     """
     model["danglingProjections"] = find_dangling_projections(source)
     return model
-from app.services.executor import run_model, get_input_nodes, learn_model
+from app.services.executor import run_model, run_script, get_input_nodes, learn_model
 from app.services.jobs import ONGOING_EVENTS, build_provenance, job_manager
 from app.services.json_safe import safe_learn_result
 from app.services import sandbox, worker_crashes
@@ -2376,6 +2376,34 @@ async def run_model_endpoint(request: RunModelRequest):
             result["model_warnings"] = {"shown": shown, "others": others}
     # #672: say which weights this run used.
     result["weights"] = trained_weights.status(request.file_path)
+    return result
+
+
+class RunScriptRequest(BaseModel):
+    file_path: str
+
+
+@router.post("/model/run-script")
+async def run_script_endpoint(request: RunScriptRequest):
+    """Run a model's script as written and return the figures it draws (#969).
+
+    The script's own code runs in the model sandbox, as a Run does, with
+    nothing added to what it may reach. Each figure comes back as a PNG
+    (base64), within the caps in ``model_figures``; an error in the script
+    is returned beside the figures drawn before it.
+    """
+    path = Path(request.file_path)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {path}")
+    if path.suffix != ".py":
+        raise HTTPException(status_code=400, detail="Only a Python script can be run as written.")
+    result = await run_in_threadpool(run_script, request.file_path)
+    if result.get("run_stopped"):
+        raise HTTPException(status_code=409 if result["run_stopped"] != "time" else 422,
+                            detail={"message": result["error"], "run_stopped": result["run_stopped"]})
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"], headers=_error_headers(result))
+    result.pop("captured_warnings", None)
     return result
 
 

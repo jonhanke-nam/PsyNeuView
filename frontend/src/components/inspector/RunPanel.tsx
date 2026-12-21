@@ -71,6 +71,7 @@ import { useRunActivity } from "@/stores/runActivityStore";
 import { FoldSection } from "@/components/common/FoldSection";
 import { LearnButton } from "./LearnButton";
 import { OutputChart } from "./OutputChart";
+import { ModelPlots } from "./ModelPlots";
 import {
   resolveInputLabels,
   resolveOutputLabels,
@@ -1912,6 +1913,9 @@ export function RunPanel({ learning, runState }: { learning?: ReactNode; runStat
           </div>
         )}
       </div>
+
+      {/* #969: the plots the model's own script draws, beside the run's charts. */}
+      <ModelPlots />
 
       <RecentRunsList onRerun={rerunRecord} onImport={importRunFile} running={running} learnBlocks={learnBusy ? learningBlocksRun(stopKeys) : null} />
     </div>

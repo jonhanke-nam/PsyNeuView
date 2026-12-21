@@ -36,7 +36,7 @@ const READS = [
   "sidecars/duplicate", "sidecars/reorder", "sidecars/placement", "sidecars/resolve",
   // #607: custom layouts by name, and undo of making, naming and deleting one.
   "sidecars/layout-label", "sidecars/new-layout", "sidecars/layout-file", "sidecars/put-layout-file",
-  "save-labels", "save-layout", "reference-layout", "input-nodes", "run", "stop-run", "extend-run", "learn",
+  "save-labels", "save-layout", "reference-layout", "input-nodes", "run", "run-script", "stop-run", "extend-run", "learn",
   "weights/reset", "weights/keep", "weights/go-back", "weights/save", "weights/saved", "show-graph", "mdf-gaps",
   "learning-calls", "declared-ports", "connection-options", "connection-targets",
   "pnl-source", "pnl-source/protect",
