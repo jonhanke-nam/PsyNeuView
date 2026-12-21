@@ -20,7 +20,7 @@ the **Inputs**, pre-filled with default trials you can edit, an **Execution
 mode** menu (how PsyNeuLink runs it, for example Python or PyTorch), and a
 **Run** button.
 
-![The Execution tab with the inputs grid and Run button](assets/running/01-run-tab.png)
+![The Execute tab with the inputs grid and Run button](assets/running/01-run-tab.png)
 
 ## 2. (Optional) edit the inputs
 

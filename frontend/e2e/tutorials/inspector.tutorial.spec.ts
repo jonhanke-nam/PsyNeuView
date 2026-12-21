@@ -13,6 +13,7 @@
 // *before* each test, so it belongs on the spec that needs the clean slate.
 import { mutatingTest as test, expect, clickCanvasNode } from "../test-base";
 import { docsShot } from "../docsShots";
+import { modelBuildsDone, trackModelBuilds } from "../showGraphViews";
 
 const shot = docsShot("tutorials/assets/inspector");
 
@@ -46,7 +47,9 @@ test.describe("Tutorial: Editing via the inspector", () => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: shot("01-inspector-selected.png") });
 
-    // Edit the Logistic gain from its default (1.1) to 2.5.
+    // Edit the Logistic gain from its default (1.1) to 2.5. The edit rebuilds
+    // the model; count those builds so the picture waits for them (#968).
+    trackModelBuilds(page);
     const gain = await findInputByValue(page, "1.1");
     expect(gain, "gain input (value 1.1) should be present").not.toBeNull();
     await gain!.click();
@@ -55,6 +58,10 @@ test.describe("Tutorial: Editing via the inspector", () => {
 
     // Guarantee: the edit propagates to the model source.
     await expect(page.locator(".cm-content")).toContainText(/gain\s*=\s*2\.5/, { timeout: 10000 });
+    // #968: the picture caught the busy wheel over the graph, mid-rebuild.
+    // Wait for the rebuild to finish and the wheel to go (as #944 did).
+    await modelBuildsDone(page);
+    await expect(page.getByTestId("busy-wheel")).toHaveCount(0, { timeout: 60000 });
     await page.waitForTimeout(400);
     await page.screenshot({ path: shot("02-after-edit.png") });
   });

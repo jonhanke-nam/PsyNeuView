@@ -332,6 +332,19 @@ jobs:
             exit 1
           fi
 
+      # #968: the docs pictures this run took (under test-results/docs-shots/,
+      # laid out as under docs/), so they can be retaken from CI, the same way
+      # every time, instead of on a laptop: download the artifact and copy the
+      # pictures wanted into docs/ (docs/testing.md, Retaking docs pictures).
+      - name: Upload the docs pictures this run took
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: docs-pictures-${{ matrix.shard }}
+          path: frontend/test-results/docs-shots/
+          retention-days: 7
+          if-no-files-found: ignore
+
       # The blob report carries results, traces, videos and screenshots; the
       # `tutorials` job merges them. Kept briefly: the merged report is
       # the one to download.

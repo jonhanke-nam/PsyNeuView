@@ -609,6 +609,12 @@ first: pixel noise alone changes most of them.
   exact path in that test's `READS_ONLY`.
 - **CI** never sets `PNV_DOCS_SHOTS`, and the e2e and tutorials workflows fail
   if a run left anything under `docs/` changed.
+- **Retaking from CI (#968):** every tutorials shard uploads the pictures it
+  took as the `docs-pictures-<shard>` artifact, laid out as under `docs/`.
+  Pictures taken there come out the same way every time, unlike a laptop's
+  fonts and window. To retake one, download the artifact from a green run
+  (`gh run download <run id> -n docs-pictures-<shard>`), look at it, and copy
+  it over the committed one.
 - **Committing after a test run:** stage paths by name, not `git commit -a`,
   and check `git status` shows no `docs/**/*.png` you didn't mean to change.
 
