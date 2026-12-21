@@ -49,9 +49,9 @@ describe("the switch's words", () => {
   });
 
   it("Radial and Force are listed only in Developer mode, or while in use", () => {
-    expect(listedLayoutStyles(false).map((s) => s.id)).toEqual(["layered"]);
-    expect(listedLayoutStyles(true).map((s) => s.id)).toEqual(["layered", "showgraph", "radial", "force"]);
-    expect(listedLayoutStyles(false, ["force"]).map((s) => s.id)).toEqual(["layered", "force"]);
+    expect(listedLayoutStyles(false).map((s) => s.id)).toEqual(["showgraph", "layered"]);
+    expect(listedLayoutStyles(true).map((s) => s.id)).toEqual(["showgraph", "layered", "radial", "force"]);
+    expect(listedLayoutStyles(false, ["force"]).map((s) => s.id)).toEqual(["showgraph", "layered", "force"]);
     expect(listedLayoutStyles(true).filter((s) => s.developer).every((s) => s.hint.startsWith("Developer:"))).toBe(true);
   });
 });

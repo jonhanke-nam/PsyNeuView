@@ -32,12 +32,18 @@ describe("Appearance ▸ Automatic layout (#19)", () => {
 
   it("falls back to the default when storage is blocked", () => {
     vi.stubGlobal("localStorage", undefined);
-    expect(loadLayoutDefault()).toBe("layered");
+    expect(loadLayoutDefault()).toBe("showgraph");
   });
 
-  it("defaults to Standard, PsyNeuView's rows (id layered), since #913", () => {
-    expect(DEFAULT_LAYOUT_STYLE).toBe("layered");
-    expect(loadLayoutDefault()).toBe("layered");
+  it("defaults to show_graph's arrangement for rc5, and moves nobody's choice to Standard yet (#913)", () => {
+    expect(DEFAULT_LAYOUT_STYLE).toBe("showgraph");
+    expect(loadLayoutDefault()).toBe("showgraph");
+    localStorage.setItem(LAYOUT_DEFAULT_KEY, "showgraph");
+    localStorage.setItem(MODELS_KEY, JSON.stringify({ "/m.py": { style: "showgraph" } }));
+    expect(loadLayoutDefault()).toBe("showgraph");
+    expect(JSON.parse(localStorage.getItem(MODELS_KEY)!)["/m.py"].style).toBe("showgraph");
+    expect(localStorage.getItem(STANDARD_MIGRATED_KEY)).toBeNull();
+    expect(localStorage.getItem(STANDARD_NOTICE_KEY)).toBeNull();
   });
 
   it("remembers a choice of Radial", () => {
@@ -48,16 +54,14 @@ describe("Appearance ▸ Automatic layout (#19)", () => {
 
   it("ignores a value it doesn't know", () => {
     localStorage.setItem(LAYOUT_DEFAULT_KEY, "spiral");
-    expect(loadLayoutDefault()).toBe("layered");
+    expect(loadLayoutDefault()).toBe("showgraph");
     expect(isLayoutStyle("spiral")).toBe(false);
   });
 
-  it("lists show_graph's arrangement only in Developer mode, with the show_graph tab on, or in use (#913)", () => {
+  it("lists show_graph's arrangement and Standard for everyone (#913)", () => {
     const ids = (...a: Parameters<typeof listedLayoutStyles>) => listedLayoutStyles(...a).map((s) => s.id);
-    expect(ids(false)).toEqual(["layered"]);
-    expect(ids(false, [], true)).toEqual(["layered", "showgraph"]);
-    expect(ids(false, ["showgraph"])).toEqual(["layered", "showgraph"]);
-    expect(ids(true)).toEqual(["layered", "showgraph", "radial", "force"]);
+    expect(ids(false)).toEqual(["showgraph", "layered"]);
+    expect(ids(true)).toEqual(["showgraph", "layered", "radial", "force"]);
   });
 });
 

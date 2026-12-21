@@ -1036,16 +1036,15 @@ settings:
     storage: browser localStorage (psyneuview.graph.layoutDefault, and psyneuview.graph.layoutDefaultUserStyle for a style of your own); inside the Mac app, the app keeps it (PagePreferences, #218)
     control: setting-graph-layout-default
     notes: >-
-      Standard (default since #913, decision B): PsyNeuView's own
-      arrangement in rows, inputs on the bottom, outputs on top, a loop's
-      nodes in rows of their own (#915), spaced as show_graph spaces them.
-      Your own styles (graph-user-layout-styles, #914) are listed too.
-      show_graph's arrangement, the default until #913, is now a saved
-      layout (Custom ▾ ▸ New custom layout from show_graph); it is still a
-      developer style, listed in Developer mode or with the show_graph tab
-      on. A default or model choice of it moved to Standard once, with a
-      one-time notice (psyneuview.graph.standardMigrated,
-      psyneuview.graph.standardNotice). Radial and Force (#19) are listed
+      show_graph's arrangement (default; for rc5 it stays the default,
+      #913): every node where PsyNeuLink's show_graph() draws it. Standard:
+      PsyNeuView's own arrangement in rows, inputs on the bottom, outputs on
+      top, a loop's nodes in rows of their own (#915), spaced as show_graph
+      spaces them; it becomes the default after the Standard layout review,
+      when a default or model choice of show_graph's arrangement is moved to
+      it once, with a one-time notice (psyneuview.graph.standardMigrated,
+      psyneuview.graph.standardNotice; not yet run). Your own styles
+      (graph-user-layout-styles, #914) are listed too. Radial and Force (#19) are listed
       only in Developer mode (#607), and someone already using one keeps
       it, told once. Changing this re-arranges the open model too if its
       layout is automatic and it has no style of its own

@@ -2,14 +2,13 @@
  * Which automatic layout the graph view opens with: Settings ▸ Appearance ▸
  * How models are arranged (#19).
  *
- * #913 (decision B): "Automatic" means PsyNeuView's own arrangement. The
- * default, Standard, is PsyNeuView's row layout (id "layered", Dagre): inputs
- * on the bottom, outputs on top, a loop's nodes in rows of their own, spaced
- * like show_graph. show_graph's arrangement is no longer an automatic style
- * for everyone (id "showgraph"): Custom ▾ ▸ New custom layout from show_graph
- * keeps it as a custom layout, and Developer mode still lists it, for
- * comparing. Choices of it made before are moved to Standard once, and the
- * person is told (migrateToStandard). Radial and Force are also
+ * #913: two automatic styles for everyone. show_graph's arrangement (id
+ * "showgraph") is the default for rc5: every node where PsyNeuLink's
+ * show_graph() draws it. Standard (id "layered") is PsyNeuView's own row
+ * layout (Dagre): inputs on the bottom, outputs on top, a loop's nodes in rows
+ * of their own, spaced like show_graph; it becomes the default after the
+ * Standard layout review. Until then nobody's choice is moved
+ * (migrateToStandard is kept for that switch, and not called). Radial and Force are also
  * developer-only styles (#607): listed only in Developer mode, while a choice
  * of one already made keeps working. The layout menu on the graph toolbar
  * switches the model you have open, without changing this setting (one
@@ -23,7 +22,7 @@ import type { LayoutStyle } from "@/stores/graphSettingsStore";
 import { recordSettingChanged } from "@/utils/activityLog";
 
 export const LAYOUT_DEFAULT_KEY = "psyneuview.graph.layoutDefault";
-export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "layered";
+export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "showgraph";
 
 /**
  * The automatic styles, in menu order (#607). The ids are saved in settings
@@ -32,8 +31,8 @@ export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "layered";
  * tooltips that start "Developer:".
  */
 export const LAYOUT_STYLES: { id: LayoutStyle; label: string; hint: string; developer?: boolean }[] = [
+  { id: "showgraph", label: "show_graph", hint: "Where PsyNeuLink's show_graph places each node, at the size it draws it" },
   { id: "layered", label: "Standard", hint: "Rows: inputs on the bottom, outputs on top, a loop's nodes in rows of their own" },
-  { id: "showgraph", label: "show_graph", hint: "Developer: where PsyNeuLink's show_graph places each node", developer: true },
   { id: "radial", label: "Radial", hint: "Developer: rings outward from the inputs", developer: true },
   { id: "force", label: "Force", hint: "Developer: connected nodes pulled together", developer: true },
 ];
@@ -121,7 +120,8 @@ export function migrateToStandard(): void {
 }
 
 export function loadLayoutDefault(): LayoutStyle {
-  migrateToStandard();
+  // #913: for rc5 show_graph's arrangement stays the default, so nothing is
+  // moved to Standard yet (migrateToStandard waits for the Standard review).
   try {
     const stored = localStorage.getItem(LAYOUT_DEFAULT_KEY);
     return isLayoutStyle(stored) ? stored : DEFAULT_LAYOUT_STYLE;
