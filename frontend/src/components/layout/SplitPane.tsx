@@ -10,10 +10,11 @@
  *
  * One pane is the collapsible one, and the handle on its edge (PanelEdgeHandle)
  * collapses and restores it. The handle stays on the edge while that pane is
- * collapsed, so it always comes back from where it went.
+ * collapsed, so it always comes back from where it went. Its tab sits on the
+ * divider, half on each side (#980): see splitTabPlacement.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
 import { noteLayoutAction } from "@/utils/viewUndo";
 
@@ -40,8 +41,8 @@ export interface SplitPaneProps {
   paneName: string;
   /**
    * Where the tab sits (PanelEdgeHandle): its side of the line, offset, and
-   * size. By default it hangs off the collapsible pane on the side that pane
-   * expands into, centred along the edge (#530).
+   * size. By default it is centred on the divider, half over each pane
+   * (#980); on the window's edge (the other pane hidden) it hangs inward.
    */
   tabSide?: "center" | "before" | "after";
   tabOffset?: number;
@@ -179,15 +180,14 @@ export function SplitPane({
     },
   };
 
-  const collapsedNow = collapsible === "second" ? !secondVisible && firstVisible : !firstVisible && secondVisible;
-  const gutter = collapsedGutter && collapsedNow ? collapsedGutter : 0;
-
-  // The tab lies outside the collapsible pane, on the side it expands into
-  // (#530); on the window's own edge (the other pane hidden) it turns inward,
-  // so it stays on screen.
-  const at = gutter ? undefined : edgeAt(firstVisible, secondVisible);
-  const side =
-    tabSide ?? (at === "start" ? "after" : at === "end" ? "before" : collapsible === "first" ? "after" : "before");
+  const { gutter, at, side, handleStyle } = splitTabPlacement({
+    row,
+    collapsible,
+    firstVisible,
+    secondVisible,
+    collapsedGutter,
+    tabSide,
+  });
 
   const foldToward: Direction =
     collapsible === "first" ? (row ? "left" : "up") : row ? "right" : "down";
@@ -261,17 +261,7 @@ export function SplitPane({
           tabAlong={tabAlong}
           tabCross={tabCross}
           at={at}
-          // A collapsed second pane's edge is the gutter's far side (a pixel
-          // in, so its line shows): the tab hangs off it into the gutter,
-          // never over the first pane.
-          // A collapsed first pane's edge is the gutter's near side.
-          style={
-            gutter
-              ? collapsible === "second"
-                ? row ? { left: "calc(100% - 1px)" } : { top: "calc(100% - 1px)" }
-                : row ? { left: 0 } : { top: 0 }
-              : undefined
-          }
+          style={handleStyle}
         />
       </div>
       <div id={collapsible === "second" ? paneId : undefined} style={paneStyle(secondMin, secondVisible, false)}>
@@ -279,6 +269,58 @@ export function SplitPane({
       </div>
     </div>
   );
+}
+
+export interface SplitTabPlacementInput {
+  row: boolean;
+  collapsible: "first" | "second";
+  firstVisible: boolean;
+  secondVisible: boolean;
+  collapsedGutter?: number;
+  tabSide?: "center" | "before" | "after";
+}
+
+export interface SplitTabPlacement {
+  /** The gutter's depth in px: non-zero only while the collapsible pane is collapsed. */
+  gutter: number;
+  /** The window edge the handle is on, when the other pane is hidden. */
+  at: "start" | "end" | undefined;
+  /** The tab's side of the line (PanelEdgeHandle tabSide). */
+  side: "center" | "before" | "after";
+  /** Where the handle sits in its slot (the gutter, when there is one). */
+  handleStyle: CSSProperties | undefined;
+}
+
+/**
+ * Where a split's handle and tab sit (#980, replacing #530's hanging tab).
+ *
+ *  - Both panes open: the tab is centred on the divider, half over each pane,
+ *    so it reads as part of the bar between them.
+ *  - The collapsible pane collapsed, with a gutter: the gutter is the divider
+ *    left where the pane folded. The line runs down its middle and the tab is
+ *    centred on it, wholly inside the gutter, so it never lies over the pane
+ *    beside it (the Components panel, #933; the canvas, #418).
+ *  - The other pane hidden: the handle is on the window's edge, with nothing
+ *    to straddle, so the tab hangs inward and stays on screen.
+ *
+ * A `tabSide` given by the caller wins where there are two panes.
+ */
+export function splitTabPlacement({
+  row,
+  collapsible,
+  firstVisible,
+  secondVisible,
+  collapsedGutter,
+  tabSide,
+}: SplitTabPlacementInput): SplitTabPlacement {
+  const collapsedNow = collapsible === "second" ? !secondVisible && firstVisible : !firstVisible && secondVisible;
+  const gutter = collapsedGutter && collapsedNow ? collapsedGutter : 0;
+  if (gutter) {
+    return { gutter, at: undefined, side: "center", handleStyle: row ? { left: "50%" } : { top: "50%" } };
+  }
+  const at = edgeAt(firstVisible, secondVisible);
+  if (at) return { gutter: 0, at, side: at === "start" ? "after" : "before", handleStyle: undefined };
+  return { gutter: 0, at: undefined, side: tabSide ?? "center", handleStyle: undefined };
 }
 
 /** A proportion with two positive parts. */

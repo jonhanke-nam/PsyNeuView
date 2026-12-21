@@ -288,15 +288,15 @@ export default function App() {
             paneName="the code editor"
             onToggle={() => setPanelVisibleOrExplain("code", !codeVisible)}
             handleTestId="code-pane-handle"
-            // Its tab hangs off the editor's right edge (#530), centred on the
-            // graph's part of it, between the top bar and the bottom panel's
+            // Its tab sits on the editor's right edge, straddling the divider
+            // (#980), centred on the graph's part of it, between the top bar and the bottom panel's
             // edge, so it moves with the panel and never meets its divider
             // (#933; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
             tabTestId="code-pane-toggle"
             useTabCenterAt={useCodeHandleCenter}
-            // Collapsed, a 16px gutter at the window's left holds the tab, so
-            // it never lies over the Components panel beside it (#933), as
-            // the bottom panel's gutter does at the foot (#418).
+            // Collapsed, a 16px gutter at the window's left is the divider and
+            // holds the tab, so it never lies over the Components panel beside
+            // it (#933), as the bottom panel's gutter does at the foot (#418).
             collapsedGutter={16}
             first={
               /* Stable handle for the editor pane: the guided walkthroughs point at it (#1310). */
@@ -323,10 +323,10 @@ export default function App() {
                 paneName="the tabs panel"
                 onToggle={() => setPanelVisibleOrExplain("bottom", !bottomVisible)}
                 handleTestId="bottom-panel-handle"
-                // Its tab hangs off the panel's top edge, centred left to right
-                // (its left edge, centred top to bottom, when docked on the
-                // right); collapsed, a 16px gutter at the foot (or the right
-                // side) holds it (#418, #530, #533).
+                // Its tab sits on the panel's top edge, straddling the divider
+                // and centred left to right (its left edge, centred top to
+                // bottom, when docked on the right); collapsed, a 16px gutter at
+                // the foot (or the right side) holds it (#418, #533, #980).
                 collapsedGutter={16}
                 // Only at the bottom: on the right the panel has the full height.
                 secondExtra={bottomVisible && !dockedRight ? traceBarHeight : 0}
