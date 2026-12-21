@@ -45,6 +45,12 @@
  * writes it, under e2e/.local/, never the committed one); without one they
  * are reported, not held, and the test says why.
  *
+ * Force (developer-only, #607) is checked on the models with a nested
+ * composition, each opened with its compositions unfolded, for the rule
+ * Layered and Like show_graph keep by laying frames out as clusters: no line
+ * runs behind a frame it doesn't belong to (#967). The rest of its score is
+ * reported, not held: Force has no baseline.
+ *
  * The full study, every reference model with marked screenshots, is in the
  * review notes for #389; this is its CI-sized part. To score every reference
  * model and view without the ratchet (the study, #508):
@@ -60,7 +66,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { SEPARATION_MEASURE } from "../src/utils/showGraphLayout";
 import { LINE_NAMES_MEASURE } from "../src/utils/lineNamePlacement";
-import { addedOverlaps, courseTotals, fitToCanvas, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
+import { addedOverlaps, courseTotals, fitToCanvas, linesBehindFrames, ratchet, scoreGeometry, TOL, smoothnessOf, type Measured } from "../src/utils/nothingHidden";
 import { readGeometry, showGraphGeometry } from "./nothingHiddenRead";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -493,4 +499,59 @@ test("nothing hidden: representative models hold the line on overlaps, wiggles a
     );
   }
   expect(failures, "nothing-hidden ratchet (docs/testing.md, 'Nothing hidden')").toEqual([]);
+});
+
+// #967: the models with a nested composition, in Force.
+const FORCE_MODELS = ["reference_models/Giallanza2024_ego_study2.py", "demos/nested_compositions.py"];
+
+/** Unfold every folded composition on the canvas (each reloads the view). */
+async function unfoldAll(page: Page) {
+  const expand = page.getByTestId("graph-canvas").getByRole("button", { name: /^Expand composition / });
+  for (let i = 0; i < 6 && (await expand.count()); i++) {
+    await Promise.all([loaded(page), expand.first().click()]);
+    await settled(page);
+  }
+}
+
+test("nothing hidden: in Force, no line runs behind a frame it doesn't belong to (#967)", { tag: "@ci" }, async ({ page }) => {
+  test.setTimeout(4 * 60_000);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  // Force as the default style, so a model opens in it (it is listed while in use).
+  await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutDefault", "force"));
+  const behind: string[] = [];
+  let frames = 0;
+  for (const model of FORCE_MODELS) {
+    await page.goto("/");
+    await closePalette(page);
+    await openModel(page, model);
+    for (const view of await views(page)) {
+      const select = viewSelect(page);
+      if (view.value && (await select.inputValue()) !== view.value) {
+        await Promise.all([loaded(page), select.selectOption(view.value)]);
+      }
+      await settled(page);
+      const custom = layoutSwitchFrom(page, "custom");
+      if (await custom.isVisible().catch(() => false)) {
+        await Promise.all([loaded(page), custom.click()]);
+        await settled(page);
+      }
+      await layoutSelect(page).selectOption("force");
+      await settled(page);
+      await unfoldAll(page);
+      await page.getByTestId("graph-canvas").locator(".react-flow__controls-fitview").click();
+      await settled(page);
+      const geo = await readGeometry(page);
+      const s = scoreGeometry(geo);
+      const found = linesBehindFrames(geo);
+      frames += geo.nodes.filter((n) => n.frame).length;
+      console.log(
+        `${path.basename(model)} | ${view.label} | Force: ${found.length} behind a frame; ` +
+          `through nodes ${s.throughNodePairs}, nodes on nodes ${s.nodeOverlapPairs}, lines on lines ${s.edgeOverlapPairs} (reported)` +
+          (found.length ? `\n    ${found.join("\n    ")}` : ""),
+      );
+      behind.push(...found.map((f) => `${path.basename(model)} | ${view.label}: ${f}`));
+    }
+  }
+  expect(frames, "a frame is drawn in some view").toBeGreaterThan(0);
+  expect(behind, "no line behind a frame it doesn't belong to").toEqual([]);
 });

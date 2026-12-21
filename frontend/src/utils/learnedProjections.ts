@@ -186,3 +186,16 @@ export function placeLearnedProjections(
     n.position = { x: at.x - w / 2, y: at.y - h / 2 };
   }
 }
+
+/**
+ * Whether a node must have been measured on the page before saved positions
+ * are made clear (GraphCanvas, #420): every node placed by its drawn size. A
+ * learned projection's diamond is one: it is as wide as its long name (on
+ * Montague, over 700 units). Placed before it was measured, it took a plain
+ * node's assumed size, landed on a spot clear for that, and was drawn over
+ * the Learning Mechanism beside it (#952; the first attempt of about one CI
+ * run in two since at least 2026-12-20).
+ */
+export function placedByDrawnSize(n: { type?: string; hidden?: boolean }): boolean {
+  return !n.hidden && (n.type === "mechanismNode" || n.type === "compositionNode" || isLearnedProjectionNode(n));
+}

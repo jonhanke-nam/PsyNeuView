@@ -127,3 +127,82 @@ def test_ego_keeps_show_graph_for_its_automatic(tmp_path):
     assert automatic_builtin(str(model)) == "showgraph"
     (tmp_path / "m.pnlview.json").write_text(json.dumps({"version": 1, "automaticBuiltIn": "sideways"}))
     assert automatic_builtin(str(model)) is None
+
+
+def test_saved_in_the_inline_view_it_writes_flat_positions_and_keeps_the_nested_views(tmp_path):
+    """#976: saved in the inline view (nested compositions drawn open), the
+    Library layout is the file's ``flatPositions``; the nested view's
+    positions, lines and ports stay as they were. And the other way round."""
+    ref = _checkout(tmp_path)
+    bundled = ref / "M.pnlview.json"
+    nested = {
+        "positions": {"a": {"x": 0, "y": 0}, "inner": {"x": 50, "y": 50}},
+        "edgeRoutes": {"a->inner": [1, 2]},
+        "portPositions": {"a": {"in": 0.5}},
+    }
+    bundled.write_text(json.dumps({"version": 1, "automaticBuiltIn": "showgraph", **nested}))
+
+    out = library_layout.save(bundled, {"a": {"x": 10.4, "y": 20.6}, "b": {"x": 1, "y": 2}}, view="inline")
+
+    assert out["previousRecorded"] is True
+    saved = json.loads(bundled.read_text())
+    assert saved == {
+        "version": 1,
+        "automaticBuiltIn": "showgraph",
+        **nested,
+        "flatPositions": {"a": {"x": 10, "y": 21}, "b": {"x": 1, "y": 2}},
+    }
+    assert json.loads((ref / reference_layout.PREVIOUS_FILE).read_text()) == {"M": [nested]}
+
+    # Saved in the nested view, the inline view's layout stays.
+    library_layout.save(bundled, {"a": {"x": 7, "y": 8}})
+    saved = json.loads(bundled.read_text())
+    assert saved["positions"] == {"a": {"x": 7, "y": 8}}
+    assert saved["flatPositions"] == {"a": {"x": 10, "y": 21}, "b": {"x": 1, "y": 2}}
+    assert "edgeRoutes" not in saved and "portPositions" not in saved
+
+    with pytest.raises(ValueError):
+        library_layout.save(bundled, {"a": {"x": 1, "y": 1}}, view="pytorch")
+
+
+def test_the_route_saves_the_inline_views_positions(tmp_path, monkeypatch):
+    """#976 through the API: ``flatPositions`` is the inline view's layout;
+    one view at a time."""
+    from fastapi.testclient import TestClient
+
+    from app.api import routes
+    from app.main import app
+
+    ref = _checkout(tmp_path)
+    bundled = ref / "M.pnlview.json"
+    bundled.write_text(json.dumps({"version": 1, "positions": {"a": {"x": 0, "y": 0}}}))
+    model = tmp_path / "M.py"
+    model.write_text("# a model\n")
+    monkeypatch.setattr(routes, "_bundled_layout_for", lambda _p: bundled)
+
+    client = TestClient(app)
+    r = client.post("/api/model/save-library-layout", json={"file_path": str(model), "flatPositions": {"a": {"x": 3, "y": 4}}})
+    assert r.status_code == 200, r.text
+    saved = json.loads(bundled.read_text())
+    assert saved["flatPositions"] == {"a": {"x": 3, "y": 4}}
+    assert saved["positions"] == {"a": {"x": 0, "y": 0}}
+    assert client.post("/api/model/save-library-layout", json={"file_path": str(model)}).status_code == 400
+
+
+def test_a_shipped_inline_layout_is_given_to_a_model_with_none(tmp_path):
+    """#976: a Library layout with both views' positions is given whole to a
+    model with no layout of its own, so it opens on it in the inline view too."""
+    from app.services.layout import load_layout
+
+    ref = _checkout(tmp_path)
+    bundled = ref / "M.pnlview.json"
+    shipped = {"version": 1, "positions": {"a": {"x": 0, "y": 0}}, "flatPositions": {"a": {"x": 5, "y": 6}}}
+    bundled.write_text(json.dumps(shipped))
+    model = tmp_path / "lib" / "M.py"
+    model.parent.mkdir()
+    model.write_text("# a model\n")
+
+    assert reference_layout.seed(str(model), bundled) is True
+    got = load_layout(str(model))
+    assert got["flatPositions"] == shipped["flatPositions"]
+    assert got["positions"] == shipped["positions"]

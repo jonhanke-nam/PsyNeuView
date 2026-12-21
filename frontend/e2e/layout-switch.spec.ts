@@ -16,6 +16,7 @@ import { mutatingTest as test, expect, answeringOk, openGraphMenuFor } from "./t
 import { existsSync, mkdtempSync, readdirSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
+import { afterRebuild, trackModelBuilds } from "./showGraphViews";
 
 type Page = import("@playwright/test").Page;
 
@@ -39,6 +40,7 @@ function scratchModel(): string {
 
 async function openModel(page: Page, model: string) {
   await page.goto("/");
+  trackModelBuilds(page);
   await page.getByTestId("open-menu").click();
   await page.getByTestId("open-menu-open-from-path").click();
   const prompt = page.locator('input[placeholder*="/path/to/model.py"]');
@@ -60,7 +62,14 @@ const allPlaces = async (page: Page) => ({
 });
 
 async function toCustom(page: Page) {
-  await page.getByTestId("layout-switch-custom").click();
+  // The switch rebuilds the graph. A drag started before that rebuild landed
+  // was lost when it redrew the node under the pointer, and the move never
+  // happened (#964), so wait for the rebuild, not only for the label.
+  if ((await sw(page).getAttribute("data-mode")) === "auto") {
+    await afterRebuild(page, () => page.getByTestId("layout-switch-custom").click());
+  } else {
+    await page.getByTestId("layout-switch-custom").click();
+  }
   await expect(sw(page)).toHaveAttribute("data-mode", "custom");
   await expect(page.locator("html.pnv-busy")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator(".react-flow__node")).toHaveCount(3);

@@ -4441,7 +4441,10 @@ def get_library_layout(file_path: str):
 
 class SaveLibraryLayoutRequest(BaseModel):
     file_path: str
-    positions: dict[str, dict[str, float]]
+    #: The nested view's positions, or …
+    positions: dict[str, dict[str, float]] | None = None
+    #: … the inline view's, where nested compositions are drawn open (#719, #976).
+    flatPositions: dict[str, dict[str, float]] | None = None
 
 
 @router.post("/model/save-library-layout")
@@ -4454,7 +4457,11 @@ def save_library_layout(request: SaveLibraryLayoutRequest):
     bundled = _bundled_layout_for(request.file_path)
     if bundled is None or not bundled.is_file():
         raise HTTPException(status_code=409, detail="This model has no Library layout.")
+    if (request.positions is None) == (request.flatPositions is None):
+        raise HTTPException(status_code=400, detail="Send the positions of one view: positions or flatPositions.")
     try:
+        if request.flatPositions is not None:
+            return library_layout.save(bundled, request.flatPositions, view="inline")
         return library_layout.save(bundled, request.positions)
     except PermissionError as e:
         raise HTTPException(status_code=409, detail=str(e))

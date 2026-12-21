@@ -16,7 +16,7 @@ and its **ports**. A node whose model gives it PsyNeuLink labels
 **Input labels** and **Output labels**: for each port, the names it accepts in
 place of a whole value, such as `red = [1, 0, 0]`.
 
-![The inspector for a selected node, showing its function parameters](assets/inspector/01-inspector-selected.png)
+![The Inspect tab for a selected node, showing its function parameters](assets/inspector/01-inspector-selected.png)
 
 ## 2. Edit a parameter
 

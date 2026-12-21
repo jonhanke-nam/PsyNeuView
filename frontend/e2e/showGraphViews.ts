@@ -69,6 +69,20 @@ export async function modelBuildsDone(page: Page, quietMs = 500) {
     .toBe(true);
 }
 
+/**
+ * Do `action`, which rebuilds the graph, and wait for that rebuild (#964):
+ * for the model load it started, not one already out, and then until no build
+ * is out. Waiting for "a load answered" caught the answer to an earlier step
+ * still out, and the test measured before its own rebuild landed.
+ */
+export async function afterRebuild(page: Page, action: () => Promise<unknown>) {
+  trackModelBuilds(page);
+  const asked = page.waitForRequest((r) => /\/api\/model\/(load|preview)\b/.test(r.url()), { timeout: 60_000 });
+  await action();
+  await asked;
+  await modelBuildsDone(page);
+}
+
 /** Open a model by its path relative to backend/, or by an absolute path (a Library model's, #425). */
 export async function openModel(page: Page, model: string) {
   trackModelBuilds(page);

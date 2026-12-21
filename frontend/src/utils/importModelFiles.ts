@@ -121,7 +121,7 @@ async function importPython(file: File): Promise<void> {
     const loadResp = await fetch("/api/model/load", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: fullPath, ...modelLoadOptions() }),
+      body: JSON.stringify({ file_path: fullPath, ...modelLoadOptions(fullPath) }),
     });
     if (!loadResp.ok) {
       const err = await loadResp.json().catch(() => ({ detail: "Load failed" }));

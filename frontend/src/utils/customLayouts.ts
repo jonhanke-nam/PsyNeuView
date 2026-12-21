@@ -19,7 +19,7 @@
  */
 
 import type { Node } from "@xyflow/react";
-import { useModelStore, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions } from "@/stores/modelStore";
+import { useModelStore, autoSizeGroups, fitFramesAndMakeRoom, modelHasNesting, usesFlatPositions } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection, type LayoutStyle } from "@/stores/graphSettingsStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useLibraryLayoutStore } from "@/stores/libraryLayoutStore";
@@ -487,34 +487,45 @@ export async function makeShowGraphLayout(name: string, firstName?: string | nul
  * write the arrangement on screen into the layout PsyNeuView ships for the
  * model (`file`, in the checkout it runs from), after asking. A developer
  * commits it in a pull request. Never writes into PsyNeuLink's files.
+ *
+ * Each view has its own Library layout (#976): in the nested view it is the
+ * file's `positions`, in the inline view (nested compositions drawn open)
+ * its `flatPositions` (#719). Saving one leaves the other as it is. Not in
+ * the PyTorch view, whose groups aren't the model's compositions.
  */
 export async function saveLibraryLayout(file: string): Promise<boolean> {
   const { filePath } = useModelStore.getState();
   if (!filePath) return false;
-  if (usesFlatPositions()) {
-    notify("Switch to the nested view to save the Library layout: it keeps the nested view's positions");
+  if (useGraphSettings.getState().pytorch) {
+    notify("Leave the PyTorch view to save the Library layout: it keeps the nested and inline views' positions");
     return false;
   }
+  const inline = usesFlatPositions();
+  // A model that nests no composition has one view, and its words name none.
+  const view = modelHasNesting() ? (inline ? "inline view" : "nested view") : null;
+  const other = inline ? "nested view" : "inline view";
   if (
     !window.confirm(
-      `Save the arrangement on screen as this model's Library layout? This writes ${file} in the PsyNeuView ` +
-        "checkout you are running, which you then commit. The layout it replaces is kept, so people who have it " +
-        "are offered the new one.",
+      `Save the arrangement on screen as this model's Library layout${view ? ` for the ${view}` : ""}? This writes ${file} in the ` +
+        "PsyNeuView checkout you are running, which you then commit. " +
+        (view ? `The ${other}'s layout stays as it is. ` : "") +
+        "The layout it replaces is kept, so people who have it are offered the new one.",
     )
   )
     return false;
+  const positions = positionsOf(nodesOnScreen());
   try {
     const r = await fetch("/api/model/save-library-layout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_path: filePath, positions: positionsOf(nodesOnScreen()) }),
+      body: JSON.stringify(inline ? { file_path: filePath, flatPositions: positions } : { file_path: filePath, positions }),
     });
     if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { detail?: string }).detail ?? r.statusText);
   } catch (e) {
     failed("Couldn't save the Library layout", e);
     return false;
   }
-  notify(`Saved the Library layout to ${file}. Commit it to ship it.`);
+  notify(`Saved ${view ? `the ${view}'s` : "the"} Library layout to ${file}. Commit it to ship it.`);
   return true;
 }
 

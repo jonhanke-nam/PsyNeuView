@@ -8,6 +8,7 @@ import {
   LEARNED_PROJECTION_NODE,
   learnedProjectionsFor,
   placeLearnedProjections,
+  placedByDrawnSize,
   splitLearnedProjections,
   toReceiverId,
 } from "./learnedProjections";
@@ -107,5 +108,38 @@ describe("a diamond placed between its ends", () => {
     expect(d.position.y).toBe(300 + 20 - 20);
     const pe = { x0: 0, x1: 60 };
     expect(d.position.x + 100 <= pe.x0 || d.position.x >= pe.x1).toBe(true);
+  });
+});
+
+describe("a diamond is placed only once it has been measured (#952)", () => {
+  // Montague with learning shown, in Custom: the diamond's name is long, so it
+  // is drawn far wider than a plain node. Placed at a plain node's assumed
+  // size (GraphCanvas's fallback, 170 × 80, before React Flow measured it), it
+  // found a spot clear for that box, and was drawn over its neighbour there.
+  const DRAWN = { w: 960, h: 46 };
+  const meet = (a: Node, as: { w: number; h: number }, b: Node, bs: { w: number; h: number }) =>
+    a.position.x < b.position.x + bs.w && b.position.x < a.position.x + as.w && a.position.y < b.position.y + bs.h && b.position.y < a.position.y + as.h;
+  const placed = (diamondSize: { w: number; h: number }) => {
+    const { nodes, edges } = xor();
+    splitLearnedProjections(nodes, edges, [{ name: "Input Weights" }]);
+    // A wide node right where the diamond would go (Input and Hidden's midpoint).
+    nodes.push(node("Learning Mechanism", -300, 280));
+    const wide = { w: 780, h: 40 };
+    const size = (n: Node) => (n.type === LEARNED_PROJECTION_NODE ? diamondSize : n.id === "Learning Mechanism" ? wide : { w: 60, h: 40 });
+    placeLearnedProjections(nodes, edges, size);
+    const d = nodes.find((n) => n.type === LEARNED_PROJECTION_NODE)!;
+    return meet(d, DRAWN, nodes.find((n) => n.id === "Learning Mechanism")!, wide);
+  };
+
+  it("at a plain node's assumed size, the drawn diamond lands on its neighbour; at its drawn size it doesn't", () => {
+    expect(placed({ w: 170, h: 80 })).toBe(true);
+    expect(placed(DRAWN)).toBe(false);
+  });
+
+  it("so the diamond is one of the nodes waited for until measured", () => {
+    expect(placedByDrawnSize({ type: LEARNED_PROJECTION_NODE })).toBe(true);
+    expect(placedByDrawnSize({ type: "mechanismNode" })).toBe(true);
+    expect(placedByDrawnSize({ type: "compositionNode" })).toBe(true);
+    expect(placedByDrawnSize({ type: LEARNED_PROJECTION_NODE, hidden: true })).toBe(false);
   });
 });
