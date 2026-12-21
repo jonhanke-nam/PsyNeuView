@@ -61,7 +61,7 @@ export function ioRowsNotApplying(style: LayoutStyle, direction: GraphDirection)
   }
   if (style === "layered" && direction !== "BT") {
     const way = direction === "TB" ? "top-down" : "sideways";
-    return `Layered is set to flow ${way} (Automatic ▾ ▸ Direction), and that choice wins.`;
+    return `Standard is set to flow ${way} (Automatic ▾ ▸ Direction), and that choice wins.`;
   }
   return null;
 }

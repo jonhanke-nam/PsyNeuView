@@ -4,8 +4,8 @@
  * How far apart an automatic layout puts nodes, so how long the lines between
  * them are. One setting for both layouts that have a spacing:
  *
- *  - Default: Compact for Layered; for Like show_graph, show_graph's own
- *    spacing, so its picture keeps matching show_graph's (#210).
+ *  - Default: the layouts' own (Medium), which spaces Standard's rows as
+ *    show_graph spaces them (#913; Compact for Layered before).
  *  - Compact, Standard, Roomy: the same for both.
  *
  * Layered scales the gaps between its rows and between neighbours; Like
@@ -28,7 +28,7 @@ export const LAYOUT_SPACING_KEY = "psyneuview.graph.layoutSpacing";
 export const DEFAULT_LAYOUT_SPACING: LayoutSpacing = "default";
 
 export const LAYOUT_SPACINGS: { id: LayoutSpacing; label: string }[] = [
-  { id: "default", label: "Compact for Layered; show_graph's own for Standard" },
+  { id: "default", label: "Default: as show_graph spaces them" },
   { id: "compact", label: "Compact" },
   // "Medium", not "Standard" (#607): Standard is the automatic style's name.
   { id: "standard", label: "Medium" },
@@ -48,7 +48,7 @@ export function isLayoutSpacing(v: unknown): v is LayoutSpacing {
 
 /** The factor a layout's gaps are scaled by, for this setting. */
 export function spacingFactor(style: LayoutStyle, spacing: LayoutSpacing): number {
-  if (spacing === "default") return style === "showgraph" ? FACTOR.standard : FACTOR.compact;
+  if (spacing === "default") return FACTOR.standard;
   return FACTOR[spacing];
 }
 

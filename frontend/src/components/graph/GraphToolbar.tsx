@@ -18,6 +18,7 @@ import { ToolbarGroupGap } from "@/components/common/ToolbarGroupGap";
 import { LayoutSwitch } from "./LayoutSwitch";
 import { ColorsMenu, LinesMenu, NodesMenu, ShowMenu } from "./GraphViewMenus";
 import { noticeDeveloperStylesOnce } from "@/utils/developerStylesNotice";
+import { noticeStandardOnce } from "@/utils/layoutStandardNotice";
 
 /** The bar's own gap between controls in a group. */
 const ROW_GAP = 4;
@@ -25,7 +26,9 @@ const ROW_GAP = 4;
 export function GraphToolbar() {
   const filePath = useModelStore((s) => s.filePath);
   useEffect(() => {
-    if (filePath) noticeDeveloperStylesOnce();
+    if (!filePath) return;
+    noticeDeveloperStylesOnce();
+    noticeStandardOnce();
   }, [filePath]);
   if (!filePath) return null;
 

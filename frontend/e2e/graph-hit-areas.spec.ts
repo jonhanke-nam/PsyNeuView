@@ -16,7 +16,7 @@
  *     interface node, every arrow along its line, and every open frame (its
  *     header is the frame; its inside is not).
  */
-import { readOnlyTest as test, expect, closePalette, fitGraph, VIEW_OPTION_IDS, layoutSwitchFrom } from "./test-base";
+import { readOnlyTest as test, expect, closePalette, fitGraph, VIEW_OPTION_IDS, layoutSwitchFrom, standardIfAutomatic } from "./test-base";
 import { readdirSync, readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { fixturePath } from "./fixtures";
@@ -49,6 +49,7 @@ async function openModel(page: Page, file: string) {
   await page.getByRole("button", { name: /^Skip$/ }).click({ timeout: 5000 }).catch(() => {});
   await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 90_000 });
   await closePalette(page);
+  await standardIfAutomatic(page);
 }
 
 async function showPorts(page: Page, on: boolean) {

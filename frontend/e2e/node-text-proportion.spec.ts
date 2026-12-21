@@ -146,8 +146,10 @@ async function showGraphText(dot: string, canvas: { width: number; height: numbe
 
 test.describe("node text in proportion to show_graph (#210)", { tag: "@ci" }, () => {
   test.beforeEach(async ({ page }) => {
-    // The suite keeps Layered (test-base); this is about the default.
-    await page.addInitScript(() => localStorage.removeItem("psyneuview.graph.layoutDefault"));
+    // About show_graph's arrangement: since #913 a developer style, chosen here (the default is Standard).
+    await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutDefault", "showgraph"));
+    // At show_graph's own spacing (Medium), not the suite's Compact (test-base.ts, #913).
+    await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutSpacing", "standard"));
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.goto("/");
     await closePalette(page);

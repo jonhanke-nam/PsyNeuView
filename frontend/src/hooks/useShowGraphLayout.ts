@@ -79,7 +79,11 @@ function relayout(
   afterDrag(() => {
     const { placed, other } = movedSince(movesBefore);
     const { direction, layoutStyle } = useGraphSettings.getState();
-    if (other || layoutStyle !== "showgraph") return;
+    // #913: an answer that lands after a switch to Custom leaves the custom
+    // layout alone. Laid over it, the nodes the switch had placed stayed, and
+    // the rest (a learned projection's diamond, which no layout saves) went to
+    // show_graph's places, on Montague onto the Learning Mechanism.
+    if (other || layoutStyle !== "showgraph" || !useModelStore.getState().autoLayout) return;
     const { nodes, edges, setNodes } = useModelStore.getState();
     const laid = applyLayout("showgraph", nodes, edges, { direction });
     setNodes(

@@ -218,6 +218,25 @@ async function views(page: Page): Promise<{ value: string; label: string }[]> {
   );
 }
 
+/**
+ * The spacing each layout's baseline was measured at: Layered's compact,
+ * show_graph's own (Medium). One setting since #913, whose default is Medium
+ * for both, and the suite keeps Compact (test-base.ts); so it is set here to
+ * the layout's own as it is chosen.
+ */
+const SPACING = { layered: "compact", showgraph: "standard" } as const;
+let spacingNow: string | null = null;
+
+async function setSpacing(page: Page, value: string) {
+  if (spacingNow === value) return;
+  await page.getByTestId("settings-button").click();
+  await page.getByTestId("settings-section-appearance").click();
+  await page.getByTestId("setting-graph-layout-spacing").selectOption(value);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("settings-panel")).toHaveCount(0);
+  spacingNow = value;
+}
+
 /** Lay the view out afresh in `style`; Layered runs Bottom-Up, as show_graph does. */
 async function setLayout(page: Page, style: "layered" | "showgraph") {
   const sel = layoutSelect(page);
@@ -226,6 +245,8 @@ async function setLayout(page: Page, style: "layered" | "showgraph") {
   // slightly differently otherwise, and a borderline wiggle comes and goes).
   if (style === "layered" && (await sel.inputValue()) !== "showgraph") await setLayout(page, "showgraph");
   if (style === "showgraph" && (await sel.inputValue()) !== "layered") await setLayout(page, "layered");
+  // After the other layout, which set its own.
+  await setSpacing(page, SPACING[style]);
   if (style === "showgraph") {
     // show_graph's description is fetched, then the relayout lands. A view
     // drawing the same graph as the last reuses the layout and fetches nothing,
@@ -309,6 +330,7 @@ async function measure(page: Page, dots?: { gv: Graphviz; all: string[] }): Prom
 }
 
 test("nothing hidden: representative models hold the line on overlaps, wiggles and hooks", { tag: "@ci" }, async ({ page, request }) => {
+  spacingNow = null; // a fresh page has the suite's Compact
   test.setTimeout(8 * 60_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/");

@@ -1442,6 +1442,15 @@ def load_model(request: LoadModelRequest):
     t2 = time.time()
     _seed_library_layout(path)
     layout, labels, bundle, sidecars = _sidecar_payload(path)
+    # #914: an automatic style saved with the model.
+    try:
+        from app.services.layout import automatic_builtin, automatic_style
+
+        model["automaticStyle"] = automatic_style(str(path))
+        model["automaticBuiltIn"] = automatic_builtin(str(path))
+    except Exception:  # noqa: BLE001 — never fails an open
+        model["automaticStyle"] = None
+        model["automaticBuiltIn"] = None
     standardized = is_standardized_format(source)
     issues = detect_format_issues(source) if not standardized else []
     t3 = time.time()
@@ -4370,6 +4379,59 @@ def _layout_update(file_path: str | Path) -> dict | None:
         return reference_layout.check(str(file_path), bundled, working_copies.working_copies_dir())
     except Exception:  # noqa: BLE001 — a question must never fail an open
         return None
+
+
+class AutomaticStyleRequest(BaseModel):
+    file_path: str
+    #: The style, or None to stop keeping one with the model.
+    style: dict | None = None
+
+
+@router.post("/model/automatic-style")
+def save_automatic_style(request: AutomaticStyleRequest):
+    """Automatic ▾ ▸ a style of your own ▸ Save with this model (#914): keep
+    it beside the model, in its layout file, for people it is shared with."""
+    from app.services.layout import set_automatic_style
+
+    if not Path(request.file_path).exists():
+        raise HTTPException(status_code=404, detail=f"File not found: {request.file_path}")
+    try:
+        set_automatic_style(request.file_path, request.style)
+    except OSError as e:
+        raise HTTPException(status_code=500, detail=f"Couldn't save the style with the model: {e}")
+    return {"status": "ok"}
+
+
+@router.get("/model/library-layout")
+def get_library_layout(file_path: str):
+    """Whether the model has a Library layout PsyNeuView ships, its file, and
+    whether a developer can save one here (#913)."""
+    from app.services import library_layout
+
+    return library_layout.status(_bundled_layout_for(file_path))
+
+
+class SaveLibraryLayoutRequest(BaseModel):
+    file_path: str
+    positions: dict[str, dict[str, float]]
+
+
+@router.post("/model/save-library-layout")
+def save_library_layout(request: SaveLibraryLayoutRequest):
+    """Custom ▾ ▸ Save as this model's Library layout… (#913, Developer mode):
+    write the arrangement into PsyNeuView's own shipped file for the model, in
+    the checkout it runs from. Never into PsyNeuLink's files."""
+    from app.services import library_layout
+
+    bundled = _bundled_layout_for(request.file_path)
+    if bundled is None or not bundled.is_file():
+        raise HTTPException(status_code=409, detail="This model has no Library layout.")
+    try:
+        return library_layout.save(bundled, request.positions)
+    except PermissionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except (OSError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=f"Couldn't save the Library layout: {e}")
 
 
 class ReferenceLayoutAnswer(BaseModel):

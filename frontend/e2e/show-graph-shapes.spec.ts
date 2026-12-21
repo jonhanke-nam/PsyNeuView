@@ -256,6 +256,10 @@ async function chooseLayout(page: Page, mode: "Auto" | "Like show_graph" | "Cust
 
 test("with learning shown: each projection that learns is show_graph's diamond, at its proportions, in every layout", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(5 * 60_000);
+  // At the default spacing (Medium since #913, show_graph's own), not the
+  // suite's Compact (test-base.ts): compacted, show_graph's arrangement put a
+  // diamond on its own projection in Montague's.
+  await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutSpacing", "standard"));
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto("/");
   await closePalette(page);

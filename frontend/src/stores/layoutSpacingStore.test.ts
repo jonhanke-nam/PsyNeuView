@@ -20,9 +20,9 @@ function extent(laid: Node[]) {
 describe("Spacing between nodes (#278)", () => {
   beforeEach(() => useLayoutSpacingStore.setState({ spacing: DEFAULT_LAYOUT_SPACING }));
 
-  it("defaults to Compact for Layered and show_graph's own for Standard", () => {
+  it("defaults to show_graph's spacing (Medium) for Standard, #913, and for show_graph", () => {
     expect(DEFAULT_LAYOUT_SPACING).toBe("default");
-    expect(spacingFactor("layered", "default")).toBeLessThan(1);
+    expect(spacingFactor("layered", "default")).toBe(1);
     expect(spacingFactor("showgraph", "default")).toBe(1);
     expect(spacingFactor("layered", "compact")).toBe(spacingFactor("showgraph", "compact"));
     expect(spacingFactor("layered", "standard")).toBe(1);
@@ -40,12 +40,12 @@ describe("Spacing between nodes (#278)", () => {
     expect(compact.w).toBeLessThan(roomy.w);
   });
 
-  it("makes Layered compact by default", () => {
-    const laid = (spacing: "default" | "compact") => {
+  it("spaces Standard as show_graph does (Medium) by default (#913)", () => {
+    const laid = (spacing: "default" | "standard") => {
       useLayoutSpacingStore.setState({ spacing });
       return extent(applyLayout("layered", nodes, edges, { direction: "TB", ioRows: "off" }));
     };
-    expect(laid("default")).toEqual(laid("compact"));
+    expect(laid("default")).toEqual(laid("standard"));
   });
 
   it("keeps nodes apart even when compact", () => {

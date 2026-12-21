@@ -1,6 +1,9 @@
 /**
  * Moving a node on a read-only PsyNeuLink Library model is an Undo step,
- * each move its own (#607).
+ * each move its own (#607). The first move makes a custom layout of the
+ * user's own, "Custom 1", and the Library layout keeps its positions and
+ * stays in Custom ▾ (#913, owner 2026-12-19); undoing that move takes
+ * "Custom 1" away again.
  *
  * Found on rc3: the horse race opened from the PsyNeuLink Library, WORDS
  * HIDDEN moved twice, and ⌘Z said "Nothing to undo". A move that changed
@@ -81,10 +84,17 @@ async function drag(page: Page, name: string, dx: number, dy: number) {
   expect(resp.ok(), `save-layout: ${resp.status()}`).toBe(true);
 }
 
+/** The text of the model's Library layout file (the first, "Default"), as PsyNeuView keeps it. */
+async function libraryLayoutText(page: Page, model: string): Promise<string | null> {
+  const r = await page.request.post("/api/model/sidecars/layout-file", { data: { file_path: model, name: "Default" } });
+  expect(r.ok(), `layout-file: ${r.status()}`).toBe(true);
+  return ((await r.json()) as { content: string | null }).content;
+}
+
 const undoButton = (page: Page) => page.getByTestId("undo-button");
 const undoTip = `Undo: Moved node ${NODE} (${modLabel("z")})`;
 
-test("a Library model's node moves are each an Undo step, and only PsyNeuView's layout file is written (#607)", { tag: "@ci" }, async ({ page }) => {
+test("a Library model's node moves are each an Undo step, kept in a custom layout of your own, and only PsyNeuView's layout files are written (#607, #913)", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(180_000);
   const { root, model } = await libraryTree(page);
   const original = readFileSync(model);
@@ -113,15 +123,26 @@ test("a Library model's node moves are each an Undo step, and only PsyNeuView's 
     }, { timeout: 15_000 }).toEqual({ dx: 340, dy: 0 });
 
     const start = (await placeOf(page, NODE))!;
+    const shipped = await libraryLayoutText(page, model);
+    expect(shipped, "the Library layout is there").not.toBeNull();
+    await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom");
     await drag(page, NODE, 0, 90);
     const first = (await placeOf(page, NODE))!;
     expect(first, "the first move moved it").not.toEqual(start);
     await expect(undoButton(page)).toHaveAttribute("data-tip", undoTip);
+    // #913: the move made a custom layout of the user's own, now shown.
+    await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom: Custom 1");
 
     await drag(page, NODE, 120, 0);
     const second = (await placeOf(page, NODE))!;
     expect(second, "the second move moved it").not.toEqual(first);
     await expect(undoButton(page)).toHaveAttribute("data-tip", undoTip);
+
+    // Neither move changed the Library layout, which Custom ▾ still offers.
+    expect(await libraryLayoutText(page, model), "the Library layout is unchanged").toBe(shipped);
+    await page.getByTestId("layout-custom-menu-button").click();
+    await expect(page.getByTestId("custom-layout-option-Default")).toContainText("Library layout");
+    await page.keyboard.press("Escape");
 
     // ⌘Z from the graph, as the owner pressed it: the second move goes, then the first.
     await canvasNode(page, NODE).first().click();
@@ -132,6 +153,8 @@ test("a Library model's node moves are each an Undo step, and only PsyNeuView's 
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => placeOf(page, NODE), { timeout: 10_000 }).toEqual(start);
     await expect(undoButton(page)).not.toHaveAttribute("data-tip", undoTip);
+    // Undoing the first move took "Custom 1" away: the Library layout shows, as shipped.
+    await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom");
 
     // The code is still read only.
     await tryToType(page);

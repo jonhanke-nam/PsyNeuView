@@ -77,6 +77,8 @@ NOT_MODEL_WRITES: dict[tuple[str, str, str], str] = {
     ("services/labels.py", "save_labels", "write_text"): "labels sidecar",
     ("services/layout.py", "save_layout", "write_text"): "layout sidecar",
     ("services/layout.py", "stamp_demo_origin", "write_text"): "layout sidecar",
+    ("services/layout.py", "set_automatic_style", "write_text"): "an automatic style kept in the model's layout sidecar (#914)",
+    ("services/library_layout.py", "save", "write_text"): "PsyNeuView's own shipped Library layout and its earlier-layouts list, in the checkout (#913 developer save)",
     ("services/sidecar_copy.py", "_copy_layout", "shutil.copyfile"): "layout sidecar",
     ("services/sidecar_copy.py", "_copy_layout", "write_text"): "layout sidecar",
     ("services/sidecar_copy.py", "_copy_index", "shutil.copyfile"): "sidecar index",

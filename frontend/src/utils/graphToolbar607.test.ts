@@ -4,7 +4,7 @@ import {
   listedLayoutStyles,
   useGraphLayoutDefaultStore,
 } from "@/stores/graphLayoutDefaultStore";
-import { customButtonText, layoutName, layoutNameProblem, needsFirstName, FIRST_LAYOUT_NAME } from "./customLayouts";
+import { customButtonText, layoutName, layoutNameProblem, needsFirstName, nextCustomName, FIRST_LAYOUT_NAME } from "./customLayouts";
 import { MODEL_LAYOUT_STYLE_KEY, modelLayoutChoice, stylesInUse } from "@/stores/modelLayoutStyleStore";
 import { applyModelLayoutChoice, setModelDirection, setModelStyle, modelHasOwnStyle } from "./modelLayoutChoice";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -29,9 +29,9 @@ const view = (layouts: { name: string; label?: string; active?: boolean; missing
 
 describe("the switch's words", () => {
   it("Automatic alone in the default style, named otherwise", () => {
-    expect(automaticButtonText("showgraph", "showgraph")).toBe("Automatic");
-    expect(automaticButtonText("layered", "showgraph")).toBe("Automatic: Layered");
-    expect(automaticButtonText("showgraph", "layered")).toBe("Automatic: Standard");
+    expect(automaticButtonText("layered", "layered")).toBe("Automatic");
+    expect(automaticButtonText("radial", "layered")).toBe("Automatic: Radial");
+    expect(automaticButtonText("layered", "radial")).toBe("Automatic: Standard");
   });
 
   it("Custom names the layout in use only once there are two", () => {
@@ -146,5 +146,12 @@ describe("view options are remembered across launches (#607)", () => {
     expect(s.edgeRouting).toBe("spline");
     expect(typeof s.arrowheadSize).toBe("number");
     expect(s.showDimensions).toBe(true);
+  });
+});
+
+describe("a move on the Library layout makes a custom layout of your own (#913)", () => {
+  it("is called the first Custom N not taken", () => {
+    expect(nextCustomName(["Library layout"])).toBe("Custom 1");
+    expect(nextCustomName(["Library layout", "custom 1", "Custom 3"])).toBe("Custom 2");
   });
 });

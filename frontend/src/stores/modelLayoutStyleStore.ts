@@ -23,6 +23,8 @@ export const MODEL_LAYOUT_STYLE_KEY = "psyneuview.graph.layoutStyleByModel";
 export interface ModelLayoutChoice {
   style?: LayoutStyle;
   direction?: GraphDirection;
+  /** A style of your own (#914), by id; `style` is the built-in it is based on. */
+  userStyle?: string;
 }
 
 const DIRECTIONS: GraphDirection[] = ["TB", "BT", "LR", "RL"];
@@ -52,6 +54,7 @@ export function modelLayoutChoice(path: string | null | undefined): ModelLayoutC
   return {
     ...(isLayoutStyle(got.style) ? { style: got.style } : {}),
     ...(got.direction && DIRECTIONS.includes(got.direction) ? { direction: got.direction } : {}),
+    ...(typeof got.userStyle === "string" && got.userStyle ? { userStyle: got.userStyle } : {}),
   };
 }
 
@@ -60,6 +63,7 @@ export function rememberModelLayoutChoice(path: string | null | undefined, choic
   if (!path) return;
   const all = readAll();
   all[path] = { ...all[path], ...choice };
+  if ("userStyle" in choice && !choice.userStyle) delete all[path].userStyle;
   writeAll(all);
 }
 

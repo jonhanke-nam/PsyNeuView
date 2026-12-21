@@ -209,8 +209,8 @@ async function expectAllNodesInView(page: Page) {
 
 /** Open the demo in Auto, Like show_graph, with show_graph's answer held until `release`. */
 async function openInAutoWithShowGraphHeld(page: Page) {
-  // No saved choice of layout: models open Like show_graph (#24).
-  await page.addInitScript(() => localStorage.removeItem("psyneuview.graph.layoutDefault"));
+  // Models open in show_graph's arrangement: since #913 a developer style, chosen here (the default is Standard).
+  await page.addInitScript(() => localStorage.setItem("psyneuview.graph.layoutDefault", "showgraph"));
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
   let answered!: () => void;

@@ -15,10 +15,13 @@ import { DialogHeader } from "@/components/common/dialog/DialogHeader";
 import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { Button } from "@/components/common/Button";
 import { DIALOG_SCRIM_BOTTOM } from "@/constants/zLayers";
-import { FIRST_LAYOUT_NAME, layoutNameProblem } from "@/utils/customLayouts";
+import { FIRST_LAYOUT_NAME, SHOW_GRAPH_LAYOUT_NAME, layoutNameProblem } from "@/utils/customLayouts";
 
 interface Props {
-  mode: "new" | "rename";
+  /** "showgraph": a new layout from show_graph's arrangement (#913). */
+  mode: "new" | "rename" | "showgraph";
+  /** What the layout in use is called until named: "Original", or "Library layout" (#913). */
+  firstDefault?: string;
   /** For Rename: the name it has now. */
   current?: string;
   /** For New: the layout in use has no name yet, so it is named too. */
@@ -38,9 +41,9 @@ const inputStyle = {
   boxSizing: "border-box" as const,
 };
 
-export function CustomLayoutNameDialog({ mode, current, nameFirst = false, taken, onSubmit, onCancel }: Props) {
-  const [name, setName] = useState(mode === "rename" ? current ?? "" : "");
-  const [first, setFirst] = useState(FIRST_LAYOUT_NAME);
+export function CustomLayoutNameDialog({ mode, current, nameFirst = false, firstDefault = FIRST_LAYOUT_NAME, taken, onSubmit, onCancel }: Props) {
+  const [name, setName] = useState(mode === "rename" ? current ?? "" : mode === "showgraph" ? SHOW_GRAPH_LAYOUT_NAME : "");
+  const [first, setFirst] = useState(firstDefault);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -61,7 +64,7 @@ export function CustomLayoutNameDialog({ mode, current, nameFirst = false, taken
     setBusy(false);
     if (ok) onCancel();
   };
-  const title = mode === "new" ? "New custom layout" : "Rename custom layout";
+  const title = mode === "new" ? "New custom layout" : mode === "showgraph" ? "New custom layout from show_graph" : "Rename custom layout";
 
   return (
     <div
@@ -104,6 +107,12 @@ export function CustomLayoutNameDialog({ mode, current, nameFirst = false, taken
               A new layout of this model's nodes, starting where they are now. Switch between your layouts in Custom ▾.
             </p>
           )}
+          {mode === "showgraph" && (
+            <p style={{ margin: "0 0 12px" }}>
+              A new layout with every node where PsyNeuLink's show_graph places it. Move nodes in it as in any custom
+              layout; switch between your layouts in Custom ▾.
+            </p>
+          )}
           {nameFirst && (
             <>
               <label htmlFor="custom-layout-first-name" style={{ display: "block", marginBottom: 4 }}>
@@ -121,7 +130,7 @@ export function CustomLayoutNameDialog({ mode, current, nameFirst = false, taken
             </>
           )}
           <label htmlFor="custom-layout-name" style={{ display: "block", marginBottom: 4 }}>
-            {mode === "new" ? (nameFirst ? "Name for the new layout" : "Name") : "New name"}
+            {mode !== "rename" ? (nameFirst ? "Name for the new layout" : "Name") : "New name"}
           </label>
           <input
             id="custom-layout-name"
@@ -129,7 +138,7 @@ export function CustomLayoutNameDialog({ mode, current, nameFirst = false, taken
             data-testid="custom-layout-name-input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={mode === "new" ? "Talk version" : undefined}
+            placeholder={mode !== "rename" ? "Talk version" : undefined}
             aria-invalid={nameProblem ? true : undefined}
             style={{ ...inputStyle, marginBottom: nameProblem ? 4 : 16 }}
           />
@@ -139,7 +148,7 @@ export function CustomLayoutNameDialog({ mode, current, nameFirst = false, taken
               Cancel
             </Button>
             <Button kind="primary" onClick={() => void submit()} disabled={!canSubmit} data-testid="custom-layout-name-ok">
-              {mode === "new" ? "Make layout" : "Rename"}
+              {mode !== "rename" ? "Make layout" : "Rename"}
             </Button>
           </div>
         </div>

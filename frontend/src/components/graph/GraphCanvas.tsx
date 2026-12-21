@@ -40,6 +40,7 @@ import { layoutSizeOverride, withRoom, withoutRoom } from "@/utils/expandRoom";
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT, selectExecPath } from "@/stores/modelStore";
 import { clearDroppedNodes, dropOverlapNotice, overlapNotice, separateOverlappingNodes } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
+import { leaveLibraryLayout, onLibraryLayout } from "@/utils/customLayouts";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -1169,10 +1170,18 @@ export function GraphCanvas() {
         // changes only positions was dropped as a repeat of the one before;
         // and the canvas's nodes, not the store's, which the drop hasn't
         // reached yet, so the step has the node where it was dropped.
-        recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
-
-        if (filePath) {
-          saveLayoutDebounced(filePath, currentNodes, dragged.map((n) => n.id));
+        const movedIds = dragged.map((n) => n.id);
+        if (filePath && onLibraryLayout()) {
+          // #913: a move never changes the Library layout. It becomes a custom
+          // layout of the user's own, one Undo step with the move; then the
+          // move (and any shaped arrows) is saved to that layout as usual.
+          void leaveLibraryLayout(`Moved node ${label}`, currentNodes).then((made) => {
+            if (!made) recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
+            saveLayoutDebounced(filePath, currentNodes, movedIds);
+          });
+        } else {
+          recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
+          if (filePath) saveLayoutDebounced(filePath, currentNodes, movedIds);
         }
       } finally {
         // The drag is in the store now: what waited for it can redraw (#501).

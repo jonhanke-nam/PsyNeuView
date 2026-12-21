@@ -278,7 +278,7 @@ async function layeredLanded(page: Page) {
 interface MeasureOptions {
   /** Judge each model once, arranged by this instead. */
   flip?: (page: Page) => Promise<void>;
-  /** The automatic layout the models open in: Like show_graph (the default) or Layered. */
+  /** The automatic layout the models open in: Like show_graph (the default; for rc5 still, #913) or Standard (id "layered"). */
   auto?: "showgraph" | "layered";
   /** Judge only the automatic layout, not a saved layout a model opens on. */
   autoOnly?: boolean;
@@ -292,7 +292,7 @@ interface MeasureOptions {
 async function measureAll(page: Page, models: string[], options: MeasureOptions = {}): Promise<Measured[]> {
   const { flip, auto = "showgraph", autoOnly = false } = options;
   const landed = auto === "layered" ? layeredLanded : showGraphLanded;
-  const autoName = auto === "layered" ? "Layered" : "Like show_graph";
+  const autoName = auto === "layered" ? "Standard" : "Like show_graph";
   const gv = await Graphviz.load();
   const captured = capture(page);
   const results: Measured[] = [];
@@ -324,6 +324,9 @@ async function measureAll(page: Page, models: string[], options: MeasureOptions 
     // the default, show_graph's arrangement.
     const custom = layoutSwitchFrom(page, "custom");
     const saved = await custom.isVisible().catch(() => false);
+    // EGO's own Automatic is show_graph's arrangement (its shipped layout
+    // names it, #913 choice 2): pick the style under test for it.
+    if (!saved && (await layoutSelect(page).inputValue()) !== auto) await layoutSelect(page).selectOption(auto);
     if (!saved) await landed(page);
     if (!saved || !autoOnly) {
       await judgeNow(file, saved ? "as opened (saved layout)" : `as opened (${autoName})`, loadsBefore, dotsBefore);
@@ -350,7 +353,7 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
     await closePalette(page);
   });
 
-  test("the default layout is Like show_graph, bottom-to-top", { tag: "@ci" }, async ({ page }) => {
+  test("the default layout is Like show_graph, bottom-to-top (for rc5, #913)", { tag: "@ci" }, async ({ page }) => {
     await openModel(page, "stroop_reference_basic.py");
     await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-style", "showgraph");
     await page.getByTestId("layout-automatic-menu-button").click();
@@ -611,13 +614,16 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
       expect(centerY(after.get(others[0].name)!), `not below ${level}'s inputs`).toBeLessThanOrEqual(centerY(after.get(input.name)!) + 2);
     }
     // The frame itself goes where it is dragged, its members with it.
+    // By its name, in its top row: under Standard (#913) the frame's top
+    // corner can be a member's, which keeps to its row and doesn't move it.
     const frame = page.getByTestId("graph-canvas").locator(".react-flow__node-compositionNode").first();
-    const fb = (await frame.boundingBox())!;
+    const nb = (await frame.getByTestId("composition-frame-name").first().boundingBox())!;
+    const [gx, gy] = [nb.x + Math.min(20, nb.width / 2), nb.y + nb.height / 2];
     before = await boxesOf(page, nodes);
-    await page.mouse.move(fb.x + 40, fb.y + 12);
+    await page.mouse.move(gx, gy);
     await page.mouse.down();
-    await page.mouse.move(fb.x + 40, fb.y + 112, { steps: 6 });
-    await page.mouse.move(fb.x + 40, fb.y + 212, { steps: 6 });
+    await page.mouse.move(gx, gy + 100, { steps: 6 });
+    await page.mouse.move(gx, gy + 200, { steps: 6 });
     await page.mouse.up();
     after = await boxesOf(page, nodes);
     expect(after.get(input.name)!.y - before.get(input.name)!.y, "frame dragged down with its members").toBeGreaterThan(100);

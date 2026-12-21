@@ -25,6 +25,7 @@
 
 import { useGraphSettings, EDGE_ROUTING_OPTIONS } from "@/stores/graphSettingsStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { rebuildGraph } from "@/utils/graphView";
 import { Button } from "@/components/common/Button";
@@ -196,19 +197,28 @@ export function LinesMenu() {
   const menu = useGraphMenu();
   useDismiss(menu.open, menu.close);
   const g = useGraphSettings();
+  // #914: a style of your own arranging the model may set the line style.
+  const active = useUserLayoutStylesStore((s) => s.active);
+  const autoLayout = useModelStore((s) => s.autoLayout);
+  const styleLines = autoLayout && active?.lines ? active : null;
   return (
     <div ref={menu.rootRef} style={{ position: "relative", display: "inline-block" }}>
       <GraphMenuButton menu={menu} label="Lines" tip="How lines are drawn: their style, arrowheads, names and spacing" testId="graph-lines-button" />
       <GraphMenuPanel menu={menu} title="Lines" role="dialog" data-testid="graph-lines-menu" width={340}>
         {(close) => (
           <Group>
-            <Choice label="Style" hint="How lines run between nodes" htmlFor="graph-view-option-edge-style">
+            <Choice
+              label="Style"
+              hint={styleLines ? `Set by your automatic style "${styleLines.name}"` : "How lines run between nodes"}
+              htmlFor="graph-view-option-edge-style"
+            >
               <select
                 id="graph-view-option-edge-style"
                 data-testid="graph-view-option-edge-style"
-                value={g.edgeRouting}
+                value={styleLines?.lines ?? g.edgeRouting}
+                disabled={!!styleLines}
                 onChange={(e) => g.setEdgeRouting(e.target.value as typeof g.edgeRouting)}
-                style={selectStyle(true)}
+                style={selectStyle(!styleLines)}
               >
                 {EDGE_ROUTING_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value} title={o.hint}>

@@ -62,6 +62,19 @@ const TUTORIALS_FOLDED_KEY = "psyneuview.tutorials.foldedSections";
  */
 const LAYOUT_DEFAULT_KEY = "psyneuview.graph.layoutDefault";
 /**
+ * The one-time move of show_graph choices to Standard (#913): the harness's
+ * seeded keys make every test look like an existing user, so it is marked
+ * done, and specs that pick show_graph's arrangement (a developer style now)
+ * keep it. A spec about the move clears the key in its own `addInitScript`.
+ */
+const STANDARD_MIGRATED_KEY = "psyneuview.graph.standardMigrated";
+/**
+ * Spacing between nodes (#278). Standard's default spacing became show_graph's
+ * (Medium) in #913; the suite's positions were written against Layered's
+ * compact default, so it keeps Compact unless a spec asks otherwise.
+ */
+const LAYOUT_SPACING_KEY = "psyneuview.graph.layoutSpacing";
+/**
  * Keep inputs on the bottom and outputs on top (#219). On in automatic
  * layouts by default, which moves nodes in Layered layouts the suite's
  * positions were written against, so the suite has it off unless a spec asks
@@ -150,6 +163,14 @@ async function expandOpenMenuSections(page: import("@playwright/test").Page) {
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "layered");
   }, LAYOUT_DEFAULT_KEY);
+  // #913: the move to Standard already done, and the suite's spacing (see above).
+  await page.addInitScript(
+    ([migratedKey, spacingKey]) => {
+      if (localStorage.getItem(migratedKey) === null) localStorage.setItem(migratedKey, "1");
+      if (localStorage.getItem(spacingKey) === null) localStorage.setItem(spacingKey, "compact");
+    },
+    [STANDARD_MIGRATED_KEY, LAYOUT_SPACING_KEY] as const,
+  );
   // #219: inputs and outputs left where the layout puts them (see above).
   await page.addInitScript((key) => {
     if (localStorage.getItem(key) === null) localStorage.setItem(key, "off");
@@ -336,8 +357,8 @@ export function graphMenuButtonFor(optionTestId: string): string {
   if (["names", "elements", "types", "roles", "dims", "order", "expand-all", "collapse-all", "style-node-outlines-link", "toolbar-show-ports"].includes(id))
     return "graph-nodes-button";
   if (["edge-style", "arrows", "line-names", "bundle-edges", "scheduling-arrows"].includes(id) || (id.startsWith("style-") && id !== "style-node-outlines-link")) return "graph-lines-button";
-  if (id === "direction" || id.startsWith("layout-style-option-")) return "layout-automatic-menu-button";
-  if (["flip-x", "flip-y", "layout-reset", "layout-menu-tidy-io-rows", "custom-layout-new"].includes(id)) return "layout-custom-menu-button";
+  if (id === "direction" || id.startsWith("layout-style-option-") || id.startsWith("layout-user-style-option-") || id === "layout-style-new" || id === "layout-style-edit") return "layout-automatic-menu-button";
+  if (["flip-x", "flip-y", "layout-reset", "layout-menu-tidy-io-rows", "custom-layout-new", "custom-layout-from-show-graph", "layout-save-library-layout"].includes(id)) return "layout-custom-menu-button";
   throw new Error(`no graph toolbar menu holds ${optionTestId}`);
 }
 
@@ -364,6 +385,16 @@ export async function pickLayoutStyle(page: Page, style: string) {
  * style the model is drawn in, and picking one. `options` lists the styles
  * Automatic ▾ offers.
  */
+/**
+ * In Automatic, arrange in Standard (#913). EGO's own Automatic is show_graph's
+ * arrangement (its shipped layout names it, the owner's choice 2); a spec about
+ * Standard picks it. A Custom layout is left as it is.
+ */
+export async function standardIfAutomatic(page: Page) {
+  const sw = page.getByTestId("layout-switch");
+  if ((await sw.getAttribute("data-mode")) === "auto") await layoutStyleControl(page).selectOption("layered");
+}
+
 export function layoutStyleControl(page: Page) {
   const sw = page.getByTestId("layout-switch");
   return {

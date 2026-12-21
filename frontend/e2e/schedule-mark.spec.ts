@@ -205,7 +205,8 @@ for (const [model, layout] of SIGNED.flatMap((m) => LAYOUTS.map((l) => [m, l] as
   test(`red signs stay readable zoomed out, and hide nothing: ${path.basename(model)}, ${layout}`, { tag: ["@ci"] }, async ({ page }) => {
     await page.addInitScript((l) => {
       for (const k of ["layoutDefault", "ioRows"]) localStorage.removeItem(`psyneuview.graph.${k}`);
-      if (l === "layered") localStorage.setItem("psyneuview.graph.layoutDefault", l);
+      // show_graph's arrangement is a developer style since #913, chosen here.
+      localStorage.setItem("psyneuview.graph.layoutDefault", l === "layered" ? "layered" : "showgraph");
     }, layout);
     const file = path.join(mkdtempSync(path.join(tmpdir(), "signs799-")), path.basename(model));
     writeFileSync(file, readFileSync(path.join("../backend", model), "utf8") + EVERY);

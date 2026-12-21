@@ -19,10 +19,13 @@
  * What each does is in utils/customLayouts.ts.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useModelStore } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useLibraryLayoutStore } from "@/stores/libraryLayoutStore";
+import { useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
+import { useShowGraphTabStore } from "@/stores/showGraphTabStore";
 import {
   automaticButtonText,
   listedLayoutStyles,
@@ -30,12 +33,17 @@ import {
 } from "@/stores/graphLayoutDefaultStore";
 import {
   chooseAutomaticStyle,
+  chooseUserStyle,
   chooseDirection,
   customButtonText,
   customLayouts,
   deleteCustomLayout,
+  FIRST_LAYOUT_NAME,
+  LIBRARY_LAYOUT_NAME,
   layoutName,
   makeCustomLayout,
+  makeShowGraphLayout,
+  saveLibraryLayout,
   needsFirstName,
   renameCustomLayout,
   runCustomAction,
@@ -48,10 +56,21 @@ import { useDismiss } from "@/components/common/dialog/useDismiss";
 import { openSettings } from "@/components/common/settings/sections";
 import { ActionRow, Choice, GraphMenuPanel, Group, PickRow, hintStyle, selectStyle, useGraphMenu, type GraphMenuState } from "./graphMenuParts";
 import { CustomLayoutNameDialog } from "./CustomLayoutNameDialog";
+import { AutomaticStyleDialog } from "./AutomaticStyleDialog";
 
 const CUSTOM_TIP = "Your own node positions. Kept automatically as you move nodes; switch to Automatic and back without losing them.";
 
+/** What the model's first custom layout is called until named: "Library layout" for one PsyNeuView ships (#913). */
+function useFirstLayoutName(): string {
+  return useLibraryLayoutStore((s) => s.info?.shipped) ? LIBRARY_LAYOUT_NAME : FIRST_LAYOUT_NAME;
+}
+
 export function LayoutSwitch() {
+  const filePath = useModelStore((s) => s.filePath);
+  useEffect(() => {
+    void useLibraryLayoutStore.getState().refresh(filePath);
+  }, [filePath]);
+  const first = useFirstLayoutName();
   const auto = useModelStore((s) => s.autoLayout);
   const sidecars = useModelStore((s) => s.sidecars);
   const style = useGraphSettings((s) => s.layoutStyle);
@@ -62,8 +81,15 @@ export function LayoutSwitch() {
   useDismiss(customMenu.open, customMenu.close);
   const autoHalf = useRef<HTMLDivElement | null>(null);
   const customHalf = useRef<HTMLDivElement | null>(null);
-  const autoText = automaticButtonText(style, defaultStyle);
-  const customText = customButtonText(sidecars);
+  // #914: a style of your own is named, unless it is the default.
+  const activeOwn = useUserLayoutStylesStore((s) => s.active);
+  const defaultOwn = useGraphLayoutDefaultStore((s) => s.userStyle);
+  const autoText = activeOwn
+    ? activeOwn.id === defaultOwn
+      ? "Automatic"
+      : `Automatic: ${activeOwn.name}`
+    : automaticButtonText(style, defaultOwn ? "" as typeof defaultStyle : defaultStyle);
+  const customText = customButtonText(sidecars, first);
 
   return (
     <div
@@ -176,8 +202,16 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
   const style = useGraphSettings((s) => s.layoutStyle);
   const direction = useGraphSettings((s) => s.direction);
   const defaultStyle = useGraphLayoutDefaultStore((s) => s.style);
+  const defaultUserStyle = useGraphLayoutDefaultStore((s) => s.userStyle);
   const developerMode = useUIStore((s) => s.developerMode);
-  const styles = listedLayoutStyles(developerMode, [style, defaultStyle]);
+  // #914: your own styles, and one saved with this model.
+  const mine = useUserLayoutStylesStore((s) => s.styles);
+  const modelStyle = useUserLayoutStylesStore((s) => s.modelStyle);
+  const active = useUserLayoutStylesStore((s) => s.active);
+  const [editing, setEditing] = useState<{ startWith: string | null } | null>(null);
+  const withModel = modelStyle && modelStyle.filePath === filePath && !mine.some((m) => m.id === modelStyle.style.id) ? modelStyle.style : null;
+  const showGraphTab = useShowGraphTabStore((s) => s.shown);
+  const styles = listedLayoutStyles(developerMode, [style, defaultStyle], showGraphTab);
   const layered = style === "layered";
   return (
     <>
@@ -190,24 +224,63 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
             tag={s.id === defaultStyle ? "(default)" : undefined}
             hint={s.hint}
             developer={s.developer}
-            picked={s.id === style}
+            picked={!active && s.id === style}
             onPick={() => void chooseAutomaticStyle(s.id)}
           />
         ))}
       </Group>
+      {(mine.length > 0 || withModel) && (
+        <Group title="My styles">
+          {[...mine, ...(withModel ? [withModel] : [])].map((u) => (
+            <PickRow
+              key={u.id}
+              testId={`layout-user-style-option-${u.id}`}
+              label={u.name}
+              tag={
+                u === withModel
+                  ? "(saved with this model)"
+                  : u.id === defaultUserStyle
+                    ? "(default)"
+                    : modelStyle?.filePath === filePath && modelStyle?.style.id === u.id
+                      ? "(saved with this model)"
+                      : undefined
+              }
+              hint={`Your style, based on ${u.basedOn === "layered" ? "Standard" : u.basedOn === "radial" ? "Radial" : "Force"}`}
+              picked={active?.id === u.id}
+              onPick={() => void chooseUserStyle(u.id)}
+            />
+          ))}
+        </Group>
+      )}
+      <Group>
+        <ActionRow
+          testId="layout-style-new"
+          label="New automatic style…"
+          hint="Your own recipe: Standard's settings, changed where you want"
+          onClick={() => setEditing({ startWith: null })}
+        />
+        <ActionRow
+          testId="layout-style-edit"
+          label="Edit automatic styles…"
+          hint="Change, rename or delete your styles"
+          disabledReason={mine.length === 0 ? "You have no styles of your own yet" : null}
+          onClick={() => setEditing({ startWith: active && mine.some((m) => m.id === active.id) ? active.id : mine[0]?.id ?? null })}
+        />
+      </Group>
+      {editing && <AutomaticStyleDialog startWith={editing.startWith} onClose={() => setEditing(null)} />}
       <Group>
         <Choice
           label="Direction"
-          hint={layered ? "Which way the Layered style runs" : "For the Layered style only"}
+          hint={active ? `Set by your style "${active.name}"` : layered ? "Which way the Standard style runs" : "For the Standard style only"}
           htmlFor="graph-view-option-direction"
         >
           <select
             id="graph-view-option-direction"
             data-testid="graph-view-option-direction"
-            value={direction}
-            disabled={!layered || !filePath}
+            value={active?.direction ?? direction}
+            disabled={!layered || !filePath || !!active}
             onChange={(e) => void chooseDirection(e.target.value as GraphDirection)}
-            style={selectStyle(layered)}
+            style={selectStyle(layered && !active)}
           >
             <option value="TB">{"↓"} Top-down</option>
             <option value="BT">{"↑"} Bottom-up</option>
@@ -234,14 +307,17 @@ function AutomaticMenuBody({ close }: { close: () => void }) {
   );
 }
 
-type Naming = { mode: "new"; nameFirst: boolean } | { mode: "rename"; name: string; current: string };
+type Naming = { mode: "new" | "showgraph"; nameFirst: boolean } | { mode: "rename"; name: string; current: string };
 
 function CustomMenuBody({ close }: { close: () => void }) {
   const auto = useModelStore((s) => s.autoLayout);
   const sidecars = useModelStore((s) => s.sidecars);
   const [naming, setNaming] = useState<Naming | null>(null);
+  const developerMode = useUIStore((s) => s.developerMode);
+  const library = useLibraryLayoutStore((s) => s.info);
+  const first = useFirstLayoutName();
   const layouts = customLayouts(sidecars);
-  const names = layouts.map(layoutName);
+  const names = layouts.map((v) => layoutName(v, first));
   // In Custom, Tidy can say now whether it has anything to do; in Automatic
   // it switches to the custom layout first, and says then.
   const tidyWhy = auto ? null : tidyRefusal();
@@ -257,7 +333,7 @@ function CustomMenuBody({ close }: { close: () => void }) {
             <PickRow
               key={v.name}
               testId={`custom-layout-option-${v.name}`}
-              label={layoutName(v)}
+              label={layoutName(v, first)}
               picked={!auto && v.active}
               onPick={() => void showCustomLayout(v.name)}
               after={
@@ -265,8 +341,8 @@ function CustomMenuBody({ close }: { close: () => void }) {
                   <Button
                     kind="small"
                     data-testid={`custom-layout-rename-${v.name}`}
-                    data-tip={`Rename "${layoutName(v)}"`}
-                    onClick={() => setNaming({ mode: "rename", name: v.name, current: layoutName(v) })}
+                    data-tip={`Rename "${layoutName(v, first)}"`}
+                    onClick={() => setNaming({ mode: "rename", name: v.name, current: layoutName(v, first) })}
                   >
                     Rename…
                   </Button>
@@ -274,7 +350,7 @@ function CustomMenuBody({ close }: { close: () => void }) {
                     <Button
                       kind="small"
                       data-testid={`custom-layout-delete-${v.name}`}
-                      data-tip={`Delete "${layoutName(v)}" (Undo brings it back)`}
+                      data-tip={`Delete "${layoutName(v, first)}" (Undo brings it back)`}
                       onClick={() => void deleteCustomLayout(v.name)}
                     >
                       Delete…
@@ -293,6 +369,25 @@ function CustomMenuBody({ close }: { close: () => void }) {
           hint="Another layout of this model's nodes, starting where they are now"
           onClick={() => setNaming({ mode: "new", nameFirst: needsFirstName(sidecars) })}
         />
+        <ActionRow
+          testId="custom-layout-from-show-graph"
+          label="New custom layout from show_graph…"
+          hint="Another layout, with every node where PsyNeuLink's show_graph places it"
+          onClick={() => setNaming({ mode: "showgraph", nameFirst: needsFirstName(sidecars) })}
+        />
+        {developerMode && library?.shipped && (
+          <ActionRow
+            testId="layout-save-library-layout"
+            label="Save as this model's Library layout…"
+            hint={`Developer: write this arrangement into ${library.file}, the layout PsyNeuView ships for this model; asks first`}
+            developer
+            disabledReason={library.canSave ? null : `Developer: ${library.reason}`}
+            onClick={() => {
+              close();
+              void saveLibraryLayout(library.file!);
+            }}
+          />
+        )}
       </Group>
       <Group title="Change this layout" note="Each asks first; Undo puts it back">
         <ActionRow
@@ -315,11 +410,16 @@ function CustomMenuBody({ close }: { close: () => void }) {
         <CustomLayoutNameDialog
           mode={naming.mode}
           current={naming.mode === "rename" ? naming.current : undefined}
-          nameFirst={naming.mode === "new" && naming.nameFirst}
+          nameFirst={naming.mode !== "rename" && naming.nameFirst}
+          firstDefault={first}
           taken={names}
           onCancel={() => setNaming(null)}
-          onSubmit={(name, first) =>
-            naming.mode === "new" ? makeCustomLayout(name, first) : renameCustomLayout(naming.name, name)
+          onSubmit={(name, firstName) =>
+            naming.mode === "rename"
+              ? renameCustomLayout(naming.name, name)
+              : naming.mode === "showgraph"
+                ? makeShowGraphLayout(name, firstName)
+                : makeCustomLayout(name, firstName)
           }
         />
       )}

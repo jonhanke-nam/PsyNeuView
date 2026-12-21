@@ -37,6 +37,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { arrowShaped, reshapeDescription, startShapingArrow } from "@/utils/arrowShapes";
 import { EDGE_LINE_HIGHLIGHT_EXTRA, EDGE_LINE_HOVER_EXTRA, edgeArrowheadScale, useEdgeLineWidth } from "@/stores/edgeLineStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
+import { useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
 import { routerClearance, useLineNodeGapStore } from "@/stores/lineNodeGapStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useNodeBoxes } from "@/hooks/useNodeBoxes";
@@ -232,7 +233,11 @@ export function ProjectionEdge({
   const selectedEdgeId = useModelStore((s) => s.selectedEdgeId);
   const setSelectedEdgeId = useModelStore((s) => s.setSelectedEdgeId);
   const showArrowheads = useGraphSettings((s) => s.showArrowheads);
-  const edgeRouting = useGraphSettings((s) => s.edgeRouting);
+  // #914: a style of your own arranging the model may set how lines run.
+  const settingRouting = useGraphSettings((s) => s.edgeRouting);
+  const styleLines = useUserLayoutStylesStore((s) => s.active?.lines ?? null);
+  const autoArranged = useModelStore((s) => s.autoLayout);
+  const edgeRouting = (autoArranged && styleLines) || settingRouting;
   const lineWidth = useEdgeLineWidth(); // #107: Settings ▸ Appearance ▸ Lines between nodes
   const arrowheadSize = useGraphSettings((s) => s.arrowheadSize);
   const arrowheadPosition = useGraphSettings((s) => s.arrowheadPosition);
