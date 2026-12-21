@@ -179,12 +179,23 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   (a toolbar button, a View menu row, a key, a layout in View ▸ Layouts) does exactly what
   its tab does. The Components panel has two states, open and folded to the
   icon strip, and is never hidden: the strip keeps its tab.
-- **Tab placement (#530):** centred along the edge, and **hanging off the
-  panel** on the side it expands into, like a tab attached to the panel's
-  outer edge: its attached side is square, its outer corners round. The line
-  runs the edge's full length. The tab moves with the edge and its arrow turns
-  round when the panel opens. It is drawn above the canvas.
-  - the code editor's off its right edge (open or collapsed), centred on the
+- **Tab placement (#980, revising #530):** centred along the edge. Across it:
+  - **between two panes, on the divider**, half on each side, so it reads as
+    part of the bar between them, open and collapsed. A collapsed pane
+    leaves a 16px gutter at its window edge; that gutter is the divider, its
+    line runs down the gutter's middle and the tab is centred on it, wholly
+    inside the gutter, so it never lies over the pane beside it. Rounded all
+    round.
+  - **against the window's edge or a narrow rail** (the other pane hidden, or
+    the Components panel), where there is no second pane to straddle, it
+    **hangs off the panel** on the side it expands into, like a tab attached
+    to the panel's outer edge: its attached side is square, its outer
+    corners round.
+
+  The line runs the edge's full length. The tab moves with the edge and its
+  arrow turns round when the panel opens. It is drawn above the canvas.
+  `splitTabPlacement` in `components/layout/SplitPane.tsx` decides.
+  - the code editor's on its right edge (open or collapsed), centred on the
     **graph's part** of that edge (#933): from the top bar to the tabs
     panel's top edge, or to the window's bottom when the tabs panel is
     docked on the right or collapsed. It moves with the tabs panel's edge,
@@ -196,14 +207,14 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
     Panels ▸ Code editor handle can keep it in the middle of the whole edge
     instead ("Middle of the window"); it then moves to the middle of the
     longer piece when the tabs panel's edge comes within about 40px;
-  - the tabs panel's off its top edge, centred left to right; when the panel
+  - the tabs panel's on its top edge, centred left to right; when the panel
     is collapsed, a 16px gutter at the window's foot holds it, so the canvas
     ends above it. Docked on the right (Settings ▸ Appearance ▸ Panels, or
     the dock button on its tab bar, or dragging the tab bar's empty part to
-    the right edge, #533), it hangs off the panel's left edge, centred top
+    the right edge, #533), it sits on the panel's left edge, centred top
     to bottom, and the collapsed gutter is at the right;
   - the Components panel's off its right edge, centred top to bottom, as the
-    strip and open in full.
+    strip and open in full (it hangs: the panel sits inside the graph's pane).
 - **Keyboard and ARIA, the WAI-ARIA "window splitter" pattern:** the line is
   `role="separator"`, focusable, with `aria-valuenow` (the pane's share, in
   percent). The arrow keys along its axis resize it (10px, Shift for 50px),
@@ -215,7 +226,7 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   focus; the tab turns `--pnv-primary` on `--pnv-primary-tint`; keyboard focus
   gets a 2px `--pnv-primary` ring. Its target is the tab itself: 24px or more
   along the line (28 or 36 on a vertical edge, 40 on a horizontal one), and as
-  thick as the room on its side allows (7 to 14px).
+  thick as the room allows (7 to 14px).
 - Used on: the code pane, the tabs panel, and the Components
   panel's right edge (fold to the icon strip; that edge only folds, so only
   the tab acts). The two splits are `components/layout/SplitPane.tsx`, which
