@@ -326,6 +326,20 @@ failure (GilzenratModel, which calls `show_graph()` at module level) came
 from denying `fork`; it is allowed here. No shell is allowed, so a library
 that runs `dot` through `sh -c` would fail; none in use does.
 
+## A model's own plots (#969)
+
+"Your model's plots" in the Run tab runs a model's script as written
+(`task_run_script`): its own `run`/`learn` calls and the plotting after
+them, in the same worker and under the same policy, limits and import
+guard as a Run. Nothing about what the script may read, write, import or
+reach changes. matplotlib draws under Agg; `plt.show()`, `savefig` to a
+path and the figures left open at the end are drawn into memory
+(`model_figures.py`) and returned as PNGs in the answer, at most 20, each
+at most 5 MB and 4000 pixels on its longer side, 25 MB in all. The capture
+writes no file: a path the model gives `savefig` is never opened (before
+#969, `Figure.savefig` to a path was not suppressed and wrote the file).
+`show_graph` stays suppressed. Tested by `test_model_figures_969.py`.
+
 ## The environment and the run limits (every run, sandboxed or not)
 
 **Environment** (`model_env.py`, review packet B2). Every process that runs
