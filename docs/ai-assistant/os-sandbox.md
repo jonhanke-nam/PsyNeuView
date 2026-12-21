@@ -336,8 +336,9 @@ reach changes. matplotlib draws under Agg; `plt.show()`, `savefig` to a
 path and the figures left open at the end are drawn into memory
 (`model_figures.py`) and returned as PNGs in the answer, at most 20, each
 at most 5 MB and 4000 pixels on its longer side, 25 MB in all. The capture
-writes no file: a path the model gives `savefig` is never opened (before
-#969, `Figure.savefig` to a path was not suppressed and wrote the file).
+writes no file: a path the model gives `savefig` is never opened. (When a
+model is only opened or Run, `plt.savefig` is a no-op but `fig.savefig` to
+a path still writes, within the sandbox's write rules, as before #969.)
 `show_graph` stays suppressed. Tested by `test_model_figures_969.py`.
 
 ## The environment and the run limits (every run, sandboxed or not)
