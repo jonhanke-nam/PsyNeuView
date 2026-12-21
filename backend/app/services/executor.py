@@ -152,6 +152,13 @@ def run_model(
         return _run_model_inprocess(file_path, composition_name, inputs, execution_mode)
 
 
+def run_script(file_path: str) -> dict:
+    """Run a model's script as written, in the sandbox, keeping the
+    matplotlib figures it draws as PNG images (#969). Sandboxed only: there
+    is no in-process path for a script's own code."""
+    return run_in_sandbox("run_script", {"file_path": file_path})
+
+
 def _resolve_composition(module, comp_name):
     """Find the Composition by display name, falling back from module variable.
 
