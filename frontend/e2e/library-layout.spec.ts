@@ -72,11 +72,14 @@ test.describe("show_graph's arrangement and Library layouts (#913)", { tag: "@ci
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 90_000 });
     await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
 
-    // Outside Developer mode the save isn't offered; the first layout is the Library layout.
+    // Outside Developer mode the save isn't offered; the first layout is the
+    // Library layout, which a new layout never renames (#991).
     await customMenu(page);
     await expect(page.getByTestId("layout-save-library-layout")).toHaveCount(0);
+    await expect(page.getByTestId("custom-layout-option-library")).toHaveAttribute("aria-pressed", "true");
     await page.getByTestId("custom-layout-new").click();
-    await expect(page.getByTestId("custom-layout-first-name-input")).toHaveValue("Library layout");
+    await expect(page.getByTestId("custom-layout-name-dialog")).toBeVisible();
+    await expect(page.getByTestId("custom-layout-first-name-input")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("custom-layout-name-dialog")).toHaveCount(0);
 

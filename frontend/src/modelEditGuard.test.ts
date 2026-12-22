@@ -42,6 +42,8 @@ const READS = [
   "pnl-source", "pnl-source/protect",
   // #913, #914: the shipped Library layout, and a style kept in the layout file.
   "save-library-layout", "automatic-style",
+  // #991: show the Library layout, as shipped (a layout file, never the code).
+  "library-layout/show",
 ];
 
 function sourceFiles(dir: string): string[] {

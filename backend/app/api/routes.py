@@ -4461,7 +4461,28 @@ def get_library_layout(file_path: str):
     whether a developer can save one here (#913)."""
     from app.services import library_layout
 
-    return library_layout.status(_bundled_layout_for(file_path))
+    return library_layout.status(_bundled_layout_for(file_path), file_path)
+
+
+class ShowLibraryLayoutRequest(BaseModel):
+    file_path: str
+
+
+@router.post("/model/library-layout/show")
+def show_library_layout(request: ShowLibraryLayoutRequest):
+    """Custom ▾ ▸ Library layout (#991): make the layout PsyNeuView ships for
+    the model the one in use, as shipped. When none of the model's layout
+    files is it, it is written to a file of its own; the user's layouts are
+    never changed. Returns the model's layouts, as /model/sidecars/list."""
+    from app.services import library_layout
+
+    bundled = _bundled_layout_for(request.file_path)
+    if bundled is None or not bundled.is_file():
+        raise HTTPException(status_code=409, detail="This model has no Library layout.")
+    try:
+        return library_layout.show(request.file_path, bundled)
+    except (OSError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=f"Couldn't show the Library layout: {e}")
 
 
 class SaveLibraryLayoutRequest(BaseModel):

@@ -31,7 +31,7 @@ export const DEFAULT_LAYOUT_STYLE: LayoutStyle = "showgraph";
  * tooltips that start "Developer:".
  */
 export const LAYOUT_STYLES: { id: LayoutStyle; label: string; hint: string; developer?: boolean }[] = [
-  { id: "showgraph", label: "show_graph", hint: "Where PsyNeuLink's show_graph places each node, at the size it draws it" },
+  { id: "showgraph", label: "show_graph", hint: "Where PsyNeuLink's show_graph places each node, at the size it draws it. Lines follow show_graph's, moved only where something would be hidden." },
   { id: "layered", label: "Standard", hint: "Rows: inputs on the bottom, outputs on top, a loop's nodes in rows of their own" },
   { id: "radial", label: "Radial", hint: "Developer: rings outward from the inputs", developer: true },
   { id: "force", label: "Force", hint: "Developer: connected nodes pulled together", developer: true },
