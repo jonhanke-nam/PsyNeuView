@@ -10,8 +10,10 @@
  * pane, keeps #530's tab hanging off its edge. This reads where the browser
  * draws each tab, open and collapsed: its centre on the divider's line
  * within 1px, centred along the edge within 2px, and on top where it is
- * drawn (not hidden under the canvas). The code editor's tab is centred on
- * the graph's part of its edge, above the bottom panel (#933).
+ * drawn (not hidden under the canvas). The code editor's tab is level with
+ * the bar above the bottom panel, and moves with it; with no bar on that
+ * side, or with Settings ▸ Appearance ▸ Code editor handle at "Middle of the
+ * window", it is in the middle (#933, #982).
  */
 import type { Locator, Page } from "@playwright/test";
 import { readOnlyTest as test, expect } from "./test-base";
@@ -108,13 +110,13 @@ test.describe("panel-edge tabs: on the divider between two panes (#980), centred
   test("the code editor and the bottom panel on their dividers, the Components panel hanging, open and collapsed", async ({ page }) => {
     await openStroop(page);
 
-    // The code editor: on the divider at its right edge, centred on the
-    // graph's part of it, from the top bar to the bottom panel's top edge (#933).
+    // The code editor: on the divider at its right edge, level with the bar
+    // above the bottom panel (#982).
     const code = page.getByTestId("code-pane-toggle");
     await expect(code).toHaveAttribute("aria-expanded", "true");
     const graphPart = async (pane: Box): Promise<Box> => {
-      const below = await rect(page, "#pnv-pane-bottom");
-      return { ...pane, height: below.y - pane.y };
+      const bar = await lineAt(page, "bottom-panel-handle", false);
+      return { ...pane, y: bar, height: 0 };
     };
     await expect(page.getByTestId("code-pane-handle")).toHaveAttribute("data-tab-side", "center");
     const codePane = await rect(page, "#pnv-pane-code");
@@ -177,5 +179,94 @@ test.describe("panel-edge tabs: on the divider between two panes (#980), centred
     await expect(expand.locator("svg")).toHaveAttribute("data-direction", "right");
     await expand.click();
     await expect(palette.getByTestId("palette-fold").locator("svg")).toHaveAttribute("data-direction", "left");
+  });
+});
+
+/** Drag the bar above the bottom panel so its line sits at `y` on screen. */
+async function moveBarTo(page: Page, y: number) {
+  const line = (await page.getByTestId("bottom-panel-handle").getByRole("separator").boundingBox())!;
+  const [x, y0] = [line.x + line.width / 3, line.y + line.height / 2];
+  await page.mouse.move(x, y0);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(x, y0 + ((y - y0) * i) / 5);
+  await page.mouse.up();
+}
+
+/** The code editor's ‹: its centre, top to bottom. */
+async function codeTabCentre(page: Page): Promise<number> {
+  const t = (await page.getByTestId("code-pane-toggle").boundingBox())!;
+  return t.y + t.height / 2;
+}
+
+/** The middle of the code editor's divider, the full height of the work area. */
+async function windowMiddle(page: Page): Promise<number> {
+  const outer = await rect(page, '[data-testid="split-outer"]');
+  return outer.y + outer.height / 2;
+}
+
+test.describe("the code editor's ‹ at the divider (#982)", { tag: "@ci" }, () => {
+  test("default: level with the bar above the bottom panel, following it as it's dragged", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openStroop(page);
+    const code = page.getByTestId("code-pane-toggle");
+    const outer = await rect(page, '[data-testid="split-outer"]');
+    for (const [f, name] of [[0.7, "code-handle-at-divider-low"], [0.4, "code-handle-at-divider-high"]] as const) {
+      await moveBarTo(page, outer.y + outer.height * f);
+      await expect
+        .poll(async () => Math.abs((await codeTabCentre(page)) - (await lineAt(page, "bottom-panel-handle", false))), {
+          message: `level with the bar at ${f}`,
+        })
+        .toBeLessThanOrEqual(1);
+      // The bar really moved there, and the ‹ is on top of it, taking the click.
+      expect(Math.abs((await lineAt(page, "bottom-panel-handle", false)) - (outer.y + outer.height * f))).toBeLessThanOrEqual(3);
+      await expectOnTop(code);
+      await picture(page, name, code);
+    }
+    await code.click();
+    await expect(code).toHaveAttribute("aria-expanded", "false");
+    await code.click();
+    await expect(code).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("no bar on that side: in the middle, with the bottom panel hidden", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openStroop(page);
+    const bottom = page.getByTestId("bottom-panel-collapse");
+    await bottom.click();
+    await expect(bottom).toHaveAttribute("aria-expanded", "false");
+    await expect.poll(async () => Math.abs((await codeTabCentre(page)) - (await windowMiddle(page)))).toBeLessThanOrEqual(1);
+  });
+
+  test("no bar on that side: in the middle, with the bottom panel docked on the right", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("psyneuview.layout.bottomDock", "right"));
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openStroop(page);
+    await expect(page.getByTestId("bottom-panel-collapse")).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(async () => Math.abs((await codeTabCentre(page)) - (await windowMiddle(page)))).toBeLessThanOrEqual(1);
+  });
+
+  test("Middle of the window: in the middle wherever the bar is; the setting offers both", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openStroop(page);
+    await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-section-appearance").click();
+    const select = page.getByTestId("setting-code-handle-place");
+    await expect(select).toHaveValue("divider");
+    await expect(select.locator("option")).toHaveText(["At the divider (default)", "Middle of the window"]);
+    await select.scrollIntoViewIfNeeded();
+    const row = (await select.locator("xpath=..").boundingBox())!;
+    await test.info().attach("code-handle-setting", {
+      body: await page.screenshot({ clip: { x: row.x - 8, y: row.y - 8, width: row.width + 16, height: row.height + 16 } }),
+      contentType: "image/png",
+    });
+    await select.selectOption("window");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("settings-panel")).toBeHidden();
+    const outer = await rect(page, '[data-testid="split-outer"]');
+    for (const f of [0.7, 0.45]) {
+      await moveBarTo(page, outer.y + outer.height * f);
+      await expect.poll(async () => Math.abs((await codeTabCentre(page)) - (await windowMiddle(page)))).toBeLessThanOrEqual(1);
+    }
+    await picture(page, "code-handle-middle-of-window", page.getByTestId("code-pane-toggle"));
   });
 });
