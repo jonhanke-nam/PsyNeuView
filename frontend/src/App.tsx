@@ -363,6 +363,10 @@ export default function App() {
                               alignItems: "center",
                               borderBottom: "1px solid var(--pnv-border-faint)",
                               background: "var(--pnv-surface-muted)",
+                              // #982: the code editor's ‹ sits on the corner where
+                              // the dividers meet, half over this panel (7px of its
+                              // 14px): the first tab starts clear of it.
+                              paddingLeft: codeVisible && !dockedRight ? 8 : 0,
                             }}
                           >
                             {/* #937: the tabs read Inspect and Execute; their test ids keep the code names. */}

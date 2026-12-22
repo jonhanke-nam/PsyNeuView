@@ -101,12 +101,12 @@ test.describe("panel-edge handles (#418)", { tag: "@ci" }, () => {
     await expect(tab).toHaveAttribute("aria-expanded", "true");
     await expect(tab).toHaveAttribute("aria-controls", "pnv-pane-code");
     await expect(tab).toHaveAccessibleName("Collapse the code editor");
-    // The tab sits at the middle of the graph's part of the vertical edge,
-    // above the bottom panel (#530, #933), and is at least 24px along it.
+    // The tab sits level with the bar above the bottom panel (#982), and is
+    // at least 24px along the edge.
     const lineBox = (await line.boundingBox())!;
     const tabBox = (await tab.boundingBox())!;
     const edgeY = (await page.locator("#pnv-pane-bottom").boundingBox())!.y;
-    expect(Math.abs(tabBox.y + tabBox.height / 2 - (lineBox.y + edgeY) / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tabBox.y + tabBox.height / 2 - edgeY)).toBeLessThanOrEqual(2);
     expect(tabBox.height).toBeGreaterThanOrEqual(24);
 
     // Drag the line: the pane follows, and nothing collapses.
