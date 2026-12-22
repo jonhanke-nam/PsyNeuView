@@ -80,7 +80,7 @@ async function showGraphTab(page: Page, model: string) {
   await page.getByTestId("tab-inspector").click().catch(() => {});
 }
 
-async function libraryLayout(page: Page, model: string) {
+async function libraryLayout(page: Page, model: string, before?: string) {
   const sw = page.getByTestId("layout-switch");
   if ((await sw.getAttribute("data-mode")) !== "custom") {
     await page.getByTestId("layout-custom-menu-button").click();
@@ -88,6 +88,19 @@ async function libraryLayout(page: Page, model: string) {
     await page.keyboard.press("Escape").catch(() => {});
   }
   await expect(sw).toHaveAttribute("data-mode", "custom");
+  // The shipped positions arrive after the switch: wait until the nodes have moved off
+  // show_graph's arrangement (or 60 s, for a layout that matches it), then let them settle.
+  const key = async () => JSON.stringify((await readGeometry(page)).nodes.map((n) => [n.id, Math.round(n.x0), Math.round(n.y0)]).sort());
+  if (before) {
+    await expect.poll(key, { timeout: 60_000, intervals: [1000] }).not.toBe(before).catch(() => {});
+  }
+  let last = "";
+  for (let i = 0; i < 10; i++) {
+    const k = await key();
+    if (k === last) break;
+    last = k;
+    await page.waitForTimeout(1500);
+  }
   await capture(page, model, "1 Library layout");
 }
 
@@ -118,8 +131,9 @@ for (const m of LIBRARY) {
         contentType: "application/json",
       });
       await showGraphOurs(page, m.reference);
+      const before = JSON.stringify((await readGeometry(page)).nodes.map((n) => [n.id, Math.round(n.x0), Math.round(n.y0)]).sort());
       await showGraphTab(page, m.reference);
-      await libraryLayout(page, m.reference);
+      await libraryLayout(page, m.reference, before);
       await standard(page, m.reference);
     } finally {
       await declareInstall(page, null);
