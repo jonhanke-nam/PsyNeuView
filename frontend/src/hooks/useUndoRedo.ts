@@ -22,6 +22,7 @@ import { putLayoutFile, setActiveVariant } from "@/utils/sidecarApi";
 import { writeElementNames } from "@/utils/labels";
 import { applyView, captureView, rebuildGraphNow, sameView } from "@/utils/graphView";
 import { restoreRoutes } from "@/utils/arrowShapes";
+import { onLibraryLayout } from "@/utils/libraryLayoutNow";
 import { redoRefit, refitIsNewerThanTyping, undoRefit } from "@/utils/viewUndo";
 import { noteViewFitted, noteViewRestoredByUndo } from "@/utils/viewFit";
 import {
@@ -386,7 +387,9 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
       // The layout sidecar is written, as a node move is when it is made.
       // Not for a step taken in Automatic (#607): its positions are the
       // automatic style's, and writing them would overwrite the custom layout.
-      if (snapshot.positions && !snapshot.layout?.auto) {
+      // #993: never into the Library layout, whose file already holds what
+      // it shows; an Undo back onto it only shows it.
+      if (snapshot.positions && !snapshot.layout?.auto && !onLibraryLayout()) {
         // Under the key of the view the positions belong to (#226), as a node
         // move saves them (#719): the flattened and PyTorch views have their
         // own, so an Undo there leaves the nested view's saved layout alone.
@@ -421,7 +424,8 @@ async function moveInHistoryNow(redo: boolean, steps: number, origin: HistoryMov
     // The arrows as the step had them (#164), saved as a reshape is. A step
     // rebuilt in another view, or a compact one, gets them from the layout
     // file with its graph.
-    if (!rebuild && snapshot.edgeRoutes) restoreRoutes(snapshot.edgeRoutes, filePath);
+    // Shown, not saved, on the Library layout (#993).
+    if (!rebuild && snapshot.edgeRoutes) restoreRoutes(snapshot.edgeRoutes, onLibraryLayout() ? null : filePath);
   } finally {
     // Recording is back the moment the step is in place (#922). The loads
     // made above knew they were made by the restore and record nothing, so

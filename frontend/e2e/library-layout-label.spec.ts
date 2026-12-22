@@ -65,6 +65,31 @@ async function apart(page: Page) {
   return w && c ? { dx: c.x - w.x, dy: c.y - w.y } : null;
 }
 
+/** The model's layouts, as Custom ▾ has them. */
+async function layoutsOf(page: Page, model: string) {
+  const r = await page.request.post("/api/model/sidecars/list", { data: { file_path: model } });
+  expect(r.ok(), `sidecars/list: ${r.status()}`).toBe(true);
+  return ((await r.json()) as { layouts: { name: string; token?: string; label?: string; active: boolean }[] }).layouts;
+}
+
+/** Bend the longest line: press on the middle of its stroke and drag sideways. */
+async function bendLongestLine(page: Page) {
+  const at = await page.evaluate(() => {
+    let best: SVGPathElement | null = null;
+    for (const el of document.querySelectorAll<SVGPathElement>(".projection-edge-hit")) {
+      if (!best || el.getTotalLength() > best.getTotalLength()) best = el;
+    }
+    const p = best!;
+    const pt = p.getPointAtLength(p.getTotalLength() / 2);
+    const m = p.getScreenCTM()!;
+    return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f };
+  });
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + 5 * i, at.y + 4 * i);
+  await page.mouse.up();
+}
+
 const shippedApart = {
   dx: SHIPPED.positions.color_hidden_layer.x - SHIPPED.positions.word_hidden_layer.x,
   dy: SHIPPED.positions.color_hidden_layer.y - SHIPPED.positions.word_hidden_layer.y,
@@ -130,6 +155,47 @@ test.describe("the Library layout is only ever the shipped one (#991)", { tag: "
       await page.getByTestId("custom-layout-option-library").click();
       await expect(layoutSwitch).toHaveAttribute("data-mode", "custom");
       await expect.poll(() => apart(page), { timeout: 15_000 }).toEqual(shippedApart);
+    } finally {
+      await declareInstall(page, null);
+    }
+  });
+
+  test("bending a line on the Library layout makes My layout; Undo goes back, and the Library layout's file is never written (#993)", async ({ page }) => {
+    test.setTimeout(150_000);
+    const { root, model } = await libraryTree(page);
+    try {
+      await declareInstall(page, "github", root);
+      const shipped = JSON.stringify({ version: 1, positions: SHIPPED.positions }, null, 2) + "\n";
+      await putLayout(page, model, "Default", shipped);
+      await openModelFromPath(page, model);
+      await page.getByTestId("layout-custom-menu-button").click();
+      await page.getByTestId("custom-layout-option-library").click();
+      await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
+      await expect.poll(() => apart(page), { timeout: 15_000 }).toEqual(shippedApart);
+      await page.locator(".react-flow__controls-fitview").click();
+
+      // The bend makes a layout of the user's own, shown at once, and is saved there.
+      await bendLongestLine(page);
+      await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom: My layout", { timeout: 15_000 });
+      await expect(page.getByTestId("undo-button")).toHaveAttribute("data-tip", /^Undo: Reshaped arrow /);
+      await expect
+        .poll(async () => {
+          const mine = (await layoutsOf(page, model)).find((l) => l.label === "My layout");
+          if (!mine?.token) return 0;
+          const text = await layoutText(page, model, mine.token);
+          return Object.keys((text && (JSON.parse(text) as { edgeRoutes?: object }).edgeRoutes) || {}).length;
+        }, { timeout: 15_000 })
+        .toBeGreaterThan(0);
+      expect(await layoutText(page, model, "Default"), "the Library layout is unchanged").toBe(shipped);
+
+      // Undo takes My layout away and shows the Library layout, its file still as shipped.
+      await page.getByTestId("undo-button").click();
+      await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom", { timeout: 15_000 });
+      await expect.poll(async () => (await layoutsOf(page, model)).map((l) => l.label ?? l.name)).toEqual(["Default"]);
+      await expect.poll(() => apart(page), { timeout: 15_000 }).toEqual(shippedApart);
+      // Anything Undo might write has had its chance.
+      await page.waitForTimeout(1500);
+      expect(await layoutText(page, model, "Default"), "the Library layout is unchanged after Undo").toBe(shipped);
     } finally {
       await declareInstall(page, null);
     }

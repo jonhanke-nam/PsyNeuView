@@ -35,6 +35,7 @@ import { useEdgeAttach, type EdgeEnd } from "@/stores/edgeAttachStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useModelStore } from "@/stores/modelStore";
 import { arrowShaped, reshapeDescription, startShapingArrow } from "@/utils/arrowShapes";
+import { savePortOverrides } from "@/utils/customLayouts";
 import { EDGE_LINE_HIGHLIGHT_EXTRA, EDGE_LINE_HOVER_EXTRA, edgeArrowheadScale, useEdgeLineWidth } from "@/stores/edgeLineStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useUserLayoutStylesStore } from "@/stores/userLayoutStylesStore";
@@ -125,24 +126,6 @@ function nearestSegIndex(full: { x: number; y: number }[], p: { x: number; y: nu
     if (d < bestD) { bestD = d; best = i; }
   }
   return best; // insert index into the waypoints array
-}
-
-// #947 (Alt-drag): persist per-port overrides to the layout sidecar, keyed by
-// node varName like node positions — mirrors the #282 save-on-drop so a moved
-// port survives reload. Per-edge overrides are session-scoped for now.
-function persistPortOverrides(): void {
-  const { filePath, nodes } = useModelStore.getState() as any;
-  if (!filePath) return;
-  const idToVar: Record<string, string> = {};
-  for (const n of nodes) idToVar[n.id] = (n.data as any)?.varName || n.id;
-  const overrides = usePortLayout.getState().overrides;
-  const portPositions: Record<string, Record<string, number>> = {};
-  for (const [nid, ports] of Object.entries(overrides)) portPositions[idToVar[nid] || nid] = ports;
-  void fetch("/api/model/save-layout", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ file_path: filePath, portPositions }),
-  }).catch(() => {});
 }
 
 /** How far a press on a connection dot must move to be a drag, not a click (#250). */
@@ -686,7 +669,7 @@ export function ProjectionEdge({
       // #250: whether the press was a drag, for the click that follows it.
       dotDragged.current = moved;
       if (!moved) return;
-      if (alt) persistPortOverrides(); // per-port survives reload (#282)
+      if (alt) void savePortOverrides(nodeId); // per-port survives reload (#282); never into the Library layout (#993)
       // #164: saved on its own (since #1162 the per-edge end is saved with
       // the arrow's route), and one step in History.
       else arrowShaped(reshapeDescription(arrowName));

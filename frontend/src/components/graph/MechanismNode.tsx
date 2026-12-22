@@ -9,6 +9,7 @@ import { CONNECT_HANDLE, NODE_TARGET_HANDLE } from "./connectHandles";
 import { targetStatus, useConnectTargets } from "@/stores/connectTargetsStore";
 import { useSafeUpdateNodeInternals } from "@/hooks/useSafeUpdateNodeInternals";
 import { usePortLayout } from "@/stores/portLayoutStore";
+import { savePortOverrides } from "@/utils/customLayouts";
 import type { MechanismData } from "@/stores/modelStore";
 import { useGraphSettings, type GraphDirection } from "@/stores/graphSettingsStore";
 import { findInSchedule, stepOf } from "@/utils/schedule";
@@ -354,7 +355,9 @@ export const MechanismNode = memo(function MechanismNode({
       ) as HTMLElement | null;
       if (!nodeEl) return;
       const setOverride = usePortLayout.getState().setOverride;
+      let moved = false;
       const move = (ev: PointerEvent) => {
+        moved = true;
         const r = nodeEl.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
         const a = r.width / 2 || 1, b = r.height / 2 || 1;
@@ -364,23 +367,10 @@ export const MechanismNode = memo(function MechanismNode({
       const up = () => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
-        // #282: persist the override to the sidecar, keyed by node varName (like
-        // node positions) so it survives reload. View-independent, so one save
-        // regardless of nested/flat view.
-        const { filePath, nodes } = useModelStore.getState();
-        if (!filePath) return;
-        const idToVar: Record<string, string> = {};
-        for (const n of nodes) idToVar[n.id] = (n.data as any)?.varName || n.id;
-        const overrides = usePortLayout.getState().overrides;
-        const portPositions: Record<string, Record<string, number>> = {};
-        for (const [nid, ports] of Object.entries(overrides)) {
-          portPositions[idToVar[nid] || nid] = ports;
-        }
-        void fetch("/api/model/save-layout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ file_path: filePath, portPositions }),
-        }).catch(() => {});
+        // #282: persist the override to the layout file, keyed by node varName
+        // (like node positions) so it survives reload; never into the Library
+        // layout (#993). An Alt-click that didn't move it changes nothing.
+        if (moved) void savePortOverrides(id);
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
