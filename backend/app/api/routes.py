@@ -1451,6 +1451,7 @@ def load_model(request: LoadModelRequest):
     except Exception:  # noqa: BLE001 — never fails an open
         model["automaticStyle"] = None
         model["automaticBuiltIn"] = None
+    _library_opens_automatic(path, model)
     standardized = is_standardized_format(source)
     issues = detect_format_issues(source) if not standardized else []
     t3 = time.time()
@@ -4395,6 +4396,30 @@ def _seed_library_layout(path: Path) -> None:
             # #861: it now has this reference layout; keep its fingerprint.
             reference_layout.record(str(path), bundled, working_copies.working_copies_dir())
     except Exception:  # noqa: BLE001 — seeding must never fail an open
+        return
+
+
+def _library_opens_automatic(path: Path, model: dict) -> None:
+    """#985: a Library model opens in Automatic, in show_graph's arrangement,
+    with its Library layout in Custom ▾, unless its shipped file asks to open
+    on that layout (the #950 review's per-model switch). Sets the model's
+    ``opensInAutomatic`` and, when it opens so, ``automaticBuiltIn`` to
+    show_graph's arrangement unless its layout names one. Never raises."""
+    model["opensInAutomatic"] = False
+    try:
+        from app.services import library_layout
+
+        if model_identity(path).source != "library":
+            return
+        bundled = _bundled_layout_for(path)
+        if bundled is None or not bundled.is_file() or library_layout.opens_on_library_layout(bundled):
+            return
+        model["opensInAutomatic"] = library_layout.opens_in_automatic(str(path), bundled)
+        # Only for a model opening this way: one with a layout of the user's
+        # own keeps the Automatic it had (Settings' default).
+        if model["opensInAutomatic"] and not model.get("automaticBuiltIn"):
+            model["automaticBuiltIn"] = "showgraph"
+    except Exception:  # noqa: BLE001 — never fails an open
         return
 
 

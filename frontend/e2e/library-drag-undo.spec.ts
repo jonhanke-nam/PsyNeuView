@@ -10,7 +10,8 @@
  * only positions was dropped as a repeat of the step before (fixed in #918,
  * whose spec moves a node of an ordinary model). Here the same thing is done
  * the way the owner did it: a Library model of a PsyNeuLink PsyNeuView
- * manages, so its code is read only and it opens on its shipped layout.
+ * manages, so its code is read only; it opens in Automatic (#985) and Custom
+ * shows its shipped layout.
  *
  * The Library is a temporary `psyneulink/library/models/` holding the horse
  * race, declared as a GitHub install through `/api/test/pnl-install` (as in
@@ -114,6 +115,10 @@ test("a Library model's node moves are each an Undo step, kept in a custom layou
       .first()
       .click();
     await expect(canvasNode(page, NODE).first()).toBeVisible({ timeout: 60_000 });
+    // #985: it opens in Automatic; its Library layout is under Custom.
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "auto");
+    await page.getByTestId("layout-switch-custom").click();
+    await expect(page.getByTestId("layout-switch")).toHaveAttribute("data-mode", "custom");
 
     // Its shipped layout: the hidden layers in a row, WORDS 340 left of COLORS
     // (Cohen_Huston1994_horse_race.pnlview.json), not the automatic layout.

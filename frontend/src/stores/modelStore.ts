@@ -803,6 +803,8 @@ let graphBuiltFor: string | null | undefined = undefined;
 // automatic rather than opening the nested view's saved Custom layout, which
 // would leave Like show_graph unapplied after the fold.
 let keepAutoLayoutForFold = false;
+// #985: the Library model that opened in Automatic on its last fresh open.
+let libraryAutoFile: string | null = null;
 
 /** Keep an automatic layout automatic across the next build, for a fold that leaves a flattened view (#323). */
 export function keepAutoLayoutAcrossFold(on: boolean): void {
@@ -1343,8 +1345,15 @@ export const useModelStore = create<ModelState>((set, get) => ({
     const keepAuto = keepAutoLayoutForFold && viewChanged && !pendingFreshOpenLayout && get().autoLayout;
     keepAutoLayoutForFold = false;
     if ((pendingFreshOpenLayout || viewChanged) && !keepAuto) {
+      // #985: a Library model opens in Automatic, its Library layout in
+      // Custom ▾, and stays in Automatic when its view is switched there,
+      // also through a preview of unsaved code, whose answer doesn't say.
+      if (pendingFreshOpenLayout) libraryAutoFile = modelData?.opensInAutomatic === true ? get().filePath : null;
+      const libraryAuto = pendingFreshOpenLayout
+        ? libraryAutoFile !== null
+        : get().autoLayout && (modelData?.opensInAutomatic === true || (libraryAutoFile !== null && libraryAutoFile === get().filePath));
       pendingFreshOpenLayout = false;
-      set({ autoLayout: Object.keys(savedPositions).length === 0 });
+      set({ autoLayout: libraryAuto || Object.keys(savedPositions).length === 0 });
     }
 
     // Track all composition names, default to the outermost one

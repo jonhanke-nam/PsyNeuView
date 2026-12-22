@@ -206,3 +206,53 @@ def test_a_shipped_inline_layout_is_given_to_a_model_with_none(tmp_path):
     got = load_layout(str(model))
     assert got["flatPositions"] == shipped["flatPositions"]
     assert got["positions"] == shipped["positions"]
+
+
+def test_a_library_model_on_its_shipped_layout_opens_in_automatic(tmp_path):
+    """#985: a model given its Library layout opens in Automatic; a layout of
+    the user's own, or a shipped file with ``opensOnLibraryLayout``, opens
+    in Custom as before."""
+    from app.services.layout import sidecar_path
+
+    ref = _checkout(tmp_path)
+    bundled = ref / "M.pnlview.json"
+    bundled.write_text(json.dumps({"version": 1, "positions": {"a": {"x": 0, "y": 0}}}))
+    model = tmp_path / "lib" / "M.py"
+    model.parent.mkdir()
+    model.write_text("# a model\n")
+
+    assert library_layout.opens_in_automatic(str(model), bundled) is False  # no layout yet
+    assert reference_layout.seed(str(model), bundled) is True
+    assert library_layout.opens_in_automatic(str(model), bundled) is True
+
+    # The #950 review's switch: open on the Library layout.
+    bundled.write_text(json.dumps({"version": 1, "positions": {"a": {"x": 0, "y": 0}}, "opensOnLibraryLayout": True}))
+    assert library_layout.opens_on_library_layout(bundled) is True
+    assert library_layout.opens_in_automatic(str(model), bundled) is False
+
+    # An earlier shipped layout, left untouched, is still the Library layout.
+    bundled.write_text(json.dumps({"version": 1, "positions": {"a": {"x": 9, "y": 9}}}))
+    (ref / reference_layout.PREVIOUS_FILE).write_text(json.dumps({"M": [{"positions": {"a": {"x": 0, "y": 0}}}]}))
+    assert library_layout.opens_in_automatic(str(model), bundled) is True
+
+    # Renamed by the user, though not moved: theirs now, opens as before.
+    from app.services.sidecar_index import set_layout_label
+
+    set_layout_label(str(model), "Default", "Talk version")
+    assert library_layout.opens_in_automatic(str(model), bundled) is False
+    set_layout_label(str(model), "Default", "Library layout")  # the name it had
+    assert library_layout.opens_in_automatic(str(model), bundled) is True
+
+    # The user's own positions open as before.
+    sidecar_path(str(model)).write_text(json.dumps({"version": 1, "positions": {"a": {"x": 5, "y": 5}}}))
+    assert library_layout.opens_in_automatic(str(model), bundled) is False
+
+
+def test_every_shipped_layout_opens_in_automatic_until_reviewed():
+    """#985: no shipped Library layout is the default until the #950 review
+    turns on ``opensOnLibraryLayout`` for it, by name, in this list."""
+    reviewed: set[str] = set()
+    ref = Path(__file__).resolve().parent.parent / "reference_models"
+    for f in sorted(ref.glob("*.pnlview.json")):
+        name = f.name.split(".", 1)[0]
+        assert library_layout.opens_on_library_layout(f) is (name in reviewed), f.name

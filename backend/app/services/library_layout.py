@@ -14,6 +14,11 @@ refused when PsyNeuView isn't running from a checkout (the installed app).
 The layout it replaces is added to ``previous-layouts.json`` beside it, so a
 user who still has the old one untouched is offered the new one
 ("Use the updated layout?", #524, #861).
+
+A Library model opens in Automatic, in show_graph's arrangement, with its
+Library layout one click away in Custom ▾ (#985). A shipped file with
+``"opensOnLibraryLayout": true`` opens on its Library layout instead: the
+switch the Standard layout review (#950) turns on, model by model.
 """
 
 from __future__ import annotations
@@ -22,7 +27,16 @@ import json
 import os
 from pathlib import Path
 
-from app.services.reference_layout import PLACEMENT_KEYS, PREVIOUS_FILE
+from app.services.layout import sidecar_path
+from app.services.reference_layout import PLACEMENT_KEYS, PREVIOUS_FILE, _placement, _previous, _read
+from app.services.sidecar_index import DEFAULT_NAME, list_sidecars
+
+#: In a shipped layout file: open the model on its Library layout, in Custom,
+#: rather than in Automatic (#985). Off unless the file says so.
+OPENS_ON_LIBRARY_LAYOUT = "opensOnLibraryLayout"
+#: What the interface calls a model's first layout when PsyNeuView ships it
+#: (frontend customLayouts.ts LIBRARY_LAYOUT_NAME).
+LIBRARY_LAYOUT_NAME = "Library layout"
 
 NOT_A_CHECKOUT = (
     "PsyNeuView isn't running from a checkout of its code (for example, the installed app), "
@@ -54,6 +68,33 @@ def status(bundled: Path | None) -> dict:
         return {"shipped": False, "file": None, "canSave": False, "reason": "This model has no Library layout"}
     problem = checkout_problem(bundled.parent)
     return {"shipped": True, "file": repo_relative(bundled), "canSave": problem is None, "reason": problem}
+
+
+def opens_on_library_layout(bundled: Path | None) -> bool:
+    """Whether the shipped file ``bundled`` asks for its model to open on its
+    Library layout (#985). Never raises."""
+    data = _read(bundled) if bundled is not None and bundled.is_file() else None
+    return isinstance(data, dict) and data.get(OPENS_ON_LIBRARY_LAYOUT) is True
+
+
+def opens_in_automatic(model_path: str, bundled: Path | None) -> bool:
+    """Whether the model opens in Automatic although it has a layout saved
+    (#985): the layout in use is its Library layout as shipped (now, or an
+    earlier version the user never changed) and the shipped file doesn't ask
+    to open on it. A layout of the user's own opens as before. Never raises."""
+    try:
+        if bundled is None or not bundled.is_file() or opens_on_library_layout(bundled):
+            return False
+        if list_sidecars(model_path).get("activeLayout") not in (None, DEFAULT_NAME):
+            return False  # a named layout, picked on purpose
+        mine, theirs = _read(sidecar_path(model_path)), _read(bundled)
+        if not isinstance(mine, dict) or not isinstance(theirs, dict) or not _placement(mine):
+            return False
+        if mine.get("label") not in (None, "", LIBRARY_LAYOUT_NAME):
+            return False  # the user gave it a name of their own: theirs now
+        return _placement(mine) == _placement(theirs) or any(_placement(mine) == _placement(p) for p in _previous(bundled))
+    except Exception:  # noqa: BLE001 — never fails an open
+        return False
 
 
 def _dump(data: object) -> str:
