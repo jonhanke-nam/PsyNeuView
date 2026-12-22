@@ -534,14 +534,20 @@ export function InspectorPanel() {
     if (diagnostics && filePath) {
         return (
           <div style={{ padding: "12px 16px", overflow: "auto", height: "100%", fontSize: s(13) }}>
-            {/* #865: no heading naming the composition by its variable; Components names it. */}
-            <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 12 }}>
-              {/* #896: no PsyNeuLink version here; the PsyNeuLink menu, About and
-                  the model card show it, and beside a library model it read as
-                  the version the model came from. */}
-              <span style={{ marginLeft: "auto", display: "flex" }}>{textSizeControl}</span>
+            {/* #865: no heading naming the composition by its variable; Components names it.
+                #896: no PsyNeuLink version here; the PsyNeuLink menu, About and
+                the model card show it, and beside a library model it read as
+                the version the model came from.
+                #984: the text-size control sits on the Components heading's
+                row, at the right, not on a row of its own above it. It is
+                laid over the heading's row, outside the heading itself, so a
+                press on it never folds the section. */}
+            <div style={{ position: "relative" }}>
+              <span data-testid="inspector-text-size-slot" style={{ position: "absolute", top: 0, right: 0, display: "flex" }}>
+                {textSizeControl}
+              </span>
+              <ComponentsSection fontPx={s} about={aboutThisFile(diagnostics)} />
             </div>
-            <ComponentsSection fontPx={s} about={aboutThisFile(diagnostics)} />
             {schedule && <ScheduleOverview schedule={schedule} fontPx={s} />}
             {/* #657: the composition's learning, and Add learning… */}
             <LearningSection composition={activeComp || compNames[0] || null} scale={s} fold="learning" />
