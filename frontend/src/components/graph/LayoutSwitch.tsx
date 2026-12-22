@@ -327,8 +327,10 @@ function CustomMenuBody({ close }: { close: () => void }) {
   };
   return (
     <>
-      {layouts.length >= 2 && (
-        <Group title="Your custom layouts">
+      {/* #985: a Library model opens in Automatic, so its Library layout is
+          listed by name even when it is the only one. */}
+      {(layouts.length >= 2 || (library?.shipped === true && layouts.length >= 1)) && (
+        <Group title={library?.shipped ? "Custom layouts" : "Your custom layouts"}>
           {layouts.map((v) => (
             <PickRow
               key={v.name}
