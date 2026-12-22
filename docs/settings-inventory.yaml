@@ -1079,8 +1079,9 @@ settings:
       convention of #212). Inside each composition, inputs on the lowest
       row and outputs on the highest; learning and control nodes may sit
       above the outputs, and a node that is both an input and an output
-      stays where the layout puts it. Applies to Standard and to
-      Layered flowing bottom-to-top; Radial, Force and a top-down or
+      stays where the layout puts it. Rearranges Standard (Layered)
+      flowing bottom-to-top; Like show_graph keeps show_graph's own rows
+      and order exactly (#987), and Radial, Force and a top-down or
       sideways Layered layout are left alone, and the setting says so.
       While dragging, inputs and outputs slide along their row and other
       nodes stay between the two rows; frames stay free. Saved layouts

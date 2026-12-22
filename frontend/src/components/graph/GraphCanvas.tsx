@@ -102,7 +102,7 @@ import { useGraphPointerStore } from "@/stores/graphPointerStore";
 import { graphCursorVars, graphPointerClass } from "@/utils/graphCursor";
 import { editModel, putGraphBack, type ModelEditResult } from "@/utils/modelEdit";
 import { clampIoDrag, tidyIoRows } from "@/utils/ioRows";
-import { canvasNodesChanged, ioRowsNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
+import { canvasNodesChanged, ioRowsDragNotApplying, registerCanvasTidy, useIoRowsStore } from "@/stores/ioRowsStore";
 import { layoutMoveCount, noteDragEnd, noteDragStart, noteLayoutMove } from "@/utils/layoutMoves";
 import { FIT_SETTLE_MS, noteGraphShown, noteUserViewMove, registerViewFit } from "@/utils/viewFit";
 import { LineNamePlacer } from "./LineNamePlacer";
@@ -410,7 +410,7 @@ export function GraphCanvas() {
   // a top.
   const ioRows = useIoRowsStore((s) => s.ioRows);
   const layoutStyle = useGraphSettings((s) => s.layoutStyle);
-  const keepIoRowsWhileDragging = ioRows === "drag" && !ioRowsNotApplying(layoutStyle, direction);
+  const keepIoRowsWhileDragging = ioRows === "drag" && !ioRowsDragNotApplying(layoutStyle, direction);
 
   // Inverse-transform position changes from React Flow before they hit
   // canonical state — drag deltas arrive in rendered space.

@@ -453,9 +453,10 @@ function IoRowsRow() {
         and control nodes may sit above the outputs. While dragging, an input
         or output slides along its row, and other nodes stay between the two
         rows. A custom layout never moves by itself: the graph toolbar's
-        Custom ▾ ▸ Tidy inputs and outputs does it, and can be undone. Radial and Force
-        have no direction, and a top-down or sideways Standard wins, so it doesn't
-        apply to them.
+        Custom ▾ ▸ Tidy inputs and outputs does it, and can be undone. Like
+        show_graph keeps show_graph's own rows and order exactly, so it only
+        holds drags there. Radial and Force have no direction, and a top-down
+        or sideways Standard wins, so it doesn't apply to them.
       </SettingLabel>
       <select
         id="setting-graph-io-rows"

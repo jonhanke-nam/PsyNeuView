@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Node } from "@xyflow/react";
 import { clampIoDrag, ioRowViolations, tidyIoRows } from "./ioRows";
-import { ioRowsNotApplying } from "@/stores/ioRowsStore";
+import { ioRowsDragNotApplying, ioRowsNotApplying } from "@/stores/ioRowsStore";
 
 /** A 100×40 mechanism node at (x, y), with roles. */
 const mech = (id: string, x: number, y: number, roles: string[] = [], parentId?: string): Node => ({
@@ -202,13 +202,18 @@ describe("clampIoDrag", () => {
 });
 
 describe("ioRowsNotApplying", () => {
-  it("applies to Like show_graph and to Layered bottom-to-top only", () => {
-    expect(ioRowsNotApplying("showgraph", "BT")).toBeNull();
-    expect(ioRowsNotApplying("showgraph", "TB")).toBeNull();
+  it("rearranges Layered bottom-to-top only; Like show_graph keeps show_graph's rows (#987)", () => {
+    expect(ioRowsNotApplying("showgraph", "BT")).toMatch(/show_graph rows and left-to-right order exactly/);
+    expect(ioRowsNotApplying("showgraph", "TB")).toMatch(/exactly/);
     expect(ioRowsNotApplying("layered", "BT")).toBeNull();
     expect(ioRowsNotApplying("layered", "TB")).toMatch(/top-down/);
     expect(ioRowsNotApplying("layered", "LR")).toMatch(/sideways/);
     expect(ioRowsNotApplying("radial", "BT")).toMatch(/Radial/);
     expect(ioRowsNotApplying("force", "BT")).toMatch(/Force/);
+  });
+
+  it("still holds a drag in Like show_graph", () => {
+    expect(ioRowsDragNotApplying("showgraph", "BT")).toBeNull();
+    expect(ioRowsDragNotApplying("layered", "TB")).toMatch(/top-down/);
   });
 });
