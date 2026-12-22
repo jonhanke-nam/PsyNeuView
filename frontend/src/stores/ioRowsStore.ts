@@ -10,7 +10,9 @@
  *    along its row, and other nodes can't be dragged below the inputs or
  *    above the outputs.
  *
- * It applies to Like show_graph, and to Layered while it flows bottom-to-top.
+ * In automatic layouts it applies to Layered while it flows bottom-to-top.
+ * Like show_graph keeps PsyNeuLink's show_graph arrangement exactly (#950,
+ * #987), so it is not rearranged; dragging still follows the setting there.
  * Radial and Force ignore direction by design, and choosing top-down (or a
  * sideways direction) for Layered is an explicit request that wins, so there
  * the setting doesn't apply, and the setting says so. Saved layouts never
@@ -51,11 +53,26 @@ export function loadIoRows(): IoRows {
   }
 }
 
+/** What Settings says when the layout in use is Like show_graph (#987). */
+export const SHOW_GRAPH_KEEPS_ITS_ROWS =
+  "Like show_graph keeps PsyNeuLink's show_graph rows and left-to-right order exactly.";
+
 /**
- * Why the setting doesn't apply to a layout, or null when it does: Like
- * show_graph always flows bottom-to-top, Layered only when it is set to.
+ * Why the setting doesn't rearrange a layout, or null when it does: Layered
+ * only when it flows bottom-to-top, and never Like show_graph, which matches
+ * show_graph exactly (#987).
  */
 export function ioRowsNotApplying(style: LayoutStyle, direction: GraphDirection): string | null {
+  if (style === "showgraph") return SHOW_GRAPH_KEEPS_ITS_ROWS;
+  return ioRowsDragNotApplying(style, direction);
+}
+
+/**
+ * Why Also while dragging doesn't hold a drag, or null when it does. Like
+ * show_graph is bottom-to-top, so a drag there still keeps the rows: moving
+ * a node is the user's own arrangement, not show_graph's.
+ */
+export function ioRowsDragNotApplying(style: LayoutStyle, direction: GraphDirection): string | null {
   if (style === "radial" || style === "force") {
     return `${style === "radial" ? "Radial" : "Force"} arranges nodes without a direction.`;
   }

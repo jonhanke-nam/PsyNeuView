@@ -33,7 +33,6 @@ import path from "path";
 import { copyFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { placementFromGraphviz } from "../src/utils/showGraphLayout";
-import { releaseLoopOutputs } from "../src/utils/loopRows";
 import type { Box } from "../src/utils/layoutAgreement";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -227,7 +226,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function showGraphBoxes(gv: Graphviz, dots: string[], nodes: NodeInfo[]): Map<string, Box> {
   let best = new Map<string, Box>();
   for (const dot of dots) {
-    const placement = placementFromGraphviz(JSON.parse(gv.layout(releaseLoopOutputs(dot), "json", "dot")), "");
+    const placement = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
     const boxes = new Map<string, Box>();
     for (const n of nodes) {
       const p = placement.nodes.get(n.name);
@@ -366,9 +365,10 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
     await page.getByTestId("settings-button").click();
     await page.getByTestId("settings-section-appearance").click();
     await expect(page.getByTestId("setting-graph-layout-default")).toHaveValue("showgraph");
-    // #219: inputs kept on the bottom and outputs on top, in automatic layouts.
+    // #219: inputs kept on the bottom and outputs on top, in automatic layouts;
+    // but not by rearranging Like show_graph, which keeps show_graph's own rows (#987).
     await expect(page.getByTestId("setting-graph-io-rows")).toHaveValue("layouts");
-    await expect(page.getByTestId("io-rows-not-applying")).toHaveCount(0);
+    await expect(page.getByTestId("io-rows-not-applying")).toContainText("show_graph rows and left-to-right order exactly");
   });
 
   test("every reference model keeps inputs at the bottom and outputs at the top", { tag: "@ci" }, async ({ page }) => {
@@ -411,8 +411,9 @@ test.describe("inputs at the bottom, outputs at the top (#212)", () => {
 // --- The setting (#219) --------------------------------------------------
 //
 // Settings ▸ Appearance ▸ Automatic layout ▸ Keep inputs on the bottom and
-// outputs on top: Off, In automatic layouts (the default, measured above on
-// Like show_graph) or Also while dragging.
+// outputs on top: Off, In automatic layouts (the default; Like show_graph
+// keeps show_graph's own rows, #987, and the rule holds there because
+// show_graph's picture keeps it) or Also while dragging.
 
 async function openAppearance(page: Page) {
   await page.getByTestId("settings-button").click();
@@ -544,7 +545,8 @@ test.describe("Keep inputs on the bottom and outputs on top (#219)", () => {
     await page.reload();
     await openAppearance(page);
     const note = page.getByTestId("io-rows-not-applying");
-    await expect(note).toHaveCount(0);
+    // Like show_graph, the default, keeps show_graph's own rows (#987).
+    await expect(note).toContainText("show_graph rows and left-to-right order exactly");
     await page.getByTestId("setting-graph-layout-default").selectOption("radial");
     await expect(note).toContainText("Radial");
     await page.getByTestId("setting-graph-layout-default").selectOption("force");

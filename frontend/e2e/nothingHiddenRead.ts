@@ -5,7 +5,6 @@
 import type { Page } from "@playwright/test";
 import type { Graphviz } from "@hpcc-js/wasm-graphviz";
 import { placementFromGraphviz, sampleCourse } from "../src/utils/showGraphLayout";
-import { releaseLoopOutputs } from "../src/utils/loopRows";
 import { resample, STEP, type Geometry } from "../src/utils/nothingHidden";
 
 /** The canvas's nodes and lines, in flow units (the lines' own coordinates), so zoom doesn't matter. */
@@ -73,8 +72,8 @@ export async function readGeometry(page: Page): Promise<Geometry> {
  * fetched (in points), and how many of `names` it draws.
  */
 export function showGraphGeometry(gv: Graphviz, dot: string, names: Set<string>): { geo: Geometry; hits: number } {
-  // As the canvas lays it out: a loop's nodes on rows of their own (#860).
-  const pl = placementFromGraphviz(JSON.parse(gv.layout(releaseLoopOutputs(dot), "json", "dot")), "");
+  // As the canvas lays it out: show_graph's description as given (#987).
+  const pl = placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")), "");
   const geo: Geometry = {
     nodes: [...pl.nodes].map(([id, n]) => ({ id, x0: n.x - n.w / 2, y0: n.y - n.h / 2, x1: n.x + n.w / 2, y1: n.y + n.h / 2 })),
     edges: pl.edges
