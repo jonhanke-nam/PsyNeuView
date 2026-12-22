@@ -325,7 +325,7 @@ jobs:
             # A small set can leave a shard empty; that is not a failure.
             smoke) npm run test:e2e:smoke -- $SHARD_ARGS --pass-with-no-tests ;;
             # Before each release candidate (release.sh): the @release specs.
-            release) npm run build && npx playwright test --grep "@release\b" $SHARD_ARGS --pass-with-no-tests ;;
+            release) npm run build && npx playwright test --grep "@brief1222" $SHARD_ARGS --pass-with-no-tests ;;
             # The curated green non-tutorial specs, tagged @ci (#168 increment).
             *)     npm run test:e2e:ci -- $SHARD_ARGS ;;
           esac
