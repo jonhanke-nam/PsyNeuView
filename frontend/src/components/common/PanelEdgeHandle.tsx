@@ -19,8 +19,9 @@
  * `aria-controls`. It is the line's sibling, not its child, because a
  * separator's children are presentational and would hide the button.
  *
- * Tab placement: centred along the edge (#530; or, with `tabCenterAt`, on
- * part of it: the code editor's ‹ on the graph's segment, #933). Across the
+ * Tab placement: centred along the edge (#530; or, with `tabCenterAt`, at a
+ * given point: the code editor's ‹ level with the bar above the bottom
+ * panel, #933, #982). Across the
  * line, between two panes it is centred on the divider, half on each side
  * (`tabSide` "center", #980); against the window's edge or a narrow rail,
  * where there is no second pane, it hangs off the panel on the side it
@@ -191,8 +192,8 @@ export interface PanelEdgeHandleProps {
   tabOffset?: number;
   /**
    * The tab's centre, in px from the line's start, in place of `tabAt` (#933):
-   * for a tab centred on part of the line, such as the code editor's ‹ on the
-   * graph's segment of its divider (utils/codeHandlePlace.ts).
+   * for a tab placed along the line, such as the code editor's ‹ level with
+   * the bar above the bottom panel (#982; utils/codeHandlePlace.ts).
    */
   tabCenterAt?: number;
   /**

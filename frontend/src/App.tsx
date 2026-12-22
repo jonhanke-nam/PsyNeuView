@@ -289,9 +289,9 @@ export default function App() {
             onToggle={() => setPanelVisibleOrExplain("code", !codeVisible)}
             handleTestId="code-pane-handle"
             // Its tab sits on the editor's right edge, straddling the divider
-            // (#980), centred on the graph's part of it, between the top bar and the bottom panel's
-            // edge, so it moves with the panel and never meets its divider
-            // (#933; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
+            // (#980), level with the bar above the bottom panel and moving
+            // with it, or in the middle when there is no bar on that side
+            // (#982; Settings ▸ Appearance ▸ Panels ▸ Code editor handle).
             tabTestId="code-pane-toggle"
             useTabCenterAt={useCodeHandleCenter}
             // Collapsed, a 16px gutter at the window's left is the divider and

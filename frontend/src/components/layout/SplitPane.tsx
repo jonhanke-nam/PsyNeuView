@@ -14,7 +14,7 @@
  * divider, half on each side (#980): see splitTabPlacement.
  */
 
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PanelEdgeHandle, type Direction } from "@/components/common/PanelEdgeHandle";
 import { noteLayoutAction } from "@/utils/viewUndo";
 
@@ -48,8 +48,8 @@ export interface SplitPaneProps {
   tabOffset?: number;
   /**
    * A hook giving the tab's centre along the line, in px from its start, or
-   * undefined for the middle (#933): the code editor's ‹ on the graph's part
-   * of its divider (hooks/useCodeHandleCenter.ts). Given the split's box.
+   * undefined for the middle (#933): the code editor's ‹ level with the bar
+   * above the bottom panel (#982; hooks/useCodeHandleCenter.ts). Given the split's box.
    * Called here so only the split re-renders when it changes. Pass the same
    * function every time.
    */
@@ -71,6 +71,19 @@ export interface SplitPaneProps {
   testId?: string;
   handleTestId?: string;
   tabTestId?: string;
+}
+
+/**
+ * How deep this split is nested inside other splits. An outer split's handle
+ * is drawn above the handles of splits inside its panes, so where the code
+ * editor's ‹ sits on the bar above the bottom panel (#982), the ‹ is on top
+ * and takes the click, not the bar.
+ */
+const SplitDepth = createContext(0);
+
+/** The gutter's z-index: 35 (#1391) for a nested split, one more for the outermost. */
+export function splitGutterZ(depth: number): number {
+  return depth === 0 ? 36 : 35;
 }
 
 export function SplitPane({
@@ -99,6 +112,7 @@ export function SplitPane({
   tabTestId,
 }: SplitPaneProps) {
   const row = direction === "row";
+  const depth = useContext(SplitDepth);
   const containerRef = useRef<HTMLDivElement>(null);
   const tabCenterAt = useTabCenterAt(containerRef);
   const firstRef = useRef<HTMLDivElement>(null);
@@ -234,14 +248,14 @@ export function SplitPane({
       }}
     >
       <div ref={firstRef} id={collapsible === "first" ? paneId : undefined} style={paneStyle(firstMin, firstVisible, true)}>
-        {first}
+        <SplitDepth.Provider value={depth + 1}>{first}</SplitDepth.Provider>
       </div>
       {/* A zero-size slot on the edge: the handle sits across it and takes no
           space; or, for a collapsed second pane, the gutter that holds its tab. */}
       <div
         className={gutter ? "pnv-split-gutter" : undefined}
         data-testid={gutter && testId ? `${testId}-gutter` : undefined}
-        style={{ flex: `0 0 ${gutter}px`, position: "relative", zIndex: 35 }}
+        style={{ flex: `0 0 ${gutter}px`, position: "relative", zIndex: splitGutterZ(depth) }}
       >
         <PanelEdgeHandle
           orientation={row ? "vertical" : "horizontal"}
@@ -265,7 +279,7 @@ export function SplitPane({
         />
       </div>
       <div id={collapsible === "second" ? paneId : undefined} style={paneStyle(secondMin, secondVisible, false)}>
-        {second}
+        <SplitDepth.Provider value={depth + 1}>{second}</SplitDepth.Provider>
       </div>
     </div>
   );
