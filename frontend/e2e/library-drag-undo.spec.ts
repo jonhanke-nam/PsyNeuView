@@ -1,9 +1,9 @@
 /**
  * Moving a node on a read-only PsyNeuLink Library model is an Undo step,
  * each move its own (#607). The first move makes a custom layout of the
- * user's own, "Custom 1", and the Library layout keeps its positions and
- * stays in Custom ▾ (#913, owner 2026-12-19); undoing that move takes
- * "Custom 1" away again.
+ * user's own, "My layout" (#991), and the Library layout keeps its positions
+ * and stays in Custom ▾ (#913, owner 2026-12-19); undoing that move takes
+ * "My layout" away again.
  *
  * Found on rc3: the horse race opened from the PsyNeuLink Library, WORDS
  * HIDDEN moved twice, and ⌘Z said "Nothing to undo". A move that changed
@@ -136,7 +136,7 @@ test("a Library model's node moves are each an Undo step, kept in a custom layou
     expect(first, "the first move moved it").not.toEqual(start);
     await expect(undoButton(page)).toHaveAttribute("data-tip", undoTip);
     // #913: the move made a custom layout of the user's own, now shown.
-    await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom: Custom 1");
+    await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom: My layout");
 
     await drag(page, NODE, 120, 0);
     const second = (await placeOf(page, NODE))!;
@@ -146,7 +146,7 @@ test("a Library model's node moves are each an Undo step, kept in a custom layou
     // Neither move changed the Library layout, which Custom ▾ still offers.
     expect(await libraryLayoutText(page, model), "the Library layout is unchanged").toBe(shipped);
     await page.getByTestId("layout-custom-menu-button").click();
-    await expect(page.getByTestId("custom-layout-option-Default")).toContainText("Library layout");
+    await expect(page.getByTestId("custom-layout-option-library")).toContainText("Library layout");
     await page.keyboard.press("Escape");
 
     // ⌘Z from the graph, as the owner pressed it: the second move goes, then the first.
@@ -158,7 +158,7 @@ test("a Library model's node moves are each an Undo step, kept in a custom layou
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => placeOf(page, NODE), { timeout: 10_000 }).toEqual(start);
     await expect(undoButton(page)).not.toHaveAttribute("data-tip", undoTip);
-    // Undoing the first move took "Custom 1" away: the Library layout shows, as shipped.
+    // Undoing the first move took "My layout" away: the Library layout shows, as shipped.
     await expect(page.getByTestId("layout-switch-custom")).toHaveText("Custom");
 
     // The code is still read only.

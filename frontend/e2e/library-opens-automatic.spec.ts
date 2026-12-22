@@ -58,7 +58,7 @@ for (const m of LIBRARY_WITH_LAYOUT) {
 
       // The Library layout is listed under Custom ▾, by name, …
       await page.getByTestId("layout-custom-menu-button").click();
-      await expect(page.getByTestId("custom-layout-option-Default")).toContainText("Library layout");
+      await expect(page.getByTestId("custom-layout-option-library")).toContainText("Library layout");
       await page.keyboard.press("Escape");
       // … and Custom shows it.
       await page.getByTestId("layout-switch-custom").click();
