@@ -1,51 +1,37 @@
 /**
- * Where the code editor's fold tab (‹) sits along its divider (#933).
+ * Where the code editor's fold tab (‹) sits along its divider (#933, #982).
  *
  * The divider runs the full height of the work area, from the top bar
  * (0) to the window's bottom (`total`). When the bottom panel is docked
- * below and open, its top edge meets the divider at `edge`; that corner,
- * where two dividers meet, is the place the tab must keep clear of.
+ * below and open, the bar between the graph and the panel meets it at
+ * `edge`.
  *
- *  - "graph": the middle of the graph's segment, [0, edge] (or [0, total]
- *    when there is no edge), so it moves with the bottom panel. When the
- *    segment is short, the tab moves up to stay CORNER_CLEARANCE_PX clear of
- *    the corner; if even that doesn't fit, it sits in the middle of the
- *    segment.
- *  - "window": the middle of the whole divider, unless the edge comes within
- *    STEP_ASIDE_PX of the tab: then the middle of the longer piece.
+ *  - "divider" (default, #982): level with that bar, so the two dividers
+ *    and the tab meet in one place, and it moves as the bar is dragged.
+ *  - "window": the middle of the whole divider, wherever the bar is.
+ *
+ * When there is no bar on that side (the bottom panel hidden, collapsed or
+ * docked on the right), the tab is in the middle, whichever is chosen. The
+ * tab always stays wholly on the divider.
  *
  * Returns the tab's centre, in px from the top of the divider.
  */
 
-export type CodeHandlePlace = "graph" | "window";
-
-/** The tab keeps at least this far from the corner where the dividers meet. */
-export const CORNER_CLEARANCE_PX = 24;
-/** "Middle of the window": the tab steps aside when the edge comes this near it. */
-export const STEP_ASIDE_PX = 40;
+export type CodeHandlePlace = "divider" | "window";
 
 export function codeHandleCenter(opts: {
   place: CodeHandlePlace;
   /** The divider's length. */
   total: number;
-  /** Where the bottom panel's top edge meets it, or null when it doesn't. */
+  /** Where the bar above the bottom panel meets it, or null when it doesn't. */
   edge: number | null;
   /** The tab's length along the divider. */
   along: number;
 }): number {
   const { place, total, along } = opts;
   const edge = opts.edge !== null && opts.edge > 0 && opts.edge < total ? opts.edge : null;
-  if (place === "window") {
-    const middle = total / 2;
-    if (edge === null || Math.abs(edge - middle) >= along / 2 + STEP_ASIDE_PX) return middle;
-    return edge >= total - edge ? edge / 2 : edge + (total - edge) / 2;
-  }
-  const end = edge ?? total;
-  const middle = end / 2;
-  if (edge === null) return middle;
-  // Clear of the corner, as long as the tab stays on the segment.
-  const clear = end - CORNER_CLEARANCE_PX - along / 2;
-  if (middle <= clear) return middle;
-  if (clear >= along / 2) return clear;
-  return middle;
+  if (place === "window" || edge === null) return total / 2;
+  // On the bar, but never past either end of the divider.
+  if (total < along) return total / 2;
+  return Math.min(Math.max(edge, along / 2), total - along / 2);
 }
