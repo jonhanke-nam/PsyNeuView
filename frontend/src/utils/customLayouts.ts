@@ -48,7 +48,7 @@ import {
 
 /** The name the file "Default" goes by when it has none of its own (#607: "Default" never shows). */
 export const FIRST_LAYOUT_NAME = "Original";
-/** …for a model PsyNeuView ships a layout for, which it opens on (#913). */
+/** …for a model PsyNeuView ships a layout for (#913), listed under Custom ▾; a Library model opens in Automatic (#985). */
 export const LIBRARY_LAYOUT_NAME = "Library layout";
 /** The name a custom layout made from show_graph's arrangement starts with (#913). */
 export const SHOW_GRAPH_LAYOUT_NAME = "show_graph";

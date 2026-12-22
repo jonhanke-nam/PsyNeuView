@@ -1343,8 +1343,11 @@ export const useModelStore = create<ModelState>((set, get) => ({
     const keepAuto = keepAutoLayoutForFold && viewChanged && !pendingFreshOpenLayout && get().autoLayout;
     keepAutoLayoutForFold = false;
     if ((pendingFreshOpenLayout || viewChanged) && !keepAuto) {
+      // #985: a Library model opens in Automatic, its Library layout in
+      // Custom ▾, and stays in Automatic when its view is switched there.
+      const libraryAuto = modelData?.opensInAutomatic === true && (pendingFreshOpenLayout || get().autoLayout);
       pendingFreshOpenLayout = false;
-      set({ autoLayout: Object.keys(savedPositions).length === 0 });
+      set({ autoLayout: libraryAuto || Object.keys(savedPositions).length === 0 });
     }
 
     // Track all composition names, default to the outermost one
