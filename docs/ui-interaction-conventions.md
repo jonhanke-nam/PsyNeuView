@@ -195,18 +195,18 @@ splitter is the control: a 1px line with a small rounded tab holding the arrow.
   The line runs the edge's full length. The tab moves with the edge and its
   arrow turns round when the panel opens. It is drawn above the canvas.
   `splitTabPlacement` in `components/layout/SplitPane.tsx` decides.
-  - the code editor's on its right edge (open or collapsed), centred on the
-    **graph's part** of that edge (#933): from the top bar to the tabs
-    panel's top edge, or to the window's bottom when the tabs panel is
-    docked on the right or collapsed. It moves with the tabs panel's edge,
-    as the other graph handles follow the graph's edges, and keeps at least
-    24px clear of the corner where the two dividers meet. One rule for every
-    handle: a collapse tab sits on the edge of the pane it controls, centred
-    on the part of that edge you can see, clear of any place where two
-    dividers meet (as in Xcode, VS Code and Figma). Settings ▸ Appearance ▸
-    Panels ▸ Code editor handle can keep it in the middle of the whole edge
-    instead ("Middle of the window"); it then moves to the middle of the
-    longer piece when the tabs panel's edge comes within about 40px;
+  - the code editor's on its right edge (open or collapsed), **at the
+    divider** (#982): level with the bar between the graph and the tabs
+    panel, so the two dividers and the ‹ meet in one place, and moving with
+    that bar as it is dragged. The ‹ is drawn above the bar there and takes
+    the click (an outer split's handle lies above the handles of splits
+    inside its panes). When there is no bar on that side (the tabs panel
+    hidden, collapsed or docked on the right), it is in the middle of the
+    edge. Settings ▸ Appearance ▸ Panels ▸ Code editor handle can keep it in
+    the middle of the whole edge instead ("Middle of the window"), wherever
+    the bar is. This replaces #933's "with the graph" (centred on the
+    graph's part of the edge); a saved "with the graph" reads as "At the
+    divider";
   - the tabs panel's on its top edge, centred left to right; when the panel
     is collapsed, a 16px gutter at the window's foot holds it, so the canvas
     ends above it. Docked on the right (Settings ▸ Appearance ▸ Panels, or
