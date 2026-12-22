@@ -34,6 +34,9 @@ from app.services.sidecar_index import DEFAULT_NAME, list_sidecars
 #: In a shipped layout file: open the model on its Library layout, in Custom,
 #: rather than in Automatic (#985). Off unless the file says so.
 OPENS_ON_LIBRARY_LAYOUT = "opensOnLibraryLayout"
+#: What the interface calls a model's first layout when PsyNeuView ships it
+#: (frontend customLayouts.ts LIBRARY_LAYOUT_NAME).
+LIBRARY_LAYOUT_NAME = "Library layout"
 
 NOT_A_CHECKOUT = (
     "PsyNeuView isn't running from a checkout of its code (for example, the installed app), "
@@ -87,6 +90,8 @@ def opens_in_automatic(model_path: str, bundled: Path | None) -> bool:
         mine, theirs = _read(sidecar_path(model_path)), _read(bundled)
         if not isinstance(mine, dict) or not isinstance(theirs, dict) or not _placement(mine):
             return False
+        if mine.get("label") not in (None, "", LIBRARY_LAYOUT_NAME):
+            return False  # the user gave it a name of their own: theirs now
         return _placement(mine) == _placement(theirs) or any(_placement(mine) == _placement(p) for p in _previous(bundled))
     except Exception:  # noqa: BLE001 — never fails an open
         return False

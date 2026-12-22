@@ -235,6 +235,14 @@ def test_a_library_model_on_its_shipped_layout_opens_in_automatic(tmp_path):
     (ref / reference_layout.PREVIOUS_FILE).write_text(json.dumps({"M": [{"positions": {"a": {"x": 0, "y": 0}}}]}))
     assert library_layout.opens_in_automatic(str(model), bundled) is True
 
+    # Renamed by the user, though not moved: theirs now, opens as before.
+    from app.services.sidecar_index import set_layout_label
+
+    set_layout_label(str(model), "Default", "Talk version")
+    assert library_layout.opens_in_automatic(str(model), bundled) is False
+    set_layout_label(str(model), "Default", "Library layout")  # the name it had
+    assert library_layout.opens_in_automatic(str(model), bundled) is True
+
     # The user's own positions open as before.
     sidecar_path(str(model)).write_text(json.dumps({"version": 1, "positions": {"a": {"x": 5, "y": 5}}}))
     assert library_layout.opens_in_automatic(str(model), bundled) is False
