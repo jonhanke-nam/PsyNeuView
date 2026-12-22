@@ -1,8 +1,8 @@
 /**
- * The code editor's fold tab's place along its divider (#933), measured from
- * the page: the work area's height (the divider's length, the outer split's
- * box) and, when the tabs panel is docked below and open, where its top edge
- * is (the top of `#pnv-pane-bottom`). Updated as either changes size, so the
+ * The code editor's fold tab's place along its divider (#933, #982), measured
+ * from the page: the work area's height (the divider's length, the outer
+ * split's box) and, when the tabs panel is docked below and open, where the
+ * bar above it is (the top of `#pnv-pane-bottom`). Updated as either changes size, so the
  * tab follows a drag of the panel's edge. Undefined until measured: the tab
  * is then centred along the whole line.
  *

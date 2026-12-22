@@ -827,18 +827,18 @@ function BottomDockRow() {
   );
 }
 
-// #933: where the code editor's fold tab (‹) sits on its divider.
+// #933, #982: where the code editor's fold tab (‹) sits on its divider.
 function CodeHandlePlaceRow() {
   const place = useCodeHandlePlaceStore((s) => s.place);
   const setPlace = useCodeHandlePlaceStore((s) => s.setPlace);
   return (
     <div style={{ fontSize: "var(--pnv-fs-13)" }}>
       <SettingLabel title="Code editor handle" htmlFor="setting-code-handle-place">
-        Where the tab that folds the code editor sits on its edge. With the
-        graph, it is in the middle of the graph's part of the edge and moves
-        with the tabs panel's top edge. Middle of the window keeps it in the
-        middle of the whole edge, and moves it aside when the tabs panel's
-        edge comes near.
+        Where the tab that folds the code editor sits on its edge. At the
+        divider, it is level with the line above the tabs panel and moves
+        when you drag that line. Middle of the window keeps it in the middle
+        of the edge. When the tabs panel is hidden or on the right, it is in
+        the middle either way.
       </SettingLabel>
       <select
         id="setting-code-handle-place"
