@@ -543,7 +543,7 @@ export function InspectorPanel() {
                 laid over the heading's row, outside the heading itself, so a
                 press on it never folds the section. */}
             <div style={{ position: "relative" }}>
-              <span data-testid="inspector-text-size-slot" style={{ position: "absolute", top: 0, right: 0, display: "flex", zIndex: 1 }}>
+              <span data-testid="inspector-text-size-slot" style={{ position: "absolute", top: 0, right: 0, display: "flex" }}>
                 {textSizeControl}
               </span>
               <ComponentsSection fontPx={s} about={aboutThisFile(diagnostics)} />
