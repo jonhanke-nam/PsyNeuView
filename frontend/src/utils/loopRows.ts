@@ -14,9 +14,9 @@
  * row, so the convention (inputs on the bottom, outputs on top, #212) still
  * holds for every node that isn't in a loop.
  *
- * `loopLevels` is the rule; `releaseLoopOutputs` applies it to show_graph's
- * description, for the automatic layout Like show_graph, the default, and
- * layout.ts's `loopRowsByGroup` to Layered (#915).
+ * `loopLevels` is the rule; layout.ts's `loopRowsByGroup` applies it to
+ * Layered (#915). Like show_graph does not: it keeps PsyNeuLink's show_graph
+ * arrangement exactly, loop nodes on the top row and all (#950, #987).
  */
 
 export interface LoopEdge {
@@ -117,122 +117,4 @@ export function runsBack(levels: Map<string, number>, e: LoopEdge): boolean {
   const s = levels.get(e.source);
   const t = levels.get(e.target);
   return e.source !== e.target && s !== undefined && t !== undefined && s >= t;
-}
-
-// --- show_graph's description -------------------------------------------------
-
-/** A DOT id: quoted, a name, or a number. */
-const ID = String.raw`"(?:[^"\\]|\\.)*"|[A-Za-z_\u0080-\uffff][\w\u0080-\uffff]*|-?(?:\.\d+|\d+(?:\.\d*)?)`;
-const EDGE = new RegExp(String.raw`^(\s*)(${ID})((?::(?:${ID}))*)\s*->\s*(${ID})((?::(?:${ID}))*)\s*(\[.*\])?\s*;?\s*$`);
-const LONE_ID = new RegExp(String.raw`^\s*(${ID})\s*;?\s*$`);
-const OPEN = /^\s*(?:subgraph\b[^{]*)?\{\s*$/;
-const RANK = /^\s*rank\s*=\s*"?(\w+)"?\s*;?\s*$/;
-const CLOSE = /^\s*\}\s*$/;
-
-const unquote = (id: string) => (id.startsWith('"') ? id.slice(1, -1).replace(/\\(.)/g, "$1") : id);
-const quote = (name: string) => `"${name.replace(/(["\\])/g, "\\$1")}"`;
-
-interface RankBlock {
-  rank: string;
-  /** The line of its closing brace. */
-  end: number;
-  /** Indentation of the block's own lines. */
-  indent: string;
-  members: { name: string; line: number }[];
-}
-
-/**
- * show_graph's description with the nodes of a loop placed by `loopLevels`:
- * out of the top row (`rank=sink`) and onto a row per level, those nearer the
- * inputs lower down, and with the arrows that run back down the loop left out
- * of the ranking (`constraint=false`; they are still drawn). The loop's
- * furthest nodes stay on the top row. A description with no such loop comes
- * back unchanged.
- */
-export function releaseLoopOutputs(dot: string): string {
-  const lines = dot.split("\n");
-  const edges: (LoopEdge & { line: number })[] = [];
-  const blocks: RankBlock[] = [];
-  const names = new Set<string>();
-  const open: (RankBlock | null)[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const edge = EDGE.exec(line);
-    if (edge) {
-      const [source, target] = [unquote(edge[2]), unquote(edge[4])];
-      names.add(source).add(target);
-      if (!/style\s*=\s*"?invis/.test(edge[6] ?? "")) edges.push({ source, target, line: i });
-      continue;
-    }
-    if (OPEN.test(line)) {
-      open.push(null);
-      continue;
-    }
-    if (CLOSE.test(line)) {
-      const block = open.pop();
-      if (block) {
-        block.end = i;
-        blocks.push(block);
-      }
-      continue;
-    }
-    const rank = RANK.exec(line);
-    if (rank && open.length && open[open.length - 1] === null) {
-      open[open.length - 1] = { rank: rank[1], end: -1, indent: /^\s*/.exec(line)![0], members: [] };
-      continue;
-    }
-    const lone = LONE_ID.exec(line);
-    const block = open.length ? open[open.length - 1] : null;
-    if (lone && block) block.members.push({ name: unquote(lone[1]), line: i });
-  }
-
-  const inputs = blocks.filter((b) => b.rank === "source").flatMap((b) => b.members.map((m) => m.name));
-  for (const b of blocks) for (const m of b.members) names.add(m.name);
-  const levels = loopLevels([...names], inputs, edges);
-  if (levels.size === 0) return dot;
-
-  // Per top-row block: the loop nodes below the loop's furthest ones.
-  const lowered = new Map<RankBlock, Map<number, string[]>>();
-  const drop = new Set<number>();
-  for (const b of blocks) {
-    if (b.rank !== "sink" && b.rank !== "max") continue;
-    // A node that is an input too is left where it is, as ioRows.ts leaves it.
-    const inLoop = b.members.filter((m) => levels.has(m.name) && !inputs.includes(m.name));
-    if (inLoop.length === 0) continue;
-    const top = Math.max(...inLoop.map((m) => levels.get(m.name)!));
-    const rows = new Map<number, string[]>();
-    for (const m of inLoop) {
-      const level = levels.get(m.name)!;
-      if (level >= top) continue;
-      (rows.get(level) ?? rows.set(level, []).get(level)!).push(m.name);
-      drop.add(m.line);
-    }
-    if (rows.size) lowered.set(b, rows);
-  }
-  if (lowered.size === 0) return dot;
-
-  const back = new Set(edges.filter((e) => runsBack(levels, e)).map((e) => e.line));
-  const after = new Map<number, string[]>();
-  for (const [b, rows] of lowered) {
-    const outer = b.indent.replace(/\t$|  $/, "");
-    const added: string[] = [];
-    for (const level of [...rows.keys()].sort((x, y) => x - y)) {
-      added.push(`${outer}{`, `${b.indent}rank=same`, ...rows.get(level)!.map((n) => `${b.indent}${quote(n)}`), `${outer}}`);
-    }
-    after.set(b.end, added);
-  }
-  const out: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    if (drop.has(i)) continue;
-    let line = lines[i];
-    if (back.has(i)) {
-      line = /\]\s*;?\s*$/.test(line)
-        ? line.replace(/\]\s*(;?)\s*$/, " constraint=false]$1")
-        : line.replace(/\s*;?\s*$/, " [constraint=false]");
-    }
-    out.push(line);
-    const added = after.get(i);
-    if (added) out.push(...added);
-  }
-  return out.join("\n");
 }

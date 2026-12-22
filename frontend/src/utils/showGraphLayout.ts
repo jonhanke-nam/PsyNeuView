@@ -23,7 +23,6 @@
  * placement for the current graph exists, the Layered layout stands in.
  */
 
-import { releaseLoopOutputs } from "./loopRows";
 import { currentSpacingFactor } from "@/stores/layoutSpacingStore";
 import { withBusy } from "@/stores/busyStore";
 import type { Edge, Node } from "@xyflow/react";
@@ -323,8 +322,9 @@ async function computeOnce(
   const gv = await loadGraphviz();
   const layOut = async (r: ShowGraphRequest) => {
     const { dot, note } = await fetchDot(r);
-    // #860: a loop's nodes on rows by the graph's structure, not all on the outputs' row.
-    return { placement: placementFromGraphviz(JSON.parse(gv.layout(releaseLoopOutputs(dot), "json", "dot")) as GvJson, key), note };
+    // #987: show_graph's description as PsyNeuLink gives it, so the rows and
+    // their order are show_graph's own; a loop's nodes stay on its top row.
+    return { placement: placementFromGraphviz(JSON.parse(gv.layout(dot, "json", "dot")) as GvJson, key), note };
   };
 
   let { placement, note } = await layOut(req);

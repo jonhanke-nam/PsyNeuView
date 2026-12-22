@@ -386,7 +386,7 @@ export function applyDagreLayout(
  * nodes PsyNeuLink marks as outputs that `loopLevels` puts below the loop's
  * furthest nodes (so not anchored to the outputs' row), and which arrows run
  * back down such a loop (so don't rank it). A composition whose loop has no
- * output to lower is left as it was, as `releaseLoopOutputs` leaves it.
+ * output to lower is left as it was.
  */
 export function loopRowsByGroup(
   nodes: Node[],
