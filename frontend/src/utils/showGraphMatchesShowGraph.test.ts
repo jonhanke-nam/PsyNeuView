@@ -10,7 +10,8 @@ import path from "path";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Edge, Node } from "@xyflow/react";
 import { Graphviz } from "@hpcc-js/wasm-graphviz";
-import { computeShowGraphPlacement, placementFromGraphviz } from "./showGraphLayout";
+import { computeShowGraphPlacement, placementFromGraphviz, sampleCourse } from "./showGraphLayout";
+import { loopContact, pathPoints, placeSelfLoop, selfLoopGeometry } from "./selfLoop";
 import { applyLayout } from "./layout";
 import { sizeOf } from "./ioRows";
 import { DEFAULT_IO_ROWS } from "@/stores/ioRowsStore";
@@ -75,4 +76,33 @@ it("keeps show_graph's rows and order on the horse race, io-rows at its default"
     ["TASK_INPUT", "COLORS_INPUT", "WORDS_INPUT"],
   ]);
   expect(rows(ours)).toEqual(rows(theirs));
+});
+
+// On show_graph's one row, TASK's two lines to COLORS HIDDEN, its neighbour on
+// the right, leave TASK's right side just where a loop there would open, so
+// show_graph's own TASK loop runs along both of them. Every loop on the right,
+// down to half the usual size, touches them; on the left none does. So the
+// loop goes left (#771, nothing hidden #389), and the show_graph agreement
+// check lists it in LOOPS_ELSEWHERE.
+it("puts the horse race's TASK loop on the left, where it touches no line, as show_graph's right one would", async () => {
+  const gv = await Graphviz.load();
+  const sg = placementFromGraphviz(JSON.parse(gv.layout(HORSE_RACE, "json", "dot")), "");
+  const S = 1.2; // Like show_graph enlarges show_graph's picture about this much (selfLoop.ts).
+  const at = (q: { x: number; y: number }) => ({ x: q.x * S, y: q.y * S });
+  const t = sg.nodes.get("TASK")!;
+  const oval = { cx: t.x * S, cy: t.y * S, a: (t.w * S) / 2, b: (t.h * S) / 2 };
+  const lines = sg.edges.filter((e) => e.tail !== e.head).map((e) => sampleCourse(e.spline, e.tip).map(at));
+  const boxes = [...sg.nodes]
+    .filter(([id]) => id !== "TASK")
+    .map(([, n]) => ({ x: (n.x - n.w / 2) * S, y: (n.y - n.h / 2) * S, w: n.w * S, h: n.h * S }));
+
+  const own = sg.edges.find((e) => e.tail === "TASK" && e.head === "TASK")!;
+  expect(loopContact(sampleCourse(own.spline, own.tip).map(at), lines, boxes).onLines).toBeGreaterThan(20);
+  for (const size of [1, 0.8, 0.5]) {
+    expect(loopContact(pathPoints(selfLoopGeometry(oval, 0, undefined, size).path, 3), lines, boxes).onLines).toBeGreaterThan(0);
+  }
+  const placed = placeSelfLoop(oval, lines, undefined, boxes);
+  expect(placed.side).toBeCloseTo(Math.PI);
+  expect(placed.size).toBe(1);
+  expect(loopContact(pathPoints(placed.path, 3), lines, boxes)).toEqual({ onLines: 0, inNodes: 0 });
 });

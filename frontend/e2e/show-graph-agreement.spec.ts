@@ -639,9 +639,15 @@ const BOWED_CLEAR: Record<string, RegExp[]> = {
   "Cohen_Huston1994_horse_race.py — the model": [/^TASK → WORDS HIDDEN: \d+(\.\d+)? units off show_graph's course$/],
 };
 
-// Self-loops on another side than show_graph's, on purpose (#771). The horse
-// race's TASK was one, while its loop shared one row (#860).
-const LOOPS_ELSEWHERE: Record<string, string[]> = {};
+// Self-loops on another side than show_graph's, on purpose (#771). On the
+// horse race show_graph draws the loop's four nodes on one row (#987), and
+// TASK's two lines to COLORS HIDDEN, its neighbour on the right, leave TASK's
+// right side where its loop would open: show_graph's own loop runs along both,
+// and so would ours at any size down to half (nothing hidden, #389). On the
+// left it touches nothing. Measured in showGraphMatchesShowGraph.test.ts.
+const LOOPS_ELSEWHERE: Record<string, string[]> = {
+  "Cohen_Huston1994_horse_race.py": ["TASK: left, show_graph right"],
+};
 
 test("representative models agree with show_graph in every view", { tag: "@ci" }, async ({ page }) => {
   test.setTimeout(8 * 60_000); // About 3 minutes locally, with the EGO fold steps (#323).
