@@ -7,6 +7,7 @@ import { ASKS_BEFORE_ADDING, useParameterEstimationStore } from "@/stores/parame
 import { visibleCentre } from "@/utils/graphViewport";
 import { keepAutoLayoutAcrossFold, NODE_HEIGHT, NODE_WIDTH, useModelStore, usesFlatPositions } from "@/stores/modelStore";
 import { shapedBoxFor } from "@/utils/nodeBox";
+import { keepOffLibraryLayout } from "@/utils/customLayouts";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { editModel } from "@/utils/modelEdit";
@@ -481,6 +482,10 @@ async function saveDroppedPosition(
   // The namespace the store reads (#719): the flat one only when the view is
   // flat AND the model nests something (#48). Keyed by the view setting
   // alone, a drop on a model with no nesting was saved where it's never read.
+  // #993: never into the Library layout. Placed on it, the new node's place
+  // goes to a layout of the user's own, made first, as a node move does.
+  const { save } = await keepOffLibraryLayout(`Placed node ${varName}`, useModelStore.getState().nodes, "The new node's place is");
+  if (!save) return;
   const flat = usesFlatPositions();
   const merged = {
     ...useModelStore.getState().lastLayoutPositions,

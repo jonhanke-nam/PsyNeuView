@@ -24,6 +24,10 @@ import { useGraphSettings, type GraphDirection, type LayoutStyle } from "@/store
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useLibraryLayoutStore, type LibraryLayoutInfo } from "@/stores/libraryLayoutStore";
 import { canvasTidyHandle } from "@/stores/ioRowsStore";
+import { usePortLayout } from "@/stores/portLayoutStore";
+import { libraryTokenNow, onLibraryLayout } from "@/utils/libraryLayoutNow";
+
+export { onLibraryLayout };
 import { applyLayout } from "@/utils/layout";
 import { recordAction } from "@/utils/history";
 import { fitViewToNewLayout, rebuildGraph } from "@/utils/graphView";
@@ -410,27 +414,6 @@ export function nextMyLayoutName(taken: string[]): string {
   for (let i = 2; ; i++) if (!used.has(`${MY_LAYOUT_NAME} ${i}`.toLowerCase())) return `${MY_LAYOUT_NAME} ${i}`;
 }
 
-/** The open model's Library layout's file token, when one of its files holds it as shipped (#991). */
-function libraryTokenNow(): string | null {
-  const store = useModelStore.getState();
-  const lib = useLibraryLayoutStore.getState();
-  if (!store.filePath || lib.filePath !== store.filePath || !lib.info?.shipped) return null;
-  return lib.info.libraryToken ?? null;
-}
-
-/**
- * Whether the custom layout on screen is the open model's Library layout, as
- * PsyNeuView ships it (#913, #991): never a layout of the user's own, though
- * it be the model's first.
- */
-export function onLibraryLayout(): boolean {
-  const store = useModelStore.getState();
-  if (!store.filePath || store.autoLayout) return false;
-  const token = libraryTokenNow();
-  const active = customLayouts(store.sidecars).find((v) => v.active);
-  return !!token && !!active && tokenOf(active) === token;
-}
-
 /**
  * Custom ▾ ▸ Library layout (#991): show the layout PsyNeuView ships for the
  * model, as shipped, in Custom. When none of the model's layout files holds
@@ -477,6 +460,7 @@ export async function leaveLibraryLayout(
   description: string,
   nodes: Node[],
   what: string = "Your move is",
+  step: { reshapes?: boolean } = {},
 ): Promise<boolean> {
   if (leaving) {
     await leaving;
@@ -487,7 +471,13 @@ export async function leaveLibraryLayout(
     const filePath = store.filePath;
     if (!filePath) return false;
     // The Library layout's file, for the view not on screen (nested or flat).
-    let kept: { positions?: Positions; flatPositions?: Positions } = {};
+    let kept: {
+      positions?: Positions;
+      flatPositions?: Positions;
+      portPositions?: Record<string, unknown>;
+      edgeRoutes?: Record<string, unknown>;
+      flatEdgeRoutes?: Record<string, unknown>;
+    } = {};
     try {
       const text = await layoutFileText(filePath, libraryTokenNow() ?? "Default");
       if (text) kept = JSON.parse(text);
@@ -507,13 +497,26 @@ export async function leaveLibraryLayout(
       failed("Couldn't keep the move as a custom layout of your own", e);
       return false;
     }
+    // #993: the copy keeps the Library layout's ports and the other view's
+    // lines too (the view on screen's lines are saved with the change).
+    const carried = {
+      ...(kept.portPositions ? { portPositions: kept.portPositions } : {}),
+      ...(flat ? (kept.edgeRoutes ? { edgeRoutes: kept.edgeRoutes } : {}) : kept.flatEdgeRoutes ? { flatEdgeRoutes: kept.flatEdgeRoutes } : {}),
+    };
+    if (Object.keys(carried).length) {
+      await fetch("/api/model/save-layout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file_path: filePath, ...carried }),
+      }).catch(() => {});
+    }
     noteLayoutMove(nodes);
     useModelStore.getState().setSidecars(view);
     const madeToken = tokenOf(customLayouts(view).find((v) => v.active));
     const before: Record<string, string | null> = madeToken ? { [madeToken]: null } : {};
     const after = await filesNow(filePath, Object.keys(before));
     // The move's step, as a drag records it (the canvas's nodes), with the new file.
-    recordAction(description, { moves: true, nodes, layoutFiles: { filePath, before, after } });
+    recordAction(description, { moves: true, ...(step.reshapes ? { reshapes: true } : {}), nodes, layoutFiles: { filePath, before, after } });
     notify(`${what} kept in a layout of your own, "${name}". The ${LIBRARY_LAYOUT_NAME} is unchanged, in Custom ▾.`);
     return true;
   })();
@@ -522,6 +525,48 @@ export async function leaveLibraryLayout(
   } finally {
     leaving = null;
   }
+}
+
+/**
+ * #993: a change to what's drawn (a line reshaped, a port moved) made on the
+ * Library layout goes to a new layout of the user's own first, as a node
+ * move does (#991): one History step, `description`, which Undo takes back to
+ * the Library layout. Resolves `save`: whether the caller may now write the
+ * change (never into the Library layout, as when making the copy failed);
+ * and `recorded`: whether the step is already in History.
+ */
+export async function keepOffLibraryLayout(
+  description: string,
+  nodes: Node[],
+  what: string,
+  step: { reshapes?: boolean } = {},
+): Promise<{ save: boolean; recorded: boolean }> {
+  if (!onLibraryLayout()) return { save: true, recorded: false };
+  const recorded = await leaveLibraryLayout(description, nodes, what, step);
+  return { save: !onLibraryLayout(), recorded };
+}
+
+/**
+ * Save the ports moved by hand (#282, #947) to the layout on screen, keyed
+ * by node name, as node positions are. On the Library layout (#993) the move
+ * makes a layout of the user's own first, which the ports are saved to.
+ */
+export async function savePortOverrides(nodeId: string): Promise<void> {
+  const { filePath, nodes } = useModelStore.getState();
+  if (!filePath) return;
+  const node = nodes.find((n) => n.id === nodeId);
+  const label = String((node?.data as { label?: string } | undefined)?.label || nodeId);
+  const { save } = await keepOffLibraryLayout(`Moved a port of ${label}`, nodes, "Moving the port is");
+  if (!save) return;
+  const idToVar: Record<string, string> = {};
+  for (const n of useModelStore.getState().nodes) idToVar[n.id] = (n.data as { varName?: string } | undefined)?.varName || n.id;
+  const portPositions: Record<string, Record<string, number>> = {};
+  for (const [nid, ports] of Object.entries(usePortLayout.getState().overrides)) portPositions[idToVar[nid] || nid] = ports;
+  await fetch("/api/model/save-layout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file_path: filePath, portPositions }),
+  }).catch(() => {});
 }
 
 /** Give the custom layout `name` (index name) the name `label`. */

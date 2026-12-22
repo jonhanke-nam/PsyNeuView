@@ -40,7 +40,7 @@ import { layoutSizeOverride, withRoom, withoutRoom } from "@/utils/expandRoom";
 import { useModelStore, type MechanismData, autoSizeGroups, fitFramesAndMakeRoom, usesFlatPositions, NODE_WIDTH, NODE_HEIGHT, selectExecPath } from "@/stores/modelStore";
 import { clearDroppedNodes, dropOverlapNotice, overlapNotice } from "@/utils/nodeOverlap";
 import { recordAction } from "@/utils/history";
-import { leaveLibraryLayout, onLibraryLayout } from "@/utils/customLayouts";
+import { keepOffLibraryLayout, onLibraryLayout } from "@/utils/customLayouts";
 import { useNotificationStore } from "@/stores/notificationStore";
 import { useStatusStore } from "@/stores/statusStore";
 import { useGraphSettings } from "@/stores/graphSettingsStore";
@@ -1167,9 +1167,9 @@ export function GraphCanvas() {
           // #913: a move never changes the Library layout. It becomes a custom
           // layout of the user's own, one Undo step with the move; then the
           // move (and any shaped arrows) is saved to that layout as usual.
-          void leaveLibraryLayout(`Moved node ${label}`, currentNodes).then((made) => {
-            if (!made) recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
-            saveLayoutDebounced(filePath, currentNodes, movedIds);
+          void keepOffLibraryLayout(`Moved node ${label}`, currentNodes, "Your move is").then(({ save, recorded }) => {
+            if (!recorded) recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
+            if (save) saveLayoutDebounced(filePath, currentNodes, movedIds);
           });
         } else {
           recordAction(`Moved node ${label}`, { moves: true, nodes: currentNodes });
@@ -1200,6 +1200,18 @@ export function GraphCanvas() {
           }),
         done: (description, fromAuto) => {
           const onScreen = nodesRef.current.map((n) => ({ ...n }));
+          if (filePath && onLibraryLayout()) {
+            // #993: a line reshaped on the Library layout never changes it.
+            // As a node move does, it makes a layout of the user's own, one
+            // Undo step with the reshape, and the line is saved there.
+            void keepOffLibraryLayout(description, onScreen, "Your change to the line is", { reshapes: true }).then(
+              ({ save, recorded }) => {
+                if (!recorded) recordAction(description, { reshapes: true, fromAuto, nodes: onScreen });
+                if (save) saveLayoutDebounced(filePath, onScreen);
+              },
+            );
+            return;
+          }
           recordAction(description, { reshapes: true, fromAuto, nodes: onScreen });
           if (filePath) saveLayoutDebounced(filePath, onScreen);
         },
