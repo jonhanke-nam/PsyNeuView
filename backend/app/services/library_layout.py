@@ -19,6 +19,14 @@ A Library model opens in Automatic, in show_graph's arrangement, with its
 Library layout one click away in Custom ▾ (#985). A shipped file with
 ``"opensOnLibraryLayout": true`` opens on its Library layout instead: the
 switch the Standard layout review (#950) turns on, model by model.
+
+The Library layout is only ever the shipped one (#991): a layout file of the
+user's is the Library layout when its positions are a shipped version's (now,
+or an earlier one the user never changed) and it has no name of the user's
+own. Any other saved positions are the user's own ("My layout" until named),
+never called the Library layout. When none of the model's files is the Library
+layout, picking it writes one, ``<stem>.Library.pnlview.json``, as shipped:
+the user's own files are never changed or moved.
 """
 
 from __future__ import annotations
@@ -29,7 +37,15 @@ from pathlib import Path
 
 from app.services.layout import sidecar_path
 from app.services.reference_layout import PLACEMENT_KEYS, PREVIOUS_FILE, _placement, _previous, _read
-from app.services.sidecar_index import DEFAULT_NAME, list_sidecars
+from app.services.sidecar_index import (
+    DEFAULT_NAME,
+    LAYOUT_SUFFIX,
+    is_valid_variant_name,
+    list_layouts,
+    list_sidecars,
+    set_active,
+)
+from app.services.sidecar_placement import ensure_parent, resolve_path
 
 #: In a shipped layout file: open the model on its Library layout, in Custom,
 #: rather than in Automatic (#985). Off unless the file says so.
@@ -61,13 +77,21 @@ def checkout_problem(reference_dir: Path) -> str | None:
     return None
 
 
-def status(bundled: Path | None) -> dict:
+def status(bundled: Path | None, model_path: str | None = None) -> dict:
     """What Custom ▾ needs to know: whether the model has a Library layout,
-    its file, and whether (or why not) it can be saved here."""
+    its file, and whether (or why not) it can be saved here. With
+    ``model_path``, also ``libraryToken``: which of the model's layout files
+    is its Library layout (#991), or None when none is."""
     if bundled is None or not bundled.is_file():
-        return {"shipped": False, "file": None, "canSave": False, "reason": "This model has no Library layout"}
+        return {"shipped": False, "file": None, "canSave": False, "reason": "This model has no Library layout", "libraryToken": None}
     problem = checkout_problem(bundled.parent)
-    return {"shipped": True, "file": repo_relative(bundled), "canSave": problem is None, "reason": problem}
+    return {
+        "shipped": True,
+        "file": repo_relative(bundled),
+        "canSave": problem is None,
+        "reason": problem,
+        "libraryToken": library_token(model_path, bundled) if model_path else None,
+    }
 
 
 def opens_on_library_layout(bundled: Path | None) -> bool:
@@ -77,24 +101,93 @@ def opens_on_library_layout(bundled: Path | None) -> bool:
     return isinstance(data, dict) and data.get(OPENS_ON_LIBRARY_LAYOUT) is True
 
 
+def is_shipped(layout: object, bundled: Path) -> bool:
+    """Whether the saved ``layout`` is the Library layout as shipped (#985,
+    #991): its positions are the shipped file's, or an earlier shipped
+    version's the user never changed, and it has no name of the user's own.
+    A layout with no positions is not."""
+    if not isinstance(layout, dict) or not _placement(layout):
+        return False
+    if layout.get("label") not in (None, "", LIBRARY_LAYOUT_NAME):
+        return False  # the user gave it a name of their own: theirs now
+    theirs = _read(bundled)
+    if not isinstance(theirs, dict):
+        return False
+    mine = _placement(layout)
+    return mine == _placement(theirs) or any(mine == _placement(p) for p in _previous(bundled))
+
+
+def _layout_files(model_path: str) -> list[tuple[dict, dict | None]]:
+    """The model's layout files that are there: (entry, contents)."""
+    return [
+        (e, _read(resolve_path(model_path, e["file"])))
+        for e in list_layouts(model_path)
+        if not e.get("missing")
+    ]
+
+
+def library_token(model_path: str, bundled: Path) -> str | None:
+    """The token of the model's layout file that is its Library layout as
+    shipped (the default file first), or None. Never raises."""
+    try:
+        found = [e["token"] for e, data in _layout_files(model_path) if e.get("token") and is_shipped(data, bundled)]
+        return DEFAULT_NAME if DEFAULT_NAME in found else (found[0] if found else None)
+    except Exception:  # noqa: BLE001 — never fails a menu
+        return None
+
+
+def has_own_layout(model_path: str, bundled: Path) -> bool:
+    """Whether the model has a layout of the user's own (#991): saved
+    positions that aren't the Library layout as shipped."""
+    return any(isinstance(data, dict) and _placement(data) and not is_shipped(data, bundled) for _, data in _layout_files(model_path))
+
+
 def opens_in_automatic(model_path: str, bundled: Path | None) -> bool:
     """Whether the model opens in Automatic although it has a layout saved
-    (#985): the layout in use is its Library layout as shipped (now, or an
-    earlier version the user never changed) and the shipped file doesn't ask
-    to open on it. A layout of the user's own opens as before. Never raises."""
+    (#985): it has no layout of the user's own (#991: every saved layout is
+    the Library layout as shipped, now or an earlier version the user never
+    changed) and the shipped file doesn't ask to open on it. A model with a
+    layout of the user's own opens on it, in Custom. Never raises."""
     try:
         if bundled is None or not bundled.is_file() or opens_on_library_layout(bundled):
             return False
-        if list_sidecars(model_path).get("activeLayout") not in (None, DEFAULT_NAME):
-            return False  # a named layout, picked on purpose
-        mine, theirs = _read(sidecar_path(model_path)), _read(bundled)
-        if not isinstance(mine, dict) or not isinstance(theirs, dict) or not _placement(mine):
-            return False
-        if mine.get("label") not in (None, "", LIBRARY_LAYOUT_NAME):
-            return False  # the user gave it a name of their own: theirs now
-        return _placement(mine) == _placement(theirs) or any(_placement(mine) == _placement(p) for p in _previous(bundled))
+        files = _layout_files(model_path)
+        if not any(isinstance(data, dict) and _placement(data) for _, data in files):
+            return False  # nothing saved yet
+        return not has_own_layout(model_path, bundled)
     except Exception:  # noqa: BLE001 — never fails an open
         return False
+
+
+#: The file a Library layout is written to when none of the model's is it (#991).
+LIBRARY_TOKEN = "Library"
+
+
+def show(model_path: str, bundled: Path) -> dict:
+    """Custom ▾ ▸ Library layout (#991): make the model's Library layout, as
+    shipped, the one in use. When none of its layout files is the Library
+    layout (the default file holds positions of the user's own), it is written
+    as shipped to ``<stem>.Library.pnlview.json``; the user's files are never
+    changed. Returns the model's layouts, as ``list_sidecars``."""
+    token = library_token(model_path, bundled)
+    if token is None:
+        theirs = _read(bundled)
+        if not isinstance(theirs, dict) or not _placement(theirs):
+            raise ValueError("The Library layout has no positions")
+        stem = Path(model_path).stem
+        token, n = LIBRARY_TOKEN, 2
+        while resolve_path(model_path, f"{stem}.{token}{LAYOUT_SUFFIX}").exists():
+            token, n = f"{LIBRARY_TOKEN}-{n}", n + 1  # a file of that name that isn't it
+        if not is_valid_variant_name(token):
+            raise ValueError("No file name is free for the Library layout")
+        data = {k: v for k, v in theirs.items() if k not in ("name", OPENS_ON_LIBRARY_LAYOUT)}
+        data.update({"name": token, "label": LIBRARY_LAYOUT_NAME})
+        path = resolve_path(model_path, f"{stem}.{token}{LAYOUT_SUFFIX}")
+        ensure_parent(path).write_text(_dump(data))
+    entry = next(e for e in list_layouts(model_path) if e.get("token") == token)
+    if entry.get("active"):
+        return list_sidecars(model_path)
+    return set_active(model_path, "layout", entry["name"])
 
 
 def _dump(data: object) -> str:

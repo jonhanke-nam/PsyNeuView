@@ -24,6 +24,7 @@ def test_save_writes_the_shipped_file_and_keeps_the_old_one(tmp_path):
     bundled.write_text(json.dumps({"version": 1, "positions": {"a": {"x": 0, "y": 0}}}))
     assert library_layout.status(bundled) == {
         "shipped": True, "file": "backend/reference_models/M.pnlview.json", "canSave": True, "reason": None,
+        "libraryToken": None,
     }
 
     out = library_layout.save(bundled, {"a": {"x": 10.4, "y": 20.6}, "b": {"x": 1, "y": 2}})
@@ -246,6 +247,49 @@ def test_a_library_model_on_its_shipped_layout_opens_in_automatic(tmp_path):
     # The user's own positions open as before.
     sidecar_path(str(model)).write_text(json.dumps({"version": 1, "positions": {"a": {"x": 5, "y": 5}}}))
     assert library_layout.opens_in_automatic(str(model), bundled) is False
+
+
+def test_a_layout_of_the_users_own_is_never_the_library_layout(tmp_path):
+    """#991: a saved file the user moved by hand (the owner's case: dragged
+    before #913 kept moves out of the Library layout) is "My layout", not the
+    Library layout. Picking the Library layout writes it, as shipped, to a
+    file of its own, and never changes the user's. A file equal to a shipped
+    version is no layout of the user's own: it is the Library layout."""
+    from app.services.layout import load_layout, sidecar_path
+
+    ref = _checkout(tmp_path)
+    shipped = {"version": 1, "positions": {"a": {"x": 0, "y": 0}, "b": {"x": 0, "y": 100}}}
+    bundled = ref / "M.pnlview.json"
+    bundled.write_text(json.dumps(shipped))
+    model = tmp_path / "lib" / "M.py"
+    model.parent.mkdir()
+    model.write_text("# a model\n")
+    mine = {"version": 1, "positions": {"a": {"x": 12.345678, "y": 3.14159}, "b": {"x": 0, "y": 100}}}
+    sidecar_path(str(model)).parent.mkdir(parents=True, exist_ok=True)
+    sidecar_path(str(model)).write_text(json.dumps(mine))
+    before = sidecar_path(str(model)).read_text()
+
+    assert library_layout.library_token(str(model), bundled) is None
+    assert library_layout.has_own_layout(str(model), bundled) is True
+    assert library_layout.opens_in_automatic(str(model), bundled) is False  # opens on "My layout"
+    assert library_layout.status(bundled, str(model))["libraryToken"] is None
+
+    view = library_layout.show(str(model), bundled)
+    assert view["activeLayout"] == "Library"
+    assert load_layout(str(model), "Library")["positions"] == shipped["positions"]
+    assert load_layout(str(model), "Library")["label"] == library_layout.LIBRARY_LAYOUT_NAME
+    assert sidecar_path(str(model)).read_text() == before  # the user's own, untouched
+    assert library_layout.library_token(str(model), bundled) == "Library"
+    # Picked again: the same file, nothing new.
+    view = library_layout.show(str(model), bundled)
+    assert [e["token"] for e in view["layouts"]] == ["Default", "Library"]
+
+    # A file equal to a shipped version is no layout of the user's own.
+    sidecar_path(str(model)).write_text(json.dumps(shipped))
+    assert library_layout.library_token(str(model), bundled) == "Default"
+    assert library_layout.has_own_layout(str(model), bundled) is False
+    assert library_layout.opens_in_automatic(str(model), bundled) is True
+    assert library_layout.show(str(model), bundled)["activeLayout"] == "Default"
 
 
 def test_every_shipped_layout_opens_in_automatic_until_reviewed():
