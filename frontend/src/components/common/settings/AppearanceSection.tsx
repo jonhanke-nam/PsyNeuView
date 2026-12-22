@@ -358,8 +358,9 @@ function AutomaticLayoutRow() {
       <SettingLabel title="How models are arranged" htmlFor="setting-graph-layout-default">
         The automatic style a model gets when you open it, unless you picked
         another for it in the graph toolbar's Automatic ▾. show_graph, the
-        default, places every node where PsyNeuLink's show_graph() draws it,
-        at the size it draws it. Standard is PsyNeuView's own arrangement in
+        default: Where PsyNeuLink's show_graph places each node, at the size
+        it draws it. Lines follow show_graph's, moved only where something
+        would be hidden. Standard is PsyNeuView's own arrangement in
         rows: inputs on the bottom, outputs on top, a loop's nodes in rows of
         their own. Your own styles, made in Automatic ▾ ▸ New automatic
         style…, are listed too.
