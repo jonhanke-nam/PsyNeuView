@@ -3,6 +3,10 @@
  * lists the compositions, mechanisms and projections with their counts; each
  * group folds and unfolds; a mechanism's name selects it on the graph. With
  * no learning and no controller, those two sections start folded, saying none.
+ *
+ * #984: the Components heading starts at the top of the tab, with the
+ * − A + text-size control on its row at the right, not on a row of its own
+ * above it; at the smallest and largest text, the control clears the title.
  */
 import type { Page } from "@playwright/test";
 import { mkdtempSync, writeFileSync } from "fs";
@@ -23,6 +27,26 @@ task = pnl.Composition(name='Task', pathways=[[cue, attention, response]])
 
 const inspector = (page: Page) => page.getByTestId("panel-inspector");
 
+/**
+ * #984: the Components heading is at the top of the tab's content (its
+ * padding only), and the text-size control is on the heading's row, right of
+ * the title, without covering it.
+ */
+async function expectHeadingAtTop(page: Page) {
+  const components = inspector(page).getByTestId("inspector-components");
+  const heading = inspector(page).getByTestId("fold-components");
+  const title = heading.getByText("Components", { exact: true });
+  const control = inspector(page).getByTestId("inspector-text-size");
+  // The tab's scrolling content: the box the heading's section is laid out in.
+  const content = components.locator("xpath=../..");
+  const [c, h, t, k] = await Promise.all([content, heading, title, control].map((l) => l.boundingBox()));
+  const pad = await content.evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
+  expect(h!.y - c!.y, "the Components heading's top, below the content's top").toBeLessThanOrEqual(pad + 3);
+  // On the heading's row: their middles within a few pixels.
+  expect(Math.abs(k!.y + k!.height / 2 - (h!.y + h!.height / 2)), "the control on the heading's row").toBeLessThanOrEqual(4);
+  expect(k!.x, "the control clear of the title").toBeGreaterThan(t!.x + t!.width);
+}
+
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 test("Components lists, folds and selects; empty Learning and Controller start folded @ci", async ({ page }) => {
@@ -37,6 +61,15 @@ test("Components lists, folds and selects; empty Learning and Controller start f
 
   const components = inspector(page).getByTestId("inspector-components");
   await expect(components).toBeVisible({ timeout: 60_000 });
+  await expectHeadingAtTop(page);
+  // At the smallest and the largest text too (80%, 150%).
+  for (let i = 0; i < 2; i++) await page.getByTestId("inspector-text-size-smaller").click();
+  await expect(inspector(page).getByTestId("inspector-text-size")).toHaveAttribute("data-scale", "80");
+  await expectHeadingAtTop(page);
+  for (let i = 0; i < 7; i++) await page.getByTestId("inspector-text-size-larger").click();
+  await expect(inspector(page).getByTestId("inspector-text-size")).toHaveAttribute("data-scale", "150");
+  await expectHeadingAtTop(page);
+  await page.getByTestId("inspector-text-size-reset").click();
   await expect(inspector(page).getByTestId("fold-components.compositions")).toHaveText("Compositions (2)");
   await expect(inspector(page).getByTestId("fold-components.mechanisms")).toHaveText("Mechanisms (4)");
   await expect(inspector(page).getByTestId("fold-components.projections")).toHaveText("Projections (3)");
