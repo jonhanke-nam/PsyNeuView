@@ -630,6 +630,15 @@ const KNOWN_OUTLINES: Record<string, string[]> = {
   "nested_compositions.py — outer_comp": ["inner_comp: #000000, show_graph #ffc0cb"],
 };
 
+// Lines moved off show_graph's course on purpose, each with its reason. On
+// the horse race, show_graph draws the loop's four nodes on one row (#987),
+// and its TASK → WORDS HIDDEN arc passes closer to a node in between than the
+// line-to-node gap (Settings ▸ Appearance, 8 by default), so the canvas bows
+// it clear (nothing hidden, #525). The distance is not pinned, only the line.
+const BOWED_CLEAR: Record<string, RegExp[]> = {
+  "Cohen_Huston1994_horse_race.py — the model": [/^TASK → WORDS HIDDEN: \d+(\.\d+)? units off show_graph's course$/],
+};
+
 // Self-loops on another side than show_graph's, on purpose (#771). The horse
 // race's TASK was one, while its loop shared one row (#860).
 const LOOPS_ELSEWHERE: Record<string, string[]> = {};
@@ -668,7 +677,11 @@ test("representative models agree with show_graph in every view", { tag: "@ci" }
     expect(r.outlines.off, `${where}: nodes not in show_graph's color and line width`).toEqual(KNOWN_OUTLINES[where] ?? []);
     expect(r.courses.missing, `${where}: show_graph edges not drawn on its course`).toEqual(KNOWN_MISSING[where] ?? []);
     expect(r.lines.lines, `${where}: every line on show_graph's course measured`).toBe(r.courses.drawn);
-    expect(r.lines.off, `${where}: lines off show_graph's course, with a corner, or in many pieces`).toEqual([]);
+    const bowed = BOWED_CLEAR[where] ?? [];
+    expect(
+      r.lines.off.filter((l) => !bowed.some((re) => re.test(l))),
+      `${where}: lines off show_graph's course, with a corner, or in many pieces`,
+    ).toEqual([]);
     expect(r.loops.loops, `${where}: every self-loop show_graph draws is drawn`).toBe(r.courses.selfLoops);
     expect(r.loops.offSide, `${where}: self-loops not on show_graph's side`).toEqual(LOOPS_ELSEWHERE[r.model] ?? []);
     expect(r.loops.offSize, `${where}: self-loops not about show_graph's size`).toEqual([]);
